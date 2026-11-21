@@ -1,0 +1,572 @@
+<!doctype html>
+<!-- ABOUTME: Earph's public landing page, presented as a certificate of signal-path inspection. -->
+<!-- ABOUTME: Static and self-contained apart from local fonts and art; published to GitHub Pages from site/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earph</title>
+<meta name="description" content="Earph is an inspectable, local-first audio renderer and DSP engine in Rust. It shows what is playing, what happens to the samples, and what reaches your output.">
+<meta name="theme-color" content="#16302b">
+<style>
+@font-face { font-family: "Bodoni Moda"; font-weight: 400 900; font-display: swap; src: url("fonts/bodoni-moda-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: "Bodoni Moda"; font-weight: 400 900; font-display: swap; src: url("fonts/bodoni-moda-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; font-display: swap; src: url("fonts/public-sans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; font-display: swap; src: url("fonts/public-sans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 100 800; font-display: swap; src: url("fonts/jetbrains-mono-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 100 800; font-display: swap; src: url("fonts/jetbrains-mono-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --field: #16302b;
+  --field-deep: #0f231f;
+  --paper: #f4f6f3;
+  --paper-shade: #e8ede8;
+  --ink: #16302b;
+  --ink-soft: #3d5a52;
+  --seal: #2f7d5b;
+  --seal-deep: #1f5c42;
+  --rule: #c9d3cc;
+  --stamp-qualified: #2f7d5b;
+  --stamp-implemented: #24506f;
+  --stamp-spike: #8a5a12;
+  --stamp-not-yet: #8b2f3c;
+  --serif: "Bodoni Moda", "Didot", Georgia, serif;
+  --sans: "Public Sans", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --gutter: clamp(16px, 4vw, 56px);
+}
+
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seal) var(--field-deep); }
+body {
+  margin: 0;
+  background: var(--field) url("art/guilloche-field.svg") repeat;
+  background-size: 240px 96px;
+  color: var(--ink);
+  font: 400 17px/1.6 var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--seal); color: var(--paper); }
+a { color: var(--seal-deep); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--ink); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--seal); outline-offset: 3px; border-radius: 2px; }
+
+.nowrap { display: inline-block; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 16px; top: 16px; background: var(--paper); padding: 8px 12px; z-index: 10; }
+
+/* The certificate: a paper sheet inside an engraved band, on the green field. */
+.certificate {
+  max-width: 1120px;
+  margin: clamp(16px, 4vw, 56px) auto;
+  padding: 24px;
+  background:
+    url("art/guilloche-band.svg") top left / 120px 24px repeat-x,
+    url("art/guilloche-band.svg") bottom left / 120px 24px repeat-x,
+    url("art/guilloche-band-v.svg") top left / 24px 120px repeat-y,
+    url("art/guilloche-band-v.svg") top right / 24px 120px repeat-y,
+    var(--paper);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.25), 0 24px 60px -12px rgb(0 0 0 / 0.55);
+}
+.sheet {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  outline: 4px double var(--rule);
+  outline-offset: -10px;
+  padding: clamp(28px, 5vw, 64px) var(--gutter);
+  overflow: hidden;
+}
+.sheet::before {
+  content: "";
+  position: absolute;
+  width: min(760px, 120vw);
+  aspect-ratio: 1;
+  top: -180px;
+  right: -200px;
+  background: url("art/guilloche-rosette.svg") center / contain no-repeat;
+  opacity: 0.16;
+  pointer-events: none;
+}
+.sheet > * { position: relative; }
+
+/* Header strip */
+.docline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  font: 600 12px/1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 12px;
+}
+
+/* First viewport: title block and seal */
+.title-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 48px;
+  align-items: center;
+  padding: clamp(28px, 5vw, 56px) 0 clamp(24px, 4vw, 40px);
+}
+h1 {
+  font: 800 clamp(76px, 14vw, 96px)/0.9 var(--serif);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.item {
+  margin: 20px 0 0;
+  max-width: 34ch;
+  font: 400 clamp(19px, 2.2vw, 24px)/1.4 var(--sans);
+  text-wrap: balance;
+}
+.item strong { font-weight: 700; }
+
+.seal-wrap { display: grid; justify-items: center; gap: 14px; }
+.seal {
+  display: block;
+  width: clamp(168px, 20vw, 216px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--paper);
+  text-decoration: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), filter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.seal svg { width: 100%; height: 100%; display: block; }
+.seal:hover { transform: rotate(-6deg) scale(1.03); color: var(--paper); }
+.seal:active { transform: scale(0.97); }
+.seal:focus-visible { outline-offset: 6px; border-radius: 50%; }
+.seal-sub { font: 500 15px/1.4 var(--sans); }
+
+/* Scope */
+.scope {
+  display: grid;
+  grid-template-columns: 11rem repeat(3, minmax(0, 1fr));
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.scope > * { padding: 16px 18px; margin: 0; }
+.scope > * + * { border-left: 1px solid var(--rule); }
+.field-label {
+  font: 600 12px/1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.scope p:not(.field-label) { font: 500 clamp(19px, 2vw, 22px)/1.3 var(--serif); }
+
+/* Sections */
+section { margin-top: clamp(48px, 7vw, 88px); }
+h2 {
+  font: 700 clamp(30px, 4vw, 44px)/1.1 var(--serif);
+  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+.lede { margin: 0 0 28px; max-width: 64ch; color: var(--ink-soft); }
+
+/* Results table */
+.results { width: 100%; border-collapse: collapse; }
+.results caption { text-align: left; }
+.results th, .results td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+.results thead th { font: 600 12px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+.results tbody th { font-weight: 600; width: 46%; }
+.results tbody th span { display: block; font-weight: 400; color: var(--ink-soft); font-size: 15px; margin-top: 2px; }
+.results td:last-child { font: 400 13.5px/1.5 var(--mono); }
+.results td:last-child a { color: var(--ink-soft); }
+.results td:last-child a:hover { color: var(--seal-deep); }
+
+.stamp {
+  --c: var(--stamp-qualified);
+  display: inline-block;
+  font: 800 12.5px/1 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c);
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  padding: 6px 8px 5px;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+  mix-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+}
+.stamp.implemented { --c: var(--stamp-implemented); transform: rotate(2deg); }
+.stamp.spike { --c: var(--stamp-spike); transform: rotate(-1.5deg); }
+.stamp.not-yet { --c: var(--stamp-not-yet); transform: rotate(2.5deg); border-width: 2.5px; }
+.pressing .stamp { animation: press 520ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes press {
+  0% { transform: scale(1.35) rotate(-8deg); opacity: 0.35; filter: blur(1.5px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; }
+}
+
+/* Signal path chain */
+.chain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border: 1px solid var(--ink);
+}
+.chain li { position: relative; }
+.chain li + li { border-left: 1px solid var(--rule); }
+.chain button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 16px 18px;
+  cursor: pointer;
+  transition: background 200ms ease-out;
+}
+.chain .stage { font: 700 21px/1.15 var(--serif); }
+.chain .what { font: 400 14.5px/1.4 var(--sans); color: var(--ink-soft); align-self: end; }
+.chain .stamp { justify-self: start; }
+.chain .mark { font: 600 13px/1 var(--mono); color: var(--seal-deep); }
+.chain li:not(:last-child) button::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  top: 22px;
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  border-right: 1px solid var(--ink);
+  transform: rotate(45deg);
+  z-index: 1;
+}
+.chain button:hover, .chain button[aria-pressed="true"] { background: var(--paper-shade); }
+.chain button:focus-visible { outline-offset: -4px; }
+.chain .unknown button { background: repeating-linear-gradient(-45deg, transparent 0 6px, rgb(139 47 60 / 0.07) 6px 7px); }
+.chain .unknown .stage { color: var(--stamp-not-yet); }
+
+.conditions { margin: 24px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.conditions li {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  padding: 12px 10px 12px 0;
+  border-top: 1px solid var(--rule);
+  transition: background 200ms ease-out, color 200ms ease-out;
+}
+.conditions li b { font: 600 13px/1.6 var(--mono); color: var(--seal-deep); }
+.conditions li.lit { background: linear-gradient(90deg, rgb(47 125 91 / 0.12), transparent 80%); }
+.conditions li.lit b { color: var(--ink); }
+
+/* Limits and procedure */
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.limits { margin: 0; padding: 0; list-style: none; }
+.limits li { padding: 12px 0 12px 32px; border-top: 1px solid var(--rule); position: relative; }
+.limits li svg { position: absolute; left: 0; top: 16px; width: 18px; height: 18px; color: var(--stamp-not-yet); }
+
+.procedure { border: 1px solid var(--ink); background: var(--field); color: var(--paper); }
+.procedure header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid rgb(244 246 243 / 0.2); }
+.procedure header span { font: 600 12px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: #b9cdc4; }
+.procedure pre { margin: 0; padding: 16px 14px 18px; overflow-x: auto; font: 400 13.5px/1.75 var(--mono); }
+.procedure pre::selection, .procedure pre *::selection { background: var(--paper); color: var(--field); }
+.procedure .c { color: #9fbcb0; }
+.copy {
+  font: 600 13px/1 var(--sans);
+  color: var(--field);
+  background: var(--paper);
+  border: 0;
+  border-radius: 3px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: background 160ms ease-out;
+}
+.copy:hover { background: #d6e3dc; }
+.copy:focus-visible { outline-color: var(--paper); }
+.needs { margin: 14px 0 0; font-size: 15px; color: var(--ink-soft); }
+
+/* Listeners */
+.listeners { border-top: 2px solid var(--ink); padding-top: clamp(28px, 4vw, 44px); }
+.planned { columns: 2; column-gap: 40px; margin: 8px 0 0; padding: 0; list-style: none; }
+.planned li { break-inside: avoid; padding: 8px 0; border-top: 1px solid var(--rule); }
+
+/* Signature block */
+.signoff {
+  margin-top: clamp(48px, 7vw, 88px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 48px;
+  align-items: end;
+}
+.sig .line { border-bottom: 1px solid var(--ink); height: 44px; font: italic 500 26px/44px var(--serif); color: var(--seal-deep); }
+.sig p { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
+.colophon { margin: 32px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 6px 24px; justify-content: space-between; }
+
+@media (max-width: 900px) {
+  .scope { grid-template-columns: 1fr; }
+  .scope > * + * { border-left: 0; border-top: 1px solid var(--rule); }
+  .chain { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chain li:nth-child(4) { border-left: 0; }
+  .chain li:nth-child(n+4) { border-top: 1px solid var(--rule); }
+  .chain li:nth-child(3) button::after { display: none; }
+  .conditions, .two-col { grid-template-columns: minmax(0, 1fr); }
+  .two-col { gap: 40px; }
+  .signoff { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 620px) {
+  body { font-size: 16px; }
+  .certificate { margin: 10px; padding: 14px; background-size: 70px 14px, 70px 14px, 14px 70px, 14px 70px, auto; }
+  .sheet { outline-offset: -7px; }
+  .title-block { grid-template-columns: 1fr; }
+  .seal-wrap { justify-items: start; grid-template-columns: auto 1fr; align-items: center; }
+  .seal { width: 136px; }
+  .chain { grid-template-columns: 1fr; }
+  .chain li + li { border-left: 0; border-top: 1px solid var(--rule); }
+  .chain li button::after { display: none; }
+  .results thead { display: none; }
+  .results, .results tbody, .results tr, .results th, .results td { display: block; width: 100%; }
+  .results tr { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .results th, .results td { border: 0; padding: 4px 0; }
+  .results tbody th { width: 100%; }
+  .planned { columns: 1; }
+  .signoff { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#results">Skip to inspection results</a>
+<main class="certificate">
+  <article class="sheet">
+    <div class="docline">
+      <span>Certificate of signal-path inspection <span class="nowrap">· Spec 0.1-draft</span></span>
+      <span>Rust · macOS &amp; Linux · MIT</span>
+    </div>
+
+    <header class="title-block" id="top">
+      <div>
+        <h1>Earph</h1>
+        <p class="item">An <strong>inspectable, local-first audio renderer and DSP engine</strong> in Rust. It tells you what happens to every sample, and says so when it doesn't know.</p>
+      </div>
+      <div class="seal-wrap">
+        <a class="seal" href="https://github.com/harperreed/earph" aria-label="View the Earph source on GitHub">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <clipPath id="seal-core"><circle cx="100" cy="100" r="54"/></clipPath>
+              <path id="seal-ring" d="M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0"/>
+            </defs>
+            <circle cx="100" cy="100" r="90" fill="none" stroke="#1f5c42" stroke-width="14" stroke-dasharray="0.1 7.85" stroke-linecap="round"/>
+            <circle cx="100" cy="100" r="90" fill="#2f7d5b"/>
+            <image href="art/guilloche-seal.svg" x="46" y="46" width="108" height="108" opacity="0.32" clip-path="url(#seal-core)"/>
+            <g fill="none" stroke="#f4f6f3" stroke-opacity="0.6" stroke-width="0.7">
+              <circle cx="100" cy="100" r="86"/><circle cx="100" cy="100" r="83.5"/>
+              <circle cx="100" cy="100" r="57"/><circle cx="100" cy="100" r="54.5"/>
+            </g>
+            <text fill="currentColor" font-family="Public Sans, sans-serif" font-size="12.5" font-weight="700" letter-spacing="3.1">
+              <textPath href="#seal-ring" startOffset="0">VIEW SOURCE · GITHUB · VIEW SOURCE · GITHUB ·</textPath>
+            </text>
+            <text x="100" y="98" text-anchor="middle" fill="currentColor" font-family="Bodoni Moda, serif" font-size="30" font-weight="800">Earph</text>
+            <path d="M84 112 h32 m-8 -6 l8 6 l-8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+        <span class="seal-sub"><a href="https://github.com/harperreed/earph/blob/main/docs/SPEC.md">Read the spec</a></span>
+      </div>
+    </header>
+
+    <div class="scope" role="group" aria-label="Scope of inspection">
+      <p class="field-label">Scope of inspection</p>
+      <p>What is playing?</p>
+      <p>What is happening to the samples?</p>
+      <p>What will reach the selected output?</p>
+    </div>
+
+    <section id="results" aria-labelledby="results-title">
+      <h2 id="results-title">Inspection results</h2>
+      <p class="lede">Each line names what was checked, its status on <code>main</code>, and the document that backs it. Nothing here is a release; v0.1 has not shipped.</p>
+      <table class="results">
+        <thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">Offline foundation qualification<span>288 clean renders and 18 fault cases, each run twice, on Linux virtual output.</span></th>
+            <td><span class="stamp qualified" style="--i:0">Qualified</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/README.md">README.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Local file decoding<span>WAV, FLAC and AIFF; signed 16, 24 or 32-bit; mono or stereo; exact integer bypass.</span></th>
+            <td><span class="stamp implemented" style="--i:1">Implemented</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/local-playback.md">docs/local-playback.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Prepared DSP graphs<span>Parametric EQ and convolution, activated muted, with no file access while processing.</span></th>
+            <td><span class="stamp implemented" style="--i:2">Implemented</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/dsp-graphs.md">docs/dsp-graphs.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Correction imports<span>A documented subset of REW, AutoEq and CamillaDSP definitions, with a provenance report.</span></th>
+            <td><span class="stamp implemented" style="--i:3">Implemented</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/correction-text-import.md">docs/correction-text-import.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Owner service<span>Queue control, and crash recovery that comes back paused and muted.</span></th>
+            <td><span class="stamp implemented" style="--i:4">Implemented</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/state-machines.md">docs/state-machines.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Linux ALSA output<span>Explicit endpoint discovery and exact format negotiation.</span></th>
+            <td><span class="stamp spike" style="--i:5">Spike</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/alsa-spike.md">docs/alsa-spike.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">macOS Core Audio<span>Device inspection and silent callback registration checks.</span></th>
+            <td><span class="stamp spike" style="--i:6">Spike</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/coreaudio-spike.md">docs/coreaudio-spike.md</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Integrated physical playback<span>End-to-end playback to a real DAC, qualified per device.</span></th>
+            <td><span class="stamp not-yet" style="--i:7">Not yet</span></td>
+            <td>Not yet documented</td>
+          </tr>
+          <tr>
+            <th scope="row">Network playback<span>UPnP renderer, and Sendspin from Music Assistant.</span></th>
+            <td><span class="stamp not-yet" style="--i:8">Not yet</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/docs/SPEC.md">docs/SPEC.md</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="signal-path" aria-labelledby="path-title">
+      <h2 id="path-title">Signal path, traced</h2>
+      <p class="lede">Every stage between the file and the DAC carries a condition. Select a stage to find its condition.</p>
+      <ol class="chain">
+        <li><button type="button" data-cond="c1" aria-pressed="false" aria-describedby="c1"><span class="mark">1</span><span class="stage">Source</span><span class="what">Local files</span></button></li>
+        <li><button type="button" data-cond="c2" aria-pressed="false" aria-describedby="c2"><span class="mark">2</span><span class="stage">Decode</span><span class="what">Exact integer</span></button></li>
+        <li><button type="button" data-cond="c3" aria-pressed="false" aria-describedby="c3"><span class="mark">3</span><span class="stage">Graph</span><span class="what">EQ, convolution</span></button></li>
+        <li><button type="button" data-cond="c4" aria-pressed="false" aria-describedby="c4"><span class="mark">4</span><span class="stage">Gain</span><span class="what">Starts muted</span></button></li>
+        <li><button type="button" data-cond="c5" aria-pressed="false" aria-describedby="c5"><span class="mark">5</span><span class="stage">Output</span><span class="what">ALSA, Core Audio</span></button></li>
+        <li class="unknown"><button type="button" data-cond="c6" aria-pressed="false" aria-describedby="c6"><span class="mark">6</span><span class="stage">DAC internals</span><span class="what"><span class="stamp not-yet">Unknown</span></span></button></li>
+      </ol>
+      <ol class="conditions" aria-label="Conditions">
+        <li id="c1"><b>1</b><span>Local files today. A UPnP renderer and Sendspin from Music Assistant are planned.</span></li>
+        <li id="c2"><b>2</b><span>Decoding keeps integer storage. Unsupported inputs return typed errors rather than a guess.</span></li>
+        <li id="c3"><b>3</b><span>Processing declares its f64 conversion and native quantization. No stage is hidden.</span></li>
+        <li id="c4"><b>4</b><span>Output starts muted. The proposed software start is −40&nbsp;dBFS, which is not a guarantee of a safe listening level.</span></li>
+        <li id="c5"><b>5</b><span>Earph opens only an endpoint you select, with an exactly negotiated format.</span></li>
+        <li id="c6"><b>6</b><span>What happens inside the DAC stays marked unknown unless there is specific evidence.</span></li>
+      </ol>
+    </section>
+
+    <section class="two-col" aria-label="Limits and procedure">
+      <div>
+        <h2 id="limits-title">Stated limits</h2>
+        <p class="lede">Claims this project refuses to make.</p>
+        <ul class="limits" aria-labelledby="limits-title">
+          <li><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4 L14 14 M14 4 L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Universal DAC compatibility. Devices are qualified one at a time.</li>
+          <li><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4 L14 14 M14 4 L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Audible benefit from bigger buffers, higher rates or floating point alone.</li>
+          <li><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4 L14 14 M14 4 L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Sound equivalent to HQPlayer, or correction equivalent to Dirac.</li>
+          <li><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4 L14 14 M14 4 L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>A streaming service, music catalog or DAW.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Reproduce the result</h2>
+        <p class="lede">Run the same qualification yourself. It stays offline and never opens a physical output.</p>
+        <div class="procedure">
+          <header><span>Procedure</span><button class="copy" type="button" data-copy="proc">Copy commands</button></header>
+<pre id="proc"><code>git clone https://github.com/harperreed/earph
+cd earph
+scripts/check
+mkdir -p target/evidence
+cargo run --locked -p earph-harness -- qualify \
+  --output target/evidence/foundation
+cargo run --locked -p earph-harness -- evidence-check \
+  --record target/evidence/foundation/evidence.json</code></pre>
+        </div>
+        <p class="needs">Needs Rust 1.98.1 (pinned in <code>mise.toml</code>) and FFmpeg for the lossless fixture tests.</p>
+      </div>
+    </section>
+
+    <section class="listeners" aria-labelledby="listeners-title">
+      <h2 id="listeners-title">Not ready for your DAC yet.</h2>
+      <p class="lede">The first release is planned to include the following. None of it has shipped.</p>
+      <ul class="planned">
+        <li>Native apps for macOS and Linux</li>
+        <li>Local files, a UPnP renderer and Sendspin</li>
+        <li>Imported headphone and room correction</li>
+        <li>PCM preservation and qualified DSD passthrough</li>
+        <li>Stereo output to qualified USB DACs</li>
+        <li>A truthful signal-path view and diagnostics</li>
+      </ul>
+    </section>
+
+    <footer>
+      <div class="signoff">
+        <div class="sig"><div class="line">Rust 1.98.1</div><p>Toolchain</p></div>
+        <div class="sig"><div class="line">MIT</div><p>First-party license. Dependencies keep their own terms.</p></div>
+        <div class="sig"><div class="line" aria-hidden="true"></div><p>Inspected by you, after running the procedure</p></div>
+      </div>
+      <div class="colophon">
+        <span><a href="https://github.com/harperreed/earph">github.com/harperreed/earph</a></span>
+        <span>“Earph” is a working name. A final product name is not chosen.</span>
+      </div>
+    </footer>
+  </article>
+</main>
+<script>
+// Light a stage's condition while it is hovered, focused or pressed.
+(() => {
+  const buttons = document.querySelectorAll(".chain button");
+  let pinned = null;
+  const light = (id) => {
+    document.querySelectorAll(".conditions li").forEach((li) => li.classList.toggle("lit", li.id === id));
+  };
+  buttons.forEach((b) => {
+    const id = b.dataset.cond;
+    b.addEventListener("mouseenter", () => light(id));
+    b.addEventListener("focus", () => light(id));
+    b.addEventListener("mouseleave", () => light(pinned));
+    b.addEventListener("blur", () => light(pinned));
+    b.addEventListener("click", () => {
+      pinned = pinned === id ? null : id;
+      buttons.forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.cond === pinned)));
+      light(pinned);
+    });
+  });
+})();
+
+// Press the status stamps once when the results table scrolls into view.
+(() => {
+  const table = document.querySelector(".results");
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) { table.classList.add("pressing"); io.disconnect(); }
+  }, { threshold: 0.25 });
+  io.observe(table);
+})();
+
+// Copy the procedure; fall back to selecting it where the clipboard is blocked.
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const pre = document.getElementById(btn.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(pre.innerText);
+      btn.textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      btn.textContent = "Selected; copy with your shortcut";
+    }
+    setTimeout(() => { btn.textContent = "Copy commands"; }, 2400);
+  });
+});
+</script>
+</body>
+</html>

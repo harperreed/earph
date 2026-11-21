@@ -14,6 +14,9 @@ See [the state-machine map](docs/state-machines.md) for state owners, transition
 See [the ALSA spike](docs/alsa-spike.md) for Linux output commands, evidence, and qualification limits.
 See [the Core Audio spike](docs/coreaudio-spike.md) for macOS inspection, precision assessment, and silent registration checks.
 
+The project landing page lives in `site/` and deploys to GitHub Pages from `main`.
+Regenerate its guilloche art with `scripts/generate-site-art site/art`.
+
 Use Rust 1.98.1, selected in `mise.toml`.
 Run `scripts/check` for formatting, lint, tests, traceability, and dependency checks.
 The lossless fixture tests require FFmpeg.

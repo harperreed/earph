@@ -1,0 +1,494 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-21T00:06:15+00:00",
+  "title": "Design System: Earph",
+  "extensions": {
+    "colorMeta": {
+      "field": {
+        "role": "neutral",
+        "displayName": "Banknote Green",
+        "canonical": "oklch(28.7% 0.034 180)",
+        "tonalRamp": [
+          "#090c0b",
+          "#1c2825",
+          "#314742",
+          "#4c6862",
+          "#6d8983",
+          "#92aba6",
+          "#becdc9",
+          "#ebf0ee"
+        ]
+      },
+      "field-deep": {
+        "role": "neutral",
+        "displayName": "Vault Green",
+        "canonical": "oklch(23.8% 0.027 179)",
+        "tonalRamp": [
+          "#090c0b",
+          "#1e2725",
+          "#344642",
+          "#516762",
+          "#718883",
+          "#96aaa5",
+          "#c0ccc9",
+          "#ecefee"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Certificate Paper",
+        "canonical": "oklch(97.1% 0.004 135)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#414240",
+          "#60625f",
+          "#818380",
+          "#a4a5a3",
+          "#c8c9c8",
+          "#eeeeee"
+        ]
+      },
+      "paper-shade": {
+        "role": "neutral",
+        "displayName": "Paper Shade",
+        "canonical": "oklch(94.1% 0.009 146)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242624",
+          "#404340",
+          "#5e635e",
+          "#7f847f",
+          "#a2a6a2",
+          "#c7cac7",
+          "#eeefee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(28.7% 0.034 180)",
+        "tonalRamp": [
+          "#090c0b",
+          "#1c2825",
+          "#314742",
+          "#4c6862",
+          "#6d8983",
+          "#92aba6",
+          "#becdc9",
+          "#ebf0ee"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "oklch(44.2% 0.037 175)",
+        "tonalRamp": [
+          "#090c0b",
+          "#1b2825",
+          "#304841",
+          "#4b6860",
+          "#6b8a81",
+          "#91aca4",
+          "#bdcdc8",
+          "#ebf0ee"
+        ]
+      },
+      "seal": {
+        "role": "primary",
+        "displayName": "Sealing Green",
+        "canonical": "oklch(53.2% 0.094 162)",
+        "tonalRamp": [
+          "#060d09",
+          "#0a2c1e",
+          "#044f34",
+          "#217150",
+          "#489471",
+          "#75b595",
+          "#aed3bf",
+          "#e6f2eb"
+        ]
+      },
+      "seal-deep": {
+        "role": "primary",
+        "displayName": "Deep Seal Green",
+        "canonical": "oklch(42.8% 0.077 162)",
+        "tonalRamp": [
+          "#070d0a",
+          "#112b1f",
+          "#1a4d37",
+          "#336f54",
+          "#569174",
+          "#7fb298",
+          "#b4d2c1",
+          "#e8f1ec"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule Gray",
+        "canonical": "oklch(85.7% 0.014 156)",
+        "tonalRamp": [
+          "#0a0b0b",
+          "#222623",
+          "#3d443f",
+          "#5b645e",
+          "#7c857f",
+          "#9fa7a2",
+          "#c5cbc7",
+          "#edefee"
+        ]
+      },
+      "stamp-qualified": {
+        "role": "status",
+        "displayName": "Qualified Ink",
+        "canonical": "oklch(53.2% 0.094 162)",
+        "tonalRamp": [
+          "#060d09",
+          "#0a2c1e",
+          "#044f34",
+          "#217150",
+          "#489471",
+          "#75b595",
+          "#aed3bf",
+          "#e6f2eb"
+        ]
+      },
+      "stamp-implemented": {
+        "role": "status",
+        "displayName": "Implemented Ink Blue",
+        "canonical": "oklch(41.5% 0.071 242)",
+        "tonalRamp": [
+          "#070c0f",
+          "#142735",
+          "#214660",
+          "#3a6686",
+          "#5b88aa",
+          "#83aac9",
+          "#b5cddf",
+          "#e8f0f5"
+        ]
+      },
+      "stamp-spike": {
+        "role": "status",
+        "displayName": "Spike Ochre",
+        "canonical": "oklch(50.9% 0.103 71)",
+        "tonalRamp": [
+          "#0f0a05",
+          "#352003",
+          "#5f3800",
+          "#85560a",
+          "#a97736",
+          "#c99c66",
+          "#dfc4a5",
+          "#f6ede3"
+        ]
+      },
+      "stamp-not-yet": {
+        "role": "status",
+        "displayName": "Not Yet Oxblood",
+        "canonical": "oklch(44.4% 0.125 15)",
+        "tonalRamp": [
+          "#120808",
+          "#3f161b",
+          "#70232e",
+          "#9b3e49",
+          "#c16069",
+          "#e0888e",
+          "#f0b9bb",
+          "#fbeaea"
+        ]
+      },
+      "field-label-ink": {
+        "role": "neutral",
+        "displayName": "Panel Label Ink",
+        "canonical": "oklch(83.1% 0.025 167)",
+        "tonalRamp": [
+          "#0a0c0b",
+          "#1f2724",
+          "#37463f",
+          "#54665e",
+          "#75877f",
+          "#99aaa2",
+          "#c2ccc7",
+          "#ecefee"
+        ]
+      },
+      "field-comment-ink": {
+        "role": "neutral",
+        "displayName": "Panel Comment Ink",
+        "canonical": "oklch(77.0% 0.036 168)",
+        "tonalRamp": [
+          "#090c0b",
+          "#1c2823",
+          "#32473f",
+          "#4d685d",
+          "#6e8a7e",
+          "#93aca1",
+          "#becdc7",
+          "#ebf0ee"
+        ]
+      },
+      "paper-hover": {
+        "role": "neutral",
+        "displayName": "Paper Hover",
+        "canonical": "oklch(90.4% 0.017 163)",
+        "tonalRamp": [
+          "#0a0b0b",
+          "#212624",
+          "#3b4540",
+          "#59645e",
+          "#7a867f",
+          "#9da8a2",
+          "#c4cbc7",
+          "#edefee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The product name, once."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Signal-path stage names."
+      },
+      "title-answer": {
+        "displayName": "Title Answer",
+        "purpose": "Serif answers in the scope field."
+      },
+      "signature": {
+        "displayName": "Signature",
+        "purpose": "Italic values on signature lines."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "One-sentence item description, max 34ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text with tabular numerals; 16px under 620px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase field labels, column heads, document header strip."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "Uppercase status stamps only."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Commands, repo paths, evidence links, condition numbers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "certificate-lift",
+        "value": "0 2px 4px rgb(0 0 0 / 0.25), 0 24px 60px -12px rgb(0 0 0 / 0.55)",
+        "purpose": "The certificate on the field; the only lift."
+      },
+      {
+        "name": "seal-ink-edge",
+        "value": "drop-shadow(0 1px 1px rgb(0 0 0 / 0.3))",
+        "purpose": "1px ink edge on the engraved seal (CSS filter)."
+      },
+      {
+        "name": "stamp-inner-ring",
+        "value": "inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent)",
+        "purpose": "Double-struck edge of a rubber stamp."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-seal",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Seal hover and stamp press."
+      },
+      {
+        "name": "seal-hover",
+        "value": "220ms",
+        "purpose": "Seal rotates -6deg and scales 1.03."
+      },
+      {
+        "name": "stamp-press",
+        "value": "520ms, 70ms stagger per row",
+        "purpose": "One press when the results table enters view; from scale 1.35, -8deg, 1.5px blur."
+      },
+      {
+        "name": "condition-light",
+        "value": "200ms ease-out",
+        "purpose": "Chain stage wash and condition highlight."
+      },
+      {
+        "name": "copy-hover",
+        "value": "160ms ease-out",
+        "purpose": "Paper button hover."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "All animation and transition off; stamps shown in place."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "620px"
+      }
+    ],
+    "art": [
+      {
+        "name": "guilloche-field",
+        "value": "site/art/guilloche-field.svg, 240x96 tile",
+        "purpose": "Banknote field background."
+      },
+      {
+        "name": "guilloche-band",
+        "value": "site/art/guilloche-band.svg and guilloche-band-v.svg, 120x24 (70x14 on phones)",
+        "purpose": "Four-sided certificate border."
+      },
+      {
+        "name": "guilloche-rosette",
+        "value": "site/art/guilloche-rosette.svg, 16% opacity",
+        "purpose": "Watermark behind the first viewport."
+      },
+      {
+        "name": "guilloche-seal",
+        "value": "site/art/guilloche-seal.svg, 32% opacity, clipped to r54",
+        "purpose": "Seal core engraving."
+      },
+      {
+        "name": "provenance",
+        "value": "scripts/generate-site-art",
+        "purpose": "All guilloche art is generated geometrically; regenerate rather than hand-edit."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Engraved Seal",
+      "kind": "button",
+      "refersTo": "seal",
+      "description": "The flat engraved seal that carries the single primary action.",
+      "html": "<a class=\"ds-seal\" href=\"#\" aria-label=\"View the source on GitHub\"><svg viewBox=\"0 0 200 200\" aria-hidden=\"true\"><defs><path id=\"ds-seal-ring\" d=\"M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0\"/></defs><circle cx=\"100\" cy=\"100\" r=\"90\" fill=\"none\" stroke=\"#1f5c42\" stroke-width=\"14\" stroke-dasharray=\"0.1 7.85\" stroke-linecap=\"round\"/><circle cx=\"100\" cy=\"100\" r=\"90\" fill=\"#2f7d5b\"/><g fill=\"none\" stroke=\"#f4f6f3\" stroke-opacity=\"0.6\" stroke-width=\"0.7\"><circle cx=\"100\" cy=\"100\" r=\"86\"/><circle cx=\"100\" cy=\"100\" r=\"83.5\"/><circle cx=\"100\" cy=\"100\" r=\"57\"/><circle cx=\"100\" cy=\"100\" r=\"54.5\"/></g><text fill=\"currentColor\" font-family=\"Public Sans, sans-serif\" font-size=\"12.5\" font-weight=\"700\" letter-spacing=\"3.1\"><textPath href=\"#ds-seal-ring\">VIEW SOURCE · GITHUB · VIEW SOURCE · GITHUB ·</textPath></text><text x=\"100\" y=\"98\" text-anchor=\"middle\" fill=\"currentColor\" font-family=\"Bodoni Moda, serif\" font-size=\"30\" font-weight=\"800\">Earph</text><path d=\"M84 112 h32 m-8 -6 l8 6 l-8 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a>",
+      "css": ".ds-seal { display: block; width: 200px; aspect-ratio: 1; border-radius: 50%; color: var(--paper, #f4f6f3); text-decoration: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3)); transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-seal svg { width: 100%; height: 100%; display: block; } .ds-seal:hover { transform: rotate(-6deg) scale(1.03); } .ds-seal:active { transform: scale(0.97); } .ds-seal:focus-visible { outline: 2px solid var(--seal, #2f7d5b); outline-offset: 6px; }"
+    },
+    {
+      "name": "Status Stamps",
+      "kind": "chip",
+      "refersTo": "stamp-qualified",
+      "description": "Inked rubber stamps for QUALIFIED, IMPLEMENTED, SPIKE and NOT YET; NOT YET also prints UNKNOWN.",
+      "html": "<div class=\"ds-stamp-row\"><span class=\"ds-stamp\">Qualified</span><span class=\"ds-stamp ds-implemented\">Implemented</span><span class=\"ds-stamp ds-spike\">Spike</span><span class=\"ds-stamp ds-not-yet\">Not yet</span><span class=\"ds-stamp ds-not-yet\">Unknown</span></div>",
+      "css": ".ds-stamp-row { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; background: var(--paper, #f4f6f3); } .ds-stamp { --c: var(--stamp-qualified, #2f7d5b); display: inline-block; font: 800 12.5px/1 \"Public Sans\", system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); border: 2px solid currentColor; border-radius: 3px; padding: 6px 8px 5px; white-space: nowrap; transform: rotate(-3deg); mix-blend-mode: multiply; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); } .ds-implemented { --c: var(--stamp-implemented, #24506f); transform: rotate(2deg); } .ds-spike { --c: var(--stamp-spike, #8a5a12); transform: rotate(-1.5deg); } .ds-not-yet { --c: var(--stamp-not-yet, #8b2f3c); transform: rotate(2.5deg); border-width: 2.5px; }"
+    },
+    {
+      "name": "Copy Button",
+      "kind": "button",
+      "refersTo": "button-copy",
+      "description": "The paper button inside the green procedure panel.",
+      "html": "<div style=\"background:#16302b;padding:16px\"><button class=\"ds-copy\" type=\"button\">Copy commands</button></div>",
+      "css": ".ds-copy { font: 600 13px/1 \"Public Sans\", system-ui, sans-serif; color: var(--field, #16302b); background: var(--paper, #f4f6f3); border: 0; border-radius: 3px; padding: 8px 12px; cursor: pointer; transition: background 160ms ease-out; } .ds-copy:hover { background: #d6e3dc; } .ds-copy:focus-visible { outline: 2px solid var(--paper, #f4f6f3); outline-offset: 3px; }"
+    },
+    {
+      "name": "Procedure Panel",
+      "kind": "card",
+      "refersTo": "procedure-panel",
+      "description": "The one inverted surface: runnable commands on banknote green.",
+      "html": "<div class=\"ds-procedure\"><header><span>Procedure</span><button class=\"ds-procedure-copy\" type=\"button\">Copy commands</button></header><pre><code><span class=\"ds-c\"># offline, never opens a device</span>\nscripts/check\ncargo run --locked -p earph-harness -- qualify</code></pre></div>",
+      "css": ".ds-procedure { border: 1px solid var(--ink, #16302b); background: var(--field, #16302b); color: var(--paper, #f4f6f3); } .ds-procedure header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid rgb(244 246 243 / 0.2); } .ds-procedure header span { font: 600 12px/1.4 \"Public Sans\", system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #b9cdc4; } .ds-procedure pre { margin: 0; padding: 16px 14px 18px; overflow-x: auto; font: 400 13.5px/1.75 \"JetBrains Mono\", ui-monospace, monospace; } .ds-c { color: #9fbcb0; } .ds-procedure-copy { font: 600 13px/1 \"Public Sans\", system-ui, sans-serif; color: #16302b; background: #f4f6f3; border: 0; border-radius: 3px; padding: 8px 12px; cursor: pointer; } .ds-procedure-copy:hover { background: #d6e3dc; }"
+    },
+    {
+      "name": "Signal-Path Chain",
+      "kind": "custom",
+      "refersTo": "chain-stage",
+      "description": "Ruled stage buttons that light their numbered condition; the unknown stage is hatched in oxblood.",
+      "html": "<ol class=\"ds-chain\"><li><button type=\"button\" aria-pressed=\"false\"><span class=\"ds-mark\">4</span><span class=\"ds-stage\">Gain</span><span class=\"ds-what\">Starts muted</span></button></li><li><button type=\"button\" aria-pressed=\"true\"><span class=\"ds-mark\">5</span><span class=\"ds-stage\">Output</span><span class=\"ds-what\">ALSA, Core Audio</span></button></li><li class=\"ds-unknown\"><button type=\"button\" aria-pressed=\"false\"><span class=\"ds-mark\">6</span><span class=\"ds-stage\">DAC internals</span><span class=\"ds-what\">Unknown</span></button></li></ol>",
+      "css": ".ds-chain { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ink, #16302b); background: var(--paper, #f4f6f3); color: var(--ink, #16302b); } .ds-chain li + li { border-left: 1px solid var(--rule, #c9d3cc); } .ds-chain button { all: unset; box-sizing: border-box; display: grid; gap: 6px; width: 100%; padding: 16px 16px 18px; cursor: pointer; transition: background 200ms ease-out; } .ds-chain button:hover, .ds-chain button[aria-pressed=\"true\"] { background: var(--paper-shade, #e8ede8); } .ds-chain button:focus-visible { outline: 2px solid var(--seal, #2f7d5b); outline-offset: -4px; } .ds-mark { font: 600 13px/1 \"JetBrains Mono\", ui-monospace, monospace; color: var(--seal-deep, #1f5c42); } .ds-stage { font: 700 21px/1.15 \"Bodoni Moda\", Didot, Georgia, serif; } .ds-what { font: 400 14.5px/1.4 \"Public Sans\", system-ui, sans-serif; color: var(--ink-soft, #3d5a52); } .ds-unknown button { background: repeating-linear-gradient(-45deg, transparent 0 6px, rgb(139 47 60 / 0.07) 6px 7px); } .ds-unknown .ds-stage, .ds-unknown .ds-what { color: var(--stamp-not-yet, #8b2f3c); }"
+    },
+    {
+      "name": "Results Row",
+      "kind": "custom",
+      "refersTo": "stamp-implemented",
+      "description": "A ruled inspection-results row: item and note, stamp, mono evidence link.",
+      "html": "<table class=\"ds-results\"><thead><tr><th>Item</th><th>Status</th><th>Evidence</th></tr></thead><tbody><tr><th>Local file decoding<span>WAV, FLAC and AIFF; exact integer bypass.</span></th><td><span class=\"ds-rstamp\">Implemented</span></td><td><a href=\"#\">docs/local-playback.md</a></td></tr></tbody></table>",
+      "css": ".ds-results { width: 100%; border-collapse: collapse; background: var(--paper, #f4f6f3); color: var(--ink, #16302b); font: 400 17px/1.6 \"Public Sans\", system-ui, sans-serif; } .ds-results th, .ds-results td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule, #c9d3cc); } .ds-results thead th { font: 600 12px/1.4 \"Public Sans\", system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft, #3d5a52); border-bottom: 2px solid var(--ink, #16302b); } .ds-results tbody th { font-weight: 600; } .ds-results tbody th span { display: block; font-weight: 400; font-size: 15px; color: var(--ink-soft, #3d5a52); } .ds-results td:last-child { font: 400 13.5px/1.5 \"JetBrains Mono\", ui-monospace, monospace; } .ds-results a { color: var(--ink-soft, #3d5a52); text-underline-offset: 0.2em; } .ds-results a:hover { color: var(--seal-deep, #1f5c42); } .ds-rstamp { display: inline-block; font: 800 12.5px/1 \"Public Sans\", system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #24506f; border: 2px solid currentColor; border-radius: 3px; padding: 6px 8px 5px; transform: rotate(2deg); mix-blend-mode: multiply; }"
+    },
+    {
+      "name": "Text Link",
+      "kind": "nav",
+      "refersTo": "seal-deep",
+      "description": "Deep Seal Green links with a thin offset underline that thickens on hover.",
+      "html": "<p class=\"ds-link-row\"><a class=\"ds-link\" href=\"#\">Read the spec</a></p>",
+      "css": ".ds-link-row { margin: 0; padding: 16px; background: var(--paper, #f4f6f3); font: 500 15px/1.4 \"Public Sans\", system-ui, sans-serif; } .ds-link { color: var(--seal-deep, #1f5c42); text-underline-offset: 0.2em; text-decoration-thickness: 1px; } .ds-link:hover { color: var(--ink, #16302b); text-decoration-thickness: 2px; } .ds-link:focus-visible { outline: 2px solid var(--seal, #2f7d5b); outline-offset: 3px; border-radius: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calibration Certificate",
+    "overview": "Every surface is a certificate of inspection. A pale cool paper sheet sits inside an engraved guilloche band, set on a full field of banknote green that carries its own fine guilloche tile. The sheet reads like an official form: a document header strip, ruled fields, a results table, numbered conditions, and a signature block. Claims are stamped, not decorated. Status words are pressed in rubber-stamp ink, and the unknown is printed as plainly as the known.\n\nDensity is that of a form, not a brochure. Content sits in ruled rows and columns with hairline rules (1px) and heavier ink rules (2px) that open each field group. Ornament comes only from engraving: the four-sided band, a faint rosette watermark behind the first viewport, and the flat engraved seal that serves as the primary action. The world rejects the dark crate homepage with a gradient hero and a feature-card grid.",
+    "keyCharacteristics": [
+      "Paper sheet inside a guilloche band, on a guilloche banknote field.",
+      "High-contrast engraved serif for titles; plain public-form grotesk for fields; mono only for commands, paths and condition numbers.",
+      "Status as inked rubber stamps in four inks, slightly rotated, multiplied into the paper.",
+      "Square, ruled form geometry; the only circle is the seal.",
+      "One lift: the certificate off the field. Everything on the sheet is printed flat."
+    ],
+    "rules": [
+      {
+        "name": "The Paper on Banknote Rule",
+        "body": "Content lives on paper inside the engraved band. The green field carries no content, except the inverted procedure panel that holds runnable commands.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Ink Rule",
+        "body": "The four stamp inks mean status and nothing else. Oxblood also marks the unknown and the refused, because both are statements of what Earph cannot claim.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Seal Rule",
+        "body": "Sealing Green appears as a solid fill once per surface: the seal that carries the primary action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Hands Rule",
+        "body": "Serif speaks for the certificate, grotesk fills the form, and mono quotes the machine. Mono never sets prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The Field Label Rule",
+        "body": "Uppercase tracked labels name a field, a column, or the document header strip. They never sit alone above a headline as a kicker.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Lift Rule",
+        "body": "Only the certificate leaves the field. On the sheet, separate things with rules, not shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** set every surface as a paper sheet inside the 24px guilloche band on the banknote field.",
+      "**Do** separate content with ink rules (2px to open a group, 1px for borders) and rule-gray hairlines between rows.",
+      "**Do** state status with the four stamp inks, and print unknowns with the Not Yet ink as plainly as known results.",
+      "**Do** keep the seal flat and engraved, and reserve it for the single primary action.",
+      "**Do** tie signal-path stages to numbered conditions in mono Deep Seal Green.",
+      "**Do** honor reduced motion: stamps appear in place and transitions stop."
+    ],
+    "donts": [
+      "**Don't** build a dark homepage with a gradient hero and a feature-card grid.",
+      "**Don't** place content cards on the green field; only the procedure panel inverts.",
+      "**Don't** use stamp inks for decoration or emphasis.",
+      "**Don't** add shadows inside the sheet; the certificate's lift is the only one.",
+      "**Don't** round fields, tables or panels; 3px belongs to stamps and the paper button, and the circle belongs to the seal.",
+      "**Don't** set prose in mono, or use uppercase labels as kickers above headlines."
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+# ABOUTME: Regenerates the landing page guilloche SVGs in site/art from pure geometry.
+# ABOUTME: Usage: scripts/generate-site-art site/art
+import math, sys, os
+out = sys.argv[1]
+
+def poly(points):
+    return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in points)
+
+def header(w, h, note):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">\n'
+            f'<!-- {note} Generated geometrically (sine and hypotrochoid curves); no source imagery. -->\n')
+
+# Field tile: interlaced sine waves, seamless horizontally and vertically.
+W, H = 240, 96
+s = header(W, H, "Earph guilloche field tile.")
+s += '<g fill="none" stroke="#2b4f45" stroke-width="0.7">\n'
+for i in range(8):
+    ph = i * math.pi / 4
+    for base in (H * 0.25, H * 0.75):
+        pts = [(x, base + 9 * math.sin(2 * math.pi * x / W * 2 + ph) + 4 * math.sin(2 * math.pi * x / W * 6 - ph))
+               for x in [j * W / 240 for j in range(241)]]
+        s += f'<path d="{poly(pts)}"/>\n'
+s += '</g></svg>\n'
+open(os.path.join(out, "guilloche-field.svg"), "w").write(s)
+
+# Border band tile: two counter-phased braids, seamless horizontally.
+W, H = 120, 24
+s = header(W, H, "Earph guilloche border band.")
+s += '<g fill="none" stroke-width="0.6">\n'
+for i in range(6):
+    ph = i * math.pi / 3
+    for sign, col in ((1, "#2f7d5b"), (-1, "#16302b")):
+        pts = [(x, H / 2 + sign * 9 * math.sin(2 * math.pi * x / W * 3 + ph) * math.cos(2 * math.pi * x / W))
+               for x in [j * W / 240 for j in range(241)]]
+        s += f'<path stroke="{col}" d="{poly(pts)}"/>\n'
+s += '</g></svg>\n'
+open(os.path.join(out, "guilloche-band.svg"), "w").write(s)
+
+# Vertical border band: the horizontal band turned a quarter.
+v = s.replace(f'width="{W}" height="{H}" viewBox="0 0 {W} {H}"', f'width="{H}" height="{W}" viewBox="0 0 {H} {W}"')
+v = v.replace("<g fill=", f'<g transform="translate({H},0) rotate(90)" fill=', 1)
+open(os.path.join(out, "guilloche-band-v.svg"), "w").write(v)
+
+def rosette(name, note, stroke, steps):
+    S = 600
+    c = S / 2
+    s = header(S, S, note)
+    s += f'<g fill="none" stroke="{stroke}" stroke-width="0.6">\n'
+    for k, (R, r, d) in enumerate([(240, 72, 150), (220, 55, 120), (180, 45, 96), (120, 36, 70)]):
+        for rot in range(3):
+            a0 = rot * 2 * math.pi / 3 / 7
+            pts = []
+            for j in range(steps + 1):
+                t = j / steps * 2 * math.pi * r / math.gcd(int(R), int(r))
+                x = (R - r) * math.cos(t) + d * math.cos((R - r) / r * t)
+                y = (R - r) * math.sin(t) - d * math.sin((R - r) / r * t)
+                ca, sa = math.cos(a0), math.sin(a0)
+                pts.append((c + x * ca - y * sa, c + x * sa + y * ca))
+            scale = 270 / (R - r + d)
+            pts = [(c + (x - c) * scale, c + (y - c) * scale) for x, y in pts]
+            s += f'<path d="{poly(pts)}"/>\n'
+    s += '</g></svg>\n'
+    open(os.path.join(out, name), "w").write(s)
+
+rosette("guilloche-rosette.svg", "Earph guilloche rosette watermark.", "#2f7d5b", 1100)
+rosette("guilloche-seal.svg", "Earph seal face engraving.", "#f4f6f3", 700)
