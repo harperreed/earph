@@ -1321,6 +1321,8 @@ impl Pump {
 }
 enum Step {
     Tick,
+    /// No frame arrived within the reply allowance of a Ping.
+    Silent,
     Read(
         Option<Result<Message, Error>>,
         Result<ReceiveStamp, DriverError>,
@@ -1394,6 +1396,8 @@ async fn run(
     let mut pending: Option<(PendingWrite, Instant)> = None;
     let mut ping_due = Instant::now() + Duration::from_millis(l.ping_ms);
     let mut pong_due = None;
+    // True once the runtime parked while the reply allowance of the pending Ping was spent.
+    let mut reply_overdue = false;
     let mut control_flush = false;
     let mut terminal = loop {
         if let Err(e) = control(&shared, permit.expires) {
@@ -1408,7 +1412,6 @@ async fn run(
             || p.admission.as_ref().is_some_and(|s| now >= s.deadline)
             || p.candidate.as_ref().is_some_and(|s| now >= s.deadline)
             || p.commit.as_ref().is_some_and(|s| now >= s.deadline)
-            || pong_due.is_some_and(|d| now >= d)
         {
             break DriverError::Deadline;
         }
@@ -1490,6 +1493,13 @@ async fn run(
             if let Poll::Ready(v) = Pin::new(&mut socket).poll_next(cx) {
                 return Poll::Ready(Step::Read(v, p.clock.domain.sample()));
             }
+            // The reply allowance is judged only here, after the socket had nothing to read,
+            // and only once the runtime parked with the allowance spent.
+            // A thread that stalled past the allowance thus reads a waiting answer first.
+            let overdue = pong_due.is_some_and(|due| Instant::now() >= due);
+            if overdue && reply_overdue {
+                return Poll::Ready(Step::Silent);
+            }
             if let Some((w, _)) = &mut pending {
                 if let Poll::Ready(v) = w.poll(&mut socket, cx, false) {
                     return Poll::Ready(Step::Written(v));
@@ -1528,11 +1538,15 @@ async fn run(
             if timer.as_mut().poll(cx).is_ready() {
                 return Poll::Ready(Step::Tick);
             }
+            // The runtime parks now. Its reactor learns of bytes that arrived during a stall,
+            // and the socket shows them on the next poll.
+            reply_overdue = overdue;
             Poll::Pending
         })
         .await;
         let result = match step {
             Step::Tick => Ok(()),
+            Step::Silent => Err(DriverError::Deadline),
             Step::ClockWrite(result) => match result {
                 Ok(write) => {
                     pending = Some((write, Instant::now() + Duration::from_millis(l.write_ms)));
@@ -2048,3 +2062,7 @@ mod clock_writer_tests;
 #[cfg(test)]
 #[path = "worker/player_tests.rs"]
 mod player_transport_tests;
+
+#[cfg(test)]
+#[path = "worker/liveness_tests.rs"]
+mod liveness_tests;
