@@ -164,8 +164,10 @@ impl Schedule {
     /// Records how the latest buffer met the queue.
     /// `dry` means that the queue had released every earlier buffer, so it had nothing left to render.
     /// The device takes whole cycles ahead of the queue clock. A cycle that found the queue dry plays silence to its end,
-    /// and the queue never plays a buffer that it places inside such a cycle. It reports nothing.
-    /// So frames up to one device cycle behind a dry arrival count as starved when their buffer holds a nonzero sample.
+    /// and the queue never plays what it places inside such a cycle. It reports nothing.
+    /// The measured queue took a cycle when its clock was one cycle before it, so taken cycles end at most two cycles past the clock.
+    /// So frames behind a dry arrival count as starved when their buffer holds a nonzero sample:
+    /// through one cycle past that buffer's start, and at least through two cycles past the latest queue clock.
     /// Late silence loses nothing. The count is an upper bound: a dry queue whose next cycle had not begun loses no frame.
     fn arrived(&mut self, dry: bool, audible: bool) {
         let Some((start, end, counted)) = self.latest else {
@@ -173,7 +175,11 @@ impl Schedule {
         };
         if dry {
             let cycle = self.cycle.max(end - start);
-            self.exposed_until = self.exposed_until.max(start.saturating_add(cycle));
+            let taken = self.clock.saturating_add(self.cycle.saturating_mul(2));
+            self.exposed_until = self
+                .exposed_until
+                .max(start.saturating_add(cycle))
+                .max(taken);
         }
         if audible {
             let exposed = self.exposed_until.min(end).saturating_sub(start);

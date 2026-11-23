@@ -489,6 +489,12 @@ impl Registration {
                 None,
             )
         })?;
+        // The queue released every earlier buffer, so it has nothing left to render.
+        // Only the first buffer of this pass can meet that queue: each later one follows a buffer that this pass enqueued.
+        let mut dry = self.started
+            && !self.paused
+            && self.schedule.borrow().enqueued > 0
+            && self.context().slots.pending() == 0;
         for (index, pointer) in self.context().buffers.iter().enumerate() {
             if !self.schedule.borrow().has_room() {
                 break;
@@ -512,11 +518,6 @@ impl Registration {
                     buffer.mAudioDataBytesCapacity as usize,
                 )
             };
-            // The queue released every earlier buffer, so it has nothing left to render.
-            let dry = self.started
-                && !self.paused
-                && self.schedule.borrow().enqueued > 0
-                && self.context().slots.pending() == 0;
             let count = self
                 .context()
                 .slots
@@ -574,6 +575,7 @@ impl Registration {
                 )
                 .map_err(|failure| self.readiness_error(failure))?;
             schedule.arrived(dry, audible);
+            dry = false;
         }
         Ok(())
     }

@@ -703,7 +703,11 @@ The fix:
 The count:
 
 - `timing.starved_frames` now also counts audible frames that reach a dry queue: one that has released every earlier buffer.
-- The count runs through one device cycle behind the dry arrival, because the taken cycle can hold that much.
+- The count runs through one device cycle past the start of the dry buffer, and at least through two cycles past the queue clock.
+  By the cycle rule the taken cycles end 512 to 1024 frames past the clock, so no taken cycle ends later than that.
+  A review found the first version short: it ran one cycle past the buffer start only.
+  A dry buffer 10 frames ahead of the clock then left up to 502 lost frames uncounted. No capture showed that case.
+  In the measured starvation both versions count 512 frames, because the buffer lay 520 frames ahead of the clock.
 - It is an upper bound. A dry queue whose next cycle was not yet taken loses nothing; the trace showed 9 such arrivals.
 - A buffer of digital silence never counts there. Late silence loses nothing.
 - The cycle length comes from the device buffer size and both rates. An unknown rate counts the dry buffer alone.
@@ -742,7 +746,7 @@ Unverified:
 
 - The cycle rule on any other device. The capture covers one virtual device with a 512-frame buffer at the stream's own rate.
   A Bluetooth output, a real DAC, and a rate conversion are untested.
-- That the dry count stays an upper bound elsewhere. It assumes that a device takes at most one device buffer in a cycle.
+- That the dry count stays an upper bound elsewhere. It assumes the cycle rule of this device: one device buffer in a cycle, taken one cycle before the clock.
 - The cause of the 1499 frames in the loaded gap run of the fix build. That build has no trace.
 - Starved audio of a muted stream. Mute writes digital silence, so the second part of the count skips it.
 - A real Music Assistant server with this build.

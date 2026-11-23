@@ -590,7 +590,8 @@ fn a_flushed_tail_leaves_as_one_short_buffer_behind_every_whole_slot() {
 }
 
 #[test]
-fn audible_frames_that_reach_a_dry_queue_count_as_starved_through_one_device_cycle() {
+fn audible_frames_that_reach_a_dry_queue_count_as_starved_through_the_cycles_the_device_may_have_taken()
+ {
     assert_eq!(device_cycle_frames(512, 48000.0, 48000), 512);
     assert_eq!(device_cycle_frames(512, 48000.0, 44100), 471);
     assert_eq!(device_cycle_frames(512, 0.0, 48000), 0);
@@ -607,13 +608,14 @@ fn audible_frames_that_reach_a_dry_queue_count_as_starved_through_one_device_cyc
         next += 64;
         schedule.starved
     };
-    assert_eq!(arrive(&mut schedule, false, true), 0);
-    assert_eq!(
-        arrive(&mut schedule, false, true),
-        0,
-        "audio behind queued audio is on time"
-    );
-    // The queue clock lies far before the next buffer, yet the queue rendered every buffer it held.
+    for _ in 0..10 {
+        assert_eq!(
+            arrive(&mut schedule, false, true),
+            0,
+            "audio behind queued audio is on time"
+        );
+    }
+    // The queue clock lies more than two cycles before the next buffer, yet the queue rendered every buffer it held.
     // The device takes whole cycles ahead of that clock, so its cycle may have passed this buffer.
     schedule.retire(epochs, 10).unwrap();
     assert_eq!(arrive(&mut schedule, true, true), 64);
@@ -627,7 +629,7 @@ fn audible_frames_that_reach_a_dry_queue_count_as_starved_through_one_device_cyc
         128,
         "late silence loses nothing"
     );
-    // The dry buffer began at frame 128, so the cycle ends before frame 640.
+    // The dry buffer began at frame 640, so the cycle ends before frame 1152.
     for _ in 0..5 {
         arrive(&mut schedule, false, true);
     }
@@ -640,13 +642,27 @@ fn audible_frames_that_reach_a_dry_queue_count_as_starved_through_one_device_cyc
     // Dry silence exposes the audio that follows it.
     assert_eq!(arrive(&mut schedule, true, false), 448);
     assert_eq!(arrive(&mut schedule, false, true), 512);
-    // A buffer behind the clock counts once, whatever it holds.
-    schedule.retire(epochs, 2000).unwrap();
-    let before = schedule.starved;
-    schedule.append(epochs, next, 64, next as f64, 1).unwrap();
-    assert_eq!(schedule.starved, before + 64);
-    schedule.arrived(true, true);
-    assert_eq!(schedule.starved, before + 64);
+    // A dry buffer 10 frames ahead of the clock. The device may have taken every cycle up to two cycles past the clock.
+    schedule.retire(epochs, 1334).unwrap();
+    for index in 0..17 {
+        arrive(&mut schedule, index == 0, true);
+    }
+    assert_eq!(
+        schedule.starved,
+        512 + 1014,
+        "frames from 1344 to two cycles past the clock at 1334 are exposed"
+    );
+    // A dry buffer behind the clock. Each frame counts once, through two cycles past the clock.
+    schedule.retire(epochs, 3000).unwrap();
+    for index in 0..25 {
+        arrive(&mut schedule, index == 0, true);
+    }
+    assert_eq!(
+        schedule.starved,
+        512 + 1014 + 1592,
+        "frames from 2432 to 4024 are behind the clock or exposed"
+    );
+    assert_eq!(arrive(&mut schedule, false, true), 512 + 1014 + 1592);
     // An unknown cycle exposes the dry buffer alone.
     let mut unknown = Schedule::new(4096, epochs);
     unknown.append(epochs, 0, 64, 0.0, 1).unwrap();

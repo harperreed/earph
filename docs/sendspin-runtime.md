@@ -391,7 +391,9 @@ The audio after the hole stays on schedule, so the anchor stays.
 The queue clock is no deadline, so the count has a second part.
 The measured queue took each device cycle of 512 frames when its clock was 512 frames before that cycle.
 A buffer that arrives inside a taken cycle never plays. The queue still returns a start time ahead of its clock.
-So the count adds audible frames that reach a dry queue, through one device cycle behind that arrival.
+So the count adds audible frames that reach a dry queue and the audible frames behind them.
+It runs through one device cycle past the dry buffer's start, and at least through two cycles past the queue clock.
+By the measured rule, no taken cycle ends later than that.
 A dry queue has released every buffer that it held. This part is an upper bound: a dry queue whose next cycle is not yet taken loses nothing.
 A buffer of digital silence never counts in this part. Late idle silence loses nothing.
 The first part counts silence too. A worker that stalls while the output plays idle silence moves the count, and nothing audible is lost.
