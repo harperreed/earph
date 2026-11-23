@@ -168,6 +168,10 @@
   Bound only a hold that counts queued frames from a cursor. An ALSA delay can count frames behind the buffer.
   The ALSA buffer is the bound there, so the worker refuses a buffer longer than the declared lead time of 150 ms.
   The Core Audio system route also keeps a tail shorter than one period in its staging ring until more frames arrive.
+  Flush the output when no more frames follow: the first idle silence completes that buffer too late.
+  The queue clock is no deadline. The measured queue took each 512-frame device cycle 512 frames before its clock reached it.
+  A buffer that arrives inside a taken cycle never plays, and the queue still returns a start time ahead of its clock.
+  Count such frames from the released buffers; see `Schedule::arrived` in [the system route](crates/earph-coreaudio/src/playback/system.rs).
   Record a Mac loopback capture only through the tmux session that holds microphone permission.
   Keep the silent preamble in a capture: a gain ramp turns 16-bit pattern frames into other valid pattern frames.
   See the [loopback timing capture](docs/sendspin-runtime.md#loopback-timing-capture).

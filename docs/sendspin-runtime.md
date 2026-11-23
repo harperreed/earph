@@ -281,6 +281,7 @@ Scheduled audio has its own depth: 100 ms, and at least the idle depth.
 The worker writes a chunk only while a running output holds less than that.
 The rest waits in the timeline, where a clear can still drop it.
 The depth trades two costs. A worker that stalls longer starves the output, and the audio that was due meanwhile is lost.
+The measured AudioQueue takes its audio 512 to 1024 frames before its clock reaches it, so it survives a stall that much shorter than the depth.
 A full clear leaves up to that much old audio to play on, and the next audio needs a head start beyond it.
 The server's head start is at least 200 ms plus the device latency, so 100 ms leaves 100 ms for a clear.
 A depth of 30 ms lost frames on a loaded Mac: 4 of 44 four-second segments had holes of 64 to 4928 frames.
@@ -299,6 +300,14 @@ Before this guard a buffer above about 9600 frames held more than that head star
 A buffer between 7201 and 9600 frames played, and is refused now.
 The guard does not bound frames behind the buffer: an ALSA delay can count them, and the worker cannot tell them apart.
 Unverified on hardware: the worker test models the ALSA delay with a clocked seam in front of the file device.
+The Core Audio system route stages audio in whole buffers of one period. A tail that fills no whole buffer waits there for more frames.
+The worker flushes the output when no scheduled frame follows, and the route then enqueues that tail as one short buffer.
+So the tail leaves with its audio, up to 100 ms ahead of the queue clock.
+Until November 23, 2026 the tail waited for the first idle silence, which starts when the output holds less than 20 ms.
+The Mac loopback capture put that buffer 780 to 882 frames ahead of the queue clock. The queue needed 512 to 1024 frames.
+29 of 160 segments lost their last 3 to 62 frames, and no counter moved.
+After the fix, 260 measured segments that ran out lost no frame.
+See [the capture record](superpowers/plans/2026-11-22-sendspin-best-effort.md#tail-frames) for the measurement.
 While a Core Audio output still starts, silence can pile up to about two buffers, and audio due inside that backlog drops once as late.
 The worker estimates the held frames from the accepted frames and its monotonic clock.
 A running output's own report corrects that estimate; an output without a clock reports zero and corrects nothing.
@@ -379,6 +388,14 @@ A starved Core Audio system output reports no failure.
 The Mac loopback capture showed that its queue clock runs on, and that audio which arrives behind that clock never plays.
 The audio after the hole stays on schedule, so the anchor stays.
 `timing.starved_frames` counts the queue frames that passed with nothing queued: gaps between buffers, and buffer starts behind the queue clock.
+The queue clock is no deadline, so the count has a second part.
+The measured queue took each device cycle of 512 frames when its clock was 512 frames before that cycle.
+A buffer that arrives inside a taken cycle never plays. The queue still returns a start time ahead of its clock.
+So the count adds audible frames that reach a dry queue, through one device cycle behind that arrival.
+A dry queue has released every buffer that it held. This part is an upper bound: a dry queue whose next cycle is not yet taken loses nothing.
+A buffer of digital silence never counts in this part. Late idle silence loses nothing.
+The first part counts silence too. A worker that stalls while the output plays idle silence moves the count, and nothing audible is lost.
+The Mac capture measured both parts once: a stalled worker lost 422 frames and the count rose by 512; two stalls in idle silence added 1285 and 1842.
 It is `null` for an output that fails instead, as ALSA does.
 `timing.late_chunks` counts the contiguous chunks that were due more than 20 ms before the output could play them.
 The count acts on nothing: a late chunk writes at once, keeps the anchor, and records its error.
@@ -630,6 +647,7 @@ Each captured pattern frame names its own number, so the analysis needs no corre
   A positive offset is late. The analysis takes one offset at each input callback: mean, spread, minimum, maximum, and slope.
 - **Missing frames.** The sent frames that never left: at the head of a segment, inside it, and at its tail.
   A clear drops queued audio, so a cut segment always misses its tail.
+  A segment that runs out must miss none. `--transition end` and `--transition gap` runs check that.
 - **Silence.** The time between the last frame of one segment and the first frame of the next.
   The analysis also gives both times relative to the server time of the clear.
 - **Status.** The first lead, the first wait, the start error, the last errors, and the dropped frames that the player reported for each segment.

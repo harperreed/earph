@@ -224,7 +224,7 @@ The `scheduled` flag chose between a restart and no restart. No clear restarts t
 The worker instead remembers where the last scheduled frame ended, and counts only scheduled frames as held audio.
 A clear after the audio played out reports `clear_held_frames: 0`.
 
-Side finding B is not traced to its cause. See "Tail frames" below.
+Side finding B is traced and fixed. See "Tail frames" below.
 
 The worker tests give the clocked output a 150 ms start and a 100 ms head start after a clear on playing audio.
 Before this unit that clear lost 6323 frames. Now it loses none, the first wait stays below 20 ms, and the audio leaves on time.
@@ -344,7 +344,7 @@ The Mac build of the second round ran the loopback harness on 2026-11-23. The de
 The build without the late anchor rule ran two more loaded clear runs: no interior hole, no missing head frame, and every counter at 0.
 One run of six segments with a stream end between them lost 61 and 46 tail frames in two segments. `starved_frames` and `output_discarded_frames` stayed 0.
 
-No run starved the output, so no run has shown `starved_frames` move on a Mac.
+No run starved the output, so no run had shown `starved_frames` move on a Mac. Later runs did; see "Tail frames".
 A Bluetooth output and a real Music Assistant skip remain untested with this change.
 
 ### U6: independent producer and documents
@@ -648,50 +648,107 @@ What this says about the start drop:
 Other findings of these runs:
 
 - Measured: in 8 of 51 segments that ran out, the last 1 to 56 frames never left the device.
-  `dropped_frames` did not count them. The cause is not traced; see "Tail frames" below.
+  `dropped_frames` did not count them. See "Tail frames" below for the cause and the fix.
 - Measured: `earph sendspin init`, `token`, `pair`, and playback work over SSH with a keychain file and its password.
   Each command completed without waiting for a prompt. The keychain search list did not change.
 - The pinned peer's source hash checks pass on the Mac with Python 3.13.5 and the packages of `peer-requirements.txt`.
 
 ### Tail frames
 
-A source reading on November 23, 2026 looked for the 1 to 56 tail frames. It ran no Mac code and found no proven cause.
+Traced and fixed on November 23, 2026 with captures on the Mac build host.
+The device was the silent loopback device on the AudioQueue route. It runs at 48 kHz with a device buffer of 512 frames.
+A run counts only when its recorder reported no callback gap and no overlap. Every run below counts, unless a line says otherwise.
+Each statement says whether it is measured or inferred.
 
-What the reading rules out:
+The loss, measured on the build of `93133c7`:
 
-- The worker. It hands every frame of a chunk to the output before it writes idle silence.
-  The Linux worker tests capture every segment that runs out complete, to the last frame.
-- The timeline. It drops queued audio only at a clear, a stream end, or a lost role.
-- The gain ramp. It changes samples and removes none, and no ramp runs at a segment's end.
-- The scheduler's late drop. It drops at the head of a chunk and counts each frame in `dropped_frames`.
+- Five runs of twenty 3 s segments: 16 of 100 segments lost their last 14 to 58 frames, 639 frames in all.
+- Two stream end runs lost 1 and 3 of 20 tails. A gap run lost 4 of 20.
+- With twelve busy processes beside them, a stream end run lost 6 of 20 and a gap run lost 2 of 20.
+- `starved_frames`, `output_discarded_frames`, `late_chunks`, and `dropped_frames` stayed 0 in all five runs.
+- The analysis found no unidentified frame and no unmatched run. The frames never left the device.
 
-What the reading finds:
+An earlier source reading named three cases: a close dropped a staged tail, the frames passed the queue clock, or the analysis missed them.
+None holds as written. No close dropped the tail: a gap run has no close near the tail and loses it too.
+The frames did not leave late, and the analysis missed none.
+They did not pass the queue clock either, so the counter of the second round stayed flat.
 
-- The Core Audio system route stages audio in whole slots of one period, 64 frames with the command's default.
-  A tail shorter than one slot stays in the staging ring until more frames arrive.
-  See `Slots::fill` in `crates/earph-coreaudio/src/playback/system.rs` and its test `sdk_staging_reads_real_float_payload_and_keeps_short_tail_until_eof`.
-  The size fits: the lost tails were all shorter than 64 frames.
-- That tail leaves with the next frames, and idle silence supplies them within about 20 ms.
-  A close of the queue drops a tail that still waits: a stream end, a stop, and, before U10, a full clear.
-- The reading does not explain the loss. In every run the capture driver waited 0.5 s or longer between the last audio and the next close.
-  Idle silence should have moved the tail out long before.
+The cause, measured with a throwaway trace build. Branch `diag/coreaudio-tail-trace` holds it; it is not for merge.
+The trace printed every enqueue: its payload position, the start time that the queue returned, the queue clock, and the frames in unreleased buffers.
 
-The holes of the first U10 build suggest a fourth cause, and the likely one.
-The last slot holds the audio tail and the first idle silence. Idle silence starts only 20 ms before the queue runs dry.
-A worker that stalls longer hands that slot to the queue behind its clock, and the queue never plays it.
-That loses exactly the tail, 1 to 63 frames, and no counter moved. `timing.starved_frames` now counts it.
-Not confirmed: no capture has run with that counter.
+- Three runs, 60 segments: 13 lost tails, 344 frames.
+- Each lost tail equals the accepted frames modulo 64 at the end of the audio, in all 13 segments. The loss is the audio tail of the last staged slot.
+- That slot left staging only with the first idle silence. Idle silence starts when the output holds less than 20 ms.
+  So the slot reached the queue 780 to 882 frames ahead of the queue clock.
+- The queue returned a start time right behind the predecessor in every case, ahead of its clock. It reported no loss.
+- The queue released its buffers in whole 512-frame device cycles.
+- In all 13 lost segments the queue had released every earlier buffer, and it had released them up to a point inside a cycle.
+- One rule fits all 60 segments: the queue takes a device cycle when its clock is 512 frames before the start of that cycle.
+  A tail whose cycle was already taken never played. A slot arrived in time with the clock 516 frames before its cycle, and too late at 504.
+  So a buffer needs 512 to 1024 frames of lead on the queue clock, by its place in the cycle.
+- The queue was dry at 25 tail slots. 13 lost a tail, 9 began exactly at a cycle that was not yet taken, and 3 held no tail audio.
+- Inferred: a cycle that finds the queue dry plays silence to its end, and the queue drops what it later places inside that cycle.
+  AudioQueue is closed source. The holes of the first U10 build show the same: whole buffers lost, and the offset unchanged.
+- That reading also guessed that a stalled worker hands the last slot to the queue too late. The slot is too late, but no stall is needed.
+  Measured: the first idle silence arrives 780 to 882 frames ahead of the clock in every segment, and the queue needs up to 1024.
 
-Before that reading, the cause was one of three, and only a capture can tell them apart:
+The fix:
 
-1. Idle silence did not follow the audio in those segments, and a later close dropped the staged tail.
-   Then `timing.output_discarded_frames` grows by the missing frames at a stream end.
-   A full clear no longer closes the queue, so the tail then leaves late, as an unmatched run in the analysis.
-2. The frames passed the queue clock and were lost behind it. Then the counter stays flat.
-3. The frames left and the analysis did not match them. Then `unidentified_frames` or `unmatched_runs` holds them.
+- The worker flushes the output when no scheduled frame follows and the last accepted frame was scheduled.
+- The Core Audio system route then enqueues the staged tail as one short buffer. The hardware route and ALSA stage nothing, so their flush does nothing.
+- The tail now leaves with its audio, up to 100 ms ahead of the queue clock. It no longer waits for idle silence.
+- Unchanged: a full clear keeps the output running, the scheduled depth stays 100 ms, and idle silence keeps its depth and its start.
+- A flush never splits frames. A tail waits while a whole slot lies before it or while the queue credit is smaller than the tail.
 
-No fix landed for this finding. The new counter and the analysis fields narrow it at the next capture.
-`--transition end` runs show case 1 best, because each segment there ends with a close.
+The count:
+
+- `timing.starved_frames` now also counts audible frames that reach a dry queue: one that has released every earlier buffer.
+- The count runs through one device cycle behind the dry arrival, because the taken cycle can hold that much.
+- It is an upper bound. A dry queue whose next cycle was not yet taken loses nothing; the trace showed 9 such arrivals.
+- A buffer of digital silence never counts there. Late silence loses nothing.
+- The cycle length comes from the device buffer size and both rates. An unknown rate counts the dry buffer alone.
+
+Measured on the build of `c73a986`:
+
+- The same five runs of twenty 3 s segments: no tail lost in 100 segments.
+  No head frame lost, no interior hole, no unidentified frame, and no unmatched run.
+- Both stream end runs, the gap run, and the loaded stream end run kept every counter at 0.
+- The loaded gap run counted 1499 starved frames between two segments and lost no frame.
+  Inferred: the worker stalled while the output played idle silence, and the queue clock passed that silence.
+  The first part of the count has counted silence since the second round. The trace build below measured two such stalls.
+- A skip run and a loaded skip run of eleven 4 s segments, to check U10: no head frame lost, no hole, and every counter 0.
+  Old audio ran 97.9 ms to 100.1 ms past each clear, and new audio left 199.2 ms to 200.3 ms after it.
+  `first_wait_us` read 0 and `clear_held_frames` read 4736 at each of the 20 clears.
+
+Measured on a trace build of the fix. Branch `diag/coreaudio-starved-trace` holds it; it is not for merge.
+It printed each dry arrival and each change of the starved count.
+
+- Eight gap runs of twenty 3 s segments, seven of them loaded: no tail lost in 160 segments.
+- The first idle silence reached a dry queue 72 times in the 140 loaded segments. It is silence: none counted, and no frame was lost.
+- One run without harness load had one real starvation, inside a segment.
+  An audible buffer reached a dry queue 520 frames ahead of the queue clock and 90 frames into a device cycle.
+  The capture misses exactly the other 422 frames of that cycle. The count rose by 512, its upper bound.
+  `late_chunks` stayed 0, and the first part of the count saw nothing: the buffer lay ahead of the clock.
+  Inferred: the worker wrote nothing for about 89 ms. The queue held 520 frames ahead of its clock, of the 4800 that the worker keeps there.
+- The same run had two stalls during idle silence. The first part of the count rose by 1285 and 1842 frames. No frame was lost.
+- Not known: why the worker stalled three times in a run without harness load. The host ran other work.
+- Inferred from the cycle rule: the 100 ms scheduled depth survives a stall of 79 ms to 89 ms on this device, not 100 ms.
+  The queue takes its audio 512 to 1024 frames before its clock reaches it.
+
+Tests: `an_audio_tail_shorter_than_one_staged_buffer_leaves_with_its_audio` in the Sendspin worker tests models the staging and the render lead.
+Before the worker change it lost exactly its 37 tail frames. The Core Audio unit tests cover the short buffer and the dry count.
+
+Unverified:
+
+- The cycle rule on any other device. The capture covers one virtual device with a 512-frame buffer at the stream's own rate.
+  A Bluetooth output, a real DAC, and a rate conversion are untested.
+- That the dry count stays an upper bound elsewhere. It assumes that a device takes at most one device buffer in a cycle.
+- The cause of the 1499 frames in the loaded gap run of the fix build. That build has no trace.
+- Starved audio of a muted stream. Mute writes digital silence, so the second part of the count skips it.
+- A real Music Assistant server with this build.
+- Idle silence still reaches the queue late. The 30 ms idle depth leaves 416 to 928 frames beyond what the device has taken; inferred from the cycle rule.
+  Measured: no capture lost a head frame, and the trace build saw no audible dry arrival at an anchor in 160 segments.
+  A design for later: pace idle silence against the released buffers, not against the queue clock.
 
 ### Local playback into the loopback device
 
