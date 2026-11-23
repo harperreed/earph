@@ -739,6 +739,10 @@ It printed each dry arrival and each change of the starved count.
 - Inferred from the cycle rule: the 100 ms scheduled depth survives a stall of 79 ms to 89 ms on this device, not 100 ms.
   The queue takes its audio 512 to 1024 frames before its clock reaches it.
 
+Measured on the build of `3a5516a`, which holds the wider count: one skip run of eleven 4 s segments and one stream end run of twenty 3 s segments.
+No head frame lost, no hole, no tail lost, and every counter 0. `clear_held_frames` read 4672 or 4736 at the 10 clears.
+One earlier skip run of that build did not start: the player timed out on its local IPC while the host ran other work at a load average of 34.
+
 Tests: `an_audio_tail_shorter_than_one_staged_buffer_leaves_with_its_audio` in the Sendspin worker tests models the staging and the render lead.
 Before the worker change it lost exactly its 37 tail frames. The Core Audio unit tests cover the short buffer and the dry count.
 
