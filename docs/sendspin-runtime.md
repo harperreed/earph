@@ -95,6 +95,8 @@ The transport never re-encrypts, retransmits, or resumes that write on another s
 RFC fragmentation and Ping/Pong remain below the complete-message session boundary.
 The driver sends a Ping every `ping_ms` and ends the connection with `Deadline` when no frame arrives within `pong_ms` of that Ping.
 Every frame from the peer answers a pending Ping: a Pong, a Ping, and any message.
+The driver judges that allowance only after its socket had nothing to read and its runtime parked once with the allowance spent.
+A Network thread that stalled past the allowance therefore reads a waiting answer first.
 A peer that still sends audio or clock replies is therefore never lost for a late Pong.
 The worker samples checked monotonic microseconds when WebSocket delivery returns a complete message.
 Its single `ReceiveStamp` survives ciphertext queues, plaintext queues, and final-fragment reassembly.
@@ -294,6 +296,8 @@ A clear then plays on for the buffer length: `buffer_frames` / 48000 s, about 5 
 The worker therefore refuses an ALSA buffer that holds more than the declared lead time: more than 7200 frames, which is 150 ms.
 The source then closes at its start with `CAPABILITY_UNSUPPORTED`, before it opens the output.
 `earph sendspin` checks the same limit first, starts no session, and names `--buffer 7200`.
+Without `--output` the command keeps the Engine's approved output, and `--buffer` changes nothing.
+The refusal then says to pass `--output NAME` together with `--buffer 7200` or less.
 The limit comes from the specification: while a stream runs, the declared `required_lead_time_ms` must be at least the audio that the backend can still play after a `stream/clear`.
 The server owes the next audio a head start of `min_buffer_ms`, 200 ms, so the longest admitted buffer leaves 50 ms.
 Before this guard a buffer above about 9600 frames held more than that head start, and each clear dropped new audio as late.
@@ -489,6 +493,11 @@ The source observation shows why the runtime retries:
 - `last_end_code` holds the WebSocket close code of a `peer_closed`, or the HTTP status of an `upgrade_failed` or `upgrade_refused`.
 
 A restored connection keeps `last_end`. `earph status` prints the attempt and the last end while the phase is `reconnecting`.
+
+The closed observation of a session shows the end of its latest connection or attempt, with the attempts and reconnects counted so far.
+An end without a name there shows `last_end: null`: a protocol violation, a failed credential load, or a source that closed for its own reason.
+The session error then tells the reason. No earlier end stays in its place.
+A session that closes before its next attempt begins keeps the end of the last one.
 
 #### Refused or gone
 

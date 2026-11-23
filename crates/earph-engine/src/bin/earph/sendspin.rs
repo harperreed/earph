@@ -4,7 +4,7 @@ use crate::{
     Arguments, clock, decibel_text,
     link::{Failure, Link, Outcome, Target, text},
     pairing,
-    play::{INTERRUPTED, announce_output, prepare_output, stop_own},
+    play::{INTERRUPTED, announce_output, keeps_output, prepare_output, stop_own},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earph_credentials::NativeConfig;
@@ -170,6 +170,7 @@ fn stream(
     interrupted: &AtomicBool,
 ) -> Outcome<u8> {
     let state = link.state()?;
+    let kept = keeps_output(&arguments.output, &state);
     prepare_output(link, arguments, &state)?;
     if let Some(millidecibels) = arguments.volume_millidecibels {
         link.mutate(
@@ -178,7 +179,7 @@ fn stream(
         )?;
     }
     let state = link.state()?;
-    check_buffer(&state["output"])?;
+    check_buffer(&state["output"], kept)?;
     announce_output(link, &state);
     link.mutate(
         json!({"method": "sources.sendspin.start", "device_id": state["output"]["device_id"]}),
@@ -249,14 +250,22 @@ fn stream(
 
 /// Refuses an ALSA buffer that holds more audio than the lead time that this player declares.
 /// A track change leaves the audio in that buffer to play on, and the Engine starts no Sendspin source for it.
-fn check_buffer(output: &Value) -> Outcome<()> {
+/// `kept` says that the command kept the Engine's approved output, so its `--buffer` changed nothing.
+fn check_buffer(output: &Value, kept: bool) -> Outcome<()> {
     let limit = unbounded_buffer_limit_frames(RATE as u32);
     let frames = output["buffer_frames"].as_u64().unwrap_or(0);
     if output["backend"] != "alsa" || frames <= limit {
         return Ok(());
     }
+    let fix = if kept {
+        format!(
+            "The Engine keeps its approved output, and --buffer alone does not change it. Pass --output NAME together with --buffer {limit} or less"
+        )
+    } else {
+        format!("Use --buffer {limit} or less")
+    };
     Err(Failure::usage(format!(
-        "the output buffer of {frames} frames is too long for a Sendspin stream. A track change leaves the audio in that buffer to play on, and this player declares {REQUIRED_LEAD_TIME_MS} ms for it. Use --buffer {limit} or less"
+        "the output buffer of {frames} frames is too long for a Sendspin stream. A track change leaves the audio in that buffer to play on, and this player declares {REQUIRED_LEAD_TIME_MS} ms for it. {fix}"
     )))
 }
 /// Reads the Engine's credential recovery fact once the failed connection has retired.
@@ -475,17 +484,47 @@ mod tests {
     fn an_alsa_buffer_beyond_the_declared_lead_time_is_refused_with_the_limit() {
         let output =
             |backend: &str, frames: u64| json!({"backend": backend, "buffer_frames": frames});
-        assert!(check_buffer(&output("alsa", 256)).is_ok());
-        assert!(check_buffer(&output("alsa", 7200)).is_ok());
-        let refusal = check_buffer(&output("alsa", 7201)).unwrap_err();
+        assert!(check_buffer(&output("alsa", 256), false).is_ok());
+        assert!(check_buffer(&output("alsa", 7200), false).is_ok());
+        let refusal = check_buffer(&output("alsa", 7201), false).unwrap_err();
         assert_eq!(refusal.exit, 2);
         assert!(
-            refusal.message.contains("7201 frames") && refusal.message.contains("--buffer 7200"),
+            refusal.message.contains("7201 frames")
+                && refusal.message.ends_with("Use --buffer 7200 or less"),
             "{}",
             refusal.message
         );
         // The worker bounds what a Core Audio output holds, whatever its buffer.
-        assert!(check_buffer(&output("core_audio", 16384)).is_ok());
+        assert!(check_buffer(&output("core_audio", 16384), false).is_ok());
+    }
+    /// Without `--output` the command keeps an approved output, and `--buffer` then changes nothing.
+    #[test]
+    fn a_kept_output_with_a_long_buffer_gets_a_hint_that_works() {
+        assert!(check_buffer(&json!({"backend": "alsa", "buffer_frames": 256}), true).is_ok());
+        let refusal =
+            check_buffer(&json!({"backend": "alsa", "buffer_frames": 9600}), true).unwrap_err();
+        assert_eq!(refusal.exit, 2);
+        assert!(
+            refusal.message.contains("9600 frames"),
+            "{}",
+            refusal.message
+        );
+        assert!(
+            refusal.message.ends_with(
+                "The Engine keeps its approved output, and --buffer alone does not change it. Pass --output NAME together with --buffer 7200 or less"
+            ),
+            "{}",
+            refusal.message
+        );
+    }
+    #[test]
+    fn only_a_command_without_an_output_name_keeps_an_approved_output() {
+        let approved = json!({"output": {"backend": "alsa"}, "output_consented": true});
+        assert!(keeps_output(&None, &approved));
+        assert!(!keeps_output(&Some("headphones".into()), &approved));
+        let unapproved = json!({"output": {"backend": "alsa"}, "output_consented": false});
+        assert!(!keeps_output(&None, &unapproved));
+        assert!(!keeps_output(&None, &json!({"output": null})));
     }
     #[test]
     fn a_refusal_by_the_server_gets_its_own_failure_text() {

@@ -381,9 +381,16 @@ impl SilencePacer {
     }
 }
 
+/// Expands to the declared lead time in milliseconds as a literal, so a constant message can hold it.
+macro_rules! required_lead_time_ms {
+    () => {
+        150
+    };
+}
+pub(crate) use required_lead_time_ms;
 /// The lead time that the player declares before any device latency.
 /// The server must send each chunk this far ahead of its timestamp. Admitted, not measured.
-pub const REQUIRED_LEAD_TIME_MS: u64 = 150;
+pub const REQUIRED_LEAD_TIME_MS: u64 = required_lead_time_ms!();
 
 /// Returns the longest buffer, in frames, of an output that gets no write bound.
 /// Such an output takes scheduled audio until its buffer is full, and a full clear leaves all of it to play on.

@@ -145,13 +145,18 @@ fn only_output(link: &mut Link) -> Outcome<String> {
         ))),
     }
 }
+/// True when a command without an output name keeps the output that the Engine already approved.
+/// `--period` and `--buffer` then change nothing.
+pub fn keeps_output(named: &Option<String>, state: &Value) -> bool {
+    named.is_none() && !state["output"].is_null() && state["output_consented"] == true
+}
 pub fn prepare_output(link: &mut Link, arguments: &Arguments, state: &Value) -> Outcome<()> {
     let endpoint = match &arguments.output {
         Some(name) if name.trim().is_empty() => {
             return Err(Failure::usage("--output needs an output name"));
         }
         Some(name) => choose(link, name)?,
-        None if !state["output"].is_null() && state["output_consented"] == true => return Ok(()),
+        None if keeps_output(&arguments.output, state) => return Ok(()),
         None => only_output(link)?,
     };
     let output = json!({

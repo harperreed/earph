@@ -53,7 +53,11 @@ const SCHEDULE: EngineError = EngineError::new(
 /// Its buffer is the bound, and the declared lead time must cover a full buffer that plays on after a clear.
 const LONG_BUFFER: EngineError = EngineError::new(
     ErrorCode::CapabilityUnsupported,
-    "Sendspin needs an ALSA buffer no longer than its declared lead time of 150 ms",
+    concat!(
+        "Sendspin needs an ALSA buffer no longer than its declared lead time of ",
+        crate::sendspin_schedule::required_lead_time_ms!(),
+        " ms"
+    ),
 );
 const BUDGET: EngineError = EngineError::new(
     ErrorCode::ResourceBudgetExceeded,
@@ -1158,6 +1162,15 @@ mod tests {
         assert_eq!(
             reducer.phase(player(2, true, false)),
             SendspinTransportPhase::Preparing
+        );
+    }
+    #[test]
+    fn the_long_buffer_refusal_names_the_declared_lead_time() {
+        let lead = format!("lead time of {REQUIRED_LEAD_TIME_MS} ms");
+        assert!(
+            LONG_BUFFER.message.ends_with(&lead),
+            "{}",
+            LONG_BUFFER.message
         );
     }
     #[test]
