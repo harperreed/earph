@@ -132,6 +132,12 @@ async def read_player(enc):
             report({"stage": "closed"})
             return
         kind = json.loads(message.data)["type"]
+        if kind == "client/goodbye":
+            # The pinned model sets aside a reason that the pinned server does not know.
+            goodbye = core.ClientGoodbyeMessage.from_json(message.data).payload
+            report({"stage": "goodbye", "reason": None if goodbye.reason is None else goodbye.reason.value,
+                "unrecognized_reason": goodbye.unrecognized_reason})
+            continue
         assert kind == "client/state", kind
         # The pinned model applies the server's own field rules.
         state = core.ClientStateMessage.from_json(message.data).payload

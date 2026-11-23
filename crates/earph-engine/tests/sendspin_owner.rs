@@ -709,8 +709,11 @@ mod linux {
         let mut peer = bench.connect("player-1");
         bench.stream(&mut peer);
         bench.end("sessions.stop");
-        // The owner cancelled the connection, so the peer's socket has ended.
-        drop(peer);
+        // The owner said why it left, and then ended the connection.
+        assert_eq!(
+            peer.serve_to_close("the stopped connection ends"),
+            Some(json!({"reason":"user_request"}))
+        );
         // The file device truncates on open, so this capture belongs to the second session only.
         let mut peer = bench.connect("player-2");
         assert_eq!(
@@ -738,10 +741,18 @@ mod linux {
             "{playback}"
         );
         assert_eq!(playback["timing"]["qualification"], "unqualified");
-        drop(peer);
+        assert_eq!(
+            peer.serve_to_close("the paused connection ends"),
+            Some(json!({"reason":"user_request"}))
+        );
         let mut peer = bench.connect("player-2");
         let (_, pad) = bench.stream(&mut peer);
         bench.shutdown();
+        // A player that shuts down says so. The goodbye did not hold the exit past its deadline.
+        assert_eq!(
+            peer.serve_to_close("the connection ends with the owner"),
+            Some(json!({"reason":"shutdown"}))
+        );
         bench.assert_capture_is_exact(pad);
     }
     fn a_wrong_server_key_is_denied_without_audio() {
@@ -799,8 +810,11 @@ mod linux {
         assert_eq!(state["muted"], true);
         assert_eq!(state["sendspin_playback"], Value::Null);
 
-        // The closed connection tells the server that this player left.
-        peer.serve_to_close("the retired connection ends");
+        // The player tells the server that the user took it away, and then closes the connection.
+        assert_eq!(
+            peer.serve_to_close("the retired connection ends"),
+            Some(json!({"reason":"user_request"}))
+        );
         bench.wait("the retired connection retires", |bench| {
             bench.phase() == "disconnected"
         });

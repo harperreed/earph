@@ -10,7 +10,7 @@ use earph_core::{
     sendspin_source::*,
 };
 use earph_network::sendspin::{
-    DriverError, MonotonicDomain, PlayerObservation, SendspinHandle, SendspinObserver,
+    DriverError, Farewell, MonotonicDomain, PlayerObservation, SendspinHandle, SendspinObserver,
 };
 use earph_sendspin::{
     player::{
@@ -215,13 +215,20 @@ struct Held {
     scheduled: bool,
 }
 
+/// The flags that the worker handle shares with a source.
+pub(super) struct Flags {
+    /// Ends the source without a queued action.
+    pub cancel: Arc<AtomicBool>,
+    /// Set once the owner shuts down.
+    pub shutting_down: Arc<AtomicBool>,
+}
+
 pub(super) struct SendspinPlayback {
     settings: Settings,
     handle: SendspinHandle,
     observer: SendspinObserver,
     clock: MonotonicDomain,
-    /// The worker handle sets this flag to end the source without a queued action.
-    cancel: Arc<AtomicBool>,
+    flags: Flags,
     state: PlayerState,
     reducer: Reducer,
     output: Box<dyn Output>,
@@ -279,7 +286,7 @@ impl SendspinPlayback {
         clock: MonotonicDomain,
         binding: PlayerBinding,
         shared: Arc<Mutex<SendspinSourceObservation>>,
-        cancel: Arc<AtomicBool>,
+        flags: Flags,
         events: &SyncSender<Event>,
     ) -> Option<Self> {
         let epochs = settings.snapshot.epochs;
@@ -288,7 +295,7 @@ impl SendspinPlayback {
             handle,
             clock,
             binding,
-            (shared.clone(), cancel),
+            (shared.clone(), flags),
             events,
         );
         match prepared {
@@ -304,7 +311,7 @@ impl SendspinPlayback {
         handle: SendspinHandle,
         clock: MonotonicDomain,
         binding: PlayerBinding,
-        (shared, cancel): (Arc<Mutex<SendspinSourceObservation>>, Arc<AtomicBool>),
+        (shared, flags): (Arc<Mutex<SendspinSourceObservation>>, Flags),
         events: &SyncSender<Event>,
     ) -> Result<Self, EngineError> {
         let epochs = settings.snapshot.epochs;
@@ -372,7 +379,7 @@ impl SendspinPlayback {
             observer: handle.observer(),
             handle,
             clock,
-            cancel,
+            flags,
             state,
             reducer,
             output,
@@ -456,11 +463,21 @@ impl SendspinPlayback {
         None
     }
     /// Stops the output, cancels the connection, and reports the closed source once.
+    /// A close without an error is local: a stop, a pause, a takeover by another source, or a shutdown.
+    /// The server then learns the reason from a goodbye.
     pub(super) fn close(&mut self, error: Option<EngineError>) -> Result<(), EngineError> {
         if self.published.phase == SendspinTransportPhase::Closed {
             return Ok(());
         }
-        self.handle.cancel();
+        // Network sends the goodbye on its own thread. The output stops here without a wait for it.
+        // A source that failed gives no reason: none of the specification's reasons would be true.
+        match error {
+            None if self.flags.shutting_down.load(Ordering::Acquire) => {
+                self.handle.leave(Farewell::Shutdown)
+            }
+            None => self.handle.leave(Farewell::UserRequest),
+            Some(_) => self.handle.cancel(),
+        }
         let stopped = self.output.stop();
         // A closed source holds no anchor. Its cumulative timing facts stay readable.
         self.scheduler.reset();
@@ -528,7 +545,7 @@ impl SendspinPlayback {
     pub(super) fn step(&mut self) -> Result<bool, EngineError> {
         // A closed source reports nothing more. A set flag ends the source like a stop.
         if self.published.phase == SendspinTransportPhase::Closed
-            || self.cancel.load(Ordering::Acquire)
+            || self.flags.cancel.load(Ordering::Acquire)
         {
             return Ok(true);
         }

@@ -193,6 +193,11 @@ pub fn the_player_plays_streams_from_the_pinned_python_server() {
     // The stop cancels the connection. A peer close would start a reconnect.
     let stop = bench.earph(&["stop"]).finish();
     assert_eq!(stop.status.code(), Some(0), "{}", text(&stop.stderr));
+    // The player says why it leaves, and the pinned model knows that reason.
+    assert_eq!(
+        server.stage("goodbye"),
+        json!({"stage":"goodbye","reason":"user_request","unrecognized_reason":null})
+    );
     server.stage("closed");
     // The peer exits once its command input ends.
     server.commands = None;

@@ -243,6 +243,8 @@ pub(crate) struct Worker {
     queued: Arc<AtomicUsize>,
     retiring: Arc<AtomicBool>,
     cancel: Option<Arc<AtomicBool>>,
+    /// Set once the owner shuts down. A Sendspin source that closes afterwards tells its server so.
+    shutting_down: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
     pub view: Arc<Mutex<PlanView>>,
     pub progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
@@ -259,13 +261,17 @@ impl Worker {
         let q = queued.clone();
         let v = view.clone();
         let retirement = retiring.clone();
-        let join = thread::spawn(move || run(receiver, events, q, v, observations, retirement));
+        let shutting_down = Arc::new(AtomicBool::new(false));
+        let leaving = shutting_down.clone();
+        let join =
+            thread::spawn(move || run(receiver, events, q, v, observations, (retirement, leaving)));
         Self {
             sender,
             events: event_receiver,
             queued,
             retiring,
             cancel: None,
+            shutting_down,
             join: Some(join),
             view,
             progress,
@@ -278,6 +284,10 @@ impl Worker {
                 .load(Ordering::Acquire)
                 .checked_add(actions)
                 .is_some_and(|queued| queued <= if safety { COMMANDS } else { ORDINARY_COMMANDS })
+    }
+    /// Records that the owner shuts down. Call it before the cancel that ends the active source.
+    pub fn announce_shutdown(&self) {
+        self.shutting_down.store(true, Ordering::Release);
     }
     pub fn cancel_active(&self) {
         if let Some(cancel) = &self.cancel {
@@ -345,6 +355,7 @@ impl Worker {
 }
 impl Drop for Worker {
     fn drop(&mut self) {
+        self.announce_shutdown();
         if let Some(cancel) = &self.cancel {
             cancel.store(true, Ordering::Release);
         }
@@ -2295,7 +2306,7 @@ fn run(
     queued: Arc<AtomicUsize>,
     view: Arc<Mutex<PlanView>>,
     progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
-    retiring: Arc<AtomicBool>,
+    (retiring, shutting_down): (Arc<AtomicBool>, Arc<AtomicBool>),
 ) {
     let mut playback: Option<ActiveSource> = None;
     let mut stopped: Option<StoppedSource> = None;
@@ -2445,7 +2456,10 @@ fn run(
                         clock,
                         binding,
                         observation,
-                        cancel,
+                        sendspin::Flags {
+                            cancel,
+                            shutting_down: shutting_down.clone(),
+                        },
                         &events,
                     )
                     .map(|source| ActiveSource::Sendspin(Box::new(source)));
@@ -3143,6 +3157,7 @@ pub(crate) mod tests {
                 queued: Arc::new(AtomicUsize::new(0)),
                 retiring: Arc::new(AtomicBool::new(false)),
                 cancel: None,
+                shutting_down: Arc::new(AtomicBool::new(false)),
                 join: None,
                 view: Arc::new(Mutex::new(PlanView::default())),
                 progress: Arc::new(Mutex::new(None)),

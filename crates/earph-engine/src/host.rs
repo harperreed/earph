@@ -433,6 +433,10 @@ impl OwnerControl<'_> {
             ) || before.source == Some(SourceKind::HttpFlac)
                 && matches!(command.payload, Command::NetworkGrantsRevoke { .. })
             {
+                if matches!(command.payload, Command::OwnerShutdown) {
+                    // A Sendspin source that this cancel ends tells its server why.
+                    worker.announce_shutdown();
+                }
                 worker.cancel_active();
             }
             if !capacity {

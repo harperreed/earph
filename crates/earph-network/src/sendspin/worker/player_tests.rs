@@ -769,6 +769,152 @@ mod player_flush_tests {
         );
         assert!(!p.session.application_pending());
     }
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    }
+    /// A player that leaves for a local reason tells the server why, as the specification asks.
+    #[test]
+    fn a_local_close_sends_what_the_session_owes_and_then_its_goodbye() {
+        use futures_util::StreamExt;
+        use tokio_tungstenite::tungstenite::protocol::Role;
+        for (farewell, reason) in [
+            (Farewell::UserRequest, "user_request"),
+            (Farewell::Shutdown, "shutdown"),
+        ] {
+            let (mut p, mut peer) = pump();
+            activate_through_pump(
+                &mut p,
+                &mut peer,
+                json!(["player@v1"]),
+                json!(["playback"]),
+                7,
+            );
+            // The pump stamps the goodbye on its own clock. That clock must pass this test's small times.
+            std::thread::sleep(Duration::from_millis(20));
+            let records = runtime().block_on(async {
+                let (transport, server) = tokio::io::duplex(65536);
+                let mut socket =
+                    WebSocketStream::from_raw_socket(transport, Role::Client, None).await;
+                let mut pending = None;
+                let deadline = Instant::now() + Duration::from_secs(2);
+                goodbye(&mut p, &mut socket, &mut pending, farewell, deadline).await;
+                assert!(pending.is_none(), "every write reached the socket");
+                drop(socket);
+                let server = WebSocketStream::from_raw_socket(server, Role::Server, None).await;
+                server.collect::<Vec<_>>().await
+            });
+            let mut reader = earph_sendspin::message::Reassembler::new(Default::default());
+            let mut messages = vec![];
+            for record in records {
+                let Ok(Message::Binary(record)) = record else {
+                    continue;
+                };
+                let plain = peer.read(&record);
+                if let Some(message) = reader.push(&plain, fixture::stamp_ms(30)).unwrap() {
+                    messages
+                        .push(serde_json::from_slice::<serde_json::Value>(&message.body).unwrap());
+                }
+            }
+            assert_eq!(
+                messages,
+                [json!({"type":"client/goodbye","payload":{"reason":reason}})]
+            );
+            assert!(!p.session.application_pending());
+        }
+    }
+    /// A server that takes no bytes must not hold a takeover or a shutdown.
+    #[test]
+    fn a_goodbye_that_cannot_leave_ends_at_its_deadline_and_leaves_its_write_uncertain() {
+        use tokio_tungstenite::tungstenite::protocol::Role;
+        let (mut p, mut peer) = pump();
+        activate_through_pump(
+            &mut p,
+            &mut peer,
+            json!(["player@v1"]),
+            json!(["playback"]),
+            7,
+        );
+        std::thread::sleep(Duration::from_millis(20));
+        runtime().block_on(async {
+            // Nobody reads the other end, and it holds one byte.
+            let (transport, _server) = tokio::io::duplex(1);
+            let mut socket = WebSocketStream::from_raw_socket(transport, Role::Client, None).await;
+            let mut pending = None;
+            let asked = Instant::now();
+            let deadline = asked + Duration::from_millis(50);
+            goodbye(
+                &mut p,
+                &mut socket,
+                &mut pending,
+                Farewell::Shutdown,
+                deadline,
+            )
+            .await;
+            let took = asked.elapsed();
+            assert!(
+                took >= Duration::from_millis(50) && took < Duration::from_millis(500),
+                "the goodbye took {took:?}"
+            );
+            assert!(pending.is_some(), "the caller reports the unfinished write");
+        });
+    }
+    /// A session that cannot send yet says nothing and returns at once.
+    #[test]
+    fn a_session_that_cannot_send_leaves_without_a_goodbye() {
+        use tokio_tungstenite::tungstenite::protocol::Role;
+        let (mut p, _peer) = pump();
+        // No activation was admitted, so the session accepts no application message.
+        runtime().block_on(async {
+            let (transport, server) = tokio::io::duplex(65536);
+            let mut socket = WebSocketStream::from_raw_socket(transport, Role::Client, None).await;
+            let mut pending = None;
+            let asked = Instant::now();
+            let deadline = asked + Duration::from_secs(2);
+            goodbye(
+                &mut p,
+                &mut socket,
+                &mut pending,
+                Farewell::Shutdown,
+                deadline,
+            )
+            .await;
+            assert!(asked.elapsed() < Duration::from_millis(500));
+            assert!(pending.is_none());
+            drop(socket);
+            use futures_util::StreamExt;
+            let server = WebSocketStream::from_raw_socket(server, Role::Server, None).await;
+            let sent = server.collect::<Vec<_>>().await;
+            assert!(
+                !sent
+                    .iter()
+                    .any(|frame| matches!(frame, Ok(Message::Binary(_)))),
+                "the session sent {sent:?}"
+            );
+        });
+    }
+    /// The Host and the playback worker both end a connection. The first stated reason stands.
+    #[test]
+    fn the_first_farewell_stands_and_a_cancelled_connection_takes_none() {
+        let handle = SendspinHandle {
+            shared: resource_tests::shared(),
+        };
+        handle.leave(Farewell::Shutdown);
+        handle.leave(Farewell::UserRequest);
+        let state = handle.shared.lock();
+        assert!(state.cancelled);
+        assert_eq!(state.farewell, Some(Farewell::Shutdown));
+        drop(state);
+        // A source that failed cancels without a reason. A later reason would then be untrue.
+        let handle = SendspinHandle {
+            shared: resource_tests::shared(),
+        };
+        handle.cancel();
+        handle.leave(Farewell::UserRequest);
+        assert_eq!(handle.shared.lock().farewell, None);
+    }
     /// The specification tells an unpaired session to ignore `server/unpair`.
     #[test]
     fn a_server_unpair_on_a_connection_without_a_pairing_record_changes_nothing() {

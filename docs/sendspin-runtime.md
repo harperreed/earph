@@ -233,14 +233,16 @@ Out of Sendspin, for example `sessions.start` with `takeover: true` during a str
    From here Core refuses every event and every progress report of that connection with `STALE_SESSION`.
 3. The Host sends the new source's start action. Sending it sets the cancel flag of the Sendspin source.
 4. The worker takes the start action. It closes the Sendspin source first: it cancels the connection handle, stops the output, and resets the scheduler.
+   The cancel carries the goodbye reason. Network sends the goodbye on its own thread, and the worker does not wait for it.
    The stop drops the audio that the output held. The timeline and its queued chunks go with the source.
    No source owns the output now.
 5. The worker prepares the new source, which opens the output. The new source owns the output and stays muted until an explicit unmute.
 6. The Host runtime sees the released fence. It revokes the admission policy, joins Network, and joins the credential supervisor.
    The phase goes from `closing` to `disconnected`. It drops the reconnect facts, so no retry runs and no attempt opens the output.
 
-The server learns the truth from the closed connection, as it does after `sessions.stop`.
-The player sends no `client/goodbye` and no `client/state` with `available: false` first; neither exists in this player yet.
+The player first sends `client/goodbye` with the reason `user_request`, as it does after `sessions.stop`.
+See [Goodbye on a local close](#goodbye-on-a-local-close).
+It sends no `client/state` with `available: false`; that declaration does not exist in this player yet.
 A chunk of the retired stream has no way back: its socket is cancelled, its timeline is dropped, and Core fences its connection generation.
 The server gets the output back only through a new `sources.sendspin.start`, and that start waits for `disconnected`.
 A takeover during `reconnecting` follows the same steps from step 2. The pending retry ends at step 6.
@@ -264,8 +266,58 @@ A stop or a shutdown after either commit acts on the new session and cancels wha
 The `sendspin_owner` test target covers both directions through a real owner and the in-repo test peer.
 Its takeover cases capture through a FIFO, so the capture keeps the audio of both sources in order.
 They check the retired chunks, the missing reconnect, a takeover during `reconnecting`, and a stop and a shutdown inside a handover.
+The stop, pause, shutdown, and takeover cases also read the goodbye and its reason at the test peer.
 A name runs single cases, for example `cargo test --locked -p earph-engine --test sendspin_owner -- takes`.
 Core tests cover the HTTP directions. No test runs an HTTP or renderer handover with Sendspin through a real owner.
+
+## Goodbye on a local close
+
+The player tells the server why it ends a connection for a local reason.
+The specification defines `client/goodbye` for a deliberate close, and it lets the client close right after that message.
+
+| Local reason | `reason` |
+| --- | --- |
+| `sessions.stop`, `sessions.pause`, and a takeover by another source | `user_request` |
+| `owner.shutdown`, and an owner process that ends with a live source | `shutdown` |
+
+The specification says what the server then does:
+
+- `user_request`: the user asked to disconnect from this server. The server should not connect again by itself.
+- `shutdown`: the client goes offline. The server should connect again by itself.
+
+Both rules mean little here. The specification leaves the next connection to the client when the client dialed, and this player always dials.
+The pinned aiosendspin 10.2.1 server removes the player from its registry at once after either reason.
+Without a goodbye it assumes a restart and keeps the player for 180 seconds.
+A takeover is no `another_server`. That reason names a switch to another Sendspin server, and the pinned Music Assistant provider then shows the player as held elsewhere.
+
+The player sends no goodbye in these cases:
+
+- The source failed, for example on an output fault. No reason of the specification fits.
+- The connection ended by itself, or its permit expired.
+- The server never activated the session, so the session can send nothing.
+
+`server/unpair` keeps its own goodbye with the reason `unpaired`.
+
+The goodbye is best effort and bounded. The Network thread sends it after the cancel:
+
+1. It finishes the writes that the session already owes the socket.
+2. It sends the goodbye.
+3. It sends the WebSocket Close, as it did before.
+
+Steps 1 and 2 share one bound of 200 ms. Step 3 keeps the transport's close ceiling of one second.
+A socket that takes no bytes ends the attempt at the bound, and the connection closes without the goodbye.
+The playback worker stops the output before any of this and never waits for it.
+A takeover therefore opens the output for its new source as fast as before.
+The phase stays `closing` for at most 200 ms longer, and an owner shutdown waits for that join.
+
+The playback worker and the Host runtime both end a connection, and either can be first.
+Each gives the same reason, and Network keeps the first one.
+A connection that was cancelled without a reason takes none afterwards, so a failed source never says `user_request`.
+The worker learns of a shutdown from a flag that the Host sets before it cancels the source.
+An `owner.shutdown` that fails after that cancel has still said `shutdown`.
+
+Unverified: no test ran a goodbye against a real Music Assistant server.
+The pinned Python peer parses the goodbye with the pinned model; see [Pinned Python player peer](#pinned-python-player-peer).
 
 ## Player stream lifecycle
 
@@ -576,6 +628,7 @@ The case checks these outcomes:
 - Audio stamped 2 seconds ahead and then cleared never reaches the capture and takes no anchor.
 - The audio after the clear reaches the ALSA file capture complete and in order, with no dropped frame.
 - A `stream/end` returns the transport to `buffering`. A second stream on the same connection anchors once and plays complete.
+- After `earph stop`, the pinned `ClientGoodbyeMessage` model reads the goodbye and knows its reason, `user_request`.
 - `earph status --json` shows `unqualified`, `correction: "none"`, one anchor, and a first lead close to the 300 ms that the peer gave.
 
 `client/state` carries `available` at the top level, as the pinned specification requires.

@@ -18,7 +18,7 @@ use earph_core::{
     session::Session,
 };
 use earph_network::sendspin::{
-    ClockConfiguration, DriverError, DriverLimits, MonotonicDomain, Operation,
+    ClockConfiguration, DriverError, DriverLimits, Farewell, MonotonicDomain, Operation,
     SendspinConnectPermit, SendspinObserver, SendspinWorker, roleless_session_limits,
 };
 use earph_sendspin::{
@@ -500,7 +500,16 @@ impl SendspinRuntime {
             }
         }
         let released = session.sendspin_connection() != Some(fence);
-        if (released || connection.lost) && connection.retire() {
+        // A stop, a pause, a shutdown, and a takeover release the session while its connection lives.
+        // A connection that ended by itself is past any goodbye, and Network then ignores the reason.
+        let farewell = released.then(|| {
+            if session.shutdown_requested() {
+                Farewell::Shutdown
+            } else {
+                Farewell::UserRequest
+            }
+        });
+        if (released || connection.lost) && connection.retire(farewell) {
             if connection.uncertain {
                 self.recovery_required = true;
                 session.require_sendspin_credential_recovery();
@@ -682,9 +691,13 @@ impl Connection {
             .map_err(|error| error.code)
     }
     /// Advances retirement by one step that never blocks. Returns true after both workers joined.
-    fn retire(&mut self) -> bool {
+    /// The first step gives Network the reason for its goodbye, before anything cancels the connection.
+    fn retire(&mut self, farewell: Option<Farewell>) -> bool {
         if self.retiring_since.is_none() {
             self.retiring_since = Some(Instant::now());
+            if let Some(farewell) = farewell {
+                self.network.leave(farewell);
+            }
             self.policy.revoke();
             // The flag closes the worker's source without a queued action.
             self.cancel.store(true, Ordering::Release);

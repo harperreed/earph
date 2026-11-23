@@ -360,11 +360,32 @@ struct QueuedEvent {
     player: Option<PlayerObservation>,
     player_metadata: Option<PlayerMetadata>,
 }
+/// Why the player ends a connection on its own. The transport says so in `client/goodbye`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Farewell {
+    /// The user stopped this source or gave the output to another source.
+    UserRequest,
+    /// The player process shuts down.
+    Shutdown,
+}
+impl Farewell {
+    /// The `reason` of the specification's `client/goodbye`.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::UserRequest => "user_request",
+            Self::Shutdown => "shutdown",
+        }
+    }
+}
+/// A local close waits at most this long for its goodbye to leave. Admitted, not measured.
+const GOODBYE_MS: u64 = 200;
 struct State {
     observation: Observation,
     commands: VecDeque<Command>,
     events: VecDeque<QueuedEvent>,
     cancelled: bool,
+    /// The goodbye that the cancelled connection sends before it closes.
+    farewell: Option<Farewell>,
 }
 impl State {
     fn revoke_player(&mut self) {
@@ -427,6 +448,15 @@ impl Shared {
     }
     fn cancel(&self) {
         let mut state = self.lock();
+        state.cancelled = true;
+        state.revoke_player();
+    }
+    /// Cancels with a goodbye. The first reason stands, and a connection that was already cancelled takes none.
+    fn leave(&self, farewell: Farewell) {
+        let mut state = self.lock();
+        if !state.cancelled {
+            state.farewell.get_or_insert(farewell);
+        }
         state.cancelled = true;
         state.revoke_player();
     }
@@ -706,6 +736,7 @@ impl SendspinWorker {
                 commands: VecDeque::new(),
                 events,
                 cancelled: false,
+                farewell: None,
                 observation: Observation {
                     connection_generation: permit.connection,
                     phase: session.phase(),
@@ -804,6 +835,13 @@ impl SendspinWorker {
         }
         Ok(())
     }
+    /// Cancels the connection for a local reason. The transport sends that reason as `client/goodbye`
+    /// before it closes, within a small bound. Call `retire` afterwards, as after any cancel.
+    pub fn leave(&mut self, farewell: Farewell) {
+        if let Some(job) = &self.active {
+            job.shared.leave(farewell);
+        }
+    }
     /// Call only after fresh caller-owned storage recovery resolves the previous uncertain document.
     pub fn acknowledge_recovery(&mut self) -> Result<(), DriverError> {
         if self.active.is_some() {
@@ -832,6 +870,11 @@ impl SendspinHandle {
     }
     pub fn cancel(&self) {
         self.shared.cancel();
+    }
+    /// Cancels the connection for a local reason, and says that reason to the server first.
+    /// The goodbye is best effort and bounded. It never holds this caller.
+    pub fn leave(&self, farewell: Farewell) {
+        self.shared.leave(farewell);
     }
     /// Availability is Engine's declaration; this method verifies only current transport facts.
     pub fn try_player_state(
@@ -1045,6 +1088,62 @@ async fn flush_close_reply<S: AsyncRead + AsyncWrite + Unpin>(
     .await
     .map_err(|_| DriverError::Deadline)?
     .map_err(websocket_error)
+}
+/// Sends `client/goodbye` before a local close: first what the session already owes the socket, then the goodbye.
+/// Best effort. A session that cannot send, a socket that takes no bytes, and a spent deadline all end without it.
+/// A write that did not finish stays in `pending`, and the caller reports it as uncertain.
+async fn goodbye<S: AsyncRead + AsyncWrite + Unpin>(
+    p: &mut Pump,
+    socket: &mut WebSocketStream<S>,
+    pending: &mut Option<(PendingWrite, Instant)>,
+    farewell: Farewell,
+    deadline: Instant,
+) {
+    let mut said = false;
+    loop {
+        let now = p.clock.domain.milliseconds();
+        if pending.is_none() {
+            match p.session.next_write(now) {
+                Ok(Some(write)) => {
+                    let write = PendingWrite {
+                        write,
+                        started: false,
+                    };
+                    *pending = Some((write, deadline));
+                }
+                Ok(None) if !said => {
+                    said = true;
+                    let message = ApplicationMessage::json(
+                        "client/goodbye",
+                        serde_json::json!({"reason":farewell.reason()}),
+                    );
+                    if p.session.send(message, now).is_err() {
+                        return;
+                    }
+                    continue;
+                }
+                _ => return,
+            }
+        }
+        let Some((write, _)) = pending.as_mut() else {
+            return;
+        };
+        let flush = poll_fn(|cx| write.poll(socket, cx, false));
+        if !matches!(
+            tokio::time::timeout_at(deadline.into(), flush).await,
+            Ok(Ok(()))
+        ) {
+            return;
+        }
+        let id = write.write.id;
+        *pending = None;
+        if p.session
+            .complete_write(id, WriteResult::Complete, now)
+            .is_err()
+        {
+            return;
+        }
+    }
 }
 struct Service<T, I> {
     id: I,
@@ -1677,6 +1776,15 @@ async fn run(
     } else {
         shared.terminal(terminal);
     }
+    let farewell = shared.lock().farewell;
+    // The Host revokes its admission as it leaves, and the loop can meet that revocation before the cancel.
+    if matches!(terminal, DriverError::Cancelled | DriverError::Admission)
+        && let Some(farewell) = farewell
+    {
+        let deadline = Instant::now() + Duration::from_millis(GOODBYE_MS);
+        shared.lock().observation.transport_deadline_ms = Some(millis(start, deadline));
+        goodbye(&mut p, &mut socket, &mut pending, farewell, deadline).await;
+    }
     let uncertain = pending.is_some();
     if let Some((w, _)) = pending.take() {
         let _ = p.session.complete_write(
@@ -1755,6 +1863,7 @@ mod resource_tests {
                 commands: VecDeque::new(),
                 events: VecDeque::new(),
                 cancelled: false,
+                farewell: None,
                 observation: Observation {
                     connection_generation: 1,
                     phase: SessionPhase::Active,

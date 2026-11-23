@@ -166,24 +166,29 @@ impl PlayerPeer {
         self.await_json("client/goodbye", true)
     }
     /// Serves clock probes until the client ends the connection.
-    pub fn serve_to_close(mut self, what: &str) {
+    /// Returns the payload of the goodbye that the client sent before it left, if it sent one.
+    pub fn serve_to_close(mut self, what: &str) -> Option<Value> {
         let deadline = Instant::now() + STAGE;
+        let mut goodbye = None;
         loop {
             assert!(Instant::now() < deadline, "peer stage deadline: {what}");
             match self.socket.read() {
                 Ok(Message::Binary(record)) => {
                     let plain = self.channel.read(&record);
-                    if let Some(message) = self.reader.push(&plain, stamp(self.origin)).unwrap() {
-                        self.application(&message, true);
+                    if let Some(message) = self.reader.push(&plain, stamp(self.origin)).unwrap()
+                        && let Some(envelope) = self.application(&message, true)
+                        && envelope.kind == "client/goodbye"
+                    {
+                        goodbye = Some(envelope.payload);
                     }
                 }
                 Ok(Message::Close(_)) | Err(Error::ConnectionClosed | Error::AlreadyClosed) => {
-                    return;
+                    return goodbye;
                 }
                 Ok(_) => {}
                 Err(Error::Io(error)) if idle(&error) => {}
                 // A cancelled client may reset the socket.
-                Err(Error::Io(_) | Error::Protocol(_)) => return,
+                Err(Error::Io(_) | Error::Protocol(_)) => return goodbye,
                 Err(error) => panic!("peer read failed: {error}"),
             }
         }

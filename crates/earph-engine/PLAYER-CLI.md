@@ -148,6 +148,10 @@ The output then runs before the first audio is due, so a slow device start does 
 The status line leaves that silence out of the audio it counts.
 When the server ends the stream, the player stops the output until the next stream starts.
 
+When `stop`, `pause`, `quit`, or Control-C ends the command, the player tells the server why before it disconnects.
+It says `user_request` for `stop`, `pause`, and Control-C, and `shutdown` for `quit`.
+The pinned server then removes the player from its list at once.
+
 A cleared stream, a gap in the stream, and an output underrun on Linux do not end the command.
 The player continues with the next audio that the server sends.
 
