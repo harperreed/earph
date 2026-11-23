@@ -167,6 +167,8 @@ pub struct SendspinSourceObservation {
     pub reconnect_attempts: u64,
     /// Why the latest connection or attempt of this session ended. `None` while none ended.
     /// A restored connection keeps the value.
+    /// `None` also stands for an end without a name here, such as a protocol violation or a failed
+    /// credential load. The session error then tells the reason, and no earlier end stays in its place.
     pub last_end: Option<SendspinConnectionEnd>,
     /// The WebSocket close code or the HTTP status that came with that end.
     pub last_end_code: Option<u16>,

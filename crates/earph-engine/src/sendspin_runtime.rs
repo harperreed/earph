@@ -337,7 +337,7 @@ impl SendspinRuntime {
             return;
         }
         let now = Instant::now();
-        // The end of a connection that closes the session. A healed end goes into the reconnect facts.
+        // The latest end of a session that closes. A healed end goes into the reconnect facts.
         let mut closed = None;
         match event.observation.phase {
             SendspinTransportPhase::AwaitingStream | SendspinTransportPhase::Streaming => {
@@ -374,16 +374,18 @@ impl SendspinRuntime {
                     // The session stays open, and an open phase carries no error.
                     event.error = None;
                     event.observation.phase = SendspinTransportPhase::Reconnecting;
-                } else if terminal.is_some() {
-                    closed = ended;
+                } else {
+                    // A source that closed for its own reason gives an end without a name.
+                    closed = Some(ended.filter(|_| terminal.is_some()));
                 }
             }
             _ => {}
         }
         event.observation = stamped(self.reconnect.as_ref(), event.observation);
-        if let Some((end, code)) = closed {
-            event.observation.last_end = Some(end);
-            event.observation.last_end_code = code;
+        if let Some(ended) = closed {
+            // No earlier end stands in for this one.
+            event.observation.last_end = ended.map(|(end, _)| end);
+            event.observation.last_end_code = ended.and_then(|(_, code)| code);
         }
         // Core refuses an event that the current session no longer owns.
         let _ = session.advance_sendspin(fence.generation, event, now_ns);
@@ -400,7 +402,6 @@ impl SendspinRuntime {
         {
             self.reconnect = None;
         }
-        let restored = self.reconnect.as_ref().map_or(0, |facts| facts.restored);
         if self.connection.is_none()
             && let Some(fence) = wanted
             // A lost connection waits for its delay. A stop meanwhile releases the session at once.
@@ -417,8 +418,10 @@ impl SendspinRuntime {
                     }
                 }
                 // Credentials that fail now deny the session, as they do at its start.
+                // No attempt began, so the reconnect facts still hold the latest end.
                 Err(code) => {
-                    close(session, fence, (0, restored), None, Some(code), now_ns);
+                    let facts = self.reconnect.as_ref();
+                    close(session, fence, facts, 0, None, Some(code), now_ns);
                     let _ = session.complete_sendspin_retirement(fence.generation, now_ns);
                 }
             }
@@ -476,14 +479,10 @@ impl SendspinRuntime {
             };
             if let Some(error) = failure {
                 let frames = connection.adopted.map_or(0, |seen| seen.submitted_frames);
-                close(
-                    session,
-                    fence,
-                    (frames, restored),
-                    orphan_ended,
-                    error,
-                    now_ns,
-                );
+                // This connection or attempt ended now. A failed load has no name.
+                let latest = Some(orphan_ended);
+                let facts = self.reconnect.as_ref();
+                close(session, fence, facts, frames, latest, error, now_ns);
             }
             if orphan_heals && let Some(reconnect) = self.reconnect.as_mut() {
                 // The worker reported no close, so the runtime reports the lost server itself.
@@ -507,8 +506,10 @@ impl SendspinRuntime {
                 session.require_sendspin_credential_recovery();
                 if !released {
                     // The latch refuses every later attempt, so the session ends here.
+                    // The reconnect facts already hold the end of this lost connection.
                     let denied = Some(ErrorCode::AuthDenied);
-                    close(session, fence, (0, restored), None, denied, now_ns);
+                    let facts = self.reconnect.as_ref();
+                    close(session, fence, facts, 0, None, denied, now_ns);
                 }
             }
             if session.sendspin_connection() == Some(fence) {
@@ -569,27 +570,37 @@ impl SendspinRuntime {
         })
     }
 }
+/// Builds the closed observation of a session from its reconnect facts and its latest end.
+/// `latest` is `None` when no connection or attempt ended since those facts were written.
+/// `Some(None)` is an end that has no name here. No earlier end stands in for it.
+fn closed_observation(
+    reconnect: Option<&Reconnect>,
+    submitted_frames: u64,
+    latest: Option<Option<Ended>>,
+) -> SendspinSourceObservation {
+    let closed = SendspinSourceObservation::new(SendspinTransportPhase::Closed, submitted_frames);
+    let mut observation = stamped(reconnect, closed);
+    if let Some(ended) = latest {
+        observation.last_end = ended.map(|(end, _)| end);
+        observation.last_end_code = ended.and_then(|(_, code)| code);
+    }
+    observation
+}
 /// Reports a closed source to Core on behalf of a worker that never owned it.
 fn close(
     session: &mut Session,
     fence: SendspinConnection,
-    (submitted_frames, reconnects): (u64, u64),
-    ended: Option<Ended>,
+    reconnect: Option<&Reconnect>,
+    submitted_frames: u64,
+    latest: Option<Option<Ended>>,
     error: Option<ErrorCode>,
     now_ns: u64,
 ) {
-    let mut observation =
-        SendspinSourceObservation::new(SendspinTransportPhase::Closed, submitted_frames);
-    observation.reconnects = reconnects;
-    if let Some((end, code)) = ended {
-        observation.last_end = Some(end);
-        observation.last_end_code = code;
-    }
     let _ = session.advance_sendspin(
         fence.generation,
         SendspinSourceEvent {
             epochs: fence.epochs,
-            observation,
+            observation: closed_observation(reconnect, submitted_frames, latest),
             error,
         },
         now_ns,
@@ -1004,6 +1015,85 @@ mod tests {
             stamped(None, observed(SendspinTransportPhase::Preparing)),
             observed(SendspinTransportPhase::Preparing)
         );
+    }
+    /// Gives the session the facts of a lost server: one restored connection, then two failed attempts.
+    fn lost_server(session: &Session, runtime: &mut SendspinRuntime) {
+        let now = Instant::now();
+        let mut reconnect = Reconnect::new(session.sendspin_connection().unwrap().generation, now);
+        reconnect.lose(now, Some((SendspinConnectionEnd::PeerClosed, Some(1000))));
+        reconnect.accept(now);
+        reconnect.lose(now, Some((SendspinConnectionEnd::Lost, None)));
+        reconnect.attempt();
+        reconnect.lose(now, Some((SendspinConnectionEnd::UpgradeFailed, Some(503))));
+        reconnect.attempt();
+        runtime.reconnect = Some(reconnect);
+    }
+    fn closed_playback(session: &Session) -> serde_json::Value {
+        let state = serde_json::to_value(session.snapshot()).unwrap();
+        assert_eq!(state["sendspin_playback"]["phase"], "closed", "{state}");
+        state["sendspin_playback"].clone()
+    }
+    /// The latch refuses the next attempt before it begins, so the last attempt is still the latest end.
+    #[test]
+    fn a_session_that_closes_before_its_next_attempt_keeps_the_end_of_the_last_one() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player");
+        lost_server(&session, &mut runtime);
+        runtime.recovery_required = true;
+        let mut worker = Worker::spawn();
+        settle(&mut session, &mut runtime, &mut worker);
+        let closed = closed_playback(&session);
+        assert_eq!(closed["last_end"], "upgrade_failed", "{closed}");
+        assert_eq!(closed["last_end_code"], 503, "{closed}");
+        assert_eq!(closed["reconnect_attempts"], 2, "{closed}");
+        assert_eq!(closed["reconnects"], 1, "{closed}");
+    }
+    /// A third attempt fails its credential load. That end has no name, and no earlier end may stand in for it.
+    #[test]
+    fn a_session_that_closes_on_a_failed_load_counts_that_attempt_and_shows_no_earlier_end() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player");
+        lost_server(&session, &mut runtime);
+        let mut worker = Worker::spawn();
+        settle(&mut session, &mut runtime, &mut worker);
+        assert_eq!(session.snapshot().error, Some(ErrorCode::AuthDenied));
+        let closed = closed_playback(&session);
+        assert_eq!(closed["reconnect_attempts"], 3, "{closed}");
+        assert_eq!(closed["reconnects"], 1, "{closed}");
+        assert_eq!(closed["last_end"], serde_json::Value::Null, "{closed}");
+        assert_eq!(closed["last_end_code"], serde_json::Value::Null, "{closed}");
+    }
+    #[test]
+    fn a_closed_observation_shows_the_latest_end_and_never_an_earlier_one() {
+        let (session, mut runtime) = {
+            let (mut session, runtime) = fixture();
+            start(&mut session, "player");
+            (session, runtime)
+        };
+        lost_server(&session, &mut runtime);
+        let facts = runtime.reconnect.as_ref();
+        let ends = |latest| {
+            let closed = closed_observation(facts, 7, latest);
+            assert_eq!(closed.phase, SendspinTransportPhase::Closed);
+            assert_eq!((closed.submitted_frames, closed.reconnects), (7, 1));
+            (
+                closed.reconnect_attempts,
+                closed.last_end,
+                closed.last_end_code,
+            )
+        };
+        // Nothing ended since the facts were written.
+        let failed = Some(SendspinConnectionEnd::UpgradeFailed);
+        assert_eq!(ends(None), (2, failed, Some(503)));
+        // A refusal ends the session and replaces the earlier end and its code.
+        let unpaired = Some(SendspinConnectionEnd::Unpaired);
+        assert_eq!(
+            ends(Some(Some((SendspinConnectionEnd::Unpaired, None)))),
+            (2, unpaired, None)
+        );
+        // A protocol violation has no name here. The earlier end must not explain it.
+        assert_eq!(ends(Some(None)), (2, None, None));
+        assert_eq!(closed_observation(None, 0, None).last_end, None);
     }
     /// A helper that cannot run fails the load. No Network connection and no worker action exist.
     #[test]
