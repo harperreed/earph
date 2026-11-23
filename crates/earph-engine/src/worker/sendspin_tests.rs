@@ -402,6 +402,13 @@ const STARVATION_DROPS: usize = 1;
 const STARVATION_SLIPS: usize = 2;
 /// A nonzero value blocks the next audible write for this many milliseconds, as a stalled worker thread does.
 static STALL_MS: AtomicUsize = AtomicUsize::new(0);
+/// A nonzero value makes the clocked output stage its frames in whole buffers of this size, as the Core Audio system route does.
+/// A tail that fills no whole buffer waits for more frames or for a flush.
+static STAGED_BUFFER_FRAMES: AtomicUsize = AtomicUsize::new(0);
+/// The staging output renders this far ahead of its clock. The Mac queue rendered 512 to 1024 frames ahead.
+const RENDER_AHEAD_FRAMES: u64 = 1000;
+/// Audible frames that left staging after the output had rendered past them. They never play, and no counter moves.
+static LATE_AUDIBLE_FRAMES: AtomicUsize = AtomicUsize::new(0);
 const CLOCK_PERIOD_FRAMES: u64 = 960;
 /// The longest ALSA buffer that a Sendspin source admits: 150 ms, the declared lead time.
 const CLOCK_BUFFER_FRAMES: u64 = 7200;
@@ -424,6 +431,10 @@ struct OutputClock {
     unplaced: Vec<u64>,
     /// Frames of output time that passed with nothing queued.
     starved: u64,
+    /// Whether each accepted frame that still waits in staging is audible.
+    staged: Vec<bool>,
+    /// Frames that left staging.
+    enqueued: u64,
 }
 impl OutputClock {
     fn new(start: Duration) -> Self {
@@ -435,6 +446,32 @@ impl OutputClock {
             silent: true,
             unplaced: Vec::new(),
             starved: 0,
+            staged: Vec::new(),
+            enqueued: 0,
+        }
+    }
+    /// Moves staged frames on: every whole buffer, and with `tail` the shorter rest as well.
+    /// Counts the audible frames that arrive behind the render point of a running output.
+    fn enqueue(&mut self, tail: bool) {
+        let buffer = STAGED_BUFFER_FRAMES.load(Ordering::Acquire);
+        if buffer == 0 {
+            return;
+        }
+        let now = Instant::now();
+        let rendered = self.running_at.filter(|at| now >= *at).map_or(0, |at| {
+            (now - at).as_micros() as u64 * 48 / 1000 + RENDER_AHEAD_FRAMES
+        });
+        while self.staged.len() >= buffer || (tail && !self.staged.is_empty()) {
+            let first = self.enqueued;
+            let count = buffer.min(self.staged.len());
+            let late = self
+                .staged
+                .drain(..count)
+                .enumerate()
+                .filter(|(index, audible)| *audible && first + (*index as u64) < rendered)
+                .count();
+            LATE_AUDIBLE_FRAMES.fetch_add(late, Ordering::AcqRel);
+            self.enqueued += count as u64;
         }
     }
     fn running(&self) -> bool {
@@ -488,7 +525,11 @@ impl OutputClock {
             }
             self.silent = silent;
             self.accepted += 1;
+            if STAGED_BUFFER_FRAMES.load(Ordering::Acquire) > 0 {
+                self.staged.push(!silent);
+            }
         }
+        self.enqueue(false);
         if self.running() && audible(block, offset, frames) {
             // The frames played since this write only lower the count, so the peak is no overestimate.
             let held = self
@@ -596,6 +637,12 @@ impl Output for UnderrunSeam {
             Some(clock) => clock.counters(),
             None => self.inner.progress(),
         }
+    }
+    fn flush(&mut self) -> Result<(), EngineError> {
+        if let Some(clock) = self.clock.as_mut() {
+            clock.enqueue(true);
+        }
+        self.inner.flush()
     }
     fn device_latency(&self) -> Option<output::DeviceLatency> {
         match DEVICE_LATENCY_FRAMES.load(Ordering::Acquire) {
@@ -1880,4 +1927,56 @@ fn a_full_clear_on_the_longest_admitted_alsa_buffer_loses_no_audio_at_the_smalle
     let (capture, closed) = finish(peer, bench, &directory);
     // The file keeps every accepted frame, so the audio that played on after the clear is there too.
     assert_capture(&capture, &[&first, &second], closed);
+}
+
+#[test]
+fn an_audio_tail_shorter_than_one_staged_buffer_leaves_with_its_audio() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::an_audio_tail_shorter_than_one_staged_buffer_leaves_with_its_audio",
+    ) else {
+        return;
+    };
+    const TAIL_FRAMES: u64 = 37;
+    // The output stages whole 64-frame buffers and takes 64-frame periods, as the Mac command does by default.
+    STAGED_BUFFER_FRAMES.store(64, Ordering::Release);
+    CLOCK_START_MS.store(20, Ordering::Release);
+    let mut settings = settings("capture");
+    settings.snapshot.gain_ramp_frames = 0;
+    let output = settings.snapshot.output.as_mut().unwrap();
+    output.period_frames = 64;
+    output.buffer_frames = CLOCK_BUFFER_FRAMES as u32;
+    let bench = Bench::start(settings);
+    let mut peer = streaming_peer(&bench);
+    let [first, second, ..] = parts();
+    let start = peer.server_now_us() + 400_000;
+    stream(&mut peer, &bench, start, &first, PART_FRAMES);
+    // Idle and anchor silence came before the audio. Cut the second part so that the audio ends 37 frames into a buffer.
+    let accepted = bench.observed().submitted_frames;
+    let cut = (accepted + PART_FRAMES + 64 - TAIL_FRAMES) % 64;
+    let second = &second[..(PART_FRAMES - cut) as usize * 4];
+    stream(
+        &mut peer,
+        &bench,
+        start + PART_US,
+        second,
+        2 * PART_FRAMES - cut,
+    );
+    let placed = bench.observed();
+    assert_eq!(placed.timing.anchors, 1);
+    assert_eq!(placed.submitted_frames % 64, TAIL_FRAMES);
+    // The audio runs out. Idle silence follows only when the output holds less than 20 ms.
+    // The tail must not wait for it: that silence arrives behind the render point of the output.
+    peer.serve_until("idle silence follows the audio", || {
+        bench.observed().timing.idle_silence_frames > placed.timing.idle_silence_frames + 1440
+    });
+    assert_eq!(
+        LATE_AUDIBLE_FRAMES.load(Ordering::Acquire),
+        0,
+        "audible frames reached the output after it had rendered past them"
+    );
+    let timing = bench.observed().timing;
+    assert_eq!(timing.anchors, 1);
+    assert_eq!(timing.underruns, 0);
+    let (capture, closed) = finish(peer, bench, &directory);
+    assert_capture(&capture, &[&first, second], closed);
 }

@@ -205,6 +205,11 @@ impl Output for NativeOutput {
     fn progress(&mut self) -> Result<Counters, EngineError> {
         self.complete.map_or_else(|| self.counters("progress"), Ok)
     }
+    fn flush(&mut self) -> Result<(), EngineError> {
+        self.native
+            .flush()
+            .map_err(|failure| self.native_error("flush", failure))
+    }
     fn device_latency(&self) -> Option<DeviceLatency> {
         self.latency
     }

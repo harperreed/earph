@@ -164,13 +164,19 @@ impl Registration {
             ));
         }
         let client = stream_format(&asbd);
+        let mut schedule = Schedule::new(request.ring_frames, epochs);
+        schedule.cycle = device_cycle_frames(
+            device.buffer_frames,
+            device.nominal_rate_hz,
+            request.format.sample_rate_hz(),
+        );
         let mut registration = Self {
             queue,
             timeline: ptr::null_mut(),
             context: Some(context),
             client,
             uid: request.device_uid.clone(),
-            schedule: RefCell::new(Schedule::new(request.ring_frames, epochs)),
+            schedule: RefCell::new(schedule),
             clock: Clock::new(),
             readiness: Readiness::new(),
             requested_at: None,
@@ -458,6 +464,14 @@ impl Registration {
         )
     }
     pub(in crate::playback) fn pump(&self) -> Result<(), CoreAudioError> {
+        self.stage(false)
+    }
+    /// Enqueues every staged frame, including a tail that fills no whole buffer.
+    /// A writer calls this when it has no more frames for now, so the tail leaves with its audio.
+    pub(in crate::playback) fn flush(&self) -> Result<(), CoreAudioError> {
+        self.stage(true)
+    }
+    fn stage(&self, tail: bool) -> Result<(), CoreAudioError> {
         self.check()?;
         self.verify_uid(&self.uid)?;
         if self.context().drain.bits.load(Ordering::Acquire) & 10 != 0 {
@@ -498,10 +512,15 @@ impl Registration {
                     buffer.mAudioDataBytesCapacity as usize,
                 )
             };
+            // The queue released every earlier buffer, so it has nothing left to render.
+            let dry = self.started
+                && !self.paused
+                && self.schedule.borrow().enqueued > 0
+                && self.context().slots.pending() == 0;
             let count = self
                 .context()
                 .slots
-                .fill(index, ring, destination, credit)
+                .fill(index, ring, destination, credit, tail)
                 .map_err(|_| {
                     self.fail(
                         OutputFaultReason::RingCursorInvalid,
@@ -521,6 +540,8 @@ impl Registration {
                 (schedule.epochs, schedule.enqueued)
             };
             buffer.mAudioDataByteSize = (count * ring.frame_bytes) as u32;
+            // Read the samples before the queue owns the buffer.
+            let audible = audible(&destination[..count * ring.frame_bytes]);
             // SAFETY: Numeric timestamp fields accept zero initialization. No returned field is trusted before validation.
             let mut actual_start: AudioTimeStamp = unsafe { std::mem::zeroed() };
             // SAFETY: This exact buffer belongs to this queue and contains whole initialized interleaved PCM frames.
@@ -542,8 +563,8 @@ impl Registration {
                 OutputFaultReason::NativeStart,
                 "AudioQueue enqueue failed after accepted PCM",
             )?;
-            self.schedule
-                .borrow_mut()
+            let mut schedule = self.schedule.borrow_mut();
+            schedule
                 .append(
                     epochs,
                     payload_start,
@@ -552,6 +573,7 @@ impl Registration {
                     actual_start.mFlags.0,
                 )
                 .map_err(|failure| self.readiness_error(failure))?;
+            schedule.arrived(dry, audible);
         }
         Ok(())
     }

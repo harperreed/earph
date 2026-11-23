@@ -696,6 +696,14 @@ impl CoreAudioOutput {
         self.native.pump()?;
         self.producer.write(block, offset, frames)
     }
+    /// Hands every accepted frame to the device queue, including a tail that fills no whole queue buffer.
+    /// The system route holds such a tail back until more frames complete its buffer.
+    /// Call this when no more frames follow for now, or the tail can reach the queue too late to play.
+    pub fn flush(&mut self) -> Result<(), CoreAudioError> {
+        #[cfg(target_os = "macos")]
+        self.native.flush()?;
+        Ok(())
+    }
     pub fn finish(&mut self) -> Result<(), CoreAudioError> {
         self.producer.finish()
     }
@@ -1015,6 +1023,13 @@ impl Driver {
         match self {
             Self::Hal(_) => Ok(()),
             Self::System(queue) => queue.pump(),
+        }
+    }
+    fn flush(&self) -> Result<(), CoreAudioError> {
+        match self {
+            // The hardware callback reads the ring itself, so nothing is staged.
+            Self::Hal(_) => Ok(()),
+            Self::System(queue) => queue.flush(),
         }
     }
     fn start(&mut self, uid: &str) -> Result<(), CoreAudioError> {

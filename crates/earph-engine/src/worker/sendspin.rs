@@ -878,6 +878,13 @@ impl SendspinPlayback {
     fn fill(&mut self, mapping: Option<UsableMapping>) -> Result<bool, EngineError> {
         self.idle_before = None;
         if self.silence == 0 && !self.schedule(mapping)? {
+            if self.primed && self.scheduled_until == self.submitted_frames {
+                // No scheduled frame follows now, and the last accepted frame was scheduled.
+                // An output that stages whole buffers holds a shorter tail back until more frames arrive.
+                // Idle silence arrives only when the output runs low, behind the point that a queue has rendered.
+                // The tail never played then, and no counter moved. So it leaves with its audio.
+                self.output.flush()?;
+            }
             return self.idle();
         }
         let capacity = match self.room()? {

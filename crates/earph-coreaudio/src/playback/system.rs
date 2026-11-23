@@ -21,7 +21,14 @@ struct Schedule {
     clock: u64,
     /// Queue frames that passed with nothing queued: gaps between buffers, and buffer starts behind the clock.
     /// Audio placed behind the clock cannot play. This is no audible measurement.
+    /// Audible frames that reached a dry queue count as well; see `arrived`.
     starved: u64,
+    /// The queue frames that the device takes in one cycle. Zero means unknown.
+    cycle: u64,
+    /// Queue frames before this position may lie in a cycle that the device took without them.
+    exposed_until: u64,
+    /// The latest buffer: its whole queue start, its whole queue end, and its frames that `append` counted as starved.
+    latest: Option<(u64, u64, u64)>,
 }
 impl Schedule {
     fn copy_spans(&self, destination: &mut [NativeEnqueueSpan]) -> Result<usize, CoreAudioError> {
@@ -51,6 +58,9 @@ impl Schedule {
             returned: None,
             clock: 0,
             starved: 0,
+            cycle: 0,
+            exposed_until: 0,
+            latest: None,
         }
     }
     fn has_room(&self) -> bool {
@@ -148,7 +158,27 @@ impl Schedule {
         });
         self.len += 1;
         self.queue_end = Some((end_whole, fraction));
+        self.latest = Some((start_whole, end_whole, empty_until - start_whole));
         Ok(())
+    }
+    /// Records how the latest buffer met the queue.
+    /// `dry` means that the queue had released every earlier buffer, so it had nothing left to render.
+    /// The device takes whole cycles ahead of the queue clock. A cycle that found the queue dry plays silence to its end,
+    /// and the queue never plays a buffer that it places inside such a cycle. It reports nothing.
+    /// So frames up to one device cycle behind a dry arrival count as starved when their buffer holds a nonzero sample.
+    /// Late silence loses nothing. The count is an upper bound: a dry queue whose next cycle had not begun loses no frame.
+    fn arrived(&mut self, dry: bool, audible: bool) {
+        let Some((start, end, counted)) = self.latest else {
+            return;
+        };
+        if dry {
+            let cycle = self.cycle.max(end - start);
+            self.exposed_until = self.exposed_until.max(start.saturating_add(cycle));
+        }
+        if audible {
+            let exposed = self.exposed_until.min(end).saturating_sub(start);
+            self.starved = self.starved.saturating_add(exposed.saturating_sub(counted));
+        }
     }
     fn retire(&mut self, epochs: Epochs, queue_frame: u64) -> Result<u64, CoreAudioError> {
         if epochs != self.epochs {
@@ -254,12 +284,18 @@ impl Slots {
                 .latch(OutputFaultReason::RingCursorInvalid, None, None);
         }
     }
+    /// Moves staged frames into the buffer of a free slot and returns their count.
+    /// A whole slot always moves. Frames that fill no whole slot wait for more frames.
+    /// With `tail` they move as one short buffer, once no whole slot lies before them and the credit covers them all.
+    /// A tail that waits reaches the queue only with the frames that complete its slot.
+    /// The queue may have rendered past that slot by then, so a writer that has no more frames flushes the tail.
     fn fill(
         &self,
         index: usize,
         ring: &Ring,
         destination: &mut [u8],
         credit: u64,
+        tail: bool,
     ) -> Result<usize, CoreAudioError> {
         let capacity = self
             .capacities
@@ -279,8 +315,10 @@ impl Slots {
             .checked_sub(read)
             .filter(|v| *v <= ring.capacity)
             .ok_or(error(ErrorCode::OutputFault, "invalid staging cursor"))?;
+        // A flushed tail leaves whole: the credit never splits it.
+        let short = finished || (tail && available <= credit);
         let available = available.min(credit);
-        if available == 0 || (available < u64::from(capacity) && !finished) {
+        if available == 0 || (available < u64::from(capacity) && !short) {
             return Ok(0);
         }
         let count = available.min(u64::from(capacity)) as u32;
@@ -485,6 +523,18 @@ pub(super) fn same_device_configuration(opened: &DeviceSnapshot, current: &Devic
                     && format_eq(&a.physical, &b.physical)
                     && format_eq(&a.virtual_format, &b.virtual_format)
             })
+}
+
+/// Returns the queue frames that the device takes in one cycle, or zero when the device reports no usable rate.
+fn device_cycle_frames(buffer_frames: u32, device_rate_hz: f64, client_rate_hz: u32) -> u64 {
+    if !device_rate_hz.is_finite() || device_rate_hz <= 0.0 {
+        return 0;
+    }
+    (f64::from(buffer_frames) * f64::from(client_rate_hz) / device_rate_hz).ceil() as u64
+}
+/// Returns whether these PCM bytes hold a nonzero sample.
+fn audible(bytes: &[u8]) -> bool {
+    bytes.iter().any(|byte| *byte != 0)
 }
 
 fn enqueue_credit(enqueued: u64, frontier: u64, capacity: u64) -> Result<u64, CoreAudioError> {

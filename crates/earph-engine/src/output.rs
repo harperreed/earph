@@ -49,6 +49,11 @@ pub(crate) trait Output {
         false
     }
     fn progress(&mut self) -> Result<Counters, EngineError>;
+    /// Hands every accepted frame to the device, including a tail that fills no whole device buffer.
+    /// Call it when no more frames follow for now. An output that holds no tail back does nothing.
+    fn flush(&mut self) -> Result<(), EngineError> {
+        Ok(())
+    }
     /// Returns the latency that the device reported when this output last opened.
     /// `None` means that the backend reports none.
     fn device_latency(&self) -> Option<DeviceLatency> {

@@ -258,7 +258,12 @@ fn callback_reuse_keeps_fractional_geometry_and_tiny_eof_schedules_bounded() {
     for frame in 0..4 {
         assert!(schedule.has_room());
         let credit = enqueue_credit(schedule.enqueued, schedule.retired, 5).unwrap();
-        assert_eq!(slots.fill(2, &output.ring, &mut bytes, credit).unwrap(), 1);
+        assert_eq!(
+            slots
+                .fill(2, &output.ring, &mut bytes, credit, false)
+                .unwrap(),
+            1
+        );
         schedule
             .append(epochs, frame, 1, 100.0 + frame as f64, 1)
             .unwrap();
@@ -411,7 +416,9 @@ fn sdk_staging_reads_real_float_payload_and_keeps_short_tail_until_eof() {
     let slots = Slots::new(4, 2, output.ring.fault);
     let mut bytes = [0_u8; 16];
     assert_eq!(
-        slots.fill(0, &output.ring, &mut bytes, u64::MAX).unwrap(),
+        slots
+            .fill(0, &output.ring, &mut bytes, u64::MAX, false)
+            .unwrap(),
         2
     );
     let values: Vec<f32> = bytes
@@ -423,12 +430,16 @@ fn sdk_staging_reads_real_float_payload_and_keeps_short_tail_until_eof() {
     assert_eq!(values, [0.9999999, -1.0, 0.0, 0.0]);
     assert_eq!(output.ring.queued_frames(), 1);
     assert_eq!(
-        slots.fill(1, &output.ring, &mut bytes, u64::MAX).unwrap(),
+        slots
+            .fill(1, &output.ring, &mut bytes, u64::MAX, false)
+            .unwrap(),
         0
     );
     output.finish().unwrap();
     assert_eq!(
-        slots.fill(1, &output.ring, &mut bytes, u64::MAX).unwrap(),
+        slots
+            .fill(1, &output.ring, &mut bytes, u64::MAX, false)
+            .unwrap(),
         1
     );
     assert_eq!(&bytes[..8], &[0, 0, 0, 63, 0, 0, 0, 191]);
@@ -467,7 +478,11 @@ fn invalid_staging_and_counter_exhaustion_preserve_unaccepted_pcm() {
     output.submitted = 0;
     output.write(&input, 0, 1).unwrap();
     let slots = Slots::new(2, 2, output.ring.fault);
-    assert!(slots.fill(0, &output.ring, &mut [0; 1], u64::MAX).is_err());
+    assert!(
+        slots
+            .fill(0, &output.ring, &mut [0; 1], u64::MAX, false)
+            .is_err()
+    );
     assert_eq!(output.ring.queued_frames(), 1);
     assert_eq!(slots.pending(), 0);
 }
@@ -508,12 +523,139 @@ fn staging_waits_for_client_clock_credit_even_when_a_slot_is_free() {
     output.write(&block(0, &[1, -1, 2, -2]), 0, 2).unwrap();
     let slots = Slots::new(2, 2, output.ring.fault);
     let mut bytes = [0_u8; 16];
-    assert_eq!(slots.fill(0, &output.ring, &mut bytes, 0).unwrap(), 0);
+    assert_eq!(
+        slots.fill(0, &output.ring, &mut bytes, 0, false).unwrap(),
+        0
+    );
     assert_eq!(output.ring.queued_frames(), 2);
-    assert_eq!(slots.fill(0, &output.ring, &mut bytes, 1).unwrap(), 0);
+    assert_eq!(
+        slots.fill(0, &output.ring, &mut bytes, 1, false).unwrap(),
+        0
+    );
     output.finish().unwrap();
-    assert_eq!(slots.fill(0, &output.ring, &mut bytes, 1).unwrap(), 1);
+    assert_eq!(
+        slots.fill(0, &output.ring, &mut bytes, 1, false).unwrap(),
+        1
+    );
     assert_eq!(output.ring.queued_frames(), 1);
+}
+
+#[test]
+fn a_flushed_tail_leaves_as_one_short_buffer_behind_every_whole_slot() {
+    let mut output = producer(PlaybackRoute::Float32Compatibility);
+    output
+        .write(&block(0, &[1, -1, 2, -2, 3, -3]), 0, 3)
+        .unwrap();
+    let slots = Slots::new(6, 2, output.ring.fault);
+    let mut bytes = [0_u8; 16];
+    // A flush never splits the frames: one whole slot lies before the tail, and the credit holds one frame.
+    assert_eq!(slots.fill(0, &output.ring, &mut bytes, 1, true).unwrap(), 0);
+    assert_eq!(
+        slots
+            .fill(0, &output.ring, &mut bytes, u64::MAX, true)
+            .unwrap(),
+        2,
+        "the whole slot leaves first"
+    );
+    assert_eq!(
+        slots
+            .fill(1, &output.ring, &mut bytes, u64::MAX, false)
+            .unwrap(),
+        0,
+        "a tail waits for more frames until its writer flushes it"
+    );
+    assert_eq!(
+        slots.fill(1, &output.ring, &mut bytes, 0, true).unwrap(),
+        0,
+        "a flushed tail still waits for queue credit"
+    );
+    assert_eq!(
+        slots
+            .fill(1, &output.ring, &mut bytes, u64::MAX, true)
+            .unwrap(),
+        1
+    );
+    let third = (3.0_f32 / 8388608.0).to_le_bytes();
+    assert_eq!(&bytes[..4], &third);
+    assert_eq!(output.ring.queued_frames(), 0);
+    assert_eq!(slots.pending(), 3);
+    assert_eq!(
+        slots
+            .fill(2, &output.ring, &mut bytes, u64::MAX, true)
+            .unwrap(),
+        0,
+        "a flush of nothing stages nothing"
+    );
+    assert!(!output.ring.fault.is_set());
+}
+
+#[test]
+fn audible_frames_that_reach_a_dry_queue_count_as_starved_through_one_device_cycle() {
+    assert_eq!(device_cycle_frames(512, 48000.0, 48000), 512);
+    assert_eq!(device_cycle_frames(512, 48000.0, 44100), 471);
+    assert_eq!(device_cycle_frames(512, 0.0, 48000), 0);
+    assert_eq!(device_cycle_frames(512, f64::NAN, 48000), 0);
+    assert!(audible(&[0, 0, 1, 0]));
+    assert!(!audible(&[0; 8]));
+    let epochs = Epochs::default();
+    let mut schedule = Schedule::new(4096, epochs);
+    schedule.cycle = 512;
+    let mut next = 0_u64;
+    let mut arrive = |schedule: &mut Schedule, dry: bool, audible: bool| {
+        schedule.append(epochs, next, 64, next as f64, 1).unwrap();
+        schedule.arrived(dry, audible);
+        next += 64;
+        schedule.starved
+    };
+    assert_eq!(arrive(&mut schedule, false, true), 0);
+    assert_eq!(
+        arrive(&mut schedule, false, true),
+        0,
+        "audio behind queued audio is on time"
+    );
+    // The queue clock lies far before the next buffer, yet the queue rendered every buffer it held.
+    // The device takes whole cycles ahead of that clock, so its cycle may have passed this buffer.
+    schedule.retire(epochs, 10).unwrap();
+    assert_eq!(arrive(&mut schedule, true, true), 64);
+    assert_eq!(
+        arrive(&mut schedule, false, true),
+        128,
+        "the same cycle may hold the next buffer too"
+    );
+    assert_eq!(
+        arrive(&mut schedule, false, false),
+        128,
+        "late silence loses nothing"
+    );
+    // The dry buffer began at frame 128, so the cycle ends before frame 640.
+    for _ in 0..5 {
+        arrive(&mut schedule, false, true);
+    }
+    assert_eq!(schedule.starved, 448);
+    assert_eq!(
+        arrive(&mut schedule, false, true),
+        448,
+        "audio one device cycle behind the dry arrival is on time again"
+    );
+    // Dry silence exposes the audio that follows it.
+    assert_eq!(arrive(&mut schedule, true, false), 448);
+    assert_eq!(arrive(&mut schedule, false, true), 512);
+    // A buffer behind the clock counts once, whatever it holds.
+    schedule.retire(epochs, 2000).unwrap();
+    let before = schedule.starved;
+    schedule.append(epochs, next, 64, next as f64, 1).unwrap();
+    assert_eq!(schedule.starved, before + 64);
+    schedule.arrived(true, true);
+    assert_eq!(schedule.starved, before + 64);
+    // An unknown cycle exposes the dry buffer alone.
+    let mut unknown = Schedule::new(4096, epochs);
+    unknown.append(epochs, 0, 64, 0.0, 1).unwrap();
+    unknown.append(epochs, 64, 64, 64.0, 1).unwrap();
+    unknown.arrived(true, true);
+    assert_eq!(unknown.starved, 64);
+    unknown.append(epochs, 128, 64, 128.0, 1).unwrap();
+    unknown.arrived(false, true);
+    assert_eq!(unknown.starved, 64);
 }
 
 #[test]
@@ -686,7 +828,12 @@ fn raw_clock_diagnostics_survive_real_pcm_staging_and_lossless_json_serializatio
         .write(&block(0, &[1, -1, 2, -2, 3, -3, 4, -4]), 0, 4)
         .unwrap();
     let slots = Slots::new(4, 2, producer.ring.fault);
-    assert_eq!(slots.fill(0, &producer.ring, &mut [0; 16], 2).unwrap(), 2);
+    assert_eq!(
+        slots
+            .fill(0, &producer.ring, &mut [0; 16], 2, false)
+            .unwrap(),
+        2
+    );
     slots.release(0);
     let output = CoreAudioOutput {
         report: OutputReport {
