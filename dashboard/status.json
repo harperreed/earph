@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T16:01:36.193Z",
-  "headline": "All 41 first-release scenarios now have evidence. Thirteen pass.",
-  "focus": "Verify the integration branch and continue hardware and installer qualification.",
-  "summary": "On integration commit 18d8575, 12 of 59 requirements pass and 47 have partial evidence. Of 41 scenarios, 13 pass and 28 have partial evidence. The broader test suite is running with the two installer interruption sweeps excluded.",
+  "updated_at": "2026-11-24T16:12:57.292Z",
+  "headline": "Five correction and profile package transfers preserved metadata, gain and consent.",
+  "focus": "Preserve installed desktop client compatibility and verify the device discovery query before merging.",
+  "summary": "The evidence branch records 14 of 59 requirements passing and 45 partial. Thirteen of 41 scenarios pass and 28 have partial evidence. The desktop compatibility correction is in progress on integration. Use of the installer on existing installations remains blocked.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Correction metadata and safe profile transfer passed",
+      "detail": "Five existing package round trips retained the caller’s correction metadata. Importing the packages left live gain and output consent unchanged. The evidence qualifies COR-01 and PROF-03."
+    },
     {
       "title": "Dependency and protocol pins passed engineering review",
       "detail": "REL-02 passes for the recorded dependency decisions and pinned protocol revisions."
@@ -365,6 +369,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Correction metadata and profile transfer",
+      "detail": "The evidence covers self-contained packages, their content hashes and their source and license metadata."
+    },
     {
       "title": "Dependency decisions and protocol revisions",
       "detail": "The engineering evidence records the candidate dependency and protocol pins. Release signing and legal review remain open."
@@ -1271,6 +1279,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Two more release requirements passed",
+      "detail": "The evidence branch at e11d3a2 links the five round trips to COR-01 and PROF-03. A separate integration change preserves the two-method capabilities reply for installed clients and adds a read-only discovery query. Verification is pending."
+    },
     {
       "title": "First-release evidence now covers every scenario",
       "detail": "The integration branch reached 18d8575. Remaining blockers overlap across 41 software, 18 physical, one signing and one legal item. Nineteen catalog items remain deferred."
