@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file device feeding a FIFO with a null slave",
+    "hardware_output": false
+  },
+  "command": [
+    "earph-engine",
+    "owner",
+    "--runtime",
+    "<new private runtime>"
+  ],
+  "fixture": "Stereo signed-16 little-endian PCM at 48000 Hz. For n from 1 to 1024, append the pair [n, -n]. Repeat 192 times.",
+  "fixture_sha256": "e6a1707d8c273703edd8bb131c1cb5512f168501f5fd651bf8b0d2d69b2215a5",
+  "graph_sha256": null,
+  "harness_version": "earph-engine 0.1.0, version-one framed Unix IPC",
+  "playback_measurement": "PCM received from the ALSA file output and submitted frames reported by the owner.",
+  "evidence_id": "control-api-concurrency-linux-20261124",
+  "requirement_ids": [
+    "CTL-01",
+    "CTL-02"
+  ],
+  "acceptance_ids": [
+    "AC-36"
+  ],
+  "requirements": {
+    "CTL-01": "partial",
+    "CTL-02": "partial"
+  },
+  "acceptance": {
+    "AC-36": "partial"
+  },
+  "scope": "Concurrent configuration, retained receipt replay, explicit device targeting, and accepted, applied, failed, and rejected outcomes.",
+  "started_at": "2026-11-24T15:11:58Z",
+  "finished_at": "2026-11-24T15:13:08Z",
+  "product": {
+    "running_build": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": true,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "comparison_commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+    "comparison_files": 319,
+    "comparison_source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+    "comparison_method": "Recomputed the ENGINE_INPUTS digest in build_support/provenance.rs at the comparison commit. It matched the build stamp returned by the running owner."
+  },
+  "procedure": [
+    "Start a private owner. Confirm its startup identity with state.get. Read capabilities.get and the initial events.get snapshot.",
+    "Release two local connections together. Both submit queue.append with distinct request IDs, identical input, and the same expected revision.",
+    "Replay the winning envelope on a fresh connection. Compare the full receipt and inspect the queue and revision.",
+    "Start the synthetic WAVE with an explicit session and device. Unmute after Buffering. Replay the original start envelope to obtain its terminal outcome.",
+    "Start a second private owner. Submit consent for an unselected device and inspect the revision. Then start unsupported local media against the selected device."
+  ],
+  "expected_result": "One competing append applies. Replay preserves the receipt and queue. Wrong targets and stale revisions fail safely. Accepted playback resolves to its actual applied or failed outcome.",
+  "observed_result": {
+    "concurrent_append": {
+      "initial_revision": 0,
+      "final_revision": 1,
+      "first_outcomes": [
+        "applied",
+        "rejected"
+      ],
+      "refusal_code": "STALE_REVISION",
+      "identical_replayed_receipt": true,
+      "queue_entries": 1
+    },
+    "capabilities_sections": [
+      "devices",
+      "diagnostics",
+      "output_activity",
+      "physical_output",
+      "profiles",
+      "schema_version",
+      "sources"
+    ],
+    "valid_media": {
+      "initial_status": "accepted",
+      "terminal_status": "applied"
+    },
+    "unsupported_media_and_target": {
+      "device_mismatch_status": "rejected",
+      "device_mismatch_code": "STALE_SESSION",
+      "mismatch_changed_revision": false,
+      "initial_status": "accepted",
+      "terminal_status": "failed",
+      "terminal_code": "FORMAT_UNSUPPORTED",
+      "snapshot_error": "FORMAT_UNSUPPORTED"
+    }
+  },
+  "prior_verified_tests": {
+    "check": "scripts/check",
+    "log_sha256": "bc628c69cca236595eaa401dff9c0d6d30fbb5ac7a739eaf4b52154d0d9514da",
+    "outcome": "pass",
+    "tests": [
+      "queue_commands_share_revisions_and_receipt_deduplication",
+      "retries_stale_revisions_and_request_id_conflicts_are_atomic",
+      "stale_session_cannot_unmute_and_queries_return_actual_state",
+      "stop_rejects_changed_or_missing_session",
+      "failed_storage_returns_failed_receipt_and_stops_owner",
+      "real_owner_persists_queue_and_restarts_paused_without_output"
+    ]
+  },
+  "artifacts": {
+    "concurrency_run_sha256": "f4cce3e6f8186c78361937440f615fa795e77e1a7bf0e1dc09a7a63298a60ff8",
+    "failure_run_sha256": "576d210d358dc5733226e93f0a26fad9d6c241bdb8d92d92ece635db816ef6fe"
+  },
+  "limitations": [
+    "The in-memory receipt window is at most 1024 entries per owner. Replay here occurred inside that window. A restart changes the owner identity.",
+    "AC-02 control-surface equivalence and AC-29 graph transactions have additional acceptance procedures."
+  ]
+}

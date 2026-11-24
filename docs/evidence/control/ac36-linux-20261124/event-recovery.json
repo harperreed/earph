@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file device feeding a FIFO with a null slave",
+    "hardware_output": false
+  },
+  "command": [
+    "earph-engine",
+    "owner",
+    "--runtime",
+    "<new private runtime>"
+  ],
+  "fixture": "Stereo signed-16 little-endian PCM at 48000 Hz. For n from 1 to 1024, append the pair [n, -n]. Repeat 192 times.",
+  "fixture_sha256": "e6a1707d8c273703edd8bb131c1cb5512f168501f5fd651bf8b0d2d69b2215a5",
+  "graph_sha256": null,
+  "harness_version": "earph-engine 0.1.0, version-one framed Unix IPC",
+  "playback_measurement": "PCM received from the ALSA file output and submitted frames reported by the owner.",
+  "evidence_id": "control-event-recovery-linux-20261124",
+  "requirement_ids": [
+    "CTL-06"
+  ],
+  "acceptance_ids": [
+    "AC-36"
+  ],
+  "requirements": {
+    "CTL-06": "pass"
+  },
+  "acceptance": {
+    "AC-36": "pass"
+  },
+  "scope": "Receipts, concurrency and slow clients on the local control protocol. This record incorporates the sibling API concurrency result.",
+  "started_at": "2026-11-24T15:11:58Z",
+  "finished_at": "2026-11-24T15:12:03Z",
+  "linked_evidence": [
+    {
+      "path": "api-concurrency.json",
+      "sha256": "3ee4212488616f31d7e85bd7161b5aa39d5fbee22ca893f9518b272f277f126b",
+      "covers": "Competing edits, deduplicated retry, device mismatch and playback success and failure receipts."
+    }
+  ],
+  "procedure": [
+    "Keep the initial event cursor while a second controller submits 1024 successful mute commands. Select and consent to the private capture target.",
+    "Play a 48 kHz stereo signed-16 WAVE containing 196608 frames. After capturing the first 32768 bytes, leave a State request partially written.",
+    "Read another 131072 PCM bytes with that request outstanding. Complete the same request and inspect its playback counter. Disconnect, then abandon a fresh control connection.",
+    "Drain more PCM and read a fresh State. Reconnect with the lagging event cursor, recover the Playing snapshot, then query again from its cut.",
+    "Drain the complete capture. Compare every byte with the WAVE payload and confirm the final submitted frame count."
+  ],
+  "expected_result": "Playback advances beside the slow request and the disconnected controller. A bounded event page reports a gap and provides a snapshot with a usable continuation cursor.",
+  "observed_result": {
+    "event_recovery": {
+      "initial_cursor": 0,
+      "normal_mutations_while_cursor_lagged": 1024,
+      "gap": true,
+      "returned_events": 128,
+      "has_more": true,
+      "snapshot_sequence": 1085,
+      "snapshot_transport": "playing",
+      "snapshot_revision": 1033,
+      "resumed_gap": false,
+      "resumed_events": 1
+    },
+    "playback": {
+      "requested": "accepted",
+      "terminal": "applied",
+      "capture_bytes_during_incomplete_request": 131072,
+      "submitted_with_slow_client": [
+        10368,
+        40320
+      ],
+      "submitted_after_disconnect": 66816,
+      "final_submitted": 196608,
+      "expected_frames": 196608,
+      "pcm_bytes": 786432,
+      "pcm_sha256": "39c12f5de7ff90f4538e8cc093707206bff01b88aa4d5ddf81e777a294fb288a"
+    },
+    "bytes_compared": 786432,
+    "differing_bytes": 0
+  },
+  "prior_verified_tests": {
+    "check": "scripts/check",
+    "log_sha256": "bc628c69cca236595eaa401dff9c0d6d30fbb5ac7a739eaf4b52154d0d9514da",
+    "outcome": "pass",
+    "tests": [
+      "events_page_retention_gap_and_historical_replay_use_actual_entries",
+      "slow_consumers_get_a_gap_and_receipt_retention_is_bounded",
+      "trickled_bytes_hit_an_absolute_deadline_and_release_owner",
+      "full_connection_backlog_cannot_block_the_client_forever"
+    ]
+  },
+  "artifacts": {
+    "run_result_sha256": "f4cce3e6f8186c78361937440f615fa795e77e1a7bf0e1dc09a7a63298a60ff8"
+  },
+  "limitations": [
+    "The event consumer experienced backpressure by falling behind the bounded pull history. The transport trial separately delayed one legitimate request and disconnected a controller.",
+    "Frame counts describe software submission and capture. Device timing and audible output were outside this scenario."
+  ]
+}
