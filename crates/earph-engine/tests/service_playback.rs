@@ -2030,3 +2030,47 @@ fn executable_backend_failure_retains_the_native_diagnostic_after_safe_stop() {
             .is_some_and(|message| message.contains("ALSA"))
     );
 }
+
+#[test]
+fn shutdown_preserves_the_exact_uncollected_stop_receipt() {
+    let root = directory();
+    let (config, _) = configuration(&root);
+    let mut host = Host::start(&config);
+    let controller = &host.controller;
+    let file = root.join("stop.wav");
+    wave(&file, 0, 513);
+    select_fixed(controller);
+    append_selected(controller, &file);
+    start(controller);
+    controller.wait(|state| state["playback"].is_object());
+    let stop = controller.document(json!({"method":"sessions.stop"}), None);
+    let accepted = controller.send(&stop);
+    assert_eq!(accepted["receipt"]["status"], "accepted");
+    let idle = controller.wait(|state| state["session_id"].is_null());
+    let shutdown = controller.document(json!({"method":"owner.shutdown"}), None);
+    assert_eq!(controller.send(&shutdown)["receipt"]["status"], "applied");
+
+    // The shutdown reply crosses the same serial socket server before this replay.
+    let exchange = |document: &Value| -> Value {
+        let raw =
+            earph_engine::request(&controller.runtime, &serde_json::to_vec(document).unwrap())
+                .expect("the closing owner must hand back its terminal Stop receipt");
+        serde_json::from_slice(&raw).unwrap()
+    };
+    let mut altered = stop.clone();
+    altered["owner_id"] = json!("different-owner");
+    assert_eq!(exchange(&altered)["error"]["code"], "DEVICE_UNAVAILABLE");
+    altered["payload"] = json!({"method":"queue.append","path":"unadmitted.wav"});
+    altered["owner_id"] = stop["owner_id"].clone();
+    assert_eq!(exchange(&altered)["error"]["code"], "DEVICE_UNAVAILABLE");
+    let replay = exchange(&stop);
+    assert_eq!(replay["receipt"]["status"], "applied", "{replay}");
+    for field in ["request_id", "session_id", "zone_id"] {
+        assert_eq!(replay["receipt"][field], accepted["receipt"][field]);
+    }
+    assert_eq!(replay["receipt"]["revision"], idle["revision"]);
+    assert!(host.child.wait().unwrap().success());
+    let retained: Value =
+        serde_json::from_slice(&fs::read(controller.runtime.join("queue.json")).unwrap()).unwrap();
+    assert_eq!(retained["queue"]["entries"].as_array().unwrap().len(), 1);
+}

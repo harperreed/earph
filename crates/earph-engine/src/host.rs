@@ -1,5 +1,7 @@
 // ABOUTME: Reconciles worker observations through the authoritative session reducer.
 // ABOUTME: Commits operational state before publishing queue changes or worker controls.
+mod stop_handoff;
+
 use crate::{
     directory,
     graph::{GraphCancellation, GraphService, PreparedPipeline},
@@ -52,6 +54,7 @@ pub(crate) fn serve(
     let clock = Instant::now();
     let live_binding = Arc::new(std::sync::Mutex::new(None));
     let mut network_retirement = None;
+    let mut stop_handoffs = stop_handoff::StopHandoffs::default();
     loop {
         session.expire_network_authority(monotonic(&clock))?;
         if let Some(renderer) = renderer.as_mut() {
@@ -208,6 +211,7 @@ pub(crate) fn serve(
         if dsd_retirement.failure.is_some() && !dsd_retirement.reported {
             let _ = dsd_retirement.report(&mut std::io::stderr().lock());
         }
+        stop_handoffs.refresh(&session);
         devices.poll(&mut session, monotonic(&clock));
         if session.shutdown_requested() && session.closing_network_source().is_none() {
             devices.cancel();
@@ -228,6 +232,7 @@ pub(crate) fn serve(
                     .as_ref()
                     .is_none_or(|sendspin| sendspin.is_idle() || sendspin.retirement_overdue())
             {
+                stop_handoffs.finish(&server.requests);
                 return Ok(());
             }
         }
@@ -335,6 +340,7 @@ pub(crate) fn serve(
         match server.requests.recv_timeout(Duration::from_millis(1)) {
             Ok(pending) => {
                 let command = pending.command;
+                let stop = matches!(command.payload, Command::Stop).then(|| command.clone());
                 let executed = OwnerControl {
                     session: &mut session,
                     worker: &mut worker,
@@ -351,7 +357,15 @@ pub(crate) fn serve(
                 if let Some(renderer) = renderer.as_mut() {
                     renderer.poll(&mut session, monotonic(&clock))?;
                 }
-                let _ = pending.reply.try_send(executed.receipt);
+                if let Some(stop) = stop {
+                    stop_handoffs.observe_reply(
+                        &session,
+                        stop,
+                        &executed.receipt,
+                        pending.stop_written,
+                    );
+                }
+                let _ = pending.reply.try_send(Ok(executed.receipt));
                 if let Some(error) = executed.persistence_error {
                     return Err(error);
                 }
@@ -2433,6 +2447,49 @@ pub(crate) mod tests {
         );
     }
     #[test]
+    fn closing_owner_replays_both_superseded_native_stops_as_cancelled() {
+        let (mut session, _) = activation_at_revision(0);
+        let mut handoffs = stop_handoff::StopHandoffs::default();
+        let mut stops = Vec::new();
+        for (now, id) in [(8, "first-stop"), (9, "second-stop")] {
+            let stop = command(&session, id, Command::Stop);
+            let accepted = session.submit_graph(stop.clone(), now);
+            assert_eq!(accepted.status, ReceiptStatus::Accepted);
+            handoffs.observe_reply(&session, stop.clone(), &accepted, None);
+            handoffs.refresh(&session);
+            stops.push(stop);
+        }
+        let shutdown = command(&session, "closing-owner", Command::OwnerShutdown);
+        assert_eq!(
+            session.submit_graph(shutdown, 10).status,
+            ReceiptStatus::Applied
+        );
+        handoffs.refresh(&session);
+        let (requests, pending) = std::sync::mpsc::channel();
+        let mut replies = Vec::new();
+        for stop in stops {
+            let expected = session.retained_stop_receipt(&stop).unwrap().clone();
+            assert_eq!(expected.status, ReceiptStatus::Cancelled);
+            assert_eq!(expected.error.unwrap().code, ErrorCode::OperationCancelled);
+            let (reply, replayed) = std::sync::mpsc::sync_channel(1);
+            let (written, delivery) = std::sync::mpsc::sync_channel(1);
+            requests
+                .send(ipc::Pending {
+                    command: stop,
+                    reply,
+                    stop_written: Some(delivery),
+                })
+                .unwrap();
+            written.send(()).unwrap();
+            replies.push((replayed, expected));
+        }
+        drop(requests);
+        handoffs.finish(&pending);
+        for (replayed, expected) in replies {
+            assert_eq!(replayed.recv().unwrap().unwrap(), expected);
+        }
+    }
+    #[test]
     fn a_native_stop_fault_settles_stop_after_its_graph_acknowledgement_is_cancelled() {
         for revision in [0, u64::MAX - 7] {
             let (mut session, ack) = activation_at_revision(revision);
@@ -2446,6 +2503,9 @@ pub(crate) mod tests {
                 ReceiptStatus::Accepted
             );
             assert!(session.graph_activation().is_none());
+            let mut handoff = stop_handoff::StopHandoffs::default();
+            let accepted = session.retained_stop_receipt(&stop).unwrap().clone();
+            handoff.observe_reply(&session, stop.clone(), &accepted, None);
             let before = session.snapshot();
             reconcile_graph_activation(&mut session, ack.clone(), 9, |_| {
                 panic!("cancelled acknowledgement cannot persist")
@@ -2477,10 +2537,25 @@ pub(crate) mod tests {
                 &clock,
             )
             .unwrap();
-            assert_eq!(
-                session.submit_graph(stop, monotonic(&clock) + 1).status,
-                ReceiptStatus::Failed
-            );
+            let expected = session.submit_graph(stop.clone(), monotonic(&clock) + 1);
+            assert_eq!(expected.status, ReceiptStatus::Failed);
+            // An unreconciled native fault keeps its exact failed receipt through shutdown.
+            handoff.refresh(&session);
+            let (requests, pending) = std::sync::mpsc::channel();
+            let (reply, replayed) = std::sync::mpsc::sync_channel(1);
+            let (written, delivery) = std::sync::mpsc::sync_channel(1);
+            requests
+                .send(ipc::Pending {
+                    command: stop.clone(),
+                    reply,
+                    stop_written: Some(delivery),
+                })
+                .unwrap();
+            drop(requests);
+            written.send(()).unwrap();
+            handoff.finish(&pending);
+            assert_eq!(replayed.recv().unwrap().unwrap(), expected);
+
             assert!(!session.snapshot().output_consented);
             if revision != 0 {
                 assert_eq!(session.snapshot().revision, u64::MAX);

@@ -3,7 +3,7 @@
 use crate::transport;
 use earph_core::{
     EngineError, ErrorCode,
-    control::{CommandEnvelope, ControlLimits, Receipt, decode_command},
+    control::{Command, CommandEnvelope, ControlLimits, Receipt, ReceiptStatus, decode_command},
 };
 use std::{
     os::unix::net::UnixListener,
@@ -18,7 +18,9 @@ use std::{
 
 pub(crate) struct Pending {
     pub command: CommandEnvelope,
-    pub reply: SyncSender<Receipt>,
+    pub reply: SyncSender<Result<Receipt, EngineError>>,
+    /// Signals that the complete Stop reply was written to the client socket.
+    pub stop_written: Option<Receiver<()>>,
 }
 pub(crate) struct Server {
     pub requests: Receiver<Pending>,
@@ -49,18 +51,39 @@ impl Server {
                 };
                 let result = transport::read_frame(&mut stream)
                     .and_then(|bytes| decode_command(&bytes, &ControlLimits::default()));
+                let mut written = None;
                 let bytes = match result {
                     Ok(command) => {
                         let (reply, receive) = mpsc::sync_channel(1);
-                        if sender.try_send(Pending { command, reply }).is_err() {
+                        let (stop_signal, stop_written) = matches!(command.payload, Command::Stop)
+                            .then(|| mpsc::sync_channel(1))
+                            .unzip();
+                        if sender
+                            .try_send(Pending {
+                                command,
+                                reply,
+                                stop_written,
+                            })
+                            .is_err()
+                        {
                             error(EngineError::new(
                                 ErrorCode::SourceBusy,
                                 "local control queue is full",
                             ))
                         } else {
-                            match receive.recv_timeout(Duration::from_secs(1)) {
-                                Ok(receipt) => {
+                            match receive.recv_timeout(transport::DEADLINE) {
+                                Ok(Ok(receipt)) => {
                                     serde_json::to_vec(&serde_json::json!({"receipt":receipt}))
+                                        .inspect(|_| {
+                                            if matches!(
+                                                receipt.status,
+                                                ReceiptStatus::Applied
+                                                    | ReceiptStatus::Failed
+                                                    | ReceiptStatus::Cancelled
+                                            ) {
+                                                written = stop_signal;
+                                            }
+                                        })
                                         .unwrap_or_else(|_| {
                                             error(EngineError::new(
                                                 ErrorCode::InternalFault,
@@ -68,6 +91,7 @@ impl Server {
                                             ))
                                         })
                                 }
+                                Ok(Err(cause)) => error(cause),
                                 Err(_) => error(EngineError::new(
                                     ErrorCode::DeviceUnavailable,
                                     "control result is uncertain; reconcile through fresh state",
@@ -77,7 +101,11 @@ impl Server {
                     }
                     Err(value) => error(value),
                 };
-                let _ = transport::write_frame(&mut stream, &bytes);
+                if transport::write_frame(&mut stream, &bytes).is_ok()
+                    && let Some(signal) = written
+                {
+                    let _ = signal.try_send(());
+                }
             }
         });
         Ok(Self {
@@ -96,5 +124,44 @@ impl Drop for Server {
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        os::unix::{fs::DirBuilderExt, net::UnixStream},
+    };
+
+    #[test]
+    fn an_uncertain_socket_response_does_not_confirm_a_stop_receipt() {
+        let mut nonce = [0; 8];
+        getrandom::fill(&mut nonce).unwrap();
+        let directory =
+            std::env::temp_dir().join(format!("earph-ipc-{:x}", u64::from_le_bytes(nonce)));
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .unwrap();
+        let socket = directory.join("owner.sock");
+        let server = Server::spawn(UnixListener::bind(&socket).unwrap()).unwrap();
+        let mut client = UnixStream::connect(&socket).unwrap();
+        let stop = br#"{"schema_version":1,"zone_id":"main","owner_id":"owner","session_id":"session","request_id":"stop","expected_revision":1,"payload":{"method":"sessions.stop"}}"#;
+        transport::write_frame(&mut client, stop).unwrap();
+        let pending = server.requests.recv_timeout(transport::DEADLINE).unwrap();
+        let written = pending.stop_written.unwrap();
+        // Dropping the actor's response uses the same uncertain socket reply as a deadline.
+        drop(pending.reply);
+        let bytes = transport::read_frame(&mut client).unwrap();
+        let document: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(document["error"]["code"], "DEVICE_UNAVAILABLE");
+        assert_eq!(
+            written.recv_timeout(transport::DEADLINE),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        );
+        drop(server);
+        fs::remove_dir_all(directory).unwrap();
     }
 }

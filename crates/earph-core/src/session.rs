@@ -726,6 +726,20 @@ impl Session {
     pub fn wants_playback(&self) -> bool {
         matches!(self.playback_intent, PlaybackIntent::Playing)
     }
+    pub fn receipt_capacity(&self) -> usize {
+        self.limits.receipts
+    }
+    /// Looks up a Stop without dispatching a command or changing owner state.
+    pub fn retained_stop_receipt(&self, stop: &CommandEnvelope) -> Option<&Receipt> {
+        if !matches!(stop.payload, Command::Stop) {
+            return None;
+        }
+        self.transport_record
+            .iter()
+            .chain(self.receipts.iter())
+            .find(|record| record.0 == *stop)
+            .map(|record| &record.1)
+    }
     pub fn pending_local_stop_request(&self) -> Option<&RequestId> {
         let record = self.transport_record.as_ref()?;
         (self.state.source == Some(SourceKind::LocalFile)
