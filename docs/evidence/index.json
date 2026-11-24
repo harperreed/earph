@@ -110,9 +110,6 @@
       "software_record",
       "physical_setup"
     ],
-    "PROF-03": [
-      "software_record"
-    ],
     "CTL-01": [
       "software_record"
     ],
@@ -136,9 +133,6 @@
       "software_record"
     ],
     "OBS-04": [
-      "software_record"
-    ],
-    "COR-01": [
       "software_record"
     ],
     "REL-01": [
@@ -1162,6 +1156,10 @@
       {
         "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/correction-assets-and-packages-20261124.json",
+        "scope": "complete"
       }
     ],
     "CTL-01": [
@@ -1424,6 +1422,10 @@
       {
         "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/correction-assets-and-packages-20261124.json",
+        "scope": "complete"
       }
     ],
     "REL-01": [

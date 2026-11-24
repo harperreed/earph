@@ -1123,7 +1123,7 @@
         "PROF-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/profiles/package-contract-precommit-verification-20261118.json",
         "evidence/profiles/owner-package-round2-integration-precommit-20261118.json",
@@ -1131,7 +1131,8 @@
         "evidence/desktop/native-fir-packages-linux-20261119.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
         "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
-        "evidence/profiles/profile-selection-20261124.json"
+        "evidence/profiles/profile-selection-20261124.json",
+        "evidence/profiles/correction-assets-and-packages-20261124.json"
       ]
     },
     {
@@ -1439,13 +1440,14 @@
         "DSP-06"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
         "evidence/desktop/native-correction-linux-20261119.json",
         "evidence/desktop/native-fir-packages-linux-20261119.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
-        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "evidence/profiles/correction-assets-and-packages-20261124.json"
       ]
     },
     {

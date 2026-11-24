@@ -15,7 +15,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The software graph passed AC-24 through AC-31, including live changes, observable refusals, resampling and fault containment.
 - Installer recovery reports edited paths before changing package files. Seventeen disposable-package tests passed. Keep existing installations on hold pending isolated interruption and native qualification.
 - Device discovery can retain an advertised capability and detect a changed hint after restart. Opened, exercised and measured records still need qualification.
-- All first-release scenarios now have evidence. The gate counts 12 of 59 requirements and 13 of 41 scenarios as passing.
+- All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
 
 Use the [gapless capture record](../../evidence/local-playback/ac10-linux-20261124/gapless-comparison.json),
