@@ -150,9 +150,6 @@
     "CTL-05": [
       "software_record"
     ],
-    "CTL-06": [
-      "software_record"
-    ],
     "OBS-01": [
       "software_record"
     ],
@@ -1046,6 +1043,10 @@
       {
         "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
+        "scope": "scoped"
       }
     ],
     "CTL-02": [
@@ -1067,6 +1068,10 @@
       },
       {
         "record": "docs/evidence/dsp/final-review-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
         "scope": "scoped"
       }
     ],
@@ -1180,6 +1185,10 @@
       {
         "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/event-recovery.json",
+        "scope": "complete"
       }
     ],
     "OBS-01": [
@@ -1517,7 +1526,16 @@
     "AC-32": [],
     "AC-34": [],
     "AC-35": [],
-    "AC-36": [],
+    "AC-36": [
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/event-recovery.json",
+        "scope": "complete"
+      }
+    ],
     "AC-38": [],
     "AC-40": [],
     "AC-41": [],

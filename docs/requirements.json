@@ -1130,7 +1130,8 @@
         "crates/earph-engine/tests/worker_playback.rs",
         "crates/earph-engine/PLAYBACK.md",
         "evidence/ffi/macos-swift-hosted-20261120.json",
-        "evidence/diagnostics/preview-linux-20261119.json"
+        "evidence/diagnostics/preview-linux-20261119.json",
+        "evidence/control/ac36-linux-20261124/api-concurrency.json"
       ]
     },
     {
@@ -1156,7 +1157,8 @@
         "crates/earph-ffi/tests/client.rs",
         "evidence/ffi/macos-swift-hosted-20261120.json",
         "evidence/ffi/linux-kotlin-volume-20261120.json",
-        "evidence/dsp/final-review-verification-20261118.json"
+        "evidence/dsp/final-review-verification-20261118.json",
+        "evidence/control/ac36-linux-20261124/api-concurrency.json"
       ]
     },
     {
@@ -1255,12 +1257,13 @@
         "CTL-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-engine/src/ipc.rs",
         "crates/earph-engine/tests/owner.rs",
         "crates/earph-engine/PLAYBACK.md",
-        "evidence/diagnostics/preview-linux-20261119.json"
+        "evidence/diagnostics/preview-linux-20261119.json",
+        "evidence/control/ac36-linux-20261124/event-recovery.json"
       ]
     },
     {
@@ -2314,8 +2317,11 @@
         "api-concurrency.json",
         "event-recovery.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "pass",
+      "evidence": [
+        "evidence/control/ac36-linux-20261124/api-concurrency.json",
+        "evidence/control/ac36-linux-20261124/event-recovery.json"
+      ],
       "requirement_ids": [
         "CTL-01",
         "CTL-02",
