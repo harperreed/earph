@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "verification_date": "2026-11-24",
+  "requirement_ids": [
+    "DSP-01"
+  ],
+  "acceptance_ids": [
+    "AC-24"
+  ],
+  "source_commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+  "build": {
+    "sha256": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+    "embedded_receipt": {
+      "record": {
+        "cargo_profile_class": {
+          "unavailable_reason": null,
+          "value": "debug"
+        },
+        "commit": {
+          "unavailable_reason": null,
+          "value": "8591c1a0c53ac3a7dd4c724e7bcc94dfd978f55f"
+        },
+        "compiler": {
+          "unavailable_reason": null,
+          "value": {
+            "channel": "stable",
+            "commit": {
+              "unavailable_reason": null,
+              "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+            },
+            "major": 1,
+            "minor": 98,
+            "patch": 1
+          }
+        },
+        "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+        "input_set_version": 1,
+        "producer": "engine_package",
+        "source_dirty": {
+          "unavailable_reason": null,
+          "value": true
+        },
+        "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+        "target": {
+          "unavailable_reason": null,
+          "value": "x86_64-unknown-linux-gnu"
+        }
+      },
+      "schema_version": 1,
+      "state": "available",
+      "unavailable_reason": null
+    },
+    "verified_source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6"
+  },
+  "environment": "Linux x86_64; engine CLI, 48 kHz stereo impulse, signed16 local capture, no output device",
+  "command": "earph-engine render-graph --graph CASE.json --output NEW_DIRECTORY --sample-format signed16 --gain-db 0 --ramp-frames 0 --quantum 64 -- impulse.wav",
+  "fixture_recipe": {
+    "base": "branch-merge.graph.json",
+    "branch": "Use the base document unchanged.",
+    "reorder": "Reverse the order of nodes and the order of edges.",
+    "matrix": "Replace dry.kind with {\"kind\":\"matrix\",\"input_channels\":\"stereo\",\"coefficients\":[0,1,1,0]}. Both output channels must equal 2048 at frame 3.",
+    "cycle": "Change the edge from in to dry to start at sum instead.",
+    "domain": "Set dry.format.domain to dsd.",
+    "excessive": "Set slow.kind.delay_frames to 16000000.",
+    "unsupported": "Replace dry.kind with {\"kind\":\"unimplemented-filter\"}."
+  },
+  "fixtures": [
+    {
+      "fixture": "branch",
+      "fixture_sha256": "449540cff4035638c82baae2f662702caab1e1c5f7653fed8dbf54c047430a14",
+      "exit": 0,
+      "graph_hash": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+      "capture_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+      "capture_frames": 11,
+      "capture_bytes": 44,
+      "error": null
+    },
+    {
+      "fixture": "reorder",
+      "fixture_sha256": "fe7818f7b5bb21c8486b1f3ed5afbbeb74eb001c0bbfc7e28e0275626b893627",
+      "exit": 0,
+      "graph_hash": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+      "capture_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+      "capture_frames": 11,
+      "capture_bytes": 44,
+      "error": null
+    },
+    {
+      "fixture": "matrix",
+      "fixture_sha256": "e4e8e191ecd234529e88adeefcf5f75734b61725f583e93f8e973ca9df07d071",
+      "exit": 0,
+      "graph_hash": "5cc86e81133c1bbe496855ebcf5fa06a856379c32b786b219856c72893001be6",
+      "capture_sha256": "9b9e46757a42530cf14a0fa54492c5cc62e496d8251fa554879e29e7b3297357",
+      "capture_frames": 11,
+      "capture_bytes": 44,
+      "error": null
+    },
+    {
+      "fixture": "cycle",
+      "fixture_sha256": "3f97ccef3ffc3e2776d33ca6e2b001221972b274f7aefbba6468734f95f94b36",
+      "exit": 1,
+      "graph_hash": null,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "capture_frames": 0,
+      "capture_bytes": 0,
+      "error": {
+        "domain": "graph",
+        "detail": {
+          "code": "GRAPH_INVALID",
+          "message": "graph contains a cycle",
+          "node": "dry",
+          "edge": null
+        }
+      }
+    },
+    {
+      "fixture": "domain",
+      "fixture_sha256": "2bbad02d04ba8c9f23cbdd7d522968649f20da9aaaba6ef226ea92c49833ebb2",
+      "exit": 1,
+      "graph_hash": null,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "capture_frames": 0,
+      "capture_bytes": 0,
+      "error": {
+        "domain": "graph",
+        "detail": {
+          "code": "CAPABILITY_UNSUPPORTED",
+          "message": "DSD graph processing is unsupported",
+          "node": "dry",
+          "edge": null
+        }
+      }
+    },
+    {
+      "fixture": "excessive",
+      "fixture_sha256": "e5994e424a7be94d941222af32fded56be67630899d868329f4b8a22210fd220",
+      "exit": 1,
+      "graph_hash": null,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "capture_frames": 0,
+      "capture_bytes": 0,
+      "error": {
+        "domain": "graph",
+        "detail": {
+          "code": "RESOURCE_BUDGET_EXCEEDED",
+          "message": "graph resource budget exceeded",
+          "node": "slow",
+          "edge": null
+        }
+      }
+    },
+    {
+      "fixture": "unsupported",
+      "fixture_sha256": "1d8cc21507c4f9f6b96d6191fc051c1b305f277842486361310f96c1ae1ed7f1",
+      "exit": 1,
+      "graph_hash": null,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "capture_frames": null,
+      "capture_bytes": 0,
+      "error": {
+        "domain": "engine",
+        "detail": {
+          "code": "ASSET_INVALID",
+          "message": "invalid explicit offline render arguments or graph",
+          "collection": "nodes",
+          "index": 1
+        }
+      }
+    }
+  ],
+  "compiled_plan": {
+    "artifact": "compiled-plan.json",
+    "capture_source": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+    "summary": "The branch fixture schedules in, dry, slow, sum, out. The dry edge receives three frames of compensation. The plan reserves 5120 node-buffer bytes and 96 delay-state bytes. Its policy explicitly permits float64 processing."
+  },
+  "exact_source_tests": {
+    "command": "cargo test --offline --locked -p earph-core --test graph -p earph-dsp --test compiler -p earph-engine --test offline_graph",
+    "compiler": {
+      "passed": 15,
+      "failed": 0,
+      "cases": [
+        "compiler_origin_diagnostic_nodes_keep_aliases_gain_and_path_latency",
+        "cycle_diagnosis_identifies_cycle_member_instead_of_downstream_output",
+        "documents_roundtrip_and_unsupported_features_reject",
+        "identity_nodes_and_meter_compile_as_unchanged_float64_in_strict_mode",
+        "matrix_declares_input_and_output_channel_layouts",
+        "rejects_a_true_cycle_with_otherwise_valid_port_counts",
+        "rejects_delay_arithmetic_overflow_before_preparation",
+        "rejects_domains_rates_precision_and_external_format_mismatch",
+        "rejects_invalid_matrix_shape_with_node_diagnostics",
+        "rejects_node_edge_quantum_memory_and_latency_budgets_before_allocation",
+        "rejects_topology_and_port_errors_with_owned_location",
+        "reorder_preserves_plan_hash_and_semantic_changes_invalidate_it",
+        "resolves_integer_merge_compensation_and_exact_resources",
+        "serialized_graph_rejects_oversized_intent_before_compilation",
+        "strict_policy_retains_integer_identity_without_f64_conversion"
+      ]
+    },
+    "core_graph": {
+      "passed": 10,
+      "failed": 0
+    },
+    "engine_offline_graph": {
+      "passed": 17,
+      "failed": 0
+    },
+    "regression": "The wire node or edge has a zero-based index. An unrecognized value resembling a private path is absent from the real CLI error report. The same test failed on the original code."
+  },
+  "artifacts": {
+    "branch-merge.graph.json": "449540cff4035638c82baae2f662702caab1e1c5f7653fed8dbf54c047430a14",
+    "compiled-plan.json": "f297c6021d4d5ca1c249640babfd6dbf529f4bf3b636729c9b67fb53760d4bc4",
+    "impulse.wav": "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a"
+  },
+  "limits": [
+    "Software graph compilation and offline execution. The test covers the supported feed-forward PCM graph model; no physical output timing or device capability was measured."
+  ]
+}
