@@ -161,6 +161,14 @@ impl PlayerPeer {
     pub fn unpair(&mut self) {
         self.send_json("server/unpair", json!({}));
     }
+    /// Sends one player command, as the server's volume and mute controls do.
+    pub fn command(&mut self, player: Value) {
+        self.send_json("server/command", json!({"player":player}));
+    }
+    /// Serves clock probes until the client reports its state, and returns the player object.
+    pub fn await_player_state(&mut self) -> Value {
+        self.await_json("client/state", true)["player"].take()
+    }
     /// Returns the payload of the client's goodbye.
     pub fn await_goodbye(&mut self) -> Value {
         self.await_json("client/goodbye", true)

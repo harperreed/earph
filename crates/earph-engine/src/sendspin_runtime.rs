@@ -166,6 +166,8 @@ struct Reconnect {
     attempts: u64,
     /// Why the latest connection or attempt ended.
     ended: Option<Ended>,
+    /// The volume and the mute that the server last set. Each new source of the session starts there.
+    stage: (u8, bool),
 }
 impl Reconnect {
     /// Starts the facts when the server first knows this player.
@@ -179,7 +181,12 @@ impl Reconnect {
             due: now,
             attempts: 0,
             ended: None,
+            stage: (100, false),
         }
+    }
+    /// Keeps the server stage of the source that made this observation.
+    fn keep_stage(&mut self, seen: &SendspinSourceObservation) {
+        self.stage = (seen.server_volume, seen.server_muted);
     }
     /// Records that the server knows this player. After a loss this restores the connection.
     fn accept(&mut self, now: Instant) {
@@ -235,6 +242,8 @@ fn stamped(
     if let Some(reconnect) = reconnect {
         observation.reconnects = reconnect.restored;
         observation.reconnect_attempts = reconnect.attempts;
+        // An observation that the Host builds itself has no source to ask.
+        (observation.server_volume, observation.server_muted) = reconnect.stage;
         if let Some((end, code)) = reconnect.ended {
             observation.last_end = Some(end);
             observation.last_end_code = code;
@@ -381,6 +390,9 @@ impl SendspinRuntime {
             }
             _ => {}
         }
+        if let Some(reconnect) = self.reconnect.as_mut() {
+            reconnect.keep_stage(&event.observation);
+        }
         event.observation = stamped(self.reconnect.as_ref(), event.observation);
         if let Some(ended) = closed {
             // No earlier end stands in for this one.
@@ -451,6 +463,9 @@ impl SendspinRuntime {
                 }
                 Stage::Running { observer, orphaned } => {
                     let observed = connection.shared.lock().map(|shared| *shared).ok();
+                    if let (Some(seen), Some(reconnect)) = (&observed, self.reconnect.as_mut()) {
+                        reconnect.keep_stage(seen);
+                    }
                     let observed =
                         observed.map(|observed| stamped(self.reconnect.as_ref(), observed));
                     if let Some(observed) = observed
@@ -557,6 +572,11 @@ impl SendspinRuntime {
             },
             policy.clone(),
         );
+        // The server stage belongs to the session. The next source reads it here when it starts.
+        let mut preparing = SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0);
+        if let Some(reconnect) = &self.reconnect {
+            (preparing.server_volume, preparing.server_muted) = reconnect.stage;
+        }
         Ok(Connection {
             fence,
             stage: Stage::Loading {
@@ -569,10 +589,7 @@ impl SendspinRuntime {
             expires,
             cancel: Arc::new(AtomicBool::new(false)),
             lost: false,
-            shared: Arc::new(Mutex::new(SendspinSourceObservation::new(
-                SendspinTransportPhase::Preparing,
-                0,
-            ))),
+            shared: Arc::new(Mutex::new(preparing)),
             adopted: None,
             retiring_since: None,
             uncertain: false,
@@ -1107,6 +1124,40 @@ mod tests {
         // A protocol violation has no name here. The earlier end must not explain it.
         assert_eq!(ends(Some(None)), (2, None, None));
         assert_eq!(closed_observation(None, 0, None).last_end, None);
+    }
+    /// The server stage belongs to the session, so a reconnect must not return it to full volume.
+    #[test]
+    fn a_reconnect_hands_the_server_stage_to_its_next_source_and_a_new_session_starts_full() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player-1");
+        lost_server(&session, &mut runtime);
+        let mut seen = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 0);
+        (seen.server_volume, seen.server_muted) = (40, true);
+        runtime.reconnect.as_mut().unwrap().keep_stage(&seen);
+        // The Host reports a lost server itself when the worker reported no close.
+        let reconnecting = SendspinSourceObservation::new(SendspinTransportPhase::Reconnecting, 0);
+        let reconnecting = stamped(runtime.reconnect.as_ref(), reconnecting);
+        assert_eq!(
+            (reconnecting.server_volume, reconnecting.server_muted),
+            (40, true)
+        );
+        loading(&session, &mut runtime);
+        let handed = *runtime.connection.as_ref().unwrap().shared.lock().unwrap();
+        assert_eq!((handed.server_volume, handed.server_muted), (40, true));
+        submit(
+            &mut session,
+            "stop",
+            Some("player-1"),
+            json!({"method":"sessions.stop"}),
+        );
+        let mut worker = Worker::spawn();
+        settle(&mut session, &mut runtime, &mut worker);
+        start(&mut session, "player-2");
+        let now = session.snapshot().monotonic_ns + 1;
+        // This poll drops the facts of the ended session before it begins the new connection.
+        runtime.poll(&mut session, &mut worker, now);
+        let fresh = *runtime.connection.as_ref().unwrap().shared.lock().unwrap();
+        assert_eq!((fresh.server_volume, fresh.server_muted), (100, false));
     }
     /// A helper that cannot run fails the load. No Network connection and no worker action exist.
     #[test]

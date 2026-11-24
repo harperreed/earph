@@ -126,10 +126,43 @@ pub fn the_player_plays_streams_from_the_pinned_python_server() {
     assert_eq!(state["available"], true, "client/state carries `available`");
     assert_eq!(
         state["player"],
-        json!({"output_delay_ms":0,"required_lead_time_ms":150,"min_buffer_ms":200,
-            "supported_commands":[],"legacy_state":null,"ignored_commands":null})
+        json!({"volume":100,"muted":false,"output_delay_ms":0,"required_lead_time_ms":150,
+            "min_buffer_ms":200,"supported_commands":["volume","mute"],
+            "legacy_state":null,"ignored_commands":null})
     );
     bench.wait("the command unmutes", |state| state["muted"] == false);
+
+    // The pinned models build each command and read the state that reports it.
+    // The stage ends at full volume again, so the capture below stays exact.
+    for (command, volume, muted) in [
+        (json!({"command":"volume","volume":40}), 40, false),
+        (json!({"command":"mute","mute":true}), 40, true),
+        (json!({"command":"volume","volume":100}), 100, true),
+        (json!({"command":"mute","mute":false}), 100, false),
+    ] {
+        let name = command["command"].as_str().unwrap().to_owned();
+        server.command(command, &name);
+        let reported = server.stage("state");
+        assert_eq!(reported["available"], true);
+        assert_eq!(reported["player"]["volume"], volume, "{reported}");
+        assert_eq!(reported["player"]["muted"], muted, "{reported}");
+        assert_eq!(
+            reported["player"]["supported_commands"],
+            json!(["volume", "mute"])
+        );
+        let shown = bench.wait("the status shows the server stage", |state| {
+            state["sendspin_playback"]["server_volume"] == volume
+                && state["sendspin_playback"]["server_muted"] == muted
+        });
+        assert_eq!(
+            shown["muted"], false,
+            "a server command moved the Earph mute"
+        );
+        assert_eq!(
+            shown["software_gain_db"], 0.0,
+            "a server command moved the Earph volume"
+        );
+    }
 
     // First stream. The server clears audio that waits for its anchor, as it does on a track change.
     server.command(json!({"command":"start"}), "start");

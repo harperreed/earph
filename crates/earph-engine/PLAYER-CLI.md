@@ -131,7 +131,7 @@ If the server goes away after it accepted this player, `sendspin` keeps running 
 The status line says `lost the server, retrying`, and `status --json` shows the phase `reconnecting`.
 The first attempt follows after 250 ms. The wait doubles after each failed attempt, up to 10 seconds.
 Each attempt authenticates again with the stored identity, and the next stream takes a new timing anchor.
-The mute state and the volume stay as they were.
+The mute state and the volume stay as they were, and so do the server's own volume and mute.
 `reconnects` in the status line and in `status --json` counts the restored connections.
 The counts of audio and timing start again with each connection.
 Control-C, `stop`, and `quit` end the command at once, also while it waits.
@@ -147,6 +147,12 @@ While a stream is active and no audio is due, the player sends silence to keep t
 The output then runs before the first audio is due, so a slow device start does not delay the audio.
 The status line leaves that silence out of the audio it counts.
 When the server ends the stream, the player stops the output until the next stream starts.
+
+The server can set its own volume and mute for this player, as Music Assistant's volume slider does.
+Both only turn the sound down from the volume that you set in Earph. They never raise it, and they never clear an Earph `mute`.
+Server volume 100 changes nothing. The status line shows `server volume N` below 100 and `server muted`.
+`status --json` shows `sendspin_playback.server_volume` and `sendspin_playback.server_muted`.
+Each run of `sendspin` starts at server volume 100.
 
 When `stop`, `pause`, `quit`, or Control-C ends the command, the player tells the server why before it disconnects.
 It says `user_request` for `stop`, `pause`, and Control-C, and `shutdown` for `quit`.

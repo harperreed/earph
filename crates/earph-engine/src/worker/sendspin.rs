@@ -15,7 +15,7 @@ use earph_network::sendspin::{
 use earph_sendspin::{
     player::{
         MAX_DECODED_FRAMES, PcmChunk, PlayerBinding, PlayerError, PlayerEvent, PlayerState,
-        PlayerTimeline, ServerPosition, TimelineAction, TimelineLimits,
+        PlayerTimeline, ServerPosition, TimelineAction, TimelineLimits, Volume,
     },
     session::SessionEvent,
     timing::{TimingError, UsableMapping},
@@ -272,6 +272,8 @@ pub(super) struct SendspinPlayback {
     /// Output underruns that this source recovered from.
     underruns: u64,
     gain: GainRamp,
+    /// The server's volume and mute. This stage only attenuates behind `gain`, which holds Earph's own level.
+    stage: crate::sendspin_volume::ServerStage,
     sequence: u64,
     submitted_frames: u64,
     shared: Arc<Mutex<SendspinSourceObservation>>,
@@ -332,6 +334,12 @@ impl SendspinPlayback {
         let mut gain = GainRamp::new(format)?;
         let (target, ramp) = gain_target(&settings.snapshot);
         gain.set_target(target, ramp)?;
+        // A session starts at full volume. A reconnect hands its stage on in the shared observation.
+        let (volume, muted) = shared
+            .lock()
+            .map_or((100, false), |seen| (seen.server_volume, seen.server_muted));
+        let volume = Volume::new(volume).map_err(player_error)?;
+        let stage = crate::sendspin_volume::ServerStage::new(format, volume, muted)?;
         let scheduler = Scheduler::new(SAMPLE_RATE_HZ).map_err(|_| SCHEDULE)?;
         let depth = (config.period_frames.saturating_mul(IDLE_DEPTH_PERIODS))
             .max(SAMPLE_RATE_HZ / 1000 * IDLE_DEPTH_MIN_MS)
@@ -348,7 +356,8 @@ impl SendspinPlayback {
         // A server may hold a live source at the buffer floor, so that floor grows as well.
         let floor = MIN_BUFFER_MS.saturating_add(u32::try_from(lead).unwrap_or(u32::MAX));
         let state = PlayerState::new(OUTPUT_DELAY_MS, REQUIRED_LEAD_TIME_MS + lead, floor)
-            .map_err(player_error)?;
+            .map_err(player_error)?
+            .with_volume(stage.volume(), stage.muted());
         let retained = settings
             .snapshot
             .profile_storage_bytes
@@ -365,7 +374,11 @@ impl SendspinPlayback {
             epochs,
             MemoryBudget::default(),
         )?;
-        let published = SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0);
+        let published = SendspinSourceObservation {
+            server_volume: stage.volume().get(),
+            server_muted: stage.muted(),
+            ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
+        };
         if let Ok(mut shared) = shared.lock() {
             *shared = published;
         }
@@ -405,6 +418,7 @@ impl SendspinPlayback {
             idle_silence_frames: 0,
             underruns: 0,
             gain,
+            stage,
             sequence: 0,
             submitted_frames: 0,
             shared,
@@ -508,6 +522,8 @@ impl SendspinPlayback {
             reconnect_attempts: 0,
             last_end: None,
             last_end_code: None,
+            server_volume: self.stage.volume().get(),
+            server_muted: self.stage.muted(),
             timing: SendspinTiming {
                 qualification: match facts.qualification {
                     Qualification::Unqualified => SendspinTimingQualification::Unqualified,
@@ -592,6 +608,15 @@ impl SendspinPlayback {
                 // The transport returned an unsent player state. Declare it again.
                 SessionEvent::Unsent(_) => self.reducer.declared = None,
                 _ => {}
+            }
+            if let Some(command) = lease.player_command()
+                && self.stage.apply(command)?
+            {
+                // The specification wants a state report after every change.
+                self.state = self
+                    .state
+                    .with_volume(self.stage.volume(), self.stage.muted());
+                self.reducer.declared = None;
             }
             if let Some(event) = lease.player_event() {
                 let full_clear = matches!(
@@ -945,6 +970,8 @@ impl SendspinPlayback {
         self.sequence += 1;
         // Scheduled silence passes the gain too, so a ramp advances with it.
         self.gain.process(&mut self.period)?;
+        // The server stage comes second and only attenuates, so the output never exceeds Earph's level.
+        self.stage.process(&mut self.period)?;
         self.pending = Some((0, frames));
         Ok(true)
     }

@@ -75,7 +75,7 @@ mod linux {
             Some("owner") => owner(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 9] = [
+                let cases: [(&str, fn()); 10] = [
                     (
                         "plays_the_stream_and_reports_unqualified_timing",
                         plays_the_stream_and_reports_unqualified_timing,
@@ -111,6 +111,10 @@ mod linux {
                     (
                         "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
                         a_stop_or_a_shutdown_during_a_handover_ends_cleanly,
+                    ),
+                    (
+                        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+                        server_volume_and_mute_attenuate_behind_the_earph_controls,
                     ),
                 ];
                 for (name, case) in cases {
@@ -912,6 +916,96 @@ mod linux {
         let kinds = classify(&capture);
         assert!(frames_of(&capture, &kinds, Frame::Local) == local_pattern());
         assert!(!kinds.contains(&Frame::Stream) && !kinds.contains(&Frame::Retired));
+    }
+    /// The server sets its own volume and mute. Earph's volume and mute stay the user's.
+    fn server_volume_and_mute_attenuate_behind_the_earph_controls() {
+        let mut bench = Bench::launch(server_public());
+        let mut peer = bench.connect("player-1");
+        let stage = |bench: &Bench| {
+            let mut playback = bench.state()["sendspin_playback"].take();
+            (
+                playback["server_volume"].take(),
+                playback["server_muted"].take(),
+            )
+        };
+        // Sends one command, reads the state report, and waits until the owner shows the stage.
+        let command = |peer: &mut peer::PlayerPeer, player: Value, volume: u8, muted: bool| {
+            peer.command(player);
+            let reported = peer.await_player_state();
+            assert_eq!(reported["volume"], volume, "{reported}");
+            assert_eq!(reported["muted"], muted, "{reported}");
+            assert_eq!(reported["supported_commands"], json!(["volume", "mute"]));
+            bench.serve(peer, "the owner shows the server stage", |bench| {
+                stage(bench) == (json!(volume), json!(muted))
+            });
+        };
+        assert_eq!(stage(&bench), (json!(100), json!(false)));
+        command(
+            &mut peer,
+            json!({"command":"volume","volume":25}),
+            25,
+            false,
+        );
+        let state = bench.state();
+        assert_eq!(state["software_gain_db"], 0.0, "{state}");
+        assert_eq!(state["muted"], false, "{state}");
+        // The ramp ends inside the silent preamble, so the whole pattern plays at the server's volume.
+        bench.stream(&mut peer);
+
+        // The user mutes Earph. The server then opens its own stage as far as it can.
+        bench.apply(json!({"method":"mute.set","muted":true}));
+        command(&mut peer, json!({"command":"mute","mute":true}), 25, true);
+        command(&mut peer, json!({"command":"mute","mute":false}), 25, false);
+        command(
+            &mut peer,
+            json!({"command":"volume","volume":100}),
+            100,
+            false,
+        );
+        let state = bench.state();
+        assert_eq!(
+            state["muted"], true,
+            "a server unmute cleared the Earph mute"
+        );
+        assert_eq!(state["software_gain_db"], 0.0, "{state}");
+        // A value outside 0 to 100 is a protocol error, and the specification closes the connection for it.
+        peer.command(json!({"command":"volume","volume":101}));
+        peer.serve_to_close("the refused command ends the connection");
+        bench.wait("the session fails", |bench| {
+            bench.state()["transport"] == "failed"
+        });
+        let state = bench.state();
+        assert_eq!(state["error"], "ASSET_INVALID", "{state}");
+        assert_eq!(state["muted"], true, "{state}");
+        bench.wait("the connection retires", |bench| {
+            bench.phase() == "disconnected"
+        });
+        bench.shutdown();
+
+        // 25 maps to 0.25^1.5. The gain ramp computes that amplitude from decibels.
+        let gain = 10f64.powf(20.0 * 0.25f64.powf(1.5).log10() / 20.0);
+        let pattern = pattern();
+        let (samples, _) = pattern.as_chunks::<2>();
+        let expected: Vec<u8> = samples
+            .iter()
+            .flat_map(|sample| {
+                let scaled = (f64::from(i16::from_le_bytes(*sample)) * gain).round() as i16;
+                scaled.to_le_bytes()
+            })
+            .collect();
+        let capture = fs::read(bench.directory.join("capture.pcm")).unwrap();
+        // The quietest pattern frames round to silence, so the pattern starts before the first audible byte.
+        let audible = |bytes: &[u8]| bytes.iter().position(|byte| *byte != 0).unwrap();
+        let start = audible(&capture) - audible(&expected);
+        assert!(
+            capture[start..].starts_with(&expected),
+            "the capture differs"
+        );
+        assert!(
+            capture[start + expected.len()..]
+                .iter()
+                .all(|byte| *byte == 0)
+        );
     }
     /// A stop right after a takeover cancels both sources. A shutdown in a handover exits in time.
     fn a_stop_or_a_shutdown_during_a_handover_ends_cleanly() {

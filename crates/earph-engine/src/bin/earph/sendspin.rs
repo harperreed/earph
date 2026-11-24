@@ -336,7 +336,7 @@ fn phase(state: &Value) -> &'static str {
         _ => "connecting",
     }
 }
-/// One line: the phase, the audio handed to the output, the volume, the timing label, and any reconnects.
+/// One line: the phase, the audio handed to the output, the volume, the server's volume and mute, the timing label, and any reconnects.
 /// While the Engine retries a lost server, the line adds the attempt and why the last one ended.
 /// It shows no audible position, because nothing measures one.
 /// Idle silence only keeps the output running, so it stays out of the audio count.
@@ -353,6 +353,16 @@ pub fn status_line(state: &Value) -> String {
     );
     if state["muted"] == true {
         line.push_str("  muted");
+    }
+    // The server's own stage only attenuates behind that volume. Full volume without mute changes nothing.
+    if let Some(volume) = playback["server_volume"]
+        .as_u64()
+        .filter(|volume| *volume < 100)
+    {
+        line.push_str(&format!("  server volume {volume}"));
+    }
+    if playback["server_muted"] == true {
+        line.push_str("  server muted");
     }
     line.push_str("  sync unqualified");
     if let Some(error) = playback["timing"]["start_error_us"].as_i64() {
@@ -398,6 +408,45 @@ mod tests {
         );
         assert!(
             line.ends_with("sync unqualified  start error -1.5 ms"),
+            "{line}"
+        );
+    }
+    #[test]
+    fn the_status_line_shows_a_server_stage_that_attenuates_and_hides_a_full_one() {
+        let mut state = json!({
+            "transport": "playing",
+            "software_gain_db": -10.0,
+            "muted": false,
+            "sendspin_playback": {
+                "phase": "streaming",
+                "submitted_frames": 0,
+                "server_volume": 100,
+                "server_muted": false,
+                "timing": {"idle_silence_frames": 0, "start_error_us": null},
+            },
+        });
+        assert!(
+            !status_line(&state).contains("server"),
+            "{}",
+            status_line(&state)
+        );
+        state["sendspin_playback"]["server_volume"] = json!(35);
+        let line = status_line(&state);
+        assert!(
+            line.contains("-10.0 dB  server volume 35  sync unqualified"),
+            "{line}"
+        );
+        state["sendspin_playback"]["server_muted"] = json!(true);
+        let line = status_line(&state);
+        assert!(
+            line.contains("server volume 35  server muted  sync"),
+            "{line}"
+        );
+        // Earph's own mute stays a separate word.
+        state["muted"] = json!(true);
+        let line = status_line(&state);
+        assert!(
+            line.contains("  muted  server volume 35  server muted  sync"),
             "{line}"
         );
     }

@@ -5,7 +5,7 @@ use earph_core::{control::*, ids::*, safety::*, sendspin_source::*};
 use earph_network::sendspin::*;
 use earph_sendspin::{
     pairing::{AttemptId, Candidate, CommitOutcome, PairingRecord, RecordCatalog, RecordUpdate},
-    player::{PlayerBinding, PlayerSupport},
+    player::{PlayerBinding, PlayerSupport, Volume},
     session::{AdmissionProposal, SessionConfig},
     timing::{Binding, TimePolicy},
 };
@@ -200,6 +200,10 @@ struct Bench {
 }
 impl Bench {
     fn start(settings: Settings) -> Self {
+        Self::start_at(settings, 100, false)
+    }
+    /// Starts a source that a reconnect hands this server stage.
+    fn start_at(settings: Settings, server_volume: u8, server_muted: bool) -> Self {
         let listener = TcpListener::bind((interface(), 0)).unwrap();
         let address = listener.local_addr().unwrap();
         let permit = SendspinConnectPermit::new(
@@ -228,10 +232,11 @@ impl Bench {
             )
             .unwrap();
         let transport = handle.observer();
-        let observation = Arc::new(Mutex::new(SendspinSourceObservation::new(
-            SendspinTransportPhase::Preparing,
-            0,
-        )));
+        let observation = Arc::new(Mutex::new(SendspinSourceObservation {
+            server_volume,
+            server_muted,
+            ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
+        }));
         let mut worker = Worker::spawn();
         worker
             .send(Action::StartSendspin {
@@ -281,7 +286,7 @@ fn streaming_peer_with_lead(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
     // Both grow by the applied device latency: a server holds a live source at the buffer floor.
     assert_eq!(
         peer.activate_player(),
-        serde_json::json!({"available":true,"player":{"output_delay_ms":0,"required_lead_time_ms":lead_ms,"min_buffer_ms":lead_ms + 50,"supported_commands":[]}})
+        serde_json::json!({"available":true,"player":{"volume":100,"muted":false,"output_delay_ms":0,"required_lead_time_ms":lead_ms,"min_buffer_ms":lead_ms + 50,"supported_commands":["volume","mute"]}})
     );
     peer.serve_until("the source awaits its first stream", || {
         bench.observed().phase == SendspinTransportPhase::AwaitingStream
@@ -953,6 +958,190 @@ fn mute_silences_the_capture_while_the_source_still_consumes_the_stream() {
     assert_eq!(capture.len() as u64, (frames + silence(closed)) * 4);
     // Every frame outside this span is silence, so the muted frames reached the output as silence.
     assert!(audible_span(&capture) == audible);
+}
+
+/// Returns these samples as the output holds them behind one gain stage.
+fn attenuated(pcm: &[u8], gain: f64) -> Vec<u8> {
+    let (samples, _) = pcm.as_chunks::<2>();
+    let scaled = |sample: &[u8; 2]| (f64::from(i16::from_le_bytes(*sample)) * gain).round() as i16;
+    samples
+        .iter()
+        .flat_map(|sample| scaled(sample).to_le_bytes())
+        .collect()
+}
+/// The gain of the server stage at this volume, as the gain ramp computes it from decibels.
+fn stage_gain(volume: u8) -> f64 {
+    10f64.powf(20.0 * Volume::new(volume).unwrap().amplitude().log10() / 20.0)
+}
+/// Sends one server command and returns the volume and the mute that the player then reports.
+fn command(peer: &mut peer::PlayerPeer, player: serde_json::Value) -> (u64, bool) {
+    peer.command(player);
+    let state = peer.await_player_state();
+    (
+        state["volume"].as_u64().unwrap(),
+        state["muted"].as_bool().unwrap(),
+    )
+}
+/// Sends consecutive stretches of one stream. A chunk of silence leads each one, so a gain ramp ends inside it.
+struct Stretches {
+    next_timestamp: i64,
+    sent: u64,
+}
+impl Stretches {
+    fn send(&mut self, peer: &mut peer::PlayerPeer, bench: &Bench, lead_frames: usize, pcm: &[u8]) {
+        let pcm = [vec![0; lead_frames * 4], pcm.to_vec()].concat();
+        self.sent += pcm.len() as u64 / 4;
+        stream(peer, bench, self.next_timestamp, &pcm, self.sent);
+        self.next_timestamp += (pcm.len() / 4 / CHUNK_FRAMES) as i64 * 25_000;
+    }
+}
+
+#[test]
+fn the_capture_follows_the_server_stage_and_full_volume_stays_bit_exact() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::the_capture_follows_the_server_stage_and_full_volume_stays_bit_exact",
+    ) else {
+        return;
+    };
+    let bench = Bench::start(settings("capture"));
+    let mut peer = streaming_peer(&bench);
+    let [exact, halved, muted, restored] = parts();
+    let mut stream = Stretches {
+        next_timestamp: peer.server_now_us() + 200_000,
+        sent: 0,
+    };
+    stream.send(&mut peer, &bench, PREAMBLE_FRAMES, &exact);
+    let volume = command(
+        &mut peer,
+        serde_json::json!({"command":"volume","volume":50}),
+    );
+    assert_eq!(volume, (50, false));
+    stream.send(&mut peer, &bench, CHUNK_FRAMES, &halved);
+    let mute = command(&mut peer, serde_json::json!({"command":"mute","mute":true}));
+    assert_eq!(mute, (50, true));
+    stream.send(&mut peer, &bench, CHUNK_FRAMES, &muted);
+    // The specification keeps the two apart: a volume command leaves the mute alone.
+    let volume = command(
+        &mut peer,
+        serde_json::json!({"command":"volume","volume":100}),
+    );
+    assert_eq!(volume, (100, true));
+    assert!(bench.observed().server_muted);
+    let unmute = command(
+        &mut peer,
+        serde_json::json!({"command":"mute","mute":false}),
+    );
+    assert_eq!(unmute, (100, false));
+    stream.send(&mut peer, &bench, CHUNK_FRAMES, &restored);
+    let observed = bench.observed();
+    assert_eq!(
+        (observed.server_volume, observed.server_muted),
+        (100, false)
+    );
+    assert_eq!(observed.timing.dropped_frames, 0);
+    let (capture, closed) = finish(peer, bench, &directory);
+    let (audible, silent) = without_silence(&capture);
+    // Full volume passes every bit. Volume 50 scales by 0.5^1.5, and the mute leaves nothing.
+    assert!(audible == [exact, attenuated(&halved, stage_gain(50)), restored].concat());
+    let quiet = (PREAMBLE_FRAMES + 3 * CHUNK_FRAMES) as u64 + PART_FRAMES;
+    assert_eq!(silent, silence(closed) + quiet);
+}
+
+/// Earph's volume and mute are the user's safety controls. The server stage only attenuates behind them.
+#[test]
+fn the_server_cannot_raise_the_output_above_the_earph_level_or_clear_an_earph_mute() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::the_server_cannot_raise_the_output_above_the_earph_level_or_clear_an_earph_mute",
+    ) else {
+        return;
+    };
+    let mut quiet = settings("capture");
+    quiet.snapshot.software_gain_db = -6.0;
+    let earph = 10f64.powf(-6.0 / 20.0);
+    let mut bench = Bench::start(quiet.clone());
+    let mut peer = streaming_peer(&bench);
+    let [level, halved, muted, _] = parts();
+    let mut stream = Stretches {
+        next_timestamp: peer.server_now_us() + 200_000,
+        sent: 0,
+    };
+    // Full volume and an unmute are the most that a server can ask for. They change nothing.
+    peer.command(serde_json::json!({"command":"volume","volume":100}));
+    peer.command(serde_json::json!({"command":"mute","mute":false}));
+    stream.send(&mut peer, &bench, PREAMBLE_FRAMES, &level);
+    let volume = command(
+        &mut peer,
+        serde_json::json!({"command":"volume","volume":50}),
+    );
+    assert_eq!(volume, (50, false));
+    stream.send(&mut peer, &bench, CHUNK_FRAMES, &halved);
+    // The user mutes Earph. The server then opens its own stage as far as it can.
+    quiet.snapshot.muted = true;
+    quiet.snapshot.gain_ramp_frames = 0;
+    apply(&mut bench, quiet);
+    peer.command(serde_json::json!({"command":"mute","mute":false}));
+    let volume = command(
+        &mut peer,
+        serde_json::json!({"command":"volume","volume":100}),
+    );
+    assert_eq!(volume, (100, false));
+    stream.send(&mut peer, &bench, CHUNK_FRAMES, &muted);
+    let observed = bench.observed();
+    assert_eq!(
+        (observed.server_volume, observed.server_muted),
+        (100, false)
+    );
+    let (capture, _) = finish(peer, bench, &directory);
+    let (audible, _) = without_silence(&capture);
+    let at_level = attenuated(&level, earph);
+    let below = attenuated(&attenuated(&halved, earph), stage_gain(50));
+    // At full server volume the output is the Earph level, bit for bit. No stretch is louder than that level.
+    assert!(
+        audible == [at_level, below.clone()].concat(),
+        "the Earph mute held"
+    );
+    let louder = |output: &[u8], limit: &[u8]| {
+        let (output, _) = output.as_chunks::<2>();
+        let (limit, _) = limit.as_chunks::<2>();
+        output.iter().zip(limit).any(|(output, limit)| {
+            i16::from_le_bytes(*output).unsigned_abs() > i16::from_le_bytes(*limit).unsigned_abs()
+        })
+    };
+    assert!(!louder(&below, &attenuated(&halved, earph)));
+}
+
+/// A reconnect inside one session starts its new source at the stage that the server last set.
+#[test]
+fn a_source_that_a_reconnect_starts_declares_the_server_stage_that_it_was_handed() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_source_that_a_reconnect_starts_declares_the_server_stage_that_it_was_handed",
+    ) else {
+        return;
+    };
+    let bench = Bench::start_at(settings("capture"), 50, true);
+    let mut peer = peer::PlayerPeer::accept(&bench.listener);
+    let state = peer.activate_player();
+    assert_eq!(
+        (&state["player"]["volume"], &state["player"]["muted"]),
+        (&50.into(), &true.into())
+    );
+    peer.serve_until("the source awaits its first stream", || {
+        bench.observed().phase == SendspinTransportPhase::AwaitingStream
+    });
+    let observed = bench.observed();
+    assert_eq!((observed.server_volume, observed.server_muted), (50, true));
+    peer.start_stream();
+    let pattern = parts()[0].clone();
+    let mut stream = Stretches {
+        next_timestamp: peer.server_now_us() + 200_000,
+        sent: 0,
+    };
+    stream.send(&mut peer, &bench, PREAMBLE_FRAMES, &pattern);
+    let (capture, _) = finish(peer, bench, &directory);
+    assert!(
+        capture.iter().all(|byte| *byte == 0),
+        "the handed mute held"
+    );
 }
 
 #[test]

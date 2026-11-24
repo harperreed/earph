@@ -172,6 +172,12 @@ pub struct SendspinSourceObservation {
     pub last_end: Option<SendspinConnectionEnd>,
     /// The WebSocket close code or the HTTP status that came with that end.
     pub last_end_code: Option<u16>,
+    /// The volume that the server set for this source, from 0 to 100.
+    /// It only attenuates behind Earph's own volume: 100 changes nothing, and 0 is silence.
+    /// Each session starts at 100, and a reconnect keeps the value.
+    pub server_volume: u8,
+    /// Whether the server muted this source. Earph's own mute is separate, and no server command changes it.
+    pub server_muted: bool,
     pub timing: SendspinTiming,
 }
 impl SendspinSourceObservation {
@@ -183,6 +189,8 @@ impl SendspinSourceObservation {
             reconnect_attempts: 0,
             last_end: None,
             last_end_code: None,
+            server_volume: 100,
+            server_muted: false,
             timing: SendspinTiming::UNANCHORED,
         }
     }
@@ -213,6 +221,8 @@ mod tests {
                 "reconnect_attempts": 0,
                 "last_end": null,
                 "last_end_code": null,
+                "server_volume": 100,
+                "server_muted": false,
                 "timing": {
                     "qualification": "unqualified",
                     "correction": "none",

@@ -115,6 +115,12 @@ async def follow(enc, command):
             server_transmitted=now_us(), roles=["player"]))
     elif name == "end":
         message = core.StreamEndMessage(payload=core.StreamEndPayload(roles=["player"]))
+    elif name in ("volume", "mute"):
+        # The pinned model applies the server's own rules to each command.
+        chosen = (player.PlayerCommandPayload(command=types.PlayerCommand.VOLUME, volume=command["volume"])
+            if name == "volume"
+            else player.PlayerCommandPayload(command=types.PlayerCommand.MUTE, mute=command["mute"]))
+        message = core.ServerCommandMessage(payload=core.ServerCommandPayload(player=chosen))
     else:
         raise AssertionError("unknown command")
     await enc.send_str(message.to_json())
@@ -143,6 +149,7 @@ async def read_player(enc):
         state = core.ClientStateMessage.from_json(message.data).payload
         declared = state.player
         report({"stage": "state", "available": state.available, "player": None if declared is None else {
+            "volume": declared.volume, "muted": declared.muted,
             "output_delay_ms": declared.output_delay_ms,
             "required_lead_time_ms": declared.required_lead_time_ms,
             "min_buffer_ms": declared.min_buffer_ms,

@@ -204,7 +204,8 @@ State reports the source as `sendspin_playback` with timing qualification `unqua
 
 Unmute waits until the server knows that the player is available.
 The server moves transport between `buffering` and `playing` inside the session.
-It cannot create a session, change epochs, unmute, or change volume.
+It cannot create a session, change epochs, unmute Earph, or change Earph's volume.
+It can set its own volume and mute, which only attenuate; see [Server volume and mute](#server-volume-and-mute).
 `sessions.pause` is a safety control and ends the session exactly as `sessions.stop` does.
 This source cannot hold a stream, so nothing resumes it; start a new session instead.
 Pause keeps its ordinary fences: the owner, the exact session, and the exact expected revision.
@@ -318,6 +319,54 @@ An `owner.shutdown` that fails after that cancel has still said `shutdown`.
 
 Unverified: no test ran a goodbye against a real Music Assistant server.
 The pinned Python peer parses the goodbye with the pinned model; see [Pinned Python player peer](#pinned-python-player-peer).
+
+## Server volume and mute
+
+The player offers the `volume` and `mute` commands of the player role.
+Its `client/state` player object carries `volume`, `muted`, and `supported_commands: ["volume", "mute"]`.
+The hello declares nothing for them: the pinned specification names the commands only in the state.
+The player does not offer `set_output_delay`.
+
+Earph's own volume, caps, and mute are the user's safety controls. No server command touches them.
+The server's volume and mute form a second stage that belongs to the Sendspin source:
+
+- Volume 100 passes every sample unchanged. Volume 0 is silence. Every value between attenuates.
+- The amplitude is `(volume / 100)^1.5`, the curve that the specification gives. Volume 50 is about -9 dB.
+- The stage runs behind Earph's gain, and its amplitude never exceeds 1. The output is therefore never louder than Earph's level.
+- The server's mute is a flag on that stage. A server unmute restores the server's volume and nothing else.
+- An Earph mute silences the audio before the stage, so a server unmute cannot clear it.
+- A volume command never clears the server's mute, as the specification requires.
+
+Each change ramps over 960 frames, which is 20 ms. The ramp advances with scheduled audio.
+A change between two streams therefore ramps at the start of the next stream.
+Each stage rounds to whole samples, so audio that both stages attenuate is rounded twice. No dither exists.
+At volume 100 without a mute the stage changes no bit, and the worker test compares that capture bit for bit.
+
+The stage attenuates under every volume mode and fidelity policy of the output profile, also a fixed or strict one.
+State shows that as `server_volume` and `server_muted`. No other fidelity fact changes.
+
+A session starts at volume 100, unmuted, and the first state says so.
+The stage belongs to the session. A reconnect starts its new source at the last values and declares them.
+The Host runtime keeps the values in its reconnect facts and hands them over in the shared observation.
+The next session starts at 100 again, because Earph stores nothing. The specification only recommends storage.
+
+State shows the stage as `sendspin_playback.server_volume` and `sendspin_playback.server_muted`.
+`earph status` prints `server volume N` below 100 and `server muted`. The closed observation keeps the last values.
+
+After each change the player sends a new `client/state`, as the specification requires.
+Network returns a state as unsent while an earlier state still waits for its flush. The worker then declares again.
+
+Network types a `server/command` only once the state that offers the commands left the socket.
+The specification tells a client to ignore a command that its current state does not offer, so an earlier command stays unvalidated.
+The same holds for `set_output_delay` and for an unknown command name.
+
+The player cannot refuse a bad value and keep the session. The specification calls a value outside a fixed range a protocol error and requires a closed connection, and the command has no rule of its own.
+A `volume` outside 0 to 100, a missing or mistyped `volume` or `mute`, and a player object without a `command` text all end the transport with `Protocol`.
+The session then fails with `ASSET_INVALID`, and no reconnect runs. Earph's volume and mute stay as they were.
+
+The tests cover the curve and the ramp, the capture at the worker seam, a real owner with the in-repo test server, and the pinned Python peer.
+Unverified: no real Music Assistant server sent these commands, and no test ran a group volume.
+The pinned server's own check of a player state did not run, because `aiosendspin.server` cannot import in the pinned environment.
 
 ## Player stream lifecycle
 
@@ -520,6 +569,7 @@ A stop, a pause, an owner shutdown, and a takeover by another source release the
 A lost connection closes the worker's source through its ordinary close path, which stops the output.
 The runtime turns that close into the phase `reconnecting`, and Core keeps the session, its epochs, and its mute state.
 The transport shows `buffering`. The runtime joins Network and the credential supervisor as it does for a stop.
+The runtime also keeps the server's volume and mute, and the next source starts with them.
 Then it waits: 250 ms at first, doubled after each failed attempt, and 10 seconds at most. The wait has no random part.
 Only a connection that the server kept for 30 seconds starts the wait at 250 ms again.
 A server that accepts the player and drops it at once therefore sees the same growing wait.
@@ -602,7 +652,7 @@ Unverified: a pulled cable and a real Music Assistant server. The tests use a lo
 `crates/earph-engine/tests/support/sendspin_player_server.py` is a second producer for the player role.
 It uses the pinned aiosendspin 10.2.1 Noise driver in strict mode and the pinned message models.
 Those models parse the player's `client/hello` and `client/state`.
-They also build `server/activate`, `stream/start`, the audio frames, `stream/clear`, and `stream/end`.
+They also build `server/activate`, `stream/start`, the audio frames, `stream/clear`, `stream/end`, and the player commands.
 The peer stamps each chunk on its own monotonic clock and answers the clock requests from that clock.
 It checks the source hashes of twelve pinned modules before it listens.
 Its `audio` command sends a pattern as fast as the player's queue allows.
@@ -624,7 +674,9 @@ The case checks these outcomes:
 
 - The strict handshake accepts the player on a stored long-term record, and the hello offers `player@v1` with 48 kHz stereo 16-bit PCM.
 - `client/state` carries `available: true` beside the player object.
-  The player object declares an output delay of 0 ms, a required lead time of 150 ms, a minimum buffer of 200 ms, and no commands.
+  The player object declares an output delay of 0 ms, a required lead time of 150 ms, and a minimum buffer of 200 ms.
+  It also declares volume 100, no mute, and the commands `volume` and `mute`.
+- The pinned `PlayerCommandPayload` model builds a volume and a mute command, and the pinned `PlayerStatePayload` model reads each state that reports the change.
 - Audio stamped 2 seconds ahead and then cleared never reaches the capture and takes no anchor.
 - The audio after the clear reaches the ALSA file capture complete and in order, with no dropped frame.
 - A `stream/end` returns the transport to `buffering`. A second stream on the same connection anchors once and plays complete.
@@ -640,7 +692,7 @@ The unqualified boundary of this test:
 - The pinned environment lacks the `server` extra of aiosendspin: PyAV, NumPy, and Pillow.
   `aiosendspin.server` cannot import there, so the test runs no `SendspinServer`, no `PushStream`, and no group.
   The peer's send-ahead, pacing, and clear timing are test code, not the pinned server's policy.
-- The peer sends PCM only. It resamples nothing and sends no player command.
+- The peer sends PCM only, and it resamples nothing. Its player commands change no audio in this case: the stage is back at full volume before the first stream.
 - The capture is an ALSA file device without a clock. It proves content and order, not timing.
   The start error on that device is about -28 ms with either test server, so the case asserts no error size.
 - The case proves no synchronization accuracy. Timing stays `unqualified`.

@@ -182,3 +182,12 @@
   HTTP 401 and 403 end the reconnect because of HTTP, not Sendspin: the pinned server never sends them.
   In a Network pump test, the pump stamps its own sends on the clock domain. Sleep past the test's small fixed times first, or the session closes on a clock regression.
   See [Refused or gone](docs/sendspin-runtime.md#refused-or-gone) and the [pump tests](crates/earph-network/src/sendspin/worker/player_tests.rs).
+
+- A Tokio socket shows bytes only after the runtime parked. A thread that stalled outside the park still reads `Pending` once.
+  Judge a liveness deadline only after the socket had nothing to read and the runtime parked with the deadline spent.
+  See the reply allowance in [the Sendspin transport loop](crates/earph-network/src/sendspin/worker.rs) and its [stall test](crates/earph-network/src/sendspin/worker/liveness_tests.rs).
+
+- The Host cancels a source before it commits a stop or a shutdown, and the playback worker closes on that cancel within a tick.
+  A fact that the closing source must know has to be set before `cancel_active`, as the shutdown flag is.
+  The worker and the Host runtime both end a Sendspin connection. Network keeps the first goodbye reason, and a cancel without one takes none later.
+  See [Goodbye on a local close](docs/sendspin-runtime.md#goodbye-on-a-local-close).

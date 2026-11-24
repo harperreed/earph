@@ -23,6 +23,7 @@ pub mod sendspin_credentials;
 mod sendspin_runtime;
 pub use sendspin_runtime::SendspinConfiguration;
 pub mod sendspin_schedule;
+mod sendspin_volume;
 pub use renderer::{RendererConfiguration, RendererListen};
 mod runtime;
 pub mod stream_render;
