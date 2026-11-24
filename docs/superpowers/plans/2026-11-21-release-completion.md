@@ -323,7 +323,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `PLAY-07` | in_progress / partial | Public DSD submission is refused in code until an endpoint is qualified. Core Audio has no DSD output. | b, a |
 | `SRC-01` | in_progress / partial | `earph-engine owner --renderer-listen` starts the renderer; `earph` has no renderer command. SSDP is Linux-only. The AC-15 controller matrix is incomplete. | a |
 | `SRC-02` | in_progress / partial | The player offers 48 kHz 16-bit PCM only. It has no discovery, no FLAC, and no server volume or mute. | a |
-| `SRC-03` | in_progress / partial | Drift correction by whole frames exists since November 23, 2026, tested against simulated clocks only. Qualification needs two independent output clocks and a capture setup. No resampler ratio control exists. | a, b |
+| `SRC-03` | in_progress / partial | The player measures drift since November 23, 2026. Correction by whole frames is off by default and tested against simulated clocks only. Qualification needs two independent output clocks and a capture setup. No resampler ratio control exists. | a, b |
 | `SRC-04` | in_progress / partial | State has no field for original source metadata. The Sendspin observation carries no format. | a |
 | `SRC-05` | in_progress / not_run | Earph sends no control upstream. No record covers queue authority (AC-19). | a |
 | `SRC-06` | in_progress / partial | No fuzz corpus and no single AC-20 run exist. A refused Sendspin authentication over HTTP retries without end. | a |
@@ -395,7 +395,7 @@ Sizes are source lines plus test lines.
 | 8 | Count underruns, deadline misses, queue depth, and CPU load. | `OBS-03` | `crates/earph-core/src/session_diagnostics.rs`, `src/diagnostics.rs`, `crates/earph-engine/src/worker.rs`, `crates/earph-alsa/src/output.rs` | 350 + 350 |
 | 9 | Add network source controls to both GUIs, and a typed Mac signal path. | `CTL-03` | `crates/earph-desktop/src/gui/queue.rs`, `src/gui/app.rs`, `macos/Sources/Earph/` | 700 + 600 |
 | 10 | Add fuzz targets for every untrusted parser, and stop the endless Sendspin retry. | `SAFE-06`, `SRC-06` | new `fuzz/`, `crates/earph-media/src/correction_text.rs`, `src/dsd.rs`, `crates/earph-network/src/upnp/`, `crates/earph-engine/src/sendspin_runtime.rs` | 500 + 150 |
-| 11 | Correct Sendspin drift with the resampler's ratio control. Frame steps landed first; see U11 of the best-effort plan. | `SRC-03` | `crates/earph-engine/src/sendspin_schedule.rs`, `src/worker/sendspin.rs`, `crates/earph-dsp/src/resample.rs` | 500 + 600 |
+| 11 | Correct Sendspin drift with the resampler's ratio control. Frame steps landed first, off by default; see U11 of the best-effort plan. | `SRC-03` | `crates/earph-engine/src/sendspin_schedule.rs`, `src/worker/sendspin.rs`, `crates/earph-dsp/src/resample.rs` | 500 + 600 |
 | 12 | Report original, received, and output formats apart for every network source. | `SRC-04` | `crates/earph-core/src/sendspin_source.rs`, `src/network_source.rs`, `src/diagnostics.rs` | 200 + 250 |
 | 13 | Emit an SBOM and record the dual-license elections. | `REL-01`, `REL-02` | `crates/earph-harness/src/inventory.rs`, `docs/dependency-lock.json`, `docs/adr/` | 250 + 150 |
 | 14 | Store capability evidence by device and environment, and invalidate it on change. | `OUT-03`, `OUT-01`, `PROF-02` | `crates/earph-core/src/devices.rs`, `crates/earph-engine/src/devices/`, `crates/earph-alsa/src/native.rs` | 600 + 600 |

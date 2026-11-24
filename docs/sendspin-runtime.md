@@ -184,7 +184,7 @@ The [pure player timeline](sendspin-timing.md#pure-player-timeline) now provides
 The transport advertises that player and delivers its typed events; the Engine's playback worker operates it.
 See [Player stream lifecycle](#player-stream-lifecycle) and [Pinned Python player peer](#pinned-python-player-peer).
 Timing stays `unqualified`: output-clock mapping, drift correction, and physical synchronization remain unqualified.
-The worker corrects drift by whole frames; see [Drift correction](#drift-correction). Only simulated clocks have tested it.
+The worker measures drift and changes no frame for it by default; see [Drift correction](#drift-correction).
 
 The dormant Engine [native services bridge](sendspin-native-services.md) connects explicit credential ownership to these services.
 It requires a definitively committed document and explicit activity admission.
@@ -197,7 +197,8 @@ The launch configuration holds the server URL, one pinned address, the server pu
 IPC never supplies a connection target.
 Capabilities list `sendspin` only for an owner launched with this configuration.
 
-`sources.sendspin.start { device_id, takeover }` starts a new muted session.
+`sources.sendspin.start { device_id, takeover, drift_correction }` starts a new muted session.
+`drift_correction` is optional and defaults to `false`; see [Drift correction](#drift-correction).
 It needs an approved matching output, no configured or active pipeline, and a disconnected source.
 `takeover` is optional and defaults to `false`. With an existing session, only `takeover: true` starts; see [Source takeover](#source-takeover).
 `sources.sendspin.get {}` reports the phase, the connection generation, the source observation, and the last failure.
@@ -510,8 +511,8 @@ The first part counts silence too. A worker that stalls while the output plays i
 The Mac capture measured both parts once: a stalled worker lost 422 frames and the count rose by 512; two stalls in idle silence added 1285 and 1842.
 It is `null` for an output that fails instead, as ALSA does.
 `timing.late_chunks` counts the contiguous chunks that were due more than 20 ms before the output could play them.
-A late chunk writes at once, keeps the anchor, and records its error. The drift estimate ignores it.
-Two seconds of such chunks anchor the next chunk again; see [Drift correction](#drift-correction).
+A late chunk writes at once, keeps the anchor, and records its error. The drift estimate ignores it as an outlier.
+Drift is measured and, by default, not corrected and not bounded; see [Drift correction](#drift-correction).
 A starved ALSA output underruns.
 After an underrun the worker prepares the same ALSA stream again and anchors the unwritten audio again.
 It reopens no device, and mute and volume stay unchanged.
@@ -549,65 +550,103 @@ The ALSA adapter test hands its failure path the `EPIPE` error number of a nativ
 ### Drift correction
 
 The server clock and the output clock run at different rates, so an anchored stream drifts from its targets.
-The worker measures that drift and corrects it by whole frames, as the pinned specification suggests for a player.
-`docs/SPEC.md` leaves the method open: it allows a qualified ASRC and demands that state shows every changed sample.
-The Sendspin path carries 16-bit frames without a DSP graph, so a resampler does not fit it yet.
-Frame steps keep every other frame bit-exact, and state counts each step.
+The worker always measures that drift. It changes no frame for it unless the session start asks.
 
-The measurement:
+**Correction is off by default.** The reasons:
+
+- `docs/SPEC.md` counts sample insertion and removal as modifications, and a strict policy must refuse them (sections 6.3 and 9).
+- No capture has shown the correction on a real output. Only simulated clocks have tested it.
+- The measurement rests on the output's held-frame report, and no Mac or hardware run has checked that report for drift.
+
+A start asks with `sources.sendspin.start { ..., drift_correction: true }`, and `earph sendspin --correct-drift` sends that.
+An output with `strict_preservation` refuses such a start with `FIDELITY_POLICY_CONFLICT`. The same output accepts a start without it.
+A reconnect keeps the choice of its session.
+
+What would justify turning it on: a loopback capture on the target output with a clock that is independent of the server.
+`loopback_analysis.py` must reconcile every missing and doubled frame with the counters below, in a run long enough to correct.
+The offset slope of that capture must fall to zero, and a run without drift must change no frame.
+A listening test or a distortion measurement must back "inaudible". None of these exists yet.
+
+The measurement, in every mode:
 
 - Each contiguous chunk gives one error: the time its first frame leaves the output's held frames, minus its target.
   The clock mapping sets the target, and the output's own report sets the held frames.
-- `timing.drift_error_us` averages these errors over 500 ms of audio, in microseconds. A positive value means late audio.
-  The first 500 ms after an anchor are a plain mean. Each anchor starts a new average.
-- A chunk error more than 2 ms from the estimate is an outlier, and the estimate ignores it.
+- The worker averages these errors over 500 ms of audio. The mean of the first 500 ms after an anchor is the baseline.
+  `timing.drift_baseline_us` shows it. It holds the anchor's own placement error and any constant bias of the report.
+- `timing.drift_error_us` is the average minus that baseline, in microseconds. A positive value means that the audio moved late.
+  Drift is that move, never the offset. A constant bias is no drift, and the reading that placed the anchor decides nothing.
+- `timing.report_step_frames` shows how far the held-frame report steps: the smallest move of its playback position between two reads.
+  A cursor that moves in steps moves by whole steps, so this value is never under the step.
+  The worker reads at each decision and at the write behind it, so an exact cursor shows a move of a frame or two.
+  A stepped report can sit anywhere within one step of the truth. So the average may move one step without drift, and every band below grows by one step.
+- A chunk error more than 2 ms plus one step from the average is an outlier, and the average ignores it.
   A stalled worker or a starved output causes such errors, and neither is drift.
-  The limit lies above the 1.3 ms that the Mac queue clock moves `last_error_us` without drift.
+  500 ms of outliers are a new position. The average then takes their mean.
 - An output that reports no held frames at a decision gives no error. The ALSA null and file devices report none.
-  `timing.drift_error_us` then stays `null`, and no correction runs.
-- `timing.max_abs_drift_error_us` keeps the largest estimate since the source started. It counts only full averages.
+- `timing.max_abs_drift_error_us` keeps the largest drift since the source started.
+- `timing.resync_conditions` counts the times the drift went beyond 51 ms plus one step.
+  The specification sets that limit: 1 ms plus what a speed change of 0.5 % recovers in 10 s.
 
-The correction:
+`timing.drift_mode` says what the source does:
 
-- Tolerance band: 0.4 ms. Inside it every frame passes unchanged, and no correction runs in the first 500 ms after an anchor.
-  Without drift, a simulated report jitter of 0.67 ms moved the estimate by at most 0.25 ms.
-- Hysteresis: correction starts beyond 0.4 ms and stops within 0.1 ms, the dead band that the specification suggests.
-  A steady drift then gives short runs of corrections with unchanged audio between them.
+- `off`: the output gives no usable report, so nothing is measured.
+- `measuring`: the default. The facts above are reported, no frame changes, and nothing anchors again for drift.
+  Drift then grows without limit, as before this unit. A slow output still ends in `RESOURCE_BUDGET_EXCEEDED` after a long stream.
+- `correcting`: the start asked for correction, and the report steps no further than 2 ms.
+
+`timing.correction_requested` shows the request. A request on a coarser report stays `measuring`,
+and `timing.correction_refusal` says `report_step_too_coarse`. An ALSA delay that steps by a period of 256 frames or more is that coarse.
+
+The correction, only while `correcting`:
+
+- Tolerance band: 0.4 ms plus one report step. Inside it every frame passes unchanged.
+  Without drift, a simulated jitter of 0.67 ms moved the average by at most 0.5 ms, so a report of that kind needs its step in the band.
+- Hysteresis: correction starts beyond 0.4 ms plus one step and stops within 0.1 ms plus one step.
+  0.1 ms is the dead band that the specification suggests. It stops near the band, so it removes no more than the drift it has seen.
 - Step: a late stream drops frames at a chunk start. An early stream writes the chunk's first frame again.
-  The step removes the error beyond 0.1 ms over one second of audio, and it is at least one frame.
-  A 25 ms chunk at 48 kHz gives one frame, which is 833 ppm, until that error exceeds 0.83 ms.
+  The step removes the drift beyond the release band over one second of audio, and it is at least one frame.
+  A 25 ms chunk at 48 kHz gives one frame, which is 833 ppm, until that drift exceeds 0.83 ms.
 - Maximum rate: one frame in 200 for each chunk, the 0.5 % speed limit of the specification.
   A chunk under 200 frames takes no correction.
-- The estimate takes each step at once, so the next chunk error confirms the step instead of repeating it.
-- `timing.correction_dropped_frames` and `timing.correction_repeated_frames` count every step since the source started.
+- A position that moved up to 51 ms plus one step is corrected softly, at that maximum rate. The specification asks for that.
+  A larger move anchors the chunk again: it drops the audio that is due, or it waits in silence.
+  `timing.resyncs` counts that, and `timing.anchors` counts it too.
+- `timing.correction_dropped_frames` counts dropped frames once the frame behind them reached the output.
+  `timing.correction_repeated_frames` counts repeated frames as the output takes them.
+  A chunk that a clear discards counts nothing, and neither does a repeat that an underrun interrupts.
   `timing.dropped_frames` and `timing.inserted_silence_frames` count none of them.
   The output accepted `submitted_frames`: the received frames, less both dropped counts, plus the repeated frames and both silence counts.
+- `timing.correction_preservation` turns `modified` with the first counted frame and never returns.
+  It says nothing about volume, mute, or the server's volume stage.
 - `timing.correction` says what the latest decision did: `none`, `drop_frames`, or `repeat_frames`.
 
-The bound:
+Simulated in the scheduler tests, with a stream of 25 ms chunks:
 
-- The estimate lags a drifting clock by the drift times 500 ms. That lag reaches the 2 ms outlier limit at a drift of 0.4 %.
-- Simulated for one hour with 0.67 ms of report jitter: 50 ppm stayed within 0.50 ms and 500 ppm within 0.91 ms.
-  The corrections matched the drift within 48 frames, and a clock without drift changed no frame.
-- Two seconds of outliers mean that the position itself moved. The next chunk then anchors again.
-  An estimate beyond 51 ms anchors again as well. The specification sets that limit: 1 ms plus what 0.5 % recovers in 10 s.
-  This anchor is the one-shot resynchronization of the specification: it drops the audio that is due, or it waits in silence.
-  `timing.resyncs` counts it, and `timing.anchors` counts it too.
-- Simulated at 2 % drift, four times the speed limit: a resync about every 2.2 s, and no error above 46 ms.
-  A slow output then loses about 2 % of the audio, and `timing.dropped_frames` counts it.
-- A single late chunk never anchors again. A review rejected that rule; see the plan's U10 notes.
+| Report | No drift, 200 anchors of 120 s | 50 ppm, 10 min | 500 ppm, 10 min |
+|---|---|---|---|
+| Exact | no frame changed; drift within 0.01 ms | moved 0.44 ms | moved 0.77 ms |
+| Spread evenly by 32 frames either way | no frame changed; drift within 0.47 ms | moved 1.87 ms | moved 2.32 ms |
+| Steps of 64 frames, read at random times | no frame changed; drift within 0.48 ms | moved 1.89 ms | moved 2.39 ms |
+| Steps of 64 frames, read time beats over 33 s | no frame changed; drift within 1.30 ms | moved 3.02 ms | moved 3.39 ms |
+| Steps of 64 frames, beat over 11 s | no frame changed; drift within 1.24 ms | moved 2.24 ms | moved 3.27 ms |
+| Steps of 64 frames, beat over 3.3 s | no frame changed; drift within 1.04 ms | moved 2.04 ms | moved 3.01 ms |
+
+"Moved" is the largest move of a chunk from the stream's first position, by the simulated output clock itself.
+A report that steps 64 frames is 1.33 ms. Its bound is 0.4 ms plus two steps plus the lag of the average.
+So only an exact report stays inside the 1 ms that the specification demands, and a stepped report cannot.
+In every row the corrections matched the drift, and a slow output only dropped while a fast one only repeated.
+A report that steps 256, 512, or 1024 frames changed no frame and anchored nothing again, with and without drift, across 100 anchors each.
+At 2 % drift, four times the speed limit, a correcting source anchored again 142 times in 10 minutes, and no chunk moved more than 69 ms.
 
 The limits:
 
 - Timing stays `unqualified`. Every number above comes from a simulated output clock on one host.
   Qualification needs two independent clocks and a capture.
-- The estimate inherits any bias of the output's report. It claims no audible position.
-- A report that jitters to one side moves the estimate against the single report that placed the anchor.
-  The Mac queue clock does that. A correction of up to 0.67 ms can then follow an anchor without any drift.
-  No Mac capture has run with this correction.
+- The estimate rests on the output's report. It claims no audible position.
+- The report step is an upper bound from the reads that happened. A cursor that steps irregularly could show too small a step.
+  No Mac run has measured the step of the AudioQueue clock this way. The 64 frames are an inference from earlier captures.
 - A step repeats or removes one frame of 20.8 us at 48 kHz. No listening test or distortion measurement backs "inaudible".
-- A repeated frame that an output underrun interrupts stays counted and may not reach the output.
-- The session's fidelity policy does not gate the correction. State shows it and claims no preserved samples.
+- The estimate takes each correction at once. A correction that never reached the output leaves it wrong until the average catches up.
 
 The Host runtime loads credentials, starts Network, and gives the handle to the playback worker.
 Each owner loop iteration polls it, and no step blocks.
@@ -835,6 +874,10 @@ Each captured pattern frame names its own number, so the analysis needs no corre
 - **Silence.** The time between the last frame of one segment and the first frame of the next.
   The analysis also gives both times relative to the server time of the clear.
 - **Status.** The first lead, the first wait, the start error, the last errors, and the dropped frames that the player reported for each segment.
+- **Drift corrections.** The frames that a segment lacks inside and the frames that it holds twice, against the player's
+  `correction_dropped_frames` and `correction_repeated_frames` for that segment. The summary says `reconciled` or `NOT reconciled`.
+  The last status snapshot of a segment must follow its last audio, or it lacks the latest corrections.
+  A player that reports no such counters gets no verdict.
 
 The clocks: the peer stamps audio and answers clock requests with `time.monotonic_ns`.
 `loopcheck --times` writes the `mHostTime` of each input callback, in `mach_absolute_time` ticks.

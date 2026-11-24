@@ -176,10 +176,13 @@
   Keep the silent preamble in a capture: a gain ramp turns 16-bit pattern frames into other valid pattern frames.
   See the [loopback timing capture](docs/sendspin-runtime.md#loopback-timing-capture).
 
-- A Sendspin chunk error measures drift only on an output that reports held frames.
-  The ALSA null and file devices report none, and their error is the server's head start, not drift.
-  Steer on `timing.drift_error_us`, never on `timing.last_error_us`: a stall moves one chunk error by its whole length.
-  The estimate ignores an error more than 2 ms away, so feed a test no error beyond that step, or the estimate stops.
+- Sendspin drift is a slope, never an offset. Steer on the move of the average error from its own first window.
+  The reading that places an anchor carries the report's bias, so an offset from it changes frames without any drift.
+  A held-frame report that steps hides up to one step, and a worker tick can beat against the step for 30 s.
+  Widen every band by the measured step, or a slow beat looks like 40 ppm of drift.
+  An output that reports no held frames measures nothing: the ALSA null and file devices give the server's head start instead.
+  Dropping and repeating frames is a modification. It needs the start's `drift_correction`, and a strict output refuses it.
+  In a hand-fed scheduler test, keep each error within 2 ms of the average, or the average ignores it.
   A drift test needs live pacing: send each chunk about 300 ms before its timestamp, or the timeline budget ends the source.
   See `Drift` in [the scheduler](crates/earph-engine/src/sendspin_schedule.rs) and [Drift correction](docs/sendspin-runtime.md#drift-correction).
 

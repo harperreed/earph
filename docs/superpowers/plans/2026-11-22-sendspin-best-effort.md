@@ -54,7 +54,7 @@ Compute `lead = target - (now + reported_delay)`.
 If the lead exceeds 5 ms, wait. If it is positive and shorter, prepend that much silence.
 If the chunk is late, drop whole chunks first, then frames.
 After the anchor, write contiguously and record `error = (now + delay) - target` at each chunk.
-U1 to U10 apply no drift correction. U11 averages that error and corrects drift by whole frames.
+U1 to U10 apply no drift correction. U11 measures drift, and corrects it by whole frames only when the start asks.
 
 Call `advance_server_time` every tick with a non-decreasing value.
 Never block longer than `Output::wait`; the event queue has no backpressure.
@@ -81,7 +81,7 @@ Count a starved output and each chunk that is more than 20 ms late. Act on neith
 | U8 | Landed. Keep the output running on idle silence | 200 / 500 | U5 |
 | U9 | Landed. Count the Core Audio device's reported latency in the schedule | 150 / 350 | U8 |
 | U10 | Landed. Keep the output running through a full clear; count starvation | 190 / 420 | U8 |
-| U11 | Landed. Estimate drift and correct it by whole frames | 300 / 760 | U10 |
+| U11 | Landed. Measure drift; correct it by whole frames only on request | 640 / 1260 | U10 |
 
 ### U1: thinnest sample path
 
@@ -348,31 +348,39 @@ One run of six segments with a stream end between them lost 61 and 46 tail frame
 No run starved the output, so no run had shown `starved_frames` move on a Mac. Later runs did; see "Tail frames".
 A Bluetooth output and a real Music Assistant skip remain untested with this change.
 
-### U11: drift correction
+### U11: drift measurement and optional correction
 
 Requirement `SRC-03`. Linux only, tested against simulated clocks.
 
-- Method: whole frames, dropped or repeated at a chunk start. The pinned player specification suggests it.
-  `docs/SPEC.md` leaves the method open and demands that state shows each changed sample.
+- The worker always measures drift. It changes no frame unless the session start asks with `drift_correction: true`.
+  `earph sendspin --correct-drift` asks. A strict output refuses that start with `FIDELITY_POLICY_CONFLICT`.
+  `docs/SPEC.md` counts sample insertion and removal as modifications, and no capture has qualified them.
+- Drift is the move of the 500 ms average error from the mean of its first 500 ms after the anchor.
+  A constant bias of the output's report sits in that baseline. An earlier version steered on the offset from the anchor's own reading.
+  A review showed that a one-sided report then changes frames after most anchors without any drift.
+- The worker measures the step of the output's report, and every band grows by one step.
+  A report that steps more than 2 ms measures only, and state says `report_step_too_coarse`.
+- Method while correcting: whole frames, dropped or repeated at a chunk start. The pinned player specification suggests it.
   A resampler needs a DSP graph on the Sendspin path, which carries 16-bit frames today. That stays out of scope.
-- The scheduler averages the chunk errors of one anchor over 500 ms of audio into `timing.drift_error_us`.
-  It ignores an error more than 2 ms from that estimate, and an output that reports no held frames.
-- Correction starts beyond 0.4 ms and stops within 0.1 ms. A chunk gives or takes at most one frame in 200.
-- Two seconds of ignored errors, or an estimate beyond 51 ms, anchor the next chunk again. `timing.resyncs` counts it.
-  This differs from the rule that the U10 review removed. That rule anchored a single late chunk again.
-  This one needs two seconds of late audio, and the correction that follows undoes any wrong step.
-- Simulated in the scheduler tests, one hour each: 50 ppm within 0.50 ms, 500 ppm within 0.91 ms, no frame changed without drift.
+- Correction starts beyond 0.4 ms plus one step and stops within 0.1 ms plus one step. A chunk gives or takes at most one frame in 200.
+- A move up to 51 ms is corrected softly. A larger one anchors the chunk again, only while correcting. `timing.resyncs` counts it.
+  This differs from the rule that the U10 review removed. That rule anchored a single late chunk again, in every mode.
+- The worker counts a dropped or repeated frame when it reaches the output, and `timing.correction_preservation` then says `modified`.
+- Simulated in the scheduler tests: no frame changed without drift across 200 anchors for each of six report models.
+  An exact report held 50 ppm within 0.44 ms and 500 ppm within 0.77 ms. A report that steps 64 frames held both within 3.4 ms.
 - Simulated in the clocked worker tests, in real time, with a capture that accounts for every frame:
-  500 ppm slow for 8 s dropped 169 frames and 500 ppm fast repeated 168. No chunk error exceeded 0.66 ms.
-  50 ppm slow for 14 s dropped 16 frames. No drift for 5 s changed no frame.
-- Details and limits: [Drift correction](../../sendspin-runtime.md#drift-correction).
+  500 ppm slow for 8 s dropped 158 frames and 500 ppm fast repeated 157. No chunk error exceeded 0.78 ms.
+  100 ppm slow for 12 s dropped 34 frames. No drift for 5 s changed no frame.
+  Without the request, 500 ppm slow for 6 s changed no frame and reported a drift of 2.6 ms.
+- `loopback_analysis.py` reconciles a capture's missing and doubled frames with the two correction counters.
+- Details, numbers, and limits: [Drift correction](../../sendspin-runtime.md#drift-correction).
 
 Open:
 
-- No run with two independent clocks, and no Mac capture with this correction.
-- A one-sided report jitter, as the Mac queue clock shows, can cause a correction of up to 0.67 ms after an anchor.
+- No run with two independent clocks, and no Mac capture with this measurement or this correction.
+- The step of the Mac queue clock is an inference. No run has measured it with `timing.report_step_frames`.
 - No listening test or distortion measurement of the frame steps.
-- The fidelity policy does not gate the correction.
+- By default drift stays unbounded, as before this unit.
 
 ### U6: independent producer and documents
 
@@ -803,7 +811,8 @@ Record over SSH through a tmux session that a desktop Terminal started. A plain 
 - A state declaration that races a completed clock burst ends the connection with a clock error.
 - Cancel or peer close discards queued audio events. Tests confirm submission before end or close.
 - Drift correction rests on the output's held-frame report. A biased report biases the correction, and no capture has checked it.
-- Drift above 0.4 % resyncs about every two seconds. Each resync drops audio or inserts silence.
+- By default drift is measured and not corrected: it grows without bound, and a slow output eventually exhausts the timeline budget.
+- With correction on, drift above 0.5 % anchors again every few seconds. Each such anchor drops audio or inserts silence.
 - Tests need a private non-loopback interface, as existing network tests do.
 - A direct `tungstenite` dev-dependency may need a dependency inventory update.
 
