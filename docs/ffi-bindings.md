@@ -43,7 +43,10 @@ Swift reference release and Kotlin `close()` release client handles without stop
 Each request owns only its existing bounded connection lifetime.
 Discarding a reply or cancelling a foreign task does not undo an already-sent command.
 Explicit shared Stop and mute commands retain their existing meaning.
-Prompt request cancellation, event subscriptions, and foreign callbacks remain unavailable.
+To interrupt a local wait, create a fresh `RequestCancellation()` and pass it to `requestCancellable`.
+Call the token's `cancel()` from another thread. Repeated calls keep the token cancelled.
+A cancelled wait reports `OPERATION_CANCELLED`. The owner can still apply a command it already received.
+Replay the identical mutation envelope to learn its outcome. Event subscriptions and foreign callbacks remain unavailable.
 
 ## Build and check
 

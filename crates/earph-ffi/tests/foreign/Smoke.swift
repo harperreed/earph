@@ -42,7 +42,13 @@ func failure(_ body: () throws -> Void) throws -> String {
         guard released == nil else { throw SmokeFailure.retainedClient }
         let fresh = try LocalClient(runtimeDirectory: runtime)
         let last = commands.last!
-        print(last[0] + "\t" + encodeHex(try fresh.request(command: decodeHex(last[1]))))
+        let command = try decodeHex(last[1])
+        let cancelled = RequestCancellation()
+        cancelled.cancel()
+        cancelled.cancel()
+        print("cancelled_wait\t!" + (try failure { _ = try fresh.requestCancellable(command: command, cancellation: cancelled) }))
+        let reply = try fresh.requestCancellable(command: command, cancellation: RequestCancellation())
+        print(last[0] + "\t" + encodeHex(reply))
         print("path_empty\t!" + (try failure { _ = try LocalClient(runtimeDirectory: "") }))
         print("path_oversized\t!" + (try failure { _ = try LocalClient(runtimeDirectory: String(repeating: "é", count: 31)) }))
     }

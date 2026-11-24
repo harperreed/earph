@@ -5,6 +5,7 @@ import java.nio.file.Path
 import com.sun.jna.Native
 import uniffi.earph_ffi.ClientException
 import uniffi.earph_ffi.LocalClient
+import uniffi.earph_ffi.RequestCancellation
 import uniffi.earph_ffi.bindingVersion
 
 fun decodeHex(value: String): ByteArray = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -31,7 +32,15 @@ fun main(args: Array<String>) {
     }
     LocalClient(args[0]).use { client ->
         val row = commands.last()
-        println(row[0] + "\t" + encodeHex(client.request(decodeHex(row[1]))))
+        val command = decodeHex(row[1])
+        RequestCancellation().use { cancelled ->
+            cancelled.cancel()
+            cancelled.cancel()
+            println("cancelled_wait\t!" + failure { client.requestCancellable(command, cancelled) })
+        }
+        RequestCancellation().use { token ->
+            println(row[0] + "\t" + encodeHex(client.requestCancellable(command, token)))
+        }
     }
     println("path_empty\t!" + failure { LocalClient("").use { } })
     println("path_oversized\t!" + failure { LocalClient("é".repeat(31)).use { } })
