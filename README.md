@@ -104,11 +104,15 @@ Its fixture exercise requires `--allow-signal` after approval for that route.
 
 First-party code uses MIT. Dependencies retain their own terms.
 See `THIRD_PARTY_NOTICES.txt` and `docs/dependency-lock.json`.
-After intentional dependency changes, regenerate both with:
+After intentional dependency changes, regenerate them with:
 
 ```sh
 cargo run --locked -p earph-harness -- dependency-lock \
   --output docs/dependency-lock.json --notices THIRD_PARTY_NOTICES.txt
+
+cargo run --locked -p earph-harness -- sbom --output docs/sbom.json
 ```
 
 Review exact versions, enabled features, source hashes, and notices before accepting the change.
+`docs/sbom.json` is the CycloneDX 1.6 bill of materials for the same locked graph.
+[The election record](docs/adr/0008-license-elections-and-candidates.md) names the dual-license choices, rejected candidates, and protocol pins.

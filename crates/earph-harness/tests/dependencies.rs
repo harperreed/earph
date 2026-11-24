@@ -139,3 +139,87 @@ fn native_gui_stays_partially_qualified_with_pinned_reviewed_notices() {
     assert!(notices.contains("BITSTREAM VERA LICENSE"));
     assert!(notices.contains("UBUNTU FONT LICENCE Version 1.0"));
 }
+
+#[test]
+fn copyleft_alternatives_carry_a_recorded_permissive_election() {
+    let (snapshot, notices) = inventory::snapshot().unwrap();
+    let mut elected = Vec::new();
+    for package in snapshot["packages"].as_array().unwrap() {
+        if package["license_expression"]
+            .as_str()
+            .unwrap()
+            .contains("GPL")
+        {
+            elected.push((
+                package["name"].as_str().unwrap(),
+                package["version"].as_str().unwrap(),
+                package["license_provenance"]["selected_license"]
+                    .as_str()
+                    .unwrap_or("unrecorded"),
+            ));
+        }
+    }
+    assert_eq!(
+        elected,
+        [
+            ("r-efi", "5.3.0", "MIT"),
+            ("r-efi", "6.0.0", "MIT"),
+            ("self_cell", "1.3.0", "Apache-2.0")
+        ]
+    );
+    assert!(!notices.contains("GNU GENERAL PUBLIC LICENSE"));
+}
+
+#[test]
+fn candidates_outside_the_locked_graph_record_their_decision() {
+    let (snapshot, _) = inventory::snapshot().unwrap();
+    let candidates = snapshot["candidates"].as_array().unwrap();
+    assert!(candidates.iter().all(|c| c["status"] != "unselected"));
+    let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for name in ["rustfft", "camilladsp", "sendspin-rs"] {
+        let candidate = candidates.iter().find(|c| c["name"] == name).unwrap();
+        assert_eq!(candidate["status"], "not_adopted");
+        assert_eq!(candidate["qualification"], "not_applicable");
+        assert!(
+            workspace
+                .join(candidate["decision"].as_str().unwrap())
+                .is_file()
+        );
+        assert!(
+            snapshot["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|p| p["name"] != name && p["name"] != "sendspin")
+        );
+    }
+}
+
+#[test]
+fn protocol_pins_follow_the_implementing_sources() {
+    let (snapshot, _) = inventory::snapshot().unwrap();
+    let protocols = snapshot["protocols"].as_array().unwrap();
+    let pins = |name: &str| -> Vec<String> {
+        let protocol = protocols.iter().find(|p| p["name"] == name).unwrap();
+        serde_json::from_value(protocol["pins"].clone()).unwrap()
+    };
+    let sendspin = pins("Sendspin");
+    assert_eq!(sendspin.len(), 1);
+    let revision = sendspin[0].strip_prefix("Sendspin/spec@").unwrap();
+    assert_eq!(revision.len(), 40);
+    assert!(revision.bytes().all(|b| b.is_ascii_hexdigit()));
+    assert_eq!(
+        pins("UPnP"),
+        [
+            "urn:schemas-upnp-org:control-1-0",
+            "urn:schemas-upnp-org:device-1-0",
+            "urn:schemas-upnp-org:device:MediaRenderer:1",
+            "urn:schemas-upnp-org:event-1-0",
+            "urn:schemas-upnp-org:metadata-1-0",
+            "urn:schemas-upnp-org:service-1-0",
+            "urn:schemas-upnp-org:service:AVTransport:1",
+            "urn:schemas-upnp-org:service:ConnectionManager:1",
+            "urn:schemas-upnp-org:service:RenderingControl:1"
+        ]
+    );
+}

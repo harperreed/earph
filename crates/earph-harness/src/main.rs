@@ -2,7 +2,9 @@
 // ABOUTME: Reports structured outcomes without opening physical audio devices.
 use earph_core::{EngineError, ErrorCode, audio::MemoryBudget, ids::Epochs};
 use earph_harness::render::{self, FaultSchedule, RenderRequest};
-use earph_harness::{atomic_json, catalog, evidence, fixture, inventory, package, read_bounded};
+use earph_harness::{
+    atomic_json, catalog, evidence, fixture, inventory, package, read_bounded, sbom,
+};
 use serde_json::{Value, json};
 use std::{env, fs, path::Path, process::ExitCode};
 #[cfg(test)]
@@ -174,8 +176,19 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
             fs::write(notices_path, notices).map_err(|_| "cannot write notices")?;
             Ok(json!({"status":"pass"}))
         }
+        ["sbom", "--output", path] => {
+            let bom = serde_json::to_vec_pretty(&sbom::snapshot()?).map_err(|e| e.to_string())?;
+            fs::write(path, bom).map_err(|_| "cannot write bill of materials")?;
+            Ok(json!({"status":"pass","format":"CycloneDX 1.6 JSON"}))
+        }
+        ["sbom-check", "--sbom", path] => {
+            let value = serde_json::from_slice(&read_bounded(Path::new(path), 2 * 1024 * 1024)?)
+                .map_err(|e| e.to_string())?;
+            sbom::validate(&value)?;
+            Ok(json!({"status":"pass"}))
+        }
         ["--help"] => Ok(
-            json!({"commands":["build-info","package-build --request PATH --output DIR","package-verify --package DIR","catalog-check --catalog PATH","dependency-check --inventory PATH","dependency-lock --output PATH --notices PATH","fixtures --output DIR","render --fixture PATH --block-frames N --output DIR [--faults PATH]","qualify --output DIR","evidence-check --record PATH"],"physical_output":false}),
+            json!({"commands":["build-info","package-build --request PATH --output DIR","package-verify --package DIR","catalog-check --catalog PATH","dependency-check --inventory PATH","dependency-lock --output PATH --notices PATH","sbom --output PATH","sbom-check --sbom PATH","fixtures --output DIR","render --fixture PATH --block-frames N --output DIR [--faults PATH]","qualify --output DIR","evidence-check --record PATH"],"physical_output":false}),
         ),
         _ => Err("unsupported command or arguments; use --help".into()),
     }

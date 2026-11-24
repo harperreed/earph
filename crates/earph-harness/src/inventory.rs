@@ -116,6 +116,81 @@ fn validate_reviewed_license(
     Ok((vec![path], provenance))
 }
 
+const DECISIONS: &str = "docs/adr/0008-license-elections-and-candidates.md";
+
+/// Splits a license expression into its top-level alternatives; a conjunction has one.
+fn alternatives(expression: &str) -> Vec<&str> {
+    if expression.contains(" AND ") {
+        return vec![expression];
+    }
+    expression
+        .split(" OR ")
+        .flat_map(|part| part.split('/'))
+        .map(str::trim)
+        .collect()
+}
+
+/// Requires a recorded permissive choice wherever a dependency offers a copyleft alternative.
+fn election(package: &Value, provenance: Option<&Value>) -> Result<(), String> {
+    let options = alternatives(package["license"].as_str().unwrap_or_default());
+    let copyleft = options.len() > 1 && options.iter().any(|option| option.contains("GPL"));
+    match provenance.and_then(|record| record.get("selected_license")) {
+        Some(selected)
+            if selected
+                .as_str()
+                .is_some_and(|name| options.contains(&name) && !name.contains("GPL")) =>
+        {
+            Ok(())
+        }
+        None if !copyleft => Ok(()),
+        _ => Err(format!(
+            "dependency needs a recorded permissive license election: {}",
+            package["name"]
+        )),
+    }
+}
+
+/// Reads the protocol identifiers that the implementing sources name.
+fn protocols() -> Result<Value, String> {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = |path: &Path| -> Result<String, String> {
+        String::from_utf8(read_bounded(path, 1024 * 1024)?)
+            .map_err(|_| "non-UTF8 protocol source".to_string())
+    };
+    let sendspin_source = "crates/earph-sendspin/src/lib.rs";
+    let sendspin = text(&workspace.join(sendspin_source))?;
+    let revision = sendspin
+        .split_once("pub const SPEC_REVISION: &str = \"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(revision, _)| revision)
+        .ok_or("cannot read the Sendspin specification pin")?;
+    let upnp_sources = [
+        "crates/earph-core/src/renderer_events.rs",
+        "crates/earph-network/src/upnp",
+    ];
+    let mut files = vec![workspace.join(upnp_sources[0])];
+    for entry in
+        fs::read_dir(workspace.join(upnp_sources[1])).map_err(|_| "cannot read the UPnP sources")?
+    {
+        files.push(entry.map_err(|e| e.to_string())?.path());
+    }
+    let mut names = std::collections::BTreeSet::new();
+    for file in files.iter().filter(|file| file.is_file()) {
+        let source = text(file)?;
+        for (start, _) in source.match_indices("urn:schemas-upnp-org:") {
+            let name: String = source[start..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '-'))
+                .collect();
+            names.insert(name);
+        }
+    }
+    Ok(json!([
+        {"name":"Sendspin","pins":[format!("Sendspin/spec@{revision}")],"sources":[sendspin_source]},
+        {"name":"UPnP","pins":names,"sources":upnp_sources},
+    ]))
+}
+
 pub fn snapshot() -> Result<(Value, String), String> {
     let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         // Include the actual binding generator beside the ordinary workspace dependency closure.
@@ -152,8 +227,12 @@ pub fn snapshot() -> Result<(Value, String), String> {
         .parent()
         .ok_or("missing crate root")?;
         let (paths, license_provenance) = match reviewed_license(package, root)? {
-            Some((paths, provenance)) => (paths, Some(provenance)),
+            Some((paths, provenance)) => {
+                election(package, Some(&provenance))?;
+                (paths, Some(provenance))
+            }
             None => {
+                election(package, None)?;
                 let paths = license_paths(root)?;
                 if paths.is_empty() {
                     return Err(format!(
@@ -233,7 +312,7 @@ pub fn snapshot() -> Result<(Value, String), String> {
         } else if name == "operational store" {
             json!({"name":name,"status":"selected","qualification":"partial","revision":"versioned JSON checkpoints v1"})
         } else {
-            json!({"name":name,"status":"unselected","qualification":"not_run","revision":null})
+            json!({"name":name,"status":"not_adopted","qualification":"not_applicable","revision":null,"decision":DECISIONS})
         }
     })
     .collect();
@@ -241,7 +320,7 @@ pub fn snapshot() -> Result<(Value, String), String> {
     notices.truncate(final_len);
     notices.push('\n');
     Ok((
-        json!({"schema_version":1,"packages":packages,"candidates":candidates}),
+        json!({"schema_version":1,"packages":packages,"candidates":candidates,"protocols":protocols()?}),
         notices,
     ))
 }
@@ -343,6 +422,25 @@ mod license_tests {
         )
         .unwrap();
         assert!(reviewed_license(&package, &root).is_err());
+    }
+
+    #[test]
+    fn copyleft_alternatives_need_a_permissive_recorded_election() {
+        let package = json!({"name": "example", "license": "Apache-2.0 OR GPL-2.0-only"});
+        assert!(election(&package, None).is_err());
+        for (selected, accepted) in [
+            (json!("Apache-2.0"), true),
+            (json!("GPL-2.0-only"), false),
+            (json!("MIT"), false),
+            (Value::Null, false),
+        ] {
+            let provenance = json!({"selected_license": selected});
+            assert_eq!(election(&package, Some(&provenance)).is_ok(), accepted);
+        }
+        let permissive = json!({"name": "example", "license": "MIT/Apache-2.0"});
+        election(&permissive, None).unwrap();
+        election(&permissive, Some(&json!({"selected_license": "MIT"}))).unwrap();
+        assert!(election(&permissive, Some(&json!({"selected_license": "Zlib"}))).is_err());
     }
 
     #[test]

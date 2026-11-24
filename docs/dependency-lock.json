@@ -13,22 +13,25 @@
       "status": "selected"
     },
     {
+      "decision": "docs/adr/0008-license-elections-and-candidates.md",
       "name": "rustfft",
-      "qualification": "not_run",
+      "qualification": "not_applicable",
       "revision": null,
-      "status": "unselected"
+      "status": "not_adopted"
     },
     {
+      "decision": "docs/adr/0008-license-elections-and-candidates.md",
       "name": "camilladsp",
-      "qualification": "not_run",
+      "qualification": "not_applicable",
       "revision": null,
-      "status": "unselected"
+      "status": "not_adopted"
     },
     {
+      "decision": "docs/adr/0008-license-elections-and-candidates.md",
       "name": "sendspin-rs",
-      "qualification": "not_run",
+      "qualification": "not_applicable",
       "revision": null,
-      "status": "unselected"
+      "status": "not_adopted"
     },
     {
       "name": "uniffi",
@@ -7753,6 +7756,7 @@
         "repository": "https://github.com/r-efi/r-efi",
         "revision": "97b55bed1c2c91dcbf787674849f05337ff80b33",
         "schema_version": 1,
+        "selected_license": "MIT",
         "source_url": "https://github.com/r-efi/r-efi/blob/97b55bed1c2c91dcbf787674849f05337ff80b33/AUTHORS",
         "sources": [
           {
@@ -7791,6 +7795,7 @@
         "repository": "https://github.com/r-efi/r-efi",
         "revision": "7e1b0322d31d625f81a5656096330934f9cd835d",
         "schema_version": 1,
+        "selected_license": "MIT",
         "source_url": "https://raw.githubusercontent.com/r-efi/r-efi/7e1b0322d31d625f81a5656096330934f9cd835d/AUTHORS",
         "verified_on": "2026-11-18",
         "version": "6.0.0"
@@ -8503,12 +8508,23 @@
         {
           "name": "LICENSE-APACHE",
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-        },
-        {
-          "name": "LICENSE-GPLv2",
-          "sha256": "f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505"
         }
       ],
+      "license_provenance": {
+        "license_expression": "Apache-2.0 OR GPL-2.0-only",
+        "license_file": "LICENSE-APACHE",
+        "license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "packages": [
+          "self_cell"
+        ],
+        "repository": "https://github.com/Voultapher/self_cell",
+        "revision": "93cb06e430e7516ac9b436029a15127782b6c2b6",
+        "schema_version": 1,
+        "selected_license": "Apache-2.0",
+        "source_url": "https://static.crates.io/crates/self_cell/self_cell-1.3.0.crate",
+        "verified_on": "2026-11-23",
+        "version": "1.3.0"
+      },
       "manifest_sha256": "749b8099307e198cce66b130b9905175e51ab6b7c0acf2a7125ef256ab72f316",
       "name": "self_cell",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -12437,6 +12453,35 @@
       "name": "zvariant_utils",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "4.2.0"
+    }
+  ],
+  "protocols": [
+    {
+      "name": "Sendspin",
+      "pins": [
+        "Sendspin/spec@9d2f15ee8f172c67ce00dc0d9f6603c3b1030d9f"
+      ],
+      "sources": [
+        "crates/earph-sendspin/src/lib.rs"
+      ]
+    },
+    {
+      "name": "UPnP",
+      "pins": [
+        "urn:schemas-upnp-org:control-1-0",
+        "urn:schemas-upnp-org:device-1-0",
+        "urn:schemas-upnp-org:device:MediaRenderer:1",
+        "urn:schemas-upnp-org:event-1-0",
+        "urn:schemas-upnp-org:metadata-1-0",
+        "urn:schemas-upnp-org:service-1-0",
+        "urn:schemas-upnp-org:service:AVTransport:1",
+        "urn:schemas-upnp-org:service:ConnectionManager:1",
+        "urn:schemas-upnp-org:service:RenderingControl:1"
+      ],
+      "sources": [
+        "crates/earph-core/src/renderer_events.rs",
+        "crates/earph-network/src/upnp"
+      ]
     }
   ],
   "schema_version": 1
