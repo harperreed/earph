@@ -412,3 +412,39 @@ The same holds for the `earph` player process tests and the Quit regressions.
 Most evidence records name no requirement, so each link in the catalog is an editorial reading of a record's scope.
 The acceptance scenario statuses were left as they were. Several say `not_run` while a record names them as partial.
 The catalog's top-level `status` text and SPEC Appendix B still describe an earlier state.
+
+## Release evidence gate
+
+This section records build-list item 5, done on November 23, 2026.
+[The evidence index](../../evidence/index.json) links every requirement and scenario to its records.
+Each link names one repository-relative path and a scope: `complete` or `scoped`.
+The index also names the gate kinds that block each open requirement: `software_record`, `physical_setup`, `signing`, or `legal`.
+The gate kinds come from the gap table above. A scenario inherits the gates of its open requirements.
+
+Run the gate from the repository root:
+
+```sh
+cargo run --locked -p earph-harness -- release-gate --catalog docs/requirements.json --index docs/evidence/index.json
+```
+
+The command prints a JSON report on standard output and a short summary on standard error.
+It exits 0 for a ready release, 1 for an unready release, and 2 for an inconsistent catalog or index.
+`scripts/check` runs `evidence-index-check`, which applies the same consistency rules without the verdict.
+
+### Rules
+
+A link counts as a pass only if the index declares `complete` scope and the record agrees.
+The record must be JSON, carry `"status": "pass"`, and name the requirement or scenario itself.
+A `requirement_status` or `acceptance_status` other than `pass` in the record blocks the pass.
+A test source or a document is a reference. It never moves a status off `not_run`.
+A status is `pass` with a passing link, `partial` with any other JSON record, and `not_run` otherwise.
+The catalog status must equal that derived status. `fail` and `blocked` remain valid for an entry without a pass.
+The catalog `evidence` list and the index must name the same files for every entry.
+The catalog may spell a path as `evidence/…`, `docs/…`, `crates/…`, or a bare name under `docs/`.
+
+### Maintenance
+
+If you add a path to an `evidence` list in the catalog, add the same link to the index with `scoped` scope.
+If the check reports a status difference, change the catalog status to the derived status.
+Declare `complete` scope only for a record that names the entry and says `pass` for the whole scenario.
+If a requirement passes, remove its entry from `gates`.

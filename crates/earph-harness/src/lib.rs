@@ -4,6 +4,7 @@
 pub mod catalog;
 pub mod evidence;
 pub mod fixture;
+pub mod gate;
 pub mod inventory;
 pub mod package;
 pub mod render;

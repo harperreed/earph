@@ -4,7 +4,7 @@
   "title": "Rust Audiophile Player \u2014 Product and Engineering Specification",
   "date_local": "2026-11-16",
   "timezone": "America/Chicago",
-  "status": "Scoped playback tested on Linux and macOS; prepared PCM graphs pass Linux integration; native graph qualification and release gates remain partial",
+  "status": "First release in progress; no release claim. Run `earph-harness release-gate` for the current verdict from docs/evidence/index.json.",
   "q25": {
     "selection": "D",
     "option_text": null,
@@ -1582,7 +1582,7 @@
       "depends_on": [
         "REL-03"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "in_progress",
       "verification_status": "not_run",
       "evidence": []
     },
@@ -1664,8 +1664,10 @@
         "owner-lifecycle.json",
         "output-open-trace.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/local-playback/native-status-20261122.json"
+      ],
       "requirement_ids": [
         "ARCH-03"
       ]
@@ -1761,8 +1763,10 @@
         "queue-tests.json",
         "source-hashes.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/local-playback/simple-player-20261121.json"
+      ],
       "requirement_ids": [
         "PLAY-01"
       ]
@@ -1850,8 +1854,11 @@
         "dop-transition-capture.bin",
         "hardware-check.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsd/software-linux-20261120.json",
+        "evidence/dsd/engine-software-linux-20261121.json"
+      ],
       "requirement_ids": [
         "ARCH-04",
         "PLAY-07",
@@ -1869,8 +1876,10 @@
         "safety-event-log.json",
         "device-trace.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/local-playback/simple-player-20261121.json"
+      ],
       "requirement_ids": [
         "PLAY-06",
         "OUT-05",
@@ -1993,7 +2002,7 @@
         "hardware-matrix.json",
         "backend-negotiation.json"
       ],
-      "status": "partial",
+      "status": "not_run",
       "evidence": [
         "alsa-spike.md"
       ],
@@ -2210,8 +2219,10 @@
         "volume-policy-tests.json",
         "gain-ledger.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/local-playback/simple-player-20261121.json"
+      ],
       "requirement_ids": [
         "SAFE-01",
         "SAFE-02",
@@ -2289,8 +2300,11 @@
         "gui-acceptance.json",
         "screenshots-manifest.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/local-playback/simple-player-20261121.json",
+        "evidence/local-playback/native-status-20261122.json"
+      ],
       "requirement_ids": [
         "CTL-03"
       ]
@@ -2514,7 +2528,9 @@
       "status": "partial",
       "evidence": [
         "evidence/packaging/software-linux-20261120.json",
-        "evidence/packaging/packaged-gui-linux-20261120.json"
+        "evidence/packaging/packaged-gui-linux-20261120.json",
+        "evidence/packaging/simple-player-candidates-20261122.json",
+        "evidence/packaging/macos-player-delivery-20261122.json"
       ],
       "requirement_ids": [
         "REL-03",

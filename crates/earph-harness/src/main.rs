@@ -4,7 +4,7 @@ use earph_core::{EngineError, ErrorCode, audio::MemoryBudget, ids::Epochs};
 use earph_harness::package::install::{self, Action};
 use earph_harness::render::{self, FaultSchedule, RenderRequest};
 use earph_harness::{
-    atomic_json, catalog, evidence, fixture, inventory, package, read_bounded, sbom,
+    atomic_json, catalog, evidence, fixture, gate, inventory, package, read_bounded, sbom,
 };
 use serde_json::{Value, json};
 use std::{env, fs, path::Path, process::ExitCode};
@@ -201,6 +201,26 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
                 catalog::validate_catalog(&read_bounded(Path::new(path), 2 * 1024 * 1024)?)?;
             Ok(serde_json::to_value(summary).map_err(|e| e.to_string())?)
         }
+        [
+            command @ ("release-gate" | "evidence-index-check"),
+            "--catalog",
+            catalog,
+            "--index",
+            index,
+        ] => {
+            // Index paths start at the repository root, which is the working directory.
+            let report = gate::evaluate(
+                Path::new("."),
+                &read_bounded(Path::new(catalog), 2 * 1024 * 1024)?,
+                &read_bounded(Path::new(index), 2 * 1024 * 1024)?,
+            )?;
+            if *command == "evidence-index-check" {
+                let (records, links) = report.coverage();
+                return Ok(json!({"status":"pass","records":records,"links":links}));
+            }
+            eprint!("{}", report.summary_text());
+            Ok(serde_json::to_value(report).map_err(|e| e.to_string())?)
+        }
         ["dependency-check", "--inventory", path] => {
             let value = serde_json::from_slice(&read_bounded(Path::new(path), 2 * 1024 * 1024)?)
                 .map_err(|e| e.to_string())?;
@@ -235,7 +255,7 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
             Ok(json!({"status":"pass"}))
         }
         ["--help"] => Ok(
-            json!({"commands":["build-info","package-build --request PATH --output DIR","package-verify --package DIR","package-install --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-upgrade --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-rollback --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-uninstall --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-recover --prefix DIR [--dry-run]","catalog-check --catalog PATH","dependency-check --inventory PATH","dependency-lock --output PATH --notices PATH","sbom --output PATH","sbom-check --sbom PATH","fixtures --output DIR","render --fixture PATH --block-frames N --output DIR [--faults PATH]","qualify --output DIR","evidence-check --record PATH"],"physical_output":false}),
+            json!({"commands":["build-info","package-build --request PATH --output DIR","package-verify --package DIR","package-install --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-upgrade --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-rollback --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-uninstall --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-recover --prefix DIR [--dry-run]","catalog-check --catalog PATH","evidence-index-check --catalog PATH --index PATH","release-gate --catalog PATH --index PATH","dependency-check --inventory PATH","dependency-lock --output PATH --notices PATH","sbom --output PATH","sbom-check --sbom PATH","fixtures --output DIR","render --fixture PATH --block-frames N --output DIR [--faults PATH]","qualify --output DIR","evidence-check --record PATH"],"physical_output":false}),
         ),
         _ => Err("unsupported command or arguments; use --help".into()),
     }
@@ -245,7 +265,12 @@ fn main() -> ExitCode {
     match run(&env::args().skip(1).collect::<Vec<_>>()) {
         Ok(value) => {
             println!("{value}");
-            ExitCode::SUCCESS
+            // Only the release gate reports a verdict; an unready release exits 1, a broken input exits 2.
+            if value["release_ready"] == false {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
         }
         Err(error) => {
             println!(

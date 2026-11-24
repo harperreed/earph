@@ -8,5 +8,6 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --locked -p earph-engine --bin earph-engine
 cargo test --workspace --locked --no-fail-fast
 cargo run --quiet --locked -p earph-harness -- catalog-check --catalog docs/requirements.json
+cargo run --quiet --locked -p earph-harness -- evidence-index-check --catalog docs/requirements.json --index docs/evidence/index.json
 cargo run --quiet --locked -p earph-harness -- dependency-check --inventory docs/dependency-lock.json
 cargo run --quiet --locked -p earph-harness -- sbom-check --sbom docs/sbom.json
