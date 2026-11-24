@@ -85,9 +85,6 @@
     "DSP-03": [
       "software_record"
     ],
-    "DSP-06": [
-      "software_record"
-    ],
     "DSP-07": [
       "software_record"
     ],
@@ -875,6 +872,14 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "scope": "complete"
       }
     ],
     "DSP-07": [
@@ -888,6 +893,14 @@
       },
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "scope": "scoped"
       }
     ],
@@ -1048,6 +1061,14 @@
       },
       {
         "record": "docs/evidence/desktop/native-fir-packages-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "scope": "scoped"
       }
     ],
@@ -1290,6 +1311,14 @@
       },
       {
         "record": "docs/evidence/desktop/native-fir-packages-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "scope": "scoped"
       }
     ],
@@ -1603,6 +1632,14 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "scope": "complete"
       }
     ],
     "AC-31": [

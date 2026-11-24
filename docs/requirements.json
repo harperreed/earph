@@ -814,12 +814,14 @@
         "DSP-02"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
         "evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
         "evidence/desktop/native-correction-linux-20261119.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
       ]
     },
     {
@@ -844,7 +846,9 @@
       "evidence": [
         "evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
         "evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
       ]
     },
     {
@@ -1099,7 +1103,9 @@
         "evidence/profiles/package-contract-precommit-verification-20261118.json",
         "evidence/profiles/owner-package-round2-integration-precommit-20261118.json",
         "evidence/desktop/native-packages-linux-20261119.json",
-        "evidence/desktop/native-fir-packages-linux-20261119.json"
+        "evidence/desktop/native-fir-packages-linux-20261119.json",
+        "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
       ]
     },
     {
@@ -1408,7 +1414,9 @@
       "evidence": [
         "evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
         "evidence/desktop/native-correction-linux-20261119.json",
-        "evidence/desktop/native-fir-packages-linux-20261119.json"
+        "evidence/desktop/native-fir-packages-linux-20261119.json",
+        "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
       ]
     },
     {
@@ -2224,9 +2232,11 @@
         "import-roundtrip.json",
         "asset-manifest.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
       ],
       "requirement_ids": [
         "DSP-06",
