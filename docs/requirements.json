@@ -1626,7 +1626,8 @@
         "evidence/packaging/simple-player-candidates-20261122.json",
         "evidence/packaging/macos-user-install-20261121.json",
         "evidence/packaging/macos-player-delivery-20261122.json",
-        "evidence/packaging/macos-attach-only-delivery-20261122.json"
+        "evidence/packaging/macos-attach-only-delivery-20261122.json",
+        "evidence/packaging/installer-recovery-linux-20261124.json"
       ]
     },
     {
@@ -2668,7 +2669,8 @@
         "evidence/packaging/software-linux-20261120.json",
         "evidence/packaging/packaged-gui-linux-20261120.json",
         "evidence/packaging/simple-player-candidates-20261122.json",
-        "evidence/packaging/macos-player-delivery-20261122.json"
+        "evidence/packaging/macos-player-delivery-20261122.json",
+        "evidence/packaging/installer-recovery-linux-20261124.json"
       ],
       "requirement_ids": [
         "REL-03",

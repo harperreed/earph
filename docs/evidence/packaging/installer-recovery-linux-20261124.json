@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "evidence_id": "installer-recovery-linux-20261124",
+  "date": "2026-11-24",
+  "status": "partial",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "source_commit": "7fe102dc2abd7d70fbf457471bf8545e1a8cce2b",
+  "target": "Linux x86_64; disposable native package directories",
+  "test_target": "earph-harness/tests/package_install",
+  "test_executable_sha256": "30bb2b888fca52db9a876aebf77bd038663813a53597c69ead3fddca168441ff",
+  "results": {
+    "passed": 17,
+    "failed": 0,
+    "filtered": 2,
+    "passing_cases": [
+      "a_second_command_refuses_while_the_first_holds_the_lock",
+      "child_runs_one_action",
+      "command_line_prints_plans_results_and_structured_refusals",
+      "commit_recovery_checks_payload_and_directory_ownership_even_in_dry_run",
+      "corrupted_packages_conflicts_and_changed_retained_copies_change_nothing",
+      "fixture_owner_waits_for_stop_file",
+      "fixture_player_quit_writes_stop_file",
+      "install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files",
+      "optional_linux_launcher_directory_survives_version_changes_and_recovery",
+      "recovery_reports_a_preexisting_edit_and_resumes_only_after_operator_resolution",
+      "recovery_reports_each_edited_file_before_changing_the_prefix",
+      "retained_versions_order_by_number_and_earlier_directories_survive_uninstall",
+      "rollback_recovery_checks_the_whole_retained_source_before_dismissing_the_journal",
+      "running_owner_blocks_changes_until_it_stops",
+      "symlinked_directories_are_refused_before_any_change",
+      "tampered_state_files_cannot_widen_a_change",
+      "unreadable_ownership_records_always_leave_the_installation_untouched"
+    ]
+  },
+  "regression": {
+    "case": "recovery_reports_each_edited_file_before_changing_the_prefix",
+    "before": "Recovery returned success after discarding edited package files.",
+    "after": "Recovery reported the paths, preserved the edited bytes and resumed only when the operator resolved the conflict.",
+    "baseline_log_sha256": "8f5b2d5567022e383e426bb06af7b7e32e706909b04a3e5999310e0304a0a0d4"
+  },
+  "verified": [
+    "Activation and commit recovery check ownership and file contents before changing package files or stopping the owner.",
+    "Missing and unreadable ownership records, a truncated rollback archive and a collision with a file owned only by the prior version caused refusal.",
+    "Optional launcher changes preserved its directory and other user files across versions. The normal package lifecycle and dry-run paths also passed."
+  ],
+  "exclusions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "remaining": [
+    "Interruption sweeps on an isolated host, macOS package lifecycle, power-loss recovery and signed distribution remain unqualified.",
+    "The optional installed quit helper has no deadline while the helper itself runs. The five-second owner wait starts when the helper exits.",
+    "Use on an existing installation remains on hold."
+  ]
+}
