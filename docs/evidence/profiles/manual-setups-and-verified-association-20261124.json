@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "evidence_id": "manual-setups-and-verified-association-20261124",
+  "date_utc": "2026-11-24",
+  "status": "partial",
+  "requirements": {
+    "PROF-02": "partial"
+  },
+  "requirement_ids": [
+    "PROF-02"
+  ],
+  "acceptance": {
+    "AC-35": "partial"
+  },
+  "acceptance_ids": [
+    "AC-35"
+  ],
+  "scope": "Manual selection at one unchanged configured output, exact selection at one natively observed Core Audio device and ambiguity for two verified bindings in the Core session fixture.",
+  "source_commit": "2f20479680e9ccc51a3d3b39da022bae24506842",
+  "started_at": "2026-11-24T17:49:20Z",
+  "finished_at": "2026-11-24T17:49:20Z",
+  "new_owner": {
+    "executable_sha256": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+    "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+    "runtime_source_commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+    "fixture": "Fresh private Linux owner. The only configured ALSA PCM was a synthetic null endpoint. The owner stayed idle and muted without consent throughout.",
+    "procedure": [
+      "Select one software output. Create two version-one profiles with different setup names and the same device selector.",
+      "Call profiles.resolve with both manual choices and with no choice. Vary the caller-supplied setup hint independently. Check the unchanged owner output, device epoch, gain, graph, session and consent."
+    ],
+    "profiles": [
+      {
+        "id": "headphones",
+        "revision": 1,
+        "profile_sha256": "1a8e36bdd5635ef6e195fc4a9dc3db9291a86a8c3c1b73ab7fcbdd7da2b6fd77",
+        "selector": {
+          "backend": "alsa",
+          "device_id": "shared-dac",
+          "manual_setup": "headphones",
+          "route": "system"
+        }
+      },
+      {
+        "id": "speakers",
+        "revision": 1,
+        "profile_sha256": "5adbe16d33c94a7a431dd2a45a197a27156936d1c81eb2c346f32f7bfb61dac8",
+        "selector": {
+          "backend": "alsa",
+          "device_id": "shared-dac",
+          "manual_setup": "speakers",
+          "route": "system"
+        }
+      }
+    ],
+    "resolve": [
+      {
+        "reason": "no_verified_match",
+        "candidates": [
+
+        ]
+      },
+      {
+        "manual_profile_id": "headphones",
+        "reason": "manual",
+        "selected_profile_id": "headphones"
+      },
+      {
+        "manual_profile_id": "speakers",
+        "reason": "manual",
+        "selected_profile_id": "speakers"
+      },
+      {
+        "selector_setup": "headphones",
+        "reason": "no_verified_match",
+        "candidates": [
+
+        ]
+      },
+      {
+        "selector_setup": "speakers",
+        "reason": "no_verified_match",
+        "candidates": [
+
+        ]
+      },
+      {
+        "manual_profile_id": "speakers",
+        "selector_setup": "headphones",
+        "reason": "manual",
+        "selected_profile_id": "speakers"
+      },
+      {
+        "manual_profile_id": "headphones",
+        "selector_setup": "speakers",
+        "reason": "manual",
+        "selected_profile_id": "headphones"
+      },
+      {
+        "reason": "no_verified_match",
+        "candidates": [
+
+        ]
+      }
+    ],
+    "device_epoch_unchanged": 1,
+    "fresh_owner_exact_association_capability": {
+      "exact_associations": false,
+      "exact_association_backends": [
+
+      ]
+    },
+    "idle_bind_refusal": "STALE_SESSION"
+  },
+  "verified_core_audio_record": {
+    "source_commit": "79810bc05246d67f4a08e157c7fdcb99bcf692e1",
+    "result": {
+      "observed_identity_matches_owner": true,
+      "association_persisted": true,
+      "automatic_resolution": "exact_device",
+      "profile_revision_bound": true,
+      "muted_application_acknowledged": true,
+      "restart_muted_unconsented": true
+    },
+    "signal_attempts": 0
+  },
+  "retained_test_run": {
+    "log_sha256": "f7d496e562bf8c0787583e89cf14f2cb0c13b9e45f182eca0008c89a4ac3e950",
+    "passing": [
+      "two_bound_setups_require_manual_choice_and_selector_updates_invalidate_only_their_bindings",
+      "observed_association_publishes_only_after_checkpoint_and_restores_without_native_authority",
+      "manual_setup_selection_wins_without_inferring_a_passive_device",
+      "executable_profile_application_stays_muted_and_renders_exact_saved_intent"
+    ],
+    "observation": "When two profiles bind to one verified Core Audio fixture identity, the owner session returns ambiguous with both candidates. An explicit choice resolves the requested profile. A selector edit invalidates only its binding. The opened ALSA file-to-null owner returns CAPABILITY_UNSUPPORTED."
+  },
+  "remaining": [
+    "The fresh Linux owner has no stable native ALSA identity producer. It cannot create a positive exact association. The existing macOS owner record binds one setup; the two-binding case ran at the Core session boundary.",
+    "A muted owner run that binds two profiles to one observed Core Audio identity, receives both candidates, selects each setup, then checks a second native identity would close the remaining end-to-end AC-35 association cases. Manual selection needs no emitted audio or claim about which passive transducer is attached."
+  ],
+  "linked_evidence": [
+    {
+      "path": "macos-software-profile-association-20261119.json",
+      "sha256": "521cdf4d27842a8e3f58fa0320d9c0a2f9bffa51331715c15ad844502a74168d",
+      "covers": "Real muted Core Audio open, saved identity association, exact resolution and restart at the receipt’s commit."
+    },
+    {
+      "path": "observed-associations-linux-precommit-20261119.json",
+      "sha256": "87fe04b1d196b4671a2e46cec7bf7fdfd2dfcb5e59925d923a7f26c2cda62d52",
+      "covers": "Linux core boundary and authorization limits of the observed identity fixtures."
+    },
+    {
+      "path": "../dsp/offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59",
+      "covers": "Frozen executable digest and observed source identity of the fresh owner."
+    },
+    {
+      "path": "../../../crates/earph-core/src/profiles.rs",
+      "sha256": "e72c1db1e292626ca438a87cd6a9e406ae88f065d578409d401c003c5e339513",
+      "covers": "Deterministic resolution, manual preference, verified identity, sorted ambiguous candidates and selected revision."
+    },
+    {
+      "path": "../../../crates/earph-core/src/session_profile_associations_tests.rs",
+      "sha256": "f289b4a4fe06e83c8eaa3900dbd6a7fd256894a0bde888cb29e7042c6b9ff178",
+      "covers": "The same verified context for two saved bindings, ambiguous outcome, manual override and invalidation."
+    },
+    {
+      "path": "../../../crates/earph-engine/tests/service_playback.rs",
+      "sha256": "c59384f15c31c3142f2ca4107d17f41cc6a045b16c7db76bbeda8a1c1bd3451e",
+      "covers": "Real ALSA file-to-null owner refuses exact binding despite an open session."
+    },
+    {
+      "path": "../../listening-profile-save.md",
+      "sha256": "1b5e63af1d25e96e1f92f424a451fc0d7b94a1f19075e65e686f3484d2f19f91",
+      "covers": "Supported backend boundary and trust source for exact binding."
+    }
+  ]
+}
