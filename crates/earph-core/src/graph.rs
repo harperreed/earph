@@ -315,24 +315,58 @@ pub struct ResourceUsage {
     pub delay_state_bytes: u64,
 }
 
+/// The zero-based location produced by the bounded graph sequence decoder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct GraphEntryLocation {
+    pub collection: &'static str,
+    pub index: usize,
+}
+
+impl GraphEntryLocation {
+    /// Serde erases custom error types. Recover only our numeric prefix for public diagnostics.
+    pub fn from_json_error(error: &serde_json::Error) -> Option<Self> {
+        let message = error.to_string();
+        let (collection, rest) = message.split_once('[')?;
+        let collection = match collection {
+            "nodes" => "nodes",
+            "edges" => "edges",
+            _ => return None,
+        };
+        let (index, _) = rest.split_once("]: ")?;
+        Some(Self {
+            collection,
+            index: index.parse().ok()?,
+        })
+    }
+}
+
 fn deserialize_nodes<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Node>, D::Error> {
-    deserialize_bounded::<D, Node, MAX_GRAPH_NODES>(deserializer)
+    deserialize_bounded::<D, Node, MAX_GRAPH_NODES>(deserializer, "nodes")
 }
 fn deserialize_edges<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Edge>, D::Error> {
-    deserialize_bounded::<D, Edge, MAX_GRAPH_EDGES>(deserializer)
+    deserialize_bounded::<D, Edge, MAX_GRAPH_EDGES>(deserializer, "edges")
 }
 fn deserialize_coefficients<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Vec<FiniteGraphScalar>, D::Error> {
-    deserialize_bounded::<D, FiniteGraphScalar, MAX_MATRIX_COEFFICIENTS>(deserializer)
+    deserialize_bounded::<D, FiniteGraphScalar, MAX_MATRIX_COEFFICIENTS>(
+        deserializer,
+        "coefficients",
+    )
 }
 
-fn deserialize_bounded<'de, D, T, const LIMIT: usize>(deserializer: D) -> Result<Vec<T>, D::Error>
+fn deserialize_bounded<'de, D, T, const LIMIT: usize>(
+    deserializer: D,
+    collection: &'static str,
+) -> Result<Vec<T>, D::Error>
 where
     D: Deserializer<'de>,
     T: Deserialize<'de>,
 {
-    struct Bounded<T, const LIMIT: usize>(std::marker::PhantomData<T>);
+    struct Bounded<T, const LIMIT: usize> {
+        collection: &'static str,
+        marker: std::marker::PhantomData<T>,
+    }
     impl<'de, T: Deserialize<'de>, const LIMIT: usize> de::Visitor<'de> for Bounded<T, LIMIT> {
         type Value = Vec<T>;
         fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -341,7 +375,13 @@ where
         fn visit_seq<A: de::SeqAccess<'de>>(self, mut sequence: A) -> Result<Vec<T>, A::Error> {
             let mut values = Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(LIMIT));
             while values.len() < LIMIT {
-                match sequence.next_element()? {
+                match sequence.next_element().map_err(|error| {
+                    de::Error::custom(format_args!(
+                        "{}[{}]: {error}",
+                        self.collection,
+                        values.len()
+                    ))
+                })? {
                     Some(value) => values.push(value),
                     None => return Ok(values),
                 }
@@ -352,5 +392,8 @@ where
             Ok(values)
         }
     }
-    deserializer.deserialize_seq(Bounded::<T, LIMIT>(std::marker::PhantomData))
+    deserializer.deserialize_seq(Bounded::<T, LIMIT> {
+        collection,
+        marker: std::marker::PhantomData,
+    })
 }

@@ -919,3 +919,27 @@ fn report_delivery_to_a_closed_real_consumer_returns_output_fault_without_panick
     assert_eq!(error["error"]["code"], "OUTPUT_FAULT");
     assert!(!String::from_utf8_lossy(&output.stderr).contains("panicked"));
 }
+
+#[test]
+fn malformed_graph_entries_report_their_index_without_copying_input() {
+    for (field, index) in [("nodes", 1), ("edges", 0)] {
+        let dir = directory();
+        let source = dir.join("input.wav");
+        wave(&source, 48000, &[1024]);
+        let mut document = graph(&[48000, 96000]);
+        let private = "/private/sample/unrecognized";
+        if field == "nodes" {
+            document[field][index]["kind"]["kind"] = private.into();
+        } else {
+            document[field][index]["to_port"] = private.into();
+        }
+        let output = run(&dir, &document, &[source], "signed16");
+        assert!(!output.status.success());
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["capture_bytes"], 0);
+        assert_eq!(report["error"]["detail"]["code"], "ASSET_INVALID");
+        assert_eq!(report["error"]["detail"]["collection"], field);
+        assert_eq!(report["error"]["detail"]["index"], index);
+        assert!(!String::from_utf8(output.stdout).unwrap().contains(private));
+    }
+}

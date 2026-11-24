@@ -54,12 +54,20 @@ pub struct RenderGraphOptions {
 #[derive(Debug, Serialize)]
 #[serde(tag = "domain", content = "detail", rename_all = "snake_case")]
 pub enum OfflineRenderError {
-    Engine(EngineError),
+    Engine {
+        #[serde(flatten)]
+        error: EngineError,
+        #[serde(flatten)]
+        location: Option<earph_core::graph::GraphEntryLocation>,
+    },
     Graph(GraphError),
 }
 impl From<EngineError> for OfflineRenderError {
     fn from(e: EngineError) -> Self {
-        Self::Engine(e)
+        Self::Engine {
+            error: e,
+            location: None,
+        }
     }
 }
 impl From<GraphError> for OfflineRenderError {
@@ -251,7 +259,11 @@ fn graph(path: &Path) -> Result<GraphDocument, OfflineRenderError> {
     if bytes.len() as u64 > GRAPH_BYTES {
         return Err(BUDGET.into());
     }
-    let graph: GraphDocument = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
+    let graph: GraphDocument =
+        serde_json::from_slice(&bytes).map_err(|error| OfflineRenderError::Engine {
+            error: INVALID,
+            location: earph_core::graph::GraphEntryLocation::from_json_error(&error),
+        })?;
     if graph.nodes.len() > 128
         || graph.edges.len() > 256
         || graph.retained_capacity_bytes()? as u64 > GRAPH_BYTES

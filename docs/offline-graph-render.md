@@ -46,6 +46,8 @@ It preserves existing directories, sources, and partial artifacts after failures
 It emits a typed JSON report on standard output.
 Exit zero means the capture and report completed successfully.
 Every failure returns a nonzero exit status.
+If a graph node or edge cannot be decoded, `error.detail.collection` names its array.
+Use the zero-based `error.detail.index` to locate the entry.
 
 A stored `"status": "pass"` is a provisional artifact until the command exits zero.
 Consumers must keep the command's exit status and final JSON receipt with the stored report.
