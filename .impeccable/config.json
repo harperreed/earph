@@ -1,0 +1,98 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1Menu.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.669Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1Shade.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.678Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/PlayerDark.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.688Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1About.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.699Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1Cmd.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.710Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1Core.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.720Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1CoreDark.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.730Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1Empty.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.741Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/V1Eq.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.752Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "crates/earph-player/design/handoff/source/Player.dc.html"
+        ],
+        "createdAt": "2026-11-24T04:49:30.763Z",
+        "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      }
+    ]
+  }
+}
