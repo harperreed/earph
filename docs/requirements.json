@@ -726,7 +726,7 @@
         "DSP-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/macos-components-verification-20261118.json",
         "evidence/dsp/linux-src-native-release-verification-20261118.json",
@@ -735,7 +735,8 @@
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/offline-20261124/component-results.json",
         "evidence/dsp/ac25-linux-20261124/peq-qualification.json",
-        "evidence/dsp/ac26-linux-20261124/fir-provenance.json"
+        "evidence/dsp/ac26-linux-20261124/fir-provenance.json",
+        "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json"
       ]
     },
     {
@@ -2213,9 +2214,10 @@
         "resampler-benchmarks.json",
         "response-data.csv"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json"
       ],
       "requirement_ids": [
         "DSP-02"
