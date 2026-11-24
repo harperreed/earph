@@ -24,7 +24,8 @@ pub(super) const PLAYER_ROLE: &str = "player@v1";
 #[derive(Clone, Copy)]
 pub(super) enum Profile {
     Core,
-    Player(PlayerSupport),
+    /// The player role, and whether the hello also declares the controller role.
+    Player(PlayerSupport, bool),
 }
 impl Profile {
     pub fn hello(self, hello: &mut Value) -> Result<(), DriverError> {
@@ -38,24 +39,30 @@ impl Profile {
         {
             return Err(DriverError::Admission);
         }
-        if let Self::Player(support) = self {
-            // The controller role carries transport commands upstream. It has no support object.
-            hello["supported_roles"] = json!([PLAYER_ROLE, controller::ROLE]);
+        if let Self::Player(support, controller) = self {
+            hello["supported_roles"] = json!([PLAYER_ROLE]);
             hello["player@v1_support"] = support.to_value();
+            if controller {
+                // The controller role carries transport commands upstream. It has no support object.
+                hello["supported_roles"] = json!([PLAYER_ROLE, controller::ROLE]);
+            }
         }
         Ok(())
     }
-    /// The server may activate any part of the offer. The session already refused a repeated role.
+    /// The server may activate any part of what the hello declared, and nothing else.
+    /// The session already refused a repeated role.
     pub fn permits(self, roles: &[String], activities: &[String]) -> bool {
         if roles.is_empty() && activities.len() <= 1 {
             return activities.is_empty()
                 || activities[0] == "pairing"
-                || (matches!(self, Self::Player(_)) && activities[0] == "playback");
+                || (matches!(self, Self::Player(..)) && activities[0] == "playback");
         }
-        matches!(self, Self::Player(_))
-            && roles
-                .iter()
-                .all(|role| role == PLAYER_ROLE || role == controller::ROLE)
+        let Self::Player(_, controller) = self else {
+            return false;
+        };
+        roles
+            .iter()
+            .all(|role| role == PLAYER_ROLE || (controller && role == controller::ROLE))
             && (activities.is_empty() || activities == ["playback"])
     }
 }
@@ -166,34 +173,43 @@ impl StateUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn support() -> PlayerSupport {
+        PlayerSupport::new(1024).unwrap()
+    }
     #[test]
     fn profile_constructs_only_the_fixed_typed_player_offer() {
         let mut hello = json!({"name":"fixture","supported_roles":[]});
-        Profile::Player(PlayerSupport::new(1024).unwrap())
-            .hello(&mut hello)
-            .unwrap();
-        assert_eq!(
-            hello,
-            json!({"name":"fixture","supported_roles":["player@v1","controller@v1"],"player@v1_support":{"buffer_capacity":1024,"supported_formats":[{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16}]}})
-        );
+        Profile::Player(support(), false).hello(&mut hello).unwrap();
+        // Without the controller option the hello is what it was before that option existed.
+        let plain = r#"{"name":"fixture","player@v1_support":{"buffer_capacity":1024,"supported_formats":[{"bit_depth":16,"channels":2,"codec":"pcm","sample_rate":48000}]},"supported_roles":["player@v1"]}"#;
+        assert_eq!(hello.to_string(), plain);
         assert_eq!(Profile::Core.hello(&mut hello), Err(DriverError::Admission));
+        let mut hello = json!({"name":"fixture","supported_roles":[]});
+        Profile::Player(support(), true).hello(&mut hello).unwrap();
+        let both = plain.replace(r#"["player@v1"]"#, r#"["player@v1","controller@v1"]"#);
+        assert_eq!(hello.to_string(), both);
     }
     #[test]
     fn player_profile_admits_playback_removal_and_rejects_unoffered_mixed_activity() {
-        let profile = Profile::Player(PlayerSupport::new(1024).unwrap());
+        let profile = Profile::Player(support(), false);
         assert!(profile.permits(&["player@v1".into()], &[]));
         assert!(profile.permits(&[], &["playback".into()]));
         assert!(!profile.permits(
             &["player@v1".into()],
             &["playback".into(), "pairing".into()]
         ));
-        // The server may activate the controller role with the player, or alone.
-        let both = ["player@v1".to_owned(), "controller@v1".to_owned()];
-        assert!(profile.permits(&both, &["playback".into()]));
-        assert!(profile.permits(&["controller@v1".into()], &["playback".into()]));
-        assert!(!profile.permits(&["metadata@v1".into()], &["playback".into()]));
-        assert!(!profile.permits(&["player@v1".into(), "metadata@v1".into()], &[]));
-        assert!(!Profile::Core.permits(&["controller@v1".into()], &[]));
         assert!(!Profile::Core.permits(&["player@v1".into()], &[]));
+        // A role that the hello did not declare is never admitted.
+        let both = ["player@v1".to_owned(), "controller@v1".to_owned()];
+        assert!(!profile.permits(&both, &["playback".into()]));
+        assert!(!profile.permits(&["controller@v1".into()], &["playback".into()]));
+        // With the option the server may activate the controller role with the player, or alone.
+        let controlled = Profile::Player(support(), true);
+        assert!(controlled.permits(&both, &["playback".into()]));
+        assert!(controlled.permits(&["controller@v1".into()], &["playback".into()]));
+        assert!(controlled.permits(&["player@v1".into()], &["playback".into()]));
+        assert!(!controlled.permits(&["metadata@v1".into()], &["playback".into()]));
+        assert!(!controlled.permits(&["player@v1".into(), "metadata@v1".into()], &[]));
+        assert!(!Profile::Core.permits(&["controller@v1".into()], &[]));
     }
 }

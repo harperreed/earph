@@ -70,6 +70,8 @@ pub struct AdmissionPolicy {
     idle: bool,
     pairing: bool,
     playback_server: Option<[u8; 32]>,
+    /// Whether the session declared the controller role beside the player role.
+    controller: bool,
     expires: Option<Instant>,
     revoked: Arc<AtomicBool>,
 }
@@ -90,6 +92,7 @@ impl AdmissionPolicy {
             pairing: false,
             playback_server: None,
             expires: None,
+            controller: false,
             revoked: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -99,6 +102,7 @@ impl AdmissionPolicy {
             pairing,
             playback_server: None,
             expires: Some(expires),
+            controller: false,
             revoked: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -112,17 +116,23 @@ impl AdmissionPolicy {
             pairing: false,
             playback_server: Some(server_public),
             expires: Some(expires),
+            controller: false,
             revoked: Arc::new(AtomicBool::new(false)),
         }
+    }
+    /// Admits the controller role as well, for a session whose hello declared it.
+    pub fn with_controller(mut self, declared: bool) -> Self {
+        self.controller = declared;
+        self
     }
     fn live(&self) -> bool {
         !self.revoked.load(Ordering::Acquire) && self.expires.is_some_and(|e| Instant::now() < e)
     }
     fn permits(&self, roles: &[String], activities: &[String]) -> bool {
-        // The player offers these two roles, and the server may activate either or both.
-        let offered = roles
-            .iter()
-            .all(|role| role == "player@v1" || role == earph_sendspin::controller::ROLE);
+        // The server may activate any part of what the session declared, and nothing else.
+        let offered = roles.iter().all(|role| {
+            role == "player@v1" || (self.controller && role == earph_sendspin::controller::ROLE)
+        });
         self.live()
             && match (roles, activities) {
                 ([], []) => self.idle,
@@ -1053,6 +1063,35 @@ mod tests {
             (vec![], vec!["pairing".into(), "pairing".into()]),
         ] {
             assert!(!policy.permits(&roles, &activities));
+        }
+    }
+    #[test]
+    fn a_paired_policy_admits_exactly_the_roles_that_the_session_declared() {
+        let expires = Instant::now() + Duration::from_secs(1);
+        let roles = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let cases: [(Vec<String>, bool, bool); 6] = [
+            // Roles, admitted without the controller option, admitted with it.
+            (roles(&["player@v1"]), true, true),
+            (roles(&["player@v1", "controller@v1"]), false, true),
+            (roles(&["controller@v1"]), false, true),
+            (roles(&["metadata@v1"]), false, false),
+            (roles(&["player@v1", "metadata@v1"]), false, false),
+            (
+                roles(&["player@v1", "controller@v1", "artwork@v1"]),
+                false,
+                false,
+            ),
+        ];
+        for (roles, plain, controlled) in cases {
+            for (declared, admitted) in [(false, plain), (true, controlled)] {
+                let policy =
+                    AdmissionPolicy::paired_playback([7; 32], expires).with_controller(declared);
+                for activities in [vec![], vec!["playback".to_owned()]] {
+                    let permitted = policy.permits(&roles, &activities);
+                    assert_eq!(permitted, admitted, "{roles:?} {activities:?} {declared}");
+                }
+                assert!(!policy.permits(&roles, &["pairing".to_owned()]));
+            }
         }
     }
     #[test]

@@ -325,7 +325,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `SRC-02` | in_progress / partial | The player offers 48 kHz 16-bit PCM only. It has no discovery, no FLAC, and no server volume or mute. | a |
 | `SRC-03` | in_progress / partial | The player measures drift since November 23, 2026. Correction by whole frames is off by default and tested against simulated clocks only. Qualification needs two independent output clocks and a capture setup. No resampler ratio control exists. | a, b |
 | `SRC-04` | in_progress / partial | State has no field for original source metadata. The Sendspin observation carries no format. | a |
-| `SRC-05` | in_progress / not_run | The owner and the `earph` command send transport commands upstream; the desktop and Mac applications do not. No record covers queue authority (AC-19). | a |
+| `SRC-05` | in_progress / not_run | The owner and the `earph` command send transport commands upstream behind the `controller` start option, which is off until a real server has run it; the desktop and Mac applications send none. No record covers queue authority (AC-19). | a |
 | `SRC-06` | in_progress / partial | No fuzz corpus and no single AC-20 run exist. A refused Sendspin authentication over HTTP retries without end. | a |
 | `OUT-01` | in_progress / partial | ALSA discovery reports no native formats and no stable identity. AC-21 needs the named machines and DACs. | a, b |
 | `OUT-02` | in_progress / partial | The system route has run on the host, but never beside another application on a PipeWire desktop. | b |

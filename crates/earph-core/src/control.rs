@@ -235,6 +235,10 @@ pub enum Command {
         /// Strict preservation refuses it.
         #[serde(default)]
         drift_correction: bool,
+        /// Declares the controller role beside the player role, so `sources.sendspin.command` can reach the server.
+        /// An absent field declares the player role alone.
+        #[serde(default)]
+        controller: bool,
     },
     #[serde(rename = "sources.sendspin.get")]
     SendspinGet {},

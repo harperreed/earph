@@ -75,10 +75,14 @@ mod linux {
             Some("owner") => owner(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 12] = [
+                let cases: [(&str, fn()); 13] = [
                     (
                         "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
                         upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
+                    ),
+                    (
+                        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+                        an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again,
                     ),
                     (
                         "plays_the_stream_and_reports_unqualified_timing",
@@ -541,6 +545,29 @@ mod linux {
         fn capture(mut self) -> Vec<u8> {
             self.shutdown();
             self.gate.take().unwrap().finish()
+        }
+        /// As `connect`, for a session that declares the controller role beside the player role.
+        fn connect_controlled(&self, session: &str) -> peer::PlayerPeer {
+            let start =
+                json!({"method":"sources.sendspin.start","device_id":"capture","controller":true});
+            assert_eq!(self.command(start, Some(session))["status"], "accepted");
+            let peer = self.attach();
+            assert_eq!(
+                *peer.declared_roles(),
+                json!(["player@v1", "controller@v1"])
+            );
+            peer
+        }
+        /// Sends one upstream command to the server of the current session and returns the receipt.
+        fn upstream(&self, command: Value) -> Value {
+            let mut payload = json!({"method":"sources.sendspin.command"});
+            let fields = payload.as_object_mut().unwrap();
+            fields.extend(command.as_object().unwrap().clone());
+            self.command(payload, None)
+        }
+        /// What the owner shows of the server's offer.
+        fn offered(&self) -> Value {
+            self.state()["sendspin_playback"]["upstream"].take()
         }
         /// Starts a session, connects the peer, and unmutes once the source is prepared.
         fn connect(&self, session: &str) -> peer::PlayerPeer {
@@ -1094,14 +1121,8 @@ mod linux {
         let mut bench = Bench::gated(true);
         let local_queue = bench.query_with(json!({"method":"queue.get","offset":0,"limit":8}));
         assert_eq!(local_queue["entries"].as_array().unwrap().len(), 1);
-        let mut peer = bench.connect("player-1");
-        let offered = |bench: &Bench| bench.state()["sendspin_playback"]["upstream"].take();
-        let send = |command: Value| {
-            let mut payload = json!({"method":"sources.sendspin.command"});
-            let fields = payload.as_object_mut().unwrap();
-            fields.extend(command.as_object().unwrap().clone());
-            bench.command(payload, None)
-        };
+        let offered = Bench::offered;
+        let send = |command: Value| bench.upstream(command);
         let refused = |command: Value| {
             let receipt = send(command);
             assert_eq!(receipt["status"], "rejected", "{receipt}");
@@ -1110,7 +1131,16 @@ mod linux {
                 "{receipt}"
             );
         };
+        // A start that does not ask declares the player role alone, and its session sends nothing upstream.
+        let plain = bench.connect("player-0");
+        assert_eq!(*plain.declared_roles(), json!(["player@v1"]));
+        assert_eq!(offered(&bench)["controller"], false);
+        refused(json!({"command":"next"}));
+        bench.end("sessions.stop");
+        drop(plain);
+        let mut peer = bench.connect_controlled("player-1");
         // The server activated the player alone, so it takes no command.
+        assert_eq!(offered(&bench)["controller"], true);
         assert_eq!(offered(&bench)["commands"], json!([]));
         refused(json!({"command":"next"}));
         // The server adds the controller role and says what it takes. The player declares its state again.
@@ -1179,6 +1209,79 @@ mod linux {
             !bench.drain_listener(),
             "a local session connected to the server"
         );
+        bench.shutdown();
+    }
+    /// The server holds its stream on a pause and starts it again on a play. Earph keeps its session meanwhile.
+    /// A controller state that Earph cannot read costs the offer, never the playing connection.
+    fn an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again() {
+        let mut bench = Bench::launch(server_public());
+        let mut peer = bench.connect_controlled("player-1");
+        let both = json!(["player@v1", "controller@v1"]);
+        peer.activate_roles(both.clone());
+        let offer = |bench: &Bench, peer: &mut peer::PlayerPeer, commands: &[&str]| {
+            peer.controller_state(commands, None);
+            bench.serve(peer, "the owner shows the offer", |bench| {
+                bench.offered()["commands"] == json!(commands)
+            });
+        };
+        let send = |bench: &Bench, peer: &mut peer::PlayerPeer, command: &str| {
+            let receipt = bench.upstream(json!({"command":command}));
+            assert_eq!(receipt["status"], "applied", "{receipt}");
+            assert_eq!(peer.await_command(), json!({"command":command}));
+        };
+        offer(&bench, &mut peer, &["play", "pause"]);
+        bench.stream(&mut peer);
+        assert_eq!(bench.state()["transport"], "playing");
+        // A wrong shape and an old server's null both leave the empty offer. The stream plays on.
+        for (unreadable, malformed) in [(json!({"supported_commands":7}), 1), (Value::Null, 1)] {
+            peer.controller_object(unreadable);
+            bench.serve(&mut peer, "the owner shows the empty offer", |bench| {
+                bench.offered()["commands"] == json!([])
+            });
+            assert_eq!(bench.offered()["malformed_offers"], malformed);
+            let receipt = bench.upstream(json!({"command":"pause"}));
+            assert_eq!(
+                receipt["error"]["code"], "CAPABILITY_UNSUPPORTED",
+                "{receipt}"
+            );
+            let state = bench.state();
+            assert_eq!(state["transport"], "playing", "{state}");
+            assert_eq!(state["sendspin_playback"]["phase"], "streaming", "{state}");
+            offer(&bench, &mut peer, &["play", "pause"]);
+        }
+        // The pause goes to the server. The server ends its stream, and the session stays.
+        send(&bench, &mut peer, "pause");
+        peer.end_stream();
+        bench.serve(&mut peer, "the stream end returns to buffering", |bench| {
+            bench.state()["transport"] == "buffering"
+        });
+        let held = bench.state();
+        assert_eq!(held["session_id"], "player-1", "{held}");
+        assert_eq!(held["source"], "sendspin");
+        assert_eq!(held["muted"], false);
+        assert_eq!(bench.phase(), "awaiting_stream");
+        let submitted = held["sendspin_playback"]["submitted_frames"]
+            .as_u64()
+            .unwrap();
+        // The play goes to the server, and its next stream plays in the same session and connection.
+        send(&bench, &mut peer, "play");
+        peer.start_stream();
+        let first = peer.server_now_us() + 200_000;
+        for index in 0..8 {
+            peer.send_chunk(first + index * 25_000, &pattern()[..CHUNK_FRAMES * 4]);
+        }
+        bench.serve(&mut peer, "the second stream plays", |bench| {
+            let state = bench.state();
+            let accepted = state["sendspin_playback"]["submitted_frames"].as_u64();
+            state["transport"] == "playing" && accepted >= Some(submitted + 8 * CHUNK_FRAMES as u64)
+        });
+        assert_eq!(bench.state()["session_id"], "player-1");
+        assert_eq!(bench.state()["sendspin_playback"]["reconnects"], 0);
+        assert_eq!(bench.offered()["sent"], 2);
+        // A reconnect keeps the choice of the session: the next hello declares both roles again.
+        peer.abandon();
+        let again = peer::PlayerPeer::accept(&bench.listener);
+        assert_eq!(*again.declared_roles(), both);
         bench.shutdown();
     }
     /// A stop right after a takeover cancels both sources. A shutdown in a handover exits in time.

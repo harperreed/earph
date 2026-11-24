@@ -214,7 +214,7 @@ Pause keeps its ordinary fences: the owner, the exact session, and the exact exp
 Stop alone accepts an older revision for the observed session.
 The Host sends the worker its stop before it persists the pause.
 Core rejects `sessions.resume` and seeks for this source with `CAPABILITY_UNSUPPORTED`.
-The server owns the queue of this source, so play, pause, next, previous, and seek go to it; see [Upstream transport commands](#upstream-transport-commands).
+The server owns the queue of this source. A session that declares the controller role sends play, pause, next, previous, and seek to it; see [Upstream transport commands](#upstream-transport-commands).
 Core ignores a source event whose connection generation or epochs are stale.
 A source that closes with an error fails the session with that error code.
 A clean close, a stop, or a pause clears the session.
@@ -380,10 +380,22 @@ The pinned server's own check of a player state did not run, because `aiosendspi
 A Sendspin server owns its queue. Earph keeps no copy of that queue and sends the server transport commands only.
 The local queue stays apart. No upstream command reads or changes it, and no local-queue command goes upstream.
 
+The controller role is off by default, because no real server has run it yet.
+`sources.sendspin.start { ..., controller: true }` declares it, and `earph sendspin --controller` sends that.
+An absent field declares the player role alone. A reconnect keeps the choice of the session.
+Without the option:
+
+- The hello is byte for byte what it was before the option existed: `supported_roles` is `["player@v1"]`.
+- Network and the Host's admission policy refuse an activation that names the controller role. That ends the connection with `Admission`.
+- Core refuses `sources.sendspin.command` with `CAPABILITY_UNSUPPORTED`.
+- `earph pause` stops the stream, and `earph resume` and `earph seek` are refused, as before.
+
 The `controller` role of the pinned specification carries the commands:
 
-- The player lists `controller@v1` behind `player@v1` in the `supported_roles` of its hello. The role has no support object.
+- With the option, the player lists `controller@v1` behind `player@v1` in the `supported_roles` of its hello. The role has no support object.
 - The server names the role in the `active_roles` of a `server/activate`. A later activation may add it or remove it.
+  Earph takes an offer only from an activation with the `playback` activity.
+  The Host checks only that activation against the paired record of its server.
 - The server then sends a `server/state` with a `controller` object. Its `supported_commands` list is the offer.
 - The player sends `client/command` with `controller: {"command": NAME}`. A seek adds `position_ms`.
 - The specification allows a command only from the latest offer, and it tells the server to ignore every other one.
@@ -400,7 +412,7 @@ Core admits it only while the server's latest offer holds it, and every refusal 
 | Case | Error |
 | --- | --- |
 | No session exists, or the command names another session | `STALE_SESSION` |
-| The session plays another source | `CAPABILITY_UNSUPPORTED` |
+| The session plays another source, or it declared no controller role | `CAPABILITY_UNSUPPORTED` |
 | The server does not offer the command now, or the seek lies beyond `seek_max_ms` | `CAPABILITY_UNSUPPORTED` |
 | A seek without `position_ms`, or another command with it | `ASSET_INVALID` |
 | Eight admitted commands still wait for the connection | `SOURCE_BUSY` |
@@ -413,12 +425,15 @@ A lost connection drops a command that still waits in Core, so no command reache
 
 State shows the offer as `sendspin_playback.upstream`:
 
+- `controller` says whether the session declared the controller role. Core writes it from the start command.
 - `commands` lists the offered commands that Earph sends. It is empty until the server activates the role and sends a state.
 - `seek_max_ms` holds the seek range, and `null` without an offered seek.
 - `sent` counts the admitted commands that the transport took for the current connection.
 - `unsent` counts the admitted commands that never left, because the offer, the role, or the connection changed first.
+- `malformed_offers` counts the controller states of the current connection that Earph could not read.
 
-A reconnect starts both counts at zero and the offer empty. A closed source offers nothing.
+A reconnect starts the counts at zero and the offer empty. A closed source offers nothing.
+A change of `commands` or `seek_max_ms` raises the revision and the event sequence, as a transport change does. The counts raise nothing.
 `earph status` prints `server takes` with the offered commands.
 
 Earph's own controls stay local and immediate:
@@ -428,10 +443,17 @@ Earph's own controls stay local and immediate:
 - The upstream `pause` asks the server to hold its stream, and the session stays. The server ends the stream, and `play` starts it again.
 - The upstream `stop` asks the server to stop its group. It does not end the Earph session, and `earph stop` never sends it.
 
-The `earph` command sends `pause`, `resume` as `play`, `next`, `previous`, and `seek` upstream while a Sendspin stream plays.
+The `earph` command sends `pause`, `resume` as `play`, `next`, `previous`, and `seek` upstream while a stream of `earph sendspin --controller` plays.
+It prints `queued NAME for the Sendspin server`: Core admitted the command, and the command can still end as `unsent`.
 The desktop application, the Mac application, and the foreign bindings do not send `sources.sendspin.command` yet. Their Pause still ends the session.
 
-A `controller` object without a `supported_commands` list of names ends the transport with `Protocol`, as a malformed player command does.
+The controller role is optional, so no controller state ends a connection:
+
+- A `controller` object without a `supported_commands` list of names leaves the empty offer and adds one to `malformed_offers`.
+- A `controller: null` leaves the empty offer and counts nothing. Older aiosendspin versions clear the state of a removed role that way.
+- A `server/state` without a `controller` object leaves the offer as it was, as the specification says.
+
+The next readable state restores the offer. The stream plays on through all three.
 Network keeps each `server/state` that carries a controller object; the playback worker never sees it.
 `Observation.controller` holds the offer, and `Observation.controller_dropped` counts the commands that Network dropped.
 
@@ -827,7 +849,8 @@ Those models parse the player's `client/hello` and `client/state`.
 They also build `server/activate`, `stream/start`, the audio frames, `stream/clear`, `stream/end`, and the player commands.
 The peer stamps each chunk on its own monotonic clock and answers the clock requests from that clock.
 It checks the source hashes of thirteen pinned modules before it listens.
-It activates `player@v1` and `controller@v1`. Its `controller` command sends an offer that the pinned `ControllerStatePayload` model builds.
+It activates the roles that the hello declared, of `player@v1` and `controller@v1`. Its `controller` command sends an offer that the pinned `ControllerStatePayload` model builds.
+The case `control_python` runs `earph sendspin --controller` against it, also only by name.
 Its `audio` command sends a pattern as fast as the player's queue allows.
 Its `stream` command sends a pattern in real time with a constant send-ahead, and a later `clear` or `end` cuts it.
 A second argument raises the 60 second limit of one connection.
@@ -846,8 +869,9 @@ The default test run skips the case, so a machine without the pinned peer runs n
 The case checks these outcomes:
 
 - The strict handshake accepts the player on a stored long-term record, and the hello offers `player@v1` with 48 kHz stereo 16-bit PCM.
-  The hello also lists `controller@v1`, and the pinned hello model flags nothing.
-- The pinned `ClientCommandMessage` model reads `pause`, `play`, `next`, `previous`, a seek with its `position_ms`, and `stop`.
+  The hello lists that role alone, and the pinned hello model flags nothing.
+- In `control_python` the hello also lists `controller@v1`, and the pinned hello model flags nothing.
+  The pinned `ClientCommandMessage` model reads `pause`, `play`, `next`, `previous`, a seek with its `position_ms`, and `stop`.
   The first five come from the `earph` verbs. The stop comes over IPC, because `earph stop` is local.
 - `client/state` carries `available: true` beside the player object.
   The player object declares an output delay of 0 ms, a required lead time of 150 ms, and a minimum buffer of 200 ms.

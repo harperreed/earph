@@ -70,20 +70,28 @@ pub struct ControllerState {
     seek_max_ms: Option<u64>,
 }
 impl ControllerState {
-    /// Reads the controller object of a `server/state`. `None` is another message or a state without that object.
+    /// Reads the controller object of a `server/state`.
+    /// `None` is another message or a state without that object, which leaves the state as it was.
+    /// A null is the empty offer: older servers clear the state of a removed role that way.
+    /// An error is an object that this client cannot read. The role is optional, so the caller
+    /// then takes the empty offer and keeps its connection.
+    pub fn decode(complete: &Complete) -> Option<Result<Self, ControllerError>> {
+        if complete.id != 0 {
+            return None;
+        }
+        let envelope = Envelope::parse(&complete.body).ok()?;
+        if envelope.kind != "server/state" {
+            return None;
+        }
+        let controller = envelope.payload.get("controller")?;
+        if controller.is_null() {
+            return Some(Ok(Self::default()));
+        }
+        Some(Self::read(controller))
+    }
     /// A name that this client never sends is skipped, as the specification asks for unknown values.
     /// A seek counts only with its `seek_max_ms`, because the server ignores a position outside that range.
-    pub fn decode(complete: &Complete) -> Result<Option<Self>, ControllerError> {
-        if complete.id != 0 {
-            return Ok(None);
-        }
-        let envelope = Envelope::parse(&complete.body).map_err(|_| ControllerError::Malformed)?;
-        if envelope.kind != "server/state" {
-            return Ok(None);
-        }
-        let Some(controller) = envelope.payload.get("controller") else {
-            return Ok(None);
-        };
+    fn read(controller: &Value) -> Result<Self, ControllerError> {
         let listed = controller
             .get("supported_commands")
             .and_then(Value::as_array)
@@ -103,10 +111,10 @@ impl ControllerState {
         if seek_max_ms.is_none() {
             offered &= !seek;
         }
-        Ok(Some(Self {
+        Ok(Self {
             offered,
             seek_max_ms,
-        }))
+        })
     }
     /// Whether the server takes this command now. A seek must lie inside the declared range.
     pub fn offers(self, command: ControllerCommand) -> bool {

@@ -56,6 +56,9 @@ impl Serialize for SendspinUpstreamCommands {
 /// The default is a source without a live connection: it takes nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct SendspinUpstream {
+    /// Whether the session declared the controller role. Without it the server takes no command at all.
+    /// Core writes this fact from the start command.
+    pub controller: bool,
     /// The commands that the server's latest controller state offers, of those that Earph sends.
     /// Empty while the server has not activated the controller role or has sent no state.
     pub commands: SendspinUpstreamCommands,
@@ -66,6 +69,8 @@ pub struct SendspinUpstream {
     pub sent: u64,
     /// Admitted commands that never left, because the offer or the connection changed first.
     pub unsent: u64,
+    /// Controller states of the current connection that Earph could not read. Each one left the empty offer.
+    pub malformed_offers: u64,
 }
 
 /// One admitted upstream command that waits for the Host runtime.
@@ -102,6 +107,8 @@ pub struct SendspinConnection {
     pub epochs: Epochs,
     /// Whether the start asked for drift correction. A reconnect keeps the choice.
     pub drift_correction: bool,
+    /// Whether the start asked for the controller role. A reconnect keeps the choice.
+    pub controller: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

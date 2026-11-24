@@ -35,6 +35,8 @@ pub struct PlayerPeer {
     client_public: [u8; 32],
     /// The controller objects of the client's commands, in arrival order.
     commands: std::collections::VecDeque<Value>,
+    /// The payload of the client's hello.
+    hello: Value,
 }
 /// Builds the server's first Noise message for one client and one secret.
 fn offer(
@@ -103,9 +105,10 @@ impl PlayerPeer {
             origin,
             client_public,
             commands: Default::default(),
+            hello: Value::Null,
         };
         peer.send_json("server/hello", json!({"name":"Server"}));
-        peer.await_json("client/hello", false);
+        peer.hello = peer.await_json("client/hello", false);
         peer
     }
     /// Accepts one client and sends a Noise message that was made for another client key.
@@ -168,6 +171,14 @@ impl PlayerPeer {
     pub fn command(&mut self, player: Value) {
         self.send_json("server/command", json!({"player":player}));
     }
+    /// The roles that the client declared in its hello.
+    pub fn declared_roles(&self) -> &Value {
+        &self.hello["supported_roles"]
+    }
+    /// Sends this value as the controller object of a `server/state`, whatever its shape.
+    pub fn controller_object(&mut self, controller: Value) {
+        self.send_json("server/state", json!({"controller":controller}));
+    }
     /// Sends the controller state, as the server that owns the queue does after it activates the role.
     pub fn controller_state(&mut self, commands: &[&str], seek_max_ms: Option<u64>) {
         let mut controller = json!({"supported_commands":commands,"volume":100,"muted":false,
@@ -175,7 +186,7 @@ impl PlayerPeer {
         if let Some(seek_max_ms) = seek_max_ms {
             controller["seek_max_ms"] = json!(seek_max_ms);
         }
-        self.send_json("server/state", json!({"controller":controller}));
+        self.controller_object(controller);
     }
     /// Serves clock probes until the client has sent a command, and returns its controller object.
     /// Every serving method keeps the commands that arrive meanwhile.

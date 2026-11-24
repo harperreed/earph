@@ -76,6 +76,13 @@ fn local_start(takeover: bool) -> Value {
 }
 /// Returns a configured owner with an approved output, and its accepted Sendspin start.
 fn started_by() -> (Session, CommandEnvelope) {
+    started_with(start())
+}
+/// A session whose start asked for the controller role, which carries upstream commands.
+fn controlled() -> Session {
+    started_with(json!({"method":"sources.sendspin.start","device_id":"dac","controller":true})).0
+}
+fn started_with(start: Value) -> (Session, CommandEnvelope) {
     let mut session = configured();
     applied(&mut session, "select", None, output());
     applied(&mut session, "consent", None, consent());
@@ -85,7 +92,7 @@ fn started_by() -> (Session, CommandEnvelope) {
         None,
         json!({"method":"queue.append","path":"/music/track.flac"}),
     );
-    let command = wire(&session, "start", Some("player-1"), start());
+    let command = wire(&session, "start", Some("player-1"), start);
     let receipt = session.submit(command.clone());
     assert_eq!(receipt.status, ReceiptStatus::Accepted, "{receipt:?}");
     (session, command)
@@ -985,7 +992,7 @@ fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_lo
     use SendspinUpstreamCommand::{Next, Pause, Play, Previous, Seek, Stop};
     const UNSUPPORTED: ErrorCode = ErrorCode::CapabilityUnsupported;
     let all = [Play, Pause, Stop, Next, Previous, Seek];
-    let mut session = started();
+    let mut session = controlled();
     let generation = session.sendspin_connection().unwrap().generation;
     report(&mut session, SendspinTransportPhase::Streaming, 0, None);
     // The server has offered nothing yet, so every command is refused with a typed error.
@@ -997,8 +1004,8 @@ fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_lo
     let state = serde_json::to_value(session.snapshot()).unwrap();
     assert_eq!(
         state["sendspin_playback"]["upstream"],
-        json!({"commands":["play","pause","stop","next","previous","seek"],
-            "seek_max_ms":180_000,"sent":0,"unsent":0})
+        json!({"controller":true,"commands":["play","pause","stop","next","previous","seek"],
+            "seek_max_ms":180_000,"sent":0,"unsent":0,"malformed_offers":0})
     );
     let queue = session.queue_snapshot();
     let before = session.snapshot();
@@ -1062,13 +1069,17 @@ fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_lo
     applied(&mut session, "local-stop", Some("player-1"), stop);
     assert_eq!(session.take_sendspin_upstream(generation), None);
     let closed = session.sendspin_snapshot().observation.unwrap();
-    assert_eq!(closed.upstream, SendspinUpstream::default());
+    let ended = SendspinUpstream {
+        controller: true,
+        ..Default::default()
+    };
+    assert_eq!(closed.upstream, ended);
     rejected(&mut session, "ended", None, upstream("stop"), stale);
 }
 
 #[test]
 fn a_local_session_sends_nothing_upstream() {
-    let mut session = started();
+    let mut session = controlled();
     report(&mut session, SendspinTransportPhase::Streaming, 0, None);
     offer(&mut session, &[SendspinUpstreamCommand::Next], None);
     let generation = session.sendspin_connection().unwrap().generation;
@@ -1087,4 +1098,50 @@ fn a_local_session_sends_nothing_upstream() {
     let mut idle = configured();
     let stale = ErrorCode::StaleSession;
     rejected(&mut idle, "idle", None, upstream("next"), stale);
+}
+
+#[test]
+fn the_controller_role_is_off_unless_the_start_asks_for_it() {
+    use SendspinUpstreamCommand::Next;
+    let mut session = started();
+    assert!(!session.sendspin_connection().unwrap().controller);
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    // Even an offer changes nothing: this session declared no controller role.
+    offer(&mut session, &[Next], None);
+    let state = serde_json::to_value(session.snapshot()).unwrap();
+    assert_eq!(state["sendspin_playback"]["upstream"]["controller"], false);
+    let unsupported = ErrorCode::CapabilityUnsupported;
+    refused(&mut session, "next", upstream("next"), unsupported);
+    let generation = session.sendspin_connection().unwrap().generation;
+    assert_eq!(session.take_sendspin_upstream(generation), None);
+
+    let mut session = controlled();
+    // A reconnect reads the choice from the fence of the session.
+    assert!(session.sendspin_connection().unwrap().controller);
+    // Core writes the choice into every observation, also into one that the source made.
+    report(&mut session, SendspinTransportPhase::Reconnecting, 0, None);
+    let state = serde_json::to_value(session.snapshot()).unwrap();
+    assert_eq!(state["sendspin_playback"]["upstream"]["controller"], true);
+}
+
+#[test]
+fn a_changed_offer_raises_the_revision_and_frame_progress_does_not() {
+    use SendspinUpstreamCommand::{Next, Pause};
+    let mut session = controlled();
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    let marks = |session: &Session| {
+        let state = session.snapshot();
+        (state.revision, state.event_sequence)
+    };
+    let before = marks(&session);
+    offer(&mut session, &[Next], None);
+    assert_eq!(marks(&session), (before.0 + 1, before.1 + 1));
+    // The same offer again is progress only.
+    offer(&mut session, &[Next], None);
+    assert_eq!(marks(&session), (before.0 + 1, before.1 + 1));
+    offer(&mut session, &[Next, Pause], None);
+    assert_eq!(marks(&session), (before.0 + 2, before.1 + 2));
+    // An event that carries a new offer raises them as well. This one withdraws every command.
+    report(&mut session, SendspinTransportPhase::Streaming, 480, None);
+    assert_eq!(marks(&session), (before.0 + 3, before.1 + 3));
 }

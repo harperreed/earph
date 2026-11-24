@@ -24,13 +24,15 @@ usage: earph [--runtime DIRECTORY] COMMAND
                  Exit status: 0 finished or stopped, 1 playback failed, 130 interrupted.
   sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB]
                  [--credential-helper PATH] [--credential-store STORE] [--credential-lock PATH]
-                 [--correct-drift]
+                 [--correct-drift] [--controller]
                  Start an Engine for one Sendspin server and play what it sends.
                  Without --server-key, use the one server that this player is paired with.
                  Timing is best effort: the status line says `sync unqualified`.
                  The player measures drift against the server clock and changes no frame.
                  --correct-drift lets it drop and repeat single frames to follow that clock.
                  No capture has qualified that correction, and a strict output refuses it.
+                 --controller declares the controller role, so pause, resume, next, previous,
+                 and seek can go to the server. No real server has qualified it, so it is off.
                  The address must be numeric. Loopback, 100.64.0.0/10, and wss are refused.
                  Exit status: 0 ended, 1 failed, 130 interrupted.
   sendspin init  Create this player's Sendspin identity in an empty credential store.
@@ -41,10 +43,12 @@ usage: earph [--runtime DIRECTORY] COMMAND
   devices        List outputs. Any part of a name selects one with --output.
   status [--json]  Show what the Engine is doing.
   pause | resume | stop | mute | unmute
-                 On a Sendspin stream, pause and resume go to the server, which owns the queue.
                  Stop, mute, and unmute always act here, whether or not a server answers.
+                 A Sendspin stream cannot pause, resume, or seek here: pause stops it.
+                 With `sendspin --controller`, pause, resume, and seek go to the server instead.
   next | previous
-                 Ask the Sendspin server to skip. The local queue has no such command.
+                 Ask the server of a `sendspin --controller` stream to skip.
+                 The local queue has no such command.
   volume DB      Set the volume, for example: earph volume -30
   seek POSITION  Jump to SECONDS or M:SS in the playing file, or ask the Sendspin server to.
                  A server takes only the commands that it offers; `status` lists them.
@@ -67,6 +71,8 @@ pub struct Arguments {
     pub replace_queue: bool,
     /// Lets a Sendspin stream drop and repeat frames to follow the server clock.
     pub correct_drift: bool,
+    /// Declares the Sendspin controller role, which carries transport commands to the server.
+    pub controller: bool,
     pub json: bool,
     pub server: Option<String>,
     pub server_key: Option<String>,
@@ -113,6 +119,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
         buffer: None,
         replace_queue: false,
         correct_drift: false,
+        controller: false,
         json: false,
         server: None,
         server_key: None,
@@ -158,6 +165,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
             }
             "--replace-queue" => arguments.replace_queue = true,
             "--correct-drift" => arguments.correct_drift = true,
+            "--controller" => arguments.controller = true,
             "--json" => arguments.json = true,
             "--help" | "-h" => arguments.command = "help".into(),
             // A negative number is a value, as in `earph volume -30`.
@@ -345,14 +353,25 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
         if transport && state["session_id"].is_null() {
             return Err(Failure::playback("nothing is playing"));
         }
-        // The server owns a Sendspin stream, so pause and resume go to it. Stop stays local.
-        if state["source"] == "sendspin" {
+        let sendspin = state["source"] == "sendspin";
+        // The server owns a Sendspin stream. A session that declared the controller role
+        // sends pause and resume to it. Stop stays local.
+        if sendspin::controlled(&state) {
             match arguments.command.as_str() {
                 "pause" => return sendspin::upstream(&mut link, &state, "pause", None),
                 "resume" => return sendspin::upstream(&mut link, &state, "play", None),
                 _ => {}
             }
         }
+        if sendspin && arguments.command == "resume" {
+            return Err(sendspin::unsupported("resume"));
+        }
+        // A live stream cannot pause, so the Engine stops a Sendspin stream on a pause.
+        let done = if sendspin && arguments.command == "pause" {
+            "stopped (a Sendspin stream cannot pause)"
+        } else {
+            done
+        };
         if payload["method"] == "owner.shutdown" {
             // The Engine stops answering once it shuts down.
             link.mutate(payload, target())?;
@@ -431,9 +450,12 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
             let seconds = seconds(value)?;
             let mut link = Link::open(&arguments.runtime, false)?;
             let state = link.state()?;
-            if state["source"] == "sendspin" {
+            if sendspin::controlled(&state) {
                 let position = Some(seconds.saturating_mul(1000));
                 return sendspin::upstream(&mut link, &state, "seek", position);
+            }
+            if state["source"] == "sendspin" {
+                return Err(sendspin::unsupported("seek"));
             }
             let rate = state["playback"]["format"]["sample_rate_hz"].as_u64();
             let (Some(rate), false) = (rate, state["session_id"].is_null()) else {

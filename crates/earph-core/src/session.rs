@@ -1585,9 +1585,16 @@ impl Session {
             device_id,
             takeover,
             drift_correction,
+            controller,
         } = &command.payload
         {
-            return self.apply_sendspin_start(command, device_id, *takeover, *drift_correction);
+            return self.apply_sendspin_start(
+                command,
+                device_id,
+                *takeover,
+                *drift_correction,
+                *controller,
+            );
         }
         if let Command::SendspinCommand {
             command: upstream,

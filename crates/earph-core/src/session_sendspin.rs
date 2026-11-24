@@ -3,8 +3,8 @@
 use super::*;
 use crate::{
     sendspin_control::{
-        ActiveConnection, SendspinConnection, SendspinSnapshot, SendspinUpstreamCommand,
-        SendspinUpstreamRequest, UPSTREAM_QUEUE,
+        ActiveConnection, SendspinConnection, SendspinSnapshot, SendspinUpstream,
+        SendspinUpstreamCommand, SendspinUpstreamRequest, UPSTREAM_QUEUE,
     },
     sendspin_source::{SendspinSourceEvent, SendspinSourceObservation, SendspinTransportPhase},
 };
@@ -73,6 +73,7 @@ impl Session {
         device_id: &DeviceId,
         takeover: bool,
         drift_correction: bool,
+        controller: bool,
     ) -> Result<ReceiptStatus, EngineError> {
         if !self.sendspin.configured
             || !self.local_playback_enabled
@@ -155,6 +156,7 @@ impl Session {
                 generation,
                 epochs: self.state.epochs,
                 drift_correction,
+                controller,
             },
             session_id,
             open: true,
@@ -202,6 +204,12 @@ impl Session {
                 UNSUPPORTED,
                 "no Sendspin session is active; an upstream command reaches only its server",
             ))?;
+        if !connection.fence.controller {
+            return Err(EngineError::new(
+                UNSUPPORTED,
+                "this Sendspin session declared no controller role; start it with controller: true",
+            ));
+        }
         if (upstream == SendspinUpstreamCommand::Seek) != position_ms.is_some() {
             return Err(EngineError::new(
                 ErrorCode::AssetInvalid,
@@ -271,7 +279,10 @@ impl Session {
             // Core refuses the worker's closed observation once this session ends,
             // so Core drops the anchor here as the worker does when it closes.
             observation.phase = SendspinTransportPhase::Closed;
-            observation.upstream = Default::default();
+            observation.upstream = SendspinUpstream {
+                controller: connection.fence.controller,
+                ..Default::default()
+            };
             observation.timing.anchored = false;
             observation.timing.start_error_us = None;
             observation.timing.correction = crate::sendspin_source::SendspinTimingCorrection::None;
@@ -308,7 +319,8 @@ impl Session {
         {
             return Err(STALE);
         }
-        let observation = event.observation;
+        let mut observation = event.observation;
+        observation.upstream.controller = fence.controller;
         let mut next = self.state.clone();
         next.monotonic_ns = now_ns;
         next.observation = observation.into();
@@ -327,7 +339,10 @@ impl Session {
                 _ if prepared => TransportState::Buffering,
                 _ => TransportState::Preparing,
             };
-            let changed = next.transport != self.state.transport || prepared != was_prepared;
+            // A controller that follows revisions must see a changed offer.
+            let changed = next.transport != self.state.transport
+                || prepared != was_prepared
+                || self.sendspin_offer_changes(&observation);
             if changed {
                 next.revision = increment(next.revision)?;
                 next.event_sequence = self.next_session_event_sequence(false)?;
@@ -398,11 +413,19 @@ impl Session {
             connection.prepared = prepared;
         }
     }
-    /// Adopts frame progress without a revision. Phase changes arrive only as events.
+    /// True when this observation offers other upstream commands or another seek range than the adopted one.
+    fn sendspin_offer_changes(&self, observation: &SendspinSourceObservation) -> bool {
+        let offer = |upstream: SendspinUpstream| (upstream.commands, upstream.seek_max_ms);
+        let adopted = self.sendspin.connection.as_ref();
+        let adopted = adopted.and_then(|connection| connection.observation);
+        offer(adopted.map(|adopted| adopted.upstream).unwrap_or_default())
+            != offer(observation.upstream)
+    }
+    /// Adopts frame progress without a revision. A changed offer raises one. Phase changes arrive only as events.
     pub fn observe_sendspin(
         &mut self,
         generation: u64,
-        observation: SendspinSourceObservation,
+        mut observation: SendspinSourceObservation,
     ) -> Result<(), EngineError> {
         let connection = self
             .sendspin
@@ -413,8 +436,23 @@ impl Session {
         if connection.observation.map(|current| current.phase) != Some(observation.phase) {
             return Err(STALE);
         }
-        connection.observation = Some(observation);
+        observation.upstream.controller = connection.fence.controller;
+        // Frame progress raises nothing. A changed offer does, as a transport change does.
+        let marks = if self.sendspin_offer_changes(&observation) {
+            let revision = increment(self.state.revision)?;
+            Some((revision, self.next_session_event_sequence(false)?))
+        } else {
+            None
+        };
+        if let Some(connection) = &mut self.sendspin.connection {
+            connection.observation = Some(observation);
+        }
         self.state.observation = observation.into();
+        if let Some((revision, event_sequence)) = marks {
+            self.state.revision = revision;
+            self.state.event_sequence = event_sequence;
+            self.log(None);
+        }
         Ok(())
     }
     /// The Host calls this after it joined the Network worker and the credential supervisor.

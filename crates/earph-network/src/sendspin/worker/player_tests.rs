@@ -99,7 +99,7 @@ mod player_tests {
                 admission: None,
                 candidate: None,
                 commit: None,
-                profile: Profile::Player(PlayerSupport::new(1048576).unwrap()),
+                profile: Profile::Player(PlayerSupport::new(1048576).unwrap(), true),
                 player_stream_active: false,
                 player_state: None,
                 commands_offered: false,
@@ -1122,17 +1122,68 @@ mod player_flush_tests {
         assert_eq!(p.send_controller(ControllerCommand::Next), None);
         assert_eq!(p.shared.lock().observation.controller_dropped, 2);
         assert!(!p.session.application_pending());
-        // A malformed controller object breaks the protocol, as a malformed player command does.
+    }
+    /// The controller role is optional. An unreadable state must never end a connection that plays.
+    #[test]
+    fn an_unreadable_controller_state_offers_nothing_and_keeps_the_playing_connection() {
+        use earph_sendspin::controller::{ControllerCommand, ControllerState};
+        let (mut p, mut peer) = pump();
+        std::thread::sleep(Duration::from_millis(20));
         let now = p.clock.domain.milliseconds();
+        let both = json!(["player@v1", "controller@v1"]);
+        activate_through_pump(&mut p, &mut peer, both, json!(["playback"]), now);
+        std::thread::sleep(Duration::from_millis(3));
+        let now = p.clock.domain.milliseconds();
+        let start = json!({"server_transmitted":6000,
+            "player":{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16}});
         let events = peer
-            .send_json(
-                &mut p.session,
-                "server/state",
-                json!({"controller":{}}),
-                now,
-            )
+            .send_json_fragmented(&mut p.session, "stream/start", start, now, 128)
             .unwrap();
-        assert_eq!(p.events(events), Err(DriverError::Protocol));
+        p.events(events).unwrap();
+        assert!(p.player_stream_active);
+        let offer = json!({"supported_commands":["pause"],"volume":100,"muted":false,
+            "repeat":"off","shuffle":false});
+        for (unreadable, malformed) in [
+            // A wrong shape counts as a fault of the server.
+            (json!({"supported_commands":"pause"}), 1),
+            (json!(7), 2),
+            // Older servers clear the state of a removed role with a null. That is no fault.
+            (serde_json::Value::Null, 2),
+        ] {
+            controller_state(&mut p, &mut peer, offer.clone());
+            assert_eq!(p.shared.admit_controller(ControllerCommand::Pause), Ok(()));
+            controller_state(&mut p, &mut peer, unreadable);
+            let observed = p.shared.lock().observation.clone();
+            assert_eq!(observed.controller, Some(ControllerState::default()));
+            assert_eq!(observed.controller_malformed, malformed);
+            assert_eq!(observed.terminal, None);
+            assert_eq!(
+                p.shared.admit_controller(ControllerCommand::Pause),
+                Err(DriverError::Admission)
+            );
+        }
+        assert!(p.player_stream_active);
+        assert!(p.shared.lock().observation.player.unwrap().participating);
+    }
+    /// The Host admits a playback activation against the paired record of its server.
+    /// An activation without playback has no such check, so it never carries commands.
+    #[test]
+    fn a_controller_role_without_the_playback_activity_takes_no_command() {
+        use earph_sendspin::controller::ControllerCommand;
+        let (mut p, mut peer) = pump();
+        std::thread::sleep(Duration::from_millis(20));
+        let now = p.clock.domain.milliseconds();
+        activate_through_pump(&mut p, &mut peer, json!(["controller@v1"]), json!([]), now);
+        std::thread::sleep(Duration::from_millis(3));
+        assert_eq!(p.shared.lock().observation.controller, None);
+        let offer = json!({"supported_commands":["pause"],"volume":100,"muted":false,
+            "repeat":"off","shuffle":false});
+        controller_state(&mut p, &mut peer, offer);
+        assert_eq!(p.shared.lock().observation.controller, None);
+        assert_eq!(
+            p.shared.admit_controller(ControllerCommand::Pause),
+            Err(DriverError::Admission)
+        );
     }
     /// The server removes a role with an activation that omits it. Its state goes at once.
     #[test]

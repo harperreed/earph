@@ -24,7 +24,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "usage: earph sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB] [--correct-drift]\n       earph sendspin init | token | pair --server ws://IP:PORT/PATH";
+const USAGE: &str = "usage: earph sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB] [--correct-drift] [--controller]\n       earph sendspin init | token | pair --server ws://IP:PORT/PATH";
 /// This player offers one format: 48 kHz, stereo, 16-bit.
 const RATE: u64 = 48000;
 /// Each credential store operation gets this long before it counts as failed.
@@ -186,6 +186,7 @@ fn stream(
             "method": "sources.sendspin.start",
             "device_id": state["output"]["device_id"],
             "drift_correction": arguments.correct_drift,
+            "controller": arguments.controller,
         }),
         Target::New(session),
     )?;
@@ -322,6 +323,16 @@ fn last_end(playback: &Value) -> Option<String> {
         _ => return None,
     })
 }
+/// The refusal for a control that a live stream cannot honor.
+pub fn unsupported(command: &str) -> Failure {
+    Failure::playback(format!(
+        "{command} is not supported for a Sendspin stream; use mute or stop"
+    ))
+}
+/// Whether a Sendspin stream plays whose session declared the controller role.
+pub fn controlled(state: &Value) -> bool {
+    state["source"] == "sendspin" && state["sendspin_playback"]["upstream"]["controller"] == true
+}
 /// The commands that the server of the stream takes upstream now.
 fn offered(state: &Value) -> Vec<&str> {
     let commands = state["sendspin_playback"]["upstream"]["commands"].as_array();
@@ -336,9 +347,9 @@ pub fn upstream(
     command: &str,
     position_ms: Option<u64>,
 ) -> Outcome<u8> {
-    if state["source"] != "sendspin" {
+    if !controlled(state) {
         return Err(Failure::playback(format!(
-            "{command} goes to a Sendspin server, and no Sendspin stream is active"
+            "{command} goes to a Sendspin server, and no stream of `earph sendspin --controller` is active"
         )));
     }
     let offered = offered(state);
@@ -365,8 +376,9 @@ pub fn upstream(
         payload["position_ms"] = json!(position);
     }
     link.mutate(payload, Target::Current)?;
-    // The protocol has no reply, so this says only that the command left for the server.
-    println!("sent {command} to the Sendspin server");
+    // The Engine admitted the command. The offer can still change before the socket takes it,
+    // and the protocol has no reply, so this claims neither a send nor an effect.
+    println!("queued {command} for the Sendspin server");
     Ok(0)
 }
 fn phase(state: &Value) -> &'static str {

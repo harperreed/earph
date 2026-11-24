@@ -583,7 +583,9 @@ impl SendspinRuntime {
         }
         let expires = Instant::now() + LIFETIME;
         let policy =
-            AdmissionPolicy::paired_playback(self.configuration.server_public_key, expires);
+            AdmissionPolicy::paired_playback(self.configuration.server_public_key, expires)
+                // Each attempt of the session declares what its start asked for.
+                .with_controller(fence.controller);
         let store = &self.configuration.credentials;
         let mut supervisor = CredentialSupervisor::spawn(StoreConfiguration {
             helper: store.helper.clone(),
@@ -612,7 +614,7 @@ impl SendspinRuntime {
                 load,
                 since: Instant::now(),
             },
-            network: SendspinWorker::default(),
+            network: SendspinWorker::default().with_controller(fence.controller),
             supervisor,
             policy,
             expires,
@@ -686,6 +688,7 @@ impl Connection {
         let mut upstream = SendspinUpstream {
             sent: self.upstream_sent.saturating_sub(dropped),
             unsent: self.upstream_unsent.saturating_add(dropped),
+            malformed_offers: observed.controller_malformed,
             ..SendspinUpstream::default()
         };
         if let Some(offer) = observed.controller.filter(|_| !self.lost) {

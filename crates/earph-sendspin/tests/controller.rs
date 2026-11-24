@@ -10,7 +10,7 @@ fn message(kind: &str, payload: Value) -> Complete {
         arrival: ReceiveStamp::new(100).unwrap(),
     }
 }
-fn state(controller: Value) -> Result<Option<ControllerState>, ControllerError> {
+fn state(controller: Value) -> Option<Result<ControllerState, ControllerError>> {
     ControllerState::decode(&message("server/state", json!({"controller":controller})))
 }
 fn sent(command: ControllerCommand) -> Value {
@@ -98,30 +98,30 @@ fn a_seek_needs_the_declared_range() {
 }
 
 #[test]
-fn other_messages_carry_no_state_and_a_malformed_list_is_an_error() {
+fn other_messages_carry_no_state_and_an_unreadable_object_offers_nothing() {
     let other = message(
         "server/command",
         json!({"controller":{"supported_commands":[]}}),
     );
-    assert_eq!(ControllerState::decode(&other), Ok(None));
+    assert_eq!(ControllerState::decode(&other), None);
+    // An omitted role object leaves the state as it was, as the specification says.
     let without = message("server/state", json!({"metadata":{"timestamp":1}}));
-    assert_eq!(ControllerState::decode(&without), Ok(None));
+    assert_eq!(ControllerState::decode(&without), None);
     let mut audio = message(
         "server/state",
         json!({"controller":{"supported_commands":[]}}),
     );
     audio.id = 4;
-    assert_eq!(ControllerState::decode(&audio), Ok(None));
+    assert_eq!(ControllerState::decode(&audio), None);
+    // Older servers clear the state of a removed role with a null. That offers nothing and is no fault.
+    assert_eq!(state(Value::Null), Some(Ok(ControllerState::default())));
     for malformed in [
         json!({}),
         json!({"supported_commands":"play"}),
         json!({"supported_commands":["play",7]}),
         json!("play"),
     ] {
-        assert_eq!(
-            state(malformed.clone()),
-            Err(ControllerError::Malformed),
-            "{malformed}"
-        );
+        let read = state(malformed.clone());
+        assert_eq!(read, Some(Err(ControllerError::Malformed)), "{malformed}");
     }
 }

@@ -207,9 +207,10 @@ async def run(host, fixture, limit_seconds=60):
                 "flagged": [name for name in ("legacy_support_keys_used", "unlisted_support_roles",
                     "missing_support_roles", "unpaired_access_incomplete") if getattr(hello, name)]})
             enc = transport_peer.ClockRespondingSocket(enc)
+            # A server activates only roles that the hello declared.
+            roles = [role for role in ("player@v1", "controller@v1") if role in hello.supported_roles]
             await enc.send_str(core.ServerActivateMessage(payload=core.ServerActivatePayload(
-                activities=[types.Activity.PLAYBACK],
-                active_roles=["player@v1", "controller@v1"])).to_json())
+                activities=[types.Activity.PLAYBACK], active_roles=roles)).to_json())
             reading = asyncio.create_task(read_player(enc))
             loop = asyncio.get_running_loop()
             while not reading.done():

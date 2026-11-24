@@ -65,7 +65,7 @@ mod linux {
         if chosen.as_deref() == Some("credential-helper") {
             return helper::run();
         }
-        let cases: [(&str, fn()); 25] = [
+        let cases: [(&str, fn()); 26] = [
             ("plays", plays_the_stream_shows_status_and_ends_on_a_stop),
             (
                 "reconnect",
@@ -110,6 +110,7 @@ mod linux {
             ("refuses", refuses_bad_arguments_before_it_starts_anything),
             ("wrong_key", a_wrong_server_key_fails_without_audio),
             ("interrupt", an_interrupt_stops_the_stream_and_the_engine),
+            ("pause", pause_stops_the_stream_and_ends_the_command),
             (
                 "upstream",
                 transport_verbs_go_to_the_server_and_stop_stays_local,
@@ -158,7 +159,11 @@ mod linux {
         }
         // This test target has no harness, so no `#[ignore]` exists. These cases run only by name.
         // They need `EARPH_SENDSPIN_PEER`, the launcher of the pinned Python peer.
-        let by_name: [(&str, fn()); 2] = [
+        let by_name: [(&str, fn()); 3] = [
+            (
+                "control_python",
+                python::the_pinned_python_server_reads_the_controller_role_and_each_command,
+            ),
             (
                 "pair_python",
                 pairing::pair_completes_against_the_pinned_python_server,
@@ -394,7 +399,13 @@ mod linux {
         }
         /// Starts the command, connects the peer, and streams the pattern once the command unmuted.
         fn streaming(&self) -> (Player, peer::PlayerPeer, u64) {
-            let mut player = self.sendspin(&["--server", &self.url(), "--server-key", &self.key]);
+            self.streaming_with(&[])
+        }
+        /// As `streaming`, with these further options of `earph sendspin`.
+        fn streaming_with(&self, options: &[&str]) -> (Player, peer::PlayerPeer, u64) {
+            let (url, key) = (self.url(), self.key.clone());
+            let target = [&["--server", &url, "--server-key", &key], options].concat();
+            let mut player = self.sendspin(&target);
             self.await_connection(&mut player);
             let mut peer = peer::PlayerPeer::accept(&self.listener);
             let frames = self.stream_pattern(&mut peer);
@@ -927,9 +938,37 @@ mod linux {
         assert!(text(&output.stdout).contains("result   interrupted"));
         bench.no_engine_remains();
     }
-    fn transport_verbs_go_to_the_server_and_stop_stays_local() {
+    fn pause_stops_the_stream_and_ends_the_command() {
         let bench = Bench::new();
         let (player, mut peer, _) = bench.streaming();
+        let mute = bench.meanwhile(&mut peer, bench.earph(&["mute"]));
+        assert_eq!(mute.status.code(), Some(0), "{}", text(&mute.stderr));
+        let status = text(&bench.meanwhile(&mut peer, bench.earph(&["status"])).stdout);
+        assert!(status.contains("muted"), "{status}");
+        for arguments in [&["resume"][..], &["seek", "10"]] {
+            let refused = bench.meanwhile(&mut peer, bench.earph(arguments));
+            let refusal = text(&refused.stderr);
+            assert_eq!(refused.status.code(), Some(1), "{arguments:?}: {refusal}");
+            let message = format!("{} is not supported for a Sendspin stream", arguments[0]);
+            assert!(refusal.contains(&message), "{arguments:?}: {refusal}");
+        }
+        assert_eq!(bench.state()["transport"], "playing");
+        // The pause cancels the connection, so the peer has nothing left to answer.
+        let pause = bench.earph(&["pause"]).finish();
+        assert_eq!(pause.status.code(), Some(0), "{}", text(&pause.stderr));
+        assert!(text(&pause.stdout).contains("stopped (a Sendspin stream cannot pause)"));
+        let output = player.finish();
+        assert_eq!(output.status.code(), Some(0));
+        assert!(text(&output.stdout).contains("result   ended"));
+        bench.no_engine_remains();
+    }
+    fn transport_verbs_go_to_the_server_and_stop_stays_local() {
+        let bench = Bench::new();
+        let (player, mut peer, _) = bench.streaming_with(&["--controller"]);
+        assert_eq!(
+            *peer.declared_roles(),
+            json!(["player@v1", "controller@v1"])
+        );
         let mute = bench.meanwhile(&mut peer, bench.earph(&["mute"]));
         assert_eq!(mute.status.code(), Some(0), "{}", text(&mute.stderr));
         let status = text(&bench.meanwhile(&mut peer, bench.earph(&["status"])).stdout);
@@ -969,7 +1008,7 @@ mod linux {
             let sent = bench.meanwhile(&mut peer, bench.earph(arguments));
             assert_eq!(sent.status.code(), Some(0), "{}", text(&sent.stderr));
             let name = command["command"].as_str().unwrap();
-            let done = format!("sent {name} to the Sendspin server");
+            let done = format!("queued {name} for the Sendspin server");
             assert!(text(&sent.stdout).contains(&done), "{arguments:?}");
             assert_eq!(peer.await_command(), *command);
         }

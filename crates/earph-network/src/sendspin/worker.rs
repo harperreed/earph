@@ -360,6 +360,8 @@ pub struct Observation {
     pub controller: Option<ControllerState>,
     /// Admitted controller commands that never left: the offer changed, the role left, or the session refused them.
     pub controller_dropped: u64,
+    /// Controller states that this client could not read. Each one left the empty offer.
+    pub controller_malformed: u64,
 }
 struct QueuedEvent {
     event: SessionEvent,
@@ -656,6 +658,8 @@ struct Job {
 pub struct SendspinWorker {
     active: Option<Job>,
     recovery_required: bool,
+    /// Whether the next player connection declares the controller role.
+    controller: bool,
 }
 pub struct SendspinHandle {
     shared: Arc<Shared>,
@@ -684,6 +688,12 @@ impl SendspinWorker {
             Profile::Core,
         )
     }
+    /// Makes the next player connection declare the controller role beside the player role.
+    /// Without this call the hello lists the player role alone, and no activation may name another role.
+    pub fn with_controller(mut self, declared: bool) -> Self {
+        self.controller = declared;
+        self
+    }
     /// Engine must prepare its bounded player implementation before offering this profile.
     #[allow(clippy::too_many_arguments)]
     pub fn start_player(
@@ -703,7 +713,7 @@ impl SendspinWorker {
             clock,
             services,
             limits,
-            Profile::Player(support),
+            Profile::Player(support, self.controller),
         )
     }
     #[allow(clippy::too_many_arguments)]
@@ -730,7 +740,7 @@ impl SendspinWorker {
             return Err(DriverError::Expired);
         }
         limits.validate(config.limits)?;
-        let events = if matches!(profile, Profile::Player(_)) {
+        let events = if matches!(profile, Profile::Player(..)) {
             let events = VecDeque::with_capacity(limits.events);
             let metadata = metadata_capacity_bytes(events.capacity(), limits.events)
                 .ok_or(DriverError::Budget)?;
@@ -739,7 +749,7 @@ impl SendspinWorker {
         } else {
             VecDeque::new()
         };
-        if let Profile::Player(support) = profile {
+        if let Profile::Player(support, _) = profile {
             if support.buffer_capacity() > limits.event_bytes {
                 return Err(DriverError::Budget);
             }
@@ -794,9 +804,10 @@ impl SendspinWorker {
                     received_messages: 0,
                     last_arrival: None,
                     clock: None,
-                    player: matches!(profile, Profile::Player(_)).then(PlayerObservation::default),
+                    player: matches!(profile, Profile::Player(..)).then(PlayerObservation::default),
                     controller: None,
                     controller_dropped: 0,
+                    controller_malformed: 0,
                 },
             }),
         });
@@ -1316,7 +1327,11 @@ impl Pump {
                     {
                         // A removed role loses its state at once. A kept role keeps it.
                         let controller = &mut self.shared.lock().observation.controller;
-                        if notice.roles.iter().any(|role| role == controller::ROLE) {
+                        // The Host checks only a playback activation against the paired record of its server.
+                        // So only that activation carries commands.
+                        if notice.roles.iter().any(|role| role == controller::ROLE)
+                            && notice.activities == ["playback"]
+                        {
                             controller.get_or_insert_default();
                         } else {
                             *controller = None;
@@ -1327,7 +1342,7 @@ impl Pump {
                 SessionEvent::Message(message) => {
                     let mut metadata = None;
                     // A session without a pairing record ignores the unpair, as the specification says.
-                    if matches!(self.profile, Profile::Player(_))
+                    if matches!(self.profile, Profile::Player(..))
                         && self.paired
                         && unpairs(&message)
                     {
@@ -1336,13 +1351,19 @@ impl Pump {
                     }
                     // Network keeps the controller state. The Host reads it from the observation.
                     if self.shared.lock().observation.controller.is_some()
-                        && let Some(state) =
-                            ControllerState::decode(&message).map_err(|_| DriverError::Protocol)?
+                        && let Some(state) = ControllerState::decode(&message)
                     {
-                        self.shared.lock().observation.controller = Some(state);
+                        // The role is optional, so an unreadable state never ends the connection.
+                        // It leaves the empty offer, and the count shows it.
+                        let observation = &mut self.shared.lock().observation;
+                        if state.is_err() {
+                            observation.controller_malformed =
+                                observation.controller_malformed.saturating_add(1);
+                        }
+                        observation.controller = Some(state.unwrap_or_default());
                         continue;
                     }
-                    if matches!(self.profile, Profile::Player(_)) {
+                    if matches!(self.profile, Profile::Player(..)) {
                         let player = self.shared.lock().observation.player.unwrap();
                         if message.id == 4 && !player.participating {
                             continue;
@@ -1998,6 +2019,7 @@ mod resource_tests {
                     player: None,
                     controller: None,
                     controller_dropped: 0,
+                    controller_malformed: 0,
                 },
             }),
         })
