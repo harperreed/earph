@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": null,
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file device with a null slave",
+    "physical_output": false
+  },
+  "command": [
+    "earph-engine owner --runtime <private directory>",
+    "earph-engine import-fir --runtime <private directory> <owned correction WAV>"
+  ],
+  "fixture": "196608 signed-16 stereo frames [10000, -10000] at 48000 Hz. Each FIR channel uses one authored float64 tap of 0.25.",
+  "fixture_sha256": "39b00f43b442a78b65f0a580521fe5d2352fcdb991a691218e079ee6870df4bd",
+  "graph_sha256": "fb123846f215c7cd45939a4fb324c1c4454ee5598a52a5cc46d3a90f46c50b62",
+  "harness_version": "earph-engine 0.1.0, framed Unix IPC and GDB 17.1",
+  "requirement_ids": [
+    "DSP-07",
+    "SAFE-02",
+    "SAFE-06"
+  ],
+  "acceptance_ids": [
+    "AC-31"
+  ],
+  "evidence_id": "unsafe-dsp-admission-linux-20261124",
+  "requirements": {
+    "DSP-07": "partial",
+    "SAFE-02": "partial",
+    "SAFE-06": "partial"
+  },
+  "acceptance": {
+    "AC-31": "partial"
+  },
+  "scope": "Preparation, coefficients, malformed assets and bounded graph storage. The sibling fault record supplies the running-node fault and final acceptance decision.",
+  "started_at": "2026-11-24T15:30:43Z",
+  "finished_at": "2026-11-24T15:30:47Z",
+  "linked_evidence": [
+    {
+      "path": "../ac30-linux-20261124/import-roundtrip.json",
+      "sha256": "fe8122f3b7ad4fffae807e052433690c00361e006fa350d86eaadcb00201020d",
+      "covers": "AC-30, including owner refusals of a missing or measurement FIR purpose, mismatched sample rate and non-finite WAV."
+    }
+  ],
+  "procedure": [
+    "Import the stereo FIR and commit it while muted. Inspect its active hash, graph epoch and service resource counters.",
+    "Alternate eight excessive gain preparations with eight requests for a 16777216-frame delay. Poll each accepted preparation to its terminal receipt.",
+    "After every refusal compare active and configured graph values with their initial values. Check candidate, retirement and resident counters.",
+    "Compare the retained canonical test results below with their coefficient, convolution and FIR decoder assertions."
+  ],
+  "expected_result": "Unsafe proposals produce no activatable candidate. The installed FIR and service resource counts survive every attempt.",
+  "observed_result": {
+    "installed_fir": {
+      "channels": "stereo",
+      "purpose": "correction",
+      "sample_rate_hz": 48000,
+      "sha256": "3a0253c5597fbd56dcfafde82a3b43ec52331ea8f51f81915e61d5236c16fca8",
+      "taps_per_channel": 1
+    },
+    "baseline_resources": {
+      "pending_retirements": 0,
+      "preparing_or_candidate": false,
+      "resident_bytes": 2172271
+    },
+    "refusals": {
+      "SAFETY_POLICY_BLOCKED": 8,
+      "RESOURCE_BUDGET_EXCEEDED": 8
+    },
+    "excessive_graph_gain_linear": 101.0,
+    "active_graph_epoch": 1,
+    "after_each_refusal": "The active and configured graphs, configuration revision and graph epoch matched the baseline. The service returned to 2172271 resident bytes, no candidate and zero pending retirements.",
+    "retained_coefficient_checks": "The PEQ constructor rejected NaN, unstable denominators and uncertain stability margins. The FIR decoder rejected empty taps, NaN, infinity, truncated data, invalid headers and oversized input before returning an asset reference."
+  },
+  "canonical_tests": {
+    "command": "scripts/check",
+    "log_sha256": "bc628c69cca236595eaa401dff9c0d6d30fbb5ac7a739eaf4b52154d0d9514da",
+    "passed": [
+      "peq::tests::coefficient_nonfinites_and_unprovable_bounds_reject_before_state_creation",
+      "peq::tests::strict_jury_margin_rejects_unstable_and_uncertain_denominators",
+      "malformed_and_nonfinite_corrections_fail_before_a_reference_is_returned",
+      "admission_rejects_invalid_geometry_nonfinite_taps_and_small_budget",
+      "nonfinite_inputs_and_overflow_fail_terminally_without_publishing_output",
+      "worker::tests::a_nonfinite_sample_fails_playback_and_never_reaches_the_output",
+      "session::diagnostics::tests::saturation_changes_the_reported_fidelity_status_until_processing_resets"
+    ]
+  },
+  "limitations": "The graph service reported resident bytes after sixteen refusals. Process RSS falls outside this measurement."
+}

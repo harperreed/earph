@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": null,
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file device with a null slave",
+    "physical_output": false
+  },
+  "command": [
+    "earph-engine owner --runtime <private directory>",
+    "earph-engine import-fir --runtime <private directory> <owned correction WAV>"
+  ],
+  "fixture": "196608 signed-16 stereo frames [10000, -10000] at 48000 Hz. Each FIR channel uses one authored float64 tap of 0.25.",
+  "fixture_sha256": "39b00f43b442a78b65f0a580521fe5d2352fcdb991a691218e079ee6870df4bd",
+  "graph_sha256": "fb123846f215c7cd45939a4fb324c1c4454ee5598a52a5cc46d3a90f46c50b62",
+  "harness_version": "earph-engine 0.1.0, framed Unix IPC and GDB 17.1",
+  "requirement_ids": [
+    "DSP-07",
+    "SAFE-02",
+    "SAFE-06"
+  ],
+  "acceptance_ids": [
+    "AC-31"
+  ],
+  "evidence_id": "unsafe-dsp-fault-events-linux-20261124",
+  "requirements": {
+    "DSP-07": "pass",
+    "SAFE-02": "partial",
+    "SAFE-06": "partial"
+  },
+  "acceptance": {
+    "AC-31": "pass"
+  },
+  "scope": "Unsafe DSP rejection and terminal owner behavior. DSP-07 incorporates the AC-30 evidence bound by the sibling. SAFE-02 also requires AC-33. SAFE-06 also requires AC-34.",
+  "linked_evidence": [
+    {
+      "path": "dsp-safety-tests.json",
+      "sha256": "7af2e060d9c15875817c5dde7dfddadb2af5e8f49496495fd7033df68428aa6c",
+      "covers": "Admission refusals, malformed and non-finite assets, unstable coefficients, bounded storage and AC-30."
+    }
+  ],
+  "product": {
+    "running_build": {
+      "schema_version": 1,
+      "state": "available",
+      "unavailable_reason": null,
+      "record": {
+        "producer": "engine_package",
+        "input_set_version": 1,
+        "commit": {
+          "value": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+          "unavailable_reason": null
+        },
+        "source_dirty": {
+          "value": true,
+          "unavailable_reason": null
+        },
+        "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+        "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+        "compiler": {
+          "value": {
+            "major": 1,
+            "minor": 98,
+            "patch": 1,
+            "channel": "stable",
+            "commit": {
+              "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+              "unavailable_reason": null
+            }
+          },
+          "unavailable_reason": null
+        },
+        "target": {
+          "value": "x86_64-unknown-linux-gnu",
+          "unavailable_reason": null
+        },
+        "cargo_profile_class": {
+          "value": "debug",
+          "unavailable_reason": null
+        }
+      }
+    },
+    "comparison": "The Engine input digest matched the recorded comparison commit. The running binary reports its original dirty checkout."
+  },
+  "procedure": [
+    "Use three independent private owners. Commit the attenuating FIR, verify its active hash, and explicitly unmute at -40 dB.",
+    "For the node fault, use a debugger as the test fixture. Replace the first FIR output sample in period eight with quiet NaN before the downstream gain node reads it.",
+    "For the quantizer fault, replace the first sample in its eighth input period with quiet NaN. Let the unmodified owner publish its terminal event.",
+    "For each fault, inspect the capture, state, retained configuration and service counters. Attempt resume and confirm the capture stops growing.",
+    "For the finite overrange case, supply [1.25, -1.25] to the eighth period at the quantizer. Read the final capture, processing observation, metrics and signal path."
+  ],
+  "expected_result": "The owner stops and mutes before submitting a faulty period. No bypass audio follows. Finite saturation is counted and visible in fidelity reporting.",
+  "observed_result": {
+    "runtime_faults": [
+      {
+        "site": "fir_output",
+        "source": "crates/earph-dsp/src/convolution.rs:387",
+        "started_at": "2026-11-24T15:30:43Z",
+        "finished_at": "2026-11-24T15:30:47Z",
+        "injection": {
+          "period": 8,
+          "before": 0.07629394531250001,
+          "samples": 128,
+          "injected": "quiet NaN",
+          "thread": "earph-engine"
+        },
+        "receipt": {
+          "status": "applied",
+          "activation_frame": 0,
+          "revision": 8
+        },
+        "capture_bytes": 1792,
+        "capture_frames": 448,
+        "capture_sha256": "051491db402a7f58a7e03becdf5e5d2c89d3bead178d407c152916ffb8f41514",
+        "reported_submitted_frames": 448,
+        "detected_at_graph_node": "gain",
+        "owner_state": {
+          "transport": "failed",
+          "muted": true,
+          "error": "OUTPUT_FAULT",
+          "graph_epoch": 1,
+          "active": null,
+          "configured_present": true,
+          "resources": {
+            "pending_retirements": 0,
+            "preparing_or_candidate": false,
+            "resident_bytes": 0
+          },
+          "resume": {
+            "status": "rejected",
+            "error": {
+              "code": "CAPABILITY_UNSUPPORTED",
+              "message": "operation unavailable in current state"
+            },
+            "revision": 11
+          }
+        },
+        "events": [
+          {
+            "epochs": {
+              "session": 1,
+              "stream": 2
+            },
+            "error": "OUTPUT_FAULT",
+            "monotonic_ns": 392229828,
+            "muted": true,
+            "revision": 11,
+            "sequence": 59,
+            "transport": "failed"
+          },
+          {
+            "epochs": {
+              "session": 1,
+              "stream": 2
+            },
+            "error": "OUTPUT_FAULT",
+            "monotonic_ns": 392267282,
+            "muted": true,
+            "revision": 11,
+            "sequence": 60,
+            "transport": "failed"
+          }
+        ]
+      },
+      {
+        "site": "quantizer_input",
+        "source": "crates/earph-engine/src/render.rs:335",
+        "started_at": "2026-11-24T15:29:12Z",
+        "finished_at": "2026-11-24T15:29:15Z",
+        "injection": {
+          "period": 8,
+          "before": 0.0007629394531250001,
+          "samples": 128,
+          "injected": "quiet NaN",
+          "thread": "earph-engine"
+        },
+        "receipt": {
+          "status": "applied",
+          "activation_frame": 0,
+          "revision": 8
+        },
+        "capture_bytes": 1792,
+        "capture_frames": 448,
+        "capture_sha256": "051491db402a7f58a7e03becdf5e5d2c89d3bead178d407c152916ffb8f41514",
+        "reported_submitted_frames": 448,
+        "detected_at_graph_node": null,
+        "owner_state": {
+          "transport": "failed",
+          "muted": true,
+          "error": "OUTPUT_FAULT",
+          "graph_epoch": 1,
+          "active": null,
+          "configured_present": true,
+          "resources": {
+            "pending_retirements": 0,
+            "preparing_or_candidate": false,
+            "resident_bytes": 0
+          },
+          "resume": {
+            "status": "rejected",
+            "error": {
+              "code": "CAPABILITY_UNSUPPORTED",
+              "message": "operation unavailable in current state"
+            },
+            "revision": 11
+          }
+        },
+        "events": [
+          {
+            "epochs": {
+              "session": 1,
+              "stream": 2
+            },
+            "error": "OUTPUT_FAULT",
+            "monotonic_ns": 218707893,
+            "muted": true,
+            "revision": 11,
+            "sequence": 61,
+            "transport": "failed"
+          },
+          {
+            "epochs": {
+              "session": 1,
+              "stream": 2
+            },
+            "error": "OUTPUT_FAULT",
+            "monotonic_ns": 218727856,
+            "muted": true,
+            "revision": 11,
+            "sequence": 62,
+            "transport": "failed"
+          }
+        ]
+      }
+    ],
+    "pcm_interpretation": "Both NaN captures contain 256 frames of declared convolution latency followed by 192 attenuated frames [25, -25]. Both stop before frame 448. The FIR detector reported the downstream gain node. The independent quantizer guard has no graph-node attribution.",
+    "finite_overrange": {
+      "start": "2026-11-24T15:29:56Z",
+      "finish": "2026-11-24T15:30:00Z",
+      "trace": {
+        "period": 8,
+        "before": 0.0007629394531250001,
+        "samples": 128,
+        "injected": [
+          1.25,
+          -1.25
+        ],
+        "thread": "earph-engine"
+      },
+      "native_frames": 196864,
+      "latency_frames": 256,
+      "altered_frame": 448,
+      "quantized_frame": [
+        32767,
+        -32768
+      ],
+      "capture_sha256": "31f9fbf6ac6410b354812864989c32922385e1998bef11957a6616ee22973c50",
+      "final": {
+        "error": null,
+        "transport": "idle"
+      },
+      "metrics": {
+        "value": 2
+      },
+      "fidelity": {
+        "protective_alteration": "saturated",
+        "modified": true
+      },
+      "processing_saturation_count": 2
+    },
+    "finite_capture_interpretation": "All 196864 output frames matched the latency and FIR calculation, with exactly two saturated samples at frame 448. The owner reported saturated fidelity, modified output and two saturations."
+  },
+  "limitations": "The debugger supplied deliberate numerical faults to the private data path. The measurements cover sample values, event order, state and graph-service resource counters."
+}
