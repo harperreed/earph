@@ -1063,7 +1063,8 @@
         "evidence/profiles/task2a-precommit-verification-20261118.json",
         "evidence/profiles/task3a-integrated-precommit-verification-20261118.json",
         "evidence/profiles/macos-task3a-integrated-precommit-root-verification-20261118.json",
-        "evidence/desktop/native-profiles-dsp-linux-20261119.json"
+        "evidence/desktop/native-profiles-dsp-linux-20261119.json",
+        "evidence/profiles/profile-selection-20261124.json"
       ]
     },
     {
@@ -1084,7 +1085,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/profiles/observed-associations-linux-precommit-20261119.json",
-        "evidence/profiles/macos-software-profile-association-20261119.json"
+        "evidence/profiles/macos-software-profile-association-20261119.json",
+        "evidence/profiles/profile-selection-20261124.json"
       ]
     },
     {
@@ -1111,7 +1113,8 @@
         "evidence/desktop/native-packages-linux-20261119.json",
         "evidence/desktop/native-fir-packages-linux-20261119.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
-        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "evidence/profiles/profile-selection-20261124.json"
       ]
     },
     {
@@ -1313,7 +1316,8 @@
         "evidence/diagnostics/reads-linux-20261119.json",
         "evidence/desktop/signal-path-linux-20261119.json",
         "evidence/desktop/native-zero-linux-20261120.json",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/diagnostics/signal-path-comparison-20261124.json"
       ]
     },
     {
@@ -1334,7 +1338,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/diagnostics/reads-linux-20261119.json",
-        "evidence/desktop/signal-path-linux-20261119.json"
+        "evidence/desktop/signal-path-linux-20261119.json",
+        "evidence/diagnostics/signal-path-comparison-20261124.json"
       ]
     },
     {
@@ -2346,8 +2351,10 @@
         "profile-selection.json",
         "profile-roundtrip.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/profiles/profile-selection-20261124.json"
+      ],
       "requirement_ids": [
         "PROF-01",
         "PROF-02",
@@ -2407,8 +2414,10 @@
       "evidence_required": [
         "signal-path-comparison.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/diagnostics/signal-path-comparison-20261124.json"
+      ],
       "requirement_ids": [
         "OBS-01",
         "OBS-02"

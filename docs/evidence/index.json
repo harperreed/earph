@@ -1055,6 +1055,10 @@
       {
         "record": "docs/evidence/desktop/native-profiles-dsp-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PROF-02": [
@@ -1064,6 +1068,10 @@
       },
       {
         "record": "docs/evidence/profiles/macos-software-profile-association-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1090,6 +1098,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1285,6 +1297,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -1294,6 +1310,10 @@
       },
       {
         "record": "docs/evidence/desktop/signal-path-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1679,7 +1699,12 @@
     ],
     "AC-32": [],
     "AC-34": [],
-    "AC-35": [],
+    "AC-35": [
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-36": [
       {
         "record": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
@@ -1690,7 +1715,12 @@
         "scope": "complete"
       }
     ],
-    "AC-38": [],
+    "AC-38": [
+      {
+        "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-40": [],
     "AC-41": [],
     "AC-42": [],
