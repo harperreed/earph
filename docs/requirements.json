@@ -1256,7 +1256,8 @@
         "crates/earph-engine/tests/player_cli.rs",
         "crates/earph-engine/PLAYER-CLI.md",
         "evidence/local-playback/linux-canonical-20261118.json",
-        "evidence/packaging/candidate-linux-20261121.json"
+        "evidence/packaging/candidate-linux-20261121.json",
+        "evidence/local-playback/ac09-linux-20261124/transport-timeline.json"
       ]
     },
     {

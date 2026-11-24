@@ -1286,6 +1286,10 @@
       {
         "record": "docs/evidence/packaging/candidate-linux-20261121.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/transport-timeline.json",
+        "scope": "scoped"
       }
     ],
     "CTL-05": [
