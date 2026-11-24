@@ -248,6 +248,24 @@ fn host_os_release() -> Option<earph_core::diagnostics::OsRelease> {
     earph_core::diagnostics::OsRelease::parse(&release?)
 }
 pub fn request(runtime: &Path, command: &[u8]) -> Result<Vec<u8>, EngineError> {
+    request_with_cancel(runtime, command, None)
+}
+
+/// Stops waiting when the caller cancels. The owner may already have accepted the command.
+pub fn request_cancellable(
+    runtime: &Path,
+    command: &[u8],
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<Vec<u8>, EngineError> {
+    request_with_cancel(runtime, command, Some(cancelled))
+}
+
+fn request_with_cancel(
+    runtime: &Path,
+    command: &[u8],
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<u8>, EngineError> {
+    transport::check_cancelled(cancelled)?;
     let runtime = runtime::directory(runtime, false)?;
     let bytes = runtime::read(&runtime.join("endpoint.json"), 256)?.ok_or(UNAVAILABLE)?;
     let endpoint: Endpoint = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
@@ -272,7 +290,7 @@ pub fn request(runtime: &Path, command: &[u8]) -> Result<Vec<u8>, EngineError> {
             "owner socket is not private",
         ));
     }
-    let mut stream = transport::connect(&socket)?;
-    transport::write_frame(&mut stream, command)?;
-    transport::read_frame(&mut stream)
+    let mut stream = transport::connect(&socket, cancelled)?;
+    transport::write_frame_with_cancel(&mut stream, command, cancelled)?;
+    transport::read_frame_with_cancel(&mut stream, cancelled)
 }

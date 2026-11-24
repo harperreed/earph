@@ -7,6 +7,7 @@ use std::{
     os::fd::AsFd,
     os::unix::net::UnixStream,
     path::Path,
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
@@ -21,7 +22,22 @@ const BUDGET: EngineError = EngineError::new(
     "IPC frame exceeds byte limit",
 );
 
-pub(crate) fn connect(path: &Path) -> Result<UnixStream, EngineError> {
+const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(10);
+
+pub(crate) fn check_cancelled(cancelled: Option<&AtomicBool>) -> Result<(), EngineError> {
+    if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+        return Err(EngineError::new(
+            ErrorCode::OperationCancelled,
+            "local request wait cancelled; owner outcome may be unknown",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn connect(
+    path: &Path,
+    cancelled: Option<&AtomicBool>,
+) -> Result<UnixStream, EngineError> {
     use rustix::net::{self, AddressFamily, SocketAddrUnix, SocketType};
     #[cfg(target_os = "linux")]
     let socket = net::socket_with(
@@ -39,10 +55,16 @@ pub(crate) fn connect(path: &Path) -> Result<UnixStream, EngineError> {
         socket
     };
     let address = SocketAddrUnix::new(path).map_err(|_| IO)?;
+    check_cancelled(cancelled)?;
     match net::connect(&socket, &address) {
         Ok(()) => {}
         Err(rustix::io::Errno::INPROGRESS) => {
-            wait_ready(&socket, PollFlags::OUT, Instant::now() + DEADLINE)?;
+            wait_ready(
+                &socket,
+                PollFlags::OUT,
+                Instant::now() + DEADLINE,
+                cancelled,
+            )?;
             net::sockopt::socket_error(&socket)
                 .map_err(|_| IO)?
                 .map_err(|_| IO)?;
@@ -54,13 +76,24 @@ pub(crate) fn connect(path: &Path) -> Result<UnixStream, EngineError> {
     Ok(stream)
 }
 
-fn wait_ready(fd: &impl AsFd, interest: PollFlags, deadline: Instant) -> Result<(), EngineError> {
+fn wait_ready(
+    fd: &impl AsFd,
+    interest: PollFlags,
+    deadline: Instant,
+    cancelled: Option<&AtomicBool>,
+) -> Result<(), EngineError> {
     loop {
+        check_cancelled(cancelled)?;
         let remaining = deadline.checked_duration_since(Instant::now()).ok_or(IO)?;
-        let timeout = Timespec::try_from(remaining).map_err(|_| IO)?;
+        let span = if cancelled.is_some() {
+            remaining.min(CANCEL_POLL_INTERVAL)
+        } else {
+            remaining
+        };
+        let timeout = Timespec::try_from(span).map_err(|_| IO)?;
         let mut descriptors = [PollFd::new(fd, interest)];
         match event::poll(&mut descriptors, Some(&timeout)) {
-            Ok(0) => return Err(IO),
+            Ok(0) => continue,
             Ok(_) => return Ok(()),
             Err(rustix::io::Errno::INTR) => {}
             Err(_) => return Err(IO),
@@ -69,25 +102,34 @@ fn wait_ready(fd: &impl AsFd, interest: PollFlags, deadline: Instant) -> Result<
 }
 
 pub(crate) fn read_frame(stream: &mut UnixStream) -> Result<Vec<u8>, EngineError> {
+    read_frame_with_cancel(stream, None)
+}
+
+pub(crate) fn read_frame_with_cancel(
+    stream: &mut UnixStream,
+    cancelled: Option<&AtomicBool>,
+) -> Result<Vec<u8>, EngineError> {
     stream.set_nonblocking(true).map_err(|_| IO)?;
     let deadline = Instant::now() + DEADLINE;
     let mut header = [0; 4];
-    read_exact(stream, &mut header, deadline)?;
+    read_exact(stream, &mut header, deadline, cancelled)?;
     let length = u32::from_be_bytes(header) as usize;
     if length == 0 || length > MAX_BYTES {
         return Err(BUDGET);
     }
     let mut bytes = vec![0; length];
-    read_exact(stream, &mut bytes, deadline)?;
+    read_exact(stream, &mut bytes, deadline, cancelled)?;
     Ok(bytes)
 }
 fn read_exact(
     stream: &mut UnixStream,
     bytes: &mut [u8],
     deadline: Instant,
+    cancelled: Option<&AtomicBool>,
 ) -> Result<(), EngineError> {
     let mut offset = 0;
     while offset < bytes.len() {
+        check_cancelled(cancelled)?;
         if Instant::now() >= deadline {
             return Err(IO);
         }
@@ -96,7 +138,7 @@ fn read_exact(
             Ok(count) => offset += count,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                wait_ready(stream, PollFlags::IN, deadline)?
+                wait_ready(stream, PollFlags::IN, deadline, cancelled)?
             }
             Err(_) => return Err(IO),
         }
@@ -105,6 +147,14 @@ fn read_exact(
 }
 
 pub(crate) fn write_frame(stream: &mut UnixStream, bytes: &[u8]) -> Result<(), EngineError> {
+    write_frame_with_cancel(stream, bytes, None)
+}
+
+pub(crate) fn write_frame_with_cancel(
+    stream: &mut UnixStream,
+    bytes: &[u8],
+    cancelled: Option<&AtomicBool>,
+) -> Result<(), EngineError> {
     if bytes.is_empty() || bytes.len() > MAX_BYTES {
         return Err(BUDGET);
     }
@@ -113,6 +163,7 @@ pub(crate) fn write_frame(stream: &mut UnixStream, bytes: &[u8]) -> Result<(), E
     for part in [&(bytes.len() as u32).to_be_bytes()[..], bytes] {
         let mut offset = 0;
         while offset < part.len() {
+            check_cancelled(cancelled)?;
             if Instant::now() >= deadline {
                 return Err(IO);
             }
@@ -121,7 +172,7 @@ pub(crate) fn write_frame(stream: &mut UnixStream, bytes: &[u8]) -> Result<(), E
                 Ok(count) => offset += count,
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    wait_ready(stream, PollFlags::OUT, deadline)?
+                    wait_ready(stream, PollFlags::OUT, deadline, cancelled)?
                 }
                 Err(_) => return Err(IO),
             }
@@ -133,6 +184,40 @@ pub(crate) fn write_frame(stream: &mut UnixStream, bytes: &[u8]) -> Result<(), E
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancellation_releases_a_blocked_unix_frame_writer_before_the_deadline() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+            mpsc,
+        };
+
+        let (mut sender, mut receiver) = UnixStream::pair().unwrap();
+        rustix::net::sockopt::set_socket_send_buffer_size(&sender, 4096).unwrap();
+        receiver.set_read_timeout(Some(DEADLINE)).unwrap();
+        let flag = Arc::new(AtomicBool::new(false));
+        let cancelled = flag.clone();
+        let (tx, rx) = mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            tx.send(write_frame_with_cancel(
+                &mut sender,
+                &vec![7; MAX_BYTES],
+                Some(&cancelled),
+            ))
+            .unwrap();
+        });
+        let mut header = [0; 4];
+        receiver.read_exact(&mut header).unwrap();
+        assert_eq!(u32::from_be_bytes(header) as usize, MAX_BYTES);
+        flag.store(true, Ordering::Release);
+        let result = rx.recv_timeout(Duration::from_millis(500)).unwrap();
+        assert_eq!(result.unwrap_err().code, ErrorCode::OperationCancelled);
+        let mut partial = Vec::new();
+        receiver.read_to_end(&mut partial).unwrap();
+        assert!(partial.len() < MAX_BYTES);
+        worker.join().unwrap();
+    }
 
     #[test]
     fn frame_reader_drains_buffered_reply_after_sender_closes() {
