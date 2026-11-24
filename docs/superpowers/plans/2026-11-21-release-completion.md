@@ -15,6 +15,8 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The software graph passed AC-24 through AC-31, including live changes, observable refusals, resampling and fault containment.
 - Installer recovery reports edited paths before changing package files. Seventeen disposable-package tests passed. Keep existing installations on hold pending isolated interruption and native qualification.
 - Device discovery can retain an advertised capability and detect a changed hint after restart. Opened, exercised and measured records still need qualification.
+- Offline local playback and asset export consent passed. The network-denied run captured exact PCM without an internet socket attempt.
+- A packet-spanning DoP marker sequence now stops both WAV and streaming FLAC decoding before a marker reaches PCM output.
 - Sample safety and named profile persistence passed. Eight manual resolutions on one unchanged output kept headphones and speakers distinct.
 - Swift on macOS and Kotlin on Linux each matched 52 CLI replies. Both report the library version and support explicit wait cancellation.
 - A cancelled queue append can still complete. Replaying its original envelope returned the applied receipt and advanced the revision only once.

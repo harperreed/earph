@@ -104,7 +104,8 @@
         "evidence/foundation/verification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
-        "evidence/dsd/engine-retirement-linux-20261121.json"
+        "evidence/dsd/engine-retirement-linux-20261121.json",
+        "evidence/dsd/pcm-packet-boundary-20261124.json"
       ]
     },
     {
@@ -1772,7 +1773,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/foundation/verification.json"
+        "evidence/foundation/verification.json",
+        "evidence/dsd/pcm-packet-boundary-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-04",
@@ -1954,7 +1956,8 @@
       "status": "partial",
       "evidence": [
         "evidence/dsd/software-linux-20261120.json",
-        "evidence/dsd/engine-software-linux-20261121.json"
+        "evidence/dsd/engine-software-linux-20261121.json",
+        "evidence/dsd/pcm-packet-boundary-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-04",
