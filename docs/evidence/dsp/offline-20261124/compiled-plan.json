@@ -1,0 +1,232 @@
+{
+  "content_hash": "da6361a2b295ac6656afd0d83660b9a190af922f6002832c3da125457326177f",
+  "implementation_version": "earph-dsp/0.1.0/compiler-3-peq-fir",
+  "schedule": [
+    {
+      "id": "in",
+      "kind": {
+        "kind": "input"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 64
+      },
+      "inputs": [],
+      "latency_frames": 0,
+      "tail_frames": 0,
+      "input_peak_bounds": [
+        1.0,
+        1.0
+      ],
+      "output_peak_bounds": [
+        1.0,
+        1.0
+      ],
+      "terminal_output_bounds": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "dry",
+      "kind": {
+        "kind": "bypass"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 64
+      },
+      "inputs": [
+        {
+          "source_index": 0,
+          "target_port": 0,
+          "compensation_frames": 0
+        }
+      ],
+      "latency_frames": 0,
+      "tail_frames": 0,
+      "input_peak_bounds": [
+        1.0,
+        1.0
+      ],
+      "output_peak_bounds": [
+        1.0,
+        1.0
+      ],
+      "terminal_output_bounds": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "slow",
+      "kind": {
+        "kind": "delay",
+        "delay_frames": 3
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 64
+      },
+      "inputs": [
+        {
+          "source_index": 0,
+          "target_port": 0,
+          "compensation_frames": 0
+        }
+      ],
+      "latency_frames": 3,
+      "tail_frames": 3,
+      "input_peak_bounds": [
+        1.0,
+        1.0
+      ],
+      "output_peak_bounds": [
+        1.0,
+        1.0
+      ],
+      "terminal_output_bounds": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "sum",
+      "kind": {
+        "kind": "sum"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 64
+      },
+      "inputs": [
+        {
+          "source_index": 1,
+          "target_port": 0,
+          "compensation_frames": 3
+        },
+        {
+          "source_index": 2,
+          "target_port": 1,
+          "compensation_frames": 0
+        }
+      ],
+      "latency_frames": 3,
+      "tail_frames": 3,
+      "input_peak_bounds": [
+        2.0000000000000004,
+        2.0000000000000004
+      ],
+      "output_peak_bounds": [
+        2.0000000000000004,
+        2.0000000000000004
+      ],
+      "terminal_output_bounds": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "out",
+      "kind": {
+        "kind": "output"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 64
+      },
+      "inputs": [
+        {
+          "source_index": 3,
+          "target_port": 0,
+          "compensation_frames": 0
+        }
+      ],
+      "latency_frames": 3,
+      "tail_frames": 3,
+      "input_peak_bounds": [
+        2.0000000000000004,
+        2.0000000000000004
+      ],
+      "output_peak_bounds": [
+        2.0000000000000004,
+        2.0000000000000004
+      ],
+      "terminal_output_bounds": [
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "input_index": 0,
+  "output_index": 4,
+  "context": {
+    "input_format": {
+      "sample_rate_hz": 48000,
+      "channels": "stereo",
+      "representation": "float64"
+    },
+    "output_format": {
+      "sample_rate_hz": 48000,
+      "channels": "stereo",
+      "representation": "float64"
+    },
+    "quantum_frames": 64,
+    "policy": "allow_processing",
+    "budget": {
+      "max_nodes": 128,
+      "max_edges": 256,
+      "max_quantum_frames": 8192,
+      "max_buffer_bytes": 268435456,
+      "max_latency_frames": 18446744073709551615
+    }
+  },
+  "latency_frames": 3,
+  "tail_frames": 3,
+  "resources": {
+    "buffer_bytes": 5216,
+    "node_buffer_bytes": 5120,
+    "delay_state_bytes": 96
+  },
+  "transformations": [
+    {
+      "kind": "delay",
+      "node": "slow"
+    },
+    {
+      "kind": "sum",
+      "node": "sum"
+    },
+    {
+      "kind": "compensation",
+      "edge": {
+        "from": "dry",
+        "to": "sum",
+        "from_port": 0,
+        "to_port": 0
+      },
+      "delay_frames": 3
+    }
+  ],
+  "preservation": "process_float64",
+  "kernel_state_bytes": 0,
+  "asset_bytes": 0,
+  "preparation_scratch_bytes": 0,
+  "bounded_iir": false,
+  "enforce_input_bounds": false
+}

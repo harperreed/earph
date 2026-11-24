@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "verification_date": "2026-11-24",
+  "requirement_ids": [
+    "DSP-04"
+  ],
+  "acceptance_ids": [
+    "AC-28"
+  ],
+  "source_commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "engine": {
+    "engine_sha256": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+    "verified_embedded_provenance": {
+      "record": {
+        "cargo_profile_class": {
+          "unavailable_reason": null,
+          "value": "debug"
+        },
+        "commit": {
+          "unavailable_reason": null,
+          "value": "c49aab8723541da5b2267ccf78ec8af19a3c78e8"
+        },
+        "compiler": {
+          "unavailable_reason": null,
+          "value": {
+            "channel": "stable",
+            "commit": {
+              "unavailable_reason": null,
+              "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+            },
+            "major": 1,
+            "minor": 98,
+            "patch": 1
+          }
+        },
+        "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+        "input_set_version": 1,
+        "producer": "engine_package",
+        "source_dirty": {
+          "unavailable_reason": null,
+          "value": true
+        },
+        "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+        "target": {
+          "unavailable_reason": null,
+          "value": "x86_64-unknown-linux-gnu"
+        }
+      },
+      "schema_version": 1,
+      "state": "available",
+      "unavailable_reason": null
+    },
+    "engine_source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08"
+  },
+  "environment": "Linux x86_64; offline file capture and a private ALSA file-to-null owner",
+  "fixture": "8 stereo 48 kHz signed16 frames. Frame zero is [4096,-2048]; remaining frames are silent. Render branch-merge.graph.json at unity gain, zero ramp, quantum 64, then repeat after changing slow.delay_frames to 5 and 0.5.",
+  "input_sha256": "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a",
+  "observations": [
+    {
+      "delay_frames": 3,
+      "operation": "fresh offline prepare and render",
+      "graph_hash": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+      "input_frames": 8,
+      "capture_frames": 11,
+      "nonzero_frame_index": 3,
+      "peak_samples": [
+        8192,
+        -4096
+      ],
+      "capture_pcm_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+      "capture_wav_sha256": "77f3ae3eb62a1242d1c7e7b2f90619269bfdd2bd7ddaff2065c28e25fe712275",
+      "stages": [
+        {
+          "original_nodes": [
+            "in",
+            "dry",
+            "slow",
+            "sum",
+            "out"
+          ],
+          "input_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "float64"
+          },
+          "output_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "float64"
+          },
+          "input_peak_bounds": [
+            1,
+            1
+          ],
+          "output_peak_bounds": [
+            2.0000000000000004,
+            2.0000000000000004
+          ],
+          "kind": {
+            "kind": "island",
+            "kernel_hash": "5e4f24510261503eacbec632f6419ef0d8a4ea3563ba3fae12504e1af8af3857",
+            "local_latency_frames": 3,
+            "emitted_tail_frames": 3,
+            "bounded_iir_truncation": false,
+            "terminal_output_bounds": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "resources": {
+        "resident_bytes": 20987888,
+        "preparation_peak_bytes": 20988040,
+        "wrapper_bridge_bytes": 5376,
+        "fixed_reader_asset_report_reserve_bytes": 16777216,
+        "qualification": "bounded requested component bytes; allocator overhead/RSS, realtime, DAC and acoustic qualification unknown"
+      }
+    },
+    {
+      "delay_frames": 5,
+      "operation": "fresh offline prepare and render",
+      "graph_hash": "e919c932ee65f16bd11c86b3beb6a90c1f76c3f2940c640373ab3b2fc0f8da6c",
+      "input_frames": 8,
+      "capture_frames": 13,
+      "nonzero_frame_index": 5,
+      "peak_samples": [
+        8192,
+        -4096
+      ],
+      "capture_pcm_sha256": "3b3746454d9ae6d61667be788ab2102c4472ee84b8d9d8b0aac94f689836ed1d",
+      "capture_wav_sha256": "987bf694a4f3ab401148d8b3fd08fbe931f029185127753723823f138ae80573",
+      "stages": [
+        {
+          "original_nodes": [
+            "in",
+            "dry",
+            "slow",
+            "sum",
+            "out"
+          ],
+          "input_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "float64"
+          },
+          "output_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "float64"
+          },
+          "input_peak_bounds": [
+            1,
+            1
+          ],
+          "output_peak_bounds": [
+            2.0000000000000004,
+            2.0000000000000004
+          ],
+          "kind": {
+            "kind": "island",
+            "kernel_hash": "93fe7c26929e6f60f23e0989d0c040cc5430fdc63229172d755da4ac27295209",
+            "local_latency_frames": 5,
+            "emitted_tail_frames": 5,
+            "bounded_iir_truncation": false,
+            "terminal_output_bounds": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "resources": {
+        "resident_bytes": 20987952,
+        "preparation_peak_bytes": 20988104,
+        "wrapper_bridge_bytes": 5376,
+        "fixed_reader_asset_report_reserve_bytes": 16777216,
+        "qualification": "bounded requested component bytes; allocator overhead/RSS, realtime, DAC and acoustic qualification unknown"
+      }
+    },
+    {
+      "delay_frames": 0.5,
+      "status": "fail",
+      "exit": 1,
+      "error": {
+        "domain": "engine",
+        "detail": {
+          "code": "ASSET_INVALID",
+          "message": "invalid explicit offline render arguments or graph"
+        }
+      },
+      "capture_bytes": 0
+    }
+  ],
+  "live_reconfiguration": {
+    "test": "executable_paused_graph_swap_publishes_the_installed_observation",
+    "binary_sha256": "9adf6af5d71425699c8bfc3692c76be04735b99c4f3fa125a9f7102639664954",
+    "test_source_sha256": "54cbd9ef888ba680014f3bf78533d95a615c4c79cd038aa79bc119dd59e951c4",
+    "exit": 0,
+    "passed": 1,
+    "observed": "The paused, muted owner committed delay 3 then 7. The graph epoch advanced once per commit. Each installed hash and reported latency matched its activated graph; no audio was submitted during the swap."
+  },
+  "precision": "Integer sample scheduling at a same-rate merge. Fractional frame delays are unsupported. These values do not measure acoustic delay or filter phase.",
+  "artifacts": {
+    "impulse-capture.wav": "77f3ae3eb62a1242d1c7e7b2f90619269bfdd2bd7ddaff2065c28e25fe712275",
+    "impulse-capture-5.wav": "987bf694a4f3ab401148d8b3fd08fbe931f029185127753723823f138ae80573",
+    "compiled-plan.json": "f297c6021d4d5ca1c249640babfd6dbf529f4bf3b636729c9b67fb53760d4bc4",
+    "branch-merge.graph.json": "449540cff4035638c82baae2f662702caab1e1c5f7653fed8dbf54c047430a14"
+  }
+}

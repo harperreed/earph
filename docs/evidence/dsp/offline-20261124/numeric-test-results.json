@@ -1,0 +1,1532 @@
+{
+  "algorithm": "earph-peq-rbj-tdf2-modal-interval-v1",
+  "coefficient_reference": "https://www.w3.org/TR/audio-eq-cookbook/",
+  "cpu_qualification": "unknown; no reference-host timing",
+  "maximum_response_error_db": 5.992362162032805e-11,
+  "oracle": "independent bilinear-transform analog complex transfer functions; fixed S=1 and explicit Q shelves",
+  "results": [
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 1.7529544686987966e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": 1.7529544686987966e-11,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 4.0181191707233666e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -18.94799759392828,
+      "oracle_db": -18.947997593968463,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 6.714628852932947e-13,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -24.000000000000675,
+      "oracle_db": -24.000000000000004,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 4.46576109425223e-12,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -21.71023372668731,
+      "oracle_db": -21.710233726682844,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 1.865174681370263e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -5.442331376717596,
+      "oracle_db": -5.442331376717577,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 1.4012402349550257e-13,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -0.07907670656532541,
+      "oracle_db": -0.07907670656546553,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 3.8578298541813716e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -0.0011785741668642225,
+      "oracle_db": -0.0011785741668256442,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        0.9115689504294732,
+        -1.8112023106665436,
+        0.8996581880905391,
+        -1.8112023106665436,
+        0.8112271385200124
+      ],
+      "discarded_bound": 9.999991087476501e-13,
+      "error_db": 1.9286549331761293e-15,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 0.1
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 2.699192054374798,
+      "measured_db": -2.0128503642346644e-10,
+      "oracle_db": -2.0128310776853327e-10,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.6991936627673327,
+      "tail_frames": 266574
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 2.784206261428188e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 2.784206261428188e-11,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 2.8247973404837978e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 0.012170648588605858,
+      "oracle_db": 0.012170648560357884,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 1.474376176702208e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 23.999999999985256,
+      "oracle_db": 24.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 4.853971391494127e-12,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 0.03868900099726525,
+      "oracle_db": 0.03868900100211922,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 1.3500160191137756e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 0.0002743124048061794,
+      "oracle_db": 0.0002743124047926792,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 4.4359053190786086e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 1.9951714571335776e-6,
+      "oracle_db": 1.9951714127745244e-6,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 5.226654850976878e-13,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 2.946786081330083e-8,
+      "oracle_db": 2.946838347878593e-8,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.0004882222673246,
+        -1.9999068268259013,
+        0.999446019162321,
+        -1.9999068268259013,
+        0.9999342414296457
+      ],
+      "discarded_bound": 9.999701273362263e-13,
+      "error_db": 4.088748458185838e-13,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 30.698449846640003,
+      "measured_db": 4.1466081061790353e-13,
+      "oracle_db": 5.785964799319721e-15,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 30.69845227833368,
+      "tail_frames": 943485
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 2.912268948990976e-13,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": -2.912268948990976e-13,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 1.8706564075543497e-13,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 0.0006470650116871274,
+      "oracle_db": 0.0006470650118741931,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 4.276509701917064e-13,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 0.01036471862732738,
+      "oracle_db": 0.010364718626899729,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 9.761635944016689e-14,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 0.0651868872308794,
+      "oracle_db": 0.06518688723097701,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 8.988365607365267e-13,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 5.999999999999101,
+      "oracle_db": 6.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 1.908195823574488e-15,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 0.04760190864871391,
+      "oracle_db": 0.047601908648715816,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 1.3499509669834264e-14,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 0.000699319614493438,
+      "oracle_db": 0.0006993196145069375,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        1.043953086990335,
+        -1.8953207239365961,
+        0.8677222847598566,
+        -1.8953207239365961,
+        0.9116753717501915
+      ],
+      "discarded_bound": 9.751281598371718e-13,
+      "error_db": 2.0636607783955778e-13,
+      "filter": {
+        "frequency_hz": 1000.0,
+        "gain_db": 6.0,
+        "kind": "peaking",
+        "q": 1.0
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 3.124192384722174,
+      "measured_db": 1.196151789504461e-10,
+      "oracle_db": 1.1940881287260654e-10,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 3.1241923847301307,
+      "tail_frames": 614
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 2.314385919727886e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": 2.314385919727886e-14,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 1.2536257067932512e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -1.8417526349984538e-9,
+      "oracle_db": -1.8417651712555218e-9,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 4.821637348979872e-15,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -2.9468378757125172e-8,
+      "oracle_db": -2.946838357876252e-8,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 2.3143859656268214e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -1.8418212662301175e-7,
+      "oracle_db": -1.841821497668714e-7,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 8.678967239978894e-15,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -0.000018474316677977227,
+      "oracle_db": -0.000018474316686656194,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 2.99031632788882e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -0.002607182233772712,
+      "oracle_db": -0.002607182233742809,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 2.1724844145865063e-11,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -23.999999999978275,
+      "oracle_db": -24.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        0.9720448426786155,
+        1.8453581740372935,
+        0.9682795675109044,
+        1.8453581740372935,
+        0.9403244101895198
+      ],
+      "discarded_bound": 9.758106923786511e-13,
+      "error_db": 8.534298107760549e-13,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "peaking",
+        "q": 20.0
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 2.826676692660105,
+      "measured_db": -2.9266556589622795e-8,
+      "oracle_db": -2.926741001943357e-8,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.82667669266434,
+      "tail_frames": 919
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 2.76578759894619e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 23.999999999972342,
+      "oracle_db": 24.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 1.6573409311604337e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 23.74019576665377,
+      "oracle_db": 23.740195766670343,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 1.4649614854533866e-11,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 12.00000000001465,
+      "oracle_db": 12.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 1.3868906023617456e-12,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 1.4719582541015495,
+      "oracle_db": 1.4719582541029363,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 3.2786517641450463e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 0.00017450346451789464,
+      "oracle_db": 0.00017450346455068116,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 2.892982396649342e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 9.289817785594293e-9,
+      "oracle_db": 9.28984671541826e-9,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 5.785964799318402e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 1.967228031768483e-12,
+      "oracle_db": 2.025087679761667e-12,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        1.0055469417486196,
+        -1.9962377703386962,
+        0.9907997700904437,
+        -1.996288804216891,
+        0.9962956779608685
+      ],
+      "discarded_bound": 9.987297377864272e-13,
+      "error_db": 5.2073683193877346e-14,
+      "filter": {
+        "frequency_hz": 40.0,
+        "gain_db": 24.0,
+        "kind": "low_shelf"
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 25.45594055074877,
+      "measured_db": 5.2073683193877346e-14,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 25.455940651698974,
+      "tail_frames": 16614
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 7.32888874580495e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": 7.32888874580495e-14,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 7.136023252494302e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": 6.364561279251672e-14,
+      "oracle_db": -7.7146197324263e-15,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 7.328888745806637e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": -1.9537274472371793e-12,
+      "oracle_db": -2.0270163346952457e-12,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 5.303801066092184e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": -7.91201756486579e-11,
+      "oracle_db": -7.917321365931882e-11,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 2.892982670776997e-14,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": -7.96195035273141e-7,
+      "oracle_db": -7.961950063433143e-7,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 3.545150284445242e-13,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": -0.014930389645638864,
+      "oracle_db": -0.014930389645284349,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 8.71835936777643e-12,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": -12.000000000008718,
+      "oracle_db": -12.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        0.7231526107901493,
+        1.2848567172355339,
+        0.5779991291313094,
+        1.1638748759488888,
+        0.42213358120810335
+      ],
+      "discarded_bound": 8.55441201477615e-13,
+      "error_db": 5.992362162032805e-11,
+      "filter": {
+        "frequency_hz": 21600.0,
+        "gain_db": -24.0,
+        "kind": "high_shelf"
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 1.996856115762826,
+      "measured_db": -23.999999999938076,
+      "oracle_db": -23.999999999998,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.9968561157629803,
+      "tail_frames": 65
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 1.1302958569103794e-11,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 5.999999999988697,
+      "oracle_db": 6.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 1.2941647753450525e-11,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 5.998334205267159,
+      "oracle_db": 5.9983342052801,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 8.987477428945567e-12,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 5.850089533749339,
+      "oracle_db": 5.850089533758326,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 1.3371526108585385e-12,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 3.2755632435295072,
+      "oracle_db": 3.2755632435308444,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 1.5039748960110622e-13,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 0.0021560197180581163,
+      "oracle_db": 0.002156019717907719,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 2.314383188946941e-14,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 0.000010060253499936895,
+      "oracle_db": 0.000010060253523080727,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 1.92865492503357e-15,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 1.479847833601576e-7,
+      "oracle_db": 1.4798478528881253e-7,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        1.0034127416329772,
+        -1.9834162327859162,
+        0.980268147537686,
+        -1.983482239777623,
+        0.9836148821789564
+      ],
+      "discarded_bound": 9.955944653850504e-13,
+      "error_db": 9.643274665532841e-15,
+      "filter": {
+        "frequency_hz": 105.0,
+        "gain_db": 6.0,
+        "kind": "low_shelf_q",
+        "q": 0.7
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 2.412022886045529,
+      "measured_db": 3.664444372902484e-14,
+      "oracle_db": 2.7001169063491996e-14,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 2.412022886582413,
+      "tail_frames": 3387
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 6.731005716541683e-13,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 0.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": 6.731005716541683e-13,
+      "oracle_db": 0.0,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 6.769576841603728e-13,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 10.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": 2.529191917063109e-6,
+      "oracle_db": 2.529191240105425e-6,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 6.171667045690513e-13,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 40.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": 0.000040467054572133586,
+      "oracle_db": 0.00004046705395496688,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 3.3364755186102157e-13,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 100.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": 0.0002529188764894619,
+      "oracle_db": 0.00025291887615581433,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 3.7114755713218983e-13,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 1000.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": 0.025283452509947214,
+      "oracle_db": 0.025283452510318362,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 3.3795188869589765e-12,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 10000.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": -3.2263664951729547,
+      "oracle_db": -3.226366495169575,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 8.690825836765725e-13,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 21600.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": -3.0164236771679787,
+      "oracle_db": -3.0164236771688477,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    },
+    {
+      "coefficients": [
+        0.7897243473497133,
+        -0.49655396673813246,
+        0.35839596901299625,
+        -0.8357989119654374,
+        0.4873652615900146
+      ],
+      "discarded_bound": 8.192638758586904e-13,
+      "error_db": 1.5449863610683678e-12,
+      "filter": {
+        "frequency_hz": 8000.0,
+        "gain_db": -3.0,
+        "kind": "high_shelf_q",
+        "q": 1.2
+      },
+      "frequency_hz": 23999.0,
+      "full_l1_bound": 1.3853180999145982,
+      "measured_db": -3.0000000028086675,
+      "oracle_db": -3.0000000028102125,
+      "rate_hz": 48000,
+      "runtime_peak_bound": 1.3853180999146488,
+      "tail_frames": 76
+    }
+  ],
+  "source": "generated unit impulse; no device I/O",
+  "source_sha256": "9a43446c0d7fb7fdfedc53b2842f2d6be7cb1491678cf5b0d8e2ddf3aafd709b",
+  "test_sha256": "e6bbbba8495ee53ecae142717140df308f9ff29b601a4f208e3abbec1ccdb8df"
+}

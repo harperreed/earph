@@ -1,0 +1,27 @@
+{
+  "admitted_preparation_peak_bytes": 738456,
+  "algorithm": "earph-convolution-ola256-radix2-f64-v1",
+  "architecture": "x86_64",
+  "authored_taps_per_channel": 4097,
+  "channels": 2,
+  "heap_preparation_peak_bytes": 565264,
+  "history_clear_frames": 4864,
+  "latency_frames": 256,
+  "max_absolute_error": 1.6653345369377348e-16,
+  "model": "IEEE binary64, round-to-nearest, gradual underflow; enclosure is not a machine-checked formal proof",
+  "os": "linux",
+  "preparation_stack_allowance_bytes": 140192,
+  "qualification": "offline numeric and owned-allocation evidence; no CPU or hardware qualification",
+  "quantum_frames": 513,
+  "relative_l2_error": 3.002787127355438e-16,
+  "rendered_frames": 6405,
+  "resident_bytes": 598264,
+  "runtime_peak_bounds": [
+    0.2815282669391912,
+    0.20760406654338062
+  ],
+  "source_frames": 2053,
+  "tail_frames": 4352,
+  "tolerance_max_absolute": 1e-9,
+  "tolerance_relative_l2": 1e-10
+}
