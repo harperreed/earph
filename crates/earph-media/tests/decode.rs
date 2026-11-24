@@ -271,7 +271,9 @@ fn marker_wave(name: &str, frames: usize, runs: &[std::ops::Range<usize>]) -> (P
     let path = wave(name, 24, 2, frames);
     let mut bytes = fs::read(&path).unwrap();
     let mut expected = Vec::new();
-    for (i, word) in bytes[44..].chunks_exact_mut(3).enumerate() {
+    let (words, remainder) = bytes[44..].as_chunks_mut::<3>();
+    assert!(remainder.is_empty());
+    for (i, word) in words.iter_mut().enumerate() {
         let frame = i / 2;
         let marker = runs.iter().any(|r| r.contains(&frame));
         let high = if marker && frame.is_multiple_of(2) {
