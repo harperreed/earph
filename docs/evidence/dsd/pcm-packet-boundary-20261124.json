@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dop-pcm-packet-boundary-20261124",
+  "date": "2026-11-24",
+  "requirement_ids": [
+    "ARCH-04"
+  ],
+  "acceptance_ids": [
+    "AC-04",
+    "AC-13"
+  ],
+  "status": "partial",
+  "scope": "Local PCM file decoding and raw FLAC decoding before the engine publishes PCM.",
+  "linux_before_fix": {
+    "environment": "Linux x86_64, kernel 7.0.0-44-generic",
+    "product": "earph-media render --output NEW_DIR FILE",
+    "executable_sha256": "c5c40ef5fc87ce402cb0d6b3f0fdb9792f6f216f6c41098296b52a3a364ac61f",
+    "fixture": "2304 stereo WAV frames at 176400 Hz. Each signed 24-bit sample has little-endian bytes 01 02 00. Sixteen consecutive frames replace the high byte on both channels with 05 and FA alternately. The first decoded packet ends before frame 1152. Frame positions start at zero.",
+    "cases": [
+      {
+        "marker_start_frame": 1100,
+        "fixture_sha256": "de41f605d14e3e314fea3c80cf5af07feb6c95b460e065f815cdfba1bfb6a612",
+        "status": "fail",
+        "frames_rendered": 0,
+        "capture_bytes": 0,
+        "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "error_code": "FIDELITY_POLICY_CONFLICT"
+      },
+      {
+        "marker_start_frame": 1144,
+        "fixture_sha256": "c08fbab0b92f29768e46c60dde8ebea67df4bbe903c52f3ae9cb09829a765d6d",
+        "status": "pass",
+        "frames_rendered": 2304,
+        "capture_bytes": 13824,
+        "capture_sha256": "7443968768be08cd5fdcb24ff04db615b69cc57131a39d4ab4227402897d6474",
+        "error_code": null
+      }
+    ]
+  },
+  "corrected_decoder": {
+    "source_commit": "c0e4f0666ba09e8b1b408dd2ad4d1bd99268e4cf",
+    "verification": "The release coordinator ran the final seven-file patch on arm64 macOS with local byte fixtures.",
+    "media_log_sha256": "d80f99d2ee74521da82641af3c06f30ac3f859be1969ea2dd2b2d64476b92685",
+    "passed": {
+      "media_library": 11,
+      "decode": 12,
+      "streaming_flac": 9
+    },
+    "strict_clippy": "earph-media and earph-engine passed",
+    "observations": [
+      "The WAV and FLAC readers release 1144 source frames before rejecting the 8+8 marker run.",
+      "A 15-frame run remains PCM at verified EOF. A bad FLAC checksum keeps the pending suffix private.",
+      "A seek into the marker run rejects playback. A seek beyond it returns the requested PCM with a new sequence.",
+      "The largest published block stays within 65536 frames. A one-packet FLAC can yield two PCM blocks and still reports one decoded packet."
+    ]
+  },
+  "related_evidence": [
+    "docs/evidence/dsd/software-linux-20261120.json",
+    "docs/evidence/dsd/engine-software-linux-20261121.json"
+  ],
+  "limits": [
+    "The detector recognizes the existing 16-frame marker pattern. An arbitrary PCM container carries no trustworthy declaration of sample intent.",
+    "The tests used offline files and a memory reader. Physical PCM preservation, DSD endpoint qualification and acoustic transitions remain outside this record."
+  ]
+}
