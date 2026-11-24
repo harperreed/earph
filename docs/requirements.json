@@ -218,7 +218,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/desktop/native-output-transport-linux-20261119.json"
+        "evidence/desktop/native-output-transport-linux-20261119.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
       ]
     },
     {
@@ -320,7 +321,8 @@
         "crates/earph-engine/tests/owner.rs",
         "crates/earph-engine/tests/cli.rs",
         "evidence/dsp/final-review-verification-20261118.json",
-        "evidence/local-playback/linux-canonical-20261118.json"
+        "evidence/local-playback/linux-canonical-20261118.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
       ]
     },
     {
@@ -622,7 +624,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/local-playback/native-timing-observations-20261121.json",
         "evidence/local-playback/coreaudio-running-retreat-20261122.json",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
       ]
     },
     {
@@ -1838,8 +1841,10 @@
         "transport-timeline.json",
         "recovery-state.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "pass",
+      "evidence": [
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
+      ],
       "requirement_ids": [
         "PLAY-02",
         "PLAY-06",

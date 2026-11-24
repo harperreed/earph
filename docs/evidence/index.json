@@ -331,6 +331,10 @@
       {
         "record": "docs/evidence/desktop/native-output-transport-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-03": [
@@ -426,6 +430,10 @@
       },
       {
         "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "scope": "scoped"
       }
     ],
@@ -704,6 +712,10 @@
       },
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "scope": "scoped"
       }
     ],
@@ -1583,7 +1595,12 @@
         "scope": "scoped"
       }
     ],
-    "AC-09": [],
+    "AC-09": [
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "scope": "complete"
+      }
+    ],
     "AC-10": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
