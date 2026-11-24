@@ -22,6 +22,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - A cancelled queue append can still complete. Replaying its original envelope returned the applied receipt and advanced the revision only once.
 - A closing owner serves the [original terminal Stop receipt](../../evidence/local-playback/hosted-stop-replay-linux-20261124.json) for up to one second.
 - The Linux Signal Path screen shows separate source, stream and output formats for HTTP and Sendspin. One live upstream-transcode comparison remains open.
+- [Rust ownership](../../evidence/foundation/graph-ownership-20261124.json) and [v1 schema compatibility](../../evidence/foundation/schema-compatibility-20261124/schema-tests.json) passed. AC-01 still lacks filter trial records for the declined DSP candidates.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
 

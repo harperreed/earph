@@ -165,11 +165,12 @@
         "D12"
       ],
       "depends_on": [],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/foundation/verification.json",
-        "crates/earph-core/tests/schema_contracts.rs"
+        "crates/earph-core/tests/schema_contracts.rs",
+        "evidence/foundation/schema-compatibility-20261124/schema-tests.json"
       ]
     },
     {
@@ -956,7 +957,7 @@
         "SAFE-01",
         "DSP-02"
       ],
-      "implementation_status": "in_progress",
+      "implementation_status": "implemented",
       "verification_status": "pass",
       "evidence": [
         "evidence/dsp/final-review-verification-20261118.json",
@@ -1837,9 +1838,10 @@
         "schema-tests.json",
         "migration-diffs.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/foundation/verification.json"
+        "evidence/foundation/verification.json",
+        "evidence/foundation/schema-compatibility-20261124/schema-tests.json"
       ],
       "requirement_ids": [
         "ARCH-07"

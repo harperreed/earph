@@ -13,9 +13,6 @@
     "ARCH-05": [
       "software_record"
     ],
-    "ARCH-07": [
-      "software_record"
-    ],
     "PLAY-02": [
       "software_record",
       "physical_setup"
@@ -260,6 +257,10 @@
       {
         "record": "crates/earph-core/tests/schema_contracts.rs",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/schema-compatibility-20261124/schema-tests.json",
+        "scope": "complete"
       }
     ],
     "PLAY-01": [
@@ -1596,6 +1597,10 @@
       {
         "record": "docs/evidence/foundation/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/schema-compatibility-20261124/schema-tests.json",
+        "scope": "complete"
       }
     ],
     "AC-08": [

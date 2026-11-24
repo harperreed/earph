@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "evidence_id": "product-schema-compatibility-20261124",
+  "source_commit": "520c2a61931d0881a6081ae5096a15b233272932",
+  "requirement_ids": [
+    "ARCH-07"
+  ],
+  "acceptance_ids": [
+    "AC-07"
+  ],
+  "status": "pass",
+  "schema_versions_supported": [
+    1
+  ],
+  "covered_methods": [
+    "capabilities.get",
+    "state.get",
+    "owner.shutdown",
+    "volume.silence",
+    "volume.factory_defaults",
+    "sessions.stop",
+    "sessions.pause",
+    "sessions.resume"
+  ],
+  "behavior": "An extra field on a parameterless command now returns ASSET_INVALID before dispatch. The real CLI then shuts down the still-running owner with a valid command at the original revision.",
+  "regression": {
+    "before": "The baseline accepted an unknown field on capabilities.get.",
+    "after": "All eight valid payloads round-tripped unchanged. All eight refused the extra field on Linux and macOS.",
+    "tests": [
+      "parameterless_methods_refuse_extra_fields_and_preserve_valid_envelopes",
+      "executable_reports_usage_and_remote_protocol_failures"
+    ],
+    "log_sha256": {
+      "baseline.log": "a477acad7b5f23c45bb397e3fb16288e0cee4ee7f8e4a23e9a2441db8fc4b536",
+      "linux-core.log": "479c8b9c2e07ce6a268df162f81a0d82e2de939766906e085577100c0bb7a188",
+      "linux-owner.log": "e09bbfe26ede556a37caa615ff78efd8bce5f7e59a8d5a3aa132922aa48fba23",
+      "mac-focused.log": "fdde76422b012167495e150e90e7a84123c2f20495db34f4f52e718f2d17cfa1"
+    }
+  },
+  "offline_graph": {
+    "source_commit": "b887a7916808d9cc9ac6530c0a943bca93d1430f",
+    "engine_sha256": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1",
+    "cases": [
+      {
+        "case": "current",
+        "exit": 0,
+        "input_sha256_before_and_after": "3b8598b5fe1b5ed05a550cb3fda2accc54dd1cf48d16fb658ab8b51fa1dd714d",
+        "capture_frames": 64,
+        "capture_bytes": 256,
+        "error_code": null
+      },
+      {
+        "case": "future-version",
+        "exit": 1,
+        "input_sha256_before_and_after": "c85220d972d1df46fe6a1f02767a4f84c560f204ebaeecb3b8e30d9c17e9deac",
+        "capture_frames": 0,
+        "capture_bytes": 0,
+        "error_code": "CAPABILITY_UNSUPPORTED"
+      },
+      {
+        "case": "malformed-version",
+        "exit": 1,
+        "input_sha256_before_and_after": "60a99dd4cbe4ac37b14df6d34784bfeb3dd907303ef8f7fcc59d18bc4abad4a8",
+        "capture_frames": null,
+        "capture_bytes": 0,
+        "error_code": "ASSET_INVALID"
+      },
+      {
+        "case": "unknown-node",
+        "exit": 1,
+        "input_sha256_before_and_after": "9e764f6ee1ec333c1efaf8b326813d5fdb35e25863af73b48fe73231187d428e",
+        "capture_frames": null,
+        "capture_bytes": 0,
+        "error_code": "ASSET_INVALID"
+      },
+      {
+        "case": "required-node-field",
+        "exit": 1,
+        "input_sha256_before_and_after": "44b1ef869df9f59c58979fd11fcb3dd38b687ff3937b0e8e4f178c2f62fd3939",
+        "capture_frames": null,
+        "capture_bytes": 0,
+        "error_code": "ASSET_INVALID"
+      },
+      {
+        "case": "required-document-field",
+        "exit": 1,
+        "input_sha256_before_and_after": "2a1a7734dc86c18d0f9729b6c5180bc48fcb8a8d13d5f86fed2cf43fb2cc7956",
+        "capture_frames": null,
+        "capture_bytes": 0,
+        "error_code": "ASSET_INVALID"
+      }
+    ],
+    "raw_result_sha256": "8ecaa9fa020a22c9638d6173923b222f3a0b961a27aad2fcad49a4d28dd51f52"
+  },
+  "native_contract_tests": [
+    "supported_wire_command_round_trips_without_changing_meaning",
+    "unsupported_versions_fields_and_methods_fail",
+    "profile_roundtrip_preserves_listening_intent_without_output_authority",
+    "profile_schema_and_bounds_reject_unsupported_or_unbounded_intent",
+    "real_profile_and_graph_producers_roundtrip_declared_package_references",
+    "strict_manifest_rejects_unknown_fields_versions_hashes_and_duplicate_fields"
+  ],
+  "supported_data_comparison": "migration-diffs.json",
+  "scope": "Version 1 is the first supported product schema under ADR 0001. Historical and current v1 data were exercised."
+}

@@ -1,0 +1,27 @@
+{
+  "scope": "Historical v1 and current v1; same-version round trips only. No distinct older product schema exists in ADR 0001.",
+  "older_distinct_supported_version": null,
+  "cross_version_migration_exercised": false,
+  "historical_inputs": [
+    {
+      "path": "crates/earph-core/tests/profiles.rs",
+      "introducing_commit": "2320ccffdfd6d8a994372ab3c22821c66af02965",
+      "schema_version": 1,
+      "original_sha256": "d8acdc2e853be0fca62d3624a2334e7921cab0f353338a85a24e7b8230b16848",
+      "current_sha256": "d8acdc2e853be0fca62d3624a2334e7921cab0f353338a85a24e7b8230b16848"
+    },
+    {
+      "path": "fixtures/contracts/start-v1.json",
+      "introducing_commit": "728b0fb3c835dbb1b1d198469fbf2e66f3dddefe",
+      "schema_version": 1,
+      "original_sha256": "5626eef390c5b8f7e1df0f877ce84c69ca1662f8ed5d9116e72cfd0999fb3213",
+      "current_sha256": "5626eef390c5b8f7e1df0f877ce84c69ca1662f8ed5d9116e72cfd0999fb3213"
+    }
+  ],
+  "roundtrip_comparison": "Real native tests compare the decoded, serialized and decoded CommandEnvelope for equality. The profile test also compares serialized JSON to the historical fixture document. The package test compares parsed profile, graph and manifest to the originals.",
+  "source_recovery": {
+    "wav_sha256_before_and_after_all_six_runs": "d237bab13783f90607609bea3fd4ce1134f44023136741f6df95635337f04328",
+    "graph_file_hash_pairs": "schema-tests.json offline cases",
+    "archived_owner_test": "import_preserves_noncanonical_original_documents_and_positive_revision checks exact original profile and graph bytes, hash and revision 7; integrated source 4ecfaf380801945247dcfc8a9d25f455d33c2bed, release-check-tests.log line 2227."
+  }
+}
