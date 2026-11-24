@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T15:49:03.166Z",
-  "headline": "All eight DSP scenarios passed. Installer recovery passed 17 Linux tests in disposable directories.",
-  "focus": "Repair the workspace catalog checks and continue hardware and installer qualification.",
-  "summary": "Eleven of 59 release requirements pass, with 48 partial. Twelve of 41 scenarios pass, 28 have partial evidence, and one awaits a run. The installer remains on hold for existing installations.",
+  "updated_at": "2026-11-24T15:55:25.946Z",
+  "headline": "Split tracks matched continuous playback through bypass, EQ and convolution.",
+  "focus": "Review capability evidence invalidation and continue hardware and installer qualification.",
+  "summary": "Local main reached 3a420dd. Eleven of 59 first-release requirements pass, with 48 partial. Thirteen of 41 scenarios pass, 27 have partial evidence, and one awaits a run. The installer remains on hold for existing installations.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,18 @@
     }
   },
   "checks": [
+    {
+      "title": "Split tracks matched continuous playback",
+      "detail": "Joined tracks produced byte-identical captures through bypass, equalization and convolution. The comparison included 269 EQ tail frames and 258 convolution tail frames. All 50 service playback tests passed."
+    },
+    {
+      "title": "Catalog and provenance retests passed",
+      "detail": "Only the catalog and provenance targets failed in the scoped workspace run. Their focused retest passed all 17 cases. The two installer interruption sweeps were excluded from the workspace run."
+    },
+    {
+      "title": "The local queue played with Internet access disabled",
+      "detail": "The capture matched all 26,112 expected bytes. The trace across child processes recorded zero Internet or packet socket attempts. This run adds partial evidence for local-first privacy, AC-34."
+    },
     {
       "title": "Seventeen Linux installer tests passed in disposable directories",
       "detail": "Commit 7fe102d addressed the independent review findings on changed files and ownership. All 17 included package installation tests passed. The shared-host run excluded two interruption sweeps. The wider workspace catalog checks still need repair."
@@ -345,6 +357,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Gapless joins on Linux",
+      "detail": "AC-10 passes for the measured software path. PLAY-03 remains partial while Core Audio joins and physical output await qualification."
+    },
     {
       "title": "Resampling and PCM processing",
       "detail": "The resampling results complete the set of eight passing DSP scenarios. Native hardware timing and sustained playback still need qualification."
@@ -1243,6 +1259,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Local main includes the gapless and privacy evidence",
+      "detail": "Local main advanced to 3a420dd. The gapless result moves AC-10 to pass. Capability evidence invalidation, AC-23, remains under review."
+    },
     {
       "title": "Resampler qualification and installer review results recorded",
       "detail": "Ledger commits 720b07c and ee0d160 record the DSP qualification and the limits of installer testing."
