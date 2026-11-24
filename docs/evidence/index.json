@@ -567,6 +567,14 @@
       {
         "record": "crates/earph-core/tests/network_control.rs",
         "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-core/tests/sendspin_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/sendspin_owner.rs",
+        "scope": "scoped"
       }
     ],
     "SRC-06": [
