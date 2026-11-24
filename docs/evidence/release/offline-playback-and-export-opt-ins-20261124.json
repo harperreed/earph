@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "evidence_id": "offline-playback-and-export-opt-ins-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "source_commit": "197403bdf435ff483bab8e95ffebf48a08081909",
+  "requirement_ids": ["REL-05"],
+  "requirements": {"REL-05": "pass"},
+  "acceptance_ids": [],
+  "scope": "Basic local playback, unsolicited telemetry and profile asset export on the shipped software paths in docs/SPEC.md section 16.2 and REL-05.",
+  "observed_result": {
+    "offline_playback": "With a fresh account-free configuration and only Unix sockets permitted, WAV, FLAC and AIFF played. The 26,112 captured PCM bytes matched the expected digest. The trace counted 52 Unix connection attempts and zero internet or packet socket attempts. Positive controls confirmed that IPv4 and IPv6 sockets were denied.",
+    "telemetry": "The shipping diagnostics API exposes preview, export to a local directory and inspection. It has no telemetry upload request or destination. The owner requires the retained preview digest and an explicit destination for export. The worker writes manifest.json and diagnostics.json. The owner, CLI and Rust foreign client reconciled an exact local export across restart. Local file export grants no network permission.",
+    "asset_redistribution": "The owner refused all five correction packages with AUTH_DENIED while measurement-byte redistribution was declined. No destination appeared. After explicit reviews of the candidate, content and required measurement bytes, a second owner imported and re-exported all five packages. All five manifests and all 20 compared objects matched."
+  },
+  "producer_paths": [
+    "crates/earph-core/src/control.rs",
+    "crates/earph-engine/src/diagnostic_artifacts.rs",
+    "crates/earph-engine/src/artifact_io.rs",
+    "crates/earph-engine/src/profile_package.rs"
+  ],
+  "retained_records": [
+    {"path": "docs/evidence/local-playback/offline-linux-20261124.json", "sha256": "c38278b3aa9bd78f9ba525499d7a9880b06a91b002d8214f645ebc978ee49132"},
+    {"path": "docs/evidence/diagnostics/artifacts-linux-software-20261119.json", "sha256": "cbba8659d88b54b5d8294f70bccc47bbc68c6b35477421e7cc73b549caed84f5"},
+    {"path": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json", "sha256": "a4a60fde469e0b62352cc53a1034ae6ae66c5b64cebc1ee24329d7984ed757e7"},
+    {"path": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json", "sha256": "fe8122f3b7ad4fffae807e052433690c00361e006fa350d86eaadcb00201020d"}
+  ],
+  "workspace_tests": {
+    "local_log": "target/acceptance/workspace-final.log",
+    "sha256": "2b87f3cdccb16d810761b034bce405054142ad1599bd36c40f4d8507a32d3c68",
+    "passed": [
+      "actual_owner_export_requires_exact_review_and_inspection_preserves_original_bytes",
+      "actual_owner_cli_and_foreign_client_reconcile_exact_export_and_restart",
+      "packages_require_explicit_content_privacy_and_redistribution_reviews",
+      "actual_measurement_export_requires_explicit_redistribution_and_preserves_original_source"
+    ]
+  },
+  "limits": [
+    "The socket trace covers the basic Linux playback scenario. A future telemetry sender requires separate consent and runtime verification.",
+    "The redistribution check ends at the exported local directory. The case uses owned test assets.",
+    "AC-34 also requires secret redaction and cross-user IPC refusal. AC-50 separately requires packaged installation, upgrades and rollback. This record assigns neither criterion a result."
+  ]
+}
