@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T15:41:04.680Z",
-  "headline": "Playback seeks, live equalization and convolution passed Linux qualification.",
-  "focus": "Continue release qualification and repair installer recovery in disposable package directories.",
-  "summary": "Ten of 59 release requirements pass. The other 49 have partial evidence. Eleven of 41 scenarios pass, 26 have partial evidence, and four await a run. Use of the installer on existing installations remains blocked.",
+  "updated_at": "2026-11-24T15:49:03.166Z",
+  "headline": "All eight DSP scenarios passed. Installer recovery passed 17 Linux tests in disposable directories.",
+  "focus": "Repair the workspace catalog checks and continue hardware and installer qualification.",
+  "summary": "Eleven of 59 release requirements pass, with 48 partial. Twelve of 41 scenarios pass, 28 have partial evidence, and one awaits a run. The installer remains on hold for existing installations.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Seventeen Linux installer tests passed in disposable directories",
+      "detail": "Commit 7fe102d addressed the independent review findings on changed files and ownership. All 17 included package installation tests passed. The shared-host run excluded two interruption sweeps. The wider workspace catalog checks still need repair."
+    },
+    {
+      "title": "Both resampler presets passed software qualification",
+      "detail": "The offline tests measured both resampler presets across five ratio families. DSP-02 and AC-27 now pass. All eight scenarios from AC-24 through AC-31 have passing evidence."
+    },
     {
       "title": "Live equalization and convolution passed",
       "detail": "The Linux tests measured parametric EQ at six sample rates. Invalid parameters left the active graph intact. The FIR convolver rejected an incompatible sample rate before output."
@@ -337,6 +345,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Resampling and PCM processing",
+      "detail": "The resampling results complete the set of eight passing DSP scenarios. Native hardware timing and sustained playback still need qualification."
+    },
     {
       "title": "Playback seeks, restart behavior and DSP rate validation",
       "detail": "AC-09 passes for transport behavior and recovery. AC-25 and AC-26 pass for equalization and convolution. DSP-03 passes for validation before activation."
@@ -1216,14 +1228,14 @@
   ],
   "active": [
     {
-      "title": "Protect user edits during installer recovery",
-      "detail": "A regression test on a disposable installation failed before the fix and passed afterward. Recovery preserved the edited file. The policy requires recovery to report changed files or inconsistent ownership before modifying the installation or asking its owner to quit. Independent review and wider tests remain open. Use on existing installations remains blocked."
+      "title": "Qualify installer recovery beyond disposable Linux directories",
+      "detail": "Independent review and the disposable-directory tests cover recovery after file changes and ownership conflicts. Existing installations remain on hold. The macOS package lifecycle, power loss and signed distribution still need qualification."
     }
   ],
   "pending": [
     {
       "title": "Installer interruption sweeps need separate verification",
-      "detail": "Both interruption sweeps remain outside the shared-host checks. This review included no new interruption sweep or recovery run on an installed prefix."
+      "detail": "The 17-test Linux run excluded both installer interruption sweeps. They need a separate isolated host. The optional quit helper can also run without a deadline."
     },
     {
       "title": "Real-device and server qualification remain open",
@@ -1231,6 +1243,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "Resampler qualification and installer review results recorded",
+      "detail": "Ledger commits 720b07c and ee0d160 record the DSP qualification and the limits of installer testing."
+    },
+    {
+      "title": "Backend negotiation, shared Linux output and latency gained partial evidence",
+      "detail": "AC-21, AC-22 and AC-32 now have scoped results. Capability evidence invalidation, AC-23, is the only first-release scenario still awaiting a run."
+    },
     {
       "title": "Three more scenarios passed",
       "detail": "Ledger commits 492d355 and cdc30b3 record transport recovery, equalization and convolution results."

@@ -243,7 +243,8 @@
         "docs/local-playback.md",
         "crates/earph-engine/tests/service_playback.rs",
         "evidence/local-playback/linux-canonical-20261118.json",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json"
       ]
     },
     {
@@ -1874,9 +1875,10 @@
         "gapless-comparison.json",
         "boundary-captures.wav"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json"
       ],
       "requirement_ids": [
         "PLAY-03",

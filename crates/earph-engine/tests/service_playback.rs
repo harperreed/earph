@@ -499,17 +499,7 @@ fn integer24(bytes: &[u8]) -> i32 {
     (i32::from_le_bytes([bytes[0], bytes[1], bytes[2], 0]) << 8) >> 8
 }
 
-#[test]
-fn executable_imported_fir_preserves_one_tail_across_a_real_queue_join() {
-    let directory = directory();
-    let first = directory.join("fir-first.wav");
-    let second = directory.join("fir-second.wav");
-    let mut samples = wave(&first, 0, 65);
-    samples.extend(wave(&second, 65, 70));
-    let (config, capture) = configuration(&directory);
-    let host = Host::start(&config);
-    let controller = &host.controller;
-    let correction = directory.join("correction.wav");
+fn import_stereo_correction(controller: &Controller, correction: &Path) -> (Value, Vec<u8>) {
     let mut bytes = Vec::new();
     bytes.extend(b"RIFF");
     bytes.extend(84_u32.to_le_bytes());
@@ -526,11 +516,11 @@ fn executable_imported_fir_preserves_one_tail_across_a_real_queue_join() {
     for v in [0.5_f64, 0.25, -0.25, 0.125, 0.0, 0.0] {
         bytes.extend(v.to_le_bytes());
     }
-    fs::write(&correction, &bytes).unwrap();
+    fs::write(correction, &bytes).unwrap();
     let imported = Command::new(env!("CARGO_BIN_EXE_earph-engine"))
         .args(["import-fir", "--runtime"])
         .arg(&controller.runtime)
-        .arg(&correction)
+        .arg(correction)
         .output()
         .unwrap();
     assert!(
@@ -539,6 +529,103 @@ fn executable_imported_fir_preserves_one_tail_across_a_real_queue_join() {
         String::from_utf8_lossy(&imported.stderr)
     );
     let asset = serde_json::from_slice::<Value>(&imported.stdout).unwrap()["asset"].clone();
+    (asset, bytes)
+}
+
+#[test]
+fn split_lossless_tracks_match_unsplit_playback_through_each_graph() {
+    let source_dir = directory();
+    let whole = source_dir.join("whole.wav");
+    let first = source_dir.join("first.wav");
+    let second = source_dir.join("second.wav");
+    let original = wave(&whole, 0, 8199);
+    let mut joined = wave(&first, 0, 4097);
+    joined.extend(wave(&second, 4097, 4102));
+    assert_eq!(joined, original);
+
+    for mode in ["bypass", "peq", "convolution"] {
+        let mut reference = Vec::new();
+        for queue in [&[&whole][..], &[&first, &second][..]] {
+            let dir = source_dir.join(format!("{mode}-{}", queue.len()));
+            fs::create_dir(&dir).unwrap();
+            let (config, capture) = configuration(&dir);
+            let mut host = Host::start(&config);
+            let controller = &host.controller;
+            if mode == "bypass" {
+                select_fixed(controller);
+            } else {
+                select_output(controller, "software", "compatible_conversion");
+                consent(controller);
+            }
+            append_selected(controller, queue[0]);
+            for path in &queue[1..] {
+                controller.apply(json!({"method":"queue.append","path":path}));
+            }
+            start(controller);
+            controller.wait(|s| s["transport"] == "buffering");
+            let mut tail = 0;
+            if mode != "bypass" {
+                let mut graph = delay_gain_graph(0, 1.0);
+                graph["nodes"][1]["kind"] = match mode {
+                    "peq" => json!({"kind":"peq","filter":{"kind":"peaking",
+                        "frequency_hz":1000.0,"q":0.707,"gain_db":-6.0}}),
+                    "convolution" => {
+                        let (asset, _) = import_stereo_correction(controller, &dir.join("fir.wav"));
+                        json!({"kind":"convolution","asset":asset})
+                    }
+                    _ => unreachable!(),
+                };
+                let (_, ready) = prepare_graph(controller, graph);
+                tail = ready["preview"]["tail_frames"].as_u64().unwrap();
+                assert!(tail > 0);
+                let commit = controller.document(
+                    json!({"method":"graph.commit","token":ready["token"],
+                    "graph_hash":ready["preview"]["graph_hash"]}),
+                    None,
+                );
+                controller.settled(&commit);
+            }
+            controller.apply(json!({"method":"mute.set","muted":false}));
+            let completed =
+                controller.wait(|s| s["transport"] == "idle" || s["transport"] == "failed");
+            assert!(completed["error"].is_null(), "{completed}");
+            let captured = fs::read(&capture).unwrap();
+            assert_eq!(completed["playback"]["submitted_frames"], 8199 + tail);
+            assert_eq!(captured.len() as u64, (8199 + tail) * 6);
+            if mode == "bypass" {
+                assert!(captured == original, "bypass changed source samples");
+            }
+            if queue.len() == 1 {
+                reference = captured;
+            } else {
+                assert!(
+                    reference == captured,
+                    "{mode} split and unsplit samples differ"
+                );
+            }
+            println!(
+                "{mode}: {} tracks, {} frames, {tail} tail frames",
+                queue.len(),
+                8199 + tail
+            );
+            controller.apply(json!({"method":"owner.shutdown"}));
+            assert!(host.child.wait().unwrap().success());
+        }
+    }
+}
+
+#[test]
+fn executable_imported_fir_preserves_one_tail_across_a_real_queue_join() {
+    let directory = directory();
+    let first = directory.join("fir-first.wav");
+    let second = directory.join("fir-second.wav");
+    let mut samples = wave(&first, 0, 65);
+    samples.extend(wave(&second, 65, 70));
+    let (config, capture) = configuration(&directory);
+    let host = Host::start(&config);
+    let controller = &host.controller;
+    let correction = directory.join("correction.wav");
+    let (asset, bytes) = import_stereo_correction(controller, &correction);
     select_output(controller, "software", "compatible_conversion");
     consent(controller);
     append_selected(controller, &first);

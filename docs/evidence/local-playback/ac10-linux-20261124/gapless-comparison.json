@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date": "2026-11-24",
+  "evidence_id": "gapless-comparison-linux-20261124",
+  "requirement_ids": [
+    "PLAY-03"
+  ],
+  "acceptance_ids": [
+    "AC-10"
+  ],
+  "requirements": {
+    "PLAY-03": "partial"
+  },
+  "acceptance": {
+    "AC-10": "pass"
+  },
+  "commit": "ba3d68675715d6494e1d2a15b52508bc2545e281",
+  "engine_sha256": "32eef224944fa3d8d6fabd2c3fd2cbd55f0f12d639299ebb591976bdffe5d0fe",
+  "test_executable_sha256": "dd2180827abd2842191864a8bdd027c6dea3c23a3d6732ee5b460d46322691f5",
+  "test_source": "crates/earph-engine/tests/service_playback.rs",
+  "test_source_sha256": "c59384f15c31c3142f2ca4107d17f41cc6a045b16c7db76bbeda8a1c1bd3451e",
+  "command": "cargo test -p earph-engine --test service_playback split_lossless_tracks_match_unsplit_playback_through_each_graph -- --exact --nocapture",
+  "fixture": {
+    "representation": "Signed packed 24-bit stereo WAV at 48 kHz",
+    "source_frames": 8199,
+    "join_source_frame": 4097,
+    "wave_sha256": {
+      "whole.wav": "aabc7b9353e51c2cd3e479108b1ab9eeaf93330808907300e6472a8902bf337c",
+      "first.wav": "69058047759d0b8c3d9108429ac552d56e10721be44fab46247697cf476ac3eb",
+      "second.wav": "4b161432ad55cea256f870618b7ddfad2ac0f4cbd5f3cb225f0f109d9e299875"
+    }
+  },
+  "scope": "Each run used a fresh Linux owner with a private ALSA file-to-null output. The two-track queue and the single continuous file produced identical captures, including final filter tails.",
+  "cases": [
+    {
+      "mode": "bypass",
+      "captured_frames_per_run": 8199,
+      "tail_frames": 0,
+      "unsplit_sha256": "642d5b4060b5671c682b3c384742a9cfe1aa6930fc464da4a6fe1b170d5b59a6",
+      "split_sha256": "642d5b4060b5671c682b3c384742a9cfe1aa6930fc464da4a6fe1b170d5b59a6",
+      "windows": [
+        {
+          "capture_first_frame": 4033,
+          "archive_first_frame": 0,
+          "frames": 128
+        },
+        {
+          "capture_first_frame": 8135,
+          "archive_first_frame": 128,
+          "frames": 64
+        }
+      ]
+    },
+    {
+      "mode": "peq",
+      "captured_frames_per_run": 8468,
+      "tail_frames": 269,
+      "unsplit_sha256": "00d30439e9c4b1346b5c2a5b161a3da4fd49c325fd533a95905b9dac5568d039",
+      "split_sha256": "00d30439e9c4b1346b5c2a5b161a3da4fd49c325fd533a95905b9dac5568d039",
+      "windows": [
+        {
+          "capture_first_frame": 4033,
+          "archive_first_frame": 192,
+          "frames": 128
+        },
+        {
+          "capture_first_frame": 8135,
+          "archive_first_frame": 320,
+          "frames": 333
+        }
+      ]
+    },
+    {
+      "mode": "convolution",
+      "captured_frames_per_run": 8457,
+      "tail_frames": 258,
+      "unsplit_sha256": "3cc3d007bc8a087ee974c078845e375438695b1b80d5cc9ab629b29ffd8d7ef9",
+      "split_sha256": "3cc3d007bc8a087ee974c078845e375438695b1b80d5cc9ab629b29ffd8d7ef9",
+      "windows": [
+        {
+          "capture_first_frame": 4289,
+          "archive_first_frame": 653,
+          "frames": 128
+        },
+        {
+          "capture_first_frame": 8135,
+          "archive_first_frame": 781,
+          "frames": 322
+        }
+      ]
+    }
+  ],
+  "boundary_capture": {
+    "path": "boundary-captures.wav",
+    "sha256": "76c18c71b98e4fc442ad6beedc6339c1a7d168bcffb478c5cdf6f3f01c21115f",
+    "layout": "Unsplit left and right, then split left and right. Windows appear in the listed order.",
+    "frames": 1103
+  },
+  "limits": "Qualified compatible lossless local playback at the software output boundary. PLAY-03 also needs Core Audio and physical-output joins. Reopens between incompatible formats have a separate scenario."
+}
