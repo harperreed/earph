@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ABOUTME: Measures Sendspin timing from one loopback capture: start offset, missing frames, and silence at a clear.
+# ABOUTME: Measures Sendspin timing from one loopback capture: start offset, missing and doubled frames, and silence at a clear.
 # ABOUTME: Reads capture.wav, times.csv, and run.json of a run folder, and writes analysis.json. Standard library only.
 """Analysis of one Sendspin loopback capture.
 
@@ -11,6 +11,10 @@ frame also has a host time. The peer stamps frame n with a server time on the sa
     offset = host time at which frame n left the device - server time of frame n
 
 A positive offset means the frame left late.
+
+Drift correction drops and repeats single frames. A dropped frame is missing inside a segment, and a
+repeated frame is captured twice. The player counts both since its source started. The analysis
+compares each segment's missing and doubled frames with those counts.
 """
 import array
 import bisect
@@ -191,11 +195,16 @@ def statistics(points):
         "first": offsets[0], "last": offsets[-1], "seconds": seconds[-1], "slope_us_per_s": slope}
 
 
-def status_facts(snapshots, dropped_before):
+# The player counts these since its source started, so each segment gets the change since the one before.
+RUNNING_COUNTERS = ("dropped_frames", "correction_dropped_frames", "correction_repeated_frames")
+
+
+def status_facts(snapshots, before):
     """What the player's own status said about one segment, from its `earph status --json` snapshots.
 
     The first snapshot holds the facts of the segment's anchor. A later one can follow idle silence,
-    which drops the anchor. The status counts dropped frames since the source started.
+    which drops the anchor. `before` holds the running counters at the end of the segment before.
+    A player without drift correction reports no correction counters, and they stay None here.
     """
     timings = [snapshot["playback"]["timing"] for snapshot in snapshots if snapshot.get("playback")]
     if not timings:
@@ -206,11 +215,33 @@ def status_facts(snapshots, dropped_before):
         for name in ("anchors", "first_lead_us", "first_wait_us", "start_error_us", "clear_held_frames")}
     facts.update({"last_error_us": [timing.get("last_error_us") for timing in timings],
         "max_abs_error_us": last.get("max_abs_error_us"), "underruns": last.get("underruns"),
-        "dropped_frames": last["dropped_frames"] - dropped_before,
+        "dropped_frames": last["dropped_frames"] - before["dropped_frames"],
+        "correction_dropped_frames": None, "correction_repeated_frames": None,
+        "drift_mode": last.get("drift_mode"), "correction_requested": last.get("correction_requested"),
+        "report_step_frames": last.get("report_step_frames"),
+        "drift_error_us": [timing.get("drift_error_us") for timing in timings],
         "output_discarded_frames": last.get("output_discarded_frames"),
         # A starved output: queue frames with nothing queued, and chunks more than 20 ms late.
         "late_chunks": last.get("late_chunks"), "starved_frames": last.get("starved_frames")})
+    for name in RUNNING_COUNTERS[1:]:
+        if last.get(name) is not None:
+            facts[name] = last[name] - before[name]
     return facts
+
+
+def reconcile(missing, doubled, status):
+    """Compares the frames that a segment lacks inside and holds twice with the counted corrections.
+
+    Returns None when the status holds no correction counters. Head and tail frames are no corrections:
+    a late start drops the head, and a stream end drops the tail.
+    The last status snapshot must follow the segment's last audio, or it lacks the latest corrections.
+    """
+    if status is None or status["correction_dropped_frames"] is None or status["correction_repeated_frames"] is None:
+        return None
+    dropped, repeated = status["correction_dropped_frames"], status["correction_repeated_frames"]
+    return {"dropped_frames": dropped, "repeated_frames": repeated,
+        "missing_unaccounted": missing - dropped, "doubled_unaccounted": doubled - repeated,
+        "reconciled": missing == dropped and doubled == repeated}
 
 
 def analyze(directory):
@@ -261,16 +292,19 @@ def analyze(directory):
             best[0]["runs"].append((best[1], start, length))
 
     report_segments = []
-    dropped = 0
+    counted = dict.fromkeys(RUNNING_COUNTERS, 0)
     for segment in segments:
         played = sorted(segment["runs"])
         first, end = segment["first"], segment["first"] + segment["count"]
         points = []
         missing = []
         cursor = first
+        doubled = 0
         for frame, start, length in played:
             if frame > cursor:
                 missing.append([cursor, frame])
+            # A run that starts before the last one ended plays those frames a second time.
+            doubled += min(max(cursor - frame, 0), length)
             cursor = max(cursor, frame + length)
             # One offset for each input callback that the run touches.
             for index in clock.callback_starts(start, start + length):
@@ -279,9 +313,11 @@ def analyze(directory):
         if not played:
             head = 0
         sent = segment["sent"]
-        status = status_facts(sent.get("status", []), dropped)
+        status = status_facts(sent.get("status", []), counted)
         if status is not None:
-            dropped += status["dropped_frames"]
+            for name in RUNNING_COUNTERS:
+                counted[name] += status[name] or 0
+        interior = sum(end - start for start, end in missing)
         report_segments.append({
             "index": segment["index"], "first_frame": first, "frames_sent": segment["count"],
             "preamble_frames": sent["preamble_frames"], "lead_us": sent.get("lead_us"),
@@ -291,6 +327,9 @@ def analyze(directory):
             "head_missing_frames": head,
             "tail_missing_frames": end - cursor if played else segment["count"],
             "interior_missing": missing,
+            "interior_missing_frames": interior,
+            "doubled_frames": doubled,
+            "correction": reconcile(interior, doubled, status),
             "offset_us": statistics(points),
             "status": status,
             "_edges": (played[0][1], played[-1][1] + played[-1][2], played[0][0]) if played else None})
@@ -338,9 +377,11 @@ def summary(report):
             "offset mean %+.1f us, spread %.1f, min %+.1f, max %+.1f, first %+.1f, last %+.1f over %.1f s" % (
                 offset["mean"], offset["spread"], offset["min"], offset["max"], offset["first"],
                 offset["last"], offset["seconds"]))
-        lines.append("segment %d  sent %d, captured %d, head missing %d, interior gaps %d, tail missing %d; %s" % (
+        lines.append("segment %d  sent %d, captured %d, head missing %d, interior gaps %d (%d frames), "
+            "doubled %d, tail missing %d; %s" % (
             segment["index"], segment["frames_sent"], segment["frames_captured"],
             segment["head_missing_frames"], len(segment["interior_missing"]),
+            segment["interior_missing_frames"], segment["doubled_frames"],
             segment["tail_missing_frames"], timing))
         status = segment["status"]
         if status is not None:
@@ -350,6 +391,17 @@ def summary(report):
             lines.append("  status   clear held %s frames; since the source started: output discarded %s frames, "
                 "starved %s frames, %s late chunks" % (status["clear_held_frames"],
                 status["output_discarded_frames"], status["starved_frames"], status["late_chunks"]))
+            if status["drift_mode"] is not None:
+                lines.append("  status   drift %s us (%s), report step %s frames" % (
+                    "/".join(str(drift) for drift in status["drift_error_us"]), status["drift_mode"],
+                    status["report_step_frames"]))
+        correction = segment["correction"]
+        if correction is not None:
+            lines.append("  drift    corrections %s: the player dropped %d and repeated %d; "
+                "the capture lacks %d inside and holds %d twice" % (
+                "reconciled" if correction["reconciled"] else "NOT reconciled",
+                correction["dropped_frames"], correction["repeated_frames"],
+                segment["interior_missing_frames"], segment["doubled_frames"]))
     for transition in report["transitions"]:
         if "silence_us" not in transition:
             lines.append("%s %d>%d  not measurable: a segment has no captured frame" % (

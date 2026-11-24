@@ -193,7 +193,10 @@ class LoopbackAnalysis(unittest.TestCase):
         self.assertEqual(first["status"], {"anchors": 1, "first_lead_us": 199_000, "first_wait_us": 60_000,
             "start_error_us": 300, "last_error_us": [310, -90], "max_abs_error_us": 900,
             "dropped_frames": 0, "underruns": 0, "clear_held_frames": None, "output_discarded_frames": 0,
-            "late_chunks": 0, "starved_frames": 0})
+            "late_chunks": 0, "starved_frames": 0,
+            # This player reported no drift facts.
+            "correction_dropped_frames": None, "correction_repeated_frames": None, "drift_mode": None,
+            "correction_requested": None, "report_step_frames": None, "drift_error_us": [None, None]})
         # Both counters run since the source started, like the dropped frames.
         self.assertEqual((second["status"]["late_chunks"], second["status"]["starved_frames"]), (1, 64))
         self.assertEqual(second["status"]["dropped_frames"], 1000)
@@ -205,6 +208,70 @@ class LoopbackAnalysis(unittest.TestCase):
         # A segment without a snapshot has no status facts.
         capture.segments[0]["status"] = []
         self.assertIsNone(self.analyze(capture)["segments"][0]["status"])
+
+    def corrected_capture(self):
+        """One segment of frames 500 to 2999. The player dropped frame 1500 and wrote frame 2500 twice."""
+        capture = Capture(8000)
+        capture.play(1000, 500, 1000)
+        capture.play(2000, 1501, 1000)
+        capture.play(3000, 2500, 500)
+        capture.segment(500, 2500, 0, played_at=1000, played_from=500, offset_us=40)
+        return capture
+
+    @staticmethod
+    def correction_status(dropped, repeated, late_dropped=0):
+        return {"at_us": 1, "playback": {"timing": {"anchors": 1, "dropped_frames": late_dropped,
+            "correction_dropped_frames": dropped, "correction_repeated_frames": repeated,
+            "drift_mode": "correcting", "correction_requested": True, "drift_error_us": 310,
+            "report_step_frames": 64}}}
+
+    def test_missing_and_doubled_frames_reconcile_with_the_counted_corrections(self):
+        capture = self.corrected_capture()
+        capture.segments[0]["status"] = [self.correction_status(0, 0), self.correction_status(1, 1)]
+        (segment,) = self.analyze(capture)["segments"]
+        self.assertEqual(segment["interior_missing"], [[1500, 1501]])
+        self.assertEqual((segment["interior_missing_frames"], segment["doubled_frames"]), (1, 1))
+        self.assertEqual(segment["frames_captured"], 2500)
+        self.assertEqual(segment["correction"], {"dropped_frames": 1, "repeated_frames": 1,
+            "missing_unaccounted": 0, "doubled_unaccounted": 0, "reconciled": True})
+        self.assertEqual(segment["status"]["drift_mode"], "correcting")
+        self.assertEqual(segment["status"]["drift_error_us"], [310, 310])
+        self.assertEqual(segment["status"]["report_step_frames"], 64)
+        self.assertIn("corrections reconciled", analysis.summary(self.analyze(capture)))
+
+    def test_a_frame_that_no_counter_explains_fails_the_reconciliation(self):
+        capture = self.corrected_capture()
+        # The player counted the repeat and no drop, so one missing frame has no cause.
+        capture.segments[0]["status"] = [self.correction_status(0, 1)]
+        report = self.analyze(capture)
+        self.assertEqual(report["segments"][0]["correction"], {"dropped_frames": 0, "repeated_frames": 1,
+            "missing_unaccounted": 1, "doubled_unaccounted": 0, "reconciled": False})
+        self.assertIn("corrections NOT reconciled", analysis.summary(report))
+        # A count without its frame fails as well: the status says two repeats, and the capture holds one.
+        capture.segments[0]["status"] = [self.correction_status(1, 2)]
+        correction = self.analyze(capture)["segments"][0]["correction"]
+        self.assertEqual((correction["doubled_unaccounted"], correction["reconciled"]), (-1, False))
+
+    def test_the_correction_counters_run_since_the_source_started(self):
+        capture = self.corrected_capture()
+        capture.segments[0]["status"] = [self.correction_status(1, 1)]
+        # A second segment plays whole. Its status still holds the counts of the first one.
+        capture.play(5000, 9000, 2000)
+        capture.segment(9000, 2000, 0, played_at=5000, played_from=9000, offset_us=40)
+        capture.segments[1]["status"] = [self.correction_status(1, 1)]
+        first, second = self.analyze(capture)["segments"]
+        self.assertTrue(first["correction"]["reconciled"])
+        self.assertEqual(second["correction"], {"dropped_frames": 0, "repeated_frames": 0,
+            "missing_unaccounted": 0, "doubled_unaccounted": 0, "reconciled": True})
+
+    def test_a_status_without_correction_counters_reconciles_nothing(self):
+        capture = self.corrected_capture()
+        capture.segments[0]["status"] = [{"at_us": 1, "playback": {"timing": {"anchors": 1, "dropped_frames": 0}}}]
+        segment = self.analyze(capture)["segments"][0]
+        self.assertIsNone(segment["correction"])
+        self.assertEqual((segment["interior_missing_frames"], segment["doubled_frames"]), (1, 1))
+        capture.segments[0]["status"] = []
+        self.assertIsNone(self.analyze(capture)["segments"][0]["correction"])
 
     def test_a_missing_file_names_the_file(self):
         with tempfile.TemporaryDirectory() as directory:
