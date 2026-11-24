@@ -83,8 +83,8 @@ The Core Audio activity counters also restart, because a new output instance own
 
 ### A track that cannot play
 
-A later queue entry no longer fails the start.
-The Engine opens only the selected entry at start, and each next entry while its predecessor plays.
+When playback starts on PCM, the Engine opens the selected entry first.
+It prepares each next entry while its predecessor plays.
 If the next entry cannot play, its queue status shows the typed code at once.
 The current track still plays to its end and drains.
 Then the session fails with that code, and the queue stops there.
@@ -101,7 +101,9 @@ The graph tail drains once before the session fails.
 Start the queue again at the refused entry, then prepare and commit the graph for its format.
 A failed open leaves no output open.
 A failed session revokes output consent, as every local source failure does.
-A change between PCM and DSD has no reconfiguration yet: the session fails at that entry.
+If PCM playback reaches a DSD entry, the Engine drains the PCM track and reports the unsupported format.
+When playback starts on DSD, the Engine checks the remaining queue before opening output.
+A later PCM entry or a change in DSD format therefore prevents the DSD track from starting.
 
 ## Output activity
 
