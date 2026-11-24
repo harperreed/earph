@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T18:49:24.733Z",
-  "headline": "Linux and macOS evidence confirms Rust owns session control and the DSP graph.",
-  "focus": "Complete the scoped Linux workspace run and collect release-candidate adapter evidence for AC-01.",
-  "summary": "Eighteen of 59 release requirements pass and 41 have partial evidence. Thirteen of 41 scenarios pass and 28 have partial evidence. Swift and Kotlin both passed their post-fix checks. The broader workspace run is still in progress.",
+  "updated_at": "2026-11-24T18:57:15.225Z",
+  "headline": "The GUI and CLI shared one playback owner, and the engine rejected malformed commands.",
+  "focus": "Complete the combined Linux workspace run before merging.",
+  "summary": "Nineteen of 59 requirements pass and 40 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. Both native binding checks passed again. The combined Linux workspace suite is running.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Version 1 command and profile compatibility passed",
+      "detail": "The engine returned typed errors for malformed Stop and shutdown requests and left the owner state intact. The supported version 1 schema qualifies ARCH-07 and AC-07."
+    },
+    {
+      "title": "One output opened for the native GUI and CLI",
+      "detail": "In the private Linux test, both clients used one engine owner. The output opened exactly once. All 1,319 captured stereo frames matched. AC-03 passes at this output boundary. ARCH-03 remains partial across the wider output matrix."
+    },
     {
       "title": "The product model, session and DSP graph belong to the Rust engine",
       "detail": "Retained Linux and macOS dependency graphs and an independent source inspection qualified ARCH-01. AC-01 remains partial pending adapter evidence for the release candidate."
@@ -425,6 +433,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Command compatibility and single-owner playback",
+      "detail": "Evidence commits 383a00b and 88814fb record both outcomes. The Swift and Kotlin bindings passed against the combined source."
+    },
     {
       "title": "Privacy during offline playback and measurement export",
       "detail": "The local playback trace and package export checks qualify REL-05. The broader privacy scenario AC-34 remains partial."
@@ -1347,6 +1359,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Two more scenarios passed",
+      "detail": "AC-03 and AC-07 advanced to pass. The integrated Linux workspace result is pending, and the hold on existing installations remains in effect."
+    },
     {
       "title": "Rust engine ownership advanced to pass",
       "detail": "The release catalog at 76dd3a2 records ARCH-01 as passing. The scoped workspace check remains open before merge."
