@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T14:20:05.293Z",
-  "headline": "Desktop work merged into local main. Scoped Linux verification passed.",
-  "focus": "Installer recovery review, the two interruption sweeps and real-device qualification remain open.",
-  "summary": "Local main contains the conflict-free merge c49aab8. The combined engine and player bridge passed verification, including 324 engine tests with one ignored. All included workspace tests and all four post-suite gates passed. Two installer interruption sweeps remain outside this run. The merge was local.",
+  "updated_at": "2026-11-24T15:09:08.043Z",
+  "headline": "Installer recovery can remove a user edit after interrupted activation.",
+  "focus": "Keep recovery off existing installations until the data-loss risk is fixed and verified.",
+  "summary": "An independent review of local main found a recovery data-loss risk. An edit made after interrupted activation can be removed during recovery. The earlier second-recovery regression has a test. The reviewer also identified gaps in journal validation, directory ownership checks and temporary-file creation.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Installer recovery review found a data-loss risk",
+      "detail": "On 65f2f9e, independent code review found that recovery can remove a user edit made after interrupted activation. The earlier second-recovery bug has a regression test. This review used source inspection and existing test evidence."
+    },
     {
       "title": "Merged main passed Linux verification with two installer sweeps excluded",
       "detail": "The scoped verification on local merge c49aab8 exited zero. All included workspace tests passed. The catalog, evidence index, dependency inventory, and SBOM checks also passed. The two installer interruption sweeps were excluded under the shared-host rule."
@@ -1148,14 +1152,14 @@
   ],
   "active": [
     {
-      "title": "Installer recovery review remains open",
-      "detail": "The recovery rewrite still needs an independent review before use on an installed prefix."
+      "title": "Protect user edits during installer recovery",
+      "detail": "Using the installer on an existing installation remains blocked. Recovery must preserve edits made after an interrupted activation. The review also identified gaps in journal action and phase checks, directory ownership validation, and temporary-file creation."
     }
   ],
   "pending": [
     {
       "title": "Installer interruption sweeps need separate verification",
-      "detail": "The shared-host run excluded two installer interruption sweeps. The independent installer recovery review also remains open."
+      "detail": "Both interruption sweeps remain outside the shared-host checks. This review included no new interruption sweep or recovery run on an installed prefix."
     },
     {
       "title": "Real-device and server qualification remain open",
@@ -1163,6 +1167,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Installer recovery review found a data-loss risk",
+      "detail": "On 65f2f9e, independent code review found that recovery can remove a user edit made after interrupted activation. The earlier second-recovery bug has a regression test. This review used source inspection and existing test evidence."
+    },
     {
       "title": "Merged main passed Linux verification with two installer sweeps excluded",
       "detail": "The scoped verification on local merge c49aab8 exited zero. All included workspace tests passed. The catalog, evidence index, dependency inventory, and SBOM checks also passed. The two installer interruption sweeps were excluded under the shared-host rule."
