@@ -315,7 +315,7 @@ The playback worker and the Host runtime both end a connection, and either can b
 Each gives the same reason, and Network keeps the first one.
 A connection that was cancelled without a reason takes none afterwards, so a failed source never says `user_request`.
 The worker learns of a shutdown from a flag that the Host sets before it cancels the source.
-An `owner.shutdown` that fails after that cancel has still said `shutdown`.
+An `owner.shutdown` that the full command queue refuses sets no flag. Its cancel still ends the source, with `user_request`.
 
 Unverified: no test ran a goodbye against a real Music Assistant server.
 The pinned Python peer parses the goodbye with the pinned model; see [Pinned Python player peer](#pinned-python-player-peer).
@@ -337,8 +337,10 @@ The server's volume and mute form a second stage that belongs to the Sendspin so
 - An Earph mute silences the audio before the stage, so a server unmute cannot clear it.
 - A volume command never clears the server's mute, as the specification requires.
 
-Each change ramps over 960 frames, which is 20 ms. The ramp advances with scheduled audio.
-A change between two streams therefore ramps at the start of the next stream.
+A change inside contiguous audio ramps over 960 frames, which is 20 ms. The ramp advances with scheduled audio.
+A change while no audio flows applies at once: between two streams, before an anchor, and during idle silence.
+A ramp that is still open when the audio breaks off ends at its level, because silence follows.
+The next audio therefore starts at the commanded level from its first frame.
 Each stage rounds to whole samples, so audio that both stages attenuate is rounded twice. No dither exists.
 At volume 100 without a mute the stage changes no bit, and the worker test compares that capture bit for bit.
 
@@ -352,6 +354,8 @@ The next session starts at 100 again, because Earph stores nothing. The specific
 
 State shows the stage as `sendspin_playback.server_volume` and `sendspin_playback.server_muted`.
 `earph status` prints `server volume N` below 100 and `server muted`. The closed observation keeps the last values.
+A start that the worker refuses and a local failure that the Host reports keep them as well.
+A refused start inside a reconnect therefore hands the stage on to the next attempt.
 
 After each change the player sends a new `client/state`, as the specification requires.
 Network returns a state as unsent while an earlier state still waits for its flush. The worker then declares again.

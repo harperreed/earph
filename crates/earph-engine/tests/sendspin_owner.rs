@@ -75,7 +75,7 @@ mod linux {
             Some("owner") => owner(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 10] = [
+                let cases: [(&str, fn()); 11] = [
                     (
                         "plays_the_stream_and_reports_unqualified_timing",
                         plays_the_stream_and_reports_unqualified_timing,
@@ -115,6 +115,10 @@ mod linux {
                     (
                         "server_volume_and_mute_attenuate_behind_the_earph_controls",
                         server_volume_and_mute_attenuate_behind_the_earph_controls,
+                    ),
+                    (
+                        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session",
+                        a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session,
                     ),
                 ];
                 for (name, case) in cases {
@@ -995,6 +999,77 @@ mod linux {
             .collect();
         let capture = fs::read(bench.directory.join("capture.pcm")).unwrap();
         // The quietest pattern frames round to silence, so the pattern starts before the first audible byte.
+        let audible = |bytes: &[u8]| bytes.iter().position(|byte| *byte != 0).unwrap();
+        let start = audible(&capture) - audible(&expected);
+        assert!(
+            capture[start..].starts_with(&expected),
+            "the capture differs"
+        );
+        assert!(
+            capture[start + expected.len()..]
+                .iter()
+                .all(|byte| *byte == 0)
+        );
+    }
+    /// The server stage belongs to the session. A reconnect must not return it to full volume.
+    fn a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session() {
+        let mut bench = Bench::launch(server_public());
+        let mut peer = bench.connect("player-1");
+        peer.command(json!({"command":"volume","volume":50}));
+        assert_eq!(peer.await_player_state()["volume"], 50);
+        bench.serve(&mut peer, "the owner shows the server volume", |bench| {
+            bench.state()["sendspin_playback"]["server_volume"] == 50
+        });
+        peer.abandon();
+        bench.wait("the lost server starts a reconnect", |bench| {
+            bench.phase() == "reconnecting"
+        });
+        assert_eq!(bench.state()["sendspin_playback"]["server_volume"], 50);
+        // The new source declares the volume that the session had, and the session stays unmuted.
+        let mut peer = peer::PlayerPeer::accept(&bench.listener);
+        let declared = peer.activate_player();
+        assert_eq!(declared["player"]["volume"], 50, "{declared}");
+        assert_eq!(declared["player"]["muted"], false, "{declared}");
+        bench.serve(&mut peer, "the restored source awaits a stream", |bench| {
+            bench.phase() == "awaiting_stream"
+        });
+        assert_eq!(bench.state()["muted"], false);
+        // No silence leads the pattern, so a first frame at full volume or a ramp would show.
+        peer.start_stream();
+        let pattern = pattern();
+        let first = peer.server_now_us() + 200_000;
+        for (index, chunk) in pattern.chunks(CHUNK_FRAMES * 4).enumerate() {
+            peer.send_chunk(first + index as i64 * 25_000, chunk);
+            let paced = Instant::now() + Duration::from_millis(5);
+            peer.serve_until("chunk pacing", || Instant::now() >= paced);
+        }
+        bench.serve(&mut peer, "the output accepts the pattern", |bench| {
+            let playback = bench.state()["sendspin_playback"].take();
+            let count = |value: &Value| value.as_u64().unwrap_or(0);
+            let timing = &playback["timing"];
+            count(&playback["submitted_frames"])
+                == PATTERN_FRAMES as u64
+                    + count(&timing["inserted_silence_frames"])
+                    + count(&timing["idle_silence_frames"])
+        });
+        let playback = bench.state()["sendspin_playback"].take();
+        assert_eq!(playback["timing"]["dropped_frames"], 0, "{playback}");
+        assert_eq!(playback["reconnects"], 1, "{playback}");
+        bench.end("sessions.stop");
+        drop(peer);
+        bench.shutdown();
+
+        // The reconnect opened the output again, so the capture holds this connection only.
+        let gain = 10f64.powf(20.0 * 0.5f64.powf(1.5).log10() / 20.0);
+        let (samples, _) = pattern.as_chunks::<2>();
+        let expected: Vec<u8> = samples
+            .iter()
+            .flat_map(|sample| {
+                let scaled = (f64::from(i16::from_le_bytes(*sample)) * gain).round() as i16;
+                scaled.to_le_bytes()
+            })
+            .collect();
+        let capture = fs::read(bench.directory.join("capture.pcm")).unwrap();
         let audible = |bytes: &[u8]| bytes.iter().position(|byte| *byte != 0).unwrap();
         let start = audible(&capture) - audible(&expected);
         assert!(
