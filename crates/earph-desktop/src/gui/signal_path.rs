@@ -2,6 +2,10 @@
 // ABOUTME: Keeps source positions, output accounting, processing, and native measurement boundaries distinct.
 use super::{GuiController, UiIntent};
 use crate::StateView;
+use earph_core::{
+    audio::{PcmFormat, PcmRepresentation},
+    network_source::{DeclaredSourceFormat, SourceFormatFact, SourceFormatUnknown},
+};
 use eframe::egui;
 
 pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
@@ -61,6 +65,23 @@ fn observation(ui: &mut egui::Ui, state: &StateView) {
         "Audible position: {}",
         frames(state.audible_position_frames)
     ));
+    if let Some(stream) = &state.sendspin_playback {
+        ui.label(format!("Sendspin phase: {:?}", stream.phase));
+        original_format(ui, stream.original_format);
+        ui.label(format!(
+            "Received stream format: {}",
+            format_fact(stream.received_format, pcm_format)
+        ));
+        ui.label(format!(
+            "Output format: {}",
+            format_fact(stream.output_format, pcm_format)
+        ));
+        ui.label(format!(
+            "Submitted output: {} frames",
+            stream.submitted_frames
+        ));
+        return;
+    }
     let Some(playback) = state.playback_facts() else {
         ui.label("Playback observation: unavailable");
         ui.label("Backend format: unknown");
@@ -74,6 +95,7 @@ fn observation(ui: &mut egui::Ui, state: &StateView) {
             network.binding.media_id.as_str(),
             network.lifecycle
         ));
+        original_format(ui, Some(network.original_format));
         ui.label(format!("Received FLAC format: {:?}", network.format));
         ui.label(format!("Output format: {:?}", network.output_format));
         ui.label(format!(
@@ -208,6 +230,47 @@ fn observation(ui: &mut egui::Ui, state: &StateView) {
     ui.label("These observations do not measure downstream DAC or acoustic behavior.");
 }
 
+fn format_fact<T>(fact: Option<SourceFormatFact<T>>, known: impl FnOnce(T) -> String) -> String {
+    let Some(fact) = fact else {
+        return "unreported".into();
+    };
+    if let Some(format) = fact.format {
+        return known(format);
+    }
+    match fact.unknown_reason {
+        Some(SourceFormatUnknown::NotDeclared) => "unknown (not declared)",
+        Some(SourceFormatUnknown::NoStream) => "unknown (no stream)",
+        Some(SourceFormatUnknown::NoOutput) => "unknown (no open output)",
+        None => "unknown",
+    }
+    .into()
+}
+
+fn original_format(ui: &mut egui::Ui, fact: Option<SourceFormatFact<DeclaredSourceFormat>>) {
+    let text = format_fact(fact, |value| {
+        format!(
+            "{} Hz, {} ch, {} bits per sample",
+            value.sample_rate_hz, value.channels, value.bits_per_sample
+        )
+    });
+    ui.label(format!("Original source format: {text}"));
+    ui.label("Upstream processing: unknown");
+}
+
+fn pcm_format(format: PcmFormat) -> String {
+    let encoding = match format.representation() {
+        PcmRepresentation::Signed16 => "16-bit PCM",
+        PcmRepresentation::Signed24 => "24-bit PCM",
+        PcmRepresentation::Signed32 => "32-bit PCM",
+        PcmRepresentation::Float64 => "64-bit float PCM",
+    };
+    format!(
+        "{} Hz, {} ch, {encoding}",
+        format.sample_rate_hz(),
+        format.channels().count()
+    )
+}
+
 pub(super) fn replacement_boundary(
     ui: &mut egui::Ui,
     boundary: &earph_core::diagnostics::DiagnosticNetworkReplacementBoundary,
@@ -243,6 +306,48 @@ mod tests {
     };
 
     #[test]
+    fn sendspin_widgets_show_each_format_and_count_submitted_frames() {
+        use earph_core::{
+            network_source::SourceFormatFact,
+            sendspin_source::{SendspinSourceObservation, SendspinTransportPhase},
+        };
+        let mut snapshot = Session::new_owner(
+            ZoneId::new("main").unwrap(),
+            OwnerId::new("sendspin-view").unwrap(),
+            ControlLimits::default(),
+        )
+        .snapshot();
+        let mut stream = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 2048);
+        stream.received_format = SourceFormatFact::known(
+            PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap(),
+        );
+        stream.output_format = SourceFormatFact::known(
+            PcmFormat::new(96000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap(),
+        );
+        snapshot.observation = stream.into();
+        let state = serde_json::from_value(serde_json::to_value(snapshot).unwrap()).unwrap();
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| observation(ui, &state));
+        output.textures_delta.clear();
+        let tree = output.platform_output.accesskit_update.unwrap();
+        let labels: Vec<_> = tree
+            .nodes
+            .iter()
+            .filter_map(|(_, n)| n.label().or_else(|| n.value()))
+            .collect();
+        for expected in [
+            "Original source format: unknown (not declared)",
+            "Received stream format: 48000 Hz, 2 ch, 24-bit PCM",
+            "Output format: 96000 Hz, 2 ch, 16-bit PCM",
+            "Submitted output: 2048 frames",
+            "Audible position: unknown",
+        ] {
+            assert!(labels.contains(&expected), "missing {expected}: {labels:?}");
+        }
+    }
+
+    #[test]
     fn http_widgets_show_received_format_unknown_total_and_separate_output_progress() {
         let session = network_fixture::ready(None);
         let state: StateView =
@@ -258,6 +363,8 @@ mod tests {
             .filter_map(|(_, n)| n.label().or_else(|| n.value()))
             .collect();
         for expected in [
+            "Original source format: unknown (not declared)",
+            "Upstream processing: unknown",
             "HTTP FLAC media: staged-1; lifecycle: Ready",
             "Total source frames: unknown",
             "Network source is nonseekable; next, previous, profile application, and strict preservation are unavailable.",

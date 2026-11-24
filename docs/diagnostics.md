@@ -157,7 +157,8 @@ The desktop consumer requires `network_playback.original_format`.
 The desktop also reads Sendspin phase, submitted frames, and each reported format.
 Older owners can omit the Sendspin observation or its formats. The desktop keeps those fields absent.
 For each reported format fact, the desktop requires either a format or an unknown reason.
-The Rust Signal Path screen shows HTTP received and output formats. The declared original and Sendspin formats remain available through the API.
+The Rust Signal Path screen shows original, received and output formats for HTTP and Sendspin.
+Sendspin also shows its phase and submitted frames. A missing legacy field displays as unreported.
 A declared original that differs from the received format proves no transcode.
 Upstream processing stays an unknown segment of the signal path.
 
