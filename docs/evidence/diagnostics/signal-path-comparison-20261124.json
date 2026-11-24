@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "date": "2026-11-24",
+  "requirement_ids": [
+    "OBS-01",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "scope": "Comparison of retained observations from separate builds. Each source binding applies only to its own run.",
+  "comparisons": [
+    {
+      "record": "docs/evidence/diagnostics/reads-linux-20261119.json",
+      "record_sha256": "ad027569f438b110ef59776c06a71eaaf55fa8bd09a61da696b99f8dbad0afdf",
+      "source": {
+        "base_commit": "b77a79b863f3442bb4bc38b34f0331f351197614",
+        "source_manifest_sha256": "b4ea82720d0ef55090af6b7617d2449c82b7cb0921da94997e15e78a750fb197"
+      },
+      "observation": "The Linux compiler and owner API distinguished requested, resolved, observed and unknown state. A configured graph stayed inactive until activation. Unknown origin and unavailable metrics remained null. The record explicitly leaves per-node versions unobserved."
+    },
+    {
+      "record": "docs/evidence/desktop/native-zero-linux-20261120.json",
+      "record_sha256": "3eb532bf8997322e307d78bf4348f515a29452bed403d0134955fd3caa41cb0a",
+      "source": {
+        "source_archive_sha256": "2dc7ab29e61eea6533968693a2ddeb7fbeda72417e473d6cba947d9300c0919b"
+      },
+      "observation": "A real Linux X11 GUI activated a graph over an ALSA file-to-null route. The inspector separated requested, resolved and observed facts; the preview matched the export. The software client captured 83968 bytes of exact silence at zero gain. Hardware facts remained unavailable."
+    },
+    {
+      "record": "docs/evidence/dsp/alsa-r7-reviewed-engine-20261118.json",
+      "record_sha256": "70da7722c311def98eda41ed94b12a5370a661e801d9816ad960928f53cd46c7",
+      "source": {
+        "commit": "ba6eb8f656c8a73919df2310dc572567735a24d2",
+        "binary_sha256": "44598a318743bd265096475872a9d43162bb44269a8e95c05a51d8d6c5d19886"
+      },
+      "observation": {
+        "transformations": [
+          {
+            "kind": "integer_to_float64"
+          },
+          {
+            "kind": "kernel",
+            "transformation": {
+              "kind": "delay",
+              "node": "delay"
+            }
+          },
+          {
+            "kind": "kernel",
+            "transformation": {
+              "kind": "gain",
+              "node": "gain"
+            }
+          },
+          {
+            "kind": "software_volume"
+          },
+          {
+            "kind": "quantization",
+            "policy": "round_ties_away_saturate_no_dither"
+          }
+        ],
+        "compiler_version": "earph-dsp/0.1.0/compiler-2",
+        "reported_latency_frames": 7,
+        "actual_submitted_tail_frames": 7,
+        "backend_boundary": "alsa_client_negotiation",
+        "dac_preservation": "unverified"
+      }
+    },
+    {
+      "record": "docs/evidence/dsp/linux-src-native-release-20261118.json",
+      "record_sha256": "9097f99bfbcfe71a9855a8e38559867b3a2dc38c827857d9b87da765ff2fb887",
+      "source": {
+        "commit": "7594910b4ae644ccfbde0ad1b306879bc311a5b9",
+        "source_inputs_sha256": "7594a1440a436d19f7b3c9e6ab8fca923b3b14b74ee50b35bef8698d1411ba3e"
+      },
+      "observation": {
+        "stage_comparison": "exact_declared_types_except_separate_observed_delay",
+        "prepared_graph_matched_active": true,
+        "native_and_source_counts_matched_offline_reference": true,
+        "software_gain_db": -44,
+        "audible_source_position": "unknown"
+      }
+    },
+    {
+      "record": "docs/evidence/dsp/macos-src-native-release-20261118.json",
+      "record_sha256": "b57d98178e415d7bdb854c91605a9d6fa47da0f84e41c4997f43e225d775cb1b",
+      "source": {
+        "commit": "29a50ddf94e87369ad9f66ac3b3066615618bbeb",
+        "source_inputs_sha256": "d4b96c9548fed14324a0738f5db64f79324ef82bf7afac7fc3f48b0767517138"
+      },
+      "observation": {
+        "graph": "SRC, FIR and PEQ",
+        "typed_stage_comparison": "pass",
+        "source_accepted_frames": 24000,
+        "producer_ring_writes": 26313,
+        "hardware_accepted_frames": null,
+        "gain_db": -44,
+        "boundary": "Core Audio producer-ring writes; callback, hardware acceptance, and DAC delivery remain unclaimed"
+      }
+    }
+  ],
+  "remaining": [
+    "The cited runs do not compare every bypass, EQ, resampling, hardware gain and shared-output case through the inspector and backend on one release candidate.",
+    "The compiler version and graph transformations in these records do not establish a complete current inspector comparison for every node version, bypass state and conversion reason.",
+    "OBS-01 also depends on the source-format comparison in AC-18."
+  ]
+}
