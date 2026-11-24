@@ -731,3 +731,8 @@ fn foreign_network_control_keeps_lease_replay_private_and_performs_no_fetch() {
     drop(client);
     assert_eq!(owner.state()["transport"], "idle");
 }
+
+#[test]
+fn library_version_matches_the_binding_package_without_an_owner() {
+    assert_eq!(earph_ffi::binding_version(), env!("CARGO_PKG_VERSION"));
+}

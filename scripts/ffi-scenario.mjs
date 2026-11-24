@@ -13,7 +13,7 @@ const options = Object.fromEntries(process.argv.slice(2).reduce((pairs, value, i
   if (index % 2 === 0) pairs.push([value.replace(/^--/, ''), all[index + 1]]);
   return pairs;
 }, []));
-for (const field of ['engine', 'library', 'language', 'output']) assert(options[field], `missing --${field}`);
+for (const field of ['engine', 'library', 'language', 'output', 'binding-version']) assert(options[field], `missing --${field}`);
 assert(['kotlin', 'swift'].includes(options.language), 'language must be kotlin or swift');
 fs.mkdirSync(options.output, { mode: 0o700 });
 const output = path.resolve(options.output);
@@ -77,7 +77,8 @@ function foreign(cases, label) {
   const lines = consumer.stdout.trim().split('\n').map(line => line.split('\t'));
   const rows = new Map(lines);
   assert.equal(rows.size, lines.length, 'foreign consumer repeated a result name');
-  assert.equal(rows.size, cases.length + (options.language === 'kotlin' ? 5 : 4), 'foreign consumer result count differs');
+  assert.equal(rows.size, cases.length + (options.language === 'kotlin' ? 6 : 5), 'foreign consumer result count differs');
+  assert.equal(rows.get('binding_version'), options['binding-version'], 'loaded binding package version differs');
   if (options.language === 'kotlin') {
     assert.equal(rows.get('private_dispatcher'), 'verified');
     const native = JSON.parse(fs.readFileSync(path.join(options['jna-native'], 'dispatcher.json')));
@@ -360,7 +361,7 @@ try {
     zero_preserves_mute: true, finite_exit: true, exact_zero_replay: true, cap_refusal_atomic: true,
     diagnostic_zero_shared: true, factory_defaults: true, output_consented: false, source_started: false });
   save('integrated-phases-private.json', phases);
-  summary = { schema_version: 1, status: 'pass', language: options.language,
+  summary = { schema_version: 1, status: 'pass', language: options.language, binding_version: options['binding-version'],
     baseline_foreign_commands: cases.length, actual_foreign_commands: cases.length + phases.length * 4 + 2 + (networkCommands + rendererCommands + volumeCommands) * 2,
     exact_cli_comparisons: cases.length + phases.length * 2 + 1 + networkCommands + rendererCommands + volumeCommands, typed_local_failures: 4, owner_survives_handle_release: true,
     integrated_profile_commands: phases.length, exact_terminal_replay_comparisons: phases.length,

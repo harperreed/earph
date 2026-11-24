@@ -4,6 +4,9 @@
 It forwards the existing versioned JSON control documents to the private local owner.
 It does not start an owner, open output, or add another command or safety policy.
 
+Call `bindingVersion()` in Swift or Kotlin to read the loaded library's Earph package version.
+It works before constructing a client. The owner's protocol capabilities still come from `capabilities.get`.
+
 Create the owner through the existing host workflow before sending requests.
 Construct `LocalClient` with the selected runtime directory.
 Construction retains at most 60 UTF-8 bytes and discards excess caller string capacity.

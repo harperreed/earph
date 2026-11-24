@@ -30,6 +30,7 @@ func failure(_ body: () throws -> Void) throws -> String {
         let text = try String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
         let commands = text.split(separator: "\n").map { $0.split(separator: "\t", maxSplits: 1).map(String.init) }
         guard commands.count > 1, commands.allSatisfy({ $0.count == 2 }) else { throw SmokeFailure.invalidFixture }
+        print("binding_version\t" + bindingVersion())
         var client: LocalClient? = try LocalClient(runtimeDirectory: runtime)
         weak let released = client
         for row in commands.dropLast() {

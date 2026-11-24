@@ -5,6 +5,12 @@ use std::{fmt, path::Path, sync::Arc};
 
 uniffi::setup_scaffolding!();
 
+/// Returns the loaded binding library's package version without contacting an owner.
+#[uniffi::export]
+pub fn binding_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
 const MAX_RETAINED_RUNTIME_BYTES: usize = 60;
 
 #[derive(Debug, uniffi::Error)]
