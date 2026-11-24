@@ -1042,4 +1042,147 @@ mod player_flush_tests {
         assert_eq!(consumer_kinds(&p), ["server/unpair"]);
         assert!(!p.session.application_pending());
     }
+    /// Reads the next complete message that the client session wrote, as the server receives it.
+    fn written(p: &mut Pump, peer: &mut fixture::Peer) -> serde_json::Value {
+        let mut reader = earph_sendspin::message::Reassembler::new(Default::default());
+        loop {
+            let now = p.clock.domain.milliseconds();
+            let write = p.session.next_write(now).unwrap().expect("a pending write");
+            let plain = peer.read(&write.bytes);
+            let message = reader.push(&plain, fixture::stamp_ms(now)).unwrap();
+            let events = p
+                .session
+                .complete_write(write.id, WriteResult::Complete, now)
+                .unwrap();
+            p.events(events).unwrap();
+            if let Some(message) = message {
+                return serde_json::from_slice(&message.body).unwrap();
+            }
+        }
+    }
+    fn controller_state(p: &mut Pump, peer: &mut fixture::Peer, controller: serde_json::Value) {
+        let now = p.clock.domain.milliseconds();
+        // The pump's session takes records of at most 128 bytes.
+        let payload = json!({"controller":controller});
+        let events = peer
+            .send_json_fragmented(&mut p.session, "server/state", payload, now, 128)
+            .unwrap();
+        p.events(events).unwrap();
+    }
+    /// The specification allows only commands from the latest controller state, and only while the role is active.
+    #[test]
+    fn controller_commands_follow_the_latest_offer_and_wait_for_the_write_slot() {
+        use earph_sendspin::controller::{ControllerCommand, ControllerState};
+        let (mut p, mut peer) = pump();
+        // The pump stamps its own sends on the clock domain, past the fixed times of the setup.
+        std::thread::sleep(Duration::from_millis(20));
+        let now = p.clock.domain.milliseconds();
+        let both = json!(["player@v1", "controller@v1"]);
+        activate_through_pump(&mut p, &mut peer, both, json!(["playback"]), now);
+        std::thread::sleep(Duration::from_millis(3));
+        let observed = p.shared.lock().observation.clone();
+        assert!(observed.player.unwrap().participating);
+        assert_eq!(observed.controller, Some(ControllerState::default()));
+        // The role is active, and no state has offered anything yet.
+        assert_eq!(p.send_controller(ControllerCommand::Next), None);
+        assert_eq!(p.shared.lock().observation.controller_dropped, 1);
+        assert!(!p.session.application_pending());
+        controller_state(
+            &mut p,
+            &mut peer,
+            json!({"supported_commands":["next","seek","volume"],"seek_max_ms":1000,
+                "volume":100,"muted":false,"repeat":"off","shuffle":false}),
+        );
+        assert!(
+            consumer_kinds(&p).is_empty(),
+            "Network keeps the controller state"
+        );
+        let offered = p.shared.lock().observation.controller.unwrap();
+        assert_eq!(offered.names().collect::<Vec<_>>(), ["next", "seek"]);
+        assert_eq!(p.send_controller(ControllerCommand::Next), None);
+        // The session writes one application message at a time, so the second command waits.
+        let seek = ControllerCommand::Seek { position_ms: 500 };
+        assert_eq!(p.send_controller(seek), Some(seek));
+        assert_eq!(
+            written(&mut p, &mut peer),
+            json!({"type":"client/command","payload":{"controller":{"command":"next"}}})
+        );
+        assert_eq!(p.send_controller(seek), None);
+        assert_eq!(
+            written(&mut p, &mut peer)["payload"]["controller"],
+            json!({"command":"seek","position_ms":500})
+        );
+        assert_eq!(p.shared.lock().observation.controller_dropped, 1);
+        // A newer state withdrew the command between the request and the send.
+        controller_state(
+            &mut p,
+            &mut peer,
+            json!({"supported_commands":[],"volume":100,"muted":false,"repeat":"off","shuffle":false}),
+        );
+        assert_eq!(p.send_controller(ControllerCommand::Next), None);
+        assert_eq!(p.shared.lock().observation.controller_dropped, 2);
+        assert!(!p.session.application_pending());
+        // A malformed controller object breaks the protocol, as a malformed player command does.
+        let now = p.clock.domain.milliseconds();
+        let events = peer
+            .send_json(
+                &mut p.session,
+                "server/state",
+                json!({"controller":{}}),
+                now,
+            )
+            .unwrap();
+        assert_eq!(p.events(events), Err(DriverError::Protocol));
+    }
+    /// The server removes a role with an activation that omits it. Its state goes at once.
+    #[test]
+    fn a_removed_controller_role_discards_the_offer_and_admission_checks_the_offer() {
+        use earph_sendspin::controller::ControllerCommand;
+        let (mut p, mut peer) = pump();
+        std::thread::sleep(Duration::from_millis(20));
+        let now = p.clock.domain.milliseconds();
+        let both = json!(["player@v1", "controller@v1"]);
+        activate_through_pump(&mut p, &mut peer, both, json!(["playback"]), now);
+        std::thread::sleep(Duration::from_millis(3));
+        controller_state(
+            &mut p,
+            &mut peer,
+            json!({"supported_commands":["pause"],"volume":100,"muted":false,"repeat":"off","shuffle":false}),
+        );
+        // The caller's admission reads the same offer, and refuses what the server did not list.
+        assert_eq!(p.shared.admit_controller(ControllerCommand::Pause), Ok(()));
+        assert_eq!(
+            p.shared.admit_controller(ControllerCommand::Next),
+            Err(DriverError::Admission)
+        );
+        assert_eq!(p.shared.lock().observation.command_entries, 1);
+        let now = p.clock.domain.milliseconds();
+        activate_through_pump(
+            &mut p,
+            &mut peer,
+            json!(["player@v1"]),
+            json!(["playback"]),
+            now,
+        );
+        std::thread::sleep(Duration::from_millis(3));
+        assert!(p.shared.lock().observation.player.unwrap().participating);
+        assert_eq!(p.shared.lock().observation.controller, None);
+        assert_eq!(
+            p.shared.admit_controller(ControllerCommand::Pause),
+            Err(DriverError::Admission)
+        );
+        // A state for a role that is not active changes nothing and stays an ordinary message.
+        controller_state(
+            &mut p,
+            &mut peer,
+            json!({"supported_commands":["pause"],"volume":100,"muted":false,"repeat":"off","shuffle":false}),
+        );
+        assert_eq!(p.shared.lock().observation.controller, None);
+        assert_eq!(consumer_kinds(&p), ["server/state"]);
+        p.shared.cancel();
+        assert_eq!(
+            p.shared.admit_controller(ControllerCommand::Pause),
+            Err(DriverError::Cancelled)
+        );
+    }
 }

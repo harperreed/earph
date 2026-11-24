@@ -238,6 +238,14 @@ pub enum Command {
     },
     #[serde(rename = "sources.sendspin.get")]
     SendspinGet {},
+    /// Sends one transport command to the server that owns the queue of the Sendspin session.
+    #[serde(rename = "sources.sendspin.command")]
+    SendspinCommand {
+        command: crate::sendspin_control::SendspinUpstreamCommand,
+        /// The target of a seek. No other command takes it.
+        #[serde(default)]
+        position_ms: Option<u64>,
+    },
     #[serde(rename = "graph.inspect")]
     GraphInspect {},
     #[serde(rename = "profiles.list")]

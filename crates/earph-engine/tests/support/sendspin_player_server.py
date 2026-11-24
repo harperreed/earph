@@ -10,7 +10,7 @@ import sys
 import time
 
 from aiohttp import web, WSMsgType
-from aiosendspin.models import core, player, types
+from aiosendspin.models import controller, core, player, types
 from aiosendspin.noise import driver, keys, trust_store
 
 # Reuse the transport peer's source checks and clock replies instead of copying them.
@@ -24,6 +24,7 @@ SAMPLE_RATE = 48000
 CHUNK_FRAMES = 1200
 # The pinned message models that parse the player's messages and build the server's.
 MODEL_HASHES = (
+    (controller, "e8b632a35d00e7a0cb3dc5a9b6af9f8f24953c7eadf592e5d6caf7ac40a9e34f"),
     (core, "7021f6aa1c8163ab3f3736007f751fd97de91d0b4679dedfa31b760b7c714a34"),
     (player, "9724496d32575b3e1967ddda2a922ba445281c8910cb7104fe8746822330cfce"),
     (types, "2cbeda391f84d46a0255874660ec744cec5c7ddf546f3037452a010a05e3f39d"),
@@ -121,6 +122,13 @@ async def follow(enc, command):
             if name == "volume"
             else player.PlayerCommandPayload(command=types.PlayerCommand.MUTE, mute=command["mute"]))
         message = core.ServerCommandMessage(payload=core.ServerCommandPayload(player=chosen))
+    elif name == "controller":
+        # The pinned model builds the state that tells a controller which commands the server takes.
+        offer = controller.ControllerStatePayload(
+            supported_commands=[types.MediaCommand(listed) for listed in command["commands"]],
+            volume=100, muted=False, repeat=types.RepeatMode.OFF, shuffle=False,
+            seek_max_ms=command.get("seek_max_ms"))
+        message = core.ServerStateMessage(payload=core.ServerStatePayload(controller=offer))
     else:
         raise AssertionError("unknown command")
     await enc.send_str(message.to_json())
@@ -143,6 +151,12 @@ async def read_player(enc):
             goodbye = core.ClientGoodbyeMessage.from_json(message.data).payload
             report({"stage": "goodbye", "reason": None if goodbye.reason is None else goodbye.reason.value,
                 "unrecognized_reason": goodbye.unrecognized_reason})
+            continue
+        if kind == "client/command":
+            # The pinned model applies the server's own rules to the command and its parameters.
+            sent = core.ClientCommandMessage.from_json(message.data).payload
+            report({"stage": "command", "unrecognized": sent.unrecognized_command_used,
+                "command": sent.controller.command.value, "position_ms": sent.controller.position_ms})
             continue
         assert kind == "client/state", kind
         # The pinned model applies the server's own field rules.
@@ -194,7 +208,8 @@ async def run(host, fixture, limit_seconds=60):
                     "missing_support_roles", "unpaired_access_incomplete") if getattr(hello, name)]})
             enc = transport_peer.ClockRespondingSocket(enc)
             await enc.send_str(core.ServerActivateMessage(payload=core.ServerActivatePayload(
-                activities=[types.Activity.PLAYBACK], active_roles=["player@v1"])).to_json())
+                activities=[types.Activity.PLAYBACK],
+                active_roles=["player@v1", "controller@v1"])).to_json())
             reading = asyncio.create_task(read_player(enc))
             loop = asyncio.get_running_loop()
             while not reading.done():

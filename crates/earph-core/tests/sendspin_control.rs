@@ -4,6 +4,7 @@ use earph_core::{
     ErrorCode,
     control::{CommandEnvelope, ControlLimits, Receipt, ReceiptStatus, decode_command},
     ids::{OwnerId, ZoneId},
+    sendspin_control::{SendspinUpstream, SendspinUpstreamCommand, SendspinUpstreamRequest},
     sendspin_source::{SendspinSourceEvent, SendspinSourceObservation, SendspinTransportPhase},
     session::{EngineEvent, EngineEventKind, Session, SessionCheckpoint, TransportState},
 };
@@ -952,4 +953,138 @@ fn drift_correction_needs_an_explicit_request_and_strict_preservation_refuses_it
         assert_eq!(receipt.status, ReceiptStatus::Accepted, "{fidelity}");
         assert!(session.sendspin_connection().unwrap().drift_correction);
     }
+}
+
+/// Writes the server's offer into the current observation, as the Host runtime does on each pass.
+fn offer(session: &mut Session, commands: &[SendspinUpstreamCommand], seek_max_ms: Option<u64>) {
+    let connection = session.sendspin_connection().unwrap();
+    let mut observation = session.sendspin_snapshot().observation.unwrap();
+    observation.upstream = SendspinUpstream {
+        seek_max_ms,
+        ..Default::default()
+    };
+    for command in commands {
+        observation.upstream.commands.insert(*command);
+    }
+    let generation = connection.generation;
+    session.observe_sendspin(generation, observation).unwrap();
+}
+fn upstream(command: &str) -> Value {
+    json!({"method":"sources.sendspin.command","command":command})
+}
+fn seek(position_ms: u64) -> Value {
+    json!({"method":"sources.sendspin.command","command":"seek","position_ms":position_ms})
+}
+/// Sends one command to the Sendspin session and expects this refusal.
+fn refused(session: &mut Session, id: &str, payload: Value, code: ErrorCode) {
+    rejected(session, id, Some("player-1"), payload, code);
+}
+
+#[test]
+fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_local_queue_alone() {
+    use SendspinUpstreamCommand::{Next, Pause, Play, Previous, Seek, Stop};
+    const UNSUPPORTED: ErrorCode = ErrorCode::CapabilityUnsupported;
+    let all = [Play, Pause, Stop, Next, Previous, Seek];
+    let mut session = started();
+    let generation = session.sendspin_connection().unwrap().generation;
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    // The server has offered nothing yet, so every command is refused with a typed error.
+    for command in ["play", "pause", "stop", "next", "previous"] {
+        let id = format!("early-{command}");
+        refused(&mut session, &id, upstream(command), UNSUPPORTED);
+    }
+    offer(&mut session, &all, Some(180_000));
+    let state = serde_json::to_value(session.snapshot()).unwrap();
+    assert_eq!(
+        state["sendspin_playback"]["upstream"],
+        json!({"commands":["play","pause","stop","next","previous","seek"],
+            "seek_max_ms":180_000,"sent":0,"unsent":0})
+    );
+    let queue = session.queue_snapshot();
+    let before = session.snapshot();
+    for command in all {
+        let position_ms = (command == Seek).then_some(180_000);
+        let mut payload = json!({"method":"sources.sendspin.command","command":command});
+        if let Some(position_ms) = position_ms {
+            payload["position_ms"] = json!(position_ms);
+        }
+        let id = format!("{command:?}");
+        applied(&mut session, &id, Some("player-1"), payload);
+        // Another connection's generation takes nothing.
+        assert_eq!(session.take_sendspin_upstream(generation + 1), None);
+        let request = SendspinUpstreamRequest {
+            command,
+            position_ms,
+        };
+        assert_eq!(session.take_sendspin_upstream(generation), Some(request));
+        assert_eq!(session.take_sendspin_upstream(generation), None);
+    }
+    // The server owns its queue and its transport. Earph's session and local queue stay as they were.
+    let mut after = session.snapshot();
+    assert_eq!(session.queue_snapshot(), queue);
+    assert_eq!(after.active_entry_id, None);
+    assert_eq!(after.revision, before.revision + 6);
+    (after.revision, after.event_sequence) = (before.revision, before.event_sequence);
+    assert_eq!(after, before);
+    refused(&mut session, "far", seek(180_001), UNSUPPORTED);
+    let invalid = ErrorCode::AssetInvalid;
+    refused(&mut session, "bare-seek", upstream("seek"), invalid);
+    let positioned = json!({"method":"sources.sendspin.command","command":"next","position_ms":1});
+    refused(&mut session, "positioned", positioned, invalid);
+    // A command for another session never reaches this server.
+    let stale = ErrorCode::StaleSession;
+    rejected(
+        &mut session,
+        "other",
+        Some("player-0"),
+        upstream("next"),
+        stale,
+    );
+    // The server withdrew the commands, as it does for a live stream without a seekable range.
+    offer(&mut session, &[Stop], None);
+    refused(&mut session, "withdrawn", upstream("next"), UNSUPPORTED);
+    refused(&mut session, "unranged", seek(0), UNSUPPORTED);
+    // A lost connection drops a waiting command, so it never reaches a later connection.
+    applied(&mut session, "lost", Some("player-1"), upstream("stop"));
+    report(&mut session, SendspinTransportPhase::Reconnecting, 0, None);
+    assert_eq!(session.take_sendspin_upstream(generation), None);
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    offer(&mut session, &[Stop], None);
+    // A stop is local. It drops a command that has not left, and the closed source offers nothing.
+    // The owner takes commands on every pass, so a ninth waiting command is refused.
+    for index in 0..8 {
+        let id = format!("waiting-{index}");
+        applied(&mut session, &id, Some("player-1"), upstream("stop"));
+    }
+    let busy = ErrorCode::SourceBusy;
+    refused(&mut session, "full", upstream("stop"), busy);
+    let stop = json!({"method":"sessions.stop"});
+    applied(&mut session, "local-stop", Some("player-1"), stop);
+    assert_eq!(session.take_sendspin_upstream(generation), None);
+    let closed = session.sendspin_snapshot().observation.unwrap();
+    assert_eq!(closed.upstream, SendspinUpstream::default());
+    rejected(&mut session, "ended", None, upstream("stop"), stale);
+}
+
+#[test]
+fn a_local_session_sends_nothing_upstream() {
+    let mut session = started();
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    offer(&mut session, &[SendspinUpstreamCommand::Next], None);
+    let generation = session.sendspin_connection().unwrap().generation;
+    // The local queue takes the output. The retiring connection still exists, with its last offer.
+    let receipt = submit(&mut session, "local", Some("local-1"), local_start(true));
+    assert_ne!(receipt.status, ReceiptStatus::Rejected, "{receipt:?}");
+    let local = Some(earph_core::control::SourceKind::LocalFile);
+    assert_eq!(session.snapshot().source, local);
+    let queue = session.queue_snapshot();
+    let unsupported = ErrorCode::CapabilityUnsupported;
+    let next = upstream("next");
+    rejected(&mut session, "next", Some("local-1"), next, unsupported);
+    assert_eq!(session.take_sendspin_upstream(generation), None);
+    assert_eq!(session.queue_snapshot(), queue);
+    // An owner without any session refuses as well.
+    let mut idle = configured();
+    let stale = ErrorCode::StaleSession;
+    rejected(&mut idle, "idle", None, upstream("next"), stale);
 }

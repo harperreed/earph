@@ -10,7 +10,9 @@ use crate::{
 use earph_core::{
     EngineError, ErrorCode,
     ids::OwnerId,
-    sendspin_control::SendspinConnection,
+    sendspin_control::{
+        SendspinConnection, SendspinUpstream, SendspinUpstreamCommand, SendspinUpstreamRequest,
+    },
     sendspin_source::{
         SendspinConnectionEnd, SendspinSourceEvent, SendspinSourceObservation,
         SendspinTransportPhase,
@@ -22,6 +24,7 @@ use earph_network::sendspin::{
     SendspinConnectPermit, SendspinObserver, SendspinWorker, roleless_session_limits,
 };
 use earph_sendspin::{
+    controller::ControllerCommand,
     player::{PlayerBinding, PlayerSupport},
     timing::{Binding, TimePolicy},
 };
@@ -96,6 +99,21 @@ fn driver_code(error: DriverError) -> ErrorCode {
         | DriverError::UpgradeRefused => ErrorCode::AuthDenied,
         DriverError::Budget => ErrorCode::ResourceBudgetExceeded,
         _ => ErrorCode::AssetInvalid,
+    }
+}
+
+/// Names an admitted upstream command in the controller role of the specification.
+fn controller_command(request: SendspinUpstreamRequest) -> ControllerCommand {
+    match request.command {
+        SendspinUpstreamCommand::Play => ControllerCommand::Play,
+        SendspinUpstreamCommand::Pause => ControllerCommand::Pause,
+        SendspinUpstreamCommand::Stop => ControllerCommand::Stop,
+        SendspinUpstreamCommand::Next => ControllerCommand::Next,
+        SendspinUpstreamCommand::Previous => ControllerCommand::Previous,
+        // Core admits a seek only with its position.
+        SendspinUpstreamCommand::Seek => ControllerCommand::Seek {
+            position_ms: request.position_ms.unwrap_or(0),
+        },
     }
 }
 
@@ -283,6 +301,9 @@ struct Connection {
     /// The latest progress that Core adopted.
     adopted: Option<SendspinSourceObservation>,
     retiring_since: Option<Instant>,
+    /// Upstream commands that Network took for this connection, and those that it refused.
+    upstream_sent: u64,
+    upstream_unsent: u64,
     /// Network kept an unresolved commit, or the supervisor reported an unknown outcome.
     /// The supervisor reports one for a native operation that outlived its timeout,
     /// for a lost completion, and for a failed supervisor thread.
@@ -394,6 +415,10 @@ impl SendspinRuntime {
             reconnect.keep_stage(&event.observation);
         }
         event.observation = stamped(self.reconnect.as_ref(), event.observation);
+        // The worker's source knows no controller state. A closed or lost connection takes nothing.
+        if event.observation.phase != SendspinTransportPhase::Closed {
+            event.observation.upstream = connection.upstream();
+        }
         if let Some(ended) = closed {
             // No earlier end stands in for this one.
             event.observation.last_end = ended.map(|(end, _)| end);
@@ -447,6 +472,8 @@ impl SendspinRuntime {
         };
         let fence = connection.fence;
         if wanted == Some(fence) && !connection.lost {
+            connection.forward(session);
+            let upstream = connection.upstream();
             let mut orphan_heals = false;
             let mut orphan_ended = None;
             let failure = match &mut connection.stage {
@@ -466,8 +493,10 @@ impl SendspinRuntime {
                     if let (Some(seen), Some(reconnect)) = (&observed, self.reconnect.as_mut()) {
                         reconnect.keep_stage(seen);
                     }
-                    let observed =
-                        observed.map(|observed| stamped(self.reconnect.as_ref(), observed));
+                    let observed = observed.map(|mut observed| {
+                        observed.upstream = upstream;
+                        stamped(self.reconnect.as_ref(), observed)
+                    });
                     if let Some(observed) = observed
                         && connection.adopted != Some(observed)
                         && session.observe_sendspin(fence.generation, observed).is_ok()
@@ -592,6 +621,8 @@ impl SendspinRuntime {
             shared: Arc::new(Mutex::new(preparing)),
             adopted: None,
             retiring_since: None,
+            upstream_sent: 0,
+            upstream_unsent: 0,
             uncertain: false,
         })
     }
@@ -633,6 +664,46 @@ fn close(
     );
 }
 impl Connection {
+    /// Hands Network the upstream commands that Core admitted for this connection.
+    /// Network checks each against the server's latest offer again, and the protocol has no reply.
+    fn forward(&mut self, session: &mut Session) {
+        while let Some(request) = session.take_sendspin_upstream(self.fence.generation) {
+            let count = match self.network.control(controller_command(request)) {
+                Ok(()) => &mut self.upstream_sent,
+                Err(_) => &mut self.upstream_unsent,
+            };
+            *count = count.saturating_add(1);
+        }
+    }
+    /// Reads what the server of this connection takes upstream now. Only a running connection takes anything.
+    fn upstream(&self) -> SendspinUpstream {
+        let Stage::Running { observer, .. } = &self.stage else {
+            return SendspinUpstream::default();
+        };
+        let observed = observer.observation();
+        // Network drops a command whose offer or role went away before the socket took it.
+        let dropped = observed.controller_dropped;
+        let mut upstream = SendspinUpstream {
+            sent: self.upstream_sent.saturating_sub(dropped),
+            unsent: self.upstream_unsent.saturating_add(dropped),
+            ..SendspinUpstream::default()
+        };
+        if let Some(offer) = observed.controller.filter(|_| !self.lost) {
+            upstream.seek_max_ms = offer.seek_max_ms();
+            for command in SendspinUpstreamCommand::ALL {
+                // A seek to the start stands for the seek command: the offer holds it only with a range.
+                let position_ms = (command == SendspinUpstreamCommand::Seek).then_some(0);
+                let request = SendspinUpstreamRequest {
+                    command,
+                    position_ms,
+                };
+                if offer.offers(controller_command(request)) {
+                    upstream.commands.insert(command);
+                }
+            }
+        }
+        upstream
+    }
     /// Starts the Network connection and hands its handle to the playback worker.
     fn start(
         &mut self,

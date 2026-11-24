@@ -2,6 +2,7 @@
 // ABOUTME: Tracks ordered role activation without claiming source or output readiness.
 use super::DriverError;
 use earph_sendspin::{
+    controller,
     message::Complete,
     player::{
         MAX_CHUNK_WIRE_BYTES, PlayerCommand, PlayerEvent, PlayerState, PlayerSupport, StreamFormat,
@@ -19,6 +20,7 @@ pub struct PlayerObservation {
     /// Engine's declaration, after its independent source, timing, and output checks.
     pub available: bool,
 }
+pub(super) const PLAYER_ROLE: &str = "player@v1";
 #[derive(Clone, Copy)]
 pub(super) enum Profile {
     Core,
@@ -37,11 +39,13 @@ impl Profile {
             return Err(DriverError::Admission);
         }
         if let Self::Player(support) = self {
-            hello["supported_roles"] = json!(["player@v1"]);
+            // The controller role carries transport commands upstream. It has no support object.
+            hello["supported_roles"] = json!([PLAYER_ROLE, controller::ROLE]);
             hello["player@v1_support"] = support.to_value();
         }
         Ok(())
     }
+    /// The server may activate any part of the offer. The session already refused a repeated role.
     pub fn permits(self, roles: &[String], activities: &[String]) -> bool {
         if roles.is_empty() && activities.len() <= 1 {
             return activities.is_empty()
@@ -49,7 +53,9 @@ impl Profile {
                 || (matches!(self, Self::Player(_)) && activities[0] == "playback");
         }
         matches!(self, Self::Player(_))
-            && roles == ["player@v1"]
+            && roles
+                .iter()
+                .all(|role| role == PLAYER_ROLE || role == controller::ROLE)
             && (activities.is_empty() || activities == ["playback"])
     }
 }
@@ -168,7 +174,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             hello,
-            json!({"name":"fixture","supported_roles":["player@v1"],"player@v1_support":{"buffer_capacity":1024,"supported_formats":[{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16}]}})
+            json!({"name":"fixture","supported_roles":["player@v1","controller@v1"],"player@v1_support":{"buffer_capacity":1024,"supported_formats":[{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16}]}})
         );
         assert_eq!(Profile::Core.hello(&mut hello), Err(DriverError::Admission));
     }
@@ -181,7 +187,13 @@ mod tests {
             &["player@v1".into()],
             &["playback".into(), "pairing".into()]
         ));
-        assert!(!profile.permits(&["controller@v1".into()], &["playback".into()]));
+        // The server may activate the controller role with the player, or alone.
+        let both = ["player@v1".to_owned(), "controller@v1".to_owned()];
+        assert!(profile.permits(&both, &["playback".into()]));
+        assert!(profile.permits(&["controller@v1".into()], &["playback".into()]));
+        assert!(!profile.permits(&["metadata@v1".into()], &["playback".into()]));
+        assert!(!profile.permits(&["player@v1".into(), "metadata@v1".into()], &[]));
+        assert!(!Profile::Core.permits(&["controller@v1".into()], &[]));
         assert!(!Profile::Core.permits(&["player@v1".into()], &[]));
     }
 }

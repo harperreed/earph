@@ -2,6 +2,7 @@
 // ABOUTME: Grants no connection, playback, pairing, clock, or native output authority.
 use std::fmt;
 
+pub mod controller;
 pub mod credentials;
 pub mod message;
 pub mod noise;

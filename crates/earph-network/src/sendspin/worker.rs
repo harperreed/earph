@@ -284,9 +284,10 @@ use super::{
 };
 use super::{
     PlayerObservation,
-    player::{PlayerMetadata, Profile, StateUpdate, metadata_capacity_bytes},
+    player::{PLAYER_ROLE, PlayerMetadata, Profile, StateUpdate, metadata_capacity_bytes},
 };
 use earph_sendspin::{
+    controller::{self, ControllerCommand, ControllerState},
     pairing::{AttemptId, Candidate, CommitOutcome},
     session::{
         AdmissionId, ApplicationMessage, ClientSession, SessionConfig, SessionError, SessionEvent,
@@ -354,6 +355,11 @@ pub struct Observation {
     pub last_arrival: Option<ReceiveStamp>,
     pub clock: Option<ClockObservation>,
     pub player: Option<PlayerObservation>,
+    /// What the server takes upstream now. `None` while the controller role is not active.
+    /// An active role without a state yet offers nothing.
+    pub controller: Option<ControllerState>,
+    /// Admitted controller commands that never left: the offer changed, the role left, or the session refused them.
+    pub controller_dropped: u64,
 }
 struct QueuedEvent {
     event: SessionEvent,
@@ -389,6 +395,7 @@ struct State {
 }
 impl State {
     fn revoke_player(&mut self) {
+        self.observation.controller = None;
         if let Some(player) = &mut self.observation.player {
             player.participating = false;
             player.state_sent = false;
@@ -414,8 +421,7 @@ impl State {
             .iter()
             .map(|command| match command {
                 Command::Send(message) => message.body.capacity(),
-                Command::CancelPairing => 0,
-                Command::PlayerState(_) => 0,
+                Command::CancelPairing | Command::PlayerState(_) | Command::Controller(_) => 0,
             })
             .sum::<usize>();
         self.observation.producer_bytes -= bytes;
@@ -493,8 +499,7 @@ impl Shared {
         let command = self.lock().commands.pop_front()?;
         let bytes = match &command {
             Command::Send(message) => message.body.capacity(),
-            Command::CancelPairing => 0,
-            Command::PlayerState(_) => 0,
+            Command::CancelPairing | Command::PlayerState(_) | Command::Controller(_) => 0,
         };
         Some((
             command,
@@ -504,6 +509,26 @@ impl Shared {
                 queued: false,
             },
         ))
+    }
+    /// Queues one controller command. The server's latest state must offer it.
+    fn admit_controller(&self, command: ControllerCommand) -> Result<(), DriverError> {
+        let mut s = self.lock();
+        if s.cancelled || s.observation.terminal.is_some() {
+            return Err(DriverError::Cancelled);
+        }
+        if !s
+            .observation
+            .controller
+            .is_some_and(|state| state.offers(command))
+        {
+            return Err(DriverError::Admission);
+        }
+        if s.observation.command_entries >= self.limits.commands {
+            return Err(DriverError::Budget);
+        }
+        s.commands.push_back(Command::Controller(command));
+        s.observation.command_entries += 1;
+        Ok(())
     }
     fn arrival(&self, arrival: ReceiveStamp) -> Result<(), DriverError> {
         let mut s = self.lock();
@@ -620,6 +645,7 @@ enum Command {
     Send(ApplicationMessage),
     CancelPairing,
     PlayerState(StateUpdate),
+    Controller(ControllerCommand),
 }
 struct Job {
     shared: Arc<Shared>,
@@ -769,6 +795,8 @@ impl SendspinWorker {
                     last_arrival: None,
                     clock: None,
                     player: matches!(profile, Profile::Player(_)).then(PlayerObservation::default),
+                    controller: None,
+                    controller_dropped: 0,
                 },
             }),
         });
@@ -845,6 +873,13 @@ impl SendspinWorker {
         if let Some(job) = &self.active {
             job.shared.leave(farewell);
         }
+    }
+    /// Sends one transport command to the server that owns the queue.
+    /// `Admission` means that the server's latest controller state does not offer it.
+    /// The protocol has no reply, so success says only that the command waits for the socket.
+    pub fn control(&self, command: ControllerCommand) -> Result<(), DriverError> {
+        let job = self.active.as_ref().ok_or(DriverError::Cancelled)?;
+        job.shared.admit_controller(command)
     }
     /// Call only after fresh caller-owned storage recovery resolves the previous uncertain document.
     pub fn acknowledge_recovery(&mut self) -> Result<(), DriverError> {
@@ -1248,6 +1283,14 @@ impl Pump {
                 }
                 SessionEvent::Closed => return Err(DriverError::Protocol),
                 SessionEvent::Unsent(message) => {
+                    // A controller command has no producer to return to. Count it instead.
+                    if message.id == 0
+                        && earph_sendspin::message::Envelope::parse(&message.body)
+                            .is_ok_and(|envelope| envelope.kind == "client/command")
+                    {
+                        self.drop_controller();
+                        continue;
+                    }
                     if self.player_state.is_some_and(|update| {
                         message.id == 0 && update.message().body == message.body
                     }) {
@@ -1261,8 +1304,8 @@ impl Pump {
                             .activation_generation
                             .checked_add(1)
                             .ok_or(DriverError::Budget)?;
-                        player.participating =
-                            notice.roles == ["player@v1"] && notice.activities == ["playback"];
+                        player.participating = notice.roles.iter().any(|role| role == PLAYER_ROLE)
+                            && notice.activities == ["playback"];
                         player.state_sent = false;
                         player.available = false;
                         if !player.participating {
@@ -1270,6 +1313,15 @@ impl Pump {
                         }
                     }
                     self.commands_offered = false;
+                    {
+                        // A removed role loses its state at once. A kept role keeps it.
+                        let controller = &mut self.shared.lock().observation.controller;
+                        if notice.roles.iter().any(|role| role == controller::ROLE) {
+                            controller.get_or_insert_default();
+                        } else {
+                            *controller = None;
+                        }
+                    }
                     self.shared.publish(SessionEvent::Activated(notice))?;
                 }
                 SessionEvent::Message(message) => {
@@ -1280,6 +1332,14 @@ impl Pump {
                         && unpairs(&message)
                     {
                         self.unpair();
+                        continue;
+                    }
+                    // Network keeps the controller state. The Host reads it from the observation.
+                    if self.shared.lock().observation.controller.is_some()
+                        && let Some(state) =
+                            ControllerState::decode(&message).map_err(|_| DriverError::Protocol)?
+                    {
+                        self.shared.lock().observation.controller = Some(state);
                         continue;
                     }
                     if matches!(self.profile, Profile::Player(_)) {
@@ -1319,6 +1379,28 @@ impl Pump {
             }
         }
         Ok(())
+    }
+    fn drop_controller(&self) {
+        let dropped = &mut self.shared.lock().observation.controller_dropped;
+        *dropped = dropped.saturating_add(1);
+    }
+    /// Sends one admitted controller command. Returns it while the session still writes an earlier message.
+    /// The specification allows a command only from the latest state, so a withdrawn command is dropped.
+    fn send_controller(&mut self, command: ControllerCommand) -> Option<ControllerCommand> {
+        let offered = self.shared.lock().observation.controller;
+        let sent = offered.is_some_and(|state| state.offers(command))
+            && match self
+                .session
+                .send(command.message(), self.clock.domain.milliseconds())
+            {
+                Ok(()) => true,
+                Err(rejected) if rejected.error == SessionError::Busy => return Some(command),
+                Err(_) => false,
+            };
+        if !sent {
+            self.drop_controller();
+        }
+        None
     }
     /// Records that the server dropped this player's pairing, and queues the goodbye that it expects.
     /// The goodbye is best effort: a session that cannot send now ends without it.
@@ -1558,7 +1640,7 @@ async fn run(
             .chain(Some(permit.expires))
             .min();
         p.update(pending.is_some(), transport_deadline);
-        if let Some((c, credit)) = shared.pop_command() {
+        if let Some((c, mut credit)) = shared.pop_command() {
             // Session validation shares the same input and parse-copy allowance as pending enqueues.
             let result = match c {
                 Command::Send(m) => match p.session.send(m, p.clock.domain.milliseconds()) {
@@ -1571,6 +1653,15 @@ async fn run(
                     .map_err(session_error)
                     .and_then(|e| p.events(e)),
                 Command::PlayerState(update) => p.send_player_state(update),
+                Command::Controller(command) => {
+                    if let Some(waiting) = p.send_controller(command) {
+                        // The next pass tries again, ahead of every later command.
+                        let waiting = Command::Controller(waiting);
+                        shared.lock().commands.push_front(waiting);
+                        credit.queued = true;
+                    }
+                    Ok(())
+                }
             };
             drop(credit);
             if let Err(e) = result {
@@ -1905,6 +1996,8 @@ mod resource_tests {
                     last_arrival: None,
                     clock: None,
                     player: None,
+                    controller: None,
+                    controller_dropped: 0,
                 },
             }),
         })

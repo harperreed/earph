@@ -41,9 +41,13 @@ usage: earph [--runtime DIRECTORY] COMMAND
   devices        List outputs. Any part of a name selects one with --output.
   status [--json]  Show what the Engine is doing.
   pause | resume | stop | mute | unmute
-                 A Sendspin stream cannot pause, resume, or seek: pause stops it.
+                 On a Sendspin stream, pause and resume go to the server, which owns the queue.
+                 Stop, mute, and unmute always act here, whether or not a server answers.
+  next | previous
+                 Ask the Sendspin server to skip. The local queue has no such command.
   volume DB      Set the volume, for example: earph volume -30
-  seek POSITION  Jump to SECONDS or M:SS in the playing file.
+  seek POSITION  Jump to SECONDS or M:SS in the playing file, or ask the Sendspin server to.
+                 A server takes only the commands that it offers; `status` lists them.
   quit           Stop playback and the Engine.
 
 Naming an output with --output (or EARPH_OUTPUT) approves audio on that output.
@@ -341,16 +345,14 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
         if transport && state["session_id"].is_null() {
             return Err(Failure::playback("nothing is playing"));
         }
-        let sendspin = state["source"] == "sendspin";
-        if sendspin && arguments.command == "resume" {
-            return Err(sendspin::unsupported("resume"));
+        // The server owns a Sendspin stream, so pause and resume go to it. Stop stays local.
+        if state["source"] == "sendspin" {
+            match arguments.command.as_str() {
+                "pause" => return sendspin::upstream(&mut link, &state, "pause", None),
+                "resume" => return sendspin::upstream(&mut link, &state, "play", None),
+                _ => {}
+            }
         }
-        // A live stream cannot pause, so the Engine stops a Sendspin stream on a pause.
-        let done = if sendspin && arguments.command == "pause" {
-            "stopped (a Sendspin stream cannot pause)"
-        } else {
-            done
-        };
         if payload["method"] == "owner.shutdown" {
             // The Engine stops answering once it shuts down.
             link.mutate(payload, target())?;
@@ -411,6 +413,17 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
             || Target::Current,
             "Engine stopped",
         ),
+        "next" | "previous" => {
+            if !arguments.positional.is_empty() {
+                return Err(Failure::usage(format!(
+                    "{} takes no arguments",
+                    arguments.command
+                )));
+            }
+            let mut link = Link::open(&arguments.runtime, false)?;
+            let state = link.state()?;
+            sendspin::upstream(&mut link, &state, &arguments.command, None)
+        }
         "seek" => {
             let [value] = arguments.positional.as_slice() else {
                 return Err(Failure::usage("usage: earph seek SECONDS or M:SS"));
@@ -419,7 +432,8 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
             let mut link = Link::open(&arguments.runtime, false)?;
             let state = link.state()?;
             if state["source"] == "sendspin" {
-                return Err(sendspin::unsupported("seek"));
+                let position = Some(seconds.saturating_mul(1000));
+                return sendspin::upstream(&mut link, &state, "seek", position);
             }
             let rate = state["playback"]["format"]["sample_rate_hz"].as_u64();
             let (Some(rate), false) = (rate, state["session_id"].is_null()) else {

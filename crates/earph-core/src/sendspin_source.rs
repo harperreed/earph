@@ -247,6 +247,9 @@ pub struct SendspinSourceObservation {
     pub server_volume: u8,
     /// Whether the server muted this source. Earph's own mute is separate, and no server command changes it.
     pub server_muted: bool,
+    /// The transport commands that the server takes upstream now. A source reports none;
+    /// the Host runtime writes them for a live connection.
+    pub upstream: crate::sendspin_control::SendspinUpstream,
     /// The format that the server declared for its source. Sendspin declares none.
     pub original_format: SourceFormatFact<DeclaredSourceFormat>,
     /// The format that the active stream's start message named. Unknown while no stream is active.
@@ -266,6 +269,7 @@ impl SendspinSourceObservation {
             last_end_code: None,
             server_volume: 100,
             server_muted: false,
+            upstream: Default::default(),
             original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
             received_format: SourceFormatFact::unknown(SourceFormatUnknown::NoStream),
             output_format: SourceFormatFact::unknown(SourceFormatUnknown::NoOutput),
@@ -338,6 +342,7 @@ mod tests {
                 "last_end_code": null,
                 "server_volume": 100,
                 "server_muted": false,
+                "upstream": {"commands": [], "seek_max_ms": null, "sent": 0, "unsent": 0},
                 "original_format": {"format": null, "unknown_reason": "not_declared"},
                 "received_format": {"format": null, "unknown_reason": "no_stream"},
                 "output_format": {"format": null, "unknown_reason": "no_output"},

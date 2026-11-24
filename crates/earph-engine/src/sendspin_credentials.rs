@@ -119,13 +119,17 @@ impl AdmissionPolicy {
         !self.revoked.load(Ordering::Acquire) && self.expires.is_some_and(|e| Instant::now() < e)
     }
     fn permits(&self, roles: &[String], activities: &[String]) -> bool {
+        // The player offers these two roles, and the server may activate either or both.
+        let offered = roles
+            .iter()
+            .all(|role| role == "player@v1" || role == earph_sendspin::controller::ROLE);
         self.live()
             && match (roles, activities) {
                 ([], []) => self.idle,
                 ([], [activity]) if activity == "pairing" => self.pairing,
                 ([], [activity]) if activity == "playback" => self.playback_server.is_some(),
-                ([role], []) if role == "player@v1" => self.idle && self.playback_server.is_some(),
-                ([role], [activity]) if role == "player@v1" && activity == "playback" => {
+                (_, []) if offered => self.idle && self.playback_server.is_some(),
+                (_, [activity]) if offered && activity == "playback" => {
                     self.playback_server.is_some()
                 }
                 _ => false,

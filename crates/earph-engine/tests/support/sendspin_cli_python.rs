@@ -73,6 +73,17 @@ fn status(bench: &Bench) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+/// Sends one upstream command to the owner over IPC, as a controller without a verb for it does.
+fn upstream(bench: &Bench, command: &str) {
+    let state = status(bench);
+    let envelope = json!({"schema_version":1,"request_id":format!("upstream-{command}"),"zone_id":"main",
+        "owner_id":state["owner_id"],"session_id":state["session_id"],"expected_revision":state["revision"],
+        "payload":{"method":"sources.sendspin.command","command":command}});
+    let reply = earph_engine::request(&bench.directory.join("rt"), envelope.to_string().as_bytes());
+    let reply: Value = serde_json::from_slice(&reply.expect("the Engine answers")).unwrap();
+    assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
+}
+
 /// Runs only by name, with `EARPH_SENDSPIN_PEER` set to the launcher of the pinned Python peer.
 pub fn the_player_plays_streams_from_the_pinned_python_server() {
     let launcher = std::env::var_os("EARPH_SENDSPIN_PEER")
@@ -107,13 +118,14 @@ pub fn the_player_plays_streams_from_the_pinned_python_server() {
         "ready",
     );
     assert_eq!(ready["server_id"], bench.key.as_str());
-    assert_eq!(ready["source_hashes"].as_object().unwrap().len(), 12);
+    assert_eq!(ready["source_hashes"].as_object().unwrap().len(), 13);
     let url = format!("ws://{interface}:{}/sendspin", ready["port"]);
     let player = bench.sendspin(&["--server", &url, "--server-key", &bench.key]);
 
     // The strict pinned handshake accepted the player, and the pinned model read its hello.
     let hello = server.stage("hello");
-    assert_eq!(hello["roles"], json!(["player@v1"]));
+    // The player declares the controller role, which carries its transport commands upstream.
+    assert_eq!(hello["roles"], json!(["player@v1", "controller@v1"]));
     assert_eq!(hello["formats"], json!([["pcm", 2, 48000, 16]]));
     assert!(hello["buffer_capacity"].as_u64() > Some(0));
     assert_eq!(
@@ -163,6 +175,37 @@ pub fn the_player_plays_streams_from_the_pinned_python_server() {
             "a server command moved the Earph volume"
         );
     }
+
+    // The pinned controller model builds the server's offer, and the pinned command model reads each command.
+    let offer = json!({"command":"controller","seek_max_ms":200_000,
+        "commands":["play","pause","stop","next","previous","seek","volume","switch"]});
+    server.command(offer, "controller");
+    bench.wait("the status shows the offer", |state| {
+        state["sendspin_playback"]["upstream"]["seek_max_ms"] == 200_000
+    });
+    for (arguments, command, position_ms) in [
+        (&["pause"][..], "pause", Value::Null),
+        (&["resume"], "play", Value::Null),
+        (&["next"], "next", Value::Null),
+        (&["previous"], "previous", Value::Null),
+        (&["seek", "0:42"], "seek", json!(42_000)),
+        // The command has no verb for the server's stop: `earph stop` is local. The owner takes it over IPC.
+        (&[], "stop", Value::Null),
+    ] {
+        if arguments.is_empty() {
+            upstream(&bench, command);
+        } else {
+            let sent = bench.earph(arguments).finish();
+            assert_eq!(sent.status.code(), Some(0), "{}", text(&sent.stderr));
+        }
+        assert_eq!(
+            server.stage("command"),
+            json!({"stage":"command","unrecognized":null,"command":command,"position_ms":position_ms})
+        );
+    }
+    let state = status(&bench);
+    assert_eq!(state["source"], "sendspin", "{state}");
+    assert_eq!(state["sendspin_playback"]["upstream"]["sent"], 6, "{state}");
 
     // First stream. The server clears audio that waits for its anchor, as it does on a track change.
     server.command(json!({"command":"start"}), "start");

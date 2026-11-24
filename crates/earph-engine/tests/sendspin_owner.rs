@@ -75,7 +75,11 @@ mod linux {
             Some("owner") => owner(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 11] = [
+                let cases: [(&str, fn()); 12] = [
+                    (
+                        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+                        upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
+                    ),
                     (
                         "plays_the_stream_and_reports_unqualified_timing",
                         plays_the_stream_and_reports_unqualified_timing,
@@ -416,10 +420,13 @@ mod linux {
             }
         }
         fn query(&self, method: &str) -> Value {
+            self.query_with(json!({"method":method}))
+        }
+        fn query_with(&self, payload: Value) -> Value {
             let next = self.next.replace(self.next.get() + 1);
             let reply = self.send(&json!({
                 "schema_version":1,"request_id":format!("query-{next}"),"zone_id":"main",
-                "owner_id":null,"session_id":null,"expected_revision":null,"payload":{"method":method}
+                "owner_id":null,"session_id":null,"expected_revision":null,"payload":payload
             }));
             assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
             reply["receipt"]["result"]["value"].clone()
@@ -1081,6 +1088,98 @@ mod linux {
                 .iter()
                 .all(|byte| *byte == 0)
         );
+    }
+    /// The server owns its queue. Earph sends it the transport commands that it offers and keeps its own queue apart.
+    fn upstream_commands_reach_the_server_and_leave_the_local_queue_alone() {
+        let mut bench = Bench::gated(true);
+        let local_queue = bench.query_with(json!({"method":"queue.get","offset":0,"limit":8}));
+        assert_eq!(local_queue["entries"].as_array().unwrap().len(), 1);
+        let mut peer = bench.connect("player-1");
+        let offered = |bench: &Bench| bench.state()["sendspin_playback"]["upstream"].take();
+        let send = |command: Value| {
+            let mut payload = json!({"method":"sources.sendspin.command"});
+            let fields = payload.as_object_mut().unwrap();
+            fields.extend(command.as_object().unwrap().clone());
+            bench.command(payload, None)
+        };
+        let refused = |command: Value| {
+            let receipt = send(command);
+            assert_eq!(receipt["status"], "rejected", "{receipt}");
+            assert_eq!(
+                receipt["error"]["code"], "CAPABILITY_UNSUPPORTED",
+                "{receipt}"
+            );
+        };
+        // The server activated the player alone, so it takes no command.
+        assert_eq!(offered(&bench)["commands"], json!([]));
+        refused(json!({"command":"next"}));
+        // The server adds the controller role and says what it takes. The player declares its state again.
+        let declared = peer.activate_roles(json!(["player@v1", "controller@v1"]));
+        assert_eq!(declared["available"], true, "{declared}");
+        let all = ["play", "pause", "stop", "next", "previous", "seek"];
+        peer.controller_state(
+            &[all.as_slice(), &["volume", "shuffle"]].concat(),
+            Some(240_000),
+        );
+        bench.serve(&mut peer, "the owner shows the offered commands", |bench| {
+            offered(bench)["commands"] == json!(all)
+        });
+        assert_eq!(offered(&bench)["seek_max_ms"], 240_000);
+        let commands = [
+            json!({"command":"pause"}),
+            json!({"command":"play"}),
+            json!({"command":"next"}),
+            json!({"command":"previous"}),
+            json!({"command":"seek","position_ms":61_000}),
+            json!({"command":"stop"}),
+        ];
+        for command in &commands {
+            let receipt = send(command.clone());
+            assert_eq!(receipt["status"], "applied", "{receipt}");
+            assert_eq!(peer.await_command(), *command);
+        }
+        refused(json!({"command":"seek","position_ms":240_001}));
+        // No command changed Earph's session, its mute, or its local queue.
+        let state = bench.state();
+        assert_eq!(state["source"], "sendspin", "{state}");
+        assert_eq!(state["session_id"], "player-1");
+        assert_eq!(state["muted"], false);
+        assert_eq!(state["active_entry_id"], Value::Null);
+        let queue = json!({"method":"queue.get","offset":0,"limit":8});
+        assert_eq!(bench.query_with(queue.clone()), local_queue);
+        let counted = offered(&bench);
+        assert_eq!(
+            (&counted["sent"], &counted["unsent"]),
+            (&json!(6), &json!(0))
+        );
+        // The server withdraws what a live stream cannot do. The owner refuses those at once.
+        peer.controller_state(&["stop"], None);
+        bench.serve(&mut peer, "the owner shows the smaller offer", |bench| {
+            offered(bench)["commands"] == json!(["stop"])
+        });
+        refused(json!({"command":"next"}));
+        refused(json!({"command":"seek","position_ms":0}));
+        // Earph's own stop stays local. It ends the session at once and says the user's reason.
+        bench.apply(json!({"method":"sessions.stop"}));
+        let goodbye = peer.serve_to_close("the stop ends the connection");
+        assert_eq!(goodbye, Some(json!({"reason":"user_request"})));
+        bench.wait("the connection retires", |bench| {
+            bench.phase() == "disconnected"
+        });
+        // A local session sends nothing upstream, and the refused command leaves its queue alone.
+        assert_eq!(bench.start_local("local-1", false)["status"], "accepted");
+        bench.wait("the local file is prepared", |bench| {
+            bench.state()["transport"] == "buffering"
+        });
+        let playing_queue = bench.query_with(queue.clone());
+        assert_eq!(playing_queue["selected"], local_queue["entries"][0]["id"]);
+        refused(json!({"command":"next"}));
+        assert_eq!(bench.query_with(queue), playing_queue);
+        assert!(
+            !bench.drain_listener(),
+            "a local session connected to the server"
+        );
+        bench.shutdown();
     }
     /// A stop right after a takeover cancels both sources. A shutdown in a handover exits in time.
     fn a_stop_or_a_shutdown_during_a_handover_ends_cleanly() {

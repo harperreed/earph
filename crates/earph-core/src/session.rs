@@ -1589,6 +1589,13 @@ impl Session {
         {
             return self.apply_sendspin_start(command, device_id, *takeover, *drift_correction);
         }
+        if let Command::SendspinCommand {
+            command: upstream,
+            position_ms,
+        } = command.payload
+        {
+            return self.apply_sendspin_command(command, upstream, position_ms);
+        }
         if self.state.source == Some(SourceKind::HttpFlac) {
             self.validate_network_control(&command.payload, now_ns)?;
         }

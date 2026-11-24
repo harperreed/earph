@@ -2,7 +2,10 @@
 // ABOUTME: Lets the server move transport inside the user's session and nothing else.
 use super::*;
 use crate::{
-    sendspin_control::{ActiveConnection, SendspinConnection, SendspinSnapshot},
+    sendspin_control::{
+        ActiveConnection, SendspinConnection, SendspinSnapshot, SendspinUpstreamCommand,
+        SendspinUpstreamRequest, UPSTREAM_QUEUE,
+    },
     sendspin_source::{SendspinSourceEvent, SendspinSourceObservation, SendspinTransportPhase},
 };
 
@@ -52,7 +55,7 @@ impl Session {
             Command::Resume | Command::Seek { .. } | Command::SeekDsd { .. } => {
                 Err(EngineError::new(
                     ErrorCode::CapabilityUnsupported,
-                    "Sendspin cannot resume or seek; start a new session instead",
+                    "sessions.resume and sessions.seek act on local playback; send sources.sendspin.command to the Sendspin server",
                 ))
             }
             command if command.prepares_graph() || command.activates_graph() => {
@@ -157,6 +160,7 @@ impl Session {
             open: true,
             prepared: false,
             observation: None,
+            upstream: Default::default(),
         });
         self.local_boundary = None;
         self.local_admission = None;
@@ -178,6 +182,77 @@ impl Session {
         self.log(Some(command.request_id.clone()));
         Ok(ReceiptStatus::Accepted)
     }
+    /// Admits one transport command for the server that owns the queue of the Sendspin session.
+    /// It changes no transport state and never touches the local queue: the server answers with its stream.
+    /// Only a Sendspin session sends upstream, and only a command that the server's latest state offers.
+    pub(super) fn apply_sendspin_command(
+        &mut self,
+        command: &CommandEnvelope,
+        upstream: SendspinUpstreamCommand,
+        position_ms: Option<u64>,
+    ) -> Result<ReceiptStatus, EngineError> {
+        const UNSUPPORTED: ErrorCode = ErrorCode::CapabilityUnsupported;
+        let connection = self
+            .sendspin
+            .connection
+            .as_ref()
+            .filter(|connection| connection.open)
+            .filter(|_| self.state.source == Some(SourceKind::Sendspin))
+            .ok_or(EngineError::new(
+                UNSUPPORTED,
+                "no Sendspin session is active; an upstream command reaches only its server",
+            ))?;
+        if (upstream == SendspinUpstreamCommand::Seek) != position_ms.is_some() {
+            return Err(EngineError::new(
+                ErrorCode::AssetInvalid,
+                "a seek needs position_ms, and no other upstream command takes it",
+            ));
+        }
+        let offer = connection
+            .observation
+            .map(|observation| observation.upstream)
+            .unwrap_or_default();
+        if !offer.commands.contains(upstream) {
+            return Err(EngineError::new(
+                UNSUPPORTED,
+                "the Sendspin server does not offer this command now",
+            ));
+        }
+        if position_ms > offer.seek_max_ms {
+            return Err(EngineError::new(
+                UNSUPPORTED,
+                "the position lies beyond the seek range that the Sendspin server offers",
+            ));
+        }
+        if connection.upstream.len() >= UPSTREAM_QUEUE {
+            return Err(EngineError::new(
+                ErrorCode::SourceBusy,
+                "earlier upstream commands still wait for the Sendspin connection",
+            ));
+        }
+        let revision = increment(self.state.revision)?;
+        let event_sequence = self.next_session_event_sequence(false)?;
+        let request = SendspinUpstreamRequest {
+            command: upstream,
+            position_ms,
+        };
+        if let Some(connection) = &mut self.sendspin.connection {
+            connection.upstream.push_back(request);
+        }
+        self.state.revision = revision;
+        self.state.event_sequence = event_sequence;
+        self.log(Some(command.request_id.clone()));
+        Ok(ReceiptStatus::Applied)
+    }
+    /// Hands the Host runtime the next admitted upstream command of the connection that the session owns.
+    pub fn take_sendspin_upstream(&mut self, generation: u64) -> Option<SendspinUpstreamRequest> {
+        self.sendspin
+            .connection
+            .as_mut()
+            .filter(|connection| connection.open && connection.fence.generation == generation)?
+            .upstream
+            .pop_front()
+    }
     /// Ends session ownership after a stop, a pause, or an owner shutdown.
     /// The Host retires the workers.
     pub(super) fn release_sendspin(&mut self) {
@@ -190,10 +265,13 @@ impl Session {
             return;
         };
         connection.open = false;
+        // A command that has not left never reaches the server of an ended session.
+        connection.upstream.clear();
         if let Some(observation) = &mut connection.observation {
             // Core refuses the worker's closed observation once this session ends,
             // so Core drops the anchor here as the worker does when it closes.
             observation.phase = SendspinTransportPhase::Closed;
+            observation.upstream = Default::default();
             observation.timing.anchored = false;
             observation.timing.start_error_us = None;
             observation.timing.correction = crate::sendspin_source::SendspinTimingCorrection::None;
@@ -310,6 +388,11 @@ impl Session {
         prepared: bool,
     ) {
         if let Some(connection) = &mut self.sendspin.connection {
+            // A connection that takes nothing sends nothing. A lost one reports no offer,
+            // so a waiting command never reaches a later connection.
+            if observation.upstream.commands == Default::default() {
+                connection.upstream.clear();
+            }
             connection.observation = Some(observation);
             connection.open = open;
             connection.prepared = prepared;

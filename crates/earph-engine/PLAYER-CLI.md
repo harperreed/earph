@@ -159,8 +159,8 @@ Server volume 100 changes nothing. The status line shows `server volume N` below
 `status --json` shows `sendspin_playback.server_volume` and `sendspin_playback.server_muted`.
 Each run of `sendspin` starts at server volume 100.
 
-When `stop`, `pause`, `quit`, or Control-C ends the command, the player tells the server why before it disconnects.
-It says `user_request` for `stop`, `pause`, and Control-C, and `shutdown` for `quit`.
+When `stop`, `quit`, or Control-C ends the command, the player tells the server why before it disconnects.
+It says `user_request` for `stop` and Control-C, and `shutdown` for `quit`.
 The pinned server then removes the player from its list at once.
 
 A cleared stream, a gap in the stream, and an output underrun on Linux do not end the command.
@@ -184,9 +184,23 @@ It also refuses `wss://`, because this player has no TLS.
 If an Engine already runs at the runtime directory, `sendspin` refuses; run `earph quit` first.
 
 From another terminal, `status`, `stop`, `mute`, `unmute`, `volume`, and `quit` work.
-A live stream cannot pause, so `pause` stops a Sendspin stream, as `stop` does.
-It prints `stopped (a Sendspin stream cannot pause)`, and the `sendspin` command ends with exit status 0.
-`resume` and `seek` are not supported for a Sendspin stream.
+They act on this player at once, whether or not the server answers.
+
+The server owns the queue of a Sendspin stream, so these verbs go to the server:
+
+| Verb | Command for the server |
+| --- | --- |
+| `earph pause` | `pause` |
+| `earph resume` | `play` |
+| `earph next` | `next` |
+| `earph previous` | `previous` |
+| `earph seek 1:30` | `seek` to 90000 ms |
+
+Each prints `sent NAME to the Sendspin server` and exits with status 0. The server sends no reply, so the line says only that the command left.
+A server takes only the commands that it offers now. `earph status` lists them after `server takes`.
+A verb that the server does not offer fails with exit status 1 and names the offered commands. A seek beyond the server's range fails the same way.
+No verb changes the local queue, and `pause` no longer ends the stream. Use `earph stop` to end it.
+`next` and `previous` need a Sendspin stream. The local queue has no such command.
 
 `sendspin` ends with one `result` line and an exit status.
 

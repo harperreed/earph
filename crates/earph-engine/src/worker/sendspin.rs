@@ -551,6 +551,7 @@ impl SendspinPlayback {
             last_end_code: None,
             server_volume: self.stage.volume().get(),
             server_muted: self.stage.muted(),
+            upstream: Default::default(),
             // Sendspin declares no original format, and nothing stands in for it.
             original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
             // The player accepts one stream format, the format that the output opened with.
@@ -671,7 +672,8 @@ impl SendspinPlayback {
             let streaming = self.reducer.timeline.stream_active();
             match lease.event() {
                 SessionEvent::Activated(notice) => self.reducer.activated(
-                    notice.roles == ["player@v1"] && notice.activities == ["playback"],
+                    notice.roles.iter().any(|role| role == "player@v1")
+                        && notice.activities == ["playback"],
                 )?,
                 // The transport returned an unsent player state. Declare it again.
                 SessionEvent::Unsent(_) => self.reducer.declared = None,

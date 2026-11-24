@@ -322,11 +322,52 @@ fn last_end(playback: &Value) -> Option<String> {
         _ => return None,
     })
 }
-/// The refusal for a control that a live stream cannot honor.
-pub fn unsupported(command: &str) -> Failure {
-    Failure::playback(format!(
-        "{command} is not supported for a Sendspin stream; use mute or stop"
-    ))
+/// The commands that the server of the stream takes upstream now.
+fn offered(state: &Value) -> Vec<&str> {
+    let commands = state["sendspin_playback"]["upstream"]["commands"].as_array();
+    let names = commands.into_iter().flatten();
+    names.filter_map(Value::as_str).collect()
+}
+/// Sends one transport command to the server that owns the queue of the stream.
+/// The local queue takes none of these, and the Engine checks the server's offer again.
+pub fn upstream(
+    link: &mut Link,
+    state: &Value,
+    command: &str,
+    position_ms: Option<u64>,
+) -> Outcome<u8> {
+    if state["source"] != "sendspin" {
+        return Err(Failure::playback(format!(
+            "{command} goes to a Sendspin server, and no Sendspin stream is active"
+        )));
+    }
+    let offered = offered(state);
+    if !offered.contains(&command) {
+        let offer = match offered.is_empty() {
+            true => "no command".to_owned(),
+            false => offered.join(", "),
+        };
+        return Err(Failure::playback(format!(
+            "the Sendspin server does not offer {command} now; it offers {offer}. `earph stop` ends the stream"
+        )));
+    }
+    let limit = state["sendspin_playback"]["upstream"]["seek_max_ms"].as_u64();
+    if let (Some(position), Some(limit)) = (position_ms, limit)
+        && position > limit
+    {
+        return Err(Failure::playback(format!(
+            "the Sendspin server seeks up to {}",
+            clock(limit / 1000, 1)
+        )));
+    }
+    let mut payload = json!({"method": "sources.sendspin.command", "command": command});
+    if let Some(position) = position_ms {
+        payload["position_ms"] = json!(position);
+    }
+    link.mutate(payload, Target::Current)?;
+    // The protocol has no reply, so this says only that the command left for the server.
+    println!("sent {command} to the Sendspin server");
+    Ok(0)
 }
 fn phase(state: &Value) -> &'static str {
     match (
@@ -367,6 +408,10 @@ pub fn status_line(state: &Value) -> String {
     }
     if playback["server_muted"] == true {
         line.push_str("  server muted");
+    }
+    let offered = offered(state);
+    if !offered.is_empty() {
+        line.push_str(&format!("  server takes {}", offered.join(", ")));
     }
     line.push_str("  sync unqualified");
     if let Some(error) = playback["timing"]["start_error_us"].as_i64() {

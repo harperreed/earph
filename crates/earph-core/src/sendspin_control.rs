@@ -5,7 +5,78 @@ use crate::{
     ids::{Epochs, SessionId},
     sendspin_source::{SendspinSourceObservation, SendspinTransportPhase},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize, Serializer};
+use std::collections::VecDeque;
+
+/// A transport command for the server that owns the queue of a Sendspin session.
+/// The controller role of the Sendspin specification defines each of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SendspinUpstreamCommand {
+    Play,
+    Pause,
+    Stop,
+    Next,
+    Previous,
+    /// An absolute position in the current track. It needs `position_ms`.
+    Seek,
+}
+impl SendspinUpstreamCommand {
+    pub const ALL: [Self; 6] = [
+        Self::Play,
+        Self::Pause,
+        Self::Stop,
+        Self::Next,
+        Self::Previous,
+        Self::Seek,
+    ];
+}
+
+/// A set of upstream commands. It serializes as the list of their names.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SendspinUpstreamCommands(u8);
+impl SendspinUpstreamCommands {
+    pub fn insert(&mut self, command: SendspinUpstreamCommand) {
+        self.0 |= 1 << command as u8;
+    }
+    pub fn contains(self, command: SendspinUpstreamCommand) -> bool {
+        self.0 & (1 << command as u8) != 0
+    }
+}
+impl Serialize for SendspinUpstreamCommands {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let offered = SendspinUpstreamCommand::ALL
+            .into_iter()
+            .filter(|command| self.contains(*command));
+        serializer.collect_seq(offered)
+    }
+}
+
+/// What the server of the current connection takes upstream. The Host runtime writes these facts.
+/// The default is a source without a live connection: it takes nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct SendspinUpstream {
+    /// The commands that the server's latest controller state offers, of those that Earph sends.
+    /// Empty while the server has not activated the controller role or has sent no state.
+    pub commands: SendspinUpstreamCommands,
+    /// The largest position that a seek may name. `None` while the server offers no seek.
+    pub seek_max_ms: Option<u64>,
+    /// Admitted commands that the transport took for this connection. The protocol has no reply,
+    /// so this count does not say that the server acted.
+    pub sent: u64,
+    /// Admitted commands that never left, because the offer or the connection changed first.
+    pub unsent: u64,
+}
+
+/// One admitted upstream command that waits for the Host runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SendspinUpstreamRequest {
+    pub command: SendspinUpstreamCommand,
+    /// Present for a seek only.
+    pub position_ms: Option<u64>,
+}
+/// The Host runtime takes requests on every owner loop pass, so a longer queue means a stalled owner.
+pub(crate) const UPSTREAM_QUEUE: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -58,6 +129,8 @@ pub(crate) struct ActiveConnection {
     /// True after the server learned that this player is available.
     pub prepared: bool,
     pub observation: Option<SendspinSourceObservation>,
+    /// Admitted upstream commands that the Host runtime has not taken yet.
+    pub upstream: VecDeque<SendspinUpstreamRequest>,
 }
 
 #[derive(Debug, Clone, Default)]

@@ -110,7 +110,10 @@ mod linux {
             ("refuses", refuses_bad_arguments_before_it_starts_anything),
             ("wrong_key", a_wrong_server_key_fails_without_audio),
             ("interrupt", an_interrupt_stops_the_stream_and_the_engine),
-            ("pause", pause_stops_the_stream_and_ends_the_command),
+            (
+                "upstream",
+                transport_verbs_go_to_the_server_and_stop_stays_local,
+            ),
             ("stop", stop_from_another_terminal_ends_the_command),
             ("quit", quit_from_another_terminal_ends_the_command),
             (
@@ -924,25 +927,64 @@ mod linux {
         assert!(text(&output.stdout).contains("result   interrupted"));
         bench.no_engine_remains();
     }
-    fn pause_stops_the_stream_and_ends_the_command() {
+    fn transport_verbs_go_to_the_server_and_stop_stays_local() {
         let bench = Bench::new();
         let (player, mut peer, _) = bench.streaming();
         let mute = bench.meanwhile(&mut peer, bench.earph(&["mute"]));
         assert_eq!(mute.status.code(), Some(0), "{}", text(&mute.stderr));
         let status = text(&bench.meanwhile(&mut peer, bench.earph(&["status"])).stdout);
         assert!(status.contains("muted"), "{status}");
-        for arguments in [&["resume"][..], &["seek", "10"]] {
-            let refused = bench.meanwhile(&mut peer, bench.earph(arguments));
+        // The server has offered no command, so each verb is refused and the stream plays on.
+        let verbs = [
+            (&["pause"][..], json!({"command":"pause"})),
+            (&["resume"], json!({"command":"play"})),
+            (&["next"], json!({"command":"next"})),
+            (&["previous"], json!({"command":"previous"})),
+            (
+                &["seek", "1:05"],
+                json!({"command":"seek","position_ms":65_000}),
+            ),
+        ];
+        let refused = |peer: &mut peer::PlayerPeer, arguments: &[&str], reason: &str| {
+            let refused = bench.meanwhile(peer, bench.earph(arguments));
             let refusal = text(&refused.stderr);
             assert_eq!(refused.status.code(), Some(1), "{arguments:?}: {refusal}");
-            let message = format!("{} is not supported for a Sendspin stream", arguments[0]);
-            assert!(refusal.contains(&message), "{arguments:?}: {refusal}");
+            assert!(refusal.contains(reason), "{arguments:?}: {refusal}");
+        };
+        for (arguments, command) in &verbs {
+            let reason = format!(
+                "the Sendspin server does not offer {} now",
+                command["command"]
+            );
+            refused(&mut peer, arguments, &reason.replace('"', ""));
         }
         assert_eq!(bench.state()["transport"], "playing");
-        // The pause cancels the connection, so the peer has nothing left to answer.
-        let pause = bench.earph(&["pause"]).finish();
-        assert_eq!(pause.status.code(), Some(0), "{}", text(&pause.stderr));
-        assert!(text(&pause.stdout).contains("stopped (a Sendspin stream cannot pause)"));
+        // The server activates the controller role and offers its commands. Each verb then reaches it.
+        peer.activate_roles(json!(["player@v1", "controller@v1"]));
+        peer.controller_state(&["play", "pause", "next", "previous", "seek"], Some(90_000));
+        bench.serve(&mut peer, "the Engine shows the offer", |state| {
+            state["sendspin_playback"]["upstream"]["seek_max_ms"] == 90_000
+        });
+        for (arguments, command) in &verbs {
+            let sent = bench.meanwhile(&mut peer, bench.earph(arguments));
+            assert_eq!(sent.status.code(), Some(0), "{}", text(&sent.stderr));
+            let name = command["command"].as_str().unwrap();
+            let done = format!("sent {name} to the Sendspin server");
+            assert!(text(&sent.stdout).contains(&done), "{arguments:?}");
+            assert_eq!(peer.await_command(), *command);
+        }
+        refused(
+            &mut peer,
+            &["seek", "1:31"],
+            "the Sendspin server seeks up to 1:30",
+        );
+        let status = text(&bench.meanwhile(&mut peer, bench.earph(&["status"])).stdout);
+        let takes = "server takes play, pause, next, previous, seek";
+        assert!(status.contains(takes), "{status}");
+        // No verb ended the session. The stop is local and ends it without the server.
+        assert_eq!(bench.state()["source"], "sendspin");
+        let stop = bench.earph(&["stop"]).finish();
+        assert_eq!(stop.status.code(), Some(0), "{}", text(&stop.stderr));
         let output = player.finish();
         assert_eq!(output.status.code(), Some(0));
         assert!(text(&output.stdout).contains("result   ended"));

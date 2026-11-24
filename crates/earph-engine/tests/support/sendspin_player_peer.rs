@@ -33,6 +33,8 @@ pub struct PlayerPeer {
     reader: Reassembler,
     origin: Instant,
     client_public: [u8; 32],
+    /// The controller objects of the client's commands, in arrival order.
+    commands: std::collections::VecDeque<Value>,
 }
 /// Builds the server's first Noise message for one client and one secret.
 fn offer(
@@ -100,6 +102,7 @@ impl PlayerPeer {
             reader: Reassembler::new(MessageLimits::default()),
             origin,
             client_public,
+            commands: Default::default(),
         };
         peer.send_json("server/hello", json!({"name":"Server"}));
         peer.await_json("client/hello", false);
@@ -165,6 +168,29 @@ impl PlayerPeer {
     pub fn command(&mut self, player: Value) {
         self.send_json("server/command", json!({"player":player}));
     }
+    /// Sends the controller state, as the server that owns the queue does after it activates the role.
+    pub fn controller_state(&mut self, commands: &[&str], seek_max_ms: Option<u64>) {
+        let mut controller = json!({"supported_commands":commands,"volume":100,"muted":false,
+            "repeat":"off","shuffle":false});
+        if let Some(seek_max_ms) = seek_max_ms {
+            controller["seek_max_ms"] = json!(seek_max_ms);
+        }
+        self.send_json("server/state", json!({"controller":controller}));
+    }
+    /// Serves clock probes until the client has sent a command, and returns its controller object.
+    /// Every serving method keeps the commands that arrive meanwhile.
+    pub fn await_command(&mut self) -> Value {
+        let deadline = Instant::now() + STAGE;
+        loop {
+            if let Some(command) = self.commands.pop_front() {
+                return command;
+            }
+            assert!(Instant::now() < deadline, "peer stage deadline: command");
+            if let Some(message) = self.poll() {
+                self.application(&message, true);
+            }
+        }
+    }
     /// Serves clock probes until the client reports its state, and returns the player object.
     pub fn await_player_state(&mut self) -> Value {
         self.await_json("client/state", true)["player"].take()
@@ -211,9 +237,14 @@ impl PlayerPeer {
     /// Activates the player role, then serves clock probes until the client reports availability.
     /// Returns the state that the client declared: its availability and its player object.
     pub fn activate_player(&mut self) -> Value {
+        self.activate_roles(json!(["player@v1"]))
+    }
+    /// Activates the given roles for playback, as a server does that also takes controller commands.
+    /// Returns the state that the client declared for the new activation.
+    pub fn activate_roles(&mut self, roles: Value) -> Value {
         self.send_json(
             "server/activate",
-            json!({"activities":["playback"],"active_roles":["player@v1"]}),
+            json!({"activities":["playback"],"active_roles":roles}),
         );
         loop {
             let state = self.await_json("client/state", true);
@@ -310,6 +341,10 @@ impl PlayerPeer {
     fn application(&mut self, message: &Complete, answer_time: bool) -> Option<Envelope> {
         assert_eq!(message.id, 0, "the client sends JSON only");
         let envelope = Envelope::parse(&message.body).unwrap();
+        if envelope.kind == "client/command" {
+            self.commands
+                .push_back(envelope.payload["controller"].clone());
+        }
         if envelope.kind != "client/time" {
             return Some(envelope);
         }
