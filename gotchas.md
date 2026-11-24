@@ -176,6 +176,13 @@
   Keep the silent preamble in a capture: a gain ramp turns 16-bit pattern frames into other valid pattern frames.
   See the [loopback timing capture](docs/sendspin-runtime.md#loopback-timing-capture).
 
+- A Sendspin chunk error measures drift only on an output that reports held frames.
+  The ALSA null and file devices report none, and their error is the server's head start, not drift.
+  Steer on `timing.drift_error_us`, never on `timing.last_error_us`: a stall moves one chunk error by its whole length.
+  The estimate ignores an error more than 2 ms away, so feed a test no error beyond that step, or the estimate stops.
+  A drift test needs live pacing: send each chunk about 300 ms before its timestamp, or the timeline budget ends the source.
+  See `Drift` in [the scheduler](crates/earph-engine/src/sendspin_schedule.rs) and [Drift correction](docs/sendspin-runtime.md#drift-correction).
+
 - A WebSocket close code tells nothing about why a Sendspin server closed.
   The pinned aiosendspin server closes without a code, so a stop, a dropped client, and a failed writer all send 1000.
   Its one refusal that differs from a restart is `server/unpair`. Never end a reconnect on a close code.

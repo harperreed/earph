@@ -54,7 +54,7 @@ Compute `lead = target - (now + reported_delay)`.
 If the lead exceeds 5 ms, wait. If it is positive and shorter, prepend that much silence.
 If the chunk is late, drop whole chunks first, then frames.
 After the anchor, write contiguously and record `error = (now + delay) - target` at each chunk.
-This slice applies no drift correction. State reports the measured error and `correction: "none"`.
+U1 to U10 apply no drift correction. U11 averages that error and corrects drift by whole frames.
 
 Call `advance_server_time` every tick with a non-decreasing value.
 Never block longer than `Output::wait`; the event queue has no backpressure.
@@ -81,6 +81,7 @@ Count a starved output and each chunk that is more than 20 ms late. Act on neith
 | U8 | Landed. Keep the output running on idle silence | 200 / 500 | U5 |
 | U9 | Landed. Count the Core Audio device's reported latency in the schedule | 150 / 350 | U8 |
 | U10 | Landed. Keep the output running through a full clear; count starvation | 190 / 420 | U8 |
+| U11 | Landed. Estimate drift and correct it by whole frames | 300 / 760 | U10 |
 
 ### U1: thinnest sample path
 
@@ -346,6 +347,32 @@ One run of six segments with a stream end between them lost 61 and 46 tail frame
 
 No run starved the output, so no run had shown `starved_frames` move on a Mac. Later runs did; see "Tail frames".
 A Bluetooth output and a real Music Assistant skip remain untested with this change.
+
+### U11: drift correction
+
+Requirement `SRC-03`. Linux only, tested against simulated clocks.
+
+- Method: whole frames, dropped or repeated at a chunk start. The pinned player specification suggests it.
+  `docs/SPEC.md` leaves the method open and demands that state shows each changed sample.
+  A resampler needs a DSP graph on the Sendspin path, which carries 16-bit frames today. That stays out of scope.
+- The scheduler averages the chunk errors of one anchor over 500 ms of audio into `timing.drift_error_us`.
+  It ignores an error more than 2 ms from that estimate, and an output that reports no held frames.
+- Correction starts beyond 0.4 ms and stops within 0.1 ms. A chunk gives or takes at most one frame in 200.
+- Two seconds of ignored errors, or an estimate beyond 51 ms, anchor the next chunk again. `timing.resyncs` counts it.
+  This differs from the rule that the U10 review removed. That rule anchored a single late chunk again.
+  This one needs two seconds of late audio, and the correction that follows undoes any wrong step.
+- Simulated in the scheduler tests, one hour each: 50 ppm within 0.50 ms, 500 ppm within 0.91 ms, no frame changed without drift.
+- Simulated in the clocked worker tests, in real time, with a capture that accounts for every frame:
+  500 ppm slow for 8 s dropped 169 frames and 500 ppm fast repeated 168. No chunk error exceeded 0.66 ms.
+  50 ppm slow for 14 s dropped 16 frames. No drift for 5 s changed no frame.
+- Details and limits: [Drift correction](../../sendspin-runtime.md#drift-correction).
+
+Open:
+
+- No run with two independent clocks, and no Mac capture with this correction.
+- A one-sided report jitter, as the Mac queue clock shows, can cause a correction of up to 0.67 ms after an anchor.
+- No listening test or distortion measurement of the frame steps.
+- The fidelity policy does not gate the correction.
 
 ### U6: independent producer and documents
 
@@ -775,13 +802,15 @@ Record over SSH through a tmux session that a desktop Terminal started. A plain 
 - Event queue overflow ends the connection. Keep `buffer_capacity` small and the worker step non-blocking.
 - A state declaration that races a completed clock burst ends the connection with a clock error.
 - Cancel or peer close discards queued audio events. Tests confirm submission before end or close.
-- Uncorrected drift grows without bound; a slow output eventually exhausts the timeline budget.
+- Drift correction rests on the output's held-frame report. A biased report biases the correction, and no capture has checked it.
+- Drift above 0.4 % resyncs about every two seconds. Each resync drops audio or inserts silence.
 - Tests need a private non-loopback interface, as existing network tests do.
 - A direct `tungstenite` dev-dependency may need a dependency inventory update.
 
 ## Out of scope
 
-Drift correction, resampling, and any synchronization accuracy claim.
+Resampling, a drift correction through the resampler, and any synchronization accuracy claim.
+Drift qualification on two independent clocks.
 Physical and acoustic timing qualification.
 TLS, FLAC, Opus, DSD carriage, metadata and controller roles.
 A DSP graph on the Sendspin path. Takeover into or out of Sendspin.
