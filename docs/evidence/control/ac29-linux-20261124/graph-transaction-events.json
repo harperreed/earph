@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file device feeding a FIFO with a null slave",
+    "hardware_output": false
+  },
+  "command": [
+    "earph-engine",
+    "owner",
+    "--runtime",
+    "<new private runtime>"
+  ],
+  "fixture": "196608 stereo frames at 48000 Hz. Every signed little-endian 16-bit frame holds [10000, -10000].",
+  "fixture_sha256": "39b00f43b442a78b65f0a580521fe5d2352fcdb991a691218e079ee6870df4bd",
+  "graph_sha256": "1f45f5610cc151caec903692fcd4ff0dcf1d7c9a1a54b77fd9d1409b53ba8b74",
+  "harness_version": "earph-engine 0.1.0, version-one framed Unix IPC, GDB 17.1",
+  "started_at": "2026-11-24T15:19:49Z",
+  "finished_at": "2026-11-24T15:19:54Z",
+  "evidence_id": "control-graph-transaction-linux-20261124",
+  "requirement_ids": [
+    "CTL-02",
+    "DSP-05"
+  ],
+  "acceptance_ids": [
+    "AC-29"
+  ],
+  "requirements": {
+    "CTL-02": "partial",
+    "DSP-05": "partial"
+  },
+  "acceptance": {
+    "AC-29": "partial"
+  },
+  "scope": "Owner transactions, rejection paths, activation and software PCM. The sibling resource lifecycle record combines this run with the thread trace and AC-36.",
+  "product": {
+    "running_build": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": true,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "source_comparison": "The source digest matches the 319 Engine inputs at the recorded comparison commit. The AC-36 API concurrency record describes the comparison."
+  },
+  "procedure": [
+    "Select compatible conversion on the private software output. Grant consent, enqueue the fixture and start the selected session.",
+    "Prepare and commit a zero-delay stereo float64 gain graph at 0.75. Unmute at the default software level of -40 dB.",
+    "While playing, prepare a delay of 16777216 frames and then a gain of 101. Compare active and configured graphs after each failure.",
+    "Submit a prepare for another session. Submit a stereo matrix with three coefficients against the running session.",
+    "Prepare gain 0.375 at revision 9. Reapply the current mute setting to advance the revision and retain the older commit envelope.",
+    "Release two connections together at revision 10. One proposes gain 0.25 and the other proposes 0.5.",
+    "Release three commit connections together. Two have unique request IDs for the winning candidate. The third holds the earlier revision and token.",
+    "Replay the accepted commit on a fresh connection. Read its terminal receipt, graph.inspect, state.get and events.get.",
+    "Drain the queued old PCM. Check that capture stays still while the installed graph is muted. Unmute, read through the last frame and inspect graph resources."
+  ],
+  "expected_result": "One candidate installs. Failed proposals preserve the active graph. Stale targets and revisions fail. Explicit unmute resumes the bounded output at the retained source position.",
+  "observed_result": {
+    "baseline": {
+      "revision": 9,
+      "graph_epoch": 1,
+      "hash": "eebdd5d833bcf8d084bd81f15eb16dc44c1301cc72277a53dd9df960b61b9980",
+      "resources": {
+        "pending_retirements": 0,
+        "preparing_or_candidate": false,
+        "resident_bytes": 2104375
+      },
+      "captured_frames": 3136
+    },
+    "preparation_failures": [
+      {
+        "case": "memory",
+        "error": {
+          "code": "RESOURCE_BUDGET_EXCEEDED",
+          "message": "graph resource budget exceeded"
+        },
+        "graph_epoch": 1,
+        "revision": 9,
+        "active_and_configured_unchanged": true
+      },
+      {
+        "case": "headroom",
+        "error": {
+          "code": "SAFETY_POLICY_BLOCKED",
+          "message": "graph requires more software headroom"
+        },
+        "graph_epoch": 1,
+        "revision": 9,
+        "active_and_configured_unchanged": true
+      }
+    ],
+    "invalid_graph": {
+      "status": "rejected",
+      "error": {
+        "code": "GRAPH_INVALID",
+        "message": "matrix requires output by input coefficients"
+      },
+      "revision": 9
+    },
+    "wrong_session": {
+      "status": "rejected",
+      "error": {
+        "code": "STALE_SESSION",
+        "message": "session or zone target changed"
+      },
+      "revision": 9
+    },
+    "previously_prepared_candidate": {
+      "revision": 9,
+      "graph_hash": "d75eae4c103d476a1421efa3c8388938cc27efd774d07c7ab4085ef4c0ace121",
+      "new_revision": 10,
+      "concurrent_commit": {
+        "status": "rejected",
+        "error": {
+          "code": "STALE_REVISION",
+          "message": "refresh expected revision"
+        },
+        "revision": 11
+      }
+    },
+    "concurrent_receipts": {
+      "prepare": [
+        {
+          "status": "accepted",
+          "revision": 10
+        },
+        {
+          "status": "rejected",
+          "error": {
+            "code": "SOURCE_BUSY",
+            "message": "another graph operation owns the preparation slot"
+          },
+          "revision": 10
+        }
+      ],
+      "winning_gain": 0.25,
+      "commits": [
+        {
+          "status": "accepted",
+          "revision": 11
+        },
+        {
+          "status": "rejected",
+          "error": {
+            "code": "STALE_REVISION",
+            "message": "refresh expected revision"
+          },
+          "revision": 11
+        }
+      ],
+      "settled": {
+        "status": "applied",
+        "activation_frame": 0,
+        "revision": 12
+      },
+      "stale_commit": {
+        "status": "rejected",
+        "error": {
+          "code": "STALE_REVISION",
+          "message": "refresh expected revision"
+        },
+        "revision": 12
+      },
+      "identical_terminal_replay": true
+    },
+    "transition": {
+      "baseline_activation_frame": 0,
+      "activation_frame": 0,
+      "source_position": 27008,
+      "frames_before_unmute": 27008,
+      "old_revision": 10,
+      "new_revision": 12,
+      "old_graph_epoch": 1,
+      "new_graph_epoch": 2,
+      "new_hash": "1f45f5610cc151caec903692fcd4ff0dcf1d7c9a1a54b77fd9d1409b53ba8b74",
+      "muted": true,
+      "resources": {
+        "pending_retirements": 0,
+        "preparing_or_candidate": false,
+        "resident_bytes": 2104375
+      }
+    },
+    "events": [
+      {
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "error": null,
+        "monotonic_ns": 113414618,
+        "muted": false,
+        "revision": 10,
+        "sequence": 79,
+        "transport": "playing"
+      },
+      {
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "error": null,
+        "monotonic_ns": 113770279,
+        "muted": true,
+        "revision": 11,
+        "sequence": 80,
+        "transport": "reconfiguring"
+      },
+      {
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "error": null,
+        "monotonic_ns": 119098980,
+        "muted": true,
+        "revision": 12,
+        "sequence": 81,
+        "transport": "buffering"
+      },
+      {
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "error": null,
+        "monotonic_ns": 119859299,
+        "muted": false,
+        "revision": 13,
+        "sequence": 83,
+        "transport": "buffering"
+      }
+    ],
+    "capture": {
+      "input_frames": 196608,
+      "bytes": 786432,
+      "frames": 196608,
+      "channels": 2,
+      "input_sample": [
+        10000,
+        -10000
+      ],
+      "first_frame_and_left_sample": [
+        [
+          0,
+          75
+        ],
+        [
+          27008,
+          25
+        ]
+      ],
+      "stereo_opposites": true,
+      "sha256": "215429945d874b1a778e7472f822ddf7ae09515fbc6d149d1353a513e686d9cd",
+      "source_sha256": "39b00f43b442a78b65f0a580521fe5d2352fcdb991a691218e079ee6870df4bd",
+      "final_submitted": 169600,
+      "saturations": 0
+    },
+    "capture_interpretation": "Activation frame zero starts the reopened stream. At source frame 27008 the left sample fell from 75 to 25. The right sample had the opposite sign throughout. All 196608 fixture frames reached the capture.",
+    "actor_revision": "The winning commit consumed revision 11 on acceptance and published revision 12 on installation. Its single graph epoch incremented from 1 to 2."
+  }
+}
