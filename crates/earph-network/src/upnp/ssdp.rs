@@ -15,6 +15,13 @@ const GROUP: SocketAddrV4 = SocketAddrV4::new(SSDP_GROUP, 1900);
 const RENDERER: &str = "urn:schemas-upnp-org:device:MediaRenderer:1";
 const MAX_DATAGRAM: usize = 2048;
 const MAX_SCHEDULED: usize = 32;
+pub(super) const DISCOVERY_POLL_MS: u64 = 20;
+
+fn search_delay(random: u64, mx_seconds: u64) -> Duration {
+    // Leave the listener one poll to send the reply before its MX deadline.
+    let latest_ms = mx_seconds * 1000 - DISCOVERY_POLL_MS;
+    Duration::from_millis(random % (latest_ms + 1))
+}
 #[derive(Debug, PartialEq, Eq)]
 pub enum SearchError {
     Malformed,
@@ -193,11 +200,11 @@ impl SsdpScheduler {
             .checked_add(1)
             .ok_or(SearchError::ResourceBudgetExceeded)?;
         for (index, bytes) in responses.into_iter().enumerate() {
-            let ms = self.random.hash_one((self.nonce, index, peer)) % (search.mx * 1000 + 1);
+            let delay = search_delay(self.random.hash_one((self.nonce, index, peer)), search.mx);
             self.queue.push(Scheduled {
                 peer,
                 bytes: bytes.into(),
-                due: now + Duration::from_millis(ms),
+                due: now + delay,
                 expires,
             });
         }
@@ -388,6 +395,20 @@ impl SsdpEndpoint {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_delay_leaves_a_poll_before_the_reply_expires() {
+        let deadline = Duration::from_secs(1);
+        let poll = Duration::from_millis(DISCOVERY_POLL_MS);
+        // A draw in the last millisecond used to miss expiry between two polls.
+        for draw in [0, 979, 980, 995, 999, 1000, u64::MAX] {
+            let due = search_delay(draw, 1);
+            assert!(
+                due + poll <= deadline,
+                "reply due at {due:?} may expire before the next poll"
+            );
+        }
+    }
 
     #[test]
     fn advertisements_and_replies_share_a_rolling_global_rate_bound() {

@@ -216,7 +216,7 @@ impl HttpSurface {
                 if let Ok(endpoint)=discovery_rx.try_recv(){discovery=Some(endpoint);}
                 if let Some(endpoint)=discovery.as_mut() && let Err(error)=endpoint.poll(){failure=Some(error);break;}
                 while connections.try_join_next().is_some(){}
-                match tokio::time::timeout(Duration::from_millis(20),listener.accept()).await{
+                match tokio::time::timeout(Duration::from_millis(super::ssdp::DISCOVERY_POLL_MS),listener.accept()).await{
                     Ok(Ok((mut stream,peer)))=>{
                         let reserved=thread_shared.budget.request();
                         if reserved.is_none(){let _=tokio::time::timeout(Duration::from_millis(100),stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")).await;continue;}
