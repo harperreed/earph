@@ -183,7 +183,8 @@
   An output that reports no held frames measures nothing: the ALSA null and file devices give the server's head start instead.
   Dropping and repeating frames is a modification. It needs the start's `drift_correction`, and a strict output refuses it.
   In a hand-fed scheduler test, keep each error within 2 ms of the average, or the average ignores it.
-  A drift test needs live pacing: send each chunk about 300 ms before its timestamp, or the timeline budget ends the source.
+  Pace drift fixtures in media time. Send each chunk 300 ms ahead and wait for admission before advancing time.
+  If the simulated output follows elapsed host time, a paused test thread can exhaust its buffer and close the peer.
   See `Drift` in [the scheduler](crates/earph-engine/src/sendspin_schedule.rs) and [Drift correction](docs/sendspin-runtime.md#drift-correction).
 
 - A WebSocket close code tells nothing about why a Sendspin server closed.

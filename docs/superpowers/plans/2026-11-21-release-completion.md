@@ -51,7 +51,8 @@ See [delivery evidence](../../evidence/packaging/macos-user-install-20261121.jso
 
 Root owns canonical integration, full checks, independent review, commits, and publication.
 Workers own disjoint implementation files and retain failing-baseline and passing-test evidence.
-The dashboard maintainer owns the existing progress page and its status source.
+Assign one subagent to the [progress dashboard](../../../dashboard/README.md) at session start.
+Doctor Biz requested updates at milestones and hourly during active work. Send the subagent new evidence as it lands.
 Do not create another output owner, credential store, transport, requirement catalog, or progress page.
 
 ## Gates that implementation cannot manufacture

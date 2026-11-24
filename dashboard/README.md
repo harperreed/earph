@@ -5,7 +5,12 @@ The machine's Tailscale identity authenticates publication.
 No API key is needed.
 The [artifact host skill](https://artifacts.folk-fujita.ts.net/skill.md) defines the publishing and live-data contracts.
 
-Edit `dashboard/status.json` after verified work changes.
+Assign one subagent to maintain this page during active release work.
+Give that subagent the evidence at each verified milestone, gate failure, and handoff.
+During active work, have it check the page at least once an hour, even between milestones.
+At session start or resume, read the last live update and refresh it if the hourly check is due.
+The subagent updates `dashboard/status.json`, publishes changed facts, and confirms the live readback.
+If the facts still match the page, keep the existing evidence timestamp.
 Record the verification boundary and the remaining qualification limits.
 Label inferred causes.
 If a trace omits a state value, do not present that state as observed.
