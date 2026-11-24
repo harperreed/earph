@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Two idle private owners with no output consent"
+  },
+  "harness_version": "earph-engine 0.1.0, earph-correction-import and framed Unix IPC",
+  "started_at": "2026-11-24T15:23:50Z",
+  "finished_at": "2026-11-24T15:23:52Z",
+  "evidence_id": "correction-asset-manifest-linux-20261124",
+  "requirement_ids": [
+    "DSP-06",
+    "DSP-07",
+    "PROF-03",
+    "COR-01"
+  ],
+  "acceptance_ids": [
+    "AC-30"
+  ],
+  "requirements": {
+    "DSP-06": "partial",
+    "DSP-07": "partial",
+    "PROF-03": "partial",
+    "COR-01": "partial"
+  },
+  "acceptance": {
+    "AC-30": "partial"
+  },
+  "scope": "Exact source, graph, profile and provenance objects for all five packages. The sibling round-trip record supplies the behavior checks.",
+  "command": [
+    "earph-engine owner --runtime <producer>",
+    "earph-engine owner --runtime <consumer>"
+  ],
+  "fixture": "Three repository-owned text presets and two synthesized IEEE float64 WAVs. Text fixtures live in crates/earph-media/tests/fixtures/correction.",
+  "method": "For each profile, compare the original manifest with both owner previews and the exported manifests. Check each original object against its declared size and SHA-256. Compare every file byte-for-byte with the fresh owner’s re-export.",
+  "expected_result": "Every source, report, graph, FIR manifest and profile retains its declared content and length. The receiving owner reproduces the package.",
+  "authored_metadata_on_all_five": {
+    "headphone_model": "Synthetic headphone",
+    "measurement_provider": "Owned fixture",
+    "target": "Synthetic target",
+    "parameter_set": "Qualification",
+    "revision": "1",
+    "redistribution_license": "Private fixture"
+  },
+  "quantum_frames": 64,
+  "sample_rate_hz": 48000,
+  "observed_result": {
+    "packages": [
+      {
+        "id": "autoeq",
+        "original_fixture": "owned-autoeq-shelves.txt",
+        "manifest_sha256": "8c50764057b707c11b111fa04354b366845695bdf4b7ad863a6c87cd6d32940f",
+        "profile_ref": {
+          "id": "autoeq",
+          "revision": 1,
+          "profile_sha256": "8d6c6a46601da6e077eb18a02fd125c19f5373557427ca80da72d4b6671bf686"
+        },
+        "objects": [
+          {
+            "kind": "profile",
+            "sha256": "8d6c6a46601da6e077eb18a02fd125c19f5373557427ca80da72d4b6671bf686",
+            "bytes": 634
+          },
+          {
+            "kind": "graph",
+            "sha256": "2f5e9e72f7c30139ba771953fb6894168e01c99bf830e50d12bd1741cc31cc56",
+            "bytes": 1642
+          },
+          {
+            "kind": "text_report",
+            "sha256": "6429ec3acf24bcb3d21c611ee6fd548da6389291dc04e65b79307945280c0739",
+            "bytes": 2951
+          },
+          {
+            "kind": "text_source",
+            "sha256": "2d0cc109a7897b6b3d224b4563250919bb6bef6881593055365fecaf82a28278",
+            "bytes": 205
+          }
+        ],
+        "semantic_sha256": "c44ef8be145d180c078e8b55cd9bf5c3d8b73afa3174302d05f9c494cc683555"
+      },
+      {
+        "id": "rew",
+        "original_fixture": "owned-rew.txt",
+        "manifest_sha256": "9678988d58aa017caafe015950c3d64d9edaacb284537ba52c0788bfefad4830",
+        "profile_ref": {
+          "id": "rew",
+          "revision": 1,
+          "profile_sha256": "d8303826543cfdc88d2ad3ea26a830334072c9d1ca6537f06511fd24659d89a7"
+        },
+        "objects": [
+          {
+            "kind": "profile",
+            "sha256": "d8303826543cfdc88d2ad3ea26a830334072c9d1ca6537f06511fd24659d89a7",
+            "bytes": 631
+          },
+          {
+            "kind": "graph",
+            "sha256": "c060db1bfee2d3dd2a02992d0ce07503803d741fb9ce6cb6433f6359a8e9279d",
+            "bytes": 1039
+          },
+          {
+            "kind": "text_report",
+            "sha256": "add47afd2d51187d45d7f59b02e3a3006797375f06ce824371c9c1ca84ff5219",
+            "bytes": 2105
+          },
+          {
+            "kind": "text_source",
+            "sha256": "4285cbd9d3baf91a82810505b8afa1f0b4e045d6816fe9e5264749dd3b609d08",
+            "bytes": 292
+          }
+        ],
+        "semantic_sha256": "80a20adb47b7984e6a791ea631fd80a32ed62e8695a2302cf7b6c3c2698af548"
+      },
+      {
+        "id": "camilladsp",
+        "original_fixture": "owned-camilladsp-shelves.yaml",
+        "manifest_sha256": "fbcaaa287686e220a0472623ef32e1c92e5f44c34e12556d76fab1b956fb06fa",
+        "profile_ref": {
+          "id": "camilladsp",
+          "revision": 1,
+          "profile_sha256": "e6fac5a02d4009cc54a09be22f29d70ab7f875d0bb94b1d00fea26dbd2c2e7e4"
+        },
+        "objects": [
+          {
+            "kind": "profile",
+            "sha256": "e6fac5a02d4009cc54a09be22f29d70ab7f875d0bb94b1d00fea26dbd2c2e7e4",
+            "bytes": 638
+          },
+          {
+            "kind": "graph",
+            "sha256": "e1efc8818b37830a08d3f7ef6cd5f15a515141b11d9b0d5d3575d3171237fe29",
+            "bytes": 1878
+          },
+          {
+            "kind": "text_report",
+            "sha256": "3c357fcce1acac036c3e47e061f7fe0f209d81ccecc754e84df6f8342d2c1a97",
+            "bytes": 3217
+          },
+          {
+            "kind": "text_source",
+            "sha256": "927d402df1c3e25a0d5d38c5f69fbd86195abf1f648805f60e4245845f381b89",
+            "bytes": 523
+          }
+        ],
+        "semantic_sha256": "bd4822cbd2dbf31f3530adaf0eac5ce807b137e5a5fb22374043467364a0a877"
+      },
+      {
+        "id": "fir-mono",
+        "original_fixture": "fir-mono.wav",
+        "manifest_sha256": "da8bcdbb6d1cbc5eeb8635b414437dbc1a6039c106891b4abc1894d9497c069b",
+        "profile_ref": {
+          "id": "fir-mono",
+          "revision": 1,
+          "profile_sha256": "29c3a23c9c2d0fdb2f6d804dca38a9878ef68363f3f12dd28a49a4145d70b6c8"
+        },
+        "objects": [
+          {
+            "kind": "profile",
+            "sha256": "29c3a23c9c2d0fdb2f6d804dca38a9878ef68363f3f12dd28a49a4145d70b6c8",
+            "bytes": 637
+          },
+          {
+            "kind": "graph",
+            "sha256": "36427377872dd4e9adcfb72e8e8c90dfd5d78703e7546d9af5c8c35d3045e974",
+            "bytes": 1137
+          },
+          {
+            "kind": "fir_manifest",
+            "sha256": "6871a03b324dc38cd17f7cf7760d368857d84a820ec9f935d4f632a486880c5d",
+            "bytes": 578
+          },
+          {
+            "kind": "fir_wav",
+            "sha256": "dcaf8cc53e4a5132ce0c132b66c31ed8afe6e23b26dca39df5fe44cbe2bbf53b",
+            "bytes": 60
+          }
+        ],
+        "fir": {
+          "asset": {
+            "sha256": "dcaf8cc53e4a5132ce0c132b66c31ed8afe6e23b26dca39df5fe44cbe2bbf53b",
+            "sample_rate_hz": 48000,
+            "channels": "mono",
+            "taps_per_channel": 2,
+            "purpose": "correction"
+          },
+          "channel_map": [
+            0
+          ],
+          "normalization": "preserved",
+          "preamp_db": -3.0,
+          "preamp_explicit": true,
+          "interleaved_taps": [
+            0.5,
+            -0.25
+          ]
+        }
+      },
+      {
+        "id": "fir-stereo",
+        "original_fixture": "fir-stereo.wav",
+        "manifest_sha256": "0b593815207b7c0c394ed578f017aae568304fd893f271fac20bd03de0b46271",
+        "profile_ref": {
+          "id": "fir-stereo",
+          "revision": 1,
+          "profile_sha256": "d4469ed42091b767c08e470b4b25953b538309fe13527092440ad9b7bfce9947"
+        },
+        "objects": [
+          {
+            "kind": "profile",
+            "sha256": "d4469ed42091b767c08e470b4b25953b538309fe13527092440ad9b7bfce9947",
+            "bytes": 639
+          },
+          {
+            "kind": "graph",
+            "sha256": "b22c504428cc5cf1a8a007403470cca1559b923b3430afb8b2677fd7e0c559a0",
+            "bytes": 1147
+          },
+          {
+            "kind": "fir_manifest",
+            "sha256": "3b6d34d53186bc449e6a582d38b143b206ef92a5297c2cdd0126e32d83b5fdaa",
+            "bytes": 584
+          },
+          {
+            "kind": "fir_wav",
+            "sha256": "3287b4475dd692fd1cece0e7fc9c2914e6cad4b1d27838ac85b729002413fbdc",
+            "bytes": 76
+          }
+        ],
+        "fir": {
+          "asset": {
+            "sha256": "3287b4475dd692fd1cece0e7fc9c2914e6cad4b1d27838ac85b729002413fbdc",
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "taps_per_channel": 2,
+            "purpose": "correction"
+          },
+          "channel_map": [
+            0,
+            1
+          ],
+          "normalization": "preserved",
+          "preamp_db": -3.0,
+          "preamp_explicit": true,
+          "interleaved_taps": [
+            0.5,
+            -0.25,
+            0.125,
+            0.0
+          ]
+        }
+      }
+    ],
+    "package_count": 5,
+    "objects_compared": 20,
+    "identical_manifests": 5,
+    "identical_redistribution_refusals": "AUTH_DENIED for all five. The owner created no destination before explicit measurement-byte review."
+  }
+}

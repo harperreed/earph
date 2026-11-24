@@ -1,0 +1,421 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Two idle private owners with no output consent"
+  },
+  "harness_version": "earph-engine 0.1.0, earph-correction-import and framed Unix IPC",
+  "started_at": "2026-11-24T15:23:50Z",
+  "finished_at": "2026-11-24T15:23:52Z",
+  "evidence_id": "correction-import-roundtrip-linux-20261124",
+  "requirement_ids": [
+    "DSP-06",
+    "DSP-07",
+    "PROF-03",
+    "COR-01"
+  ],
+  "acceptance_ids": [
+    "AC-30"
+  ],
+  "requirements": {
+    "DSP-06": "pass",
+    "DSP-07": "partial",
+    "PROF-03": "partial",
+    "COR-01": "partial"
+  },
+  "acceptance": {
+    "AC-30": "pass"
+  },
+  "scope": "Documented text subsets and explicit correction WAVs, owner saving, validation, package transfer and provenance. DSP-07 also requires AC-31. PROF-03 and COR-01 also require AC-35.",
+  "linked_evidence": [
+    {
+      "path": "asset-manifest.json",
+      "sha256": "a4a60fde469e0b62352cc53a1034ae6ae66c5b64cebc1ee24329d7984ed757e7",
+      "covers": "Exact per-file inventory, authored metadata, FIR coefficients and manifest identities across re-export."
+    }
+  ],
+  "product": {
+    "running_build": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": true,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "engine_sha256": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+    "correction_import_sha256": "8cb2faab2ba2ee6fb5633d0cbd280fd67157b191af725b1806960c532e5093f9",
+    "comparison": "The owner reported the Engine input digest previously matched to the recorded comparison commit. The executable stamp records its original dirty checkout."
+  },
+  "procedure": [
+    "Import each owned text preset at 48000 Hz, stereo and 64 frames with the six metadata fields in the manifest record.",
+    "Validate its JSON report. Export the report to its original text dialect. Reimport that export with the original context and metadata.",
+    "Send the report and original text to profiles.import_correction on the producer. Import both FIR WAVs with explicit purpose, context, metadata and -3 dB preamp.",
+    "Preview each saved profile and try export without releasing measurement bytes. Review the exact candidate, content and required measurement bytes, then export.",
+    "Inspect and import each package into the separately bound consumer. Preview and re-export. Compare all files with the producer’s export.",
+    "Compare state.get on both owners before and after. Trace execve, execveat, socket and connect across product processes and their threads.",
+    "Run the two package and five text/DSP cases below against the retained Linux test binaries."
+  ],
+  "command": [
+    "earph-correction-import --format <autoeq|rew|camilladsp> --rate 48000 --channels stereo --quantum 64 --model <model> --provider <provider> --target <target> --parameter-set <set> --revision 1 --license <license> -- <fixture>",
+    "earph-correction-import --validate-report <report>",
+    "earph-correction-import --export <report>",
+    "earph-engine owner --runtime <new private directory>"
+  ],
+  "expected_result": "The supported filters, units, preamp, provenance and assets survive transfer. Unsupported content and unidentified IRs fail. Imports leave output idle and muted.",
+  "observed_result": {
+    "text_comparison": "All three normalized exports retained the exact filter definitions, pipeline order, bypass flags, preamp, context, supplied metadata, graph and semantic SHA-256. Normalized exports changed the source-byte hashes. Package export retained the exact original text, report and source identity.",
+    "filters": [
+      {
+        "format": "autoeq",
+        "source_sha256": "2d0cc109a7897b6b3d224b4563250919bb6bef6881593055365fecaf82a28278",
+        "normalized_source_sha256": "33809117e83d096ab5df5f5893a0b44494276a692ddc2abe1b3cea9e0c434ef4",
+        "semantic_sha256": "c44ef8be145d180c078e8b55cd9bf5c3d8b73afa3174302d05f9c494cc683555",
+        "preamp_db": -18.0,
+        "preamp_explicit": true,
+        "definitions": [
+          {
+            "name": "1",
+            "filter": {
+              "kind": "low_shelf_q",
+              "frequency_hz": 105.0,
+              "gain_db": 6.0,
+              "q": 0.7
+            }
+          },
+          {
+            "name": "2",
+            "filter": {
+              "kind": "peaking",
+              "frequency_hz": 1000.0,
+              "gain_db": -6.0,
+              "q": 1.0
+            }
+          },
+          {
+            "name": "3",
+            "filter": {
+              "kind": "high_shelf_q",
+              "frequency_hz": 8000.0,
+              "gain_db": -3.0,
+              "q": 1.2
+            }
+          },
+          {
+            "name": "4",
+            "filter": {
+              "kind": "low_shelf_q",
+              "frequency_hz": 200.0,
+              "gain_db": 3.0,
+              "q": 2.0
+            }
+          }
+        ],
+        "pipeline": [
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": false,
+            "names": [
+              "1"
+            ],
+            "description": null
+          },
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": false,
+            "names": [
+              "2"
+            ],
+            "description": null
+          },
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": false,
+            "names": [
+              "3"
+            ],
+            "description": null
+          },
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": true,
+            "names": [
+              "4"
+            ],
+            "description": null
+          }
+        ]
+      },
+      {
+        "format": "rew",
+        "source_sha256": "4285cbd9d3baf91a82810505b8afa1f0b4e045d6816fe9e5264749dd3b609d08",
+        "normalized_source_sha256": "edf28cb9d98718a6e7edff17473de38c0454f6b0d3adf6422a18fe6698b6f384",
+        "semantic_sha256": "80a20adb47b7984e6a791ea631fd80a32ed62e8695a2302cf7b6c3c2698af548",
+        "preamp_db": 0.0,
+        "preamp_explicit": false,
+        "definitions": [
+          {
+            "name": "1",
+            "filter": {
+              "kind": "peaking",
+              "frequency_hz": 1000.0,
+              "gain_db": -6.0,
+              "q": 1.0
+            }
+          },
+          {
+            "name": "2",
+            "filter": {
+              "kind": "peaking",
+              "frequency_hz": 200.0,
+              "gain_db": 3.0,
+              "q": 2.0
+            }
+          },
+          {
+            "name": "3",
+            "filter": null
+          }
+        ],
+        "pipeline": [
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": false,
+            "names": [
+              "1"
+            ],
+            "description": null
+          },
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": true,
+            "names": [
+              "2"
+            ],
+            "description": null
+          },
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": false,
+            "names": [
+              "3"
+            ],
+            "description": null
+          }
+        ]
+      },
+      {
+        "format": "camilladsp",
+        "source_sha256": "927d402df1c3e25a0d5d38c5f69fbd86195abf1f648805f60e4245845f381b89",
+        "normalized_source_sha256": "69e1760124774f90593664be7e866d62916292d55814dad576f701641d138911",
+        "semantic_sha256": "bd4822cbd2dbf31f3530adaf0eac5ce807b137e5a5fb22374043467364a0a877",
+        "preamp_db": 0.0,
+        "preamp_explicit": false,
+        "definitions": [
+          {
+            "name": "disabled",
+            "filter": {
+              "kind": "low_shelf_q",
+              "frequency_hz": 200.0,
+              "gain_db": 3.0,
+              "q": 2.0
+            }
+          },
+          {
+            "name": "high",
+            "filter": {
+              "kind": "high_shelf_q",
+              "frequency_hz": 8000.0,
+              "gain_db": -3.0,
+              "q": 1.2
+            }
+          },
+          {
+            "name": "low",
+            "filter": {
+              "kind": "low_shelf_q",
+              "frequency_hz": 105.0,
+              "gain_db": 6.0,
+              "q": 0.7
+            }
+          },
+          {
+            "name": "peak",
+            "filter": {
+              "kind": "peaking",
+              "frequency_hz": 1000.0,
+              "gain_db": -6.0,
+              "q": 1.0
+            }
+          },
+          {
+            "name": "preamp",
+            "filter": {
+              "kind": "gain",
+              "gain": -18.0,
+              "scale": "dB",
+              "inverted": false,
+              "mute": false
+            }
+          }
+        ],
+        "pipeline": [
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": false,
+            "names": [
+              "preamp",
+              "low",
+              "peak",
+              "high"
+            ],
+            "description": null
+          },
+          {
+            "channels": [
+              0,
+              1
+            ],
+            "bypassed": true,
+            "names": [
+              "disabled"
+            ],
+            "description": null
+          }
+        ]
+      }
+    ],
+    "fir_comparison": "The re-exported WAVs had the original IEEE float64 coefficients and channel order. Both FIR manifests retained their authored metadata, purpose, rate, explicit preamp and preserved normalization.",
+    "guard_results": {
+      "unknown_field": {
+        "code": "INVALID_REPORT",
+        "line": null,
+        "message": "correction report has invalid or unknown fields"
+      },
+      "measured_ir": {
+        "code": "ASSET_INVALID",
+        "message": "invalid command document"
+      },
+      "unidentified_ir": {
+        "code": "ASSET_INVALID",
+        "message": "invalid command document"
+      },
+      "mismatched_rate": {
+        "code": "ASSET_INVALID",
+        "message": "invalid FIR correction manifest"
+      },
+      "nonfinite_fir": {
+        "code": "ASSET_INVALID",
+        "message": "correction WAV is corrupt or differs from its declared geometry"
+      }
+    },
+    "unchanged_state_on_both": {
+      "transport": "idle",
+      "muted": true,
+      "session_id": null,
+      "software_gain_db": -40.0,
+      "output_consented": false,
+      "graph_epoch": 0,
+      "configured_profile": null
+    },
+    "syscall_observation": {
+      "traced_products": 15,
+      "cli_invocations": 13,
+      "owner_processes": 2,
+      "exec_calls_including_startup": 15,
+      "additional_execs": 0,
+      "owner_sockets": {
+        "AF_UNIX": 2
+      },
+      "cli_sockets": 0,
+      "connect_calls": 0
+    },
+    "direct_test_results": [
+      {
+        "binary": "profile_packages-dd3cfe854ac7744e",
+        "binary_sha256": "0ef705ea82806902211630cb0ddd1b50698bb3f0af370d0a49e50b079b095c45",
+        "arguments": "<test-name> --exact --test-threads=1",
+        "passed": [
+          "owned_correction_sources_roundtrip_through_real_package_consumers",
+          "real_directory_consumer_rejects_hostile_and_unreachable_inventory"
+        ],
+        "log_sha256": "0f531e5d804f8c6899c0681ca3772a60708e01cb49cb8fe9cdc751bd94e6c2d9",
+        "finished_at": "2026-11-24T15:24:16Z"
+      },
+      {
+        "binary": "correction_import-dbbb37abb4c06c50",
+        "binary_sha256": "e24b8cc3f0f17d9463f581b403cf69e14403169aebf19cf756557ac252dd2511",
+        "arguments": "<test-name> --exact --test-threads=1",
+        "passed": [
+          "complete_autoeq_and_camilla_q_shelf_presets_roundtrip_and_render_exact_controls",
+          "actual_dsp_consumers_preserve_preamp_and_asymmetric_camilla_channels",
+          "peaking_response_matches_an_independent_transfer_function_away_from_center",
+          "real_format_layouts_roundtrip_without_losing_disabled_or_channel_semantics",
+          "yaml_rejects_ambiguous_or_executable_constructs_and_unsupported_active_controls"
+        ],
+        "log_sha256": "b2f684b80d02ab1badef92562e991ad49ac9255bf99cdfbc30c7f895234ec813",
+        "finished_at": "2026-11-24T15:24:16Z"
+      }
+    ],
+    "package_refusals": "The real directory consumer failed inspection of symlink roots, linked or executable objects, socket entries, unexpected objects, wrong hashes, oversized content, an unknown URL field and duplicate fields. The original package still passed inspection.",
+    "filter_response": "The DSP consumer compared the AutoEq and CamillaDSP shelves against an independent response at 100, 400, 3000 and 12000 Hz. Error stayed below 1e-7 dB at each frequency."
+  },
+  "limitations": "Plain filter text has no portable fields for the six supplied metadata values. Reimporting normalized text supplied them again. A self-contained package carried those values and the original source to the fresh owner. FIR purpose comes from explicit caller input."
+}
