@@ -223,6 +223,9 @@ pub struct NetworkPlaybackObservationView {
     pub graph_epoch: u64,
     pub device_epoch: u64,
     pub lifecycle: earph_core::network_source::NetworkLifecycle,
+    pub original_format: earph_core::network_source::SourceFormatFact<
+        earph_core::network_source::DeclaredSourceFormat,
+    >,
     pub format: PcmFormat,
     pub output_format: PcmFormat,
     #[serde(deserialize_with = "nullable")]
@@ -258,6 +261,7 @@ impl NetworkPlaybackObservationView {
             && self.source_epochs.session > 0
             && self.source_epochs.session == self.output_epochs.session
             && self.source_epochs.stream <= self.output_epochs.stream
+            && self.original_format.valid()
             && self
                 .total_frames
                 .is_none_or(|n| self.source_position_frames <= n)

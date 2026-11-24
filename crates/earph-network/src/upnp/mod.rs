@@ -75,6 +75,8 @@ impl fmt::Debug for SoapRequest {
 mod soap;
 pub use soap::decode_soap;
 mod contract;
+mod didl;
+pub use didl::declared_source_format;
 mod description;
 pub use description::{device_description, service_description};
 mod response;

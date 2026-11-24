@@ -461,7 +461,8 @@
       "evidence": [
         "evidence/network/music-assistant-track-linux-20261121.json",
         "evidence/diagnostics/reads-linux-20261119.json",
-        "evidence/desktop/signal-path-linux-20261119.json"
+        "evidence/desktop/signal-path-linux-20261119.json",
+        "docs/diagnostics.md"
       ]
     },
     {

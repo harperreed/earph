@@ -70,6 +70,9 @@ pub fn ready(total_frames: Option<u64>) -> Session {
         device_epoch: state.device_epoch,
         lifecycle: NetworkLifecycle::Ready,
         format,
+        original_format: earph_core::network_source::SourceFormatFact::unknown(
+            earph_core::network_source::SourceFormatUnknown::NotDeclared,
+        ),
         output_format: PcmFormat::new(96000, ChannelLayout::Stereo, PcmRepresentation::Signed16)
             .unwrap(),
         total_frames,

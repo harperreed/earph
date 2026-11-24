@@ -55,6 +55,10 @@
     "input_peak": null,
     "lifecycle": "ready",
     "modified": true,
+    "original_format": {
+      "format": null,
+      "unknown_reason": "not_declared"
+    },
     "output_activity": null,
     "output_epochs": {
       "session": 1,

@@ -86,6 +86,34 @@ Capabilities advertise each implemented method and its bounds.
 Signal-path and metrics reads retain their 64 KiB limit.
 Existing receipt history retains results; no event service or new dispatcher is added.
 
+## Network source formats
+
+State reports three formats for every network source. None stands in for another.
+Each fact holds a `format`, or null with an `unknown_reason`.
+
+The original format is what the upstream declares for its source.
+It is a claim. Earph checks it against nothing.
+For an HTTP or UPnP source it comes from the staged DIDL-Lite metadata, as `network_playback.original_format`.
+Earph reports it only when exactly one `res` element declares `sampleFrequency`, `bitsPerSample`, and `nrAudioChannels`.
+Each value must be a positive decimal number.
+Opaque text, malformed XML, a document type, several resources, and a partial declaration all give `not_declared`.
+Sendspin declares no original format, so `sendspin_playback.original_format` is always `not_declared`.
+
+The received format is the format of the stream that arrived.
+An HTTP or UPnP source reports it as `network_playback.format`, as the FLAC decoder read it.
+A Sendspin source reports `sendspin_playback.received_format` from the stream start message.
+It is null with `no_stream` while no stream is active.
+
+The output format is the format that the open output takes.
+An HTTP or UPnP source reports `network_playback.output_format`.
+A Sendspin source reports `sendspin_playback.output_format`. It is null with `no_output` after the source closes.
+
+The desktop consumer requires `network_playback.original_format`.
+It rejects a fact that holds both a format and a reason, or neither.
+The desktop has no Sendspin view, and no GUI shows these facts yet.
+A declared original that differs from the received format proves no transcode.
+Upstream processing stays an unknown segment of the signal path.
+
 ## Event recovery and preview
 
 `events.get` requires a `cursor` field, which may be null.

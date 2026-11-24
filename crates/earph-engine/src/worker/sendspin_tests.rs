@@ -833,6 +833,63 @@ fn real_peer_audio_reaches_the_alsa_capture_bit_exact_and_the_source_closes_clea
 }
 
 #[test]
+fn the_source_reports_its_received_and_output_formats_apart_and_no_original() {
+    use earph_core::{
+        audio::{ChannelLayout, PcmFormat, PcmRepresentation},
+        network_source::{SourceFormatFact, SourceFormatUnknown},
+    };
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::the_source_reports_its_received_and_output_formats_apart_and_no_original",
+    ) else {
+        return;
+    };
+    let format = PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
+    let no_stream = SourceFormatFact::unknown(SourceFormatUnknown::NoStream);
+    let undeclared = SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared);
+    let mut bench = Bench::start(settings("capture"));
+    let mut peer = peer::PlayerPeer::accept(&bench.listener);
+    peer.activate_player();
+    peer.serve_until("the source awaits its first stream", || {
+        bench.observed().phase == SendspinTransportPhase::AwaitingStream
+    });
+    // The output is open before any stream start names a format.
+    let waiting = bench.observed();
+    assert_eq!(waiting.received_format, no_stream);
+    assert_eq!(waiting.output_format, SourceFormatFact::known(format));
+    assert_eq!(waiting.original_format, undeclared);
+    peer.start_stream();
+    let first_timestamp = peer.server_now_us() + 300_000;
+    stream(
+        &mut peer,
+        &bench,
+        first_timestamp,
+        &pattern(),
+        PATTERN_FRAMES as u64,
+    );
+    let streaming = bench.observed();
+    assert_eq!(streaming.received_format, SourceFormatFact::known(format));
+    assert_eq!(streaming.output_format, SourceFormatFact::known(format));
+    // Sendspin declares no original format, so the received format never stands in for it.
+    assert_eq!(streaming.original_format, undeclared);
+    peer.end_stream();
+    peer.serve_until("the source awaits another stream", || {
+        bench.observed().phase == SendspinTransportPhase::AwaitingStream
+    });
+    assert_eq!(bench.observed().received_format, no_stream);
+    peer.close();
+    wait("the source closes after its peer", || {
+        bench.observed().phase == SendspinTransportPhase::Closed
+    });
+    settle(&mut bench);
+    let closed = bench.observed();
+    assert_eq!(closed.received_format, no_stream);
+    assert_eq!(
+        closed.output_format,
+        SourceFormatFact::unknown(SourceFormatUnknown::NoOutput)
+    );
+}
+
+#[test]
 fn a_late_stream_drops_its_overdue_frames_and_plays_the_exact_remainder() {
     let Some(directory) = isolate(
         "worker::sendspin_tests::a_late_stream_drops_its_overdue_frames_and_plays_the_exact_remainder",

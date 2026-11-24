@@ -405,6 +405,7 @@ fn observation(s: &Session) -> NetworkPlaybackObservation {
         load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
         processing: None,
+        original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
         replacement_boundary: None,
     }
 }
@@ -507,6 +508,46 @@ fn measured_readiness_preserves_unknown_duration_and_never_updates_the_queue() {
     let before = s.snapshot();
     assert!(s.advance_network(stale).is_err());
     assert_eq!(s.snapshot(), before);
+}
+#[test]
+fn state_keeps_the_declared_received_and_output_formats_apart() {
+    let mut s = started();
+    let mut p = observation(&s);
+    // The upstream declares a high-rate original and sends a transcoded stream.
+    p.original_format = SourceFormatFact::known(DeclaredSourceFormat {
+        sample_rate_hz: 192000,
+        channels: 2,
+        bits_per_sample: 24,
+    });
+    p.output_format =
+        PcmFormat::new(44100, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
+    let e = event(
+        &s,
+        NetworkEventKind::Prepared {
+            observation: p.clone(),
+        },
+        30,
+    );
+    s.advance_network(e).unwrap();
+    let playback = serde_json::to_value(s.snapshot()).unwrap()["network_playback"].take();
+    assert_eq!(
+        playback["original_format"],
+        json!({"format":{"sample_rate_hz":192000,"channels":2,"bits_per_sample":24},
+            "unknown_reason":null})
+    );
+    assert_eq!(playback["format"]["sample_rate_hz"], 48000);
+    assert_eq!(playback["output_format"]["sample_rate_hz"], 44100);
+
+    p.original_format = SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared);
+    let e = event(&s, NetworkEventKind::Progress { observation: p }, 31);
+    s.advance_network(e).unwrap();
+    let playback = serde_json::to_value(s.snapshot()).unwrap()["network_playback"].take();
+    // An undeclared original stays unknown. The received format never stands in for it.
+    assert_eq!(
+        playback["original_format"],
+        json!({"format":null,"unknown_reason":"not_declared"})
+    );
+    assert_eq!(playback["format"]["sample_rate_hz"], 48000);
 }
 #[test]
 fn revocation_settles_only_after_exact_retirement_and_blocks_replacement() {

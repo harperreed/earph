@@ -385,6 +385,7 @@ impl Playback {
             graph_epoch: self.installed_graph_epoch,
             device_epoch: self.settings.snapshot.device_epoch,
             lifecycle,
+            original_format: self.declared_format,
             format: self.format(),
             output_format: self.native_period().header().format,
             total_frames: self.current.file.total_frames(),

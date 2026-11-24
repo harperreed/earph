@@ -1,6 +1,11 @@
 // ABOUTME: Describes the Sendspin player source that the Engine playback worker owns.
 // ABOUTME: Reports unqualified scheduling facts and submitted frames, never an audible position.
-use crate::{ErrorCode, ids::Epochs};
+use crate::{
+    ErrorCode,
+    audio::PcmFormat,
+    ids::Epochs,
+    network_source::{DeclaredSourceFormat, SourceFormatFact, SourceFormatUnknown},
+};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -178,6 +183,12 @@ pub struct SendspinSourceObservation {
     pub server_volume: u8,
     /// Whether the server muted this source. Earph's own mute is separate, and no server command changes it.
     pub server_muted: bool,
+    /// The format that the server declared for its source. Sendspin declares none.
+    pub original_format: SourceFormatFact<DeclaredSourceFormat>,
+    /// The format that the active stream's start message named. Unknown while no stream is active.
+    pub received_format: SourceFormatFact<PcmFormat>,
+    /// The format that the open output takes. Unknown while this source holds no output.
+    pub output_format: SourceFormatFact<PcmFormat>,
     pub timing: SendspinTiming,
 }
 impl SendspinSourceObservation {
@@ -191,6 +202,9 @@ impl SendspinSourceObservation {
             last_end_code: None,
             server_volume: 100,
             server_muted: false,
+            original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
+            received_format: SourceFormatFact::unknown(SourceFormatUnknown::NoStream),
+            output_format: SourceFormatFact::unknown(SourceFormatUnknown::NoOutput),
             timing: SendspinTiming::UNANCHORED,
         }
     }
@@ -223,6 +237,9 @@ mod tests {
                 "last_end_code": null,
                 "server_volume": 100,
                 "server_muted": false,
+                "original_format": {"format": null, "unknown_reason": "not_declared"},
+                "received_format": {"format": null, "unknown_reason": "no_stream"},
+                "output_format": {"format": null, "unknown_reason": "no_output"},
                 "timing": {
                     "qualification": "unqualified",
                     "correction": "none",
@@ -275,10 +292,24 @@ mod tests {
             device_latency_applied: true,
             ..SendspinTiming::UNANCHORED
         };
+        let format = PcmFormat::new(
+            48000,
+            crate::audio::ChannelLayout::Stereo,
+            crate::audio::PcmRepresentation::Signed16,
+        )
+        .unwrap();
+        observation.received_format = SourceFormatFact::known(format);
         observation.reconnect_attempts = 4;
         observation.last_end = Some(SendspinConnectionEnd::UpgradeFailed);
         observation.last_end_code = Some(503);
         let value = serde_json::to_value(observation).unwrap();
+        // A received format never fills in the undeclared original or the closed output.
+        assert_eq!(
+            value["received_format"],
+            serde_json::json!({"format": format, "unknown_reason": null})
+        );
+        assert!(value["original_format"]["format"].is_null());
+        assert!(value["output_format"]["format"].is_null());
         assert_eq!(value["reconnect_attempts"], 4);
         assert_eq!(value["last_end"], "upgrade_failed");
         assert_eq!(value["last_end_code"], 503);

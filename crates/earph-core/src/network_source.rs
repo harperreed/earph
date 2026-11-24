@@ -5,6 +5,7 @@ use crate::{
     audio::PcmFormat,
     control::Command,
     ids::*,
+    serde_helpers::nullable,
     session::{BackendObservation, OutputActivity, PlaybackLoad, PlaybackProcessingObservation},
     source::StagedUriDescriptor,
 };
@@ -330,6 +331,58 @@ pub(crate) fn validate_replacement_facts(
     }
     crate::audio::MemoryBudget::default().admit(previous_format.storage_bytes(discarded)?)
 }
+/// A stream format as an upstream declares it. Earph checks none of it against the received audio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeclaredSourceFormat {
+    pub sample_rate_hz: u32,
+    pub channels: u32,
+    pub bits_per_sample: u32,
+}
+/// Why a network source reports no format for one of its stages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceFormatUnknown {
+    /// The upstream declared no complete format for this stage. Nothing stands in for it.
+    NotDeclared,
+    /// No stream has started, so no format was received.
+    NoStream,
+    /// No output is open.
+    NoOutput,
+}
+/// One format of a network source: the value, or the reason that it is unknown.
+/// The original, received, and output formats stay separate facts. None stands in for another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, bound(deserialize = "T: Deserialize<'de>"))]
+pub struct SourceFormatFact<T> {
+    #[serde(deserialize_with = "nullable")]
+    pub format: Option<T>,
+    #[serde(deserialize_with = "nullable")]
+    pub unknown_reason: Option<SourceFormatUnknown>,
+}
+impl<T> SourceFormatFact<T> {
+    pub const fn known(format: T) -> Self {
+        Self {
+            format: Some(format),
+            unknown_reason: None,
+        }
+    }
+    pub const fn unknown(reason: SourceFormatUnknown) -> Self {
+        Self {
+            format: None,
+            unknown_reason: Some(reason),
+        }
+    }
+    /// A missing value takes the given reason.
+    pub fn from_option(format: Option<T>, reason: SourceFormatUnknown) -> Self {
+        format.map_or(Self::unknown(reason), Self::known)
+    }
+    /// A decoded fact holds a value or a reason, never both and never neither.
+    pub fn valid(&self) -> bool {
+        self.format.is_some() == self.unknown_reason.is_none()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct NetworkPlaybackObservation {
     pub binding: NetworkSourceBinding,
@@ -338,7 +391,11 @@ pub struct NetworkPlaybackObservation {
     pub graph_epoch: u64,
     pub device_epoch: u64,
     pub lifecycle: NetworkLifecycle,
+    /// The format that the upstream declared for its source. It is a claim, never a measurement.
+    pub original_format: SourceFormatFact<DeclaredSourceFormat>,
+    /// The format of the received stream, as the decoder read it.
     pub format: PcmFormat,
+    /// The format that the output takes.
     pub output_format: PcmFormat,
     pub total_frames: Option<u64>,
     pub source_position_frames: u64,

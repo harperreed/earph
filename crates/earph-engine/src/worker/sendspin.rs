@@ -7,6 +7,7 @@ use crate::sendspin_schedule::{
 };
 use earph_core::{
     audio::{ChannelLayout, PcmRepresentation},
+    network_source::{SourceFormatFact, SourceFormatUnknown},
     sendspin_source::*,
 };
 use earph_network::sendspin::{
@@ -524,6 +525,21 @@ impl SendspinPlayback {
             last_end_code: None,
             server_volume: self.stage.volume().get(),
             server_muted: self.stage.muted(),
+            // Sendspin declares no original format, and nothing stands in for it.
+            original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
+            // The player accepts one stream format, the format that the output opened with.
+            received_format: SourceFormatFact::from_option(
+                self.reducer
+                    .timeline
+                    .format()
+                    .map(|_| self.period.header().format),
+                SourceFormatUnknown::NoStream,
+            ),
+            output_format: if phase == SendspinTransportPhase::Closed {
+                SourceFormatFact::unknown(SourceFormatUnknown::NoOutput)
+            } else {
+                SourceFormatFact::known(self.period.header().format)
+            },
             timing: SendspinTiming {
                 qualification: match facts.qualification {
                     Qualification::Unqualified => SendspinTimingQualification::Unqualified,

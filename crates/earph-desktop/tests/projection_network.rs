@@ -38,6 +38,9 @@ fn state_reply(total_frames: Option<u64>) -> Vec<u8> {
         device_epoch: state.device_epoch,
         lifecycle: NetworkLifecycle::Ready,
         format,
+        original_format: earph_core::network_source::SourceFormatFact::unknown(
+            earph_core::network_source::SourceFormatUnknown::NotDeclared,
+        ),
         output_format: PcmFormat::new(96000, ChannelLayout::Stereo, PcmRepresentation::Signed16)
             .unwrap(),
         total_frames,
@@ -177,6 +180,12 @@ fn real_core_admission_and_source_event_project_without_local_queue_facts() {
     assert_eq!(observed.total_frames, None);
     assert_eq!(observed.format.sample_rate_hz(), 48000);
     assert_eq!(observed.output_format.sample_rate_hz(), 96000);
+    assert_eq!(
+        observed.original_format,
+        earph_core::network_source::SourceFormatFact::unknown(
+            earph_core::network_source::SourceFormatUnknown::NotDeclared
+        )
+    );
     assert_eq!(session.queue_snapshot().entries.len(), 1);
 }
 #[test]
@@ -435,6 +444,32 @@ fn real_diagnostic_producer_carries_allowlisted_replacement_facts_without_author
     assert_eq!(boundary["source_position_frames"], 23);
     assert!(boundary.get("binding").is_none());
     assert!(!boundary.to_string().contains("http-session"));
+}
+
+#[test]
+fn an_original_format_must_hold_a_declared_value_or_a_reason() {
+    let declared = json!({"format":{"sample_rate_hz":192000,"channels":2,"bits_per_sample":24},
+        "unknown_reason":null});
+    for (original, accepted) in [
+        (declared.clone(), true),
+        (json!({"format":null,"unknown_reason":"not_declared"}), true),
+        (json!({"format":null,"unknown_reason":null}), false),
+        (
+            json!({"format":declared["format"],"unknown_reason":"not_declared"}),
+            false,
+        ),
+        (json!({"format":null}), false),
+        (json!({"format":null,"unknown_reason":"guessed"}), false),
+    ] {
+        let mut reply: Value = serde_json::from_slice(&state_reply(None)).unwrap();
+        reply["receipt"]["result"]["value"]["network_playback"]["original_format"] =
+            original.clone();
+        assert_eq!(
+            decode_reply(serde_json::to_vec(&reply).unwrap()).is_ok(),
+            accepted,
+            "{original}"
+        );
+    }
 }
 
 #[test]

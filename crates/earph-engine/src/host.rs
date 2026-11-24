@@ -1501,6 +1501,9 @@ pub(crate) mod tests {
                 device_epoch: before.device_epoch,
                 lifecycle: NetworkLifecycle::Ready,
                 format: observation.format,
+                original_format: earph_core::network_source::SourceFormatFact::unknown(
+                    earph_core::network_source::SourceFormatUnknown::NotDeclared,
+                ),
                 output_format: observation.format,
                 total_frames: Some(local.source_total_frames),
                 source_position_frames: 0,

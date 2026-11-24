@@ -2247,6 +2247,9 @@ fn measured_renderer_ready(s: &mut Session, now: u64) {
         device_epoch: state.device_epoch,
         lifecycle: NetworkLifecycle::Ready,
         format,
+        original_format: earph_core::network_source::SourceFormatFact::unknown(
+            earph_core::network_source::SourceFormatUnknown::NotDeclared,
+        ),
         output_format: format,
         total_frames: None,
         source_position_frames: 0,

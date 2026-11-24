@@ -235,7 +235,10 @@ fn activate_network_graph(controller: &Controller, graph: Value) {
     controller.settled(&commit);
 }
 fn network_start(controller: &Controller, server: &MediaServer) -> Value {
-    controller.apply(json!({"method":"sources.stage_uri", "uri":format!("{}/owned.flac",server.origin), "metadata":"private opaque metadata"}));
+    network_start_declaring(controller, server, "private opaque metadata")
+}
+fn network_start_declaring(controller: &Controller, server: &MediaServer, metadata: &str) -> Value {
+    controller.apply(json!({"method":"sources.stage_uri", "uri":format!("{}/owned.flac",server.origin), "metadata":metadata}));
     let sources = controller.query(json!({"method":"sources.get"}));
     let document = controller.document(
         json!({"method":"sources.start_http_flac", "media_id":sources["staged"]["media_id"],
@@ -287,6 +290,35 @@ fn network_owner_real_flac_requires_graph_and_captures_exact_pcm_without_queue_e
         controller.query(json!({"method":"queue.get","offset":0,"limit":64}))["entries"],
         json!([])
     );
+}
+
+#[test]
+fn network_owner_keeps_the_declared_received_and_output_formats_apart() {
+    let undeclared = json!({"format":null,"unknown_reason":"not_declared"});
+    for (metadata, original) in [
+        // The upstream declares a high-rate original and sends a transcoded stream.
+        (
+            "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\"><item id=\"1\" parentID=\"0\" restricted=\"1\"><res protocolInfo=\"http-get:*:audio/flac:*\" sampleFrequency=\"192000\" bitsPerSample=\"24\" nrAudioChannels=\"2\">http://media.invalid/original.flac</res></item></DIDL-Lite>",
+            json!({"format":{"sample_rate_hz":192000,"channels":2,"bits_per_sample":24},"unknown_reason":null}),
+        ),
+        ("private opaque metadata", undeclared.clone()),
+    ] {
+        let (host, directory, _capture) = network_host();
+        let controller = &host.controller;
+        let (body, _expected) = flac(&directory, 1025);
+        let server = MediaServer::new(body);
+        select_network_output(controller);
+        grant(controller, &server);
+        network_start_declaring(controller, &server, metadata);
+        let ready = controller.wait(|state| state["network_playback"]["lifecycle"] == "ready");
+        let playback = &ready["network_playback"];
+        assert_eq!(playback["original_format"], original, "{ready}");
+        // The decoder read the received format from the stream. The declaration changes neither fact.
+        let received = playback["format"].clone();
+        assert!(received["sample_rate_hz"].is_u64(), "{ready}");
+        assert_ne!(received["sample_rate_hz"], 192000);
+        assert_eq!(playback["output_format"], received);
+    }
 }
 
 fn network_host() -> (Host, PathBuf, PathBuf) {

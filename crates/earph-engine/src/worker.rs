@@ -13,6 +13,7 @@ use earph_core::{
     gain::GainRamp,
     graph_control::{GraphActivationAck, GraphActivationRequest},
     ids::{Epochs, OwnerId, QueueEntryId, RequestId, SessionId},
+    network_source::{DeclaredSourceFormat, SourceFormatFact, SourceFormatUnknown},
     queue::{PreparationStatus, QueueEntry},
     session::{
         BackendObservation, LocalPlaybackObservation, PlaybackObservation,
@@ -471,6 +472,8 @@ impl Drop for QueueReservation {
 }
 struct Playback {
     load: load::LoadMeter,
+    /// The source format that a network source's staged metadata declares, read once at open.
+    declared_format: SourceFormatFact<DeclaredSourceFormat>,
     preparation_failure: Option<EngineError>,
     pipeline: Option<PreparedPipeline>,
     installed_graph_epoch: u64,
@@ -647,8 +650,18 @@ impl Playback {
             MemoryBudget::default(),
         )?;
         let gain = GainRamp::new(format)?;
+        let declared_format = SourceFormatFact::from_option(
+            match &current.as_ref().ok_or(FAILED)?.file {
+                Reader::Http(source) => earph_network::upnp::declared_source_format(
+                    source.context.descriptor.metadata(),
+                ),
+                Reader::Local(_) => None,
+            },
+            SourceFormatUnknown::NotDeclared,
+        );
         let mut playback = Self {
             load: load::LoadMeter::start(),
+            declared_format,
             preparation_failure: None,
             installed_graph_epoch: settings.snapshot.graph_epoch,
             pipeline: None,
