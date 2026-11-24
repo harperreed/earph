@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "reconciled_on": "2026-11-24",
+  "status": "partial",
+  "method": "Reconciled retained native and software receipts. Each linked artifact carries its original product identity and observation boundary.",
+  "evidence_id": "linux-shared-route-open-20261124",
+  "requirement_ids": [
+    "OUT-02"
+  ],
+  "acceptance_ids": [
+    "AC-22"
+  ],
+  "requirements": {
+    "OUT-02": "partial"
+  },
+  "acceptance": {
+    "AC-22": "partial"
+  },
+  "scope": "The published shared-route probe covers silent PipeWire open, format inspection, delay and close. Direct failure evidence comes from a separate hardware run.",
+  "linked_evidence": [
+    {
+      "path": "../../alsa/host-system.json",
+      "sha256": "befc7a092050c6f937ec57bf00580a62c21cff8bff2467d530420b861dcf8fbb",
+      "covers": "Explicit ALSA PipeWire plugin, observed format and zero submitted samples."
+    },
+    {
+      "path": "../../alsa/hardware-ownership.json",
+      "sha256": "6a51205bc8c0a5b840dac67faa42fee174580a84232d3ef27fa430dbd4df4957",
+      "covers": "Separately observed native EBUSY refusal and no fallback."
+    },
+    {
+      "path": "../../alsa/matrix.json",
+      "sha256": "c1ba521e2fd3730e7c8bd4425dd77741ad22100c2eba1d2770663edf6ef84f9a",
+      "covers": "File-plugin capture and explicit unqualified PipeWire coexistence."
+    }
+  ],
+  "observed_result": {
+    "environment": {
+      "alsa_version": "1.2.15.3",
+      "architecture": "x86_64",
+      "kernel": "7.0.0-38-generic",
+      "os": "linux"
+    },
+    "build": {
+      "commit": "ae10b7b3147b71cf809202458bc2994367cca86c",
+      "dependency_lock_sha256": "da0de6673326f5edf7188a2ebcca0bf06ec67dfaf54511a2a6ff14217abbde41",
+      "profile": "debug",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "schema_version": 1,
+      "source_dirty": false,
+      "source_inputs_sha256": "ddc2a338871704456d403af0cec54f317995aac45ddae9b76df1314fe92d5104",
+      "target": "x86_64-unknown-linux-gnu"
+    },
+    "requested": {
+      "buffer_frames": 1024,
+      "device": "pipewire",
+      "format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "period_frames": 256,
+      "route": "system",
+      "schema_version": 1
+    },
+    "observed": {
+      "access": "RW_INTERLEAVED",
+      "alsa_format": "S16_LE",
+      "buffer_frames": 1024,
+      "format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "period_frames": 256,
+      "rate_denominator": 1,
+      "rate_numerator": 48000,
+      "significant_bits": 16
+    },
+    "pcm_type": "IOPLUG",
+    "identity": null,
+    "evidence_level": "opened",
+    "downstream_transformations": "unknown",
+    "payload_preservation": "unverified",
+    "signals_submitted": 0,
+    "progress": {
+      "backend_delay_frames": 0,
+      "estimated_consumed_frames": 0,
+      "measurement_boundary": "alsa_client_estimate",
+      "state": "prepared",
+      "submitted_frames": 0
+    },
+    "closed": true,
+    "separate_busy_refusal": {
+      "code": "DEVICE_UNAVAILABLE",
+      "message": "cannot open selected endpoint; check access, availability, and other applications; no fallback attempted",
+      "native_errno": 16
+    }
+  },
+  "integrated_desktop_procedure": "not_run",
+  "open_conditions": [
+    "No retained PipeWire receipt shows audio from the Engine and another application playing together.",
+    "No retained shared-route test changes the server rate or switches from that live desktop session to direct output.",
+    "Service continuity during that switch and a nonzero shared-route signal still need observation."
+  ]
+}

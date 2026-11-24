@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "reconciled_on": "2026-11-24",
+  "status": "partial",
+  "method": "Reconciled retained native and software receipts. Each linked artifact carries its original product identity and observation boundary.",
+  "evidence_id": "backend-negotiation-linux-macos-20261124",
+  "requirement_ids": [
+    "OUT-01",
+    "OUT-03",
+    "OUT-06"
+  ],
+  "acceptance_ids": [
+    "AC-21"
+  ],
+  "requirements": {
+    "OUT-01": "partial",
+    "OUT-03": "partial",
+    "OUT-06": "partial"
+  },
+  "acceptance": {
+    "AC-21": "partial"
+  },
+  "scope": "Observed and refused native modes, busy/reopen and measured buffer timings. The full named-machine and DAC scenario remains open.",
+  "linked_evidence": [
+    {
+      "path": "hardware-matrix.json",
+      "sha256": "af377e27046cf505743aedc99c5987673e5e6d3be3addf5940a59c696aef046d",
+      "covers": "Requested and open formats, device discovery, signal observations, and their boundaries."
+    },
+    {
+      "path": "../../alsa/hardware-ownership.json",
+      "sha256": "6a51205bc8c0a5b840dac67faa42fee174580a84232d3ef27fa430dbd4df4957",
+      "covers": "Direct hardware subdevice busy error and separate silent close/reopen probe."
+    },
+    {
+      "path": "../../coreaudio/registration.json",
+      "sha256": "1a336e125db5e6e1283054a42e78ee7c714244a3498643c8ec89401152d00711",
+      "covers": "Never-started native registration and close."
+    },
+    {
+      "path": "../../coreaudio/precision.json",
+      "sha256": "ca007ed09ee881998cac7a67f94d1c6038e6a15f5d5b5066e0f7e43cef15c92a",
+      "covers": "Exact packed-24 conflict against current physical and virtual descriptors."
+    },
+    {
+      "path": "../../local-playback/coreaudio-system-20261121.json",
+      "sha256": "eaa23b636e1510a3cb5d2d5480e3a32c839599595895bc892718462d9afb474f",
+      "covers": "Native lifecycle, two measured buffer arms and their source/product identities."
+    }
+  ],
+  "observed_result": {
+    "alsa_busy": {
+      "scope": "silent_open_busy_close_reopen",
+      "status": "pass",
+      "signal_count": 0,
+      "error": {
+        "code": "DEVICE_UNAVAILABLE",
+        "message": "cannot open selected endpoint; check access, availability, and other applications; no fallback attempted",
+        "native_errno": 16
+      },
+      "requested": {
+        "buffer_frames": 1024,
+        "device": "hw:CARD=PCH,DEV=0,SUBDEV=0",
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "period_frames": 256,
+        "route": "direct_hardware",
+        "schema_version": 1
+      },
+      "opened": {
+        "access": "RW_INTERLEAVED",
+        "alsa_format": "S16_LE",
+        "buffer_frames": 1024,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "period_frames": 256,
+        "rate_denominator": 1,
+        "rate_numerator": 48000,
+        "significant_bits": 16
+      },
+      "build": {
+        "commit": "ae10b7b3147b71cf809202458bc2994367cca86c",
+        "dependency_lock_sha256": "da0de6673326f5edf7188a2ebcca0bf06ec67dfaf54511a2a6ff14217abbde41",
+        "profile": "debug",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "schema_version": 1,
+        "source_dirty": false,
+        "source_inputs_sha256": "ddc2a338871704456d403af0cec54f317995aac45ddae9b76df1314fe92d5104",
+        "target": "x86_64-unknown-linux-gnu"
+      }
+    },
+    "mac_strict": {
+      "status": "conflict",
+      "error": {
+        "code": "FORMAT_UNSUPPORTED",
+        "message": "current device settings conflict with exact integer PCM; no settings were changed",
+        "os_status": null
+      },
+      "conflicts": [
+        "physical stream format differs from exact integer PCM",
+        "virtual stream format differs from exact integer PCM"
+      ],
+      "request": {
+        "buffer_frames": 512,
+        "device_uid": "redacted-device",
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        },
+        "schema_version": 1
+      },
+      "signal_count": 0,
+      "requested_device_changes": false,
+      "build": {
+        "commit": "489170eaf8c4b0b03eeead7dcb540d770417e00a",
+        "dependency_lock_sha256": "a936eb6d8dcdd33b397da375cc94d84497f78fe9efb17b15c45ca5230d4e9bd3",
+        "profile": "debug",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "schema_version": 1,
+        "source_dirty": false,
+        "source_inputs_sha256": "07afe0dd9231a3f8656e10ac3304083be4ae3c35744ae0a7de7b9441d52079bf",
+        "target": "aarch64-apple-darwin"
+      }
+    },
+    "mac_registration": {
+      "status": "pass",
+      "callbacks_observed": 0,
+      "settings_unchanged": true,
+      "closed": true,
+      "signals_submitted": 0
+    },
+    "mac_buffer_comparison": {
+      "receipt_sha256": "12e69e3c328da12a7b711e8d4e6c535564625aa99fc917b607bfc1135185aa3b",
+      "engine_sha256": "a367a056f7ad0c0dc19fe9018778d5d3f87ac70d1ab4cf3a029f00bda247c0c8",
+      "suffix_client_frames": 60000,
+      "nominal_suffix_duration_ns": "1360544218",
+      "arms": [
+        {
+          "buffer_frames": 256,
+          "period_frames": 64,
+          "poll_ms": 50,
+          "native_start_attempts": 1,
+          "resume_to_observed_idle_ns": "2851411375",
+          "observed_acceptance_slope_frames_per_second": 23935.38
+        },
+        {
+          "buffer_frames": 4096,
+          "period_frames": 64,
+          "poll_ms": 50,
+          "native_start_attempts": 1,
+          "resume_to_observed_idle_ns": "1681350792",
+          "observed_acceptance_slope_frames_per_second": 44077.67
+        }
+      ]
+    },
+    "mac_system_playback": {
+      "source": {
+        "kind": "working_tree_snapshot",
+        "parent_commit": "23182537de3e5a0497c8ba560dd14a437dc34ba9",
+        "source_commit": null,
+        "archive_sha256": "05f1910563866a434cf5e8327ae4ffb270c6f0a921c71a782ea7ab6f0e48b193"
+      },
+      "engine_sha256": "f406a0f847a068fbf48653ac59b7100d92f6dee4ddff8a6d51229f44a1b172fc",
+      "rate_conversion": {
+        "source_rate_hz": 44100,
+        "device_rate_hz": 48000
+      },
+      "exercised": {
+        "source_frames": 11543616,
+        "submitted_frames": 11543616,
+        "accepted_frames": 11543616,
+        "nonzero_software_pcm_observed": true,
+        "final_transport": "idle",
+        "close_confirmed": true,
+        "acoustic_acceptance": "not_confirmed"
+      }
+    },
+    "retained_regressions": {
+      "log_sha256": "bc628c69cca236595eaa401dff9c0d6d30fbb5ac7a739eaf4b52154d0d9514da",
+      "passed": [
+        "missing_hardware_fails_without_opening_a_system_route",
+        "session::graph::tests::profile_activation_rejects_changed_native_identity_before_persisting_ack",
+        "session::graph::tests::observed_association_refuses_stale_or_missing_backend_and_failed_storage"
+      ],
+      "scope": "The unavailable direct hardware test verified refusal without system fallback. Session cases refused stale associations and changed native identities."
+    }
+  },
+  "open_conditions": [
+    "The full named macOS/Linux machine and DAC matrix, physical unplug and saved-profile behavior across that hardware remain unqualified.",
+    "ALSA discovery publishes hints, with no current_properties on inspection. Opened hardware modes and software capture have separate records.",
+    "The Mac timing arms measure resume until observed idle and software acceptance slope. DAC delivery and acoustic timing remain unmeasured.",
+    "OUT-06 also requires AC-04 and explained manual overrides."
+  ],
+  "related_capability_invalidation": {
+    "scenario": "AC-23",
+    "status": "not_run",
+    "observed": "Separate discovery, silent open and explicitly authorized signal receipts identify their boundaries and builds.",
+    "gap": "No run reloaded a previously verified capability record after changing OS, backend or device fingerprint, then initiated a new user-approved capability test. The association regressions cover saved profile identity."
+  }
+}
