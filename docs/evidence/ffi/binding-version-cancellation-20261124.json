@@ -93,5 +93,36 @@
       "summary_sha256": "12ce7a4ada5b97beee077b38419ddba1dc53e9cc1dc391afb31cca92cf2664ab",
       "compiler": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)"
     }
+  },
+  "post_schema_check": {
+    "source_commit": "383a00b28167551ff4bfc61831002a45991a4307",
+    "linux_kotlin": {
+      "actual_foreign_commands": 94,
+      "exact_cli_comparisons": 52,
+      "binding_version": "0.1.0",
+      "typed_local_failures": 5,
+      "network_fixture_connections": 0,
+      "network_fixture_requests": 0,
+      "native_output_opened": false,
+      "owner_exit_code": 0,
+      "engine_sha256": "93918f6de1f8774d6665be9e7e93025eee0d923631f7c0f73cd85cb787498d28",
+      "library_sha256": "46136ae7982f624ed73d1d1731d7222ef1daadcf1f36fb6edb531251010ce0e8",
+      "summary_sha256": "6ed4611da4a824090e0b4731c38193463f6f8ebee528eba340b76c73641f5731",
+      "compiler": "info: kotlinc-jvm 2.3.20 (JRE 26.0.2.1+1-7)"
+    },
+    "macos_swift": {
+      "actual_foreign_commands": 94,
+      "exact_cli_comparisons": 52,
+      "binding_version": "0.1.0",
+      "typed_local_failures": 5,
+      "network_fixture_connections": 0,
+      "network_fixture_requests": 0,
+      "native_output_opened": false,
+      "owner_exit_code": 0,
+      "engine_sha256": "c574139e3b1c0fc7bce2e8f7340d301f4f69460c99376b87df3e4dd8bc2891b6",
+      "library_sha256": "52c5ec82260d84dbafe59ff907ab62f0a1bf7966944b412e82049d748ab09c1b",
+      "summary_sha256": "32a71bc8a7d278e4d57b66b3221302e138b7adfd326e2e34e511ddceeffbbb43",
+      "compiler": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)"
+    }
   }
 }
