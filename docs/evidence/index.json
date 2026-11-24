@@ -556,6 +556,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+        "scope": "scoped"
       }
     ],
     "SRC-05": [
@@ -1364,6 +1368,10 @@
       {
         "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -1727,6 +1735,10 @@
     "AC-18": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "scope": "scoped"
       }
     ],

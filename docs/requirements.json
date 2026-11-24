@@ -474,7 +474,8 @@
         "evidence/diagnostics/reads-linux-20261119.json",
         "evidence/desktop/signal-path-linux-20261119.json",
         "docs/diagnostics.md",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json"
       ]
     },
     {
@@ -1338,7 +1339,8 @@
         "evidence/desktop/signal-path-linux-20261119.json",
         "evidence/desktop/native-zero-linux-20261120.json",
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/diagnostics/signal-path-comparison-20261124.json"
+        "evidence/diagnostics/signal-path-comparison-20261124.json",
+        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json"
       ]
     },
     {
@@ -2049,7 +2051,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json"
       ],
       "requirement_ids": [
         "SRC-04",
