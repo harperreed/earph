@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T15:33:15.502Z",
-  "headline": "Two Linux DSP fault tests stopped playback before the faulty audio reached the output.",
+  "updated_at": "2026-11-24T15:37:47.039Z",
+  "headline": "Profile selection and signal-path inspection now have partial evidence.",
   "focus": "Continue release qualification and repair installer recovery in disposable package directories.",
-  "summary": "Nine of 59 release requirements pass. The other 50 have partial evidence. Eight of 41 scenarios pass, 22 have partial evidence, and 11 await a run. Use of the installer on existing installations remains blocked.",
+  "summary": "Nine of 59 release requirements pass. The other 50 have partial evidence. Eight of 41 scenarios pass, 24 have partial evidence, and nine await a run. Use of the installer on existing installations remains blocked.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Existing observations cover parts of profile selection and signal-path inspection",
+      "detail": "One device retained its profile association. A Linux inspector distinguished requested settings from observed output. These records come from separate builds. Tests with several DACs, manual selection, hardware gain and shared outputs remain open."
+    },
     {
       "title": "DSP faults muted playback and clipping appeared in the fidelity report",
       "detail": "Two disposable fault runs each captured all 448 clean frames before the faulty period. Both engines stopped muted. In a separate run, finite saturation altered exactly two samples. The engine reported both."
@@ -1215,6 +1219,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Two scenarios gained partial evidence",
+      "detail": "The release catalog at 7bab346 links the observed profile assignment to AC-35 and the signal-path comparisons to AC-38."
+    },
     {
       "title": "DSP fault handling passed on Linux",
       "detail": "Commit 170e031 records the passing DSP-07 requirement and AC-31 scenario."
