@@ -20,6 +20,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - Sample safety and named profile persistence passed. Eight manual resolutions on one unchanged output kept headphones and speakers distinct.
 - Swift on macOS and Kotlin on Linux each matched 52 CLI replies. Both report the library version and support explicit wait cancellation.
 - A cancelled queue append can still complete. Replaying its original envelope returned the applied receipt and advanced the revision only once.
+- A closing owner serves the [original terminal Stop receipt](../../evidence/local-playback/hosted-stop-replay-linux-20261124.json) for up to one second.
 - The Linux Signal Path screen shows separate source, stream and output formats for HTTP and Sendspin. One live upstream-transcode comparison remains open.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.

@@ -1264,7 +1264,8 @@
         "crates/earph-engine/PLAYER-CLI.md",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/packaging/candidate-linux-20261121.json",
-        "evidence/local-playback/ac09-linux-20261124/transport-timeline.json"
+        "evidence/local-playback/ac09-linux-20261124/transport-timeline.json",
+        "evidence/local-playback/hosted-stop-replay-linux-20261124.json"
       ]
     },
     {
@@ -1732,7 +1733,8 @@
       "evidence": [
         "evidence/ffi/linux-kotlin-volume-20261120.json",
         "evidence/ffi/macos-swift-hosted-20261120.json",
-        "evidence/ffi/binding-version-cancellation-20261124.json"
+        "evidence/ffi/binding-version-cancellation-20261124.json",
+        "evidence/local-playback/hosted-stop-replay-linux-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-02",

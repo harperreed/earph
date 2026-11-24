@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "evidence_id": "hosted-stop-replay-linux-20261124",
+  "source_commit": "5a9d79f1e9b061a4bae050a8a6e7c4134116f77d",
+  "requirement_ids": ["CTL-04"],
+  "acceptance_ids": ["AC-02"],
+  "status": "partial",
+  "platform": "Linux, private local Engine and Unix socket",
+  "regression": "The owner closed after applying Stop, before a second CLI could collect its terminal receipt. A replay delayed until after owner.shutdown reproduced the failure.",
+  "observations": [
+    "The second CLI observed the original Stop receipt. The Engine shut down normally.",
+    "An exact replay after shutdown returned Applied at the idle revision. Modified requests returned DEVICE_UNAVAILABLE. The single queue entry survived.",
+    "A native failure retained its Failed receipt. Two superseded requests each retained their own Cancelled receipt.",
+    "A socket error reply did not mark a terminal Stop receipt as delivered."
+  ],
+  "tests": [
+    "another_terminal_can_watch_pause_and_stop_a_running_play",
+    "shutdown_preserves_the_exact_uncollected_stop_receipt",
+    "a_native_stop_fault_settles_stop_after_its_graph_acknowledgement_is_cancelled",
+    "closing_owner_replays_both_superseded_native_stops_as_cancelled",
+    "an_uncertain_socket_response_does_not_confirm_a_stop_receipt"
+  ],
+  "limits": "Teardown serves previously accepted local Stop envelopes within the existing one-second IPC deadline. The complete cross-surface control scenario remains open."
+}
