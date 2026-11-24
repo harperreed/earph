@@ -140,9 +140,6 @@
     "REL-04": [
       "software_record",
       "physical_setup"
-    ],
-    "REL-05": [
-      "software_record"
     ]
   },
   "links": {
@@ -1542,6 +1539,10 @@
       {
         "record": "docs/evidence/local-playback/offline-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/offline-playback-and-export-opt-ins-20261124.json",
+        "scope": "complete"
       }
     ],
     "AC-01": [

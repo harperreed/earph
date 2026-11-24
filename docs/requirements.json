@@ -1684,11 +1684,12 @@
         "SAFE-05"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/profiles/owner-package-precommit-verification-20261118.json",
         "evidence/desktop/native-packages-linux-20261119.json",
-        "evidence/local-playback/offline-linux-20261124.json"
+        "evidence/local-playback/offline-linux-20261124.json",
+        "evidence/release/offline-playback-and-export-opt-ins-20261124.json"
       ]
     }
   ],
