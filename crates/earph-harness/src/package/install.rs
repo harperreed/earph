@@ -1,22 +1,30 @@
 // ABOUTME: Installs, upgrades, rolls back, and removes verified package candidates for one user.
-// ABOUTME: Keeps every replaced version and journals each change so an interrupted run can recover.
-use super::{MANIFEST, Manifest, no_symlinks, relative, target, verify, verify_entry};
+// ABOUTME: Locks the prefix, keeps every replaced version, and journals each phase for recovery.
+use super::{
+    MANIFEST, MAX_MANIFEST, Manifest, Source, Sources, expected, hex, layout, relative, target,
+    verify, verify_entry,
+};
 use crate::sha256;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
-    fs::{self, File},
+    fs::{self, File, OpenOptions, TryLockError},
+    io::{ErrorKind, Write},
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
 
 const STATE: &str = ".earph-install";
+const LOCK: &str = "lock";
 const CURRENT: &str = "current.json";
+const DIRECTORIES: &str = "directories.json";
 const JOURNAL: &str = "transaction.json";
 const RETAINED: &str = "retained";
 const STAGE: &str = "stage";
+const PARTIAL: &str = "package.json.partial";
 const QUIT_WAIT: Duration = Duration::from_secs(5);
 
 pub struct Options<'a> {
@@ -35,14 +43,38 @@ pub enum Action<'a> {
     Recover,
 }
 
-/// Names the change in progress. `incoming` and `retained` are directories under the state directory.
+/// Records one change. Each phase is synced before the first step that the phase allows.
+///
+/// A change runs `stage`, `retain`, `activate`, `commit`; an uninstall runs `remove`, `forget`.
+/// Recovery walks `activate`, `retain`, `stage`, `discard` backward and finishes the other phases.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Journal {
     action: String,
     phase: String,
-    incoming: String,
+    /// `stage` or `retained/NAME`, under the state directory.
+    incoming: Option<String>,
+    incoming_sha256: Option<String>,
+    /// The retained directory name that receives the installed version.
     retained: Option<String>,
+    prior_sha256: Option<String>,
+    /// Prefix directories that this change creates.
+    created: Vec<String>,
+}
+
+/// A state manifest with the exact bytes that its digest covers.
+struct Stored {
+    manifest: Manifest,
+    bytes: Vec<u8>,
+}
+
+/// Holds the prefix lock. It unlocks before close, so a child that inherited the descriptor
+/// before its exec cannot keep the lock after this command ends.
+struct Lock(File);
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 fn io<T>(result: std::io::Result<T>, verb: &str, path: &Path) -> Result<T, String> {
@@ -53,36 +85,154 @@ fn exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
-fn write_journal(state: &Path, journal: &Journal) -> Result<(), String> {
-    let partial = state.join("transaction.json.partial");
-    let bytes = serde_json::to_vec(journal).map_err(|error| error.to_string())?;
-    io(fs::write(&partial, bytes), "write", &partial)?;
-    io(
-        fs::rename(&partial, state.join(JOURNAL)),
-        "publish",
-        &partial,
-    )
+fn sync_directory(path: &Path) -> Result<(), String> {
+    io(File::open(path).and_then(|d| d.sync_all()), "sync", path)
 }
 
-fn load(path: &Path) -> Result<Manifest, String> {
-    let manifest: Manifest = super::json(path)?;
-    for entry in &manifest.files {
-        relative(&entry.path)?;
+/// Replaces a state file through a synced sibling, then syncs the directory entry.
+fn publish(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let partial = path.with_extension("json.partial");
+    let write = || -> std::io::Result<()> {
+        let mut file = File::create(&partial)?;
+        file.write_all(bytes)?;
+        file.set_permissions(fs::Permissions::from_mode(0o644))?;
+        file.sync_all()?;
+        fs::rename(&partial, path)
+    };
+    io(write(), "write", path)?;
+    sync_directory(path.parent().unwrap_or(path))
+}
+
+fn remove_if_present(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => io(Err(error), "remove", path),
+        _ => Ok(()),
     }
-    Ok(manifest)
 }
 
-fn check_files(root: &Path, manifest: &Manifest) -> Result<(), String> {
-    for entry in &manifest.files {
-        verify_entry(root, entry, &manifest.target)?;
+/// Refuses a symlink at any existing component of `relative_path` below `root`.
+fn plain(root: &Path, relative_path: &str) -> Result<(), String> {
+    relative(relative_path)?;
+    let mut path = root.to_path_buf();
+    for part in Path::new(relative_path).components() {
+        path.push(part);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "refusing a symlink in the installation tree: {}; nothing changed",
+                    path.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => break,
+            Err(error) => return io(Err(error), "inspect", &path),
+        }
     }
     Ok(())
+}
+
+/// Reads a retained directory's sequence number from `NNNN-<12 hex digits>`.
+fn sequence(name: &str) -> Option<u32> {
+    let (number, digest) = name.split_once('-')?;
+    let digits = number.len() >= 4 && number.bytes().all(|b| b.is_ascii_digit());
+    (digits && hex(digest, 12))
+        .then(|| number.parse().ok())
+        .flatten()
+}
+
+impl Journal {
+    fn check(&self) -> Result<(), String> {
+        let digest = |value: &Option<String>| value.as_ref().is_none_or(|v| hex(v, 64));
+        let incoming = match self.incoming.as_deref() {
+            None | Some(STAGE) => true,
+            Some(other) => other
+                .strip_prefix("retained/")
+                .is_some_and(|name| sequence(name).is_some()),
+        };
+        let valid = ["install", "upgrade", "rollback", "uninstall"].contains(&self.action.as_str())
+            && [
+                "stage", "retain", "activate", "commit", "discard", "remove", "forget",
+            ]
+            .contains(&self.phase.as_str())
+            && incoming
+            && self
+                .retained
+                .as_ref()
+                .is_none_or(|name| sequence(name).is_some())
+            && digest(&self.incoming_sha256)
+            && digest(&self.prior_sha256)
+            && self.created.iter().all(|path| relative(path).is_ok());
+        if valid {
+            Ok(())
+        } else {
+            Err("the journal holds an unsupported value".into())
+        }
+    }
+}
+
+/// Holds a state manifest to the canonical layout that `verify` requires of a candidate.
+fn canonical_layout(manifest: &Manifest) -> Result<(), String> {
+    let archives = format!("{}/mpl-sources/", layout(&manifest.target)?.1);
+    let mut packages = Vec::new();
+    for entry in manifest
+        .files
+        .iter()
+        .filter(|e| e.kind == "mpl-source-archive")
+    {
+        let archive = entry.path.strip_prefix(&archives).unwrap_or("/");
+        packages.push(Source {
+            name: String::new(),
+            version: String::new(),
+            archive: archive.into(),
+            sha256: entry.sha256.clone(),
+            public_archive_url: String::new(),
+            byte_length: entry.byte_length,
+        });
+    }
+    let index = Sources {
+        schema_version: 1,
+        scope: String::new(),
+        license: String::new(),
+        source_form: String::new(),
+        cargo_lock_sha256: String::new(),
+        dependency_inventory_sha256: String::new(),
+        packages,
+    };
+    let expected = expected(manifest, &index)?;
+    let mut listed = BTreeSet::new();
+    for entry in &manifest.files {
+        relative(&entry.path)?;
+        if !listed.insert(&entry.path) || expected.get(&entry.path) != Some(&entry.kind) {
+            return Err(format!(
+                "manifest lists a path outside the canonical package layout: {}",
+                entry.path
+            ));
+        }
+    }
+    if listed.len() != expected.len() || manifest.files.len() > 40 {
+        return Err("manifest omits required package files".into());
+    }
+    Ok(())
+}
+
+fn stored(path: &Path) -> Result<Stored, String> {
+    let bytes = super::read(path, MAX_MANIFEST)?;
+    let manifest: Manifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("invalid manifest {}: {error}", path.display()))?;
+    canonical_layout(&manifest)?;
+    Ok(Stored { manifest, bytes })
+}
+
+/// Lists the listed files that are missing or differ from the manifest.
+fn changed(root: &Path, manifest: &Manifest) -> Vec<String> {
+    let differs = |entry: &&super::Entry| verify_entry(root, entry, &manifest.target).is_err();
+    let entries = manifest.files.iter().filter(differs);
+    entries.map(|entry| entry.path.clone()).collect()
 }
 
 fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(parent) = to.parent() {
         io(fs::create_dir_all(parent), "create", parent)?;
-        no_symlinks(parent)?;
     }
     io(fs::copy(from, to), "copy", from)?;
     io(File::open(to).and_then(|file| file.sync_all()), "sync", to)
@@ -90,44 +240,34 @@ fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
 
 fn move_file(from: &Path, to: &Path) -> Result<(), String> {
     if exists(to) {
-        return Err(format!("refusing to overwrite {}", to.display()));
+        return Err(format!(
+            "refusing to overwrite {}; move it away and run the command again",
+            to.display()
+        ));
     }
     if let Some(parent) = to.parent() {
         io(fs::create_dir_all(parent), "create", parent)?;
-        no_symlinks(parent)?;
     }
     io(fs::rename(from, to), "move", from)
 }
 
 /// Lists the directories that the manifest's files need, parents before children.
-fn directories(manifest: &Manifest) -> BTreeSet<&Path> {
-    manifest
-        .files
-        .iter()
-        .flat_map(|entry| Path::new(&entry.path).ancestors().skip(1))
-        .filter(|directory| !directory.as_os_str().is_empty())
-        .collect()
+fn directories(manifest: &Manifest) -> BTreeSet<String> {
+    let parents = |entry: &super::Entry| {
+        let ancestors = Path::new(&entry.path).ancestors().skip(1);
+        let named = ancestors.filter(|directory| !directory.as_os_str().is_empty());
+        named
+            .map(|directory| directory.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+    };
+    manifest.files.iter().flat_map(parents).collect()
 }
 
-/// Removes those directories when empty. A directory that holds anything else stays.
-fn prune(root: &Path, manifest: &Manifest) {
-    for directory in directories(manifest).into_iter().rev() {
-        let _ = fs::remove_dir(root.join(directory));
+/// Removes the named directories when empty, children first. Any other directory stays.
+fn remove_empty<'a>(root: &Path, names: impl DoubleEndedIterator<Item = &'a String>) {
+    for name in names.rev() {
+        let _ = fs::remove_dir(root.join(name));
     }
-}
-
-fn retained_names(state: &Path) -> Result<Vec<String>, String> {
-    let directory = state.join(RETAINED);
-    if !exists(&directory) {
-        return Ok(Vec::new());
-    }
-    let mut names = Vec::new();
-    for entry in io(fs::read_dir(&directory), "read", &directory)? {
-        let name = io(entry, "read", &directory)?.file_name();
-        names.push(name.to_str().ok_or("non-UTF8 retained name")?.to_owned());
-    }
-    names.sort();
-    Ok(names)
 }
 
 /// Rejects a package for another platform or another final prefix.
@@ -154,11 +294,18 @@ fn host_accepts(manifest: &Manifest, prefix: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Lists running processes whose executable is one of the installed products.
+fn identity(path: &Path) -> std::io::Result<(u64, u64)> {
+    fs::metadata(path).map(|metadata| (metadata.dev(), metadata.ino()))
+}
+
+/// Lists running processes whose executable file is an installed product.
+/// Also counts the processes that this user may not inspect.
 #[cfg(target_os = "linux")]
-fn processes(products: &[PathBuf]) -> Result<Vec<String>, String> {
-    let mut found = Vec::new();
-    for entry in io(fs::read_dir("/proc"), "read", Path::new("/proc"))?.flatten() {
+fn processes(products: &[PathBuf]) -> Result<(Vec<String>, usize), String> {
+    let files: Vec<_> = products.iter().filter_map(|p| identity(p).ok()).collect();
+    let (mut found, mut hidden) = (Vec::new(), 0);
+    for entry in io(fs::read_dir("/proc"), "read", Path::new("/proc"))? {
+        let entry = io(entry, "read", Path::new("/proc"))?;
         let name = entry.file_name();
         let Some(pid) = name
             .to_str()
@@ -166,325 +313,616 @@ fn processes(products: &[PathBuf]) -> Result<Vec<String>, String> {
         else {
             continue;
         };
-        if let Ok(executable) = fs::read_link(entry.path().join("exe"))
-            && products.contains(&executable)
-        {
-            found.push(format!("pid {pid} {}", executable.display()));
+        match identity(&entry.path().join("exe")) {
+            Ok(file) if files.contains(&file) => found.push(format!("pid {pid}")),
+            Err(error) if error.kind() == ErrorKind::PermissionDenied => hidden += 1,
+            _ => {}
         }
     }
-    Ok(found)
+    Ok((found, hidden))
 }
 
-/// macOS has no `/proc`; `ps` prints each process's executable path. Unverified on a Mac.
+/// macOS has no `/proc`; `ps` prints each process's executable path as launched.
+/// An absolute path matches by file identity. Any other path matches by file name alone,
+/// so a doubtful process counts as running. Unverified on a Mac.
 #[cfg(not(target_os = "linux"))]
-fn processes(products: &[PathBuf]) -> Result<Vec<String>, String> {
-    let output = Command::new("/bin/ps")
-        .args(["-axo", "pid=,comm="])
-        .output()
-        .map_err(|error| format!("cannot list processes with /bin/ps: {error}"))?;
+fn processes(products: &[PathBuf]) -> Result<(Vec<String>, usize), String> {
+    let files: Vec<_> = products.iter().filter_map(|p| identity(p).ok()).collect();
+    let ps = Path::new("/bin/ps");
+    let output = io(
+        Command::new(ps).args(["-axo", "pid=,comm="]).output(),
+        "run",
+        ps,
+    )?;
+    if !output.status.success() {
+        return Err("cannot list processes: /bin/ps failed; nothing changed".into());
+    }
     let listing = String::from_utf8_lossy(&output.stdout);
-    Ok(listing
+    let mut found = Vec::new();
+    for (pid, command) in listing
         .lines()
         .filter_map(|line| line.trim().split_once(' '))
-        .filter(|(_, command)| products.iter().any(|p| p == Path::new(command.trim())))
-        .map(|(pid, command)| format!("pid {pid} {}", command.trim()))
-        .collect())
-}
-
-/// Refuses while an installed product runs. With `stop_owner`, asks the owner to quit and waits.
-fn quiesce(
-    prefix: &Path,
-    current: Option<&Manifest>,
-    options: &Options,
-    plan: &mut Vec<String>,
-) -> Result<(), String> {
-    let products = |kinds: &[&str]| -> Vec<PathBuf> {
-        current
-            .iter()
-            .flat_map(|manifest| &manifest.files)
-            .filter(|entry| kinds.contains(&entry.kind.as_str()))
-            .map(|entry| prefix.join(&entry.path))
-            .collect()
-    };
-    let all = products(&["desktop", "engine", "player"]);
-    let mut running = processes(&all)?;
-    if !running.is_empty()
-        && options.stop_owner
-        && let Some(player) = products(&["player"]).pop()
     {
-        plan.insert(0, format!("run {} quit and wait", player.display()));
-        if options.dry_run {
-            return Ok(());
-        }
-        let mut quit = Command::new(&player);
-        if let Some(runtime) = options.runtime {
-            quit.arg("--runtime").arg(runtime);
-        }
-        quit.arg("quit")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        io(quit.status(), "run", &player)?;
-        let deadline = Instant::now() + QUIT_WAIT;
-        loop {
-            running = processes(&all)?;
-            if running.is_empty() || Instant::now() >= deadline {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        let command = Path::new(command.trim());
+        let same_name = || {
+            products
+                .iter()
+                .any(|p| p.file_name() == command.file_name())
+        };
+        let running = match identity(command) {
+            Ok(file) if command.is_absolute() => files.contains(&file),
+            _ => same_name(),
+        };
+        if running {
+            found.push(format!("pid {pid}"));
         }
     }
-    if running.is_empty() {
-        return Ok(());
-    }
-    Err(format!(
-        "installed Earph processes are running: {}; quit Earph, or pass --stop-owner to request an owner shutdown. This tool never kills a process",
-        running.join(", ")
-    ))
+    Ok((found, 0))
 }
 
-/// Puts the incoming version in place of the installed one, which moves to a retained directory.
-fn replace(
-    action: &str,
-    package: Option<&Path>,
-    prefix: &Path,
-    state: &Path,
-    options: &Options,
-    step: &mut dyn FnMut(&str),
-) -> Result<Value, String> {
-    let current = if exists(&state.join(CURRENT)) {
-        Some(load(&state.join(CURRENT))?)
-    } else {
-        None
-    };
-    match (action, &current) {
-        ("install", Some(_)) => {
-            return Err("Earph is already installed at this prefix; use package-upgrade".into());
-        }
-        ("upgrade" | "rollback", None) => {
-            return Err("no installation exists at this prefix; use package-install".into());
-        }
-        _ => {}
-    }
-    let (source, incoming_name) = match package {
-        Some(package) => {
-            verify(package)?;
-            (package.to_path_buf(), STAGE.to_owned())
-        }
-        None => {
-            let name = retained_names(state)?
-                .pop()
-                .ok_or("no retained version exists to restore")?;
-            (
-                state.join(RETAINED).join(&name),
-                format!("{RETAINED}/{name}"),
-            )
-        }
-    };
-    let incoming = load(&source.join(MANIFEST))?;
-    check_files(&source, &incoming)?;
-    host_accepts(&incoming, prefix)?;
-    let owned: BTreeSet<&str> = current
-        .iter()
-        .flat_map(|manifest| &manifest.files)
-        .map(|entry| entry.path.as_str())
-        .collect();
-    for entry in &incoming.files {
-        if !owned.contains(entry.path.as_str()) && exists(&prefix.join(&entry.path)) {
-            return Err(format!(
-                "destination file exists and no installed manifest lists it: {}",
-                entry.path
-            ));
-        }
-    }
-    let staging = state.join(&incoming_name);
-    let keep = match &current {
-        Some(_) => {
-            let bytes = io(fs::read(state.join(CURRENT)), "read", state)?;
-            let last = retained_names(state)?.pop();
-            let sequence = last
-                .and_then(|name| name.split('-').next()?.parse::<u32>().ok())
-                .unwrap_or(0);
-            Some(format!("{:04}-{}", sequence + 1, &sha256(&bytes)[..12]))
-        }
-        None => None,
-    };
-    let keep_path = keep.as_ref().map(|name| state.join(RETAINED).join(name));
-    let mut plan = vec![format!("verify every file of {}", source.display())];
-    if package.is_some() {
-        plan.push(format!("copy it to {} and verify", staging.display()));
-    }
-    if let Some(path) = &keep_path {
-        plan.push(format!("move the installed version to {}", path.display()));
-    }
-    plan.push(format!(
-        "move {} files into {} and verify them",
-        incoming.files.len(),
-        prefix.display()
-    ));
-    quiesce(prefix, current.as_ref(), options, &mut plan)?;
-    if options.dry_run {
-        return Ok(json!({"status":"planned","action":action,"plan":plan}));
-    }
-
-    io(fs::create_dir_all(state), "create", state)?;
-    let mut journal = Journal {
-        action: action.into(),
-        phase: "stage".into(),
-        incoming: incoming_name,
-        retained: keep,
-    };
-    write_journal(state, &journal)?;
-    if package.is_some() {
-        io(fs::create_dir(&staging), "create", &staging)?;
-        let names = incoming.files.iter().map(|entry| entry.path.as_str());
-        for name in names.chain([MANIFEST]) {
-            step(&format!("stage {name}"));
-            copy_file(&source.join(name), &staging.join(name))?;
-        }
-        verify(&staging)?;
-    }
-    if let (Some(keep), Some(current)) = (&keep_path, &current) {
-        journal.phase = "retain".into();
-        write_journal(state, &journal)?;
-        let partial = keep.join("package.json.partial");
-        copy_file(&state.join(CURRENT), &partial)?;
-        io(
-            fs::rename(&partial, keep.join(MANIFEST)),
-            "publish",
-            &partial,
-        )?;
-        for entry in &current.files {
-            step(&format!("retain {}", entry.path));
-            if exists(&prefix.join(&entry.path)) {
-                move_file(&prefix.join(&entry.path), &keep.join(&entry.path))?;
-            }
-        }
-        prune(prefix, current);
-    }
-    journal.phase = "activate".into();
-    write_journal(state, &journal)?;
-    for entry in &incoming.files {
-        step(&format!("activate {}", entry.path));
-        move_file(&staging.join(&entry.path), &prefix.join(&entry.path))?;
-    }
-    io(
-        fs::rename(staging.join(MANIFEST), state.join(CURRENT)),
-        "publish",
-        &staging,
-    )?;
-    step("verify");
-    check_files(prefix, &incoming)?;
-    io(fs::remove_file(state.join(JOURNAL)), "remove", state)?;
-    prune(&staging, &incoming);
-    let _ = fs::remove_dir(&staging);
-    Ok(json!({"status":"pass","action":action,"prefix":prefix,"retained":keep_path,"steps":plan}))
+struct Session<'a> {
+    prefix: &'a Path,
+    state: PathBuf,
+    options: &'a Options<'a>,
+    step: &'a mut dyn FnMut(&str),
+    notes: Vec<String>,
 }
 
-/// Undoes an interrupted change: returns incoming files to their source, then restores the prior version.
-fn recover(prefix: &Path, state: &Path, options: &Options) -> Result<Value, String> {
-    let bytes = io(fs::read(state.join(JOURNAL)), "read", state)?;
-    let journal: Journal =
-        serde_json::from_slice(&bytes).map_err(|_| "invalid installation journal")?;
-    if options.dry_run {
-        let plan = format!(
-            "undo the {} that stopped in its {} phase",
-            journal.action, journal.phase
-        );
-        return Ok(json!({"status":"planned","action":"recover","plan":[plan]}));
-    }
-    let staging = state.join(&journal.incoming);
-    if journal.phase == "activate" {
-        if !exists(&staging.join(MANIFEST)) {
-            move_file(&state.join(CURRENT), &staging.join(MANIFEST))?;
+impl Session<'_> {
+    fn current(&self) -> Result<Option<Stored>, String> {
+        let path = self.state.join(CURRENT);
+        if exists(&path) {
+            stored(&path).map(Some)
+        } else {
+            Ok(None)
         }
-        let incoming = load(&staging.join(MANIFEST))?;
-        for entry in &incoming.files {
-            if exists(&prefix.join(&entry.path)) {
-                move_file(&prefix.join(&entry.path), &staging.join(&entry.path))?;
+    }
+
+    /// Reads the prefix directories that earlier changes created.
+    fn created(&self) -> Result<BTreeSet<String>, String> {
+        let path = self.state.join(DIRECTORIES);
+        if !exists(&path) {
+            return Ok(BTreeSet::new());
+        }
+        let names: BTreeSet<String> = serde_json::from_slice(&super::read(&path, MAX_MANIFEST)?)
+            .map_err(|_| "invalid directory record")?;
+        for name in &names {
+            plain(self.prefix, name)?;
+        }
+        Ok(names)
+    }
+
+    fn record(&mut self, journal: &Journal) -> Result<(), String> {
+        (self.step)(&format!("journal {}", journal.phase));
+        let bytes = serde_json::to_vec(journal).map_err(|error| error.to_string())?;
+        publish(&self.state.join(JOURNAL), &bytes)
+    }
+
+    fn advance(&mut self, journal: &mut Journal, phase: &str) -> Result<(), String> {
+        journal.phase = phase.into();
+        self.record(journal)
+    }
+
+    fn close(&mut self) -> Result<(), String> {
+        (self.step)("close journal");
+        remove_if_present(&self.state.join(JOURNAL))?;
+        sync_directory(&self.state)
+    }
+
+    /// Lists retained version names by rising sequence number. Other entries are ignored.
+    fn retained(&self) -> Result<Vec<String>, String> {
+        let directory = self.state.join(RETAINED);
+        if !exists(&directory) {
+            return Ok(Vec::new());
+        }
+        let mut names = Vec::new();
+        for entry in io(fs::read_dir(&directory), "read", &directory)? {
+            let name = io(entry, "read", &directory)?.file_name();
+            if let Some(name) = name.to_str()
+                && let Some(number) = sequence(name)
+            {
+                names.push((number, name.to_owned()));
             }
         }
-        prune(prefix, &incoming);
+        names.sort();
+        Ok(names.into_iter().map(|(_, name)| name).collect())
     }
-    if let Some(name) = journal
-        .retained
-        .as_ref()
-        .filter(|_| journal.phase != "stage")
-    {
-        let keep = state.join(RETAINED).join(name);
-        let _ = fs::remove_file(keep.join("package.json.partial"));
-        if exists(&keep.join(MANIFEST)) {
-            let prior = load(&keep.join(MANIFEST))?;
-            for entry in &prior.files {
-                if exists(&keep.join(&entry.path)) {
-                    move_file(&keep.join(&entry.path), &prefix.join(&entry.path))?;
+
+    /// Checks every path that a change may move or delete, before the first step.
+    fn plain_plan(&self, roots: &[&Path], manifests: &[&Manifest]) -> Result<(), String> {
+        for manifest in manifests {
+            for entry in &manifest.files {
+                for root in roots {
+                    plain(root, &entry.path)?;
                 }
             }
-            if exists(&state.join(CURRENT)) {
-                io(fs::remove_file(keep.join(MANIFEST)), "remove", &keep)?;
-            } else {
-                move_file(&keep.join(MANIFEST), &state.join(CURRENT))?;
+        }
+        Ok(())
+    }
+
+    /// Refuses while an installed product runs. With `stop_owner`, asks the owner to quit and waits.
+    fn quiesce(&mut self, manifests: &[&Manifest], plan: &mut Vec<String>) -> Result<(), String> {
+        let products = |kinds: &[&str]| -> Vec<PathBuf> {
+            let entries = manifests.iter().flat_map(|manifest| &manifest.files);
+            let chosen = entries.filter(|entry| kinds.contains(&entry.kind.as_str()));
+            chosen
+                .map(|entry| self.prefix.join(&entry.path))
+                .filter(|path| exists(path))
+                .collect()
+        };
+        let all = products(&["desktop", "engine", "player"]);
+        let (mut running, hidden) = processes(&all)?;
+        if hidden > 0 {
+            self.notes.push(format!(
+                "{hidden} processes of other users were not inspected"
+            ));
+        }
+        if !running.is_empty()
+            && self.options.stop_owner
+            && let Some(player) = products(&["player"]).pop()
+        {
+            plan.insert(0, format!("run {} quit and wait", player.display()));
+            if self.options.dry_run {
+                return Ok(());
             }
-            prune(&keep, &prior);
+            let mut quit = Command::new(&player);
+            if let Some(runtime) = self.options.runtime {
+                quit.arg("--runtime").arg(runtime);
+            }
+            quit.arg("quit")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            io(quit.status(), "run", &player)?;
+            let deadline = Instant::now() + QUIT_WAIT;
+            loop {
+                running = processes(&all)?.0;
+                if running.is_empty() || Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
         }
-        let _ = fs::remove_dir(&keep);
+        if running.is_empty() {
+            return Ok(());
+        }
+        Err(format!(
+            "installed Earph processes are running: {}; quit Earph, or pass --stop-owner to request an owner shutdown. This tool never kills a process. Nothing changed",
+            running.join(", ")
+        ))
     }
-    if journal.incoming == STAGE && exists(&staging) {
-        io(fs::remove_dir_all(&staging), "remove", &staging)?;
-    }
-    let restored = exists(&state.join(CURRENT));
-    if restored {
-        check_files(prefix, &load(&state.join(CURRENT))?)?;
-    }
-    io(fs::remove_file(state.join(JOURNAL)), "remove", state)?;
-    let _ = fs::remove_dir(state.join(RETAINED));
-    let _ = fs::remove_dir(state);
-    Ok(json!({"status":"pass","action":"recover","undone":journal.action,"installed":restored}))
-}
 
-/// Removes the files that the installed manifest lists, and nothing else.
-fn uninstall(prefix: &Path, state: &Path, options: &Options) -> Result<Value, String> {
-    if !exists(&state.join(CURRENT)) {
-        return Err("no installation exists at this prefix".into());
+    fn planned(&self, action: &str, plan: Vec<String>) -> Value {
+        json!({"status":"planned","action":action,"plan":plan,"notes":self.notes})
     }
-    let current = load(&state.join(CURRENT))?;
-    let mut plan = vec![format!(
-        "remove the {} files that {} lists",
-        current.files.len(),
-        state.join(CURRENT).display()
-    )];
-    quiesce(prefix, Some(&current), options, &mut plan)?;
-    if options.dry_run {
-        return Ok(json!({"status":"planned","action":"uninstall","plan":plan}));
-    }
-    for entry in &current.files {
-        let path = prefix.join(&entry.path);
-        if exists(&path) {
-            no_symlinks(&path)?;
-            io(fs::remove_file(&path), "remove", &path)?;
+
+    /// Puts the incoming version in place of the installed one, which moves to a retained directory.
+    fn replace(&mut self, action: &str, package: Option<&Path>) -> Result<Value, String> {
+        let (prefix, state) = (self.prefix, self.state.clone());
+        let prior = self.current()?;
+        match (action, &prior) {
+            ("install", Some(_)) => {
+                return Err(
+                    "Earph is already installed at this prefix; use package-upgrade".into(),
+                );
+            }
+            ("upgrade" | "rollback", None) => {
+                return Err("no installation exists at this prefix; use package-install".into());
+            }
+            _ => {}
         }
-    }
-    prune(prefix, &current);
-    io(fs::remove_file(state.join(CURRENT)), "remove", state)?;
-    let mut left: Vec<PathBuf> = retained_names(state)?
-        .iter()
-        .map(|name| state.join(RETAINED).join(name))
-        .collect();
-    let _ = fs::remove_dir(state.join(RETAINED));
-    let _ = fs::remove_dir(state);
-    left.extend(
-        directories(&current)
+        let (source, incoming_name) = match package {
+            Some(package) => {
+                verify(package)?;
+                (package.to_path_buf(), STAGE.to_owned())
+            }
+            None => {
+                let name = self.retained()?.pop();
+                let name = name.ok_or("no retained version exists to restore")?;
+                plain(&state, &format!("{RETAINED}/{name}"))?;
+                (
+                    state.join(RETAINED).join(&name),
+                    format!("{RETAINED}/{name}"),
+                )
+            }
+        };
+        let incoming = stored(&source.join(MANIFEST))?;
+        let staging = state.join(&incoming_name);
+        let keep = match &prior {
+            Some(prior) => {
+                let last = self.retained()?.pop();
+                let number = last.and_then(|name| sequence(&name)).unwrap_or(0) + 1;
+                Some(format!("{number:04}-{}", &sha256(&prior.bytes)[..12]))
+            }
+            None => None,
+        };
+        let keep_path = keep.as_ref().map(|name| state.join(RETAINED).join(name));
+        self.plain_plan(&[prefix, &source], &[&incoming.manifest])?;
+        if let (Some(prior), Some(keep)) = (&prior, &keep_path) {
+            self.plain_plan(&[prefix, keep], &[&prior.manifest])?;
+        }
+        let differing = changed(&source, &incoming.manifest);
+        if !differing.is_empty() {
+            return Err(format!(
+                "files differ from their manifest in {}: {}",
+                source.display(),
+                differing.join(", ")
+            ));
+        }
+        host_accepts(&incoming.manifest, prefix)?;
+        let owned: BTreeSet<&str> = prior
+            .iter()
+            .flat_map(|prior| &prior.manifest.files)
+            .map(|entry| entry.path.as_str())
+            .collect();
+        for entry in &incoming.manifest.files {
+            if !owned.contains(entry.path.as_str()) && exists(&prefix.join(&entry.path)) {
+                return Err(format!(
+                    "destination file exists and no installed manifest lists it: {}",
+                    entry.path
+                ));
+            }
+        }
+        if package.is_some() && exists(&staging) {
+            return Err(format!(
+                "a stage directory exists without a journal: {}; move it away",
+                staging.display()
+            ));
+        }
+        let created: Vec<String> = directories(&incoming.manifest)
             .into_iter()
-            .map(|directory| prefix.join(directory))
-            .filter(|directory| exists(directory)),
-    );
-    Ok(json!({
-        "status":"pass", "action":"uninstall", "steps":plan, "left":left,
-        "untouched":"User data, credentials, runtime directories, and every file outside the manifest.",
-    }))
+            .filter(|name| !prefix.join(name).is_dir())
+            .collect();
+        let mut plan = vec![format!("verify every file of {}", source.display())];
+        if package.is_some() {
+            plan.push(format!("copy it to {} and verify", staging.display()));
+        }
+        if let Some(path) = &keep_path {
+            plan.push(format!("move the installed version to {}", path.display()));
+        }
+        plan.push(format!(
+            "move {} files into {} and verify them",
+            incoming.manifest.files.len(),
+            prefix.display()
+        ));
+        let installed: Vec<&Manifest> = prior.iter().map(|prior| &prior.manifest).collect();
+        self.quiesce(&installed, &mut plan)?;
+        if self.options.dry_run {
+            return Ok(self.planned(action, plan));
+        }
+
+        let mut journal = Journal {
+            action: action.into(),
+            phase: "stage".into(),
+            incoming: Some(incoming_name),
+            incoming_sha256: Some(sha256(&incoming.bytes)),
+            retained: keep,
+            prior_sha256: prior.as_ref().map(|prior| sha256(&prior.bytes)),
+            created,
+        };
+        self.record(&journal)?;
+        if package.is_some() {
+            (self.step)("stage package.json");
+            io(fs::create_dir(&staging), "create", &staging)?;
+            publish(&staging.join(MANIFEST), &incoming.bytes)?;
+            for entry in &incoming.manifest.files {
+                (self.step)(&format!("stage {}", entry.path));
+                copy_file(&source.join(&entry.path), &staging.join(&entry.path))?;
+            }
+            verify(&staging)?;
+        }
+        if let (Some(keep), Some(prior)) = (&keep_path, &prior) {
+            self.advance(&mut journal, "retain")?;
+            (self.step)("retain package.json");
+            io(fs::create_dir_all(keep), "create", keep)?;
+            publish(&keep.join(MANIFEST), &prior.bytes)?;
+            for entry in &prior.manifest.files {
+                (self.step)(&format!("retain {}", entry.path));
+                if exists(&prefix.join(&entry.path)) {
+                    move_file(&prefix.join(&entry.path), &keep.join(&entry.path))?;
+                }
+            }
+        }
+        self.advance(&mut journal, "activate")?;
+        for entry in &incoming.manifest.files {
+            (self.step)(&format!("activate {}", entry.path));
+            move_file(&staging.join(&entry.path), &prefix.join(&entry.path))?;
+        }
+        (self.step)("verify");
+        let differing = changed(prefix, &incoming.manifest);
+        if !differing.is_empty() {
+            return Err(format!(
+                "installed files differ from the manifest: {}; run package-recover",
+                differing.join(", ")
+            ));
+        }
+        self.advance(&mut journal, "commit")?;
+        self.commit(&journal, &incoming)?;
+        Ok(json!({
+            "status":"pass", "action":action, "prefix":prefix, "retained":keep_path,
+            "steps":plan, "notes":self.notes,
+        }))
+    }
+
+    /// Makes the activated version the installed one. Every step may run again.
+    fn commit(&mut self, journal: &Journal, incoming: &Stored) -> Result<(), String> {
+        (self.step)("record directories");
+        let mut created = self.created()?;
+        created.extend(journal.created.iter().cloned());
+        let record = serde_json::to_vec(&created).map_err(|error| error.to_string())?;
+        publish(&self.state.join(DIRECTORIES), &record)?;
+        (self.step)("record current.json");
+        publish(&self.state.join(CURRENT), &incoming.bytes)?;
+        (self.step)("clear incoming directory");
+        if let Some(name) = &journal.incoming {
+            let staging = self.state.join(name);
+            remove_if_present(&staging.join(MANIFEST))?;
+            remove_empty(&staging, directories(&incoming.manifest).iter());
+            let _ = fs::remove_dir(&staging);
+        }
+        self.close()
+    }
+
+    /// Reads the journal's incoming manifest and holds it to the recorded digest.
+    fn incoming(&self, journal: &Journal) -> Result<Option<Stored>, String> {
+        let Some(name) = &journal.incoming else {
+            return Ok(None);
+        };
+        plain(&self.state, name)?;
+        let path = self.state.join(name).join(MANIFEST);
+        if !exists(&path) {
+            return Ok(None);
+        }
+        let incoming = stored(&path)?;
+        if Some(sha256(&incoming.bytes)) != journal.incoming_sha256 {
+            return Err(format!(
+                "{} differs from the journal digest; nothing changed",
+                path.display()
+            ));
+        }
+        Ok(Some(incoming))
+    }
+
+    /// Undoes an interrupted change, or finishes one that passed its last reversible step.
+    fn recover(&mut self) -> Result<Value, String> {
+        let (prefix, state) = (self.prefix, self.state.clone());
+        let read = super::read(&state.join(JOURNAL), MAX_MANIFEST).and_then(|bytes| {
+            let journal: Journal = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            journal.check().map(|()| journal)
+        });
+        let mut journal = match read {
+            Ok(journal) => journal,
+            Err(reason) => return self.set_aside(&reason),
+        };
+        let current = self.current()?;
+        let incoming = self.incoming(&journal)?;
+        let staging = journal.incoming.as_ref().map(|name| state.join(name));
+        let keep = journal
+            .retained
+            .as_ref()
+            .map(|n| state.join(RETAINED).join(n));
+        let current_sha256 = current.as_ref().map(|current| sha256(&current.bytes));
+        let committed = current_sha256 == journal.incoming_sha256 && current.is_some();
+        let forward = ["commit", "remove", "forget"].contains(&journal.phase.as_str());
+        if current_sha256 != journal.prior_sha256
+            && !(journal.phase == "commit" && committed)
+            && journal.phase != "forget"
+        {
+            return Err(format!(
+                "{} differs from the journal digest; nothing changed; inspect {}",
+                state.join(CURRENT).display(),
+                state.display()
+            ));
+        }
+        let mut roots = vec![prefix];
+        roots.extend(staging.as_deref());
+        roots.extend(keep.as_deref());
+        let manifests: Vec<&Manifest> = [&current, &incoming]
+            .into_iter()
+            .flatten()
+            .map(|stored| &stored.manifest)
+            .collect();
+        self.plain_plan(&roots, &manifests)?;
+        if let Some(name) = &journal.retained {
+            plain(&state, &format!("{RETAINED}/{name}"))?;
+        }
+        for name in &journal.created {
+            plain(prefix, name)?;
+        }
+        let verb = if forward { "finish" } else { "undo" };
+        let mut plan = vec![format!(
+            "{verb} the {} that stopped in its {} phase",
+            journal.action, journal.phase
+        )];
+        self.quiesce(&manifests, &mut plan)?;
+        if self.options.dry_run {
+            return Ok(self.planned("recover", plan));
+        }
+
+        if journal.phase == "commit" {
+            let source = if committed { current } else { incoming };
+            let source = source.ok_or("the staged manifest is missing; nothing changed")?;
+            self.commit(&journal, &source)?;
+            return Ok(
+                json!({"status":"pass","action":"recover","completed":journal.action,"notes":self.notes}),
+            );
+        }
+        if forward {
+            let left = self.remove(&mut journal, current.as_ref())?;
+            return Ok(
+                json!({"status":"pass","action":"recover","completed":"uninstall","left":left,"notes":self.notes}),
+            );
+        }
+        if journal.phase == "activate" {
+            let (incoming, staging) = incoming.as_ref().zip(staging.as_ref()).ok_or(
+                "the incoming manifest is missing while files are active; nothing changed",
+            )?;
+            for entry in &incoming.manifest.files {
+                let (staged, live) = (staging.join(&entry.path), prefix.join(&entry.path));
+                if !exists(&staged) && exists(&live) {
+                    (self.step)(&format!("deactivate {}", entry.path));
+                    move_file(&live, &staged)?;
+                }
+            }
+            remove_empty(prefix, journal.created.iter());
+            self.advance(&mut journal, "retain")?;
+        }
+        if journal.phase == "retain" {
+            if let (Some(keep), Some(prior)) = (&keep, &current) {
+                for entry in &prior.manifest.files {
+                    if exists(&keep.join(&entry.path)) {
+                        (self.step)(&format!("restore {}", entry.path));
+                        move_file(&keep.join(&entry.path), &prefix.join(&entry.path))?;
+                    }
+                }
+                (self.step)("clear retained directory");
+                remove_if_present(&keep.join(MANIFEST))?;
+                remove_if_present(&keep.join(PARTIAL))?;
+                remove_empty(keep, directories(&prior.manifest).iter());
+                let _ = fs::remove_dir(keep);
+            }
+            self.advance(&mut journal, "stage")?;
+        }
+        if journal.phase == "stage" {
+            self.advance(&mut journal, "discard")?;
+        }
+        let mut left = Vec::new();
+        if journal.incoming.as_deref() == Some(STAGE) {
+            let staging = state.join(STAGE);
+            if let Some(incoming) = &incoming {
+                for entry in &incoming.manifest.files {
+                    if exists(&staging.join(&entry.path)) {
+                        (self.step)(&format!("discard {}", entry.path));
+                        remove_if_present(&staging.join(&entry.path))?;
+                    }
+                }
+                remove_empty(&staging, directories(&incoming.manifest).iter());
+            }
+            (self.step)("discard package.json");
+            remove_if_present(&staging.join(MANIFEST))?;
+            remove_if_present(&staging.join(PARTIAL))?;
+            let _ = fs::remove_dir(&staging);
+            left.extend(exists(&staging).then_some(staging));
+        }
+        self.close()?;
+        let _ = fs::remove_dir(state.join(RETAINED));
+        let modified = current.map(|prior| changed(prefix, &prior.manifest));
+        Ok(json!({
+            "status":"pass", "action":"recover", "undone":journal.action,
+            "modified":modified, "left":left, "notes":self.notes,
+        }))
+    }
+
+    /// Moves an unreadable journal and any stage directory aside when no change can be half done.
+    fn set_aside(&mut self, reason: &str) -> Result<Value, String> {
+        let (prefix, state) = (self.prefix, self.state.clone());
+        let staging = state.join(STAGE);
+        plain(&state, STAGE)?;
+        let intact = match self.current()? {
+            Some(current) => changed(prefix, &current.manifest).is_empty(),
+            None if exists(&staging.join(MANIFEST)) => {
+                let staged = stored(&staging.join(MANIFEST))?.manifest;
+                let active = |entry: &super::Entry| exists(&prefix.join(&entry.path));
+                !staged.files.iter().any(active)
+            }
+            None => !exists(&staging),
+        };
+        if !intact {
+            return Err(format!(
+                "the journal is unreadable ({reason}) and the installation does not verify; nothing changed; inspect {}",
+                state.display()
+            ));
+        }
+        let number = (1..).find(|n| !exists(&state.join(format!("abandoned-{n:04}"))));
+        let aside = state.join(format!("abandoned-{:04}", number.unwrap_or(0)));
+        let plan = vec![format!(
+            "move the unreadable journal and any stage directory to {}",
+            aside.display()
+        )];
+        if self.options.dry_run {
+            return Ok(self.planned("recover", plan));
+        }
+        io(fs::create_dir(&aside), "create", &aside)?;
+        if exists(&staging) {
+            move_file(&staging, &aside.join(STAGE))?;
+        }
+        move_file(&state.join(JOURNAL), &aside.join(JOURNAL))?;
+        sync_directory(&state)?;
+        Ok(json!({
+            "status":"pass", "action":"recover", "set_aside":aside, "notes":self.notes,
+            "reason":format!("the journal was unreadable ({reason}); the installation verifies"),
+        }))
+    }
+
+    /// Removes the files that the installed manifest lists, and nothing else.
+    fn uninstall(&mut self) -> Result<Value, String> {
+        let current = self
+            .current()?
+            .ok_or("no installation exists at this prefix")?;
+        self.plain_plan(&[self.prefix], &[&current.manifest])?;
+        self.created()?;
+        let mut plan = vec![format!(
+            "remove the {} files that {} lists",
+            current.manifest.files.len(),
+            self.state.join(CURRENT).display()
+        )];
+        self.quiesce(&[&current.manifest], &mut plan)?;
+        if self.options.dry_run {
+            return Ok(self.planned("uninstall", plan));
+        }
+        let mut journal = Journal {
+            action: "uninstall".into(),
+            phase: "remove".into(),
+            incoming: None,
+            incoming_sha256: None,
+            retained: None,
+            prior_sha256: Some(sha256(&current.bytes)),
+            created: Vec::new(),
+        };
+        self.record(&journal)?;
+        let left = self.remove(&mut journal, Some(&current))?;
+        Ok(json!({
+            "status":"pass", "action":"uninstall", "steps":plan, "left":left, "notes":self.notes,
+            "untouched":"User data, credentials, runtime directories, and every file outside the manifest.",
+        }))
+    }
+
+    /// Runs or resumes the uninstall phases. Returns what stays under the prefix.
+    fn remove(
+        &mut self,
+        journal: &mut Journal,
+        current: Option<&Stored>,
+    ) -> Result<Vec<PathBuf>, String> {
+        let mut left: Vec<PathBuf> = Vec::new();
+        if journal.phase == "remove" {
+            let current = current.ok_or("the installed manifest is missing; nothing changed")?;
+            for entry in &current.manifest.files {
+                (self.step)(&format!("remove {}", entry.path));
+                remove_if_present(&self.prefix.join(&entry.path))?;
+            }
+            (self.step)("remove created directories");
+            let created = self.created()?;
+            remove_empty(self.prefix, created.iter());
+            self.advance(journal, "forget")?;
+        }
+        for name in self.created()? {
+            left.extend(Some(self.prefix.join(name)).filter(|path| exists(path)));
+        }
+        (self.step)("forget the installation");
+        remove_if_present(&self.state.join(DIRECTORIES))?;
+        remove_if_present(&self.state.join(CURRENT))?;
+        self.close()?;
+        let retained = self.retained()?;
+        left.extend(
+            retained
+                .iter()
+                .map(|name| self.state.join(RETAINED).join(name)),
+        );
+        Ok(left)
+    }
 }
 
-/// Runs one action inside `prefix`. `step` hears each file-level step before it happens.
+/// Runs one action inside `prefix` under its lock. `step` hears each step before it happens.
 pub fn run(
     action: Action,
     prefix: &Path,
@@ -498,26 +936,49 @@ pub fn run(
     {
         return Err("prefix must be an absolute path without . or .. components".into());
     }
-    no_symlinks(prefix)?;
+    super::no_symlinks(prefix)?;
     if !prefix.is_dir() {
         return Err("prefix must be an existing directory; create it first".into());
     }
     let state = prefix.join(STATE);
-    let interrupted = exists(&state.join(JOURNAL));
+    for name in [STATE, ".earph-install/lock", ".earph-install/retained"] {
+        plain(prefix, name)?;
+    }
+    io(fs::create_dir_all(&state), "create", &state)?;
+    let lock_path = state.join(LOCK);
+    let lock = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&lock_path);
+    let lock = Lock(io(lock, "open", &lock_path)?);
+    match lock.0.try_lock() {
+        Ok(()) => {}
+        Err(TryLockError::WouldBlock) => {
+            return Err(format!(
+                "another package command is running at {}; wait for it to finish. Nothing changed",
+                prefix.display()
+            ));
+        }
+        Err(TryLockError::Error(error)) => return io(Err(error), "lock", &lock_path),
+    }
+    let mut session = Session {
+        prefix,
+        state,
+        options,
+        step,
+        notes: Vec::new(),
+    };
+    let interrupted = exists(&session.state.join(JOURNAL));
     match action {
-        Action::Recover if interrupted => recover(prefix, &state, options),
+        Action::Recover if interrupted => session.recover(),
         Action::Recover => Err("no interrupted change exists at this prefix".into()),
         _ if interrupted => Err(format!(
-            "an earlier change stopped midway; run package-recover --prefix {} first",
+            "an earlier change stopped midway and no command is running; run package-recover --prefix {} first",
             prefix.display()
         )),
-        Action::Install(package) => {
-            replace("install", Some(package), prefix, &state, options, step)
-        }
-        Action::Upgrade(package) => {
-            replace("upgrade", Some(package), prefix, &state, options, step)
-        }
-        Action::Rollback => replace("rollback", None, prefix, &state, options, step),
-        Action::Uninstall => uninstall(prefix, &state, options),
+        Action::Install(package) => session.replace("install", Some(package)),
+        Action::Upgrade(package) => session.replace("upgrade", Some(package)),
+        Action::Rollback => session.replace("rollback", None),
+        Action::Uninstall => session.uninstall(),
     }
 }

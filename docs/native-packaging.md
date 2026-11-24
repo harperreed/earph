@@ -168,7 +168,7 @@ earph-harness package-recover   --prefix DIR [--dry-run]
 |---|---|
 | `--package DIR` | A candidate directory that `package-verify` accepts. |
 | `--prefix DIR` | An existing absolute directory without symlink components. Linux: the candidate's `linux_final_prefix`. macOS: the directory that receives `Earph.app`, such as `$HOME/Applications`. |
-| `--dry-run` | Run every check, print the plan, and change nothing. |
+| `--dry-run` | Run every check and print the plan. It creates only the state directory and its lock file. |
 | `--stop-owner` | If an installed product runs, run the installed `earph quit` and wait five seconds. |
 | `--runtime DIR` | Pass `--runtime DIR` to that `earph quit`. Without it the player reads `EARPH_RUNTIME`. |
 
@@ -178,20 +178,27 @@ Use the harness revision that built the candidate; an older or newer revision re
 
 - `package-install` requires a prefix with no installation. It refuses any destination file that already exists.
 - `package-upgrade` requires an installation. It may replace only the files that the installed manifest lists.
-- `package-rollback` restores the newest retained version. The version that it replaces becomes a retained version, so a second rollback returns to it.
-- `package-uninstall` removes the files that the installed manifest lists, then the directories that this left empty.
-- `package-recover` undoes a change that stopped midway and restores the state before it.
+- `package-rollback` restores the retained version with the highest number. The version that it replaces becomes a retained version, so a second rollback returns to it.
+- `package-uninstall` removes the files that the installed manifest lists, then the empty directories that an earlier command created.
+- `package-recover` undoes a change that stopped midway, or finishes one that had reached its last phase.
 
-Install and upgrade run in this order:
+Every command first takes the prefix lock and runs all checks. The checks change nothing except the lock file:
 
 1. Verify the whole candidate with the `package-verify` rules. Check its target against the host and its final prefix against `--prefix`.
-2. Refuse when an installed product still runs.
-3. Copy the candidate to `PREFIX/.earph-install/stage` and verify that copy.
-4. Move the installed files to `PREFIX/.earph-install/retained/NNNN-<manifest digest>/`, with their manifest.
-5. Move the staged files into the prefix, then verify every installed file against the manifest.
+2. Hold the installed manifest and every retained manifest to the canonical package layout.
+3. Refuse a symlink at any component of any path that the command would move or delete.
+4. Refuse when an installed product still runs.
 
-Steps 1 and 2 change nothing. No step overwrites a file: each move refuses an occupied destination.
-Rollback verifies every retained file against its retained manifest before step 4, and every restored file after step 5.
+Install and upgrade then run these phases:
+
+1. `stage`: copy the candidate to `PREFIX/.earph-install/stage` and verify that copy.
+2. `retain`: move the installed files to `PREFIX/.earph-install/retained/NNNN-<manifest digest>/`, with their manifest.
+3. `activate`: move the staged files into the prefix, then verify every installed file against the manifest.
+4. `commit`: record the created directories and the new `current.json`.
+
+No step overwrites a product or metadata file: each move refuses an occupied destination.
+The tool replaces only its own state files: `current.json`, `directories.json`, and the journal.
+Rollback verifies every retained file against its retained manifest first, then runs `retain`, `activate`, and `commit`.
 
 ### State and retained versions
 
@@ -199,42 +206,73 @@ All state lives under `PREFIX/.earph-install`.
 
 | Path | Content |
 |---|---|
+| `lock` | An empty file. Each command holds an exclusive advisory lock on it from its first check to its last step. |
 | `current.json` | The manifest of the installed version. It defines the files that this tool owns. |
+| `directories.json` | The prefix directories that these commands created. Uninstall removes only these, and only when empty. |
 | `retained/NNNN-<digest>/` | One replaced version as a complete candidate directory. `NNNN` rises with each change. |
 | `stage/` | The copy of an incoming candidate during a change. |
 | `transaction.json` | The journal of a change in progress. |
+| `abandoned-NNNN/` | An unreadable journal and its stage directory, set aside by `package-recover`. |
 
-The tool never deletes a retained version. Remove an unwanted one by hand.
+A second command at the same prefix refuses with `another package command is running`.
+The lock ends with its process, so a killed command leaves no stale lock.
+The tool never deletes a retained version or the lock file. Remove an unwanted retained version by hand.
+Entries under `retained` with another name form are ignored.
+A changed `current.json`, `directories.json`, journal, or retained manifest cannot widen a command: each path must be a canonical package path below the prefix.
 
 ### Running owner
 
-The commands refuse while a process runs from an installed `earph-desktop`, `earph-engine`, or `earph`.
+Every command, including `package-recover`, refuses while a process runs from an installed `earph-desktop`, `earph-engine`, or `earph`.
 The refusal names each process ID.
 `--stop-owner` asks the owner to quit through the installed player. It sends no signal and kills no process.
 If a process still runs after five seconds, the command refuses.
 `earph quit` stops the Engine; quit the desktop application yourself.
-Linux reads `/proc/PID/exe`. macOS reads `/bin/ps -axo pid=,comm=`.
+Linux compares the file behind `/proc/PID/exe` with each installed product.
+It cannot inspect other users' processes; the `notes` array states their count.
+macOS reads `/bin/ps -axo pid=,comm=` and refuses when `ps` fails.
+There an absolute path matches by file identity, and any other path matches by file name alone, so a doubtful process counts as running.
 
 ### Interrupted changes
 
-The journal names the action and its phase: `stage`, `retain`, or `activate`.
+The journal names the action, its phase, the digests of both manifests, and the directories that the change creates.
+The tool syncs each journal write and its directory before the first step of that phase.
 While a journal exists, every command except `package-recover` refuses and names that command.
-`package-recover` moves activated files back, restores the retained files, deletes the staged copy, and verifies the restored installation.
-The tests kill a real process at file-level steps of install, upgrade, and rollback, then recover.
-File contents are synced after each staged copy. Directory entries are not synced, so power loss stays unqualified.
+
+`package-recover` reads state only from the journal and the two digest-checked manifests:
+
+| Journal phase | Recovery |
+|---|---|
+| `activate` | Move activated files back to the incoming directory. Record `retain`. |
+| `retain` | Move retained files back into the prefix. Record `stage`. |
+| `stage` | Record `discard`. |
+| `discard` | Delete the staged files that the digest-checked staged manifest lists. Close the journal. |
+| `commit` | Finish the change: record directories and `current.json`. Close the journal. |
+| `remove`, `forget` | Finish the uninstall. |
+
+Each phase can run again after a kill, so recovery itself is safe to interrupt and rerun.
+Recovery restores the earlier installation as it was, including a file that the user had edited; the `modified` array names such files.
+Recovery deletes only staged files that the journal's digest identifies. It reports any other content of the stage directory in `left`.
+If the journal is unreadable and the installed files verify, recovery moves the journal and any stage directory to `abandoned-NNNN/` and reports it.
+If the journal is unreadable and the installed files do not verify, recovery refuses and changes nothing; inspect the state directory by hand.
+The tests send SIGKILL to a real process at chosen steps in every phase of install, upgrade, rollback, and uninstall.
+They also kill recovery before every one of its steps in the stage, retain, and activate phases of an upgrade, then run it again.
+Power loss itself stays unqualified: no test cuts power.
 
 ### What uninstall leaves
 
 Uninstall removes only paths that `current.json` lists, including a listed file that changed after installation.
 It never removes user data, credentials, a runtime directory, or any file outside the manifest; it never looks for them.
-Its `left` array names every retained version and every directory that still holds other files.
-Remove `PREFIX/.earph-install/retained` by hand to finish a complete removal.
+It never removes a directory that existed before the first install.
+Its `left` array names every retained version and every created directory that still holds other files.
+The state directory, its lock file, and `retained` stay. Remove `PREFIX/.earph-install` by hand to finish a complete removal.
 
 ### Limits
 
-- Linux x86_64: tested with real candidates in private test prefixes, including corruption, conflicts, interruption, and a running owner.
+- Linux x86_64: tested with real candidates in private test prefixes, including corruption, conflicts, symlinks, changed state files, concurrent commands, interruption, and a running owner.
 - macOS: the same code with two isolated differences, the Mach-O target check and the `ps` process listing. ⚠️ No Mac run exists.
+- ⚠️ On macOS, `ps` prints the executable path as launched. The identity and file-name match above is unverified there.
 - ⚠️ On macOS the staged copy uses the system file copy, which may carry extended attributes of the source. The tool adds and removes none.
+- The symlink and overwrite checks are not atomic with the moves. Another program of the same user that changes the prefix during a command stays outside this tool's protection.
 - The owner tests use fixture processes. No test stops a real Engine through `earph quit`.
 - Candidates stay unsigned. The manifest authenticates nothing.
 - The Linux desktop entry lands under the prefix. Menu registration stays manual.

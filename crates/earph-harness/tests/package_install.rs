@@ -47,6 +47,7 @@ fn run(action: Action, prefix: &Path, options: &Options) -> Result<serde_json::V
     install::run(action, prefix, options, &mut |_| {})
 }
 
+/// Lists every file under `root` with its digest, except the installer's empty lock file.
 fn tree(root: &Path) -> BTreeMap<PathBuf, String> {
     let mut files = BTreeMap::new();
     let mut pending = vec![root.to_path_buf()];
@@ -55,7 +56,7 @@ fn tree(root: &Path) -> BTreeMap<PathBuf, String> {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 pending.push(path);
-            } else {
+            } else if !path.ends_with(".earph-install/lock") {
                 let name = path.strip_prefix(root).unwrap().to_path_buf();
                 files.insert(name, sha256(&fs::read(path).unwrap()));
             }
@@ -107,7 +108,8 @@ fn install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files() {
         installed[Path::new(".earph-install/current.json")],
         source1[Path::new("package.json")]
     );
-    assert_eq!(installed.len(), source1.len());
+    assert!(installed.contains_key(Path::new(".earph-install/directories.json")));
+    assert_eq!(installed.len(), source1.len() + 1);
     assert_eq!(tree(&v1), source1);
     assert!(run(Action::Install(&v2), &prefix, &PLAIN).is_err());
     assert_eq!(tree(&prefix), installed);
@@ -198,47 +200,147 @@ fn corrupted_packages_conflicts_and_changed_retained_copies_change_nothing() {
     run(Action::Rollback, &prefix, &PLAIN).unwrap();
 }
 
-/// Runs inside a child test process: starts the upgrade and aborts at the named step.
+struct KillOnDrop(std::process::Child);
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Runs inside a child test process: performs one action and holds at a counted step.
 #[test]
-fn child_aborts_upgrade_at_requested_step() {
-    let Ok(step) = env::var("EARPH_TEST_ABORT_STEP") else {
+fn child_runs_one_action() {
+    let Ok(action) = env::var("EARPH_TEST_ACTION") else {
         return;
     };
-    let package = PathBuf::from(env::var_os("EARPH_TEST_PACKAGE").unwrap());
+    let package = env::var_os("EARPH_TEST_PACKAGE").map(PathBuf::from);
     let prefix = PathBuf::from(env::var_os("EARPH_TEST_PREFIX").unwrap());
-    let action = match env::var("EARPH_TEST_ACTION").unwrap().as_str() {
-        "install" => Action::Install(&package),
-        "upgrade" => Action::Upgrade(&package),
-        _ => Action::Rollback,
+    let stop_at: usize = env::var("EARPH_TEST_STEP").unwrap().parse().unwrap();
+    let hold = PathBuf::from(env::var_os("EARPH_TEST_HOLD").unwrap());
+    let action = match (action.as_str(), &package) {
+        ("install", Some(package)) => Action::Install(package),
+        ("upgrade", Some(package)) => Action::Upgrade(package),
+        ("rollback", _) => Action::Rollback,
+        ("uninstall", _) => Action::Uninstall,
+        _ => Action::Recover,
     };
-    let _ = install::run(action, &prefix, &PLAIN, &mut |current| {
-        if current == step {
-            std::process::abort();
+    let mut count = 0;
+    install::run(action, &prefix, &PLAIN, &mut |_| {
+        count += 1;
+        if count != stop_at {
+            return;
         }
-    });
-    panic!("the requested step never ran: {step}");
+        fs::write(hold.join("reached"), b"").unwrap();
+        while !hold.join("go").exists() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    })
+    .unwrap();
+    if let Some(total) = env::var_os("EARPH_TEST_COUNT") {
+        fs::write(total, count.to_string()).unwrap();
+    }
 }
 
-fn abort_child(action: &str, package: &Path, prefix: &Path, step: &str) {
+/// Names the directory where a child of this prefix reports that it holds at its step.
+fn hold(prefix: &Path) -> PathBuf {
+    let directory = prefix.with_extension("hold");
+    fs::create_dir_all(&directory).unwrap();
+    directory
+}
+
+fn child(action: &str, package: Option<&Path>, prefix: &Path, step: usize) -> Command {
     let mut child = Command::new(env::current_exe().unwrap());
     child
-        .args(["--exact", "child_aborts_upgrade_at_requested_step"])
-        .env("EARPH_TEST_ABORT_STEP", step)
+        .args(["--exact", "child_runs_one_action"])
+        .env("EARPH_TEST_HOLD", hold(prefix))
         .env("EARPH_TEST_ACTION", action)
-        .env("EARPH_TEST_PACKAGE", package)
         .env("EARPH_TEST_PREFIX", prefix)
+        .env("EARPH_TEST_STEP", step.to_string())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let status = child.status().unwrap();
-    assert_eq!(
-        std::os::unix::process::ExitStatusExt::signal(&status),
-        Some(6),
-        "{step}"
+    if let Some(package) = package {
+        child.env("EARPH_TEST_PACKAGE", package);
+    }
+    child
+}
+
+/// Kills the action with SIGKILL just before step `step`. Returns false when the action
+/// finished first.
+fn killed(action: &str, package: Option<&Path>, prefix: &Path, step: usize) -> bool {
+    let reached = hold(prefix).join("reached");
+    let mut running = KillOnDrop(child(action, package, prefix, step).spawn().unwrap());
+    loop {
+        if reached.exists() {
+            running.0.kill().unwrap();
+            running.0.wait().unwrap();
+            fs::remove_file(&reached).unwrap();
+            return true;
+        }
+        if let Some(status) = running.0.try_wait().unwrap() {
+            assert!(status.success(), "{action} step {step}");
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn interrupted(prefix: &Path) -> bool {
+    prefix.join(".earph-install/transaction.json").exists()
+}
+
+/// Runs the action to its end in a child and returns its number of steps.
+fn steps(action: &str, package: Option<&Path>, prefix: &Path, home: &Path) -> usize {
+    let total = home.join(format!("{action}-steps"));
+    let mut counted = child(action, package, prefix, 0);
+    assert!(
+        counted
+            .env("EARPH_TEST_COUNT", &total)
+            .status()
+            .unwrap()
+            .success()
     );
+    fs::read_to_string(total).unwrap().parse().unwrap()
+}
+
+/// Kills the action at its first steps, at every twentieth step, and at each of its last steps.
+/// Recovery must restore the earlier state exactly, or finish an action that had reached its
+/// commit; `inverse` then reverts it. The action is not left applied.
+fn kill_across_phases(
+    action: &str,
+    package: Option<&Path>,
+    prefix: &Path,
+    home: &Path,
+    inverse: fn() -> Action<'static>,
+) {
+    let total = steps(action, package, prefix, home);
+    run(inverse(), prefix, &PLAIN).unwrap();
+    let mut baseline = tree(prefix);
+    let mut finished = 0;
+    for step in (1..=total).filter(|n| *n <= 2 || n % 20 == 0 || n + 5 > total) {
+        assert!(
+            killed(action, package, prefix, step),
+            "{action} step {step}"
+        );
+        if interrupted(prefix) {
+            for refused in [Action::Rollback, Action::Uninstall] {
+                let error = run(refused, prefix, &PLAIN).unwrap_err();
+                assert!(error.contains("package-recover"), "{error}");
+            }
+            run(Action::Recover, prefix, &PLAIN).unwrap();
+        }
+        assert!(run(Action::Recover, prefix, &PLAIN).is_err());
+        if tree(prefix) != baseline {
+            finished += 1;
+            run(inverse(), prefix, &PLAIN).unwrap();
+            baseline = tree(prefix);
+        }
+    }
+    assert!((1..6).contains(&finished), "{action} finished {finished}");
 }
 
 #[test]
-fn killed_installations_recover_to_the_prior_state() {
+fn killed_changes_recover_across_every_phase() {
     let root = support::TestDir::new();
     let home = fs::canonicalize(&root.0).unwrap();
     let prefix = prefix(&home);
@@ -247,50 +349,312 @@ fn killed_installations_recover_to_the_prior_state() {
         package(&home, &prefix, "v2", None),
     );
     assert!(run(Action::Recover, &prefix, &PLAIN).is_err());
-    for step in ["stage bin/earph", "activate bin/earph-engine", "verify"] {
-        abort_child("install", &v1, &prefix, step);
-        assert!(run(Action::Install(&v1), &prefix, &PLAIN).is_err());
-        run(Action::Recover, &prefix, &PLAIN).unwrap();
-        assert!(tree(&prefix).is_empty(), "{step}");
+    kill_across_phases("install", Some(&v1), &prefix, &home, || Action::Uninstall);
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    kill_across_phases("upgrade", Some(&v2), &prefix, &home, || Action::Rollback);
+    run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
+    kill_across_phases("rollback", None, &prefix, &home, || Action::Rollback);
+
+    let total = steps("uninstall", None, &prefix, &home);
+    for step in (1..=total).filter(|n| n % 8 == 1) {
+        run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+        assert!(killed("uninstall", None, &prefix, step));
+        if interrupted(&prefix) {
+            let error = run(Action::Install(&v1), &prefix, &PLAIN).unwrap_err();
+            assert!(error.contains("package-recover"), "{error}");
+            let finished = run(Action::Recover, &prefix, &PLAIN).unwrap();
+            assert_eq!(finished["completed"], "uninstall");
+            assert!(!prefix.join("bin").exists() && !prefix.join("share").exists());
+        } else {
+            run(Action::Uninstall, &prefix, &PLAIN).unwrap();
+        }
     }
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let (path, target) = (
+            entry.as_ref().unwrap().path(),
+            to.join(entry.unwrap().file_name()),
+        );
+        if path.is_dir() {
+            copy_tree(&path, &target);
+        } else {
+            fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
+#[test]
+fn recovery_killed_at_every_step_finishes_on_the_next_run() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
     run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
     let installed = tree(&prefix);
-    for step in [
-        "stage package.json",
-        "retain bin/earph-engine",
-        "activate bin/earph",
-        "activate share/earph/LICENSE",
-        "verify",
-    ] {
-        abort_child("upgrade", &v2, &prefix, step);
-        assert_ne!(tree(&prefix), installed, "{step}");
-        for action in [Action::Upgrade(&v2), Action::Rollback, Action::Uninstall] {
-            let error = run(action, &prefix, &PLAIN).unwrap_err();
-            assert!(error.contains("package-recover"), "{error}");
+    // Steps 20, 50, and 80 of this upgrade fall in its stage, retain, and activate phases.
+    for (interrupted_at, least) in [(20, 15), (50, 30), (80, 60)] {
+        assert!(killed("upgrade", Some(&v2), &prefix, interrupted_at));
+        let mut step = 1;
+        loop {
+            let copy = home.join(format!("copy-{interrupted_at}-{step}"));
+            copy_tree(&prefix, &copy);
+            let was_killed = killed("recover", None, &copy, step);
+            if was_killed && interrupted(&copy) {
+                let rerun = run(Action::Recover, &copy, &PLAIN).unwrap();
+                assert_eq!(rerun["undone"], "upgrade");
+            }
+            assert!(run(Action::Recover, &copy, &PLAIN).is_err());
+            assert_eq!(tree(&copy), installed, "{interrupted_at} {step}");
+            if !was_killed {
+                break;
+            }
+            step += 1;
         }
-        assert_eq!(
-            run(Action::Recover, &prefix, &PLAIN).unwrap()["status"],
-            "pass"
-        );
-        assert_eq!(tree(&prefix), installed, "{step}");
-    }
-    run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
-    assert_eq!(tree(&retained(&prefix)[0]), tree(&v1));
-    let upgraded = tree(&prefix);
-    for step in ["retain bin/earph", "activate bin/earph-engine", "verify"] {
-        abort_child("rollback", &v2, &prefix, step);
-        let planned = Options {
-            dry_run: true,
-            ..PLAIN
-        };
-        assert_eq!(
-            run(Action::Recover, &prefix, &planned).unwrap()["status"],
-            "planned"
-        );
-        assert_ne!(tree(&prefix), upgraded, "{step}");
+        assert!(step > least, "{interrupted_at}: {step}");
         run(Action::Recover, &prefix, &PLAIN).unwrap();
-        assert_eq!(tree(&prefix), upgraded, "{step}");
+        assert_eq!(tree(&prefix), installed);
     }
+}
+
+#[test]
+fn recovery_restores_an_edited_installation_once_and_then_refuses() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    fs::write(prefix.join("share/earph/LICENSE"), b"edited by the user").unwrap();
+    let edited = tree(&prefix);
+    assert!(killed("upgrade", Some(&v2), &prefix, 80));
+    assert_ne!(tree(&prefix), edited);
+    let first = run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert_eq!(
+        first["modified"],
+        serde_json::json!(["share/earph/LICENSE"])
+    );
+    assert_eq!(tree(&prefix), edited);
+    for _ in 0..2 {
+        assert!(run(Action::Recover, &prefix, &PLAIN).is_err());
+        assert_eq!(tree(&prefix), edited);
+    }
+}
+
+#[test]
+fn symlinked_directories_are_refused_before_any_change() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    let outside = home.join("outside");
+    fs::create_dir(&outside).unwrap();
+    let link = |name: &str| {
+        fs::rename(prefix.join(name), outside.join("moved")).unwrap();
+        std::os::unix::fs::symlink(outside.join("moved"), prefix.join(name)).unwrap();
+    };
+    let unlink = |name: &str| {
+        fs::remove_file(prefix.join(name)).unwrap();
+        fs::rename(outside.join("moved"), prefix.join(name)).unwrap();
+    };
+    link("share/earph");
+    let (inside, moved) = (tree(&prefix), tree(&outside));
+    for action in [Action::Upgrade(&v2), Action::Uninstall] {
+        let error = run(action, &prefix, &PLAIN).unwrap_err();
+        assert!(error.contains("symlink"), "{error}");
+        assert!(!interrupted(&prefix));
+        assert_eq!(
+            (tree(&prefix), tree(&outside)),
+            (inside.clone(), moved.clone())
+        );
+    }
+    unlink("share/earph");
+
+    let installed = tree(&prefix);
+    assert!(killed("upgrade", Some(&v2), &prefix, 80));
+    link("bin");
+    let (inside, moved) = (tree(&prefix), tree(&outside));
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains("symlink"), "{error}");
+    assert_eq!((tree(&prefix), tree(&outside)), (inside, moved));
+    unlink("bin");
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert_eq!(tree(&prefix), installed);
+}
+
+#[test]
+fn a_second_command_refuses_while_the_first_holds_the_lock() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    let hold = hold(&prefix);
+    let mut first = KillOnDrop(child("upgrade", Some(&v2), &prefix, 80).spawn().unwrap());
+    while !hold.join("reached").exists() {
+        assert!(first.0.try_wait().unwrap().is_none());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let held = tree(&prefix);
+    for action in [
+        Action::Recover,
+        Action::Upgrade(&v2),
+        Action::Rollback,
+        Action::Uninstall,
+    ] {
+        let error = run(action, &prefix, &PLAIN).unwrap_err();
+        assert!(
+            error.contains("another package command is running"),
+            "{error}"
+        );
+        assert_eq!(tree(&prefix), held);
+    }
+    fs::write(hold.join("go"), b"").unwrap();
+    assert!(first.0.wait().unwrap().success());
+    assert_eq!(
+        tree(&prefix)[Path::new("bin/earph-engine")],
+        tree(&v2)[Path::new("bin/earph-engine")]
+    );
+    run(Action::Rollback, &prefix, &PLAIN).unwrap();
+}
+
+#[test]
+fn tampered_state_files_cannot_widen_a_change() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    let installed = tree(&prefix);
+    let state = prefix.join(".earph-install");
+    let edit = |name: &str, change: &dyn Fn(&mut serde_json::Value)| {
+        let original = fs::read(state.join(name)).unwrap();
+        let mut value = serde_json::from_slice(&original).unwrap();
+        change(&mut value);
+        fs::write(state.join(name), serde_json::to_vec(&value).unwrap()).unwrap();
+        original
+    };
+
+    fs::write(prefix.join("user-data.json"), b"mine").unwrap();
+    let original = edit("current.json", &|manifest| {
+        let mut entry = manifest["files"][0].clone();
+        entry["path"] = "user-data.json".into();
+        manifest["files"].as_array_mut().unwrap().push(entry);
+    });
+    for action in [Action::Uninstall, Action::Upgrade(&v2)] {
+        assert!(run(action, &prefix, &PLAIN).is_err());
+        assert!(prefix.join("user-data.json").exists());
+        assert!(prefix.join("bin/earph").exists());
+    }
+    fs::write(state.join("current.json"), original).unwrap();
+    fs::remove_file(prefix.join("user-data.json")).unwrap();
+
+    assert!(killed("upgrade", Some(&v2), &prefix, 80));
+    let outside = home.join("outside");
+    fs::create_dir(&outside).unwrap();
+    let partial = tree(&prefix);
+    for (field, value) in [
+        ("incoming", "../../outside/x"),
+        ("retained", "../../outside"),
+    ] {
+        let original = edit("transaction.json", &|journal| journal[field] = value.into());
+        assert!(run(Action::Recover, &prefix, &PLAIN).is_err());
+        assert!(tree(&outside).is_empty());
+        fs::write(state.join("transaction.json"), original).unwrap();
+        assert_eq!(tree(&prefix), partial);
+    }
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert_eq!(tree(&prefix), installed);
+}
+
+#[test]
+fn an_unreadable_journal_is_set_aside_only_when_the_installation_verifies() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    let journal = prefix.join(".earph-install/transaction.json");
+    fs::write(&journal, b"").unwrap();
+    assert!(
+        run(Action::Upgrade(&v2), &prefix, &PLAIN)
+            .unwrap_err()
+            .contains("package-recover")
+    );
+    let engine = prefix.join("bin/earph-engine");
+    let genuine = fs::read(&engine).unwrap();
+    fs::write(&engine, b"changed").unwrap();
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(
+        error.contains("unreadable") && error.contains("nothing changed"),
+        "{error}"
+    );
+    assert!(journal.exists());
+    fs::write(&engine, genuine).unwrap();
+    let reply = run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert!(!journal.exists());
+    let aside = PathBuf::from(reply["set_aside"].as_str().unwrap());
+    assert_eq!(fs::read(aside.join("transaction.json")).unwrap(), b"");
+    run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
+}
+
+#[test]
+fn retained_versions_order_by_number_and_earlier_directories_survive_uninstall() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let (v1, v2) = (
+        package(&home, &prefix, "v1", None),
+        package(&home, &prefix, "v2", None),
+    );
+    fs::create_dir_all(prefix.join("share/applications")).unwrap();
+    run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
+    let reply = run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
+    assert!(
+        reply["notes"].to_string().contains("other users"),
+        "{reply}"
+    );
+    let kept = retained(&prefix).remove(0);
+    let name = kept
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .replace("0001-", "9999-");
+    fs::rename(&kept, kept.with_file_name(name)).unwrap();
+    fs::create_dir(kept.with_file_name("notes")).unwrap();
+    run(Action::Upgrade(&v1), &prefix, &PLAIN).unwrap();
+    let names: Vec<_> = retained(&prefix)
+        .iter()
+        .map(|path| path.file_name().unwrap().to_str().unwrap()[..5].to_owned())
+        .collect();
+    assert_eq!(names, ["10000", "9999-", "notes"]);
+    run(Action::Rollback, &prefix, &PLAIN).unwrap();
+    let engine = Path::new("bin/earph-engine");
+    assert_eq!(tree(&prefix)[engine], tree(&v2)[engine]);
+    run(Action::Uninstall, &prefix, &PLAIN).unwrap();
+    assert!(prefix.join("share/applications").is_dir());
+    assert!(!prefix.join("share/earph").exists() && !prefix.join("bin").exists());
 }
 
 #[test]
@@ -382,12 +746,26 @@ fn running_owner_blocks_changes_until_it_stops() {
     run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
     let installed = tree(&prefix);
 
-    let mut owner = Command::new(prefix.join("bin/earph-engine"))
-        .args(["--exact", "fixture_owner_waits_for_stop_file"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let start_owner = || {
+        let mut owner = Command::new(prefix.join("bin/earph-engine"));
+        owner
+            .args(["--exact", "fixture_owner_waits_for_stop_file"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        KillOnDrop(owner.spawn().unwrap())
+    };
+    assert!(killed("upgrade", Some(&v2), &prefix, 3));
+    let mut owner = start_owner();
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains(&format!("pid {}", owner.0.id())), "{error}");
+    assert!(interrupted(&prefix));
+    fs::write(prefix.join("bin/stop"), b"").unwrap();
+    assert!(owner.0.wait().unwrap().success());
+    fs::remove_file(prefix.join("bin/stop")).unwrap();
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert_eq!(tree(&prefix), installed);
+
+    let mut owner = start_owner();
     let stop = Options {
         stop_owner: true,
         ..PLAIN
@@ -398,14 +776,14 @@ fn running_owner_blocks_changes_until_it_stops() {
         (Action::Upgrade(&v2), &stop),
     ] {
         let error = run(action, &prefix, options).unwrap_err();
-        assert!(error.contains(&format!("pid {}", owner.id())), "{error}");
+        assert!(error.contains(&format!("pid {}", owner.0.id())), "{error}");
         assert_eq!(tree(&prefix), installed);
-        assert!(owner.try_wait().unwrap().is_none());
+        assert!(owner.0.try_wait().unwrap().is_none());
     }
 
     fs::write(prefix.join("bin/obey-quit"), b"").unwrap();
     run(Action::Upgrade(&v2), &prefix, &stop).unwrap();
-    assert!(owner.wait().unwrap().success());
+    assert!(owner.0.wait().unwrap().success());
     assert_eq!(
         tree(&prefix)[Path::new("bin/earph-engine")],
         tree(&v2)[Path::new("bin/earph-engine")]
