@@ -1696,8 +1696,11 @@
         "control-transcripts.json",
         "ffi-test-results.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/ffi/linux-kotlin-volume-20261120.json",
+        "evidence/ffi/macos-swift-hosted-20261120.json"
+      ],
       "requirement_ids": [
         "ARCH-02",
         "CTL-01",

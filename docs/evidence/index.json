@@ -1573,7 +1573,16 @@
     "EXT-01": [],
     "EXT-02": [],
     "EXT-03": [],
-    "AC-02": [],
+    "AC-02": [
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-volume-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-09": [],
     "AC-10": [
       {
