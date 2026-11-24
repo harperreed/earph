@@ -953,12 +953,13 @@
         "DSP-02"
       ],
       "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/final-review-verification-20261118.json",
         "evidence/dsp/coreaudio-final-review-engine-20261118.json",
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
-        "evidence/dsp/ac31-linux-20261124/fault-events.json"
+        "evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "evidence/release/owner-safety-and-named-profiles-20261124.json"
       ]
     },
     {
@@ -1075,13 +1076,14 @@
         "SAFE-03"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/profiles/task2a-precommit-verification-20261118.json",
         "evidence/profiles/task3a-integrated-precommit-verification-20261118.json",
         "evidence/profiles/macos-task3a-integrated-precommit-root-verification-20261118.json",
         "evidence/desktop/native-profiles-dsp-linux-20261119.json",
-        "evidence/profiles/profile-selection-20261124.json"
+        "evidence/profiles/profile-selection-20261124.json",
+        "evidence/release/owner-safety-and-named-profiles-20261124.json"
       ]
     },
     {
