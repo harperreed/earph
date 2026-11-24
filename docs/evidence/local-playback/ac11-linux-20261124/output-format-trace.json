@@ -1,0 +1,540 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "status": "partial",
+  "platform": "Linux x86_64",
+  "engine": {
+    "commit": "b887a7916808d9cc9ac6530c0a943bca93d1430f",
+    "source_dirty": false,
+    "sha256": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1",
+    "source_inputs_sha256": "06a81bd92985bceeeb3e3920974b9ef7bfbe31bf3910246c932a103e7c43fb53",
+    "profile": "debug"
+  },
+  "fixture": "One isolated real owner per queue and policy. The only configured ALSA routes were a private file device and its null slave. No physical device, network listener or installed product participated. Each PCM input contains deterministic nonzero signed 16-bit samples. All source files retained their original hashes.",
+  "record": "output-format-trace",
+  "cases": [
+    {
+      "policy": "strict_preservation",
+      "case": "rate",
+      "source_files": [
+        {
+          "file": "first.wav",
+          "sha256": "80a913d8e3721c34d79a22de7d6e7c1f7dbbb78f7483f712d6e818167cd7ed08"
+        },
+        {
+          "file": "second.wav",
+          "sha256": "1487e8ec8219ae88da476f3a33ccf90c582d20dab59f03e655d8b42c19a839ee"
+        }
+      ],
+      "initial": {
+        "transport": "buffering",
+        "muted": true,
+        "stream_epoch": 0,
+        "audible_position_frames": 0,
+        "playback_present": true,
+        "submitted_frames": 0,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 44100
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 44100.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "final": {
+        "transport": "idle",
+        "muted": true,
+        "stream_epoch": 2,
+        "audible_position_frames": 311,
+        "playback_present": true,
+        "submitted_frames": 311,
+        "position": 311,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "first_capture": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_capture": {
+        "expected": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "actual": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "bytes": 1244
+      },
+      "output_bytes_with_initial_dsd": null,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "rate",
+      "source_files": [
+        {
+          "file": "first.wav",
+          "sha256": "80a913d8e3721c34d79a22de7d6e7c1f7dbbb78f7483f712d6e818167cd7ed08"
+        },
+        {
+          "file": "second.wav",
+          "sha256": "1487e8ec8219ae88da476f3a33ccf90c582d20dab59f03e655d8b42c19a839ee"
+        }
+      ],
+      "initial": {
+        "transport": "buffering",
+        "muted": true,
+        "stream_epoch": 0,
+        "audible_position_frames": 0,
+        "playback_present": true,
+        "submitted_frames": 0,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 44100
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 44100.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "final": {
+        "transport": "idle",
+        "muted": true,
+        "stream_epoch": 2,
+        "audible_position_frames": 311,
+        "playback_present": true,
+        "submitted_frames": 311,
+        "position": 311,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "first_capture": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_capture": {
+        "expected": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "actual": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "bytes": 1244
+      },
+      "output_bytes_with_initial_dsd": null,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "strict_preservation",
+      "case": "layout",
+      "source_files": [
+        {
+          "file": "first.wav",
+          "sha256": "0f504a1c2f90ad7a07bd5e97a137d497ddeef9e474b30d994a986343b6e133dc"
+        },
+        {
+          "file": "second.wav",
+          "sha256": "d6974ecc31452c23d903eb8d4933ae94a09d329b11eba2e1710ed3b136d3a7a7"
+        }
+      ],
+      "initial": {
+        "transport": "buffering",
+        "muted": true,
+        "stream_epoch": 0,
+        "audible_position_frames": 0,
+        "playback_present": true,
+        "submitted_frames": 0,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "final": {
+        "transport": "idle",
+        "muted": true,
+        "stream_epoch": 2,
+        "audible_position_frames": 311,
+        "playback_present": true,
+        "submitted_frames": 311,
+        "position": 311,
+        "format": {
+          "channels": "mono",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 2,
+          "channels": 1,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "first_capture": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_capture": {
+        "expected": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "actual": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "bytes": 622
+      },
+      "output_bytes_with_initial_dsd": null,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "layout",
+      "source_files": [
+        {
+          "file": "first.wav",
+          "sha256": "0f504a1c2f90ad7a07bd5e97a137d497ddeef9e474b30d994a986343b6e133dc"
+        },
+        {
+          "file": "second.wav",
+          "sha256": "d6974ecc31452c23d903eb8d4933ae94a09d329b11eba2e1710ed3b136d3a7a7"
+        }
+      ],
+      "initial": {
+        "transport": "buffering",
+        "muted": true,
+        "stream_epoch": 0,
+        "audible_position_frames": 0,
+        "playback_present": true,
+        "submitted_frames": 0,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "final": {
+        "transport": "idle",
+        "muted": true,
+        "stream_epoch": 2,
+        "audible_position_frames": 311,
+        "playback_present": true,
+        "submitted_frames": 311,
+        "position": 311,
+        "format": {
+          "channels": "mono",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 2,
+          "channels": 1,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "first_capture": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_capture": {
+        "expected": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "actual": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "bytes": 622
+      },
+      "output_bytes_with_initial_dsd": null,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "strict_preservation",
+      "case": "pcm-dsd",
+      "source_files": [
+        {
+          "file": "first.wav",
+          "sha256": "0f504a1c2f90ad7a07bd5e97a137d497ddeef9e474b30d994a986343b6e133dc"
+        },
+        {
+          "file": "second.dsf",
+          "sha256": "4adff57ff6dcf9dbc334d0ab20aad0ab704ecb4e90b7534dadf0b70afa0de883"
+        }
+      ],
+      "initial": {
+        "transport": "buffering",
+        "muted": true,
+        "stream_epoch": 0,
+        "audible_position_frames": 0,
+        "playback_present": true,
+        "submitted_frames": 0,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "final": {
+        "transport": "failed",
+        "muted": true,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": true,
+        "submitted_frames": 577,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": "FORMAT_UNSUPPORTED"
+      },
+      "first_capture": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "frames": 577
+      },
+      "second_capture": null,
+      "output_bytes_with_initial_dsd": null,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "pcm-dsd",
+      "source_files": [
+        {
+          "file": "first.wav",
+          "sha256": "0f504a1c2f90ad7a07bd5e97a137d497ddeef9e474b30d994a986343b6e133dc"
+        },
+        {
+          "file": "second.dsf",
+          "sha256": "4adff57ff6dcf9dbc334d0ab20aad0ab704ecb4e90b7534dadf0b70afa0de883"
+        }
+      ],
+      "initial": {
+        "transport": "buffering",
+        "muted": true,
+        "stream_epoch": 0,
+        "audible_position_frames": 0,
+        "playback_present": true,
+        "submitted_frames": 0,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": null
+      },
+      "final": {
+        "transport": "failed",
+        "muted": true,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": true,
+        "submitted_frames": 577,
+        "position": 577,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "backend_client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "dsd_format": null,
+        "error": "FORMAT_UNSUPPORTED"
+      },
+      "first_capture": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "frames": 577
+      },
+      "second_capture": null,
+      "output_bytes_with_initial_dsd": null,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "strict_preservation",
+      "case": "dsd-pcm",
+      "source_files": [
+        {
+          "file": "first.dsf",
+          "sha256": "4adff57ff6dcf9dbc334d0ab20aad0ab704ecb4e90b7534dadf0b70afa0de883"
+        },
+        {
+          "file": "second.wav",
+          "sha256": "1487e8ec8219ae88da476f3a33ccf90c582d20dab59f03e655d8b42c19a839ee"
+        }
+      ],
+      "initial": {
+        "transport": "failed",
+        "muted": true,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": "FORMAT_UNSUPPORTED"
+      },
+      "final": {
+        "transport": "failed",
+        "muted": true,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": "FORMAT_UNSUPPORTED"
+      },
+      "first_capture": null,
+      "second_capture": null,
+      "output_bytes_with_initial_dsd": 0,
+      "source_hashes_unchanged": true
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "dsd-pcm",
+      "source_files": [
+        {
+          "file": "first.dsf",
+          "sha256": "4adff57ff6dcf9dbc334d0ab20aad0ab704ecb4e90b7534dadf0b70afa0de883"
+        },
+        {
+          "file": "second.wav",
+          "sha256": "1487e8ec8219ae88da476f3a33ccf90c582d20dab59f03e655d8b42c19a839ee"
+        }
+      ],
+      "initial": {
+        "transport": "failed",
+        "muted": true,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": "FORMAT_UNSUPPORTED"
+      },
+      "final": {
+        "transport": "failed",
+        "muted": true,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": "FORMAT_UNSUPPORTED"
+      },
+      "first_capture": null,
+      "second_capture": null,
+      "output_bytes_with_initial_dsd": 0,
+      "source_hashes_unchanged": true
+    }
+  ],
+  "limits": [
+    "Client format refers to the software ALSA endpoint. Captures prove neither a device clock nor an analog signal.",
+    "Final idle is a later transport event and advances the stream epoch once more. The reconfiguration itself advances the epoch from 0 to 1."
+  ],
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "evidence_id": "local-queue-output-format-trace-linux-20261124"
+}

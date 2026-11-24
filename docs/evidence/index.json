@@ -385,6 +385,14 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261124/transition-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-05": [
@@ -1760,6 +1768,14 @@
     "AC-11": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261124/transition-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
         "scope": "scoped"
       }
     ],

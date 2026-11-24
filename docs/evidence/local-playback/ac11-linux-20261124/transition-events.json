@@ -1,0 +1,660 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "status": "partial",
+  "platform": "Linux x86_64",
+  "engine": {
+    "commit": "b887a7916808d9cc9ac6530c0a943bca93d1430f",
+    "source_dirty": false,
+    "sha256": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1",
+    "source_inputs_sha256": "06a81bd92985bceeeb3e3920974b9ef7bfbe31bf3910246c932a103e7c43fb53",
+    "profile": "debug"
+  },
+  "fixture": "One isolated real owner per queue and policy. The only configured ALSA routes were a private file device and its null slave. No physical device, network listener or installed product participated. Each PCM input contains deterministic nonzero signed 16-bit samples. All source files retained their original hashes.",
+  "record": "transition-events",
+  "criteria": {
+    "PCM": "Both policies used fixed unity. Each layout or rate change entered reconfiguring with stream epoch 1 and withdrew the previous playback and audible position. Accepting a FIFO reader let buffering and playing resume. Native captures preserve 577 first-track frames and 311 second-track frames.",
+    "FIFO_hold": "The script waits 40 ms after observing reconfiguring, then takes a second real owner state before allowing the backend to open the FIFO. The recorded elapsed time includes this query and reader open. It measures a controlled blocked-open interval, not DAC relock latency.",
+    "mute": "During these PCM reopens the user mute stayed false while the engine had no open output. No added mute frames or fade appear in the capture. User mute and transport reconfiguration remain separate in the public record.",
+    "DSD": "PCM to DSD fails at entry 2 after the first PCM file drains. DSD to PCM preflights the later PCM entry and fails before the DSD session buffers. The first valid DSF is marked dsd_ready. The engine performs neither an explicit conversion nor a live cross-domain reopen in these cases."
+  },
+  "runs": [
+    {
+      "policy": "strict_preservation",
+      "case": "rate",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "reconfiguring",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "draining",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 2
+        }
+      ],
+      "closed": {
+        "transport": "reconfiguring",
+        "muted": false,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": null
+      },
+      "terminal": "idle",
+      "error": null,
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 44100
+            },
+            "state": "ready",
+            "total_frames": 577
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 311
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": 40,
+      "controller_ms_until_fifo_open_returned": 43.848732
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "rate",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "reconfiguring",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "draining",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 2
+        }
+      ],
+      "closed": {
+        "transport": "reconfiguring",
+        "muted": false,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": null
+      },
+      "terminal": "idle",
+      "error": null,
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 44100
+            },
+            "state": "ready",
+            "total_frames": 577
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 311
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": 40,
+      "controller_ms_until_fifo_open_returned": 43.866629
+    },
+    {
+      "policy": "strict_preservation",
+      "case": "layout",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "reconfiguring",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "draining",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 2
+        }
+      ],
+      "closed": {
+        "transport": "reconfiguring",
+        "muted": false,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": null
+      },
+      "terminal": "idle",
+      "error": null,
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 577
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "format": {
+              "channels": "mono",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 311
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": 40,
+      "controller_ms_until_fifo_open_returned": 44.013374
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "layout",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "reconfiguring",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "draining",
+          "muted": false,
+          "stream_epoch": 1
+        },
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 2
+        }
+      ],
+      "closed": {
+        "transport": "reconfiguring",
+        "muted": false,
+        "stream_epoch": 1,
+        "audible_position_frames": null,
+        "playback_present": false,
+        "submitted_frames": null,
+        "position": null,
+        "format": null,
+        "backend_client_format": null,
+        "dsd_format": null,
+        "error": null
+      },
+      "terminal": "idle",
+      "error": null,
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 577
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "format": {
+              "channels": "mono",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 311
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": 40,
+      "controller_ms_until_fifo_open_returned": 44.319721
+    },
+    {
+      "policy": "strict_preservation",
+      "case": "pcm-dsd",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "failed",
+          "muted": true,
+          "stream_epoch": 1
+        }
+      ],
+      "closed": null,
+      "terminal": "failed",
+      "error": "FORMAT_UNSUPPORTED",
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 577
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "code": "FORMAT_UNSUPPORTED",
+            "state": "failed"
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": null,
+      "controller_ms_until_fifo_open_returned": null
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "pcm-dsd",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "buffering",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "playing",
+          "muted": false,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "failed",
+          "muted": true,
+          "stream_epoch": 1
+        }
+      ],
+      "closed": null,
+      "terminal": "failed",
+      "error": "FORMAT_UNSUPPORTED",
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "channels": "stereo",
+              "representation": "signed16",
+              "sample_rate_hz": 48000
+            },
+            "state": "ready",
+            "total_frames": 577
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "code": "FORMAT_UNSUPPORTED",
+            "state": "failed"
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": null,
+      "controller_ms_until_fifo_open_returned": null
+    },
+    {
+      "policy": "strict_preservation",
+      "case": "dsd-pcm",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "failed",
+          "muted": true,
+          "stream_epoch": 1
+        }
+      ],
+      "closed": null,
+      "terminal": "failed",
+      "error": "FORMAT_UNSUPPORTED",
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "bit_rate_hz": 2822400,
+              "channels": "stereo"
+            },
+            "state": "dsd_ready",
+            "total_source_bits": 16
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "code": "FORMAT_UNSUPPORTED",
+            "state": "failed"
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": null,
+      "controller_ms_until_fifo_open_returned": null
+    },
+    {
+      "policy": "compatible_conversion",
+      "case": "dsd-pcm",
+      "events": [
+        {
+          "transport": "idle",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "preparing",
+          "muted": true,
+          "stream_epoch": 0
+        },
+        {
+          "transport": "failed",
+          "muted": true,
+          "stream_epoch": 1
+        }
+      ],
+      "closed": null,
+      "terminal": "failed",
+      "error": "FORMAT_UNSUPPORTED",
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "bit_rate_hz": 2822400,
+              "channels": "stereo"
+            },
+            "state": "dsd_ready",
+            "total_source_bits": 16
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "code": "FORMAT_UNSUPPORTED",
+            "state": "failed"
+          }
+        }
+      ],
+      "controlled_fifo_wait_ms": null,
+      "controller_ms_until_fifo_open_returned": null
+    }
+  ],
+  "additional_retained_execution": {
+    "commit": "4ecfaf380801945247dcfc8a9d25f455d33c2bed",
+    "workspace_log_sha256": "f18e5241d1dc84b9083d786562c821e48dbe73e31a9b47198727b1db9b16f2f1",
+    "passing_tests": {
+      "a_sample_width_change_reconfigures_the_output_and_plays_both_tracks_exactly": 2399,
+      "a_failed_reopen_refuses_only_the_changed_track_and_leaves_no_output_open": 2395,
+      "a_mute_during_a_reopen_holds_the_new_track_in_the_new_epoch": 2396,
+      "a_pause_during_a_reopen_holds_the_new_track_in_the_new_epoch": 2397,
+      "a_seek_during_a_reopen_is_refused_and_the_queue_continues": 2400,
+      "the_software_level_survives_an_output_reconfiguration": 2410,
+      "worker::reconfigure_tests::a_format_change_under_pcm_processing_refuses_the_next_track_after_the_current_one_drains": 1856
+    }
+  },
+  "limits": [
+    "No successful PCM/DSD transition or conversion. The direction starting with DSD aborts preparation; it does not defer the second entry error until reaching that entry.",
+    "No Core Audio, physical output, hardware mute, relock or acoustic timing. Only mono/stereo and 44.1/48 kHz were exercised here.",
+    "No active graph in these eight cases. The retained software test verifies that an incompatible active PCM pipeline refuses the next format after the current track drains."
+  ],
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "evidence_id": "local-queue-transition-events-linux-20261124"
+}
