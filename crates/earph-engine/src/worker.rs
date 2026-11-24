@@ -5863,6 +5863,36 @@ pub(crate) mod tests {
     }
     #[test]
     #[cfg(target_os = "linux")]
+    fn a_nonfinite_sample_fails_playback_and_never_reaches_the_output() {
+        let (mut playback, events, receiver) = prepared_nonzero_source();
+        let observed = playback.observe().unwrap();
+        let (settings, activation, pipeline) = prepare_activation(&playback.settings, &observed);
+        playback
+            .activate_graph(settings, activation, pipeline, &events)
+            .unwrap();
+        playback.settings.snapshot.graph_epoch = 1;
+        playback.settings.snapshot.muted = false;
+        playback.set_gain().unwrap();
+        let render = playback.pipeline.as_mut().unwrap().render_mut().unwrap();
+        render.nonfinite_next_period = true;
+        let error = playback.step(&events).unwrap_err();
+        assert_eq!(error.code, ErrorCode::OutputFault);
+        assert_eq!(error.message, "quantizer input is non-finite");
+        assert_eq!(playback.output.progress().unwrap().submitted, 0);
+        // The fault is terminal: a later step renders nothing.
+        assert_eq!(playback.step(&events).unwrap_err(), error);
+        assert_eq!(playback.output.progress().unwrap().submitted, 0);
+        receiver.try_iter().for_each(drop);
+        let (mut stopped, mut terminal) = (None, None);
+        playback_step_failure(&mut playback, error, &mut stopped, &mut terminal, &events);
+        assert!(terminal.is_some());
+        assert!(matches!(
+            receiver.try_recv().unwrap(),
+            Event::Failed { error: failure, observation: Some(_), .. } if failure == error
+        ));
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
     fn native_suspend_failure_survives_queued_mute_generations_until_acknowledged() {
         let (mut playback, events, receiver) = prepared_nonzero_source();
         playback.output.stop().unwrap();

@@ -74,34 +74,45 @@ impl Session {
                     hardware_cap_db: self.state.volume_policy.hardware_cap_db(),
                 },
                 resolved,
-                observed: self.measured_playback_facts().map(|playback| ObservedPath {
-                    // Session retains the last observation without its own epoch/time envelope.
-                    sample_epochs: None,
-                    sample_monotonic_ns: None,
-                    playback_format: playback.format,
-                    modified: playback.modified,
-                    network_replacement_boundary: self
-                        .state
-                        .observation
-                        .network()
-                        .and_then(|p| p.replacement_boundary.as_deref())
-                        .map(DiagnosticNetworkReplacementBoundary::from),
-                    backend: playback.backend.map(|backend| ObservedBackend {
-                        backend: backend.backend,
-                        measurement_boundary: match backend.measurement_boundary {
-                            "alsa_client_negotiation" => MeasurementBoundary::AlsaClientNegotiation,
-                            "core_audio_observed_stream_formats" => {
-                                MeasurementBoundary::CoreAudioObservedStreamFormats
-                            }
-                            _ => MeasurementBoundary::Unavailable,
+                observed: self.measured_playback_facts().map(|playback| {
+                    // The quantizer clamps instead of wrapping. Its count is the one source.
+                    let saturated = playback.processing.is_some_and(|p| p.saturation_count > 0);
+                    ObservedPath {
+                        // Session retains the last observation without its own epoch/time envelope.
+                        sample_epochs: None,
+                        sample_monotonic_ns: None,
+                        playback_format: playback.format,
+                        modified: playback.modified || saturated,
+                        protective_alteration: if saturated {
+                            ProtectiveAlteration::Saturated
+                        } else {
+                            ProtectiveAlteration::None
                         },
-                        client_format: format(&backend.client_format),
-                        device_format: backend.device_format.as_ref().map(format),
-                        preservation: match backend.preservation {
-                            PreservationState::Unverified => BackendPreservation::Unverified,
-                            PreservationState::Modified => BackendPreservation::Modified,
-                        },
-                    }),
+                        network_replacement_boundary: self
+                            .state
+                            .observation
+                            .network()
+                            .and_then(|p| p.replacement_boundary.as_deref())
+                            .map(DiagnosticNetworkReplacementBoundary::from),
+                        backend: playback.backend.map(|backend| ObservedBackend {
+                            backend: backend.backend,
+                            measurement_boundary: match backend.measurement_boundary {
+                                "alsa_client_negotiation" => {
+                                    MeasurementBoundary::AlsaClientNegotiation
+                                }
+                                "core_audio_observed_stream_formats" => {
+                                    MeasurementBoundary::CoreAudioObservedStreamFormats
+                                }
+                                _ => MeasurementBoundary::Unavailable,
+                            },
+                            client_format: format(&backend.client_format),
+                            device_format: backend.device_format.as_ref().map(format),
+                            preservation: match backend.preservation {
+                                PreservationState::Unverified => BackendPreservation::Unverified,
+                                PreservationState::Modified => BackendPreservation::Modified,
+                            },
+                        }),
+                    }
                 }),
                 unknown_segments: vec![
                     UnknownSegment::UpstreamProcessing,
@@ -281,6 +292,44 @@ mod tests {
         assert_eq!(metrics.report.backend_delay_frames.value, Some(0));
         assert!(metrics.report.saturation_count.value.is_none());
         assert!(metrics.report.underruns.value.is_none());
+    }
+    #[test]
+    fn saturation_changes_the_reported_fidelity_status_until_processing_resets() {
+        let processing = |saturation_count| PlaybackProcessingObservation {
+            resident_bytes: 0,
+            audio_payload_bytes: Some(0),
+            failure_node: None,
+            graph_hash: "0".repeat(64),
+            timing: crate::graph_control::PlaybackTiming::SameRate {
+                latency_frames: 0,
+                tail_frames: 0,
+            },
+            streaming: None,
+            source_boundary: None,
+            saturation_count,
+            graph_peak: None,
+            prequantization_peak: None,
+        };
+        let mut session = retained_observation();
+        let alteration = |session: &Session| {
+            let read = path(session);
+            let observed = read.report.observed.as_ref().unwrap();
+            (observed.protective_alteration, observed.modified)
+        };
+        assert_eq!(alteration(&session), (ProtectiveAlteration::None, false));
+        // The worker marks every graph render modified; saturation must not depend on that.
+        session.state.observation.pcm_mut().unwrap().processing = Some(processing(3));
+        assert_eq!(
+            alteration(&session),
+            (ProtectiveAlteration::Saturated, true)
+        );
+        assert_eq!(metrics(&session).report.saturation_count.value, Some(3));
+        session.state.observation.pcm_mut().unwrap().processing = Some(processing(0));
+        assert_eq!(alteration(&session), (ProtectiveAlteration::None, false));
+        let mut read = (*path(&session)).clone();
+        read.report.observed.as_mut().unwrap().protective_alteration =
+            ProtectiveAlteration::Saturated;
+        assert!(read.validate().is_err());
     }
     fn metrics(session: &Session) -> Arc<MetricsRead> {
         let Some(QueryResult::Metrics(read)) =

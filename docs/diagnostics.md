@@ -78,6 +78,30 @@ Its saturating maximum is a lower bound, not proof of an exact count.
 An observed zero differs from a null value with an unavailable reason.
 Software statistics do not measure analog jitter, distortion, or audibility.
 
+## Protective alterations and runtime faults
+
+The output quantizer clamps a sample that exceeds full scale. It never wraps one.
+A clamp alters samples that no configured stage asked to alter.
+`observed.protective_alteration` in the signal path reports `saturated` while the saturation count is above zero.
+The same report then sets `observed.modified`.
+The status holds for as long as the count does: until a graph activation resets processing, or another playback replaces the retained observation.
+It also holds after playback ends, while the owner retains that observation.
+The integer path without a graph applies a gain of at most one, so it reports `none`.
+
+Headroom admission refuses a graph whose peak bound, with the current software gain, exceeds the software cap.
+A real owner therefore refuses a clipping graph before it can saturate.
+The owner test `executable_headroom_refuses_a_clipping_graph_and_a_clean_run_reports_no_alteration` covers that refusal.
+Saturation stays a second line of defense, and the Session and render tests cover it.
+
+A non-finite sample is a runtime fault. Earph never clamps it, zeroes it, or passes it on.
+A graph kernel that produces one fails with `OUTPUT_FAULT` and names the failing node.
+The quantizer checks every sample again. It refuses the whole period with `OUTPUT_FAULT` and writes nothing.
+The render then stays failed, and each later call returns the same error.
+The playback worker stops the output and reports a failed source. Session mutes and revokes output consent.
+The compiler's peak bounds keep a real owner from producing a non-finite sample.
+The worker test `a_nonfinite_sample_fails_playback_and_never_reaches_the_output` injects one through a test-only field of the render.
+No release binary contains that field.
+
 Core owns the DTOs, allowlist producer, and semantic validators.
 Desktop projection reuses those DTOs and validators.
 FFI continues forwarding the same bytes.

@@ -459,6 +459,12 @@ fn signal_path(ui: &mut egui::Ui, report: &SignalPathReport) {
             "Observed playback format: {:?}; modified {}",
             observed.playback_format, observed.modified
         ));
+        ui.label(match observed.protective_alteration {
+            ProtectiveAlteration::None => "Protective alteration: none",
+            ProtectiveAlteration::Saturated => {
+                "Protective alteration: the quantizer clamped samples at full scale"
+            }
+        });
         if let Some(boundary) = &observed.network_replacement_boundary {
             super::signal_path::replacement_boundary(ui, boundary);
         }

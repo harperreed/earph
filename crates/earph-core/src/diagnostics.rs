@@ -535,6 +535,14 @@ fn deserialize_network_replacement_boundary<'de, D: serde::Deserializer<'de>>(
 ) -> Result<Option<DiagnosticNetworkReplacementBoundary>, D::Error> {
     DiagnosticNetworkReplacementBoundary::deserialize(deserializer).map(Some)
 }
+/// Sample changes that protect the output and that no configured stage requested.
+/// `Saturated` holds while the retained graph processing counts a clamped sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProtectiveAlteration {
+    None,
+    Saturated,
+}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ObservedPath {
@@ -544,6 +552,7 @@ pub struct ObservedPath {
     pub sample_monotonic_ns: Option<u64>,
     pub playback_format: PcmFormat,
     pub modified: bool,
+    pub protective_alteration: ProtectiveAlteration,
     #[serde(deserialize_with = "nullable")]
     pub backend: Option<ObservedBackend>,
     #[serde(
@@ -684,6 +693,12 @@ impl DiagnosticReport for SignalPathReport {
             }
             // No current producer retains an observation's original epoch/time envelope.
             if observed.sample_epochs.is_some() || observed.sample_monotonic_ns.is_some() {
+                return Err(INVALID);
+            }
+            // A clamped sample is a modified sample.
+            if observed.protective_alteration == ProtectiveAlteration::Saturated
+                && !observed.modified
+            {
                 return Err(INVALID);
             }
             if let Some(backend) = &observed.backend

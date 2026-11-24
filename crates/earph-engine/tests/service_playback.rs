@@ -1768,6 +1768,56 @@ fn executable_graph_activation_preserves_joins_and_drains_one_exact_tail() {
 }
 
 #[test]
+fn executable_headroom_refuses_a_clipping_graph_and_a_clean_run_reports_no_alteration() {
+    let directory = directory();
+    let source = directory.join("headroom.wav");
+    wave(&source, 0, 70);
+    let (config, _capture) = configuration(&directory);
+    let host = Host::start(&config);
+    let controller = &host.controller;
+    select_output(controller, "software", "compatible_conversion");
+    consent(controller);
+    append_selected(controller, &source);
+    start(controller);
+    controller.wait(|state| state["transport"] == "buffering");
+    let activate = |gain: f64| {
+        let prepare = controller.document(
+            json!({"method":"graph.prepare", "graph":delay_gain_graph(0, gain),
+            "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}}),
+            None,
+        );
+        controller.send(&prepare);
+        let prepared = controller.terminal(&prepare);
+        if prepared["receipt"]["status"] != "applied" {
+            return prepared;
+        }
+        let ready = &prepared["receipt"]["result"]["value"];
+        let commit = controller.document(
+            json!({"method":"graph.commit", "token":ready["token"],
+            "graph_hash":ready["preview"]["graph_hash"]}),
+            None,
+        );
+        controller.send(&commit);
+        controller.terminal(&commit)
+    };
+    // The default software gain is -40 dB. A gain of 1000 would leave +20 dB at the quantizer.
+    let refused = activate(1000.0);
+    assert_eq!(refused["receipt"]["status"], "failed", "{refused}");
+    assert_eq!(refused["receipt"]["error"]["code"], "SAFETY_POLICY_BLOCKED");
+    let applied = activate(0.5);
+    assert_eq!(applied["receipt"]["status"], "applied", "{applied}");
+    controller.apply(json!({"method":"mute.set","muted":false}));
+    let completed =
+        controller.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(completed["error"].is_null(), "{completed}");
+    assert_eq!(completed["playback"]["processing"]["saturation_count"], 0);
+    let path = controller.query(json!({"method":"signal_path.get"}));
+    assert_eq!(path["report"]["observed"]["modified"], true);
+    assert_eq!(path["report"]["observed"]["protective_alteration"], "none");
+    controller.apply(json!({"method":"owner.shutdown"}));
+}
+
+#[test]
 fn executable_software_volume_obeys_the_level_and_settles_after_its_ramp() {
     let directory = directory();
     let source = directory.join("volume.wav");
