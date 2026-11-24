@@ -269,6 +269,7 @@ fn transport(
         key(theme).child(icon("icons/play.svg", icon_size, theme.ink))
     };
     div()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .flex()
         .gap(px(gap))
         .child(
@@ -399,7 +400,9 @@ pub fn collapsed_bar(
         .gap(px(10.0))
         .px(px(10.0))
         .body()
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+        .on_mouse_down(MouseButton::Left, |_, window, _| {
+            crate::host::start_drag(window)
+        })
         .child(close_box("bar-close", theme, |_, _, cx| cx.quit()))
         .child(art_slot(art, 28.0, 4.0, theme))
         .child(

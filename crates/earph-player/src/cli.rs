@@ -28,7 +28,7 @@ pub enum AppearanceChoice {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Material {
-    /// Translucent fills over the compositor's background blur.
+    /// Translucent panel fills. The macOS host stays clear between panels.
     Frosted,
     /// The handoff's opaque fallback fills.
     Opaque,

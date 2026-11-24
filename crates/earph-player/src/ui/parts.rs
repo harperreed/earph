@@ -140,7 +140,9 @@ pub fn title_bar(
         .px(px(8.0))
         .border_b_1()
         .border_color(theme.row_line)
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+        .on_mouse_down(MouseButton::Left, |_, window, _| {
+            crate::host::start_drag(window)
+        })
         .child(close)
         .child(pinstripes(theme))
         .child(div().inter(11.5, 14.0).semibold().child(title))

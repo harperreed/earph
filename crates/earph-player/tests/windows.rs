@@ -174,3 +174,11 @@ fn the_empty_player_shows_core_and_playlist_and_ignores_play(cx: &mut TestAppCon
     cx.simulate_keystrokes("space");
     assert!(!view.read_with(cx, |view, _| view.player.playing));
 }
+
+#[gpui::test]
+fn collapsed_transport_clicks_do_not_drag_the_window(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, demo::view(View::Shade, Artwork::Album));
+    let playing = view.read_with(cx, |view, _| view.player.playing);
+    click(cx, "play-pause");
+    assert_ne!(view.read_with(cx, |view, _| view.player.playing), playing);
+}

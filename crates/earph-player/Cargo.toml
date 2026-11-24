@@ -30,3 +30,12 @@ required-features = ["test-support"]
 [[test]]
 name = "live"
 required-features = ["test-support"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSColor", "NSEvent", "NSView", "NSWindow", "NSResponder"] }
+raw-window-handle = "0.6.2"
+
+[[test]]
+name = "macos_host"
+harness = false

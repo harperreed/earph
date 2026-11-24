@@ -101,8 +101,8 @@ The player cannot blur its own mock desktop, so the frosted material is not pixe
 - **Seek position.** The mock draws 40%; the player draws the real 134 s / 337 s, one pixel left of it.
 - **Transparent margin.** The host window keeps a 60px transparent margin for shadows.
   Clicks in that margin do not reach the windows behind the player.
-- **Frosted material.** Used by default on macOS only. It is not yet checked on a real compositor.
-- **Borderless window.** Not yet seen on a real desktop. On the private Xvfb display gpui found no
+- **macOS material.** The panels use translucent fills. The clear host leaves the desktop visible between them. macOS backdrop blur would cover the whole host.
+- **Linux window decorations.** On the private Xvfb display gpui found no
   compositing-manager selection and fell back to server-side decorations, so Openbox drew a frame.
 - **Hover, pressed, focus and disabled states** are not designed yet (question 7) and are not drawn.
 - **Accent from artwork** (question 11) is not implemented; the two accents from the handoff are used.

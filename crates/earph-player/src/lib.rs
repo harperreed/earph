@@ -6,6 +6,7 @@ pub mod assets;
 pub mod cli;
 pub mod demo;
 pub mod engine;
+pub mod host;
 pub mod layout;
 pub mod model;
 /// The handoff's colour and size constants, used as delivered.
