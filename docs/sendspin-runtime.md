@@ -631,6 +631,9 @@ A short first lead points at the server. A long first wait points at the output.
 No test produced a hardware underrun, because no ALSA plugin without hardware underruns.
 The worker tests put a clock in front of the file capture: a start time, a 48 kHz drain, and a final failure when dry.
 That clock can run fast or slow by a set number of parts per million, for the drift tests.
+For steady drift, the fixture advances playback time in 250 µs steps after the worker handles each tick.
+Socket delivery and the ALSA file capture stay real. A host scheduling pause consumes no simulated audio.
+The gap, clear, and starvation scenarios also exercise the threaded worker against elapsed host time.
 The worker tests fail one write at the output interface and then prepare the real file-capture stream again.
 The ALSA adapter test hands its failure path the `EPIPE` error number of a native underrun.
 

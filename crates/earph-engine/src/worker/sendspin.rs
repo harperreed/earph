@@ -234,11 +234,21 @@ pub(super) struct Flags {
     pub correct_drift: bool,
 }
 
-pub(super) struct SendspinPlayback {
+pub(super) trait PlaybackClock {
+    fn now_us(&self) -> Result<i64, EngineError>;
+}
+
+impl PlaybackClock for MonotonicDomain {
+    fn now_us(&self) -> Result<i64, EngineError> {
+        Ok(self.sample().map_err(transport_error)?.microseconds())
+    }
+}
+
+pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     settings: Settings,
     handle: SendspinHandle,
     observer: SendspinObserver,
-    clock: MonotonicDomain,
+    clock: C,
     flags: Flags,
     state: PlayerState,
     reducer: Reducer,
@@ -301,12 +311,12 @@ pub(super) struct SendspinPlayback {
     published: SendspinSourceObservation,
     events: SyncSender<Event>,
 }
-impl SendspinPlayback {
+impl<C: PlaybackClock> SendspinPlayback<C> {
     /// Opens the output for the single advertised format. A refusal cancels the connection.
     pub(super) fn start(
         settings: Settings,
         handle: SendspinHandle,
-        clock: MonotonicDomain,
+        clock: C,
         binding: PlayerBinding,
         shared: Arc<Mutex<SendspinSourceObservation>>,
         flags: Flags,
@@ -332,7 +342,7 @@ impl SendspinPlayback {
     fn prepare(
         settings: Settings,
         handle: SendspinHandle,
-        clock: MonotonicDomain,
+        clock: C,
         binding: PlayerBinding,
         (shared, flags): (Arc<Mutex<SendspinSourceObservation>>, Flags),
         events: &SyncSender<Event>,
@@ -718,7 +728,7 @@ impl SendspinPlayback {
     }
     /// Keeps the timeline's server clock current, or its wire budget never drains.
     fn advance(&mut self, mapping: UsableMapping) -> Result<(), EngineError> {
-        let now = self.clock.sample().map_err(transport_error)?.microseconds();
+        let now = self.clock.now_us()?;
         match mapping.map_client_time(now, now, self.reducer.binding.clock()) {
             Ok(server) => self.reducer.advance(server.time_us),
             Err(TimingError::BindingMismatch) => Err(player_error(PlayerError::BindingMismatch)),
@@ -920,7 +930,7 @@ impl SendspinPlayback {
             .add_frames(held.offset / 2)
             .map_err(player_error)?;
         let frames = (held.samples.len() - held.offset) as u64 / 2;
-        let now_us = self.clock.sample().map_err(transport_error)?.microseconds();
+        let now_us = self.clock.now_us()?;
         let target = match mapping.port_target(
             position.microseconds_floor(),
             OUTPUT_DELAY_MS,
@@ -1098,7 +1108,7 @@ impl SendspinPlayback {
         if !self.reducer.timeline.stream_active() {
             return Ok(false);
         }
-        let now_us = self.clock.sample().map_err(transport_error)?.microseconds();
+        let now_us = self.clock.now_us()?;
         // Only a running output plays frames, so only its report corrects the estimate.
         if self.output.is_running()
             && let Some(held) = self.held_frames()?
@@ -1140,7 +1150,7 @@ impl SendspinPlayback {
             Some(frames) => {
                 self.submitted_frames += frames as u64;
                 self.primed = true;
-                let now_us = self.clock.sample().map_err(transport_error)?.microseconds();
+                let now_us = self.clock.now_us()?;
                 self.pacer.accepted(now_us, frames as u64);
                 match self.span {
                     Span::Repeat => self.correction_repeated_frames += frames as u64,
@@ -1184,11 +1194,15 @@ impl SendspinPlayback {
     }
 }
 /// Every exit path, including worker shutdown, reports the closed source.
-impl Drop for SendspinPlayback {
+impl<C: PlaybackClock> Drop for SendspinPlayback<C> {
     fn drop(&mut self) {
         let _ = self.close(None);
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[path = "sendspin_drift_fixture.rs"]
+pub(super) mod drift_fixture;
 
 #[cfg(test)]
 mod tests {

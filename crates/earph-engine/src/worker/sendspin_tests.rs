@@ -1,5 +1,6 @@
 // ABOUTME: Plays a real Sendspin peer through the real worker and its scheduler into an ALSA file capture.
 // ABOUTME: Runs in a child process so its private ALSA configuration reaches no other test.
+use super::sendspin::drift_fixture::{self, Scenario};
 use super::*;
 use earph_core::{control::*, ids::*, safety::*, sendspin_source::*};
 use earph_network::sendspin::*;
@@ -19,9 +20,9 @@ use std::{
 };
 #[allow(dead_code, reason = "this test uses a subset of the shared peer")]
 #[path = "../../tests/support/sendspin_player_peer.rs"]
-mod peer;
+pub(super) mod peer;
 
-const CHUNK_FRAMES: usize = 1200;
+pub(super) const CHUNK_FRAMES: usize = 1200;
 const PREAMBLE_FRAMES: usize = 4800;
 const PATTERN_FRAMES: usize = 43200;
 /// The scheduler pads an anchor with at most 5 ms of silence.
@@ -135,7 +136,7 @@ fn session_config() -> SessionConfig {
         limits: roleless_session_limits(),
     }
 }
-fn server_public() -> [u8; 32] {
+pub(super) fn server_public() -> [u8; 32] {
     earph_sendspin::noise::static_public_key(&peer::SERVER_PRIVATE).unwrap()
 }
 fn settings(endpoint: &str) -> Settings {
@@ -182,12 +183,44 @@ fn pattern() -> Vec<u8> {
         })
         .collect()
 }
-fn wait(what: &str, mut done: impl FnMut() -> bool) {
+pub(super) fn wait(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = Instant::now() + DEADLINE;
     while !done() {
         assert!(Instant::now() < deadline, "deadline: {what}");
         thread::sleep(Duration::from_millis(1));
     }
+}
+
+pub(super) fn player_connection() -> (TcpListener, MonotonicDomain, SendspinWorker, SendspinHandle)
+{
+    let listener = TcpListener::bind((interface(), 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let permit = SendspinConnectPermit::new(
+        OwnerId::new("sendspin-owner").unwrap(),
+        1,
+        1,
+        Instant::now() + Duration::from_secs(60),
+        &format!("ws://player-fixture.test:{}/sendspin", address.port()),
+        vec![address.ip()],
+    )
+    .unwrap();
+    let domain = MonotonicDomain::new(1).unwrap();
+    let mut network = SendspinWorker::default();
+    let handle = network
+        .start_player(
+            permit.clone(),
+            &permit,
+            session_config(),
+            ClockConfiguration {
+                domain: domain.clone(),
+                policy: TimePolicy::new(250_000, 10_000_000, 60_000_000).unwrap(),
+            },
+            Box::new(Services),
+            DriverLimits::default(),
+            PlayerSupport::new(262144).unwrap(),
+        )
+        .unwrap();
+    (listener, domain, network, handle)
 }
 
 /// One real transport connection and one real playback worker that owns its source.
@@ -204,33 +237,7 @@ impl Bench {
     }
     /// Starts a source that a reconnect hands this server stage.
     fn start_at(settings: Settings, server_volume: u8, server_muted: bool) -> Self {
-        let listener = TcpListener::bind((interface(), 0)).unwrap();
-        let address = listener.local_addr().unwrap();
-        let permit = SendspinConnectPermit::new(
-            OwnerId::new("sendspin-owner").unwrap(),
-            1,
-            1,
-            Instant::now() + Duration::from_secs(60),
-            &format!("ws://player-fixture.test:{}/sendspin", address.port()),
-            vec![address.ip()],
-        )
-        .unwrap();
-        let domain = MonotonicDomain::new(1).unwrap();
-        let mut network = SendspinWorker::default();
-        let handle = network
-            .start_player(
-                permit.clone(),
-                &permit,
-                session_config(),
-                ClockConfiguration {
-                    domain: domain.clone(),
-                    policy: TimePolicy::new(250_000, 10_000_000, 60_000_000).unwrap(),
-                },
-                Box::new(Services),
-                DriverLimits::default(),
-                PlayerSupport::new(262144).unwrap(),
-            )
-            .unwrap();
+        let (listener, domain, network, handle) = player_connection();
         let transport = handle.observer();
         let observation = Arc::new(Mutex::new(SendspinSourceObservation {
             server_volume,
@@ -425,6 +432,23 @@ const CLOCK_BUFFER_FRAMES: u64 = 7200;
 /// The source keeps at most 100 ms of scheduled audio in an output that counts its queued frames.
 const CLOCK_DEPTH_FRAMES: u64 = 4800;
 
+thread_local! {
+    pub(super) static OUTPUT_TIME: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
+
+#[test]
+fn a_controlled_output_clock_only_plays_elapsed_fixture_time() {
+    let start = Instant::now() - Duration::from_secs(1);
+    let mut clock = OutputClock::new(Duration::ZERO);
+    clock.running_at = Some(start);
+    clock.accepted = 4800;
+    OUTPUT_TIME.set(Some(start));
+    assert_eq!(clock.played().unwrap(), 0);
+    OUTPUT_TIME.set(Some(start + Duration::from_millis(25)));
+    assert_eq!(clock.played().unwrap(), 1200);
+    OUTPUT_TIME.set(None);
+}
+
 /// Models an output with a clock, as Core Audio behaves. The file device has none.
 /// A write after two accepted periods requests the start, and the output runs `start` later.
 /// A running output plays 48 frames each millisecond and holds at most its buffer.
@@ -446,6 +470,10 @@ struct OutputClock {
     /// Frames that left staging.
     enqueued: u64,
 }
+fn output_now() -> Instant {
+    OUTPUT_TIME.get().unwrap_or_else(Instant::now)
+}
+
 impl OutputClock {
     fn new(start: Duration) -> Self {
         Self {
@@ -467,7 +495,7 @@ impl OutputClock {
         if buffer == 0 {
             return;
         }
-        let now = Instant::now();
+        let now = output_now();
         let rendered = self.running_at.filter(|at| now >= *at).map_or(0, |at| {
             (now - at).as_micros() as u64 * 48 / 1000 + RENDER_AHEAD_FRAMES
         });
@@ -485,14 +513,14 @@ impl OutputClock {
         }
     }
     fn running(&self) -> bool {
-        !self.dry && self.running_at.is_some_and(|at| Instant::now() >= at)
+        !self.dry && self.running_at.is_some_and(|at| output_now() >= at)
     }
     /// Returns the position of the output clock in frames, or the failure of an output that ran dry.
     /// A starved output that drops late frames has a clock ahead of its accepted frames.
     fn played(&mut self) -> Result<u64, EngineError> {
         let rate = 1_000_000 + CLOCK_RATE_PPM.load(Ordering::Acquire) as i128;
         let mut played = self.running_at.map_or(0, |at| {
-            let micros = Instant::now().saturating_duration_since(at).as_micros() as i128;
+            let micros = output_now().saturating_duration_since(at).as_micros() as i128;
             (micros * 48 * rate / 1_000_000_000) as u64
         });
         match STARVATION.load(Ordering::Acquire) {
@@ -520,7 +548,7 @@ impl OutputClock {
     fn admit(&mut self, frames: usize) -> Result<usize, EngineError> {
         let played = self.played()?;
         if self.running_at.is_none() && self.accepted >= 2 * CLOCK_PERIOD_FRAMES {
-            self.running_at = Some(Instant::now() + self.start);
+            self.running_at = Some(output_now() + self.start);
         }
         let room = CLOCK_BUFFER_FRAMES - self.accepted.saturating_sub(played);
         Ok(frames.min(room as usize))
@@ -723,13 +751,17 @@ fn unity_bench() -> Bench {
 }
 /// Starts a bench at unity gain whose output has a clock and runs this long after its start request.
 fn clocked_bench(start_ms: usize) -> Bench {
+    Bench::start(clocked_settings(start_ms))
+}
+
+fn clocked_settings(start_ms: usize) -> Settings {
     CLOCK_START_MS.store(start_ms, Ordering::Release);
     let mut settings = settings("capture");
     settings.snapshot.gain_ramp_frames = 0;
     let output = settings.snapshot.output.as_mut().unwrap();
     output.period_frames = CLOCK_PERIOD_FRAMES as u32;
     output.buffer_frames = CLOCK_BUFFER_FRAMES as u32;
-    Bench::start(settings)
+    settings
 }
 /// Asserts that the clocked output played each first audible frame within tolerance of its target.
 /// The scheduler pads to the frame, and the worker ticks once each millisecond.
@@ -2095,21 +2127,15 @@ fn a_clear_soon_after_an_anchor_counts_only_the_scheduled_frames_as_held() {
     };
     let [first, ..] = parts();
     let chunk = &first[..CHUNK_FRAMES * 4];
-    let bench = clocked_bench(20);
-    let mut peer = streaming_peer(&bench);
-    let start = peer.server_now_us() + 200_000;
-    stream(&mut peer, &bench, start, chunk, CHUNK_FRAMES as u64);
-    // The output still holds the idle silence that preceded the anchor, then the pad and this one chunk.
-    peer.clear_stream(None);
-    peer.serve_until("the clear arrives", || {
-        bench.observed().timing.clear_held_frames.is_some()
-    });
-    let held = bench.observed().timing.clear_held_frames.unwrap();
+    let closed = drift_fixture::play(clocked_settings(20), chunk, Scenario::ClearAfterAnchor);
+    let held = closed
+        .clear_held_frames
+        .expect("the full clear counted its held frames");
     assert!(
         (1..=CHUNK_FRAMES as u64 + ANCHOR_PAD_FRAMES).contains(&held),
         "the clear counted {held} held frames of {CHUNK_FRAMES} scheduled ones"
     );
-    let (capture, closed) = finish(peer, bench, &directory);
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
     assert_capture(&capture, &[chunk], closed);
 }
 
@@ -2337,14 +2363,9 @@ fn drifted(
     correct: bool,
 ) -> (Vec<u8>, Vec<u8>, SendspinTiming) {
     CLOCK_RATE_PPM.store(ppm, Ordering::Release);
-    CORRECT_DRIFT.store(correct, Ordering::Release);
-    let bench = clocked_bench(20);
-    let mut peer = streaming_peer(&bench);
     let sent = long_pattern(seconds * 48_000);
-    let start = peer.server_now_us() + 300_000;
-    stream_live(&mut peer, start, &sent);
-    placed_with_corrections(&mut peer, &bench, sent.len() as u64 / 4);
-    let (capture, timing) = finish(peer, bench, directory);
+    let timing = drift_fixture::play(clocked_settings(20), &sent, Scenario::Drift { correct });
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
     assert_eq!(timing.correction_requested, correct);
     // This output reports its clock to the frame, so its report step stays far inside the 2 ms limit.
     let step = timing.report_step_frames.expect("a measured report step");
@@ -2413,7 +2434,7 @@ fn a_slow_output_drops_single_frames_when_the_start_asked_for_correction() {
     assert!((100..=200).contains(&dropped), "dropped {dropped}");
     assert_eq!(timing.correction_repeated_frames, 0);
     assert_eq!(timing.resyncs, 0);
-    // Uncorrected, the last chunks lie 4 ms late. A loaded host adds to the band, so this bound is half of that.
+    // Without correction the last chunks lie 4 ms late. Require correction to cut that error by at least half.
     let last = timing.last_error_us.expect("a last error");
     assert!(last.abs() <= 2_000, "last chunk error {last} us");
     assert!(
