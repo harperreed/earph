@@ -4,6 +4,9 @@
 It forwards the existing versioned JSON control documents to the private local owner.
 It does not start an owner, open output, or add another command or safety policy.
 
+Call `bindingVersion()` in Swift or Kotlin to read the loaded library's Earph package version.
+It works before constructing a client. The owner's protocol capabilities still come from `capabilities.get`.
+
 Create the owner through the existing host workflow before sending requests.
 Construct `LocalClient` with the selected runtime directory.
 Construction retains at most 60 UTF-8 bytes and discards excess caller string capacity.
@@ -40,7 +43,10 @@ Swift reference release and Kotlin `close()` release client handles without stop
 Each request owns only its existing bounded connection lifetime.
 Discarding a reply or cancelling a foreign task does not undo an already-sent command.
 Explicit shared Stop and mute commands retain their existing meaning.
-Prompt request cancellation, event subscriptions, and foreign callbacks remain unavailable.
+To interrupt a local wait, create a fresh `RequestCancellation()` and pass it to `requestCancellable`.
+Call the token's `cancel()` from another thread. Repeated calls keep the token cancelled.
+A cancelled wait reports `OPERATION_CANCELLED`. The owner can still apply a command it already received.
+Replay the identical mutation envelope to learn its outcome. Event subscriptions and foreign callbacks remain unavailable.
 
 ## Build and check
 

@@ -13,7 +13,7 @@ const options = Object.fromEntries(process.argv.slice(2).reduce((pairs, value, i
   if (index % 2 === 0) pairs.push([value.replace(/^--/, ''), all[index + 1]]);
   return pairs;
 }, []));
-for (const field of ['engine', 'library', 'language', 'output']) assert(options[field], `missing --${field}`);
+for (const field of ['engine', 'library', 'language', 'output', 'binding-version']) assert(options[field], `missing --${field}`);
 assert(['kotlin', 'swift'].includes(options.language), 'language must be kotlin or swift');
 fs.mkdirSync(options.output, { mode: 0o700 });
 const output = path.resolve(options.output);
@@ -77,7 +77,9 @@ function foreign(cases, label) {
   const lines = consumer.stdout.trim().split('\n').map(line => line.split('\t'));
   const rows = new Map(lines);
   assert.equal(rows.size, lines.length, 'foreign consumer repeated a result name');
-  assert.equal(rows.size, cases.length + (options.language === 'kotlin' ? 5 : 4), 'foreign consumer result count differs');
+  assert.equal(rows.size, cases.length + (options.language === 'kotlin' ? 7 : 6), 'foreign consumer result count differs');
+  assert.equal(rows.get('cancelled_wait'), '!OPERATION_CANCELLED');
+  assert.equal(rows.get('binding_version'), options['binding-version'], 'loaded binding package version differs');
   if (options.language === 'kotlin') {
     assert.equal(rows.get('private_dispatcher'), 'verified');
     const native = JSON.parse(fs.readFileSync(path.join(options['jna-native'], 'dispatcher.json')));
@@ -360,9 +362,9 @@ try {
     zero_preserves_mute: true, finite_exit: true, exact_zero_replay: true, cap_refusal_atomic: true,
     diagnostic_zero_shared: true, factory_defaults: true, output_consented: false, source_started: false });
   save('integrated-phases-private.json', phases);
-  summary = { schema_version: 1, status: 'pass', language: options.language,
+  summary = { schema_version: 1, status: 'pass', language: options.language, binding_version: options['binding-version'],
     baseline_foreign_commands: cases.length, actual_foreign_commands: cases.length + phases.length * 4 + 2 + (networkCommands + rendererCommands + volumeCommands) * 2,
-    exact_cli_comparisons: cases.length + phases.length * 2 + 1 + networkCommands + rendererCommands + volumeCommands, typed_local_failures: 4, owner_survives_handle_release: true,
+    exact_cli_comparisons: cases.length + phases.length * 2 + 1 + networkCommands + rendererCommands + volumeCommands, typed_local_failures: 5, owner_survives_handle_release: true,
     integrated_profile_commands: phases.length, exact_terminal_replay_comparisons: phases.length,
     integrated_foreign_frames: phases.length * 4 + 2, accepted_initial_profile_receipts: phases.filter(p => p.first_status === 'accepted').length,
     generated_package_object_hashes_verified: inspected.manifest.objects.length,
@@ -376,7 +378,7 @@ try {
     missing_export_review_refused: true, successful_foreign_package_import_qualified: false,
     generated_volume_commands: volumeCommands, generated_volume_foreign_frames: volumeCommands * 2,
     generated_volume_exact_cli_comparisons: volumeCommands, profile_and_network_safety_unchanged: true,
-    gain_fixture_output_consented: false, native_output_opened: false, signal_exercises: 0, cancellation_qualified: false,
+    gain_fixture_output_consented: false, native_output_opened: false, signal_exercises: 0, pre_cancelled_wait_qualified: true, foreign_in_flight_cancellation_qualified: false,
     subscriptions_qualified: false, private_jna_dispatcher_verified: options.language === 'kotlin',
     engine_sha256: engineHash, library_sha256: libraryHash };
 } catch (error) { failure = error; }

@@ -30,6 +30,7 @@ func failure(_ body: () throws -> Void) throws -> String {
         let text = try String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
         let commands = text.split(separator: "\n").map { $0.split(separator: "\t", maxSplits: 1).map(String.init) }
         guard commands.count > 1, commands.allSatisfy({ $0.count == 2 }) else { throw SmokeFailure.invalidFixture }
+        print("binding_version\t" + bindingVersion())
         var client: LocalClient? = try LocalClient(runtimeDirectory: runtime)
         weak let released = client
         for row in commands.dropLast() {
@@ -41,7 +42,13 @@ func failure(_ body: () throws -> Void) throws -> String {
         guard released == nil else { throw SmokeFailure.retainedClient }
         let fresh = try LocalClient(runtimeDirectory: runtime)
         let last = commands.last!
-        print(last[0] + "\t" + encodeHex(try fresh.request(command: decodeHex(last[1]))))
+        let command = try decodeHex(last[1])
+        let cancelled = RequestCancellation()
+        cancelled.cancel()
+        cancelled.cancel()
+        print("cancelled_wait\t!" + (try failure { _ = try fresh.requestCancellable(command: command, cancellation: cancelled) }))
+        let reply = try fresh.requestCancellable(command: command, cancellation: RequestCancellation())
+        print(last[0] + "\t" + encodeHex(reply))
         print("path_empty\t!" + (try failure { _ = try LocalClient(runtimeDirectory: "") }))
         print("path_oversized\t!" + (try failure { _ = try LocalClient(runtimeDirectory: String(repeating: "é", count: 31)) }))
     }

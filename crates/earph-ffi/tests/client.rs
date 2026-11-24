@@ -731,3 +731,122 @@ fn foreign_network_control_keeps_lease_replay_private_and_performs_no_fetch() {
     drop(client);
     assert_eq!(owner.state()["transport"], "idle");
 }
+
+#[test]
+fn library_version_matches_the_binding_package_without_an_owner() {
+    assert_eq!(earph_ffi::binding_version(), env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
+fn cancelled_wait_preserves_an_applied_owner_receipt_and_independent_requests() {
+    use earph_ffi::RequestCancellation;
+    use std::{
+        fs,
+        io::{Read, Write},
+        os::unix::{
+            fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
+            net::UnixListener,
+        },
+        sync::mpsc,
+    };
+
+    let owner = Owner::start();
+    let client = owner.client();
+    let initial = owner.state();
+    let command = envelope(
+        &unique(),
+        Some(&initial),
+        json!({"method":"queue.append","path":"owned.wav"}),
+    );
+    let token = RequestCancellation::new();
+    token.cancel();
+    token.cancel();
+    assert_eq!(
+        code(
+            client
+                .request_cancellable(command.clone(), token.clone())
+                .unwrap_err()
+        ),
+        "OPERATION_CANCELLED"
+    );
+    assert_eq!(owner.state(), initial);
+
+    // Hold the real owner's reply on a private Unix connection after it applies the command.
+    let directory = PathBuf::from("/tmp").join(unique());
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&directory)
+        .unwrap();
+    let socket = directory.join("o-held.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    fs::set_permissions(&socket, fs::Permissions::from_mode(0o600)).unwrap();
+    fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(directory.join("endpoint.json"))
+        .unwrap()
+        .write_all(br#"{"schema_version":1,"socket":"o-held.sock"}"#)
+        .unwrap();
+    let held = LocalClient::new(directory.to_str().unwrap().to_owned()).unwrap();
+    let waiting = RequestCancellation::new();
+    let waiter_token = waiting.clone();
+    let forwarded = command.clone();
+    let (sent, completed) = mpsc::channel();
+    let waiter = thread::spawn(move || {
+        sent.send(held.request_cancellable(forwarded, waiter_token))
+            .unwrap();
+    });
+    listener.set_nonblocking(true).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let (mut connection, _) = loop {
+        match listener.accept() {
+            Ok(peer) => break peer,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(1))
+            }
+            Err(e) => panic!("client did not connect: {e}"),
+        }
+    };
+    connection
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    let mut header = [0; 4];
+    connection.read_exact(&mut header).unwrap();
+    assert_eq!(u32::from_be_bytes(header) as usize, command.len());
+    let mut frame = vec![0; command.len()];
+    connection.read_exact(&mut frame).unwrap();
+    assert_eq!(frame, command);
+    let actual = request(&owner.runtime, &frame).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&actual).unwrap()["receipt"]["status"],
+        "applied"
+    );
+    waiting.cancel();
+    assert_eq!(
+        code(
+            completed
+                .recv_timeout(Duration::from_millis(500))
+                .unwrap()
+                .unwrap_err()
+        ),
+        "OPERATION_CANCELLED"
+    );
+    assert_eq!(connection.read(&mut [0; 1]).unwrap(), 0);
+    waiter.join().unwrap();
+
+    assert_eq!(client.request(command.clone()).unwrap(), actual);
+    assert_eq!(
+        client
+            .request_cancellable(command, RequestCancellation::new())
+            .unwrap(),
+        actual
+    );
+    assert_eq!(
+        owner.state()["revision"].as_u64(),
+        Some(initial["revision"].as_u64().unwrap() + 1)
+    );
+    drop(connection);
+    drop(listener);
+    fs::remove_dir_all(directory).unwrap();
+}

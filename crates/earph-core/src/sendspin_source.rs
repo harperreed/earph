@@ -6,9 +6,9 @@ use crate::{
     ids::Epochs,
     network_source::{DeclaredSourceFormat, SourceFormatFact, SourceFormatUnknown},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SendspinTransportPhase {
     /// The output is open. The transport has not yet sent an available player state.

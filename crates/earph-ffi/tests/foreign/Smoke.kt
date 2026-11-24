@@ -5,6 +5,8 @@ import java.nio.file.Path
 import com.sun.jna.Native
 import uniffi.earph_ffi.ClientException
 import uniffi.earph_ffi.LocalClient
+import uniffi.earph_ffi.RequestCancellation
+import uniffi.earph_ffi.bindingVersion
 
 fun decodeHex(value: String): ByteArray = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 fun encodeHex(value: ByteArray): String = value.joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -22,6 +24,7 @@ fun main(args: Array<String>) {
     check(Native.POINTER_SIZE > 0)
     check(Path.of(System.getProperty("jnidispatch.path")).toRealPath() == Path.of(args[2]).toRealPath())
     println("private_dispatcher\tverified")
+    println("binding_version\t" + bindingVersion())
     LocalClient(args[0]).use { client ->
         for (row in commands.dropLast(1)) println(row[0] + "\t" + encodeHex(client.request(decodeHex(row[1]))))
         println("preflight_empty\t!" + failure { client.request(byteArrayOf()) })
@@ -29,7 +32,15 @@ fun main(args: Array<String>) {
     }
     LocalClient(args[0]).use { client ->
         val row = commands.last()
-        println(row[0] + "\t" + encodeHex(client.request(decodeHex(row[1]))))
+        val command = decodeHex(row[1])
+        RequestCancellation().use { cancelled ->
+            cancelled.cancel()
+            cancelled.cancel()
+            println("cancelled_wait\t!" + failure { client.requestCancellable(command, cancelled) })
+        }
+        RequestCancellation().use { token ->
+            println(row[0] + "\t" + encodeHex(client.requestCancellable(command, token)))
+        }
     }
     println("path_empty\t!" + failure { LocalClient("").use { } })
     println("path_oversized\t!" + failure { LocalClient("é".repeat(31)).use { } })
