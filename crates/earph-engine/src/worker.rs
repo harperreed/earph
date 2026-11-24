@@ -141,6 +141,8 @@ pub(crate) enum Action {
         binding: earph_sendspin::player::PlayerBinding,
         observation: Arc<Mutex<earph_core::sendspin_source::SendspinSourceObservation>>,
         cancel: Arc<AtomicBool>,
+        /// Whether the session start asked for drift correction.
+        correct_drift: bool,
     },
     StopSendspin,
     /// Closes the source that a Sendspin takeover replaces. The Sendspin start follows later,
@@ -2637,6 +2639,7 @@ fn run(
                     binding,
                     observation,
                     cancel,
+                    correct_drift,
                 } => {
                     stopped = None;
                     terminal = None;
@@ -2665,6 +2668,7 @@ fn run(
                         sendspin::Flags {
                             cancel,
                             shutting_down: shutting_down.clone(),
+                            correct_drift,
                         },
                         &events,
                     )

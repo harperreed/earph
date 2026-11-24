@@ -2,8 +2,8 @@
 // ABOUTME: Anchors each stream to its server timestamps, keeps the output running through gaps and clears, and reports unqualified timing.
 use super::*;
 use crate::sendspin_schedule::{
-    ANCHOR_PAD_LIMIT_US, ChunkFacts, Correction, Decision, LatencyAdmission, MonotonicClamp,
-    Qualification, Scheduler, SilencePacer,
+    ANCHOR_PAD_LIMIT_US, ChunkFacts, Correction, Decision, DriftMode, LatencyAdmission,
+    MonotonicClamp, Qualification, ReportStep, Scheduler, SilencePacer,
 };
 use earph_core::{
     audio::{ChannelLayout, PcmRepresentation},
@@ -230,6 +230,8 @@ pub(super) struct Flags {
     pub cancel: Arc<AtomicBool>,
     /// Set once the owner shuts down.
     pub shutting_down: Arc<AtomicBool>,
+    /// Whether the session start asked for drift correction. Without it this source only measures drift.
+    pub correct_drift: bool,
 }
 
 pub(super) struct SendspinPlayback {
@@ -254,6 +256,14 @@ pub(super) struct SendspinPlayback {
     silence: u64,
     /// Times the held chunk's next frame is still written before the chunk itself, to correct drift.
     repeat: u64,
+    /// Frames that drift correction skipped at the start of the held chunk.
+    /// They count once the frame behind them reaches the output.
+    pending_drop: u64,
+    /// Frames that drift correction dropped, and frames that the output took a second time.
+    correction_dropped_frames: u64,
+    correction_repeated_frames: u64,
+    /// How far the output's held-frame report steps.
+    report_step: ReportStep,
     /// Whether the output accepted frames since it was last prepared.
     /// ALSA fails a delay query on an output that holds none.
     primed: bool,
@@ -351,7 +361,8 @@ impl SendspinPlayback {
             .map_or((100, false), |seen| (seen.server_volume, seen.server_muted));
         let volume = Volume::new(volume).map_err(player_error)?;
         let stage = crate::sendspin_volume::ServerStage::new(format, volume, muted)?;
-        let scheduler = Scheduler::new(SAMPLE_RATE_HZ).map_err(|_| SCHEDULE)?;
+        let mut scheduler = Scheduler::new(SAMPLE_RATE_HZ).map_err(|_| SCHEDULE)?;
+        scheduler.set_drift_correction(flags.correct_drift);
         let depth = (config.period_frames.saturating_mul(IDLE_DEPTH_PERIODS))
             .max(SAMPLE_RATE_HZ / 1000 * IDLE_DEPTH_MIN_MS)
             .min(config.buffer_frames);
@@ -415,6 +426,10 @@ impl SendspinPlayback {
             previous_end: None,
             silence: 0,
             repeat: 0,
+            pending_drop: 0,
+            correction_dropped_frames: 0,
+            correction_repeated_frames: 0,
+            report_step: ReportStep::default(),
             primed: false,
             scheduled_until: 0,
             scheduled_run: 0,
@@ -566,10 +581,29 @@ impl SendspinPlayback {
                 start_error_us: facts.start_error_us,
                 last_error_us: facts.last_error_us,
                 max_abs_error_us: facts.max_abs_error_us,
+                drift_mode: match facts.drift_mode {
+                    DriftMode::Off => SendspinDriftMode::Off,
+                    DriftMode::Measuring => SendspinDriftMode::Measuring,
+                    DriftMode::Correcting => SendspinDriftMode::Correcting,
+                },
+                correction_requested: self.flags.correct_drift,
+                correction_refusal: facts.correction_refusal,
+                report_step_frames: self.report_step.frames(),
                 drift_error_us: facts.drift_error_us,
+                drift_baseline_us: facts.drift_baseline_us,
                 max_abs_drift_error_us: facts.max_abs_drift_error_us,
-                correction_dropped_frames: facts.correction_dropped_frames,
-                correction_repeated_frames: facts.correction_repeated_frames,
+                correction_dropped_frames: self.correction_dropped_frames,
+                correction_repeated_frames: self.correction_repeated_frames,
+                // The counts never fall, so this state never returns to unverified.
+                correction_preservation: if self.correction_dropped_frames
+                    + self.correction_repeated_frames
+                    > 0
+                {
+                    earph_core::session::PreservationState::Modified
+                } else {
+                    earph_core::session::PreservationState::Unverified
+                },
+                resync_conditions: facts.resync_conditions,
                 resyncs: facts.resyncs,
                 inserted_silence_frames: facts.inserted_silence_frames,
                 idle_silence_frames: self.idle_silence_frames,
@@ -773,7 +807,7 @@ impl SendspinPlayback {
         if !self.output.is_running() {
             return Ok(None);
         }
-        let counters = self.output.progress()?;
+        let counters = self.progress()?;
         let (None, Some(cursor)) = (counters.delay, counters.restart_cursor) else {
             return Ok(None);
         };
@@ -817,6 +851,8 @@ impl SendspinPlayback {
         let Some(held) = self.held.take() else {
             return Ok(());
         };
+        // No frame of a chunk that leaves here with skipped frames reached the output, so none counts.
+        self.pending_drop = 0;
         // The lease returns only after its sample storage is gone.
         drop(held.samples);
         self.reducer
@@ -833,7 +869,7 @@ impl SendspinPlayback {
             // An output that accepted no frame holds none.
             return Ok(Some(0));
         }
-        let counters = self.output.progress()?;
+        let counters = self.progress()?;
         let held = counters.delay.or_else(|| {
             let cursor = counters.restart_cursor?;
             Some(counters.submitted.saturating_sub(cursor))
@@ -854,6 +890,20 @@ impl SendspinPlayback {
             self.delay_basis = Some(latency_basis.unwrap_or(counters.basis));
         }
         Ok(held)
+    }
+    /// Reads the output's counters, and lets the report step measure the position that they give.
+    /// Every read counts, so the step covers the reads that the scheduler decides on.
+    fn progress(&mut self) -> Result<output::Counters, EngineError> {
+        let counters = self.output.progress()?;
+        let held = counters.delay.or_else(|| {
+            let cursor = counters.restart_cursor?;
+            Some(counters.submitted.saturating_sub(cursor))
+        });
+        if let Some(held) = held {
+            self.report_step
+                .sample(counters.submitted.saturating_sub(held));
+        }
+        Ok(counters)
     }
     /// Asks the scheduler what to do with the unscheduled head chunk.
     /// Returns `None` while no usable clock mapping places the chunk.
@@ -905,7 +955,10 @@ impl SendspinPlayback {
             now_us,
             delay_frames: latency.delay_frames(held_frames),
             gap_frames: u64::try_from(gap_ticks / ServerPosition::TICKS_PER_FRAME).unwrap_or(0),
-            output_clocked: held_frames.is_some_and(|held| held > 0),
+            // Only an output that holds frames gives a delay that measures drift.
+            report_step_frames: held_frames
+                .filter(|held| *held > 0)
+                .and(self.report_step.frames()),
         };
         let decision = self.scheduler.decide(facts).map_err(|_| SCHEDULE)?;
         if let Decision::Wait { until_us } = decision {
@@ -954,6 +1007,9 @@ impl SendspinPlayback {
                     self.previous_end = Some(held.lease.end_position());
                     self.silence = prepend_silence_frames;
                     self.repeat = repeat_frames;
+                    // An anchor skips late frames, and the scheduler counts those itself.
+                    let corrects = self.scheduler.snapshot().correction == Correction::DropFrames;
+                    self.pending_drop = if corrects { skip_frames } else { 0 };
                     if self.silence > 0 {
                         return Ok(true);
                     }
@@ -1084,6 +1140,14 @@ impl SendspinPlayback {
                 self.primed = true;
                 let now_us = self.clock.sample().map_err(transport_error)?.microseconds();
                 self.pacer.accepted(now_us, frames as u64);
+                match self.span {
+                    Span::Repeat => self.correction_repeated_frames += frames as u64,
+                    // The chunk's audio now follows the audio before it, without the skipped frames.
+                    Span::Audio => {
+                        self.correction_dropped_frames += std::mem::take(&mut self.pending_drop)
+                    }
+                    Span::Silence | Span::Idle => {}
+                }
                 if self.span == Span::Idle {
                     self.idle_silence_frames += frames as u64;
                 } else {

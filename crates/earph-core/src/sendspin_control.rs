@@ -29,6 +29,8 @@ pub struct SendspinConnection {
     pub generation: u64,
     /// The session epochs at start. The source keeps them until it closes.
     pub epochs: Epochs,
+    /// Whether the start asked for drift correction. A reconnect keeps the choice.
+    pub drift_correction: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

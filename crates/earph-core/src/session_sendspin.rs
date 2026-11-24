@@ -69,6 +69,7 @@ impl Session {
         command: &CommandEnvelope,
         device_id: &DeviceId,
         takeover: bool,
+        drift_correction: bool,
     ) -> Result<ReceiptStatus, EngineError> {
         if !self.sendspin.configured
             || !self.local_playback_enabled
@@ -92,6 +93,13 @@ impl Session {
         }
         if &output.device_id != device_id {
             return Err(STALE);
+        }
+        // Drift correction drops and repeats frames, which a strict policy forbids.
+        if drift_correction && output.fidelity == FidelityPolicy::StrictPreservation {
+            return Err(EngineError::new(
+                ErrorCode::FidelityPolicyConflict,
+                "strict preservation cannot correct Sendspin drift, which drops and repeats frames",
+            ));
         }
         // One server serves this source, and a retiring connection still owns its workers.
         if self.sendspin.connection.is_some() {
@@ -143,6 +151,7 @@ impl Session {
             fence: SendspinConnection {
                 generation,
                 epochs: self.state.epochs,
+                drift_correction,
             },
             session_id,
             open: true,

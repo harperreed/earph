@@ -1584,9 +1584,10 @@ impl Session {
         if let Command::SendspinStart {
             device_id,
             takeover,
+            drift_correction,
         } = &command.payload
         {
-            return self.apply_sendspin_start(command, device_id, *takeover);
+            return self.apply_sendspin_start(command, device_id, *takeover, *drift_correction);
         }
         if self.state.source == Some(SourceKind::HttpFlac) {
             self.validate_network_control(&command.payload, now_ns)?;

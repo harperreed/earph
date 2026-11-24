@@ -231,6 +231,10 @@ pub enum Command {
         /// Replaces an existing session of another source. An absent field asks for none.
         #[serde(default)]
         takeover: bool,
+        /// Lets the source drop and repeat frames to follow the server clock. An absent field asks for none.
+        /// Strict preservation refuses it.
+        #[serde(default)]
+        drift_correction: bool,
     },
     #[serde(rename = "sources.sendspin.get")]
     SendspinGet {},

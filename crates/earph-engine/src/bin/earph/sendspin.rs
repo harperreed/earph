@@ -24,7 +24,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "usage: earph sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB]\n       earph sendspin init | token | pair --server ws://IP:PORT/PATH";
+const USAGE: &str = "usage: earph sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB] [--correct-drift]\n       earph sendspin init | token | pair --server ws://IP:PORT/PATH";
 /// This player offers one format: 48 kHz, stereo, 16-bit.
 const RATE: u64 = 48000;
 /// Each credential store operation gets this long before it counts as failed.
@@ -182,7 +182,11 @@ fn stream(
     check_buffer(&state["output"], kept)?;
     announce_output(link, &state);
     link.mutate(
-        json!({"method": "sources.sendspin.start", "device_id": state["output"]["device_id"]}),
+        json!({
+            "method": "sources.sendspin.start",
+            "device_id": state["output"]["device_id"],
+            "drift_correction": arguments.correct_drift,
+        }),
         Target::New(session),
     )?;
     let terminal = std::io::stdout().is_terminal();
@@ -368,6 +372,16 @@ pub fn status_line(state: &Value) -> String {
     if let Some(error) = playback["timing"]["start_error_us"].as_i64() {
         line.push_str(&format!("  start error {:+.1} ms", error as f64 / 1000.0));
     }
+    // The drift is the move of the filtered error since the anchor. The mode says whether frames change for it.
+    if let (Some(drift), Some(mode)) = (
+        playback["timing"]["drift_error_us"].as_i64(),
+        playback["timing"]["drift_mode"].as_str(),
+    ) {
+        line.push_str(&format!(
+            "  drift {:+.2} ms ({mode})",
+            drift as f64 / 1000.0
+        ));
+    }
     let reconnects = count(&playback["reconnects"]);
     if reconnects > 0 {
         line.push_str(&format!("  reconnects {reconnects}"));
@@ -411,6 +425,37 @@ mod tests {
             "{line}"
         );
     }
+    #[test]
+    fn the_status_line_shows_the_drift_and_whether_frames_change_for_it() {
+        let state = |timing: Value| {
+            json!({
+                "transport": "playing",
+                "software_gain_db": 0.0,
+                "muted": false,
+                "sendspin_playback": {"phase": "streaming", "submitted_frames": 48_000, "timing": timing},
+            })
+        };
+        let measuring = status_line(&state(
+            json!({"drift_error_us": -1_250, "drift_mode": "measuring"}),
+        ));
+        assert!(
+            measuring.ends_with("sync unqualified  drift -1.25 ms (measuring)"),
+            "{measuring}"
+        );
+        let correcting = status_line(&state(
+            json!({"drift_error_us": 310, "drift_mode": "correcting"}),
+        ));
+        assert!(
+            correcting.ends_with("drift +0.31 ms (correcting)"),
+            "{correcting}"
+        );
+        // No baseline yet: the line shows no drift.
+        let unknown = status_line(&state(
+            json!({"drift_error_us": null, "drift_mode": "measuring"}),
+        ));
+        assert!(unknown.ends_with("sync unqualified"), "{unknown}");
+    }
+
     #[test]
     fn the_status_line_shows_a_server_stage_that_attenuates_and_hides_a_full_one() {
         let mut state = json!({

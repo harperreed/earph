@@ -704,6 +704,7 @@ impl Connection {
                 binding,
                 observation: self.shared.clone(),
                 cancel: self.cancel.clone(),
+                correct_drift: self.fence.drift_correction,
             })
             .map_err(|error| error.code)
     }

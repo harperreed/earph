@@ -9,6 +9,7 @@
 //! - A recorded error rounds to the nearest microsecond. A tie rounds away from zero.
 //! - The drift estimate keeps frame-microseconds, and its division truncates toward zero.
 //! - A correction count rounds up, so an engaged correction moves at least one frame.
+//! - A reported drift rounds to the nearest microsecond, as a recorded error does.
 
 /// While anchoring, a longer lead waits and a shorter positive lead becomes silence.
 pub const ANCHOR_PAD_LIMIT_US: i64 = 5_000;
@@ -18,30 +19,38 @@ pub const SHORT_GAP_LIMIT_US: i64 = 100_000;
 /// Admitted, not measured.
 pub const LATE_LIMIT_US: i64 = 20_000;
 /// The drift estimate averages the chunk errors over this much audio.
-/// A shorter window follows the jitter of the output's report: a queue clock that steps 1.3 ms then moves it 0.1 ms.
+/// A shorter window follows the jitter of the output's report.
 /// A longer window lags a drifting clock by the drift times the window: 0.25 ms at 500 ppm here.
-/// No correction runs before the estimate has seen one window. Admitted, not measured.
+/// The mean of the first window after an anchor is the baseline. Drift is the estimate's distance from it.
+/// Admitted, not measured.
 pub const DRIFT_WINDOW_MS: u64 = 500;
-/// A chunk error this far from the estimate is no drift: a stalled worker or a starved output moved it.
-/// The estimate ignores it. The limit lies above the 1.3 ms report jitter and follows a drift of 0.4 %.
+/// A chunk error this far from the estimate, plus one report step, is no drift:
+/// a stalled worker or a starved output moved it. The estimate ignores it.
+/// One window of such errors means that the position itself moved, and the estimate then takes their mean.
 pub const DRIFT_OUTLIER_US: i64 = 2_000;
-/// Correction starts when the estimate leaves this band. Inside the band every frame passes unchanged.
-/// Without drift, the modelled report jitter of 0.67 ms moved the estimate by at most 0.25 ms.
-/// At 500 ppm the band, the window lag, and that jitter add up to 0.9 ms, inside the 1 ms that the specification allows.
+/// Correction starts when the drift leaves this band plus one report step.
+/// A report that steps can sit anywhere within one step of the truth, so a move of one step is no evidence.
+/// Without drift, a simulated report jitter of 0.67 ms moved the estimate by at most 0.5 ms,
+/// so a report of that kind needs its step in the band.
 pub const DRIFT_ENGAGE_US: i64 = 400;
-/// Correction stops when the estimate is back inside this band, the dead band that the specification suggests.
+/// Correction stops when the drift is back inside this band plus one report step.
+/// It is the dead band that the pinned specification suggests.
 /// The distance to `DRIFT_ENGAGE_US` keeps a steady drift from switching the correction at each chunk.
 pub const DRIFT_RELEASE_US: i64 = 100;
-/// A correction removes the error beyond the release band over this much audio.
-/// It gives one frame per 25 ms chunk at 48 kHz until that error exceeds 0.83 ms.
+/// A correction removes the drift beyond the release band over this much audio.
+/// It gives one frame per 25 ms chunk at 48 kHz until that drift exceeds 0.83 ms.
 pub const DRIFT_RECOVERY_US: i64 = 1_000_000;
 /// A chunk gives or takes at most one frame in this many: the 0.5 % speed limit of the specification.
 pub const CORRECTION_FRAME_SPAN: u64 = 200;
-/// Outliers through this much audio mean that the position itself moved. The next chunk then anchors again.
-pub const RESYNC_AFTER_MS: u64 = 2_000;
-/// An estimate beyond this limit anchors again as well.
+/// A held-frame report that steps further than this is too coarse to steer on.
+/// Correction then stays off, and state names the reason. A queue clock that steps 64 frames at 48 kHz is 1.33 ms.
+pub const REPORT_STEP_LIMIT_US: i64 = 2_000;
+/// A drift beyond this limit, plus one report step, is beyond soft correction.
 /// The specification sets it: 1 ms plus what the 0.5 % speed limit recovers in 10 s.
+/// A correcting scheduler then anchors the chunk again. A measuring one only counts it.
 pub const RESYNC_LIMIT_US: i64 = 51_000;
+/// The reason that state gives when a requested correction stays off for a coarse report.
+pub const COARSE_REPORT: &str = "report_step_too_coarse";
 const MICROS_PER_SECOND: i128 = 1_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,9 +73,10 @@ pub struct ChunkFacts {
     /// Whole frames between the previous chunk's end and this chunk's start.
     /// The caller computes this from the timeline positions. Anchoring ignores it.
     pub gap_frames: u64,
-    /// Whether the output reported frames in hand at this decision.
+    /// The smallest step that the output's held-frame report has shown, in frames.
+    /// `None` means that the output reported no frames in hand at this decision, or showed no step yet.
     /// An output without a clock reports none right after a write. Its delay then measures no drift.
-    pub output_clocked: bool,
+    pub report_step_frames: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +92,25 @@ pub enum Decision {
     },
     /// Discard the whole chunk and decide again with the next one.
     DropChunk,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriftMode {
+    /// No estimate runs: the output gave no usable held-frame report at the latest decision.
+    Off,
+    /// The estimate runs, and every frame passes unchanged.
+    Measuring,
+    /// The estimate runs, and the scheduler drops or repeats frames beyond its band.
+    Correcting,
+}
+impl DriftMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Measuring => "measuring",
+            Self::Correcting => "correcting",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,19 +171,26 @@ pub struct ScheduleSnapshot {
     pub mapping_revision: Option<u64>,
     /// Whether the last decision had a reported output delay.
     pub delay_known: bool,
-    /// The latest filtered error, in microseconds. A positive value means late audio.
-    /// Each anchor starts a new filter, and the value stays until that filter takes its first chunk.
-    /// `None` means that no chunk met a clocked output yet.
+    /// The drift at the latest clocked chunk, in microseconds: the filtered error minus its baseline.
+    /// A positive value means that the audio moved late since the anchor.
+    /// `None` means that no baseline exists: no clocked chunk yet, or under one window since the anchor.
     pub drift_error_us: Option<i64>,
-    /// The largest filtered error after a full window, since the scheduler started.
+    /// The baseline of the latest anchor: the mean chunk error of its first window, in microseconds.
+    /// It holds the anchor's own placement error and any constant bias of the report. Nothing steers on it.
+    pub drift_baseline_us: Option<i64>,
+    /// The largest drift since the scheduler started.
     pub max_abs_drift_error_us: u64,
-    /// Frames that drift correction dropped. `dropped_frames` does not count them.
-    pub correction_dropped_frames: u64,
-    /// Frames that drift correction wrote a second time.
-    pub correction_repeated_frames: u64,
-    /// Times a drift beyond the correction range made a chunk anchor again.
+    /// Times the drift went beyond the soft correction range. A measuring scheduler acts on none of them.
+    pub resync_conditions: u64,
+    /// Times a correcting scheduler anchored a chunk again for such a drift.
     pub resyncs: u64,
-    /// What the latest decision did about drift.
+    /// Whether the latest decision measured or corrected drift.
+    pub drift_mode: DriftMode,
+    /// Why a requested correction stays off. `None` while it runs or was never requested.
+    pub correction_refusal: Option<&'static str>,
+    /// The report step that the latest decision used, in frames.
+    pub report_step_frames: Option<u64>,
+    /// What the latest decision did about drift. The worker counts the frames that reach the output.
     pub correction: Correction,
     pub qualification: Qualification,
 }
@@ -166,6 +202,8 @@ pub struct Scheduler {
     stats: ScheduleSnapshot,
     head: Head,
     drift: Drift,
+    /// Whether the session asked for drift correction. Without it the scheduler only measures.
+    correct: bool,
 }
 
 /// How far the first chunk after a reset has come.
@@ -203,16 +241,26 @@ impl Scheduler {
                 mapping_revision: None,
                 delay_known: false,
                 drift_error_us: None,
+                drift_baseline_us: None,
                 max_abs_drift_error_us: 0,
-                correction_dropped_frames: 0,
-                correction_repeated_frames: 0,
+                resync_conditions: 0,
                 resyncs: 0,
+                drift_mode: DriftMode::Off,
+                correction_refusal: None,
+                report_step_frames: None,
                 correction: Correction::None,
                 qualification: Qualification::Unqualified,
             },
             head: Head::Unseen,
             drift: Drift::default(),
+            correct: false,
         })
+    }
+
+    /// Turns drift correction on or off. A scheduler measures only until this turns it on.
+    /// Correction drops and repeats frames, so only an explicit request may turn it on.
+    pub fn set_drift_correction(&mut self, enabled: bool) {
+        self.correct = enabled;
     }
 
     /// Anchor again at the next chunk, after a clear or an underrun. Cumulative statistics stay.
@@ -257,15 +305,50 @@ impl Scheduler {
         stats.mapping_revision = Some(chunk.mapping_revision);
         stats.delay_known = chunk.delay_frames.is_some();
         stats.correction = Correction::None;
+        stats.report_step_frames = chunk.report_step_frames;
+        // A step in frame-microseconds. A report that steps too far measures, and corrects nothing.
+        let report_step = match chunk.report_step_frames {
+            Some(frames) => Some(mul(frames.into(), MICROS_PER_SECOND)?),
+            None => None,
+        };
+        let steerable =
+            report_step.is_some_and(|step| step <= i128::from(REPORT_STEP_LIMIT_US) * rate);
+        stats.drift_mode = match report_step {
+            None => DriftMode::Off,
+            Some(_) if self.correct && steerable => DriftMode::Correcting,
+            Some(_) => DriftMode::Measuring,
+        };
+        stats.correction_refusal =
+            (self.correct && report_step.is_some() && !steerable).then_some(COARSE_REPORT);
         let locked = stats.anchored && gap <= mul(SHORT_GAP_LIMIT_US.into(), rate)?;
         // The chunk's first frame leaves after the delay and the gap silence.
         let raw = if locked { sub(gap, lead)? } else { 0 };
-        // The estimate here precedes the correction that this decision makes.
-        let (estimate, step) = if locked && chunk.output_clocked {
-            drift.observe(raw, chunk.frames, rate)?
-        } else {
-            (drift.error, Step::Hold)
+        let observed = match report_step {
+            Some(report_step) if locked => {
+                let correct = stats.drift_mode == DriftMode::Correcting;
+                Some(drift.observe(raw, chunk.frames, report_step, rate, correct)?)
+            }
+            _ => None,
         };
+        let step = observed.map_or(Step::Hold, |observed| observed.step);
+        if let Some(observed) = observed {
+            // These values precede the correction that this decision makes.
+            stats.drift_error_us = match observed.drift {
+                Some(drift) => Some(narrow(round_nearest(drift, rate)?)?),
+                None => None,
+            };
+            stats.drift_baseline_us = match observed.baseline {
+                Some(baseline) => Some(narrow(round_nearest(baseline, rate)?)?),
+                None => None,
+            };
+            if let Some(drift) = stats.drift_error_us {
+                stats.max_abs_drift_error_us =
+                    stats.max_abs_drift_error_us.max(drift.unsigned_abs());
+            }
+            if observed.left_range {
+                stats.resync_conditions = add(stats.resync_conditions, 1)?;
+            }
+        }
         let decision = if locked && step != Step::Resync {
             let error = narrow(round_nearest(raw, rate)?)?;
             if error > LATE_LIMIT_US {
@@ -275,24 +358,13 @@ impl Scheduler {
             stats.start_error_us.get_or_insert(error);
             stats.last_error_us = Some(error);
             stats.max_abs_error_us = stats.max_abs_error_us.max(error.unsigned_abs());
-            if chunk.output_clocked {
-                let filtered = narrow(round_nearest(estimate, rate)?)?;
-                stats.drift_error_us = Some(filtered);
-                if drift.warmed(rate) {
-                    stats.max_abs_drift_error_us =
-                        stats.max_abs_drift_error_us.max(filtered.unsigned_abs());
-                }
-            }
             let (skip_frames, repeat_frames) = match step {
                 Step::Drop(frames) => {
                     stats.correction = Correction::DropFrames;
-                    stats.correction_dropped_frames = add(stats.correction_dropped_frames, frames)?;
                     (frames, 0)
                 }
                 Step::Repeat(frames) => {
                     stats.correction = Correction::RepeatFrames;
-                    stats.correction_repeated_frames =
-                        add(stats.correction_repeated_frames, frames)?;
                     (0, frames)
                 }
                 Step::Hold | Step::Resync => (0, 0),
@@ -400,100 +472,172 @@ enum Step {
     Drop(u64),
     /// Write the first frame this many more times: the output plays early.
     Repeat(u64),
-    /// The error left the correction range. Anchor again.
+    /// The drift left the soft correction range. Anchor again.
     Resync,
 }
 
-/// Filters the chunk errors of one anchor into a drift estimate, and turns it into frame corrections.
-/// The pinned specification suggests this method: whole frames, dropped or repeated at a chunk start.
+/// What the filter knows after one chunk, before that chunk's own correction.
+#[derive(Clone, Copy, Debug)]
+struct Observed {
+    /// The filtered error minus the baseline, in frame-microseconds. `None` before the baseline exists.
+    drift: Option<i128>,
+    baseline: Option<i128>,
+    /// Whether this chunk took the drift beyond the soft correction range.
+    left_range: bool,
+    step: Step,
+}
+
+/// Filters the chunk errors of one anchor, and turns their drift into frame corrections.
+/// Drift is the move of the filtered error from the mean of its first window.
+/// A constant bias of the output's report sits in that baseline, so it is no drift.
+/// The pinned specification suggests the correction: whole frames, dropped or repeated at a chunk start.
 #[derive(Clone, Copy, Debug, Default)]
 struct Drift {
     /// The filtered error in frame-microseconds. A positive value means late audio.
     error: i128,
     /// Frames of audio that the estimate averages, at most one window.
     seen: u64,
+    /// The filtered error when the first window was full.
+    baseline: Option<i128>,
     /// Frames of audio in the outliers since the last error that the estimate took.
     astray: u64,
+    /// The sum of those outliers, each times its frames.
+    astray_sum: i128,
     engaged: bool,
+    /// Whether the drift is beyond the soft correction range now.
+    beyond: bool,
 }
 impl Drift {
-    /// Whether the estimate has seen one window of audio. Before that it follows single reports.
-    fn warmed(&self, rate: i128) -> bool {
-        i128::from(self.seen) * 1000 >= rate * i128::from(DRIFT_WINDOW_MS)
-    }
-
     /// Takes the error of one chunk of `frames` frames, in frame-microseconds.
-    /// Returns the estimate and what the chunk does about it.
-    /// The estimate then takes the correction at once, so the next error confirms it instead of repeating it.
+    /// `report_step` is one step of the output's report in the same unit.
+    /// The estimate takes a correction at once, so the next error confirms it instead of repeating it.
     /// The caller works on a copy, so an error commits nothing.
     fn observe(
         &mut self,
         raw: i128,
         frames: u64,
+        report_step: i128,
         rate: i128,
-    ) -> Result<(i128, Step), ScheduleError> {
-        let estimate = self.filter(raw, frames, rate)?;
-        let step = self.step(frames, rate)?;
+        correct: bool,
+    ) -> Result<Observed, ScheduleError> {
+        self.filter(raw, frames, report_step, rate)?;
+        let baseline = self.baseline;
+        let drift = match baseline {
+            Some(baseline) => Some(sub(self.error, baseline)?),
+            None => None,
+        };
+        let band = |limit_us: i64| add_wide(mul(limit_us.into(), rate)?, report_step);
+        let magnitude = drift.map_or(0, i128::abs);
+        let beyond = magnitude > band(RESYNC_LIMIT_US)?;
+        let left_range = beyond && !self.beyond;
+        self.beyond = beyond;
+        let step = if !correct || drift.is_none() {
+            Step::Hold
+        } else if beyond {
+            Step::Resync
+        } else {
+            if magnitude > band(DRIFT_ENGAGE_US)? {
+                self.engaged = true;
+            } else if magnitude <= band(DRIFT_RELEASE_US)? {
+                self.engaged = false;
+            }
+            let limit = frames / CORRECTION_FRAME_SPAN;
+            if !self.engaged || limit == 0 {
+                Step::Hold
+            } else {
+                let excess = sub(magnitude, band(DRIFT_RELEASE_US)?)?;
+                let wanted = ceil_div(
+                    mul(excess, frames.into())?,
+                    mul(DRIFT_RECOVERY_US.into(), rate)?,
+                )?;
+                let moved = frames_of(wanted)?.clamp(1, limit);
+                if drift > Some(0) {
+                    Step::Drop(moved)
+                } else {
+                    Step::Repeat(moved)
+                }
+            }
+        };
         let moved = match step {
             Step::Drop(frames) => -i128::from(frames),
             Step::Repeat(frames) => i128::from(frames),
             Step::Hold | Step::Resync => 0,
         };
-        self.error += moved * MICROS_PER_SECOND;
-        Ok((estimate, step))
+        self.error = add_wide(self.error, mul(moved, MICROS_PER_SECOND)?)?;
+        Ok(Observed {
+            drift,
+            baseline,
+            left_range,
+            step,
+        })
     }
 
-    fn filter(&mut self, raw: i128, frames: u64, rate: i128) -> Result<i128, ScheduleError> {
+    fn filter(
+        &mut self,
+        raw: i128,
+        frames: u64,
+        report_step: i128,
+        rate: i128,
+    ) -> Result<(), ScheduleError> {
         if frames == 0 {
-            return Ok(self.error);
+            return Ok(());
         }
         let window = u64::try_from(rate * i128::from(DRIFT_WINDOW_MS) / 1000)
             .map_err(|_| ScheduleError::Overflow)?
             .max(1);
         let innovation = sub(raw, self.error)?;
-        if innovation.abs() > mul(DRIFT_OUTLIER_US.into(), rate)? {
+        let gate = add_wide(mul(DRIFT_OUTLIER_US.into(), rate)?, report_step)?;
+        // The first error after an anchor starts the mean, whatever the reading that placed the anchor said.
+        if self.seen > 0 && innovation.abs() > gate {
             self.astray = self.astray.saturating_add(frames);
+            self.astray_sum = add_wide(self.astray_sum, mul(raw, frames.into())?)?;
+            if self.astray >= window {
+                // One window of outliers is a new position, not a stall. Their mean is a full window.
+                self.error = self.astray_sum / i128::from(self.astray);
+                self.seen = window;
+                (self.astray, self.astray_sum) = (0, 0);
+            }
         } else {
-            self.astray = 0;
+            (self.astray, self.astray_sum) = (0, 0);
             // The first window is a plain mean. After it each chunk weighs its share of one window.
             self.seen = self.seen.saturating_add(frames).min(window);
             let weighted = mul(innovation, frames.min(self.seen).into())?;
-            self.error += weighted / i128::from(self.seen);
+            self.error = add_wide(self.error, weighted / i128::from(self.seen))?;
         }
-        Ok(self.error)
+        if self.baseline.is_none() && self.seen >= window {
+            self.baseline = Some(self.error);
+        }
+        Ok(())
+    }
+}
+
+/// Measures how far an output's held-frame report steps.
+/// The report gives a playback position, and a cursor that moves in steps moves that position by whole steps.
+/// So the smallest move between two reads is never under the step.
+/// An exact cursor shows a small move as soon as two reads follow each other closely.
+/// The worker reads at each decision and again at the write behind it, so that happens at every chunk.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReportStep {
+    position: Option<u64>,
+    frames: Option<u64>,
+}
+impl ReportStep {
+    /// The output reported that it played `position` frames.
+    pub fn sample(&mut self, position: u64) {
+        // A position that fell back belongs to a reopened output, and one that stood still tells nothing.
+        let moved = self
+            .position
+            .and_then(|seen| position.checked_sub(seen))
+            .filter(|moved| *moved > 0);
+        if let Some(moved) = moved {
+            self.frames = Some(self.frames.map_or(moved, |least| least.min(moved)));
+        }
+        self.position = Some(position);
     }
 
-    fn step(&mut self, frames: u64, rate: i128) -> Result<Step, ScheduleError> {
-        let magnitude = self.error.abs();
-        let beyond = |limit_us: i64| Ok(magnitude > mul(limit_us.into(), rate)?);
-        if i128::from(self.astray) * 1000 >= rate * i128::from(RESYNC_AFTER_MS)
-            || beyond(RESYNC_LIMIT_US)?
-        {
-            return Ok(Step::Resync);
-        }
-        if !self.warmed(rate) {
-            return Ok(Step::Hold);
-        }
-        if beyond(DRIFT_ENGAGE_US)? {
-            self.engaged = true;
-        } else if !beyond(DRIFT_RELEASE_US)? {
-            self.engaged = false;
-        }
-        let limit = frames / CORRECTION_FRAME_SPAN;
-        if !self.engaged || limit == 0 {
-            return Ok(Step::Hold);
-        }
-        let excess = sub(magnitude, mul(DRIFT_RELEASE_US.into(), rate)?)?;
-        let wanted = ceil_div(
-            mul(excess, frames.into())?,
-            mul(DRIFT_RECOVERY_US.into(), rate)?,
-        )?;
-        let moved = frames_of(wanted)?.clamp(1, limit);
-        Ok(if self.error > 0 {
-            Step::Drop(moved)
-        } else {
-            Step::Repeat(moved)
-        })
+    /// The smallest move so far, in frames: an upper bound of the step. `None` before the first move.
+    pub fn frames(&self) -> Option<u64> {
+        self.frames
     }
 }
 
@@ -663,6 +807,9 @@ fn mul(left: i128, right: i128) -> Result<i128, ScheduleError> {
 }
 fn sub(left: i128, right: i128) -> Result<i128, ScheduleError> {
     left.checked_sub(right).ok_or(ScheduleError::Overflow)
+}
+fn add_wide(left: i128, right: i128) -> Result<i128, ScheduleError> {
+    left.checked_add(right).ok_or(ScheduleError::Overflow)
 }
 fn add(left: u64, right: u64) -> Result<u64, ScheduleError> {
     left.checked_add(right).ok_or(ScheduleError::Overflow)

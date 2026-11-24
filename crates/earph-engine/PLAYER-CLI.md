@@ -120,6 +120,11 @@ That line also shows how much audio went to the output, the volume, and `muted` 
 The line always says `sync unqualified`.
 The player schedules audio against the server's clock, but no measurement shows when sound leaves the output.
 Expect a constant offset from other players, and slow drift.
+The line shows that drift once the player has measured it, as `drift +0.31 ms (measuring)`.
+By default the player only measures it and changes no frame.
+`--correct-drift` lets the player drop and repeat single frames to follow the server's clock; the line then says `correcting`.
+No capture has qualified that correction yet, so it stays off unless you ask.
+An output that was approved with strict preservation refuses it with `FIDELITY_POLICY_CONFLICT`.
 On macOS the player sends audio earlier by the latency that the output device reports, which is large on Bluetooth.
 `status --json` shows that latency as `timing.device_latency_frames`, and `timing.device_latency_applied` says whether the player uses it.
 A report above one second is shown and not used.

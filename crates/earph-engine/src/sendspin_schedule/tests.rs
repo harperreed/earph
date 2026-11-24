@@ -1,5 +1,5 @@
 // ABOUTME: Checks the Sendspin scheduling decisions against hand-computed frame and microsecond values.
-// ABOUTME: Covers anchoring, locked error statistics, gaps, the monotonic clamp, idle silence pacing, and numeric faults.
+// ABOUTME: Covers anchoring, locked error statistics, gaps, drift measurement and correction, idle silence pacing, and numeric faults.
 use super::*;
 
 const RATE: u32 = 48_000;
@@ -12,7 +12,7 @@ fn chunk(target_us: i64, now_us: i64, delay_frames: Option<u64>) -> ChunkFacts {
         now_us,
         delay_frames,
         gap_frames: 0,
-        output_clocked: false,
+        report_step_frames: None,
     }
 }
 
@@ -691,10 +691,11 @@ fn an_unbounded_output_buffer_holds_at_most_the_declared_lead_time() {
 
 /// One 25 ms chunk of 1200 frames that meets a clocked output `error_us` late.
 /// A locked chunk records `(now + delay) - target`, so the error goes into `now`.
+/// The output's report is exact: it has no step.
 fn clocked(index: i64, error_us: i64) -> ChunkFacts {
     ChunkFacts {
         frames: 1200,
-        output_clocked: true,
+        report_step_frames: Some(0),
         ..chunk(index * 25_000, index * 25_000 + error_us, Some(0))
     }
 }
@@ -706,76 +707,20 @@ fn feed(scheduler: &mut Scheduler, first: i64, chunks: i64, error_us: i64) -> Ve
         .collect()
 }
 
-#[test]
-fn the_drift_estimate_averages_the_clocked_errors_of_one_anchor() {
-    let mut scheduler = locked(RATE);
-    assert_eq!(scheduler.snapshot().drift_error_us, None);
-    // An output without a clock gives no estimate, whatever its error.
-    let unclocked = ChunkFacts {
-        output_clocked: false,
-        ..clocked(1, 900)
-    };
-    scheduler.decide(unclocked).unwrap();
-    assert_eq!(scheduler.snapshot().last_error_us, Some(900));
-    assert_eq!(scheduler.snapshot().drift_error_us, None);
-    // The first chunks average with equal weight: 300, then (300 + 100) / 2, then (300 + 100 - 100) / 3.
-    for (index, error_us, mean_us) in [(2, 300, 300), (3, 100, 200), (4, -100, 100)] {
-        scheduler.decide(clocked(index, error_us)).unwrap();
-        assert_eq!(scheduler.snapshot().last_error_us, Some(error_us));
-        assert_eq!(scheduler.snapshot().drift_error_us, Some(mean_us));
+/// Feeds chunks that each lie `step_us` beyond the filtered error, until the drift reaches `drift_us`.
+/// Each such chunk of 25 ms moves the estimate by a twentieth of the step. Returns the next index.
+fn climb(scheduler: &mut Scheduler, first: i64, step_us: i64, drift_us: i64) -> i64 {
+    let mut index = first;
+    while scheduler.snapshot().drift_error_us != Some(drift_us) {
+        let snapshot = scheduler.snapshot();
+        let error_us = snapshot.drift_baseline_us.unwrap() + snapshot.drift_error_us.unwrap();
+        scheduler
+            .decide(clocked(index, error_us + step_us))
+            .unwrap();
+        index += 1;
+        assert!(index < first + 10_000, "the drift must reach {drift_us}");
     }
-    // The maximum counts only a full window of 500 ms, which is 20 of these chunks.
-    assert_eq!(scheduler.snapshot().max_abs_drift_error_us, 0);
-    feed(&mut scheduler, 5, 17, 100);
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(100));
-    assert_eq!(scheduler.snapshot().max_abs_drift_error_us, 100);
-    // After the window each chunk weighs one twentieth: 100 + (300 - 100) / 20.
-    scheduler.decide(clocked(22, 300)).unwrap();
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(110));
-    assert_eq!(scheduler.snapshot().max_abs_drift_error_us, 110);
-    // A longer chunk weighs by its frames: 110 + (310 - 110) * 2400 / 24000.
-    let long = ChunkFacts {
-        frames: 2400,
-        ..clocked(23, 310)
-    };
-    scheduler.decide(long).unwrap();
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(130));
-
-    // A reset keeps the last estimate readable, and the next anchor starts a new filter.
-    scheduler.reset();
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(130));
-    assert_eq!(scheduler.decide(clocked(40, 0)), Ok(write(0, 0)));
-    scheduler.decide(clocked(41, -60)).unwrap();
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(-60));
-    assert_eq!(scheduler.snapshot().max_abs_drift_error_us, 130);
-    assert_eq!(
-        (
-            scheduler.snapshot().correction_dropped_frames,
-            scheduler.snapshot().correction_repeated_frames
-        ),
-        (0, 0)
-    );
-}
-
-#[test]
-fn an_outlier_leaves_the_drift_estimate_and_the_audio_unchanged() {
-    let mut scheduler = locked(RATE);
-    feed(&mut scheduler, 1, 20, 200);
-    // A stalled worker writes four chunks late. The filter takes none of them.
-    for (index, late_us) in [(21, 100_000), (22, 75_000), (23, 50_000), (24, 2_201)] {
-        assert_eq!(
-            scheduler.decide(clocked(index, late_us)),
-            Ok(write(0, 0)),
-            "late {late_us}"
-        );
-        assert_eq!(scheduler.snapshot().drift_error_us, Some(200));
-    }
-    assert_eq!(scheduler.snapshot().max_abs_error_us, 100_000);
-    // An error 2 ms from the estimate is the last one that counts: 200 + 2000 / 20.
-    scheduler.decide(clocked(25, 2_200)).unwrap();
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(300));
-    assert_eq!(scheduler.snapshot().resyncs, 0);
-    assert_eq!(scheduler.snapshot().anchors, 1);
+    index
 }
 
 fn corrected(skip_frames: u64, repeat_frames: u64) -> Decision {
@@ -786,86 +731,190 @@ fn corrected(skip_frames: u64, repeat_frames: u64) -> Decision {
     }
 }
 
-#[test]
-fn correction_starts_beyond_400_us_and_stops_within_100_us() {
+/// A locked scheduler that may correct, with a baseline of zero from one window of exact chunks.
+fn correcting() -> Scheduler {
     let mut scheduler = locked(RATE);
-    // A full window at the edge of the band changes no frame.
-    assert!(
-        feed(&mut scheduler, 1, 20, 400)
-            .iter()
-            .all(|decision| *decision == write(0, 0))
-    );
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(400));
+    scheduler.set_drift_correction(true);
+    feed(&mut scheduler, 1, 20, 0);
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(0));
+    scheduler
+}
+
+#[test]
+fn drift_is_the_move_of_the_mean_error_from_its_first_window() {
+    let mut scheduler = locked(RATE);
+    assert_eq!(scheduler.snapshot().drift_mode.as_str(), "off");
+    // An output without a clock gives no estimate, whatever its error.
+    scheduler.decide(chunk(25_000, 25_900, Some(0))).unwrap();
+    assert_eq!(scheduler.snapshot().last_error_us, Some(900));
+    assert_eq!(scheduler.snapshot().drift_error_us, None);
+    assert_eq!(scheduler.snapshot().drift_mode.as_str(), "off");
+    // The first window of 500 ms is 20 of these chunks. Its plain mean is the baseline: (200 + 400) / 2.
+    // A constant error is no drift, so the single reading that placed the anchor decides nothing.
+    for index in 2..21 {
+        let error_us = if index % 2 == 0 { 200 } else { 400 };
+        scheduler.decide(clocked(index, error_us)).unwrap();
+        assert_eq!(scheduler.snapshot().drift_error_us, None, "{index}");
+    }
+    scheduler.decide(clocked(21, 400)).unwrap();
+    let snapshot = scheduler.snapshot();
+    assert_eq!(snapshot.drift_baseline_us, Some(300));
+    assert_eq!(snapshot.drift_error_us, Some(0));
+    assert_eq!(snapshot.drift_mode.as_str(), "measuring");
+    // After the window each chunk weighs one twentieth: 300 + (500 - 300) / 20.
+    scheduler.decide(clocked(22, 500)).unwrap();
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(10));
+    // A longer chunk weighs by its frames: 310 + (510 - 310) * 2400 / 24000.
+    let long = ChunkFacts {
+        frames: 2400,
+        ..clocked(23, 510)
+    };
+    scheduler.decide(long).unwrap();
+    let snapshot = scheduler.snapshot();
+    assert_eq!(snapshot.drift_error_us, Some(30));
+    assert_eq!(snapshot.drift_baseline_us, Some(300));
+    assert_eq!(snapshot.max_abs_drift_error_us, 30);
+
+    // A reset keeps the last drift readable, and the next anchor starts a new filter and a new baseline.
+    scheduler.reset();
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(30));
+    assert_eq!(scheduler.decide(clocked(40, 0)), Ok(write(0, 0)));
+    scheduler.decide(clocked(41, -60)).unwrap();
+    assert_eq!(scheduler.snapshot().drift_error_us, None);
+    assert_eq!(scheduler.snapshot().drift_baseline_us, None);
+    assert_eq!(scheduler.snapshot().max_abs_drift_error_us, 30);
+}
+
+#[test]
+fn a_scheduler_that_was_not_asked_to_correct_measures_and_changes_no_frame() {
+    let mut scheduler = locked(RATE);
+    feed(&mut scheduler, 1, 20, 0);
+    // The drift climbs to 1.5 ms, far outside the band of 0.4 ms.
+    let index = climb(&mut scheduler, 21, 2_000, 1_500);
+    // One window of errors 80 ms away is a new position, beyond the 51 ms that soft correction recovers.
+    let decisions = feed(&mut scheduler, index, 40, 81_500);
+    let snapshot = scheduler.snapshot();
+    assert_eq!(snapshot.drift_error_us, Some(81_500));
+    assert_eq!(snapshot.max_abs_drift_error_us, 81_500);
+    // The scheduler reports that condition once, and acts on nothing.
+    assert_eq!((snapshot.resync_conditions, snapshot.resyncs), (1, 0));
+    assert_eq!(snapshot.anchors, 1);
+    assert!(decisions.iter().all(|decision| *decision == write(0, 0)));
+    assert_eq!(snapshot.drift_mode.as_str(), "measuring");
+    assert_eq!(snapshot.correction.as_str(), "none");
+    assert_eq!(snapshot.correction_refusal, None);
+    assert_eq!(snapshot.dropped_frames, 0);
+}
+
+#[test]
+fn an_outlier_leaves_the_estimate_until_one_window_of_them_moves_it() {
+    let mut scheduler = locked(RATE);
+    feed(&mut scheduler, 1, 20, 200);
+    // A stalled worker writes four chunks late. The filter takes none of them.
+    for (index, late_us) in [(21, 100_000), (22, 75_000), (23, 50_000), (24, 2_201)] {
+        assert_eq!(
+            scheduler.decide(clocked(index, late_us)),
+            Ok(write(0, 0)),
+            "late {late_us}"
+        );
+        assert_eq!(scheduler.snapshot().drift_error_us, Some(0));
+    }
+    assert_eq!(scheduler.snapshot().max_abs_error_us, 100_000);
+    // An error 2 ms from the estimate is the last one that counts: (2200 - 200) / 20.
+    scheduler.decide(clocked(25, 2_200)).unwrap();
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(100));
+    // 19 chunks at a new position are 475 ms, and change nothing. The twentieth makes it the estimate.
+    feed(&mut scheduler, 26, 19, 30_200);
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(100));
+    scheduler.decide(clocked(45, 30_200)).unwrap();
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(30_000));
+    assert_eq!(scheduler.snapshot().drift_baseline_us, Some(200));
+    assert_eq!(scheduler.snapshot().anchors, 1);
+}
+
+#[test]
+fn correction_starts_beyond_400_us_of_drift_and_stops_within_100_us() {
+    let mut scheduler = correcting();
+    assert_eq!(scheduler.snapshot().drift_mode.as_str(), "correcting");
+    // The drift climbs to the edge of the band, and no frame changes.
+    for (index, error_us, drift_us) in [
+        (21, 2_000, 100),
+        (22, 2_100, 200),
+        (23, 2_200, 300),
+        (24, 2_300, 400),
+    ] {
+        assert_eq!(scheduler.decide(clocked(index, error_us)), Ok(write(0, 0)));
+        assert_eq!(scheduler.snapshot().drift_error_us, Some(drift_us));
+    }
     assert_eq!(scheduler.snapshot().correction.as_str(), "none");
     // 400 + (420 - 400) / 20 leaves the band. Late audio drops one frame of 20.8333 us.
-    assert_eq!(scheduler.decide(clocked(21, 420)), Ok(corrected(1, 0)));
+    assert_eq!(scheduler.decide(clocked(25, 420)), Ok(corrected(1, 0)));
     assert_eq!(scheduler.snapshot().drift_error_us, Some(401));
     assert_eq!(scheduler.snapshot().correction.as_str(), "drop_frames");
     // The estimate takes each dropped frame at once, and correction runs on inside the band.
     // 380.17 - 1880.17 / 20 = 286.16, then 177.06.
-    for (index, estimate_us) in [(22, 286), (23, 177)] {
+    for (index, drift_us) in [(26, 286), (27, 177)] {
         assert_eq!(
             scheduler.decide(clocked(index, -1_500)),
             Ok(corrected(1, 0))
         );
-        assert_eq!(scheduler.snapshot().drift_error_us, Some(estimate_us));
+        assert_eq!(scheduler.snapshot().drift_error_us, Some(drift_us));
     }
-    assert_eq!(scheduler.snapshot().correction_dropped_frames, 3);
     // 73 us is within the release band, so correction stops.
-    assert_eq!(scheduler.decide(clocked(24, -1_500)), Ok(write(0, 0)));
+    assert_eq!(scheduler.decide(clocked(28, -1_500)), Ok(write(0, 0)));
     assert_eq!(scheduler.snapshot().drift_error_us, Some(73));
     assert_eq!(scheduler.snapshot().correction.as_str(), "none");
     // It stays off up to the engage band: 363 us passes, where 286 us dropped a frame before.
-    for (index, error_us, estimate_us) in [(25, 2_000, 170), (26, 2_100, 266), (27, 2_200, 363)] {
+    for (index, error_us, drift_us) in [(29, 2_000, 170), (30, 2_100, 266), (31, 2_200, 363)] {
         assert_eq!(scheduler.decide(clocked(index, error_us)), Ok(write(0, 0)));
-        assert_eq!(scheduler.snapshot().drift_error_us, Some(estimate_us));
+        assert_eq!(scheduler.snapshot().drift_error_us, Some(drift_us));
     }
     let snapshot = scheduler.snapshot();
-    assert_eq!(
-        (
-            snapshot.correction_dropped_frames,
-            snapshot.correction_repeated_frames
-        ),
-        (3, 0)
-    );
     // Correction frames stay apart from late frames and silence.
     assert_eq!(
         (snapshot.dropped_frames, snapshot.inserted_silence_frames),
         (0, 0)
     );
     assert_eq!((snapshot.anchors, snapshot.resyncs), (1, 0));
-}
-
-#[test]
-fn early_audio_repeats_a_frame_and_no_correction_precedes_a_full_window() {
-    let mut scheduler = locked(RATE);
-    // 19 chunks are 475 ms. The estimate is far outside the band and still changes nothing.
-    assert!(
-        feed(&mut scheduler, 1, 19, -600)
-            .iter()
-            .all(|decision| *decision == write(0, 0))
-    );
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(-600));
-    assert_eq!(scheduler.decide(clocked(20, -600)), Ok(corrected(0, 1)));
-    let snapshot = scheduler.snapshot();
-    assert_eq!(snapshot.correction.as_str(), "repeat_frames");
-    assert_eq!(snapshot.correction_repeated_frames, 1);
-    assert_eq!(snapshot.correction_dropped_frames, 0);
-    assert_eq!(snapshot.max_abs_drift_error_us, 600);
     // A reset ends the correction state.
     scheduler.reset();
     assert_eq!(scheduler.snapshot().correction.as_str(), "none");
 }
 
 #[test]
-fn a_correction_grows_with_the_error_and_stays_within_half_a_percent_of_the_chunk() {
+fn early_audio_repeats_a_frame_and_a_constant_error_changes_none() {
+    // One window and many more at a constant 600 us: the baseline holds it, and nothing is drift.
+    let mut scheduler = locked(RATE);
+    scheduler.set_drift_correction(true);
+    assert!(
+        feed(&mut scheduler, 1, 400, -600)
+            .iter()
+            .all(|decision| *decision == write(0, 0))
+    );
+    assert_eq!(scheduler.snapshot().drift_baseline_us, Some(-600));
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(0));
+    // The audio moves early from there. -400 us is the edge of the band, and -500 us repeats one frame.
+    for (index, drift_us) in [(401, -100), (402, -200), (403, -300), (404, -400)] {
+        let error_us = -600 + drift_us + 100 - 2_000;
+        assert_eq!(scheduler.decide(clocked(index, error_us)), Ok(write(0, 0)));
+        assert_eq!(scheduler.snapshot().drift_error_us, Some(drift_us));
+    }
+    assert_eq!(scheduler.decide(clocked(405, -3_000)), Ok(corrected(0, 1)));
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(-500));
+    assert_eq!(scheduler.snapshot().correction.as_str(), "repeat_frames");
+}
+
+#[test]
+fn a_correction_grows_with_the_drift_and_stays_within_half_a_percent_of_the_chunk() {
     // 1800 us beyond the release band over one second: 2.16 frames in 25 ms, 12.96 frames in 150 ms.
     for (frames, dropped) in [(1_200, 3), (7_200, 13)] {
         let mut scheduler = locked(RATE);
-        feed(&mut scheduler, 1, 19, 1_900);
+        feed(&mut scheduler, 1, 20, 0);
+        let index = climb(&mut scheduler, 21, 2_000, 1_900);
+        scheduler.set_drift_correction(true);
         let last = ChunkFacts {
             frames,
-            ..clocked(20, 1_900)
+            ..clocked(index, 1_900)
         };
         assert_eq!(
             scheduler.decide(last),
@@ -873,44 +922,45 @@ fn a_correction_grows_with_the_error_and_stays_within_half_a_percent_of_the_chun
             "{frames}"
         );
     }
-    // A chunk under 200 frames has no frame within 0.5 %, so it passes unchanged.
     let mut scheduler = locked(RATE);
-    feed(&mut scheduler, 1, 20, 400);
-    let tiny = |index: i64, error_us: i64| ChunkFacts {
+    feed(&mut scheduler, 1, 20, 0);
+    let index = climb(&mut scheduler, 21, 2_000, 6_000);
+    scheduler.set_drift_correction(true);
+    // A chunk under 200 frames has no frame within 0.5 %, so it passes unchanged.
+    let tiny = ChunkFacts {
         frames: 199,
-        ..clocked(index, error_us)
+        ..clocked(index, 6_000)
     };
-    let mut index = 21;
-    while scheduler.snapshot().drift_error_us < Some(6_000) {
-        // 1900 us stays inside the outlier limit, whatever way the reported estimate rounds.
-        let error_us = scheduler.snapshot().drift_error_us.unwrap() + 1_900;
-        assert_eq!(scheduler.decide(tiny(index, error_us)), Ok(write(0, 0)));
-        index += 1;
-        assert!(index < 100_000, "the estimate must climb");
-    }
-    assert_eq!(scheduler.snapshot().correction_dropped_frames, 0);
+    assert_eq!(scheduler.decide(tiny), Ok(write(0, 0)));
     // 5900 us beyond the release band asks for 7.08 frames. The chunk gives 1200 / 200.
-    let estimate_us = scheduler.snapshot().drift_error_us.unwrap();
     assert_eq!(
-        scheduler.decide(clocked(index, estimate_us)),
+        scheduler.decide(clocked(index + 1, 6_000)),
         Ok(corrected(6, 0))
     );
 }
 
 #[test]
-fn outliers_through_two_seconds_of_audio_anchor_again() {
-    // Late: the output slipped 150 ms. 79 chunks are 1975 ms and still write unchanged.
-    let mut scheduler = locked(RATE);
-    feed(&mut scheduler, 1, 20, 0);
-    assert!(
-        feed(&mut scheduler, 21, 79, 150_000)
-            .iter()
-            .all(|decision| *decision == write(0, 0))
-    );
-    assert_eq!(scheduler.snapshot().resyncs, 0);
-    // The next chunk anchors again. It and five more are due, so they drop whole.
-    let now_us = 100 * 25_000 + 150_000;
-    for index in 100..106 {
+fn a_moved_position_is_corrected_softly_and_only_beyond_51_ms_anchors_again() {
+    // 30 ms and 51 ms are within what 0.5 % recovers in 10 s. The chunk gives its limit of six frames.
+    for moved_us in [30_000, 51_000] {
+        let mut scheduler = correcting();
+        assert!(
+            feed(&mut scheduler, 21, 19, moved_us)
+                .iter()
+                .all(|decision| *decision == write(0, 0))
+        );
+        assert_eq!(scheduler.decide(clocked(40, moved_us)), Ok(corrected(6, 0)));
+        let snapshot = scheduler.snapshot();
+        assert_eq!(snapshot.drift_error_us, Some(moved_us));
+        assert_eq!((snapshot.resync_conditions, snapshot.resyncs), (0, 0));
+        assert_eq!(snapshot.anchors, 1);
+    }
+
+    // Late by 150 ms: the chunk anchors again. It and five more are due, so they drop whole.
+    let mut scheduler = correcting();
+    feed(&mut scheduler, 21, 19, 150_000);
+    let now_us = 40 * 25_000 + 150_000;
+    for index in 40..46 {
         let late = ChunkFacts {
             now_us,
             ..clocked(index, 0)
@@ -920,88 +970,168 @@ fn outliers_through_two_seconds_of_audio_anchor_again() {
     }
     let due = ChunkFacts {
         now_us,
-        ..clocked(106, 0)
+        ..clocked(46, 0)
     };
     assert_eq!(scheduler.decide(due), Ok(write(0, 0)));
     let snapshot = scheduler.snapshot();
     assert!(snapshot.anchored);
-    assert_eq!((snapshot.resyncs, snapshot.anchors), (1, 2));
+    assert_eq!((snapshot.resync_conditions, snapshot.resyncs), (1, 1));
+    assert_eq!(snapshot.anchors, 2);
     assert_eq!(snapshot.dropped_frames, 7_200);
-    assert_eq!(snapshot.correction_dropped_frames, 0);
-    // The new anchor starts a new filter.
-    scheduler.decide(clocked(107, 40)).unwrap();
-    assert_eq!(scheduler.snapshot().drift_error_us, Some(40));
 
-    // Early: the output plays 150 ms ahead. The resync waits for the target and pads to it.
-    let mut scheduler = locked(RATE);
-    feed(&mut scheduler, 1, 20, 0);
-    feed(&mut scheduler, 21, 79, -150_000);
+    // Early by 150 ms: the resync waits for the target and pads to it.
+    let mut scheduler = correcting();
+    feed(&mut scheduler, 21, 19, -150_000);
     assert_eq!(
-        scheduler.decide(clocked(100, -150_000)),
-        Ok(Decision::Wait {
-            until_us: 2_495_000
-        })
+        scheduler.decide(clocked(40, -150_000)),
+        Ok(Decision::Wait { until_us: 995_000 })
     );
     assert_eq!(scheduler.snapshot().resyncs, 1);
     assert!(!scheduler.snapshot().anchored);
-    assert_eq!(scheduler.decide(clocked(100, -5_000)), Ok(write(240, 0)));
+    assert_eq!(scheduler.decide(clocked(40, -5_000)), Ok(write(240, 0)));
     assert_eq!(scheduler.snapshot().resyncs, 1);
     assert_eq!(scheduler.snapshot().anchors, 2);
 }
 
 #[test]
-fn an_estimate_beyond_51_ms_anchors_again() {
-    // Chunks under 200 frames take no correction, so only the limit stops this slow climb.
-    let mut scheduler = locked(RATE);
-    let tiny = |index: i64, error_us: i64| ChunkFacts {
-        frames: 199,
+fn a_stepped_report_widens_the_band_and_a_coarse_one_refuses_correction() {
+    let stepped = |index: i64, error_us: i64, step: u64| ChunkFacts {
+        report_step_frames: Some(step),
         ..clocked(index, error_us)
     };
-    let mut index = 1;
-    while scheduler.snapshot().resyncs == 0 {
-        let estimate_us = scheduler.snapshot().drift_error_us.unwrap_or(0);
-        assert!(estimate_us <= 51_000, "estimate {estimate_us}");
-        let decision = scheduler.decide(tiny(index, estimate_us + 1_900)).unwrap();
-        if scheduler.snapshot().resyncs == 0 {
-            assert_eq!(decision, write(0, 0));
-        } else {
-            // 53 ms late is more than this chunk of 4.1 ms.
-            assert_eq!(decision, Decision::DropChunk);
-        }
-        index += 1;
-        assert!(index < 100_000, "the estimate must climb");
+    // 64 frames are 1333.33 us. The estimate may move that far without drift, so the band is 1733.33 us.
+    let mut scheduler = locked(RATE);
+    scheduler.set_drift_correction(true);
+    for index in 1..21 {
+        scheduler.decide(stepped(index, 0, 64)).unwrap();
     }
-    assert!(scheduler.snapshot().max_abs_drift_error_us >= 50_000);
-    assert_eq!(scheduler.snapshot().correction_dropped_frames, 0);
+    assert_eq!(scheduler.snapshot().drift_mode.as_str(), "correcting");
+    for (index, drift_us) in (21..38).zip((100..=1_700).step_by(100)) {
+        let decision = scheduler.decide(stepped(index, drift_us + 1_900, 64));
+        assert_eq!(decision, Ok(write(0, 0)), "{drift_us}");
+        assert_eq!(scheduler.snapshot().drift_error_us, Some(drift_us));
+    }
+    assert_eq!(
+        scheduler.decide(stepped(38, 3_700, 64)),
+        Ok(corrected(1, 0))
+    );
+    assert_eq!(scheduler.snapshot().drift_error_us, Some(1_800));
+
+    // 96 frames are the 2 ms limit. One frame more is too coarse: the scheduler measures and says why.
+    for (step, mode, refusal) in [
+        (96, "correcting", None),
+        (97, "measuring", Some("report_step_too_coarse")),
+        (1024, "measuring", Some("report_step_too_coarse")),
+    ] {
+        let mut scheduler = locked(RATE);
+        scheduler.set_drift_correction(true);
+        for index in 1..21 {
+            scheduler.decide(stepped(index, 0, step)).unwrap();
+        }
+        // 200 ms away is a new position, far beyond every band.
+        for index in 21..80 {
+            let decision = scheduler.decide(stepped(index, 200_000, step)).unwrap();
+            if refusal.is_some() {
+                assert_eq!(decision, write(0, 0), "{step}");
+            }
+        }
+        let snapshot = scheduler.snapshot();
+        assert_eq!(snapshot.report_step_frames, Some(step));
+        assert_eq!(snapshot.correction_refusal, refusal, "{step}");
+        assert_eq!(snapshot.resyncs, u64::from(refusal.is_none()), "{step}");
+        if refusal.is_some() {
+            assert_eq!(snapshot.drift_mode.as_str(), mode);
+            assert_eq!(snapshot.resync_conditions, 1);
+            assert_eq!(snapshot.anchors, 1);
+        }
+    }
+    // A scheduler that was not asked to correct refuses nothing.
+    let mut scheduler = locked(RATE);
+    scheduler.decide(stepped(1, 0, 1024)).unwrap();
+    assert_eq!(scheduler.snapshot().correction_refusal, None);
+    assert_eq!(scheduler.snapshot().drift_mode.as_str(), "measuring");
 }
 
-/// An output that plays `ppm` parts per million faster than the server clock,
-/// fed as the worker feeds it: at most 100 ms ahead, with idle silence when it runs dry.
+/// How the output reports the frames that it holds.
+#[derive(Clone, Copy)]
+enum Report {
+    /// The truth, spread evenly by up to this many frames either way.
+    Spread(u64),
+    /// A cursor that moves in steps of this many frames. The report is never under the truth.
+    Stepped(u64),
+}
+/// When the worker decides, after the output has room for the chunk.
+#[derive(Clone, Copy)]
+enum Wake {
+    /// A random time within this many microseconds.
+    Within(u64),
+    /// A time that moves this many microseconds each chunk, around one report step.
+    /// A worker tick of 1 ms beats that slowly against a queue clock step of 1.33 ms.
+    Beat(u64),
+}
+
+/// An output that runs on idle silence and then takes one anchored stream of 25 ms chunks.
+/// It plays `ppm` parts per million faster than the server clock.
+/// The worker feeds it at most 100 ms ahead, as the real worker does.
 struct Drifting {
     scheduler: Scheduler,
     ppm: i64,
+    report: Report,
+    wake: Wake,
     /// Frames that the output accepted.
     written: u64,
     now_us: i64,
-    /// The largest distance of a locked chunk from its target, by the output clock itself.
-    max_error_us: i64,
-    /// The spread of the held-frame report around the truth, in frames.
-    jitter: u64,
+    target_us: i64,
+    index: u64,
     seed: u64,
+    /// Frames that drift correction dropped and repeated.
+    dropped: u64,
+    repeated: u64,
+    /// The position of the first written chunk against its target, by the output clock itself.
+    start_us: Option<i64>,
+    /// The largest move of a later chunk from that start.
+    max_move_us: i64,
 }
 impl Drifting {
     const CHUNK_FRAMES: u64 = 1200;
     const DEPTH_FRAMES: u64 = 4800;
 
-    fn new(ppm: i64, jitter: u64) -> Self {
-        Self {
-            scheduler: Scheduler::new(RATE).unwrap(),
+    fn new(ppm: i64, report: Report, wake: Wake, seed: u64, correct: bool) -> Self {
+        let mut scheduler = Scheduler::new(RATE).unwrap();
+        scheduler.set_drift_correction(correct);
+        let mut output = Self {
+            scheduler,
             ppm,
+            report,
+            wake,
             written: 0,
             now_us: 0,
-            max_error_us: 0,
-            jitter,
-            seed: 1,
+            target_us: 0,
+            index: 0,
+            seed: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+            dropped: 0,
+            repeated: 0,
+            start_us: None,
+            max_move_us: 0,
+        };
+        // Each seed starts at another phase of the report step and another distance to the target.
+        output.now_us = 1_000_000 + output.below(1_000_000) as i64;
+        output.written = output.played(output.now_us) + 2400 + output.below(1200);
+        // The first chunk is due just behind the frames in hand, so its anchor pads and drops nothing.
+        let held_us = (output.reported() * 1_000_000 / u64::from(RATE)) as i64;
+        output.target_us = output.now_us + held_us + output.below(4_000) as i64;
+        output
+    }
+    fn below(&mut self, limit: u64) -> u64 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        self.seed % limit.max(1)
+    }
+    fn step_frames(&self) -> u64 {
+        match self.report {
+            Report::Spread(frames) => 2 * frames,
+            Report::Stepped(frames) => frames,
         }
     }
     fn rate_millihertz(&self) -> i128 {
@@ -1016,120 +1146,214 @@ impl Drifting {
         let rate = self.rate_millihertz();
         ((i128::from(frame) * 1_000_000_000 + rate - 1) / rate) as i64
     }
-    /// Runs `chunks` contiguous chunks of 25 ms from `first` through the scheduler.
-    fn run(&mut self, first: u64, chunks: u64) {
-        for index in first..first + chunks {
-            let target_us = (index * 25_000) as i64;
+    /// The frames that the output reports in hand at `now_us`.
+    fn reported(&mut self) -> u64 {
+        let played = self.played(self.now_us);
+        match self.report {
+            Report::Spread(frames) => {
+                (self.written - played + self.below(2 * frames + 1)).saturating_sub(frames)
+            }
+            Report::Stepped(frames) => self.written - played / frames * frames,
+        }
+    }
+    /// Runs this many contiguous chunks through the scheduler.
+    fn run(&mut self, chunks: u64) {
+        for _ in 0..chunks {
             loop {
-                let room_at = self.plays_at_us(self.written.saturating_sub(Self::DEPTH_FRAMES));
-                self.now_us = self.now_us.max(room_at);
                 self.written = self.written.max(self.played(self.now_us));
-                let held = self.written - self.played(self.now_us);
-                // A linear congruential sequence spreads the report evenly around the held frames.
-                self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-                let spread = (self.seed >> 33) % (2 * self.jitter + 1);
-                let reported = (held + spread).saturating_sub(self.jitter);
+                let reported = self.reported();
                 let locked = self.scheduler.snapshot().anchored;
-                let error_us = self.plays_at_us(self.written) - target_us;
                 let decision = self
                     .scheduler
                     .decide(ChunkFacts {
-                        target_us,
+                        target_us: self.target_us,
                         mapping_revision: 1,
                         frames: Self::CHUNK_FRAMES,
                         now_us: self.now_us,
                         delay_frames: Some(reported),
                         gap_frames: 0,
-                        output_clocked: reported > 0,
+                        report_step_frames: (reported > 0).then_some(self.step_frames()),
                     })
                     .unwrap();
-                if locked && self.scheduler.snapshot().anchored {
-                    self.max_error_us = self.max_error_us.max(error_us.abs());
-                }
                 match decision {
-                    Decision::Wait { until_us } => self.now_us = until_us,
+                    Decision::Wait { until_us } => self.now_us = until_us.max(self.now_us + 1),
                     Decision::DropChunk => break,
                     Decision::Write {
                         prepend_silence_frames,
                         skip_frames,
                         repeat_frames,
                     } => {
-                        self.written += prepend_silence_frames + Self::CHUNK_FRAMES + repeat_frames
-                            - skip_frames;
+                        let first = self.written + prepend_silence_frames;
+                        let error_us = self.plays_at_us(first) - self.target_us;
+                        if locked {
+                            let start_us = *self.start_us.get_or_insert(error_us);
+                            self.max_move_us = self.max_move_us.max((error_us - start_us).abs());
+                            self.dropped += skip_frames;
+                            self.repeated += repeat_frames;
+                        } else {
+                            // An anchor starts a new position. Its late frames are no correction.
+                            self.start_us = None;
+                        }
+                        self.written = first + Self::CHUNK_FRAMES + repeat_frames - skip_frames;
                         break;
                     }
                 }
             }
+            self.target_us += 25_000;
+            self.index += 1;
+            // The next decision follows the last write of this chunk, which needs room below the depth.
+            let step = self.step_frames().max(1);
+            let room = (self.written.saturating_sub(Self::DEPTH_FRAMES) / step + 1) * step;
+            let room_at_us = self.plays_at_us(room);
+            let step_us = (step * 1_000_000 / u64::from(RATE)).max(1);
+            let latency = match self.wake {
+                Wake::Within(limit_us) => self.below(limit_us),
+                Wake::Beat(each_us) => self.index * each_us % step_us,
+            };
+            self.now_us = (self.now_us + 30).max(room_at_us + latency as i64);
         }
     }
 }
 
-/// One hour of 25 ms chunks.
-const HOUR_CHUNKS: u64 = 144_000;
+/// The reports and wake times that the simulations cover.
+/// The beats take 33 s, 11 s, and 3.3 s to cross one step of 1.33 ms.
+fn report_models() -> Vec<(&'static str, Report, Wake)> {
+    vec![
+        ("exact", Report::Spread(0), Wake::Within(300)),
+        ("spread 32", Report::Spread(32), Wake::Within(300)),
+        ("stepped 64", Report::Stepped(64), Wake::Within(1_333)),
+        ("stepped 64, beat 33 s", Report::Stepped(64), Wake::Beat(1)),
+        ("stepped 64, beat 11 s", Report::Stepped(64), Wake::Beat(3)),
+        (
+            "stepped 64, beat 3.3 s",
+            Report::Stepped(64),
+            Wake::Beat(10),
+        ),
+    ]
+}
 
 #[test]
-fn an_hour_of_drift_stays_within_one_millisecond_and_every_correction_is_counted() {
-    // A report that jumps 32 frames either way is 0.67 ms of jitter around each error.
-    // The engage band, the lag of the window, and the jitter that the window lets through add up.
-    for (ppm, bound_us) in [(-50, 600), (50, 600), (-500, 950), (500, 950)] {
-        let mut output = Drifting::new(ppm, 32);
-        output.run(0, HOUR_CHUNKS);
-        let snapshot = output.scheduler.snapshot();
+fn no_frame_changes_without_drift_across_many_anchors_and_every_report_model() {
+    for (name, report, wake) in report_models() {
+        let mut largest_us = 0;
+        for seed in 1..=200 {
+            // 120 s hold several periods of the slowest beat.
+            let mut output = Drifting::new(0, report, wake, seed, true);
+            output.run(4_800);
+            let snapshot = output.scheduler.snapshot();
+            assert_eq!(snapshot.drift_mode.as_str(), "correcting", "{name}");
+            assert_eq!(
+                (output.dropped, output.repeated),
+                (0, 0),
+                "{name}, seed {seed}: drift {:?} us",
+                snapshot.drift_error_us
+            );
+            assert_eq!((snapshot.anchors, snapshot.resyncs), (1, 0), "{name}");
+            assert_eq!(snapshot.resync_conditions, 0, "{name}");
+            assert_eq!(output.max_move_us, 0, "{name}");
+            largest_us = largest_us.max(snapshot.max_abs_drift_error_us);
+        }
+        // The estimate moves by less than one report step, plus the 0.4 ms band.
+        let step_us = match report {
+            Report::Spread(frames) => 2 * frames,
+            Report::Stepped(frames) => frames,
+        } * 1_000_000
+            / u64::from(RATE);
         assert!(
-            output.max_error_us <= bound_us,
-            "{ppm} ppm: error {} us",
-            output.max_error_us
+            largest_us <= step_us + 400,
+            "{name}: drift estimate {largest_us} us"
         );
-        assert!(
-            snapshot.max_abs_drift_error_us <= 600,
-            "{ppm} ppm: estimate {} us",
-            snapshot.max_abs_drift_error_us
-        );
-        // The output gained or lost this many frames against the server in the hour.
-        let drifted = (HOUR_CHUNKS * Drifting::CHUNK_FRAMES) as i64 * ppm / 1_000_000;
-        let (dropped, repeated) = (
-            snapshot.correction_dropped_frames as i64,
-            snapshot.correction_repeated_frames as i64,
-        );
-        // The corrections account for the drift within the 1 ms that stays uncorrected.
-        assert!(
-            (repeated - dropped - drifted).abs() <= 48,
-            "{ppm} ppm: dropped {dropped}, repeated {repeated}, drifted {drifted}"
-        );
-        // A slow output only drops and a fast one only repeats: the correction never hunts.
-        assert_eq!(if ppm < 0 { repeated } else { dropped }, 0, "{ppm} ppm");
-        assert_eq!(
-            output.written as i64,
-            (HOUR_CHUNKS * Drifting::CHUNK_FRAMES) as i64 + repeated - dropped
-        );
-        assert_eq!((snapshot.anchors, snapshot.resyncs), (1, 0));
-        assert_eq!(snapshot.dropped_frames, 0);
-        assert_eq!(snapshot.inserted_silence_frames, 0);
     }
 }
 
 #[test]
-fn an_hour_without_drift_changes_no_frame_under_report_jitter() {
-    for jitter in [0, 32] {
-        let mut output = Drifting::new(0, jitter);
-        output.run(0, HOUR_CHUNKS);
+fn ten_minutes_of_drift_stay_inside_the_band_and_the_corrections_account_for_it() {
+    const CHUNKS: u64 = 24_000;
+    for (name, report, wake) in report_models() {
+        for ppm in [-500, -50, 50, 500] {
+            let mut output = Drifting::new(ppm, report, wake, 7, true);
+            output.run(CHUNKS);
+            let snapshot = output.scheduler.snapshot();
+            let step_us = (output.step_frames() * 1_000_000 / u64::from(RATE)) as i64;
+            // The band is 0.4 ms plus one report step. The window lags by 0.25 ms at 500 ppm.
+            // A stepped report can also hide one step of the move, and its jitter passes the window in part.
+            let bound_us = 400 + 2 * step_us + if ppm.abs() > 50 { 550 } else { 200 };
+            assert!(
+                output.max_move_us <= bound_us,
+                "{name}, {ppm} ppm: moved {} us, bound {bound_us}",
+                output.max_move_us
+            );
+            // A step of the report can add itself to a drift that is still inside the band.
+            assert!(
+                snapshot.max_abs_drift_error_us as i64 <= 400 + 2 * step_us + 300,
+                "{name}, {ppm} ppm: drift estimate {} us",
+                snapshot.max_abs_drift_error_us
+            );
+            // The output gained or lost this many frames against the server.
+            let drifted = (CHUNKS * Drifting::CHUNK_FRAMES) as i64 * ppm / 1_000_000;
+            let (dropped, repeated) = (output.dropped as i64, output.repeated as i64);
+            // The corrections account for the drift within what the band leaves uncorrected.
+            let slack = (bound_us * 48 / 1000) + 1;
+            assert!(
+                (repeated - dropped - drifted).abs() <= slack,
+                "{name}, {ppm} ppm: dropped {dropped}, repeated {repeated}, drifted {drifted}"
+            );
+            // A slow output only drops and a fast one only repeats: the correction never hunts.
+            assert_eq!(
+                if ppm < 0 { repeated } else { dropped },
+                0,
+                "{name}, {ppm} ppm"
+            );
+            assert_eq!((snapshot.anchors, snapshot.resyncs), (1, 0), "{name}");
+            assert_eq!(snapshot.dropped_frames, 0, "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_measuring_scheduler_reports_an_hour_of_drift_and_changes_no_frame() {
+    for ppm in [-500, 500] {
+        let mut output = Drifting::new(ppm, Report::Stepped(64), Wake::Within(1_333), 3, false);
+        output.run(4_000);
         let snapshot = output.scheduler.snapshot();
-        assert_eq!(
-            (
-                snapshot.correction_dropped_frames,
-                snapshot.correction_repeated_frames
-            ),
-            (0, 0)
-        );
+        assert_eq!((output.dropped, output.repeated), (0, 0));
+        assert_eq!(snapshot.drift_mode.as_str(), "measuring");
         assert_eq!(snapshot.correction.as_str(), "none");
-        assert_eq!(output.written, HOUR_CHUNKS * Drifting::CHUNK_FRAMES);
-        assert!(snapshot.drift_error_us.is_some());
-        assert!(
-            snapshot.max_abs_drift_error_us <= 300,
-            "jitter {jitter}: estimate {} us",
-            snapshot.max_abs_drift_error_us
-        );
         assert_eq!((snapshot.anchors, snapshot.resyncs), (1, 0));
+        // 100 s at 500 ppm are 50 ms. The estimate shows them within its lag and one report step.
+        let drift_us = snapshot.drift_error_us.unwrap();
+        assert!(
+            (48_000..=51_500).contains(&(drift_us * -ppm.signum())),
+            "{ppm} ppm: drift {drift_us} us"
+        );
+    }
+    // An hour of a slow output is 1.8 s late. The scheduler counts the condition once and keeps its anchor.
+    let mut output = Drifting::new(-500, Report::Spread(0), Wake::Within(300), 3, false);
+    output.run(144_000);
+    let snapshot = output.scheduler.snapshot();
+    assert_eq!((output.dropped, output.repeated), (0, 0));
+    assert_eq!((snapshot.resync_conditions, snapshot.resyncs), (1, 0));
+    assert_eq!((snapshot.anchors, snapshot.dropped_frames), (1, 0));
+    assert!(snapshot.drift_error_us.unwrap() >= 1_790_000);
+}
+
+#[test]
+fn a_coarse_report_changes_no_frame_and_never_anchors_again() {
+    // An ALSA device whose delay steps by its period: 5.3 ms, 10.7 ms, and 21.3 ms.
+    for step in [256, 512, 1024] {
+        for ppm in [0, 500] {
+            for seed in 1..=100 {
+                let mut output =
+                    Drifting::new(ppm, Report::Stepped(step), Wake::Within(300), seed, true);
+                output.run(2_400);
+                let snapshot = output.scheduler.snapshot();
+                assert_eq!((output.dropped, output.repeated), (0, 0), "step {step}");
+                assert_eq!((snapshot.anchors, snapshot.resyncs), (1, 0), "step {step}");
+                assert_eq!(snapshot.dropped_frames, 0, "step {step}");
+                assert_eq!(snapshot.drift_mode.as_str(), "measuring");
+                assert_eq!(snapshot.correction_refusal, Some(COARSE_REPORT));
+            }
+        }
     }
 }
 
@@ -1137,8 +1361,8 @@ fn an_hour_without_drift_changes_no_frame_under_report_jitter() {
 fn drift_beyond_the_correction_range_resyncs_and_stays_bounded() {
     // 2 % is four times the speed limit of 0.5 %. Ten minutes drift by 12 s.
     for ppm in [-20_000, 20_000] {
-        let mut output = Drifting::new(ppm, 0);
-        output.run(0, 24_000);
+        let mut output = Drifting::new(ppm, Report::Spread(0), Wake::Within(300), 5, true);
+        output.run(24_000);
         let snapshot = output.scheduler.snapshot();
         assert!(
             snapshot.resyncs >= 100,
@@ -1146,19 +1370,61 @@ fn drift_beyond_the_correction_range_resyncs_and_stays_bounded() {
             snapshot.resyncs
         );
         assert_eq!(snapshot.anchors, snapshot.resyncs + 1);
+        assert_eq!(snapshot.resync_conditions, snapshot.resyncs);
+        // Soft correction runs up to 51 ms, and the estimate lags the newest chunks by up to one window.
         assert!(
-            output.max_error_us <= 60_000,
-            "{ppm} ppm: error {} us",
-            output.max_error_us
+            output.max_move_us <= 75_000,
+            "{ppm} ppm: moved {} us",
+            output.max_move_us
         );
         if ppm < 0 {
             // A slow output loses the audio that it cannot play in time, and state counts every frame.
-            let lost = snapshot.dropped_frames + snapshot.correction_dropped_frames;
-            assert!((550_000..=580_000).contains(&lost), "lost {lost}");
+            let lost = snapshot.dropped_frames + output.dropped;
+            assert!((550_000..=600_000).contains(&lost), "lost {lost}");
         } else {
             // A fast output waits for the server in silence.
             assert_eq!(snapshot.dropped_frames, 0);
             assert!(snapshot.inserted_silence_frames > 0);
         }
     }
+}
+
+#[test]
+fn the_report_step_is_the_smallest_move_of_the_reported_position() {
+    /// Reads a cursor that moves in steps of `step` frames, at each of these times.
+    fn measured(step: u64, reads_us: impl Iterator<Item = u64>) -> Option<u64> {
+        let mut report = ReportStep::default();
+        for now_us in reads_us {
+            report.sample(now_us * 48 / 1000 / step * step);
+        }
+        report.frames()
+    }
+    // One read tells nothing, and neither does a position that stands still.
+    assert_eq!(measured(64, [5_000].into_iter()), None);
+    assert_eq!(measured(64, [5_000, 5_100, 5_200].into_iter()), None);
+    // A stepped cursor moves by whole steps, however the reads fall against it.
+    // A read every 1.333 ms always meets the same phase of a 64-frame step, and a read every 1 ms meets four.
+    for step in [64, 256, 1024] {
+        for every_us in [1_000, 1_333, 1_700, 25_000] {
+            let frames = measured(step, (0..2_000).map(|read| 7_000 + read * every_us)).unwrap();
+            assert!(
+                frames >= step && frames % step == 0,
+                "step {step}, every {every_us} us: {frames}"
+            );
+        }
+        // Reads at the worker's tick find the step itself.
+        let reads = (0..2_000).map(|read| 7_000 + read * 1_000);
+        assert_eq!(measured(step, reads), Some(step));
+    }
+    // An exact cursor read once each chunk looks as coarse as the chunk.
+    assert_eq!(measured(1, (0..100).map(|read| read * 25_000)), Some(1_200));
+    // The worker reads again right behind each decision. 40 us later the cursor moved one or two frames.
+    let pairs = (0..100).flat_map(|read| [read * 25_000, read * 25_000 + 40]);
+    assert!(measured(1, pairs) <= Some(2));
+    // A position that falls back belongs to a reopened output. It measures nothing by itself.
+    let mut report = ReportStep::default();
+    for position in [640, 704, 10, 74] {
+        report.sample(position);
+    }
+    assert_eq!(report.frames(), Some(64));
 }

@@ -24,9 +24,13 @@ usage: earph [--runtime DIRECTORY] COMMAND
                  Exit status: 0 finished or stopped, 1 playback failed, 130 interrupted.
   sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB]
                  [--credential-helper PATH] [--credential-store STORE] [--credential-lock PATH]
+                 [--correct-drift]
                  Start an Engine for one Sendspin server and play what it sends.
                  Without --server-key, use the one server that this player is paired with.
                  Timing is best effort: the status line says `sync unqualified`.
+                 The player measures drift against the server clock and changes no frame.
+                 --correct-drift lets it drop and repeat single frames to follow that clock.
+                 No capture has qualified that correction, and a strict output refuses it.
                  The address must be numeric. Loopback, 100.64.0.0/10, and wss are refused.
                  Exit status: 0 ended, 1 failed, 130 interrupted.
   sendspin init  Create this player's Sendspin identity in an empty credential store.
@@ -57,6 +61,8 @@ pub struct Arguments {
     pub period: Option<u64>,
     pub buffer: Option<u64>,
     pub replace_queue: bool,
+    /// Lets a Sendspin stream drop and repeat frames to follow the server clock.
+    pub correct_drift: bool,
     pub json: bool,
     pub server: Option<String>,
     pub server_key: Option<String>,
@@ -102,6 +108,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
         period: None,
         buffer: None,
         replace_queue: false,
+        correct_drift: false,
         json: false,
         server: None,
         server_key: None,
@@ -146,6 +153,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
                 })?));
             }
             "--replace-queue" => arguments.replace_queue = true,
+            "--correct-drift" => arguments.correct_drift = true,
             "--json" => arguments.json = true,
             "--help" | "-h" => arguments.command = "help".into(),
             // A negative number is a value, as in `earph volume -30`.

@@ -43,6 +43,18 @@ pub enum SendspinTimingCorrection {
     RepeatFrames,
 }
 
+/// Whether this source measures drift and whether it corrects it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SendspinDriftMode {
+    /// No estimate runs: the output gives no usable held-frame report.
+    Off,
+    /// The estimate runs, and every frame passes unchanged. This is the default.
+    Measuring,
+    /// The session asked for correction, and the source drops or repeats frames beyond its band.
+    Correcting,
+}
+
 /// Scheduling facts against the server timeline. Every error is `(write time + backend delay) - target`.
 /// That delay includes an applied device latency.
 /// These are client estimates. They describe no audible position.
@@ -61,17 +73,38 @@ pub struct SendspinTiming {
     pub start_error_us: Option<i64>,
     pub last_error_us: Option<i64>,
     pub max_abs_error_us: u64,
-    /// The drift estimate in microseconds: the chunk errors of the current anchor, averaged over 500 ms of audio.
-    /// A positive value means late audio. Drift correction steers on this value, never on `last_error_us`.
-    /// `None` means that no chunk met an output that reported frames in hand.
+    /// Whether the latest decision measured or corrected drift.
+    pub drift_mode: SendspinDriftMode,
+    /// Whether the session start asked for drift correction. It is off unless a start asks for it.
+    pub correction_requested: bool,
+    /// Why a requested correction stays off: `report_step_too_coarse`. `None` while it runs or was never requested.
+    pub correction_refusal: Option<&'static str>,
+    /// How far the output's held-frame report steps, in frames: its widest wander around the local clock.
+    /// The estimate can move this far without drift, so every drift band grows by it.
+    /// `None` means no measured step yet, or an output that reports no held frames.
+    pub report_step_frames: Option<u64>,
+    /// The drift in microseconds: the chunk errors averaged over 500 ms of audio, minus `drift_baseline_us`.
+    /// A positive value means that the audio moved late since the anchor.
+    /// Drift correction steers on this value, never on `last_error_us`.
+    /// `None` means no baseline yet: no clocked chunk, or under 500 ms since the anchor.
     pub drift_error_us: Option<i64>,
-    /// The largest drift estimate in microseconds since this source started. It counts only full averages.
+    /// The mean chunk error of the first 500 ms after the latest anchor, in microseconds.
+    /// It holds the anchor's own placement error and any constant bias of the report. Nothing steers on it.
+    pub drift_baseline_us: Option<i64>,
+    /// The largest drift in microseconds since this source started.
     pub max_abs_drift_error_us: u64,
-    /// Frames that drift correction dropped since this source started. `dropped_frames` does not count them.
+    /// Frames that drift correction dropped since this source started, counted when the frame behind them
+    /// reached the output. `dropped_frames` does not count them.
     pub correction_dropped_frames: u64,
-    /// Frames that drift correction wrote a second time since this source started.
+    /// Frames that drift correction wrote a second time since this source started, counted as the output took them.
     pub correction_repeated_frames: u64,
-    /// Times a drift beyond the correction range made a chunk anchor again.
+    /// `modified` once drift correction dropped or repeated a frame of this source. It never returns.
+    /// It says nothing about volume, mute, or the server's volume stage.
+    pub correction_preservation: crate::session::PreservationState,
+    /// Times the drift went beyond what soft correction recovers: 51 ms plus one report step.
+    /// A measuring source acts on none of them.
+    pub resync_conditions: u64,
+    /// Times a correcting source anchored a chunk again for such a drift.
     /// That anchor drops late audio or inserts silence, and `anchors` counts it too.
     pub resyncs: u64,
     /// Silence frames that the scheduler placed before or between chunks.
@@ -82,8 +115,8 @@ pub struct SendspinTiming {
     /// Received frames that arrived too late and never reached the output.
     pub dropped_frames: u64,
     /// Contiguous chunks that were due more than 20 ms before the output could play them.
-    /// The output ran dry or fell behind. The chunk still plays, and the drift estimate ignores it.
-    /// Two seconds of such chunks count one resync.
+    /// The output ran dry or fell behind. The chunk still plays, and the drift estimate ignores it
+    /// until 500 ms of such chunks make it the new position.
     pub late_chunks: u64,
     /// Frames of output time that passed with nothing queued since this source started.
     /// Audio that was due in that time is lost, and no other counter holds it.
@@ -137,10 +170,17 @@ impl SendspinTiming {
         start_error_us: None,
         last_error_us: None,
         max_abs_error_us: 0,
+        drift_mode: SendspinDriftMode::Off,
+        correction_requested: false,
+        correction_refusal: None,
+        report_step_frames: None,
         drift_error_us: None,
+        drift_baseline_us: None,
         max_abs_drift_error_us: 0,
         correction_dropped_frames: 0,
         correction_repeated_frames: 0,
+        correction_preservation: crate::session::PreservationState::Unverified,
+        resync_conditions: 0,
         resyncs: 0,
         inserted_silence_frames: 0,
         idle_silence_frames: 0,
@@ -250,8 +290,45 @@ mod tests {
     fn observation_reports_unqualified_uncorrected_timing_and_no_audible_position() {
         let mut observation =
             SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 48000);
+        // The drift facts stand apart: one `json!` call holds no more keys.
+        let mut value = serde_json::to_value(observation).unwrap();
+        let timing = value["timing"].as_object_mut().unwrap();
+        let drift: serde_json::Map<String, serde_json::Value> = [
+            "drift_mode",
+            "correction_requested",
+            "correction_refusal",
+            "report_step_frames",
+            "drift_error_us",
+            "drift_baseline_us",
+            "max_abs_drift_error_us",
+            "correction_dropped_frames",
+            "correction_repeated_frames",
+            "correction_preservation",
+            "resync_conditions",
+            "resyncs",
+        ]
+        .into_iter()
+        .map(|key| (key.to_owned(), timing.remove(key).expect(key)))
+        .collect();
         assert_eq!(
-            serde_json::to_value(observation).unwrap(),
+            serde_json::Value::Object(drift),
+            serde_json::json!({
+                "drift_mode": "off",
+                "correction_requested": false,
+                "correction_refusal": null,
+                "report_step_frames": null,
+                "drift_error_us": null,
+                "drift_baseline_us": null,
+                "max_abs_drift_error_us": 0,
+                "correction_dropped_frames": 0,
+                "correction_repeated_frames": 0,
+                "correction_preservation": "unverified",
+                "resync_conditions": 0,
+                "resyncs": 0,
+            })
+        );
+        assert_eq!(
+            value,
             serde_json::json!({
                 "phase": "awaiting_stream",
                 "submitted_frames": 48000,
@@ -273,11 +350,6 @@ mod tests {
                     "start_error_us": null,
                     "last_error_us": null,
                     "max_abs_error_us": 0,
-                    "drift_error_us": null,
-                    "max_abs_drift_error_us": 0,
-                    "correction_dropped_frames": 0,
-                    "correction_repeated_frames": 0,
-                    "resyncs": 0,
                     "inserted_silence_frames": 0,
                     "idle_silence_frames": 0,
                     "dropped_frames": 0,
@@ -306,10 +378,17 @@ mod tests {
             last_error_us: Some(125),
             max_abs_error_us: 125,
             correction: SendspinTimingCorrection::DropFrames,
+            drift_mode: SendspinDriftMode::Correcting,
+            correction_requested: true,
+            correction_refusal: Some("report_step_too_coarse"),
+            report_step_frames: Some(64),
             drift_error_us: Some(-310),
+            drift_baseline_us: Some(650),
             max_abs_drift_error_us: 620,
             correction_dropped_frames: 14,
             correction_repeated_frames: 9,
+            correction_preservation: crate::session::PreservationState::Modified,
+            resync_conditions: 2,
             resyncs: 1,
             late_chunks: 3,
             starved_frames: Some(128),
@@ -354,6 +433,13 @@ mod tests {
         assert_eq!(timing["start_error_us"], -40);
         assert_eq!(timing["last_error_us"], 125);
         assert_eq!(timing["correction"], "drop_frames");
+        assert_eq!(timing["drift_mode"], "correcting");
+        assert_eq!(timing["correction_requested"], true);
+        assert_eq!(timing["correction_refusal"], "report_step_too_coarse");
+        assert_eq!(timing["report_step_frames"], 64);
+        assert_eq!(timing["drift_baseline_us"], 650);
+        assert_eq!(timing["correction_preservation"], "modified");
+        assert_eq!(timing["resync_conditions"], 2);
         assert_eq!(timing["drift_error_us"], -310);
         assert_eq!(timing["max_abs_drift_error_us"], 620);
         assert_eq!(timing["correction_dropped_frames"], 14);

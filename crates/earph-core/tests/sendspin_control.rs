@@ -913,3 +913,43 @@ fn a_sendspin_start_takes_the_output_from_a_local_session_only_with_takeover() {
     report(&mut session, SendspinTransportPhase::Streaming, 0, None);
     assert_eq!(session.snapshot().transport, TransportState::Playing);
 }
+
+#[test]
+fn drift_correction_needs_an_explicit_request_and_strict_preservation_refuses_it() {
+    let prepared = |fidelity: &str| {
+        let mut session = configured();
+        let mut select = output();
+        select["output"]["fidelity"] = json!(fidelity);
+        applied(&mut session, "select", None, select);
+        applied(&mut session, "consent", None, consent());
+        session
+    };
+    let correcting =
+        || json!({"method":"sources.sendspin.start","device_id":"dac","drift_correction":true});
+    // A start that asks for nothing measures only.
+    let mut session = prepared("compatible_conversion");
+    let receipt = submit(&mut session, "start", Some("player-1"), start());
+    assert_eq!(receipt.status, ReceiptStatus::Accepted);
+    assert!(!session.sendspin_connection().unwrap().drift_correction);
+
+    // Correction drops and repeats frames, so a strict output refuses the start and changes no state.
+    let mut session = prepared("strict_preservation");
+    rejected(
+        &mut session,
+        "strict",
+        Some("player-1"),
+        correcting(),
+        ErrorCode::FidelityPolicyConflict,
+    );
+    // The same output still plays a start that asks for no correction.
+    let receipt = submit(&mut session, "start", Some("player-1"), start());
+    assert_eq!(receipt.status, ReceiptStatus::Accepted);
+    assert!(!session.sendspin_connection().unwrap().drift_correction);
+
+    for fidelity in ["compatible_conversion", "expert_override"] {
+        let mut session = prepared(fidelity);
+        let receipt = submit(&mut session, "start", Some("player-1"), correcting());
+        assert_eq!(receipt.status, ReceiptStatus::Accepted, "{fidelity}");
+        assert!(session.sendspin_connection().unwrap().drift_correction);
+    }
+}
