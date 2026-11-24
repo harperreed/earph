@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T15:23:23.403Z",
-  "headline": "Competing DSP updates produced one gain change across 196,608 frames.",
+  "updated_at": "2026-11-24T15:27:36.555Z",
+  "headline": "Correction packages kept all 20 objects and five manifests byte-for-byte.",
   "focus": "Continue release qualification and repair installer recovery in disposable package directories.",
-  "summary": "Seven of 59 release requirements pass. The other 52 have partial evidence. Six of 41 scenarios pass, 24 have partial evidence, and 11 await a run. Installer recovery still needs independent review and wider testing.",
+  "summary": "Eight of 59 release requirements pass. The other 51 have partial evidence. Seven of 41 scenarios pass, 23 have partial evidence, and 11 await a run. Installer recovery still needs independent review and wider testing.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Correction import and export passed on Linux",
+      "detail": "The test transferred text correction presets and mono and stereo FIR packages between two engine owners. All 20 objects and all five manifests matched byte-for-byte after export and import. Both owners stayed idle and muted."
+    },
     {
       "title": "Graph compilation and competing updates passed",
       "detail": "Seven compiler cases covered valid and invalid graphs. The unknown-node error identifies the entry without echoing its contents. Two competing graph changes produced one gain transition. All 196,608 captured stereo frames matched the expected samples."
@@ -317,6 +321,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Transfer of correction presets and FIR packages",
+      "detail": "DSP-06 and AC-30 pass for importing and exporting supported correction settings and their assets on Linux."
+    },
     {
       "title": "Graph compilation and live revision changes",
       "detail": "DSP-01 and AC-24 pass for graph compilation and rejection. DSP-05, CTL-02 and AC-29 pass for competing changes during Linux playback."
@@ -1199,6 +1207,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Correction package round trips passed",
+      "detail": "Commit b29c04f records the passing DSP-06 requirement and AC-30 scenario."
+    },
     {
       "title": "Graph compilation and live changes passed",
       "detail": "The release catalog at f387bac records three more passing requirements and two more passing scenarios."
