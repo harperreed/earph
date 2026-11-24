@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "date": "2026-11-24",
+  "acceptance_ids": [
+    "AC-35"
+  ],
+  "requirement_ids": [
+    "PROF-01",
+    "PROF-02",
+    "PROF-03"
+  ],
+  "scope": "Named device association and correction-package observations from separate builds and hosts.",
+  "observations": [
+    {
+      "record": "docs/evidence/profiles/observed-associations-linux-precommit-20261119.json",
+      "record_sha256": "87fe04b1d196b4671a2e46cec7bf7fdfd2dfcb5e59925d923a7f26c2cda62d52",
+      "source": {
+        "tested_tree": "c5ccf3cc9925d66f6829a2e86b685f58797a67d7",
+        "runtime_sha256": "357608e9d54ce44178f30d27e8fe3fe0be6abfdec4e3a4cd7eb6e905f723804c"
+      },
+      "observation": "The Linux checkpoint ran the observed-identity and software-profile association contracts with Core Audio snapshot fixtures. Its record excludes positive native device qualification and ALSA exact binding."
+    },
+    {
+      "record": "docs/evidence/profiles/macos-software-profile-association-20261119.json",
+      "record_sha256": "521cdf4d27842a8e3f58fa0320d9c0a2f9bffa51331715c15ad844502a74168d",
+      "source": {
+        "commit": "79810bc05246d67f4a08e157c7fdcb99bcf692e1",
+        "runtime_sha256": "6a585be134e679101d962d03331e00731fad66d427cabd3a72aa8ba7abfffb54"
+      },
+      "observation": {
+        "resolved": "exact_device",
+        "association_persisted": true,
+        "profile_revision_bound": true,
+        "muted_application_acknowledged": true,
+        "restart_muted_unconsented": true,
+        "sdk_write_attempts": 0,
+        "device_scope": "One observed Core Audio identity."
+      }
+    },
+    {
+      "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+      "record_sha256": "fe8122f3b7ad4fffae807e052433690c00361e006fa350d86eaadcb00201020d",
+      "source": {
+        "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+        "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1"
+      },
+      "observation": {
+        "correction_text": "All three normalized exports retained the exact filter definitions, pipeline order, bypass flags, preamp, context, supplied metadata, graph and semantic SHA-256. Normalized exports changed the source-byte hashes. Package export retained the exact original text, report and source identity.",
+        "fir_wav": "The re-exported WAVs had the original IEEE float64 coefficients and channel order. Both FIR manifests retained their authored metadata, purpose, rate, explicit preamp and preserved normalization.",
+        "scope": "Documented text subsets and explicit correction WAVs, owner saving, validation, package transfer and provenance. DSP-07 also requires AC-31. PROF-03 and COR-01 also require AC-35."
+      }
+    }
+  ],
+  "remaining": [
+    "The cited runs do not switch several actual DAC identities, resolve overlapping bindings, or demonstrate manual selection between headphones and speakers attached to the same DAC.",
+    "The correction packages preserve their explicit preamp. AC-35 still needs evidence that the complete gain policy survives transfer while selection and binding behavior match the chosen setup."
+  ]
+}

@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "reconciled_on": "2026-11-24",
+  "status": "partial",
+  "method": "Reconciled retained native and software receipts. Each linked artifact carries its original product identity and observation boundary.",
+  "evidence_id": "native-output-hardware-matrix-20261124",
+  "requirement_ids": [
+    "OUT-01",
+    "OUT-03",
+    "OUT-06"
+  ],
+  "acceptance_ids": [
+    "AC-21"
+  ],
+  "requirements": {
+    "OUT-01": "partial",
+    "OUT-03": "partial",
+    "OUT-06": "partial"
+  },
+  "acceptance": {
+    "AC-21": "partial"
+  },
+  "scope": "Native inventory, format observations, exercising a selected output, and bounded software capture. These observations span multiple builds and routes.",
+  "linked_evidence": [
+    {
+      "path": "../../alsa/host-direct.json",
+      "sha256": "b78462a8485698a78e4f5eb6de3602b66c20ccc982558bcb799e2cfc5b3958ac",
+      "covers": "Explicit direct hardware open and actual installed PCM mode."
+    },
+    {
+      "path": "../../alsa/matrix.json",
+      "sha256": "c1ba521e2fd3730e7c8bd4425dd77741ad22100c2eba1d2770663edf6ef84f9a",
+      "covers": "Checksummed matrix of real ALSA file-plugin captures."
+    },
+    {
+      "path": "../../coreaudio/devices.json",
+      "sha256": "22d380b3cbfe157fdfff61625e954454ee2a4559954cd8701963ac5298106dc6",
+      "covers": "Native Core Audio discovery, redacted inventory and failures."
+    },
+    {
+      "path": "../../coreaudio/inspect.json",
+      "sha256": "57820389ccbc73e592116f37caec300f3b1774c8c557da017234087589cfd738",
+      "covers": "Current native Core Audio stream descriptors."
+    },
+    {
+      "path": "../../profiles/macos-device-discovery-20261119.json",
+      "sha256": "2132013d1311283d64959d1e4704175d4bafd862f4586bbba22c12c10158b191",
+      "covers": "Bound owner discovery compared with native properties."
+    },
+    {
+      "path": "../../local-playback/alsa-engine-20261118.json",
+      "sha256": "7fd78c719051d403a01fdae357bea92ae08da4ca8f45bf6ed82d43aba388c4f4",
+      "covers": "Authorized attenuated playback on one redacted ALSA route."
+    },
+    {
+      "path": "../../local-playback/coreaudio-engine-20261118.json",
+      "sha256": "39421ffe20aeff812d3a44263fc894d5464614c8b814701bcb66f68094394abf",
+      "covers": "Core Audio owner playback with separately observed client and device formats."
+    }
+  ],
+  "observed_result": {
+    "linux_direct": {
+      "evidence_level": "opened",
+      "environment": {
+        "alsa_version": "1.2.15.3",
+        "architecture": "x86_64",
+        "kernel": "7.0.0-38-generic",
+        "os": "linux"
+      },
+      "build": {
+        "commit": "ae10b7b3147b71cf809202458bc2994367cca86c",
+        "dependency_lock_sha256": "da0de6673326f5edf7188a2ebcca0bf06ec67dfaf54511a2a6ff14217abbde41",
+        "profile": "debug",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "schema_version": 1,
+        "source_dirty": false,
+        "source_inputs_sha256": "ddc2a338871704456d403af0cec54f317995aac45ddae9b76df1314fe92d5104",
+        "target": "x86_64-unknown-linux-gnu"
+      },
+      "request": {
+        "buffer_frames": 1024,
+        "device": "hw:CARD=PCH,DEV=0",
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "period_frames": 256,
+        "route": "direct_hardware",
+        "schema_version": 1
+      },
+      "opened": {
+        "access": "RW_INTERLEAVED",
+        "alsa_format": "S16_LE",
+        "buffer_frames": 1024,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "period_frames": 256,
+        "rate_denominator": 1,
+        "rate_numerator": 48000,
+        "significant_bits": 16
+      },
+      "kind": "HW",
+      "preservation": "unverified",
+      "native_submitted": 0,
+      "closed": true
+    },
+    "linux_file_capture": {
+      "boundary": "alsa_file_plugin",
+      "fixtures": 72,
+      "cases": 216,
+      "representations": [
+        "signed16",
+        "signed24",
+        "signed32"
+      ],
+      "rates": [
+        44100,
+        48000,
+        96000
+      ],
+      "channels": [
+        "mono",
+        "stereo"
+      ],
+      "all_216_capture_hashes_match_sources": true,
+      "physical_output": "not_run",
+      "pipewire_coexistence": "not_run"
+    },
+    "linux_engine": {
+      "route": "redacted",
+      "scope": "approved_single_route_attenuated_signal",
+      "format": {
+        "channels": 2,
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "evidence_level": "exercised",
+      "submitted_frames": 48000,
+      "consumed_estimate_frames": 48000,
+      "consumption_basis": "alsa_client_estimate",
+      "backend_delay_frames": 0,
+      "hardware_drain_calls": 1,
+      "digital_preservation": "unverified",
+      "acoustic_measurement": "not_run",
+      "mixer_unchanged": true,
+      "completion": "idle",
+      "workspace_build_provenance": {
+        "commit": "465f566a50f489e7284dc571193011bdbe52a14a",
+        "dependency_lock_sha256": "4f80ec75b04b0f2a83dc345a245559ed378a1b3c6a77cad4a64c26ae40d5ac1f",
+        "profile": "debug",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "schema_version": 1,
+        "source_dirty": true,
+        "source_inputs_sha256": "d036094ef96f75bcfabf2ea0c8ed5a39f700d124eb4ab31d6ff5b648c2d2cb97",
+        "target": "x86_64-unknown-linux-gnu"
+      },
+      "engine_executable_sha256": "cd3e9be5e362fca0b12b105e03e0de6098996380173effaa136c59f38153123f",
+      "native_trace_sha256": "ccbc83abad0392ffa743bfc6c3ab999146a1412590c0bdaf84f51b2712931c1f"
+    },
+    "mac_discovery": {
+      "original_spike_devices": 6,
+      "original_spike_failures": 0,
+      "spike_build": {
+        "commit": "489170eaf8c4b0b03eeead7dcb540d770417e00a",
+        "dependency_lock_sha256": "a936eb6d8dcdd33b397da375cc94d84497f78fe9efb17b15c45ca5230d4e9bd3",
+        "profile": "debug",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "schema_version": 1,
+        "source_dirty": false,
+        "source_inputs_sha256": "07afe0dd9231a3f8656e10ac3304083be4ae3c35744ae0a7de7b9441d52079bf",
+        "target": "aarch64-apple-darwin"
+      },
+      "spike_environment": {
+        "architecture": "aarch64",
+        "os": "macos",
+        "os_version": "27.2.1"
+      },
+      "owner_source": {
+        "commit": "fecf4030075285e89ffb47bbc819a9e50cc81c01",
+        "tree": "cf2984af2eef03ddc5e0586ceb776b27a95cd018",
+        "files": 1600,
+        "runtime_sha256": "8d4f1d6080e1b10a0ca9305d051b49e1bce8427d2da68b0dcb3dc165ab78b2e6",
+        "lock_sha256": "c71c1719cc616146274253131e2ea99d21046dcb100c05581591a379b15ed87c",
+        "build_profile": "dev"
+      },
+      "owner_discovery": {
+        "backend": "core_audio",
+        "read_boundary": "core_audio_properties",
+        "advertised_entries": 6,
+        "list_complete": true,
+        "inspection_complete": true,
+        "property_failures": 0,
+        "unknown_top_level_property_count": 0,
+        "inventory_unchanged": true,
+        "device_properties_unchanged": true,
+        "owner_projection_matches_native": true,
+        "opened_identity_proof": false,
+        "physical_playback_proof": false,
+        "absence_qualified": false
+      },
+      "signal_attempts_permitted": 0
+    },
+    "mac_engine": {
+      "build": {
+        "commit": "465f566a50f489e7284dc571193011bdbe52a14a",
+        "dependency_lock_sha256": "4f80ec75b04b0f2a83dc345a245559ed378a1b3c6a77cad4a64c26ae40d5ac1f",
+        "profile": "debug",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "schema_version": 1,
+        "source_dirty": true,
+        "source_inputs_sha256": "1ccaed900a06399f95ea3e7f396d39334552c14f80e0ef3f837a3baa869c6516",
+        "target": "aarch64-apple-darwin"
+      },
+      "terminal": {
+        "transport": "idle",
+        "error": null,
+        "audible_position_frames": null,
+        "submitted_frames": 60000,
+        "consumed_frames": null,
+        "backend_delay_frames": null,
+        "consumption_basis": "core_audio_ioproc_delivery_not_audible_position",
+        "backend": {
+          "backend": "core_audio",
+          "client_format": {
+            "bytes_per_frame": 8,
+            "channels": 2,
+            "interleaved": true,
+            "representation": "float32",
+            "sample_rate_hz": 48000.0
+          },
+          "device_format": {
+            "bytes_per_frame": 8,
+            "channels": 2,
+            "interleaved": true,
+            "representation": "signed24",
+            "sample_rate_hz": 48000.0
+          },
+          "measurement_boundary": "core_audio_observed_stream_formats",
+          "preservation": "modified"
+        }
+      },
+      "settings_unchanged": true,
+      "dac_preservation": "unverified"
+    }
+  },
+  "limits": "The Linux native playback receipt redacts its route. It cannot establish that its signal used the same device as the direct-open receipt. The software capture measures the ALSA file plugin. Published Core Audio identities remain redacted."
+}

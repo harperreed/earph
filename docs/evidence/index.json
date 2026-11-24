@@ -79,12 +79,6 @@
     "OUT-06": [
       "software_record"
     ],
-    "DSP-02": [
-      "software_record"
-    ],
-    "DSP-03": [
-      "software_record"
-    ],
     "DSP-08": [
       "software_record",
       "physical_setup"
@@ -331,6 +325,10 @@
       {
         "record": "docs/evidence/desktop/native-output-transport-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-03": [
@@ -426,6 +424,10 @@
       },
       {
         "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "scope": "scoped"
       }
     ],
@@ -647,6 +649,14 @@
       {
         "record": "docs/evidence/profiles/macos-device-discovery-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
+        "scope": "scoped"
       }
     ],
     "OUT-02": [
@@ -661,6 +671,10 @@
       {
         "record": "docs/evidence/alsa/matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/linux-route-test.json",
+        "scope": "scoped"
       }
     ],
     "OUT-03": [
@@ -674,6 +688,14 @@
       },
       {
         "record": "docs/evidence/profiles/macos-device-discovery-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
         "scope": "scoped"
       }
     ],
@@ -704,6 +726,10 @@
       },
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "scope": "scoped"
       }
     ],
@@ -749,6 +775,14 @@
       {
         "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
+        "scope": "scoped"
       }
     ],
     "DSP-01": [
@@ -793,6 +827,18 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac26-linux-20261124/fir-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac27-software-20261124/resampler-benchmarks.json",
+        "scope": "complete"
       }
     ],
     "DSP-03": [
@@ -811,6 +857,10 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "scope": "complete"
       }
     ],
     "DSP-04": [
@@ -1055,6 +1105,10 @@
       {
         "record": "docs/evidence/desktop/native-profiles-dsp-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PROF-02": [
@@ -1064,6 +1118,10 @@
       },
       {
         "record": "docs/evidence/profiles/macos-software-profile-association-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1090,6 +1148,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1285,6 +1347,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -1294,6 +1360,10 @@
       },
       {
         "record": "docs/evidence/desktop/signal-path-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1407,6 +1477,10 @@
       {
         "record": "docs/evidence/packaging/macos-attach-only-delivery-20261122.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/installer-recovery-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -1491,6 +1565,14 @@
       {
         "record": "docs/alsa-spike.md",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
+        "scope": "scoped"
       }
     ],
     "AC-33": [
@@ -1541,6 +1623,10 @@
       {
         "record": "docs/evidence/packaging/macos-player-delivery-20261122.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/installer-recovery-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-08": [],
@@ -1553,8 +1639,22 @@
     "EXT-01": [],
     "EXT-02": [],
     "EXT-03": [],
-    "AC-02": [],
-    "AC-09": [],
+    "AC-02": [
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-volume-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-09": [
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "scope": "complete"
+      }
+    ],
     "AC-10": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
@@ -1573,7 +1673,16 @@
         "scope": "scoped"
       }
     ],
-    "AC-15": [],
+    "AC-15": [
+      {
+        "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-muted-transport-20261122.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-16": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
@@ -1598,8 +1707,22 @@
         "scope": "scoped"
       }
     ],
-    "AC-20": [],
-    "AC-22": [],
+    "AC-20": [
+      {
+        "record": "docs/evidence/network/uri-staging-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-22": [
+      {
+        "record": "docs/evidence/output/backend-20261124/linux-route-test.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-23": [],
     "AC-24": [
       {
@@ -1615,18 +1738,30 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "scope": "complete"
       }
     ],
     "AC-26": [
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac26-linux-20261124/fir-provenance.json",
+        "scope": "complete"
       }
     ],
     "AC-27": [
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac27-software-20261124/resampler-benchmarks.json",
+        "scope": "complete"
       }
     ],
     "AC-28": [
@@ -1677,9 +1812,32 @@
         "scope": "complete"
       }
     ],
-    "AC-32": [],
-    "AC-34": [],
-    "AC-35": [],
+    "AC-32": [
+      {
+        "record": "docs/evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-34": [
+      {
+        "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/artifacts-linux-software-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-35": [
+      {
+        "record": "docs/evidence/profiles/profile-selection-20261124.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-36": [
       {
         "record": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
@@ -1690,7 +1848,12 @@
         "scope": "complete"
       }
     ],
-    "AC-38": [],
+    "AC-38": [
+      {
+        "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-40": [],
     "AC-41": [],
     "AC-42": [],

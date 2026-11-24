@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "evidence_id": "resampling-qualification-software-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "acceptance_ids": [
+    "AC-27"
+  ],
+  "acceptance": {
+    "AC-27": "pass"
+  },
+  "requirement_ids": [
+    "DSP-02"
+  ],
+  "requirements": {
+    "DSP-02": "pass"
+  },
+  "product": "earph-engine and earph-dsp",
+  "commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+  "build_id": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "executable_sha256": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+  "harness_version": "Published native and component receipts, plus the frozen offline Engine with an independent PCM tone fit.",
+  "started_at": "2026-11-24T15:43:03Z",
+  "finished_at": "2026-11-24T15:43:05Z",
+  "scope": "Both exposed f64 resampler presets, five nominal ratio families and sampled offline ratio control. DSP-02 also uses the linked gain, PEQ and convolution records.",
+  "environment": {
+    "new_measurements": "Linux x86_64, synthetic mono PCM, offline graph output only",
+    "archived_measurements": "macOS arm64 component and clean release builds, with separate Linux and macOS native fixtures"
+  },
+  "command": [
+    "earph-engine render-graph --graph <graph> --sample-format signed32 --gain-db 0 --ramp-frames 0 --quantum 64 --output <capture> -- <wave>"
+  ],
+  "expected_result": "Both presets meet their sampled passband and stopband envelope. Actual source, padding and emitted frames remain distinct. A prepared kernel accepts bounded stepped and ramped ratio changes.",
+  "procedure": [
+    "Check both published ARM writer receipts and their independent verification hashes. Compare the original response CSV hash across the two builds.",
+    "Compare the clean release resampler source with the current implementation. Inspect the writer for the tone grid, impulse, sweep, drift commands, actual counts and tolerance checks.",
+    "Set the public graph to input, SRC and output. Run quality and responsive separately. Use mono f64 ports at 48000 and 44100 Hz, maximum quantum 512 and chunk 64.",
+    "Generate 3072 signed32 source frames for each tone. Round (2^27) × sin(2πnf/48000). Use nominal ratio and zero master attenuation.",
+    "Fit the sine and cosine at the listed output frequency over 882 signed32 samples starting at frame 900. Normalize the fundamental by the source amplitude.",
+    "For the 23000 Hz input, measure the alias at 21100 Hz. For an all-zero captured window, report a conservative gain bound of one output unit divided by the source peak."
+  ],
+  "observed_result": {
+    "historical_components": {
+      "measured_presets": [
+        "responsive",
+        "quality"
+      ],
+      "sampled_rate_pairs_hz": [
+        [
+          48000,
+          44100
+        ],
+        [
+          48000,
+          48000
+        ],
+        [
+          44100,
+          48000
+        ],
+        [
+          96000,
+          48000
+        ],
+        [
+          48000,
+          96000
+        ]
+      ],
+      "fixed_ppm": [
+        -1000,
+        0,
+        1000
+      ],
+      "fixed_cases": 30,
+      "repeatable_drift_traces": 10,
+      "drift_commands_ppm_and_ramp": [
+        [
+          0,
+          false
+        ],
+        [
+          -1000,
+          false
+        ],
+        [
+          1000,
+          false
+        ],
+        [
+          -1000,
+          true
+        ],
+        [
+          1000,
+          true
+        ],
+        [
+          0,
+          true
+        ]
+      ],
+      "ratio_control": "The writer tracked requested and actual phase rates, accepted and emitted frames, and the output hash. It reset the adapter and compared two runs of each command history.",
+      "passband": "24 sampled tones through 0.90 of the lower Nyquist frequency.",
+      "stopband": "24 sampled tones where an alias or image exists. The minimum required rejection is 100 dB.",
+      "sampled_preset_envelopes": {
+        "responsive_other": {
+          "cases": 12,
+          "max_passband_error_db": 0.0006144307201205036,
+          "worst_sampled_stopband_db": -101.86946113828444,
+          "declared_passband_limit_db": 0.01,
+          "declared_stopband_start_lower_nyquist_fraction": 1,
+          "max_requested_preparation_peak_bytes": 1579008,
+          "max_requested_resident_bytes": 540913
+        },
+        "responsive_half": {
+          "cases": 3,
+          "max_passband_error_db": 0.22569342989413976,
+          "worst_sampled_stopband_db": -127.25320102989647,
+          "declared_passband_limit_db": 0.25,
+          "declared_stopband_start_lower_nyquist_fraction": 1.05,
+          "max_requested_preparation_peak_bytes": 1579008,
+          "max_requested_resident_bytes": 539377
+        },
+        "quality": {
+          "cases": 15,
+          "max_passband_error_db": 2.035227583311152e-09,
+          "worst_sampled_stopband_db": -115.57591114319192,
+          "declared_passband_limit_db": 0.01,
+          "declared_stopband_start_lower_nyquist_fraction": 1,
+          "max_requested_preparation_peak_bytes": 6297600,
+          "max_requested_resident_bytes": 2132209
+        }
+      },
+      "source_commit": "29a50ddf94e87369ad9f66ac3b3066615618bbeb",
+      "source_path": "crates/earph-dsp/src/resample.rs",
+      "source_sha256": "136a1d61fc50900b8167866a910fd63fa05437d718cbd806c78dd6329fb0615b",
+      "original_response_csv_sha256": "fe06088d27d3aa3cab21a35fc398489891d5bace836b41177d2ec2a59f81ba26",
+      "original_producer_output_sha256": "6dcfd37fda4834d041defa24afd3e206d014ef8e6041e1e364585382d49d2770"
+    },
+    "public_graph_measurements": {
+      "new_csv_rows": 6,
+      "passband_tolerance_db": 0.01,
+      "stopband_minimum_rejection_db": 100,
+      "alias_capture_maximum_magnitude_lsb": 0,
+      "stages": {
+        "responsive": {
+          "graph_hash": "b140a71fe5b2b7488a08d6e11e8afdab050587c1b584a20ddd43802142953c80",
+          "coefficient_fingerprint": "f5b5c298b73a7a312bec54867802fc56da5d486dde1f4c1007c7bfd67e0c2325",
+          "parameters": {
+            "input_rate": 48000,
+            "output_rate": 44100,
+            "channels": "mono",
+            "chunk_frames": 64,
+            "filter_length": 256,
+            "phases": 256,
+            "drain_zero_calls": 9
+          },
+          "observed_stage": {
+            "real_input_frames": 3072,
+            "library_input_frames": 3712,
+            "library_calls": 58,
+            "generated_frames": 3408,
+            "emitted_frames": 3408,
+            "guard_frames": 1,
+            "explicit_padding_input_frames": 640,
+            "nominal_output_frames": 2823,
+            "truncated_library_output_delay_frames": 117
+          },
+          "acknowledged_output_frames": 3408,
+          "saturation_count": 0
+        },
+        "quality": {
+          "graph_hash": "852b1bbde12f5f5b93fba5de31dc227acb0c072b7646bd5d6ac8a2de8e64341d",
+          "coefficient_fingerprint": "0bd8c9ca6ddff3782b2675252e2dfcbdddd7af1c10325e6f1230d08ce53e9ca5",
+          "parameters": {
+            "input_rate": 48000,
+            "output_rate": 44100,
+            "channels": "mono",
+            "chunk_frames": 64,
+            "filter_length": 1024,
+            "phases": 256,
+            "drain_zero_calls": 33
+          },
+          "observed_stage": {
+            "real_input_frames": 3072,
+            "library_input_frames": 5248,
+            "library_calls": 82,
+            "generated_frames": 4819,
+            "emitted_frames": 4819,
+            "guard_frames": 1,
+            "explicit_padding_input_frames": 2176,
+            "nominal_output_frames": 2823,
+            "truncated_library_output_delay_frames": 470
+          },
+          "acknowledged_output_frames": 4819,
+          "saturation_count": 0
+        }
+      }
+    }
+  },
+  "linked_evidence": [
+    {
+      "path": "response-data.csv",
+      "sha256": "cbaf4f5cee473a8c871f897580dd5a33b3ce5a92b1d4f3821d7c6045fc5389c7",
+      "covers": "Six new measurements at the public graph output across both selectable presets. Each row identifies its raw PCM capture by hash."
+    },
+    {
+      "path": "../macos-components-20261118.json",
+      "sha256": "473e63ce335c629fc94f14319d4f47059430faae6bc3066c7d5dad81e92938a9",
+      "covers": "Sampled margins for both presets, archive manifest, source hashes, 30 cases, 10 repeatable drift histories and original response CSV identity."
+    },
+    {
+      "path": "../macos-components-verification-20261118.json",
+      "sha256": "66116bf45bcaf222f0ce7c5aa4e44015a3b7fef2914726f658e6fb643a6e46d3",
+      "covers": "Independent verification of the historical component receipt, raw artifacts and source archive."
+    },
+    {
+      "path": "../macos-src-release-held-20261118.json",
+      "sha256": "92dfdbcc8c2ea051fea196cc3c746d2206b119c3f039e023089185ec1eb0b108",
+      "covers": "Clean later release reran both presets with the current resampler implementation. The producer recorded the same response CSV across both ARM builds."
+    },
+    {
+      "path": "../macos-src-release-held-verification-20261118.json",
+      "sha256": "0153206c65093f65c15c9cc059ad18f22342862aa95f510e7ee2c8a2efe22225",
+      "covers": "Independent verification of the later release run and the archived numeric writer."
+    },
+    {
+      "path": "../offline-20261124/component-results.json",
+      "sha256": "b9ae7984903446e424accde818ca2c4decb1acc115e5cf77bdf0c27c12e40a7d",
+      "covers": "Current Linux library cases exercise every admitted rate pair, impulses, sample accounting, bounded ratio control, stereo sweeps and drift for both presets."
+    },
+    {
+      "path": "../offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59",
+      "covers": "Frozen public Engine executable used by the six offline graph captures, with verified source identity."
+    },
+    {
+      "path": "../linux-src-native-release-20261118.json",
+      "sha256": "9097f99bfbcfe71a9855a8e38559867b3a2dc38c827857d9b87da765ff2fb887",
+      "covers": "Selected ALSA client path with explicit responsive down/up stages and actual source, native and offline counts."
+    },
+    {
+      "path": "../macos-src-native-release-20261118.json",
+      "sha256": "b57d98178e415d7bdb854c91605a9d6fa47da0f84e41c4997f43e225d775cb1b",
+      "covers": "Selected Core Audio producer ring with the authored graph and its frozen offline counts."
+    },
+    {
+      "path": "../ac25-linux-20261124/peq-qualification.json",
+      "sha256": "d5adca0b15a60738f4d5b74dc17fbcb939184a975eefbd2c0c397b44a3b652c4",
+      "covers": "AC-25 covers gain and EQ numerics in the same typed graph model."
+    },
+    {
+      "path": "../ac26-linux-20261124/fir-provenance.json",
+      "sha256": "4eb56867195830317297c3bfc152e454c5aa0a95e9a948b1cef35dfff526ea19",
+      "covers": "AC-26 covers partitioned f64 convolution and asset validation."
+    }
+  ],
+  "limitations": [
+    "The old drift writer recorded actual accepted lengths. A later writer explicitly retries partial input until every packet is consumed. This review uses the older traces for ratio history and determinism.",
+    "The two historical receipts share the same raw response CSV hash. The checked-in response-data.csv contains the six new graph captures. The original full CSV and individual drift samples are outside this worktree.",
+    "The public graph probes use a fixed nominal ratio. The dynamic ratio measurements exercise the offline kernel interface. Native fixtures establish their selected client and producer boundaries.",
+    "Sampled frequency and impulse observations do not establish continuous-frequency, exact group-delay, acoustic or listening-quality claims. The library delay counter truncates its reported delay."
+  ]
+}

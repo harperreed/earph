@@ -1,0 +1,342 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date_utc": "2026-11-24",
+  "commit": "b0c19356f4c7ee65164c53763e3535568a4741c7",
+  "build_id": "8eb520eace010dbda114cd7358338965c515d72a5a7c798b56e23dd04694116f",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file output to a FIFO with a null slave",
+    "physical_output": false
+  },
+  "command": [
+    "earph-engine owner --runtime <new private directory>"
+  ],
+  "fixture": "Two synthetic signed-16 stereo WAV files at 48000 Hz. At frame i, the first file contains [x, -x], where x = 1 + (31 × i mod 30011). The second file contains the first 8192 frames.",
+  "fixture_sha256": "9af29f91886d28c029f539dd57c3f3e12b83af67b6ac73c9fefb81e2a69137b9",
+  "second_fixture_sha256": "19a9596a994fd3648b691969e635d0f951c6ee1b0fd4b976b75eb854d65509a5",
+  "graph_sha256": null,
+  "harness_version": "earph-engine 0.1.0, framed Unix IPC and ALSA file capture",
+  "started_at": "2026-11-24T15:34:59Z",
+  "finished_at": "2026-11-24T15:35:01Z",
+  "requirement_ids": [
+    "PLAY-02",
+    "PLAY-06",
+    "OUT-04"
+  ],
+  "acceptance_ids": [
+    "AC-09"
+  ],
+  "evidence_id": "transport-timeline-linux-20261124",
+  "requirements": {
+    "PLAY-02": "partial",
+    "PLAY-06": "partial",
+    "OUT-04": "partial"
+  },
+  "acceptance": {
+    "AC-09": "partial"
+  },
+  "scope": "Known-duration local audio, repeated transport changes, exact PCM and backend position. The sibling recovery record closes AC-09.",
+  "product": {
+    "running_build": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "b0c19356f4c7ee65164c53763e3535568a4741c7",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": true,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "comparison_files": 319,
+    "comparison_source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+    "comparison_method": "Read every declared ENGINE_INPUTS blob from the recorded Git commit. Recompute the path-component-sorted, length-prefixed digest from build_support/provenance.rs. It matched the running owner."
+  },
+  "linked_evidence": [
+    {
+      "path": "../coreaudio-system-20261121.json",
+      "sha256": "eaa23b636e1510a3cb5d2d5480e3a32c839599595895bc892718462d9afb474f",
+      "covers": "Recorded Core Audio owner lifecycle and resume under two output buffer sizes."
+    },
+    {
+      "path": "../coreaudio-engine-20261118.json",
+      "sha256": "39421ffe20aeff812d3a44263fc894d5464614c8b814701bcb66f68094394abf",
+      "covers": "Explicit unknown audible position and backend delay at the Core Audio delivery boundary."
+    }
+  ],
+  "procedure": [
+    "Queue the 393216-frame source and the shorter second entry. Select the private capture endpoint with a 64-frame period and 256-frame buffer. Grant consent and arm fixed output.",
+    "Start, unmute and let PCM reach the FIFO. Pause, allow pending native data to drain, then seek forward to frame 180123.",
+    "Resume and let PCM reach the FIFO again. Repeat pause, seek backward to frame 3005 and resume.",
+    "Compare every captured segment with its declared source start. Inspect decoded and audible cursors, stream epochs and submitted and consumed counters around both seeks."
+  ],
+  "expected_result": "Seeking advances the stream epoch and resets its submitted count. Each resumed capture starts on the requested frame. A stream without seeking refuses the operation.",
+  "observed_result": {
+    "source_frames": 393216,
+    "actions": [
+      {
+        "request": "pause-forward",
+        "accepted": 11,
+        "applied": 12
+      },
+      {
+        "request": "seek-forward",
+        "accepted": 13,
+        "applied": 14
+      },
+      {
+        "request": "resume-forward",
+        "accepted": 16,
+        "applied": 17
+      },
+      {
+        "request": "pause-backward",
+        "accepted": 18,
+        "applied": 19
+      },
+      {
+        "request": "seek-backward",
+        "accepted": 20,
+        "applied": 21
+      },
+      {
+        "request": "resume-backward",
+        "accepted": 23,
+        "applied": 24
+      }
+    ],
+    "timeline": [
+      {
+        "label": "playing-before-forward",
+        "revision": 10,
+        "transport": "playing",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "decoded": 19584,
+        "audible": 18496,
+        "playback": {
+          "submitted_frames": 18496,
+          "consumed_frames": 18496,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 19584,
+          "audible_source_position_frames": 18496
+        }
+      },
+      {
+        "label": "paused-forward",
+        "revision": 12,
+        "transport": "paused",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "decoded": 20864,
+        "audible": 20864,
+        "playback": {
+          "submitted_frames": 0,
+          "consumed_frames": 0,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 20864,
+          "audible_source_position_frames": 20864
+        }
+      },
+      {
+        "label": "sought-forward",
+        "revision": 14,
+        "transport": "paused",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "decoded": 180123,
+        "audible": 180123,
+        "playback": {
+          "submitted_frames": 0,
+          "consumed_frames": 0,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 180123,
+          "audible_source_position_frames": 180123
+        }
+      },
+      {
+        "label": "playing-before-backward",
+        "revision": 17,
+        "transport": "playing",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "decoded": 199296,
+        "audible": 199296,
+        "playback": {
+          "submitted_frames": 19173,
+          "consumed_frames": 19173,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 199296,
+          "audible_source_position_frames": 199296
+        }
+      },
+      {
+        "label": "paused-backward",
+        "revision": 19,
+        "transport": "paused",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 3
+        },
+        "decoded": 201024,
+        "audible": 201024,
+        "playback": {
+          "submitted_frames": 0,
+          "consumed_frames": 0,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 201024,
+          "audible_source_position_frames": 201024
+        }
+      },
+      {
+        "label": "sought-backward",
+        "revision": 21,
+        "transport": "paused",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 4
+        },
+        "decoded": 3005,
+        "audible": 3005,
+        "playback": {
+          "submitted_frames": 0,
+          "consumed_frames": 0,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 3005,
+          "audible_source_position_frames": 3005
+        }
+      },
+      {
+        "label": "before-crash",
+        "revision": 24,
+        "transport": "playing",
+        "muted": false,
+        "epochs": {
+          "session": 1,
+          "stream": 4
+        },
+        "decoded": 23040,
+        "audible": 22464,
+        "playback": {
+          "submitted_frames": 19459,
+          "consumed_frames": 19459,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate",
+          "source_position_frames": 23040,
+          "audible_source_position_frames": 22464
+        }
+      }
+    ],
+    "captured_intervals": [
+      {
+        "source_start": 0,
+        "frames": 20864,
+        "sha256": "9a60825fbc434aefffa592faba357561b2d4732d4c952fbf5d44210c172ceb41"
+      },
+      {
+        "source_start": 180123,
+        "frames": 20901,
+        "sha256": "b7e7e46f9f89ad67d7f1d6cb2bcb652d06de8a694bbd3a07ea61a3bba48e80af"
+      },
+      {
+        "source_start": 3005,
+        "frames": 21507,
+        "sha256": "33c28f021a353771186dcf55316a272daa6dd70aa0cd39e93e451779173482a1"
+      }
+    ],
+    "output_pcm_sha256": "074936f5073080d2824262c0370f702b60ee42676b9a405085840cf0177a92d1",
+    "captured_frames": 63272,
+    "position": "Before the first pause, decoding reached frame 19584 and ALSA estimated 18496 frames consumed. At each paused seek, stream submissions reset to zero and the source cursor moved to the requested frame. Each post-seek segment matched the requested source interval byte-for-byte.",
+    "unsupported_seek": "The retained Sendspin worker case sent a local seek to a preparing nonseekable transport. It reported CapabilityUnsupported and kept its transport phase. The retained Session case also refused seek and resume while retaining mute and volume control.",
+    "other_buffer_sizes": {
+      "mac_period_frames": [
+        64,
+        64
+      ],
+      "mac_buffer_frames": [
+        256,
+        4096
+      ],
+      "suffix_client_frames": 60000,
+      "mac_native_lifecycle": [
+        "muted_preparation",
+        "unmute",
+        "pause",
+        "seek",
+        "resume",
+        "natural_EOF",
+        "second_session_mute",
+        "second_session_stop",
+        "owner_shutdown"
+      ],
+      "mac_completion": {
+        "consumed_frames": null,
+        "audible_position_frames": null,
+        "backend_delay_frames": null,
+        "consumption_basis": "core_audio_ioproc_delivery_not_audible_position"
+      }
+    }
+  },
+  "retained_checks": {
+    "command": "scripts/check",
+    "log_sha256": "bc628c69cca236595eaa401dff9c0d6d30fbb5ac7a739eaf4b52154d0d9514da",
+    "passed": [
+      "another_terminal_can_watch_pause_and_stop_a_running_play",
+      "seek_moves_running_playback_and_rejects_bad_positions",
+      "executable_pause_seek_and_resume_preserve_paused_intent_and_exact_suffix",
+      "executable_streaming_seek_starts_a_new_guard_at_the_exact_source_suffix",
+      "network_playback::network_owner_nonseekable_pause_mute_resume_preserves_pcm_and_src_tail_once",
+      "resume_and_seek_are_rejected_while_mute_and_volume_still_apply",
+      "worker::sendspin_tests::seek_is_refused_and_pause_stop_or_cancellation_close_the_source",
+      "unknown_audible_timing_is_not_replaced_with_a_software_restart_cursor"
+    ]
+  },
+  "limits": "ALSA reported an estimated audible cursor on the null slave. The earlier Mac records measured Core Audio Engine commands and reported unknown audible timing. Direct earph seek CLI execution on Mac remains open in the release plan."
+}

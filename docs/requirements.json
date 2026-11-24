@@ -218,7 +218,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/desktop/native-output-transport-linux-20261119.json"
+        "evidence/desktop/native-output-transport-linux-20261119.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
       ]
     },
     {
@@ -320,7 +321,8 @@
         "crates/earph-engine/tests/owner.rs",
         "crates/earph-engine/tests/cli.rs",
         "evidence/dsp/final-review-verification-20261118.json",
-        "evidence/local-playback/linux-canonical-20261118.json"
+        "evidence/local-playback/linux-canonical-20261118.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
       ]
     },
     {
@@ -550,7 +552,9 @@
         "evidence/local-playback/coreaudio-engine-20261118.json",
         "evidence/local-playback/coreaudio-system-20261121.json",
         "evidence/profiles/device-discovery-linux-20261119.json",
-        "evidence/profiles/macos-device-discovery-20261119.json"
+        "evidence/profiles/macos-device-discovery-20261119.json",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ]
     },
     {
@@ -572,7 +576,8 @@
       "evidence": [
         "alsa-spike.md",
         "evidence/alsa/host-system.json",
-        "evidence/alsa/matrix.json"
+        "evidence/alsa/matrix.json",
+        "evidence/output/backend-20261124/linux-route-test.json"
       ]
     },
     {
@@ -594,7 +599,9 @@
       "evidence": [
         "alsa-spike.md",
         "evidence/alsa/matrix.json",
-        "evidence/profiles/macos-device-discovery-20261119.json"
+        "evidence/profiles/macos-device-discovery-20261119.json",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ]
     },
     {
@@ -622,7 +629,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/local-playback/native-timing-observations-20261121.json",
         "evidence/local-playback/coreaudio-running-retreat-20261122.json",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
       ]
     },
     {
@@ -672,7 +680,9 @@
         "crates/earph-engine/src/output/coreaudio.rs",
         "crates/earph-coreaudio/PLAYBACK.md",
         "crates/earph-engine/PLAYBACK.md",
-        "evidence/local-playback/linux-canonical-20261118.json"
+        "evidence/local-playback/linux-canonical-20261118.json",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ]
     },
     {
@@ -716,14 +726,17 @@
         "DSP-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/macos-components-verification-20261118.json",
         "evidence/dsp/linux-src-native-release-verification-20261118.json",
         "evidence/dsp/macos-src-native-release-verification-20261118.json",
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "evidence/dsp/ac26-linux-20261124/fir-provenance.json",
+        "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json"
       ]
     },
     {
@@ -742,12 +755,13 @@
         "DSP-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/macos-components-verification-20261118.json",
         "evidence/dsp/linux-src-native-release-verification-20261118.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac25-linux-20261124/peq-qualification.json"
       ]
     },
     {
@@ -1063,7 +1077,8 @@
         "evidence/profiles/task2a-precommit-verification-20261118.json",
         "evidence/profiles/task3a-integrated-precommit-verification-20261118.json",
         "evidence/profiles/macos-task3a-integrated-precommit-root-verification-20261118.json",
-        "evidence/desktop/native-profiles-dsp-linux-20261119.json"
+        "evidence/desktop/native-profiles-dsp-linux-20261119.json",
+        "evidence/profiles/profile-selection-20261124.json"
       ]
     },
     {
@@ -1084,7 +1099,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/profiles/observed-associations-linux-precommit-20261119.json",
-        "evidence/profiles/macos-software-profile-association-20261119.json"
+        "evidence/profiles/macos-software-profile-association-20261119.json",
+        "evidence/profiles/profile-selection-20261124.json"
       ]
     },
     {
@@ -1111,7 +1127,8 @@
         "evidence/desktop/native-packages-linux-20261119.json",
         "evidence/desktop/native-fir-packages-linux-20261119.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
-        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "evidence/profiles/profile-selection-20261124.json"
       ]
     },
     {
@@ -1313,7 +1330,8 @@
         "evidence/diagnostics/reads-linux-20261119.json",
         "evidence/desktop/signal-path-linux-20261119.json",
         "evidence/desktop/native-zero-linux-20261120.json",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/diagnostics/signal-path-comparison-20261124.json"
       ]
     },
     {
@@ -1334,7 +1352,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/diagnostics/reads-linux-20261119.json",
-        "evidence/desktop/signal-path-linux-20261119.json"
+        "evidence/desktop/signal-path-linux-20261119.json",
+        "evidence/diagnostics/signal-path-comparison-20261124.json"
       ]
     },
     {
@@ -1607,7 +1626,8 @@
         "evidence/packaging/simple-player-candidates-20261122.json",
         "evidence/packaging/macos-user-install-20261121.json",
         "evidence/packaging/macos-player-delivery-20261122.json",
-        "evidence/packaging/macos-attach-only-delivery-20261122.json"
+        "evidence/packaging/macos-attach-only-delivery-20261122.json",
+        "evidence/packaging/installer-recovery-linux-20261124.json"
       ]
     },
     {
@@ -1691,8 +1711,11 @@
         "control-transcripts.json",
         "ffi-test-results.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/ffi/linux-kotlin-volume-20261120.json",
+        "evidence/ffi/macos-swift-hosted-20261120.json"
+      ],
       "requirement_ids": [
         "ARCH-02",
         "CTL-01",
@@ -1830,8 +1853,10 @@
         "transport-timeline.json",
         "recovery-state.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "pass",
+      "evidence": [
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
+      ],
       "requirement_ids": [
         "PLAY-02",
         "PLAY-06",
@@ -1951,8 +1976,11 @@
         "upnp-conformance.json",
         "controller-results.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/network/music-assistant-track-linux-20261121.json",
+        "evidence/network/upnp-muted-transport-20261122.json"
+      ],
       "requirement_ids": [
         "SRC-01"
       ]
@@ -2046,8 +2074,11 @@
         "network-security-tests.json",
         "parser-fuzz-summary.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/network/uri-staging-linux-20261119.json",
+        "evidence/sendspin/pairing-linux-20261120.json"
+      ],
       "requirement_ids": [
         "SRC-06",
         "SAFE-05"
@@ -2064,9 +2095,11 @@
         "hardware-matrix.json",
         "backend-negotiation.json"
       ],
-      "status": "not_run",
+      "status": "partial",
       "evidence": [
-        "alsa-spike.md"
+        "alsa-spike.md",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ],
       "requirement_ids": [
         "OUT-01",
@@ -2084,8 +2117,10 @@
       "evidence_required": [
         "linux-route-test.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/output/backend-20261124/linux-route-test.json"
+      ],
       "requirement_ids": [
         "OUT-02"
       ]
@@ -2139,9 +2174,10 @@
         "peq-response.csv",
         "numeric-test-results.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac25-linux-20261124/peq-qualification.json"
       ],
       "requirement_ids": [
         "DSP-02",
@@ -2159,9 +2195,10 @@
         "convolution-comparison.json",
         "fir-provenance.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac26-linux-20261124/fir-provenance.json"
       ],
       "requirement_ids": [
         "DSP-02"
@@ -2178,9 +2215,10 @@
         "resampler-benchmarks.json",
         "response-data.csv"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json"
       ],
       "requirement_ids": [
         "DSP-02"
@@ -2286,8 +2324,11 @@
         "endurance.json",
         "memory-trace.csv"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
+        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json"
+      ],
       "requirement_ids": [
         "DSP-08",
         "OBS-03"
@@ -2326,8 +2367,11 @@
         "privacy-tests.json",
         "redaction-report.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/diagnostics/preview-linux-20261119.json",
+        "evidence/diagnostics/artifacts-linux-software-20261119.json"
+      ],
       "requirement_ids": [
         "SAFE-05",
         "SAFE-06",
@@ -2346,8 +2390,10 @@
         "profile-selection.json",
         "profile-roundtrip.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/profiles/profile-selection-20261124.json"
+      ],
       "requirement_ids": [
         "PROF-01",
         "PROF-02",
@@ -2407,8 +2453,10 @@
       "evidence_required": [
         "signal-path-comparison.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/diagnostics/signal-path-comparison-20261124.json"
+      ],
       "requirement_ids": [
         "OBS-01",
         "OBS-02"
@@ -2621,7 +2669,8 @@
         "evidence/packaging/software-linux-20261120.json",
         "evidence/packaging/packaged-gui-linux-20261120.json",
         "evidence/packaging/simple-player-candidates-20261122.json",
-        "evidence/packaging/macos-player-delivery-20261122.json"
+        "evidence/packaging/macos-player-delivery-20261122.json",
+        "evidence/packaging/installer-recovery-linux-20261124.json"
       ],
       "requirement_ids": [
         "REL-03",

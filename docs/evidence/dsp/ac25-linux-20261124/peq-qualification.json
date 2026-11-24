@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "product": "earph-engine",
+  "commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+  "build_id": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "executable_sha256": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+  "status": "pass",
+  "harness_version": "Earph 0.1.0 debug executable and independent Ruby PCM comparisons",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "fixture": "Synthetic owned PCM and FIR WAVs. All audio stayed in a temporary capture or null device."
+  },
+  "evidence_id": "peq-live-and-numerics-linux-20261124",
+  "acceptance_ids": [
+    "AC-25"
+  ],
+  "acceptance": {
+    "AC-25": "pass"
+  },
+  "requirement_ids": [
+    "DSP-02",
+    "DSP-03"
+  ],
+  "requirements": {
+    "DSP-02": "partial",
+    "DSP-03": "pass"
+  },
+  "scope": "Numerical gain and EQ, coefficient changes in a running local session and validation before activation. DSP-03 combines AC-25 with the linked AC-24 and rate compiler cases.",
+  "started_at": "2026-11-24T15:37:23Z",
+  "finished_at": "2026-11-24T15:38:22Z",
+  "command": [
+    "earph-engine render-graph --runtime <private> --graph <graph> --sample-format signed32 --gain-db 0 --ramp-frames 0 --quantum 64 --output <capture> -- <wave>",
+    "earph-engine owner --runtime <private>"
+  ],
+  "procedure": [
+    "For each listed rate, render a mono signed16 impulse of 8192 through a 1000 Hz, Q 0.707, -6 dB peaking filter. Include the reported tail.",
+    "Divide the signed32 capture by 8192 × 65536. Measure its complex DFT magnitude at DC, 1000 Hz and 0.4 times the rate.",
+    "Compute the analog reference from A = 10^(gain_db / 40) and z = tan(pi*f/rate) / tan(pi*1000/rate). Divide hypot(1-z², z*A/Q) by hypot(1-z², z/(A*Q)).",
+    "Select and consent to a private ALSA file-to-null route with a 64-frame period and 256-frame buffer. Queue 49152 signed16 stereo frames.",
+    "Generate each left sample by rounding 12000 × sin(2πn/48). Negate it for the right channel. Use the default -40 dB software volume.",
+    "Prepare and commit the -6 dB graph. Unmute and observe playing before submitting each invalid graph.prepare. Recheck the active graph, revision and epoch.",
+    "While playing unmuted, prepare and commit -12 dB with the same frequency and Q. Inspect state and graph. Wait for the FIFO to drain.",
+    "Measure capture progress for 80 ms while muted. Unmute, wait for idle and compare two 960-frame settled windows using the fundamental magnitude."
+  ],
+  "expected_result": "Each response stays within 0.01 dB of its analog reference. Invalid parameters leave the active graph intact. Replacing coefficients enters muted rebuffering until an explicit unmute. Settled output levels agree within half a signed16 unit.",
+  "observed_result": {
+    "retained_48khz": {
+      "filter_fixtures": 8,
+      "frequency_measurements": 64,
+      "maximum_absolute_error_db": 5.992362162032805e-11
+    },
+    "independent_impulse_measurements": {
+      "44100": {
+        "rows": [
+          {
+            "hz": 0,
+            "expected_db": 0.0,
+            "measured_db": -6.471492104547095e-08,
+            "absolute_error_db": 6.471492104547095e-08
+          },
+          {
+            "hz": 1000,
+            "expected_db": -6.000000000000001,
+            "measured_db": -6.000000004259078,
+            "absolute_error_db": 4.259077535095912e-09
+          },
+          {
+            "hz": 17640.0,
+            "expected_db": -0.006976659235905969,
+            "measured_db": -0.006976621877311667,
+            "absolute_error_db": 3.73585943022961e-08
+          }
+        ],
+        "captured_frames": 249,
+        "sha256": "3f1099462e93c8d67dc72d2a8dda8b87607b6d959607087f1c54621c6577b1ee"
+      },
+      "48000": {
+        "rows": [
+          {
+            "hz": 0,
+            "expected_db": 0.0,
+            "measured_db": -8.089365138217678e-08,
+            "absolute_error_db": 8.089365138217678e-08
+          },
+          {
+            "hz": 1000,
+            "expected_db": -6.000000000000001,
+            "measured_db": -5.999999946481922,
+            "absolute_error_db": 5.3518078857450746e-08
+          },
+          {
+            "hz": 19200.0,
+            "expected_db": -0.005886142925652779,
+            "measured_db": -0.005886132927091949,
+            "absolute_error_db": 9.998560829976855e-09
+          }
+        ],
+        "captured_frames": 270,
+        "sha256": "b58665ad58b1c684a8667783c277da2abb773646e7482fae2fc8fefccae91ac5"
+      },
+      "88200": {
+        "rows": [
+          {
+            "hz": 0,
+            "expected_db": 0.0,
+            "measured_db": -9.707238174901783e-08,
+            "absolute_error_db": 9.707238174901783e-08
+          },
+          {
+            "hz": 1000,
+            "expected_db": -6.000000000000001,
+            "measured_db": -5.999999863233736,
+            "absolute_error_db": 1.3676626497982625e-07
+          },
+          {
+            "hz": 35280.0,
+            "expected_db": -0.001740087345550464,
+            "measured_db": -0.0017401564150247694,
+            "absolute_error_db": 6.906947430532565e-08
+          }
+        ],
+        "captured_frames": 495,
+        "sha256": "8e38fa8c5183fb3b30341d1bf6cf7200b82ff86f2d02d61ce60cc52e1e24b325"
+      },
+      "96000": {
+        "rows": [
+          {
+            "hz": 0,
+            "expected_db": 0.0,
+            "measured_db": -9.707238174901783e-08,
+            "absolute_error_db": 9.707238174901783e-08
+          },
+          {
+            "hz": 1000,
+            "expected_db": -6.000000000000001,
+            "measured_db": -5.9999999682898455,
+            "absolute_error_db": 3.171015539038535e-08
+          },
+          {
+            "hz": 38400.0,
+            "expected_db": -0.0014686319493232138,
+            "measured_db": -0.0014686477956017351,
+            "absolute_error_db": 1.5846278521346527e-08
+          }
+        ],
+        "captured_frames": 538,
+        "sha256": "c1e3e81fe7f65eed9a3a372aa7bfeed3125cca0f95dba0f84bb04819764de3ec"
+      },
+      "176400": {
+        "rows": [
+          {
+            "hz": 0,
+            "expected_db": 0.0,
+            "measured_db": -1.7796603403525167e-07,
+            "absolute_error_db": 1.7796603403525167e-07
+          },
+          {
+            "hz": 1000,
+            "expected_db": -6.000000000000001,
+            "measured_db": -5.99999997711219,
+            "absolute_error_db": 2.2887810757765692e-08
+          },
+          {
+            "hz": 70560.0,
+            "expected_db": -0.00043476760217375863,
+            "measured_db": -0.00043479747487914784,
+            "absolute_error_db": 2.987270538920561e-08
+          }
+        ],
+        "captured_frames": 987,
+        "sha256": "f08fc7da60938d97f4a0e4fd36b5fb4827a1e4af2b68d08a3347fe3601431c10"
+      },
+      "192000": {
+        "rows": [
+          {
+            "hz": 0,
+            "expected_db": 0.0,
+            "measured_db": -1.6178730216164888e-08,
+            "absolute_error_db": 1.6178730216164888e-08
+          },
+          {
+            "hz": 1000,
+            "expected_db": -6.000000000000001,
+            "measured_db": -5.999999599558107,
+            "absolute_error_db": 4.0044189386634343e-07
+          },
+          {
+            "hz": 76800.0,
+            "expected_db": -0.0003669768660056663,
+            "measured_db": -0.00036677088335220745,
+            "absolute_error_db": 2.0598265345884948e-07
+          }
+        ],
+        "captured_frames": 1074,
+        "sha256": "a7732e211dec99d52cb4c58a10134c7dc0624a8d21648c921347d64300f42c0c"
+      }
+    },
+    "maximum_absolute_error_db": 4.0044189386634343e-07,
+    "response_tolerance_db": 0.01,
+    "live_update": {
+      "before": {
+        "revision": 9,
+        "transport": "playing",
+        "muted": false,
+        "epoch": 1,
+        "graph_hash": "5db6486f4d28dc9fc944da9cc8f6e44a433f72b3d408919c8689270c3254f0fe",
+        "activation_frame": 0,
+        "gain_db": -6
+      },
+      "rejections": [
+        {
+          "invalid_field": "frequency_hz",
+          "parameters": {
+            "frequency_hz": 0,
+            "q": 0.707,
+            "gain_db": -6
+          },
+          "status": "failed",
+          "error": {
+            "code": "GRAPH_INVALID",
+            "message": "equalizer design is not numerically qualified"
+          },
+          "active_and_revision_unchanged": true
+        },
+        {
+          "invalid_field": "frequency_hz",
+          "parameters": {
+            "frequency_hz": 24000,
+            "q": 0.707,
+            "gain_db": -6
+          },
+          "status": "failed",
+          "error": {
+            "code": "GRAPH_INVALID",
+            "message": "equalizer design is not numerically qualified"
+          },
+          "active_and_revision_unchanged": true
+        },
+        {
+          "invalid_field": "q",
+          "parameters": {
+            "frequency_hz": 1000,
+            "q": 0,
+            "gain_db": -6
+          },
+          "status": "failed",
+          "error": {
+            "code": "GRAPH_INVALID",
+            "message": "equalizer design is not numerically qualified"
+          },
+          "active_and_revision_unchanged": true
+        },
+        {
+          "invalid_field": "q",
+          "parameters": {
+            "frequency_hz": 1000,
+            "q": 100,
+            "gain_db": -6
+          },
+          "status": "failed",
+          "error": {
+            "code": "GRAPH_INVALID",
+            "message": "equalizer design is not numerically qualified"
+          },
+          "active_and_revision_unchanged": true
+        },
+        {
+          "invalid_field": "gain_db",
+          "parameters": {
+            "frequency_hz": 1000,
+            "q": 0.707,
+            "gain_db": -100
+          },
+          "status": "failed",
+          "error": {
+            "code": "GRAPH_INVALID",
+            "message": "equalizer design is not numerically qualified"
+          },
+          "active_and_revision_unchanged": true
+        },
+        {
+          "invalid_field": "gain_db",
+          "parameters": {
+            "frequency_hz": 1000,
+            "q": 0.707,
+            "gain_db": 100
+          },
+          "status": "failed",
+          "error": {
+            "code": "GRAPH_INVALID",
+            "message": "equalizer design is not numerically qualified"
+          },
+          "active_and_revision_unchanged": true
+        }
+      ],
+      "update": {
+        "revision": 11,
+        "transport": "buffering",
+        "muted": true,
+        "epoch": 2,
+        "graph_hash": "ee20f6c9d0a9d7d2ac27be633a67d0598df87e6e7bd948a38e4e019adc4493b3",
+        "activation_frame": 0,
+        "gain_db": -12,
+        "source_position_frames": 29056,
+        "capture_frames_before_unmute": 29056,
+        "same_session": true,
+        "muted_capture_observation_ms": 80,
+        "frames_added_in_observation": 0
+      },
+      "capture": {
+        "format": "signed16 little-endian stereo",
+        "source_frames": 49152,
+        "source_peak_signed16": 12000,
+        "software_gain_db": -40,
+        "center_hz": 1000,
+        "q": 0.707,
+        "captured_frames": 49600,
+        "sha256": "265b037446bbbb4759a267fccaaadaced148ebff7de6e1afbcad8832a624fb48",
+        "source_sha256": "f2acab09eaeaf5d35af614e108b047fe88c153619f519a3c02709832c40f57cd",
+        "stereo_opposites": true,
+        "window_tolerance_lsb": 0.5,
+        "windows": [
+          {
+            "peq_gain_db": -6,
+            "first_capture_frame": 480,
+            "window_frames": 960,
+            "expected_peak_signed16": 60.14246803527269,
+            "measured_peak_signed16": 60.379787071123125,
+            "absolute_error_lsb": 0.23731903585043312
+          },
+          {
+            "peq_gain_db": -12,
+            "first_capture_frame": 29536,
+            "window_frames": 960,
+            "expected_peak_signed16": 30.142637178114953,
+            "measured_peak_signed16": 30.112128137409048,
+            "absolute_error_lsb": 0.030509040705904766
+          }
+        ],
+        "ended": "idle",
+        "saturations": 0
+      }
+    }
+  },
+  "linked_evidence": [
+    {
+      "path": "../offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59",
+      "covers": "AC-24 compiler fixtures and frozen Engine executable identity. Source inputs match the recorded commit."
+    },
+    {
+      "path": "../offline-20261124/component-results.json",
+      "sha256": "b9ae7984903446e424accde818ca2c4decb1acc115e5cf77bdf0c27c12e40a7d",
+      "covers": "PEQ impulse, sweep, DC, finite limits and time-domain comparisons. The gain test preserves channel order and headroom. The rate compiler rejects implicit rate and channel changes."
+    },
+    {
+      "path": "../offline-20261124/peq-response.csv",
+      "sha256": "ff8142a3619d6d59558b61668b9b29390a796322a7f9471aaad7524c4e9c2394",
+      "covers": "64 frequency-response measurements across eight 48 kHz filter fixtures."
+    },
+    {
+      "path": "../offline-20261124/numeric-test-results.json",
+      "sha256": "ee9cb4796fe9c8bfe14a0747c631237044b1b2ebfe1184f3da5b2264fd62244d",
+      "covers": "Independent analog references, exact filter parameters and numerical errors."
+    }
+  ],
+  "limitations": "The owner reported activation frame zero in each new graph epoch. Output windows use capture frame positions. The recorded capture includes the filter tail. This software qualification makes no claim about physical device timing or audible transitions."
+}
