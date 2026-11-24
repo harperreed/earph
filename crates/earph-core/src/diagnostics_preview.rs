@@ -57,6 +57,83 @@ pub const MISSING_DIAGNOSTIC_EVIDENCE: [MissingEvidence; 5] = [
     MissingEvidence::RuntimeExecutableIdentity,
     MissingEvidence::ExecutionCheckout,
 ];
+/// The operating system family that this owner binary runs on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HostOs {
+    Linux,
+    Macos,
+    Other,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HostArchitecture {
+    X86_64,
+    Aarch64,
+    Other,
+}
+/// The three leading numbers of a kernel release. The text after them never enters a report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OsRelease {
+    pub major: u32,
+    pub minor: u32,
+    pub patch: u32,
+}
+impl OsRelease {
+    pub fn parse(text: &str) -> Option<Self> {
+        fn number(text: &str) -> Option<u32> {
+            let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+            (digits > 0).then(|| text[..digits].parse().ok())?
+        }
+        let mut parts = text.splitn(3, '.');
+        let whole = |part: &str| number(part).filter(|_| part.bytes().all(|b| b.is_ascii_digit()));
+        Some(Self {
+            major: whole(parts.next()?)?,
+            minor: whole(parts.next()?)?,
+            patch: number(parts.next()?)?,
+        })
+    }
+}
+/// Where the owner runs. The compiled target and the dependency lock stay in `running_build`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiagnosticEnvironment {
+    pub os: HostOs,
+    pub architecture: HostArchitecture,
+    #[serde(deserialize_with = "nullable")]
+    pub os_release: Option<OsRelease>,
+    #[serde(deserialize_with = "nullable")]
+    pub os_release_unavailable_reason: Option<UnavailableReason>,
+}
+impl DiagnosticEnvironment {
+    /// Describes the system of the binary that contains this code.
+    pub fn of_this_binary(os_release: Option<OsRelease>) -> Self {
+        Self {
+            os: match std::env::consts::OS {
+                "linux" => HostOs::Linux,
+                "macos" => HostOs::Macos,
+                _ => HostOs::Other,
+            },
+            architecture: match std::env::consts::ARCH {
+                "x86_64" => HostArchitecture::X86_64,
+                "aarch64" => HostArchitecture::Aarch64,
+                _ => HostArchitecture::Other,
+            },
+            os_release,
+            os_release_unavailable_reason: os_release
+                .is_none()
+                .then_some(UnavailableReason::NotObserved),
+        }
+    }
+    fn valid(&self) -> bool {
+        match self.os_release_unavailable_reason {
+            None => self.os_release.is_some(),
+            Some(UnavailableReason::NotObserved) => self.os_release.is_none(),
+            Some(_) => false,
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiagnosticBundle {
@@ -67,6 +144,7 @@ pub struct DiagnosticBundle {
     pub metrics: MetricsReport,
     pub history: EventsReport,
     pub running_build: RunningBuildProvenance,
+    pub environment: DiagnosticEnvironment,
     pub test_inventory: TestInventory,
     pub reproduction: ReproductionCoverage,
     pub missing_evidence: [MissingEvidence; 5],
@@ -88,6 +166,7 @@ impl DiagnosticBundle {
             || self.signal_path.requested.software_gain_zero
                 != self.history.snapshot.software_gain_zero
             || self.history.has_more
+            || !self.environment.valid()
             || self.missing_evidence != MISSING_DIAGNOSTIC_EVIDENCE
             || self.omitted_categories != DIAGNOSTIC_OMISSIONS
         {

@@ -187,6 +187,9 @@ impl EngineOwner {
         let records = profiles::restore(&runtime, session.profile_references())?;
         session.restore_profile_records(records)?;
         session = session.with_diagnostic_build(build_provenance())?;
+        if let Some(release) = host_os_release() {
+            session = session.with_diagnostic_os_release(release)?;
+        }
         let endpoint = serde_json::to_vec(&Endpoint {
             schema_version: 1,
             socket,
@@ -235,6 +238,15 @@ pub const fn control_frame_limit() -> usize {
 }
 
 /// Sends one shared command document to the existing owner.
+/// Reads the kernel release of this host. Only its three leading numbers leave this function.
+/// Linux alone is read; every other system reports the release as not observed.
+fn host_os_release() -> Option<earph_core::diagnostics::OsRelease> {
+    #[cfg(target_os = "linux")]
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").ok();
+    #[cfg(not(target_os = "linux"))]
+    let release: Option<String> = None;
+    earph_core::diagnostics::OsRelease::parse(&release?)
+}
 pub fn request(runtime: &Path, command: &[u8]) -> Result<Vec<u8>, EngineError> {
     let runtime = runtime::directory(runtime, false)?;
     let bytes = runtime::read(&runtime.join("endpoint.json"), 256)?.ok_or(UNAVAILABLE)?;

@@ -600,6 +600,16 @@ fn preview(ui: &mut egui::Ui, read: &PreviewRead) {
             "Missing evidence: {:?}; omitted categories: {:?}",
             bundle.missing_evidence, bundle.omitted_categories
         ));
+        let environment = bundle.environment;
+        ui.label(format!(
+            "Environment: {:?} on {:?}; kernel release {}",
+            environment.os,
+            environment.architecture,
+            environment.os_release.map_or_else(
+                || "not observed".into(),
+                |release| format!("{}.{}.{}", release.major, release.minor, release.patch)
+            )
+        ));
         ui.collapsing("Compiled package provenance", |ui| {
             ui.label(
                 serde_json::to_string_pretty(&bundle.running_build)

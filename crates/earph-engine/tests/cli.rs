@@ -390,6 +390,15 @@ fn cli_diagnostic_reads_use_actual_owner_and_preserve_unavailable_metrics() {
                     .unwrap();
             assert_eq!(bundle.running_build, *earph_engine::build_provenance());
             assert!(bundle.running_build.record.is_some());
+            // The owner read the kernel release of this host at startup.
+            let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap();
+            let environment = bundle.environment;
+            assert_eq!(environment.os, earph_core::diagnostics::HostOs::Linux);
+            assert_eq!(
+                environment.os_release,
+                earph_core::diagnostics::OsRelease::parse(&release)
+            );
+            assert!(environment.os_release.is_some());
         }
         assert_eq!(call(&runtime, &command).stdout, output.stdout);
     }

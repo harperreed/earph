@@ -305,6 +305,86 @@ mod tests {
         assert!(metrics.report.underruns.value.is_none());
     }
     #[test]
+    fn a_bundle_from_a_state_holding_private_values_contains_none_of_them() {
+        let mut session = retained_observation();
+        // A host name, a device name, a user path, and a persistent device ID.
+        session.state.zone_id = ZoneId::new("secret-host.local").unwrap();
+        session.state.output = Some(
+            serde_json::from_value(serde_json::json!({
+                "backend":"alsa","route":"system","endpoint":"hw:CARD=SecretDac,DEV=0",
+                "device_id":"usb-secret-serial-0001","profile_id":"secret-profile",
+                "period_frames":64,"buffer_frames":256,
+                "volume_mode":"software","fidelity":"compatible_conversion"
+            }))
+            .unwrap(),
+        );
+        session.state.active_entry_id =
+            Some(QueueEntryId::new("/home/secret-user/Music/track.flac").unwrap());
+        let device = "d".repeat(64);
+        let observation = session.state.observation.pcm_mut().unwrap();
+        observation.backend.as_mut().unwrap().device_identity_sha256 =
+            Some(device.clone().try_into().unwrap());
+        let mut session = session
+            .with_diagnostic_os_release(OsRelease::parse("7.0.0-44-secret-kernel").unwrap())
+            .unwrap();
+        session
+            .prepare_diagnostic_preview(&RequestId::new("secret-request").unwrap(), 5)
+            .unwrap();
+        let candidate = session.diagnostics.candidate.as_ref().unwrap();
+        let bytes = candidate.read.report.bytes.to_lowercase();
+        // The retained observation also holds the owner, a media path, and two free-form strings.
+        for secret in [
+            "secret",
+            "hw:card",
+            "/home",
+            "private-owner",
+            "/private/",
+            "private diagnostic",
+            "private unrecognized",
+            &device,
+        ] {
+            assert!(!bytes.contains(secret), "bundle leaked {secret}");
+        }
+        let bundle = DiagnosticBundle::decode(candidate.read.report.bytes.as_bytes()).unwrap();
+        assert_eq!(
+            bundle.environment.os_release,
+            Some(OsRelease {
+                major: 7,
+                minor: 0,
+                patch: 0
+            })
+        );
+        assert!(bundle.environment.os_release_unavailable_reason.is_none());
+        // The release binds once, before any diagnostic observation.
+        assert!(
+            session
+                .with_diagnostic_os_release(OsRelease::parse("7.0.1").unwrap())
+                .is_err()
+        );
+    }
+    #[test]
+    fn an_os_release_keeps_three_leading_numbers_and_no_text() {
+        let release = |major, minor, patch| {
+            Some(OsRelease {
+                major,
+                minor,
+                patch,
+            })
+        };
+        assert_eq!(OsRelease::parse("7.0.0-44-generic\n"), release(7, 0, 0));
+        assert_eq!(OsRelease::parse("26.4.1"), release(26, 4, 1));
+        for text in ["", "7.0", "7.0.x", "host-7.0.0", "7.0.99999999999"] {
+            assert_eq!(OsRelease::parse(text), None, "{text}");
+        }
+        let unbound = retained_observation();
+        let environment = unbound.diagnostic_environment();
+        assert!(environment.os_release.is_none());
+        assert_eq!(
+            environment.os_release_unavailable_reason,
+            Some(UnavailableReason::NotObserved)
+        );
+    }
+    #[test]
     fn saturation_changes_the_reported_fidelity_status_until_processing_resets() {
         let processing = |saturation_count| PlaybackProcessingObservation {
             resident_bytes: 0,
@@ -450,6 +530,7 @@ pub(super) struct DiagnosticCandidate {
 #[derive(Clone)]
 pub(super) struct DiagnosticState {
     build: Arc<crate::provenance::RunningBuildProvenance>,
+    os_release: Option<OsRelease>,
     initialized: bool,
     observed: bool,
     candidate: Option<DiagnosticCandidate>,
@@ -466,6 +547,7 @@ impl Default for DiagnosticState {
             build: Arc::new(crate::provenance::RunningBuildProvenance::unavailable(
                 crate::provenance::BuildUnavailableReason::NotProvided,
             )),
+            os_release: None,
             initialized: false,
             observed: false,
             candidate: None,
@@ -497,6 +579,23 @@ impl Session {
         self.diagnostics.build = build;
         self.diagnostics.initialized = true;
         Ok(self)
+    }
+    /// Binds the kernel release that the Engine read on this host, before any diagnostic read.
+    pub fn with_diagnostic_os_release(mut self, release: OsRelease) -> Result<Self, EngineError> {
+        if self.diagnostics.os_release.is_some()
+            || self.diagnostics.observed
+            || self.diagnostics.candidate.is_some()
+        {
+            return Err(EngineError::new(
+                ErrorCode::AssetInvalid,
+                "diagnostic environment is already bound",
+            ));
+        }
+        self.diagnostics.os_release = Some(release);
+        Ok(self)
+    }
+    fn diagnostic_environment(&self) -> DiagnosticEnvironment {
+        DiagnosticEnvironment::of_this_binary(self.diagnostics.os_release)
     }
     pub(super) fn retain_diagnostic_observation(&mut self, command: &Command) {
         self.diagnostics.observed |= command.is_diagnostic() || command.is_diagnostic_artifact();
@@ -621,6 +720,7 @@ impl Session {
             metrics: metrics.report.clone(),
             history,
             running_build: (*self.diagnostics.build).clone(),
+            environment: self.diagnostic_environment(),
             test_inventory: TestInventory::NotAttached,
             reproduction: ReproductionCoverage::Incomplete,
             missing_evidence: MISSING_DIAGNOSTIC_EVIDENCE,

@@ -212,7 +212,20 @@ Both retain component sorting and u64 little-endian hash framing.
 The record includes the dependency lock and selected source inputs, rather than every checkout file or build setting.
 Unknown compiler, target, profile, and Git facts stay explicitly unavailable.
 The preview runs no Git or build command.
+
+The bundle's `environment` says where the owner runs.
+`os` and `architecture` come from the binary that the owner executes.
+`os_release` holds the three leading numbers of the kernel release.
+The Engine reads it once at startup, on Linux from `/proc/sys/kernel/osrelease`, and binds it before any diagnostic read.
+The text after those numbers never enters the bundle, and Earph reads no host name.
+Every other system reports the release as `not_observed`; a Mac release reader is not written.
+The compiled target, the commit, and the dependency lock stay in `running_build`.
+The selected and observed backend stay in `signal_path`.
+The backend library version and the driver stay unreported.
+
+An owner knows no fixture and no test outcome, so it attaches none.
 Test inventory remains `not_attached`; reproduction remains `incomplete`.
+A test run that needs both can name this bundle by its SHA256 in its own evidence record. This build adds no such binding.
 
 ## Explicit artifact publication
 
