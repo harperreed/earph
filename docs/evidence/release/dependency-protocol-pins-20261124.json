@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "evidence_id": "release-dependency-protocol-pins-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "source_commit": "3ccd50d19893d26151e4027b9bd00acba6916ef5",
+  "product": "Earph workspace dependency and protocol inventory",
+  "requirement_ids": [
+    "REL-02"
+  ],
+  "requirements": {
+    "REL-02": "pass"
+  },
+  "acceptance_ids": [
+
+  ],
+  "scope": "REL-02 engineering selection, revision pinning and isolation of the two upstream candidates. Candidate qualification statuses remain as recorded in the dependency inventory.",
+  "expected_result": "Every selected dependency has an exact source revision or version. Unselected candidates have a recorded decision. Protocol pins match the first-party implementing sources.",
+  "observed_result": {
+    "registry_packages_matched": 533,
+    "identity_comparison": "The inventory and Cargo.lock have exactly the same sorted external package names, versions and registry sources. Every locked registry archive has a 64-digit SHA-256.",
+    "candidate_decisions": [
+      {
+        "candidate": "symphonia",
+        "disposition": "selected",
+        "package": "symphonia",
+        "version": "0.6.1",
+        "cargo_archive_sha256": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "inventory_qualification": "partial"
+      },
+      {
+        "candidate": "rubato",
+        "disposition": "selected",
+        "package": "rubato",
+        "version": "5.1.0",
+        "cargo_archive_sha256": "6b4da228e06632d025557f798114057cf27a4c6a71d40024c84d6db82fa5ef4a",
+        "inventory_qualification": "partial"
+      },
+      {
+        "candidate": "rustfft",
+        "disposition": "not_adopted",
+        "implemented_choice": "The owned 512-point radix-two kernel implements convolution."
+      },
+      {
+        "candidate": "camilladsp",
+        "disposition": "not_adopted",
+        "implemented_choice": "The first-party graph executes PEQ, FIR and routing. A bounded importer accepts a filter fragment. CamillaDSP library types and API changes do not enter the runtime."
+      },
+      {
+        "candidate": "sendspin-rs",
+        "disposition": "not_adopted",
+        "implemented_choice": "The first-party earph-sendspin crate implements the pinned protocol. The Rust SDK was examined as a candidate and remains outside the locked graph."
+      },
+      {
+        "candidate": "uniffi",
+        "disposition": "selected",
+        "package": "uniffi",
+        "version": "0.32.2",
+        "cargo_archive_sha256": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "inventory_qualification": "partial"
+      },
+      {
+        "candidate": "Core Audio",
+        "disposition": "selected",
+        "package": "objc2-core-audio",
+        "version": "0.3.2",
+        "cargo_archive_sha256": "e1eebcea8b0dbff5f7c8504f3107c68fc061a3eb44932051c8cf8a68d969c3b2",
+        "inventory_qualification": "partial"
+      },
+      {
+        "candidate": "ALSA",
+        "disposition": "selected",
+        "package": "alsa-sys",
+        "version": "0.6.1",
+        "cargo_archive_sha256": "f0320138053ef93099f168102c37b46ac0b9c53affc56ef7696633ad5477e2be",
+        "inventory_qualification": "partial"
+      },
+      {
+        "candidate": "Linux GUI",
+        "disposition": "selected",
+        "package": "eframe",
+        "version": "0.37.0",
+        "cargo_archive_sha256": "9c5642501a65ca657d05f00c643a5c14ff2346cb3818032bfe23d58e1f8e5f84",
+        "inventory_qualification": "partial"
+      },
+      {
+        "candidate": "operational store",
+        "disposition": "selected",
+        "revision": "versioned JSON checkpoints v1",
+        "inventory_qualification": "partial"
+      }
+    ],
+    "network_protocol_pins": [
+      {
+        "name": "Sendspin",
+        "pins": [
+          "Sendspin/spec@9d2f15ee8f172c67ce00dc0d9f6603c3b1030d9f"
+        ],
+        "sources": [
+          "crates/earph-sendspin/src/lib.rs"
+        ]
+      },
+      {
+        "name": "UPnP",
+        "pins": [
+          "urn:schemas-upnp-org:control-1-0",
+          "urn:schemas-upnp-org:device-1-0",
+          "urn:schemas-upnp-org:device:MediaRenderer:1",
+          "urn:schemas-upnp-org:event-1-0",
+          "urn:schemas-upnp-org:metadata-1-0",
+          "urn:schemas-upnp-org:service-1-0",
+          "urn:schemas-upnp-org:service:AVTransport:1",
+          "urn:schemas-upnp-org:service:ConnectionManager:1",
+          "urn:schemas-upnp-org:service:RenderingControl:1"
+        ],
+        "sources": [
+          "crates/earph-core/src/renderer_events.rs",
+          "crates/earph-network/src/upnp"
+        ]
+      }
+    ],
+    "sendspin_comparison": {
+      "rust_sdk_comparison_commit": "fce4c78e0833e8046f333f978fb972d31548a6c7",
+      "peer_reference": "aiosendspin 10.2.1 at 692831b07bc453a38d5a39a16ee566141547bfa1",
+      "scope": "The player plan records the SDK buffer and generation-fence comparison. The linked interoperability record identifies the actual Python peer."
+    },
+    "camilladsp_text_reference": "The supported text subset references CamillaDSP 4.1 documentation and configuration at 05e9cfcdf43c0dfe078ed3feb8af4c8bd701fd74."
+  },
+  "retained_validation": {
+    "log_name": "target/acceptance/workspace-final.log",
+    "log_sha256": "2b87f3cdccb16d810761b034bce405054142ad1599bd36c40f4d8507a32d3c68",
+    "test_target": "earph-harness/tests/dependencies.rs",
+    "test_executable_sha256": "50360d4e7369fb3b20b27a386c89a31b18bff047e7f8e7feeea9d3589f03da8a",
+    "passed": [
+      "candidates_outside_the_locked_graph_record_their_decision",
+      "changed_dependency_features_or_license_hashes_are_rejected",
+      "copyleft_alternatives_carry_a_recorded_permissive_election",
+      "core_audio_licenses_are_bound_to_the_published_source_revision",
+      "native_gui_stays_partially_qualified_with_pinned_reviewed_notices",
+      "protocol_pins_follow_the_implementing_sources",
+      "selected_alsa_adapter_keeps_platform_qualification_partial",
+      "selected_decoder_keeps_extended_format_qualification_partial"
+    ],
+    "failed": 0,
+    "ignored": 0,
+    "additional_passed_inventory_unit_tests": [
+      "inventory::license_tests::copyleft_alternatives_need_a_permissive_recorded_election",
+      "inventory::license_tests::lowercase_files_cannot_bypass_legacy_reviewed_provenance",
+      "inventory::license_tests::nested_license_choices_are_classified_or_refused",
+      "inventory::license_tests::published_lowercase_notices_are_read_without_renaming",
+      "inventory::license_tests::reviewed_notices_reject_changed_identity_revision_path_and_bytes"
+    ],
+    "coverage": "The integration suite regenerated the inventory from locked Cargo metadata. It rejected altered features and license hashes, checked SDK/backend scope, checked all declined candidates and checked extracted protocol identifiers."
+  },
+  "linked_evidence": [
+    {
+      "path": "../../../Cargo.lock",
+      "sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0"
+    },
+    {
+      "path": "../../dependency-lock.json",
+      "sha256": "4175e9ed1c5b272d99869d79dd142c5b3f9d051255fe832207c70b286f8c8aa5"
+    },
+    {
+      "path": "../../adr/0008-license-elections-and-candidates.md",
+      "sha256": "7577e3144d61ee0d42e57c31b305d55c83d96cfe236e326d181f481b984efe4b"
+    },
+    {
+      "path": "../../../crates/earph-harness/src/inventory.rs",
+      "sha256": "3af3df51cbaa6a5252802de231d32624a0a0f3e9a038d7ee39aad9a063fcf735"
+    },
+    {
+      "path": "../../../crates/earph-harness/tests/dependencies.rs",
+      "sha256": "28f6b64fac482aad8dae00f1f428fb796f8bfeea95d3076eeb20b8b8ac9f105d"
+    },
+    {
+      "path": "../../../crates/earph-sendspin/src/lib.rs",
+      "sha256": "8e0187929432ca70c0c3bc74c332977acd4c4645bc081b776ffc6a62c1e72674"
+    },
+    {
+      "path": "../../superpowers/plans/2026-11-21-sendspin-player.md",
+      "sha256": "0d32e91860f7b069ec49f75440512a90ab8db7dee349cd68c6216c5db81fade3"
+    },
+    {
+      "path": "../../../crates/earph-media/src/correction_text/yaml.rs",
+      "sha256": "219be4b1741acdb867d40062968b372f5f35f14b34423de1479f6b82f05ced14"
+    },
+    {
+      "path": "../../correction-text-import.md",
+      "sha256": "3e5692b857090a378dbc0026700dea753613f7dcda8aac6940d9eb13d3dc56dc"
+    },
+    {
+      "path": "../../../crates/earph-dsp/src/convolution.rs",
+      "sha256": "32c08f3b211acb4a2352aea6d1e3e5fa9aa7ceaab0c192476e940821c0bac569"
+    },
+    {
+      "path": "../../../crates/earph-engine/src/runtime.rs",
+      "sha256": "4eed1efde22a1df06d438bdb9031e6bffd8516f4da407d071a435d4dab2ef576"
+    },
+    {
+      "path": "../sendspin/runtime-linux-20261121.json",
+      "sha256": "790dd3c0c0e6615847ba86bf59e318b6138d7ba536096631eac1bcd3d60c5bc2"
+    },
+    {
+      "path": "../../../crates/earph-core/src/renderer_events.rs",
+      "sha256": "b9266bc1e5f4c45c39b15b6120ad60cc77fde781983dbc9d3a1f615365984871"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/budget.rs",
+      "sha256": "6467790fb5451fe4ec4f536db7b99424b8a734892c5752299ee2bb9005bfaab3"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/contract.rs",
+      "sha256": "0f71d37ff23e17f48b9a473b64566f4c2dcb0145b0d4d80df7af1f91a1851f72"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/description.rs",
+      "sha256": "f8e969300ed0f9b0d3bcb6686071001468677ca67a229a14c2eb9e871fb5a341"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/didl.rs",
+      "sha256": "6b84551a646a9473469cd9f3cafae7542523d685a5b9046b3ec9512c223588e0"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/events.rs",
+      "sha256": "a67c7f09f3a0cd4ee107e857d66e99aa18581723b52a5e28e03cbb65a65f87de"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/http.rs",
+      "sha256": "0ad5447402519850dcac8a91f35f5ba37859c358dbf7d73a9c9cacb4bbc1a46b"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/mod.rs",
+      "sha256": "51123df277d0ac0a77585ece1a3f7d862fe068339c261276ca63551314742757"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/response.rs",
+      "sha256": "7685e65b5254b47a2bb8566be7f0cb9a2f0f89872f095596bea69af87d0b8921"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/soap.rs",
+      "sha256": "4bd2cb95fffffabfd47586cc67b8ee4499f2450f1798617ee905c9b5b153325e"
+    },
+    {
+      "path": "../../../crates/earph-network/src/upnp/ssdp.rs",
+      "sha256": "1de972829f26cb84e8bd9b2fcae453ad4746d11632fd0c3646e8fe346a2c103c"
+    }
+  ],
+  "limitations": [
+    "The REL-02 engineering decision does not clear AC-49 or REL-01. ADR 0008 still records the dispatch notice and Apple SDK distribution review as open.",
+    "Release signing and notarization retain their separate packaging gates. This review used the retained workspace log and inspected the committed inputs."
+  ]
+}
