@@ -370,6 +370,10 @@
       {
         "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-04": [
@@ -396,6 +400,10 @@
       {
         "record": "docs/local-playback.md",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-05": [
@@ -417,6 +425,10 @@
       },
       {
         "record": "docs/evidence/network/renderer-execution-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -530,6 +542,10 @@
       {
         "record": "docs/sendspin-runtime.md",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "SRC-03": [
@@ -543,6 +559,10 @@
       },
       {
         "record": "docs/sendspin-runtime.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -562,6 +582,10 @@
       {
         "record": "docs/diagnostics.md",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "SRC-05": [
@@ -575,6 +599,10 @@
       },
       {
         "record": "crates/earph-engine/tests/sendspin_owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -693,6 +721,10 @@
       },
       {
         "record": "docs/evidence/local-playback/coreaudio-running-retreat-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1162,6 +1194,10 @@
       {
         "record": "docs/evidence/desktop/native-zero-linux-20261120.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -1424,14 +1460,49 @@
     "EXT-03": [],
     "AC-02": [],
     "AC-09": [],
-    "AC-10": [],
-    "AC-11": [],
-    "AC-12": [],
+    "AC-10": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-11": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-12": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-15": [],
-    "AC-16": [],
-    "AC-17": [],
-    "AC-18": [],
-    "AC-19": [],
+    "AC-16": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-17": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-18": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-19": [
+      {
+        "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-20": [],
     "AC-22": [],
     "AC-23": [],

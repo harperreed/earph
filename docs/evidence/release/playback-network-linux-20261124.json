@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "status": "partial",
+  "requirement_ids": [
+    "OBS-01",
+    "OUT-04",
+    "PLAY-03",
+    "PLAY-04",
+    "PLAY-05",
+    "SRC-02",
+    "SRC-03",
+    "SRC-04",
+    "SRC-05"
+  ],
+  "acceptance_ids": [
+    "AC-10",
+    "AC-11",
+    "AC-12",
+    "AC-16",
+    "AC-17",
+    "AC-18",
+    "AC-19"
+  ],
+  "source_commit": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+  "scope": "Reconciliation of the retained November 24 merged-main Linux workspace run. Each listed Rust test passed. The custom Sendspin owner target emitted its success marker after all cases. No hardware or third-party server qualification is claimed.",
+  "suite_log_sha256": "7c7561cffe911a23e660458ca4fe2655f5685305647e6dfe4f87b0ff790f8da8",
+  "excluded": [
+    "Two installer interruption-sweep tests."
+  ],
+  "scenarios": [
+    {
+      "scenario": "AC-10",
+      "requirements": [
+        "PLAY-03",
+        "PLAY-04"
+      ],
+      "observed": "The Linux capture checks exercised a lossless queue join, graph state across joins and a single FIR tail.",
+      "remaining": "The scenarios do not compare split and unsplit reference captures across the entire specified bypass, EQ and convolution matrix.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/tests/service_playback.rs",
+          "case": "executable_fixed_output_joins_an_appended_lossless_track_exactly"
+        },
+        {
+          "source": "crates/earph-engine/tests/service_playback.rs",
+          "case": "executable_imported_fir_preserves_one_tail_across_a_real_queue_join"
+        },
+        {
+          "source": "crates/earph-engine/tests/service_playback.rs",
+          "case": "executable_graph_activation_preserves_joins_and_drains_one_exact_tail"
+        }
+      ]
+    },
+    {
+      "scenario": "AC-11",
+      "requirements": [
+        "PLAY-04"
+      ],
+      "observed": "Rate and sample-width changes reopened the output and both tracks reached the ALSA file capture exactly. Pause across reopen and a failed reopen were also exercised.",
+      "remaining": "The scenario also needs layout and PCM/DSD transitions, the specified policy matrix and qualified output behavior.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/tests/worker_playback.rs",
+          "case": "a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly"
+        },
+        {
+          "source": "crates/earph-engine/tests/worker_playback.rs",
+          "case": "a_sample_width_change_reconfigures_the_output_and_plays_both_tracks_exactly"
+        },
+        {
+          "source": "crates/earph-engine/tests/worker_playback.rs",
+          "case": "a_pause_during_a_reopen_holds_the_new_track_in_the_new_epoch"
+        },
+        {
+          "source": "crates/earph-engine/tests/worker_playback.rs",
+          "case": "a_failed_reopen_refuses_only_the_changed_track_and_leaves_no_output_open"
+        }
+      ]
+    },
+    {
+      "scenario": "AC-12",
+      "requirements": [
+        "PLAY-05"
+      ],
+      "observed": "A real owner handed off between local playback and a Sendspin test peer in both directions. The local takeover checked capture for retired audio. HTTP/local takeover preserved the local queue.",
+      "remaining": "Direct integrated UPnP-to-Sendspin and reverse handoffs with delayed old-source packets remain open.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/tests/support/network_playback.rs",
+          "case": "network_playback::network_owner_local_network_local_takeover_keeps_real_queue_selection_and_readiness"
+        },
+        {
+          "source": "crates/earph-engine/tests/sendspin_owner.rs",
+          "case": "a_local_start_takes_the_output_and_the_retired_stream_stays_silent"
+        },
+        {
+          "source": "crates/earph-engine/tests/sendspin_owner.rs",
+          "case": "a_sendspin_start_takes_the_output_from_local_playback"
+        }
+      ]
+    },
+    {
+      "scenario": "AC-16",
+      "requirements": [
+        "SRC-02",
+        "SRC-05"
+      ],
+      "observed": "A protocol test peer drove reconnect and server volume/mute through the real owner.",
+      "remaining": "Discovery, FLAC and the pinned Music Assistant interoperability run remain open.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/tests/sendspin_owner.rs",
+          "case": "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+        },
+        {
+          "source": "crates/earph-engine/tests/sendspin_owner.rs",
+          "case": "server_volume_and_mute_attenuate_behind_the_earph_controls"
+        }
+      ]
+    },
+    {
+      "scenario": "AC-17",
+      "requirements": [
+        "SRC-03",
+        "OUT-04"
+      ],
+      "observed": "Controlled output clocks and real PCM capture exercised drift measurement, no-correction behavior and opt-in correction.",
+      "remaining": "Independent physical clocks, simultaneous group capture and the full timing envelope remain open.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/src/worker/sendspin_tests.rs",
+          "case": "worker::sendspin_tests::a_slightly_slow_output_is_corrected_after_its_drift_leaves_the_band"
+        },
+        {
+          "source": "crates/earph-engine/src/worker/sendspin_tests.rs",
+          "case": "worker::sendspin_tests::a_source_that_was_not_asked_to_correct_reports_the_drift_and_changes_no_frame"
+        },
+        {
+          "source": "crates/earph-engine/src/worker/sendspin_tests.rs",
+          "case": "worker::sendspin_tests::an_output_without_drift_plays_every_frame_unchanged_even_when_asked_to_correct"
+        }
+      ]
+    },
+    {
+      "scenario": "AC-18",
+      "requirements": [
+        "SRC-04",
+        "OBS-01"
+      ],
+      "observed": "The HTTP owner presented a declared 192 kHz original separately from the received FLAC and output. The same owner test covered absent original-format metadata. A desktop widget check covered received format and output progress.",
+      "remaining": "A declared rate in a fixture does not demonstrate an actual upstream transcode. The complete GUI/API before-and-after transformation comparison remains open.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/tests/support/network_playback.rs",
+          "case": "network_playback::network_owner_keeps_the_declared_received_and_output_formats_apart"
+        },
+        {
+          "source": "crates/earph-desktop/src/gui/signal_path.rs",
+          "case": "gui::signal_path::tests::http_widgets_show_received_format_unknown_total_and_separate_output_progress"
+        }
+      ]
+    },
+    {
+      "scenario": "AC-19",
+      "requirements": [
+        "SRC-05"
+      ],
+      "observed": "A real owner forwarded offered commands to its Sendspin peer and preserved local queue identity. It rejected unsupported commands and kept local sessions local.",
+      "remaining": "The real Music Assistant server and the GUI and CLI command matrix remain open.",
+      "passing_cases": [
+        {
+          "source": "crates/earph-engine/tests/sendspin_owner.rs",
+          "case": "upstream_commands_reach_the_server_and_leave_the_local_queue_alone"
+        },
+        {
+          "source": "crates/earph-engine/tests/sendspin_owner.rs",
+          "case": "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again"
+        }
+      ]
+    }
+  ]
+}
