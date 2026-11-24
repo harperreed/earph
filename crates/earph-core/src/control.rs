@@ -123,12 +123,20 @@ impl OutputConfiguration {
     }
 }
 
+// Serde's internally tagged unit variants otherwise discard additional fields.
+fn empty_command<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<(), D::Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Empty {}
+    Empty::deserialize(deserializer).map(|_| ())
+}
+
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", deny_unknown_fields)]
 pub enum Command {
-    #[serde(rename = "capabilities.get")]
+    #[serde(rename = "capabilities.get", deserialize_with = "empty_command")]
     Capabilities,
-    #[serde(rename = "state.get")]
+    #[serde(rename = "state.get", deserialize_with = "empty_command")]
     State,
     #[serde(rename = "signal_path.get")]
     SignalPathGet {},
@@ -359,7 +367,7 @@ pub enum Command {
     QueueMove { id: QueueEntryId, new_index: usize },
     #[serde(rename = "queue.select")]
     QueueSelect { id: Option<QueueEntryId> },
-    #[serde(rename = "owner.shutdown")]
+    #[serde(rename = "owner.shutdown", deserialize_with = "empty_command")]
     OwnerShutdown,
     #[serde(rename = "output.select")]
     OutputSelect { output: OutputConfiguration },
@@ -380,9 +388,9 @@ pub enum Command {
         millidecibels: i32,
         ramp_frames: u32,
     },
-    #[serde(rename = "volume.silence")]
+    #[serde(rename = "volume.silence", deserialize_with = "empty_command")]
     VolumeSilence,
-    #[serde(rename = "volume.factory_defaults")]
+    #[serde(rename = "volume.factory_defaults", deserialize_with = "empty_command")]
     VolumeFactoryDefaults,
     #[serde(rename = "volume.caps.set")]
     VolumeCaps {
@@ -401,11 +409,11 @@ pub enum Command {
         takeover: bool,
         seekable: bool,
     },
-    #[serde(rename = "sessions.stop")]
+    #[serde(rename = "sessions.stop", deserialize_with = "empty_command")]
     Stop,
-    #[serde(rename = "sessions.pause")]
+    #[serde(rename = "sessions.pause", deserialize_with = "empty_command")]
     Pause,
-    #[serde(rename = "sessions.resume")]
+    #[serde(rename = "sessions.resume", deserialize_with = "empty_command")]
     Resume,
     #[serde(rename = "sessions.seek")]
     Seek { position_frames: u64 },

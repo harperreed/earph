@@ -72,3 +72,40 @@ fn unsupported_versions_fields_and_methods_fail() {
         .is_err()
     );
 }
+
+#[test]
+fn parameterless_methods_refuse_extra_fields_and_preserve_valid_envelopes() {
+    let baseline: Value =
+        serde_json::from_slice(include_bytes!("../../../fixtures/contracts/start-v1.json"))
+            .unwrap();
+    for method in [
+        "capabilities.get",
+        "state.get",
+        "owner.shutdown",
+        "volume.silence",
+        "volume.factory_defaults",
+        "sessions.stop",
+        "sessions.pause",
+        "sessions.resume",
+    ] {
+        let mut input = baseline.clone();
+        input["payload"] = json!({"method": method});
+        let decode = |input: &Value| {
+            decode_command(
+                &serde_json::to_vec(input).unwrap(),
+                &ControlLimits::default(),
+            )
+        };
+        let command = decode(&input).unwrap();
+        assert_eq!(
+            serde_json::to_value(&command).unwrap()["payload"],
+            input["payload"]
+        );
+        input["payload"]["required_future_feature"] = json!(true);
+        assert_eq!(
+            decode(&input).unwrap_err().code,
+            ErrorCode::AssetInvalid,
+            "{method}"
+        );
+    }
+}

@@ -227,6 +227,20 @@ fn executable_reports_usage_and_remote_protocol_failures() {
         "CAPABILITY_UNSUPPORTED"
     );
     let state = state(&runtime, "state");
+    let unexpected = call(
+        &runtime,
+        &envelope(
+            "bad-shutdown",
+            state["owner_id"].clone(),
+            0,
+            json!({"method":"owner.shutdown","required_future_feature":true}),
+        ),
+    );
+    assert_eq!(unexpected.status.code(), Some(1));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&unexpected.stdout).unwrap()["error"]["code"],
+        "ASSET_INVALID"
+    );
     assert!(
         call(
             &runtime,
