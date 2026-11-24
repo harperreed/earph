@@ -205,7 +205,7 @@ fn actual_owner_reads_are_adopted_before_retirement_without_becoming_product_sta
             .report
             .underruns
             .unavailable_reason,
-        Some(UnavailableReason::Unsupported)
+        Some(UnavailableReason::NotObserved)
     );
     assert!(!gui.diagnostic_events().unwrap().report.complete_audit_log);
     assert!(DiagnosticBundle::decode(preview.report.bytes.as_bytes()).is_ok());

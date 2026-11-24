@@ -38,6 +38,11 @@ pub(crate) trait Output {
     fn activity(&self) -> Option<earph_core::session::OutputActivity> {
         None
     }
+    /// Native underruns that failed a call since this output opened.
+    /// `None` means that the backend fails no call on an underrun, so it has no such count.
+    fn underruns(&self) -> Option<u64> {
+        None
+    }
     fn write(
         &mut self,
         block: &PcmBlock,
@@ -334,6 +339,9 @@ impl Output for earph_alsa::AlsaOutput {
     }
     fn suspend(&mut self, epochs: Epochs) -> Result<Counters, EngineError> {
         self.suspend(epochs).map(counters).map_err(error)
+    }
+    fn underruns(&self) -> Option<u64> {
+        Some(earph_alsa::AlsaOutput::underruns(self))
     }
     fn recover(&mut self, epochs: Epochs) -> Result<bool, EngineError> {
         self.recover_underrun(epochs).map_err(error)

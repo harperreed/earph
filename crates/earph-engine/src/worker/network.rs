@@ -399,6 +399,7 @@ impl Playback {
             modified: self.modified || self.backend.preservation == PreservationState::Modified,
             backend: Some(self.backend.clone()),
             output_activity: self.output.activity(),
+            load: self.load.report(self.output.underruns(), &counters),
             processing: self.processing_observation(),
             replacement_boundary: self.network_replacement_boundary.clone(),
         }

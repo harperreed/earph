@@ -88,6 +88,8 @@ pub struct AlsaOutput {
     pcm: Option<native::Pcm>,
     /// The stream that a native underrun failed. Only `recover_underrun` uses it again.
     underrun: Option<native::Pcm>,
+    /// Native underruns that failed a call since this output opened.
+    underruns: u64,
     report: OpenReport,
     epochs: Epochs,
     state: OutputState,
@@ -129,6 +131,7 @@ impl AlsaOutput {
         Ok(Self {
             pcm: Some(pcm),
             underrun: None,
+            underruns: 0,
             report,
             epochs,
             state: OutputState::Prepared,
@@ -306,7 +309,13 @@ impl AlsaOutput {
             && error.native_errno == Some(libc::EPIPE)
         {
             self.underrun = Some(pcm);
+            self.underruns = self.underruns.saturating_add(1);
         }
+    }
+    /// Counts the native underruns that failed a call since this output opened.
+    /// A recovery keeps the count. An underrun that no call met stays uncounted.
+    pub fn underruns(&self) -> u64 {
+        self.underruns
     }
     /// Reprepares the same stream for this epoch after a native underrun failed it.
     /// Returns false after any other failure and for a healthy output. Neither changes.
@@ -814,6 +823,24 @@ mod underrun_tests {
         // One recovery answers one underrun.
         assert!(!output.recover_underrun(NEXT).unwrap());
         assert_eq!(output.state(), OutputState::Running);
+    }
+    #[test]
+    fn only_a_native_underrun_moves_the_underrun_count_and_recovery_keeps_it() {
+        let mut output = running();
+        assert_eq!(output.underruns(), 0);
+        output.fail(&native(libc::EPIPE));
+        assert_eq!(output.underruns(), 1);
+        assert!(output.recover_underrun(NEXT).unwrap());
+        output
+            .write(&block(NEXT), 0, 64, SignalPermission::Granted)
+            .unwrap();
+        assert_eq!(output.underruns(), 1);
+        output.fail(&native(libc::EPIPE));
+        assert_eq!(output.underruns(), 2);
+
+        let mut output = running();
+        output.fail(&native(libc::EIO));
+        assert_eq!(output.underruns(), 0);
     }
     #[test]
     fn every_other_failure_and_a_stopped_underrun_stay_final() {

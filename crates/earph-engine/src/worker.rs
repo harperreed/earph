@@ -25,6 +25,7 @@ mod dsd;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/dsd_tests.rs"]
 mod dsd_tests;
+mod load;
 mod network;
 mod sendspin;
 #[cfg(all(test, target_os = "linux"))]
@@ -39,7 +40,7 @@ use std::{
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const ORDINARY_COMMANDS: usize = 32;
@@ -469,6 +470,7 @@ impl Drop for QueueReservation {
     }
 }
 struct Playback {
+    load: load::LoadMeter,
     preparation_failure: Option<EngineError>,
     pipeline: Option<PreparedPipeline>,
     installed_graph_epoch: u64,
@@ -646,6 +648,7 @@ impl Playback {
         )?;
         let gain = GainRamp::new(format)?;
         let mut playback = Self {
+            load: load::LoadMeter::start(),
             preparation_failure: None,
             installed_graph_epoch: settings.snapshot.graph_epoch,
             pipeline: None,
@@ -1129,6 +1132,7 @@ impl Playback {
             });
         PlaybackObservation {
             output_activity: self.output.activity(),
+            load: self.load.report(self.output.underruns(), &counters),
             processing: self.processing_observation(),
             format: self.format(),
             submitted_frames: counters.submitted,
@@ -1321,6 +1325,14 @@ impl Playback {
         )
     }
     fn step(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        let result = self.advance(events);
+        if !matches!(result, Ok(false)) {
+            // The stream ended or failed, so this read of the thread clock is off the write path.
+            self.load.close();
+        }
+        result
+    }
+    fn advance(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
         if let Some(error) = self.preparation_failure.take() {
             return Err(error);
         }
@@ -1363,6 +1375,7 @@ impl Playback {
             return Ok(false);
         }
         if !self.pending && self.phase == RenderPhase::GraphTail {
+            let began = Instant::now();
             let report = self
                 .pipeline
                 .as_mut()
@@ -1370,8 +1383,11 @@ impl Playback {
                 .map(|r| r.finish())
                 .transpose()
                 .map_err(render_error)?;
+            self.load.spent(began.elapsed());
             match report {
                 Some(report) if report.valid_frames != 0 => {
+                    self.load
+                        .produced(report.valid_frames as u64, self.format().sample_rate_hz());
                     self.record_render(report);
                     self.pending_kind = PendingPeriodKind::Tail;
                     self.pending = true;
@@ -1390,6 +1406,7 @@ impl Playback {
             let packet = self.current.packet.as_ref().ok_or(FAILED)?;
             let count = (packet.header().frame_count as usize - self.current.offset)
                 .min(self.period.capacity_frames());
+            let began = Instant::now();
             if let Some(render) = self.pipeline.as_mut().and_then(|p| p.render_mut()) {
                 let report = render
                     .process(packet, self.current.offset, count)
@@ -1416,6 +1433,9 @@ impl Playback {
                 self.output_peak = Some(report.output_peak);
                 self.modified |= report.modified;
             }
+            self.load.spent(began.elapsed());
+            self.load
+                .produced(count as u64, self.format().sample_rate_hz());
             self.pending_kind = PendingPeriodKind::Source;
             self.period_offset = 0;
             self.pending = true;
@@ -1466,6 +1486,7 @@ impl Playback {
                     self.pending = false;
                     self.sequence += 1;
                 }
+                self.load.tick();
                 let observation = self.observe()?;
                 if let Ok(mut latest) = self.progress.try_lock() {
                     *latest = Some((self.epochs(), observation.into()));
@@ -1494,7 +1515,13 @@ impl Playback {
             .as_mut()
             .and_then(|p| p.stream_render_mut())
             .ok_or(FAILED)?;
-        if let Some(report) = render.stage()? {
+        let began = Instant::now();
+        let staged = render.stage()?;
+        self.load.spent(began.elapsed());
+        if let Some(report) = staged {
+            let period = render.period().header();
+            self.load
+                .produced(period.frame_count, period.format.sample_rate_hz());
             self.graph_peak = Some(report.graph_peak);
             self.prequantization_peak = Some(report.prequantization_peak);
             self.output_peak = Some(report.output_peak);
@@ -1533,7 +1560,9 @@ impl Playback {
                 .ok_or(FAILED)?;
             if self.phase == RenderPhase::GraphTail {
                 let before = stream.stream().stats();
+                let began = Instant::now();
                 let result = stream.finish();
+                self.load.spent(began.elapsed());
                 let after = stream.stream().stats();
                 if after.source_frames != before.source_frames
                     || after.output_frames != before.output_frames
@@ -1551,11 +1580,13 @@ impl Playback {
                         .input_quantum_frames,
                 );
                 let before = stream.stream().stats();
+                let began = Instant::now();
                 let result = stream.pump(Some(SourceSpan {
                     block: packet,
                     offset: self.current.offset,
                     frames: count,
                 }));
+                self.load.spent(began.elapsed());
                 let consumed = usize::try_from(
                     stream
                         .stream()
@@ -1588,6 +1619,8 @@ impl Playback {
                 if consumed != 0 {
                     self.input_peak = Some(peak);
                 }
+                self.load
+                    .took(consumed as u64, self.format().sample_rate_hz());
                 self.current.offset += consumed;
                 self.source_position = self
                     .source_position
@@ -1654,6 +1687,7 @@ impl Playback {
                     self.started = true;
                 }
                 self.pending = frames != count;
+                self.load.tick();
                 self.stream_progress(events)?;
             }
             None => self.output.wait()?,
@@ -5042,6 +5076,134 @@ pub(crate) mod tests {
         assert!(playback.settings.snapshot.muted);
     }
     #[cfg(target_os = "linux")]
+    mod load_tests {
+        use super::*;
+        use earph_core::diagnostics::UnavailableReason;
+
+        // Only the failure is controlled. Decoding and every other output call use real ALSA null.
+        // No plugin underruns, so this seam reports what the ALSA adapter reports after a native EPIPE.
+        struct Underrun {
+            inner: Box<dyn Output>,
+            writes_before_underrun: usize,
+            underruns: u64,
+        }
+        impl Output for Underrun {
+            fn audio_storage_bytes(&self) -> Result<u64, EngineError> {
+                self.inner.audio_storage_bytes()
+            }
+            fn is_running(&self) -> bool {
+                self.inner.is_running()
+            }
+            fn observation(&self) -> Result<BackendObservation, EngineError> {
+                self.inner.observation()
+            }
+            fn underruns(&self) -> Option<u64> {
+                Some(self.underruns)
+            }
+            fn write(
+                &mut self,
+                block: &PcmBlock,
+                offset: usize,
+                frames: usize,
+            ) -> Result<Option<usize>, EngineError> {
+                if self.writes_before_underrun == 0 {
+                    self.underruns += 1;
+                    return Err(EngineError::new(
+                        ErrorCode::OutputFault,
+                        "controlled native underrun",
+                    ));
+                }
+                self.writes_before_underrun -= 1;
+                self.inner.write(block, offset, frames)
+            }
+            fn progress(&mut self) -> Result<Counters, EngineError> {
+                self.inner.progress()
+            }
+            fn suspend(&mut self, epochs: Epochs) -> Result<Counters, EngineError> {
+                self.inner.suspend(epochs)
+            }
+            fn finish(&mut self) -> Result<Option<Counters>, EngineError> {
+                self.inner.finish()
+            }
+            fn wait(&mut self) -> Result<(), EngineError> {
+                self.inner.wait()
+            }
+            fn stop(&mut self) -> Result<(), EngineError> {
+                self.inner.stop()
+            }
+        }
+        fn unmuted(mut playback: Playback) -> Playback {
+            playback.settings.snapshot.muted = false;
+            playback.set_gain().unwrap();
+            playback
+        }
+        fn finish(playback: &mut Playback, events: &SyncSender<Event>) {
+            for _ in 0..8192 {
+                if playback.step(events).unwrap() {
+                    break;
+                }
+            }
+            assert_eq!(playback.phase, RenderPhase::Finished);
+        }
+
+        #[test]
+        fn a_clean_run_measures_every_metric_and_counts_no_underrun() {
+            for streaming in [false, true] {
+                let (playback, events, _receiver) = if streaming {
+                    streaming_playback_frames(2048)
+                } else {
+                    prepared_nonzero_frames(2048)
+                };
+                let mut playback = unmuted(playback);
+                assert!(!playback.step(&events).unwrap());
+                let running = playback.observe().unwrap().load;
+                assert_eq!(running.underruns.value, Some(0));
+                // The first CPU window is still open.
+                assert_eq!(
+                    running.cpu_load.unavailable_reason,
+                    Some(UnavailableReason::NotObserved)
+                );
+                finish(&mut playback, &events);
+                let load = playback.observation(playback.last_counters).load;
+                assert_eq!(load.underruns.value, Some(0));
+                // A loaded host may miss a deadline, so only the measurement is required here.
+                assert!(load.deadline_misses.value.is_some());
+                assert_eq!(load.queue_depth_frames.value, Some(0));
+                assert!(
+                    load.cpu_load
+                        .value
+                        .is_some_and(|load| load.is_finite() && load >= 0.0)
+                );
+            }
+        }
+        #[test]
+        fn an_underrun_that_fails_a_write_reaches_the_failure_observation() {
+            let (playback, events, _receiver) = prepared_nonzero_frames(2048);
+            let mut playback = unmuted(playback);
+            playback.output = Box::new(Underrun {
+                inner: playback.output,
+                writes_before_underrun: 2,
+                underruns: 0,
+            });
+            let error = loop {
+                match playback.step(&events) {
+                    Ok(finished) => assert!(!finished),
+                    Err(error) => break error,
+                }
+                assert_eq!(playback.observe().unwrap().load.underruns.value, Some(0));
+            };
+            assert_eq!(error.code, ErrorCode::OutputFault);
+            let load = playback.failure_observation().load;
+            assert_eq!(load.underruns.value, Some(1));
+            // A failed output reports no consumed frames.
+            assert_eq!(
+                load.queue_depth_frames.unavailable_reason,
+                Some(UnavailableReason::NotObserved)
+            );
+            assert!(load.cpu_load.value.is_some());
+        }
+    }
+    #[cfg(target_os = "linux")]
     mod activity_tests {
         use super::*;
         use earph_core::session::{OutputActivity, OutputActivityBoundary, OutputActivityScope};
@@ -5314,6 +5476,9 @@ pub(crate) mod tests {
         }
         fn is_running(&self) -> bool {
             self.inner.is_running()
+        }
+        fn underruns(&self) -> Option<u64> {
+            self.inner.underruns()
         }
         fn observation(&self) -> Result<BackendObservation, EngineError> {
             let mut observation = self.inner.observation()?;

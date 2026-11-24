@@ -217,6 +217,7 @@ fn snapshot() -> SessionSnapshot {
     });
     let format = PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
     state.observation = (PlaybackObservation {
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
         processing: None,
         format,

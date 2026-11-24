@@ -4,6 +4,7 @@ use crate::{
     EngineError, ErrorCode,
     audio::{PcmFormat, PcmRepresentation},
     control::*,
+    diagnostics::{Metric, MetricScope, UnavailableReason},
     graph_control::*,
     ids::{increment, *},
     queue::{LocalQueue, QueueSnapshot},
@@ -371,6 +372,44 @@ pub struct PlaybackObservation {
     pub modified: bool,
     pub backend: Option<BackendObservation>,
     pub output_activity: Option<OutputActivity>,
+    /// `metrics.get` reports these measurements. State leaves them out.
+    #[serde(skip)]
+    pub load: PlaybackLoad,
+}
+
+/// What the playback worker measured about its own load and its output.
+/// Each metric says on its own whether the platform measures it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlaybackLoad {
+    /// Native underruns that failed an output call since the output opened.
+    pub underruns: Metric<u64>,
+    /// Periods that took longer to process than they last, since the worker opened this playback.
+    pub deadline_misses: Metric<u64>,
+    /// Worker thread CPU time over wall time across the last completed window.
+    pub cpu_load: Metric<f64>,
+    /// Frames that the output accepted and has not reported as consumed.
+    pub queue_depth_frames: Metric<u64>,
+}
+impl PlaybackLoad {
+    /// The load of a platform or a source that measures none of it.
+    pub fn unsupported() -> Self {
+        Self {
+            underruns: Metric::unavailable(UnavailableReason::Unsupported),
+            deadline_misses: Metric::unavailable(UnavailableReason::Unsupported),
+            cpu_load: Metric::unavailable(UnavailableReason::Unsupported),
+            queue_depth_frames: Metric::unavailable(UnavailableReason::Unsupported),
+        }
+    }
+    /// The load before any playback worker reported.
+    pub(super) fn not_observed() -> Self {
+        let scope = MetricScope::LastPlaybackObservation;
+        Self {
+            underruns: Metric::observed(None, scope),
+            deadline_misses: Metric::observed(None, scope),
+            cpu_load: Metric::observed(None, scope),
+            queue_depth_frames: Metric::observed(None, scope),
+        }
+    }
 }
 
 pub(super) struct MeasuredPlaybackFacts<'a> {
@@ -381,6 +420,7 @@ pub(super) struct MeasuredPlaybackFacts<'a> {
     backend_delay_frames: Option<u64>,
     backend: Option<&'a BackendObservation>,
     processing: Option<&'a PlaybackProcessingObservation>,
+    load: PlaybackLoad,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -816,6 +856,7 @@ impl Session {
                 backend_delay_frames: p.backend_delay_frames,
                 backend: p.backend.as_ref(),
                 processing: p.processing.as_ref(),
+                load: p.load,
             })
         } else {
             self.state.observation.pcm().map(|p| MeasuredPlaybackFacts {
@@ -826,6 +867,7 @@ impl Session {
                 backend_delay_frames: p.backend_delay_frames,
                 backend: p.backend.as_ref(),
                 processing: p.processing.as_ref(),
+                load: p.load,
             })
         }
     }

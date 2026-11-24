@@ -402,6 +402,7 @@ mod tests {
                 graph_peak: Some(0.75),
                 prequantization_peak: Some(0.5),
             }),
+            load: earph_core::session::PlaybackLoad::unsupported(),
             output_activity: Some(OutputActivity {
                 scope: OutputActivityScope::OutputInstanceAcrossNativeReopens,
                 measurement_boundary: OutputActivityBoundary::CoreAudioSdkEntryCalls,

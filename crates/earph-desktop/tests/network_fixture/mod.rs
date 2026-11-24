@@ -83,6 +83,7 @@ pub fn ready(total_frames: Option<u64>) -> Session {
         output_peak: Some(0.5),
         modified: true,
         backend: None,
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
         processing: None,
         replacement_boundary: None,

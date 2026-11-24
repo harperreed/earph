@@ -217,14 +217,14 @@ pub enum MetricScope {
     GraphProcessingSinceReset,
 }
 impl<T> Metric<T> {
-    pub(crate) fn unavailable(reason: UnavailableReason) -> Self {
+    pub fn unavailable(reason: UnavailableReason) -> Self {
         Self {
             value: None,
             unavailable_reason: Some(reason),
             scope: MetricScope::InstrumentationUnavailable,
         }
     }
-    pub(crate) fn observed(value: Option<T>, scope: MetricScope) -> Self {
+    pub fn observed(value: Option<T>, scope: MetricScope) -> Self {
         let unavailable_reason = value
             .as_ref()
             .map_or(Some(UnavailableReason::NotObserved), |_| None);
@@ -236,6 +236,21 @@ impl<T> Metric<T> {
     }
     fn valid(&self) -> bool {
         self.value.is_some() == self.unavailable_reason.is_none()
+    }
+    /// A playback worker metric is either measured through the last playback observation,
+    /// or the platform or source has no instrumentation for it.
+    fn valid_worker_metric(&self) -> bool {
+        self.valid()
+            && match self.scope {
+                MetricScope::InstrumentationUnavailable => {
+                    self.unavailable_reason == Some(UnavailableReason::Unsupported)
+                }
+                MetricScope::LastPlaybackObservation => matches!(
+                    self.unavailable_reason,
+                    None | Some(UnavailableReason::NotObserved)
+                ),
+                MetricScope::GraphProcessingSinceReset => false,
+            }
     }
 }
 
@@ -701,36 +716,11 @@ impl DiagnosticReport for MetricsReport {
         self.cut
     }
     fn validate(&self) -> Result<(), EngineError> {
-        let unsupported = |value: bool, reason, scope| {
-            !value
-                && reason == Some(UnavailableReason::Unsupported)
-                && scope == MetricScope::InstrumentationUnavailable
-        };
         if self.schema_version != 1
-            || !unsupported(
-                self.underruns.value.is_some(),
-                self.underruns.unavailable_reason,
-                self.underruns.scope,
-            )
-            || !unsupported(
-                self.deadline_misses.value.is_some(),
-                self.deadline_misses.unavailable_reason,
-                self.deadline_misses.scope,
-            )
-            || !unsupported(
-                self.cpu_load.value.is_some(),
-                self.cpu_load.unavailable_reason,
-                self.cpu_load.scope,
-            )
-            || !unsupported(
-                self.queue_depth_frames.value.is_some(),
-                self.queue_depth_frames.unavailable_reason,
-                self.queue_depth_frames.scope,
-            )
-            || !self.underruns.valid()
-            || !self.deadline_misses.valid()
-            || !self.cpu_load.valid()
-            || !self.queue_depth_frames.valid()
+            || !self.underruns.valid_worker_metric()
+            || !self.deadline_misses.valid_worker_metric()
+            || !self.cpu_load.valid_worker_metric()
+            || !self.queue_depth_frames.valid_worker_metric()
             || !self.input_peak.valid()
             || !self.output_peak.valid()
             || !self.saturation_count.valid()

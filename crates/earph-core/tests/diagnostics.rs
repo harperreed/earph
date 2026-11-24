@@ -61,7 +61,7 @@ fn idle_signal_path_is_owner_bound_but_shareable_content_has_no_private_ids() {
 }
 
 #[test]
-fn unavailable_metrics_are_null_with_reasons_and_query_replay_is_exact() {
+fn idle_worker_metrics_are_null_and_not_observed_and_query_replay_is_exact() {
     let mut session = owner();
     let first = session.submit(command("metrics", "metrics.get"));
     assert_eq!(first.status, ReceiptStatus::Applied);
@@ -73,9 +73,11 @@ fn unavailable_metrics_are_null_with_reasons_and_query_replay_is_exact() {
         "cpu_load",
         "queue_depth_frames",
     ] {
+        // No playback worker has reported. That is no proof of missing instrumentation.
         let metric = &value["result"]["value"]["report"][field];
         assert!(metric["value"].is_null(), "{field}");
-        assert_eq!(metric["unavailable_reason"], "unsupported");
+        assert_eq!(metric["unavailable_reason"], "not_observed");
+        assert_eq!(metric["scope"], "last_playback_observation");
     }
     assert_eq!(session.submit(command("metrics", "metrics.get")), first);
     assert_eq!(session.snapshot().revision, 0);
@@ -121,14 +123,41 @@ fn decoder_cannot_upgrade_missing_instrumentation_to_observed_zero() {
         "cpu_load",
         "queue_depth_frames",
     ] {
-        let mut bad = metrics.clone();
+        let mut unsupported = metrics.clone();
+        unsupported["report"][field] = json!({
+            "value": null,
+            "unavailable_reason": "unsupported",
+            "scope": "instrumentation_unavailable"
+        });
+        MetricsRead::decode(&serde_json::to_vec(&unsupported).unwrap()).unwrap();
+        let mut bad = unsupported.clone();
         bad["report"][field]["value"] = json!(0);
         bad["report"][field]["unavailable_reason"] = Value::Null;
         assert!(
             MetricsRead::decode(&serde_json::to_vec(&bad).unwrap()).is_err(),
             "{field}"
         );
+        // An unsupported metric names no observation scope, and an observed one names no other.
+        let mut bad = unsupported.clone();
+        bad["report"][field]["scope"] = json!("last_playback_observation");
+        assert!(
+            MetricsRead::decode(&serde_json::to_vec(&bad).unwrap()).is_err(),
+            "{field}"
+        );
+        let mut observed = metrics.clone();
+        observed["report"][field]["value"] = json!(0);
+        observed["report"][field]["unavailable_reason"] = Value::Null;
+        MetricsRead::decode(&serde_json::to_vec(&observed).unwrap()).unwrap();
+        observed["report"][field]["scope"] = json!("graph_processing_since_reset");
+        assert!(
+            MetricsRead::decode(&serde_json::to_vec(&observed).unwrap()).is_err(),
+            "{field}"
+        );
     }
+    let mut bad = metrics;
+    bad["report"]["cpu_load"]["value"] = json!(-0.5);
+    bad["report"]["cpu_load"]["unavailable_reason"] = Value::Null;
+    assert!(MetricsRead::decode(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
 
 #[test]

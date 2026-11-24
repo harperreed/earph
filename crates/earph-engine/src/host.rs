@@ -1513,6 +1513,7 @@ pub(crate) mod tests {
                 output_peak: None,
                 modified: true,
                 backend: observation.backend,
+                load: earph_core::session::PlaybackLoad::unsupported(),
                 output_activity: observation.output_activity,
                 processing: None,
                 replacement_boundary: None,
@@ -1648,6 +1649,7 @@ pub(crate) mod tests {
             None
         };
         let observation = PlaybackObservation {
+            load: earph_core::session::PlaybackLoad::unsupported(),
             output_activity: None,
             processing: None,
             format,

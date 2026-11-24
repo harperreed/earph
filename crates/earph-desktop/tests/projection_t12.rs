@@ -327,6 +327,7 @@ fn controlled_output_activity_keeps_u64_totals_and_requires_nullable_samples() {
             output_peak: None,
             modified: false,
             backend: None,
+            load: earph_core::session::PlaybackLoad::unsupported(),
             output_activity: sample,
         })
         .into();
@@ -560,6 +561,7 @@ fn controlled_playback_observations_preserve_nulls_and_omitted_processing_fields
         output_peak: None,
         modified: false,
         backend: Some(backend(false)),
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
     })
     .into();
@@ -761,6 +763,7 @@ fn controlled_streaming_runtime_and_observed_device_format_remain_separate() {
         output_peak: Some(0.0),
         modified: true,
         backend: Some(observed),
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
     })
     .into();

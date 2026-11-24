@@ -402,6 +402,7 @@ fn observation(s: &Session) -> NetworkPlaybackObservation {
         output_peak: None,
         modified: false,
         backend: None,
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
         processing: None,
         replacement_boundary: None,

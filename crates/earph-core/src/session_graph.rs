@@ -1196,6 +1196,7 @@ mod tests {
         let format =
             PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
         s.state.observation = (PlaybackObservation {
+            load: PlaybackLoad::unsupported(),
             output_activity: None,
             processing: None,
             format,

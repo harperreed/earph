@@ -43,8 +43,35 @@ Backend format reports retain their actual measurement boundary.
 Unknown boundary strings become unavailable; arbitrary strings do not enter the report.
 DAC internals and unobserved output-route processing remain unknown.
 
-Underruns, deadline misses, CPU load, and queue depth remain null with `unsupported` reasons.
-They have no shared aggregate producer in this unit.
+On Linux, the PCM playback worker measures underruns, deadline misses, CPU load, and queue depth.
+It carries them in its playback observation, and `metrics.get` reports the last retained values.
+State leaves them out.
+A metric is null with `not_observed` until the worker measures it.
+That covers an owner that has not played, an open first CPU window, and a failed output without a consumed count.
+A metric is null with `unsupported` where nothing measures it: every other platform, DSD playback, and Sendspin playback.
+The Sendspin source reports its own recovered underruns in `timing.underruns`.
+
+`underruns` counts the native ALSA underruns that failed an output call since the output opened.
+ALSA reports such an underrun as `EPIPE`. An underrun that no call meets stays uncounted.
+The local worker does not recover from an underrun. Playback fails, and the failure observation carries the count.
+No ALSA plugin produces a native `EPIPE`, so the tests inject it at the adapter and at the output seam.
+Hardware underruns remain unobserved.
+
+`deadline_misses` counts the periods whose processing took longer than the audio it handled.
+That audio is the period itself, or the source audio taken in for it when that lasts longer.
+Processing is the graph, gain, and quantization work for one period. It excludes decoding and output writes.
+The count starts when the worker opens a playback.
+A debug build can miss deadlines that a release build meets, so no test requires a zero count after rendering.
+
+`cpu_load` is the worker thread's CPU time over wall time across the last closed window.
+A window closes after one second of playback steps, and when a step ends or fails the stream.
+The worker reads the thread CPU clock only then, never for each write.
+A window that spans a pause includes the idle time.
+A value near one means that the worker never waited for its output, as with the null plugin.
+
+`queue_depth_frames` is the submitted frames minus the frames that the output reports as consumed.
+On ALSA it equals the backend delay, because the adapter estimates consumption from that delay.
+
 Available peaks and backend delay retain their declared playback-observation scope.
 Saturation count belongs to graph processing since its last reset.
 Its saturating maximum is a lower bound, not proof of an exact count.

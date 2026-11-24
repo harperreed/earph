@@ -5,7 +5,7 @@ use crate::{
     audio::PcmFormat,
     control::Command,
     ids::*,
-    session::{BackendObservation, OutputActivity, PlaybackProcessingObservation},
+    session::{BackendObservation, OutputActivity, PlaybackLoad, PlaybackProcessingObservation},
     source::StagedUriDescriptor,
 };
 use serde::{Deserialize, Serialize};
@@ -352,6 +352,9 @@ pub struct NetworkPlaybackObservation {
     pub modified: bool,
     pub backend: Option<BackendObservation>,
     pub output_activity: Option<OutputActivity>,
+    /// `metrics.get` reports these measurements. State leaves them out.
+    #[serde(skip)]
+    pub load: PlaybackLoad,
     pub processing: Option<PlaybackProcessingObservation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replacement_boundary: Option<Arc<NetworkReplacementBoundary>>,

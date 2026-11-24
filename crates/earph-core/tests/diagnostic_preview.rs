@@ -161,6 +161,8 @@ fn preview_shared_decoder_rejects_tampering_and_missing_nulls() {
     bundle["running_build"]["record"] = Value::Null;
     bundle["metrics"]["underruns"]["value"] = json!(0);
     bundle["metrics"]["underruns"]["unavailable_reason"] = Value::Null;
+    // A measured value needs an observation scope.
+    bundle["metrics"]["underruns"]["scope"] = json!("instrumentation_unavailable");
     assert!(
         earph_core::diagnostics::DiagnosticBundle::decode(&serde_json::to_vec(&bundle).unwrap())
             .is_err()

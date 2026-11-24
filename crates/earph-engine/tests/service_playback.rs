@@ -401,6 +401,53 @@ fn executable_fixed_output_joins_an_appended_lossless_track_exactly() {
 }
 
 #[test]
+fn executable_metrics_measure_the_worker_load_of_a_clean_run() {
+    let directory = directory();
+    let source = directory.join("metrics.wav");
+    wave(&source, 0, 8199);
+    let (config, _capture) = configuration(&directory);
+    let host = Host::start(&config);
+    let controller = &host.controller;
+    let worker_metrics = [
+        "underruns",
+        "deadline_misses",
+        "cpu_load",
+        "queue_depth_frames",
+    ];
+    let idle = controller.query(json!({"method":"metrics.get"}));
+    for metric in worker_metrics {
+        assert!(idle["report"][metric]["value"].is_null(), "{idle}");
+        assert_eq!(idle["report"][metric]["unavailable_reason"], "not_observed");
+    }
+    select_fixed(controller);
+    append_selected(controller, &source);
+    start(controller);
+    controller.wait(|state| state["transport"] == "buffering");
+    let prepared = controller.query(json!({"method":"metrics.get"}));
+    assert_eq!(prepared["report"]["underruns"]["value"], 0, "{prepared}");
+    assert_eq!(prepared["report"]["deadline_misses"]["value"], 0);
+    assert_eq!(prepared["report"]["queue_depth_frames"]["value"], 0);
+    controller.apply(json!({"method":"mute.set","muted":false}));
+    let completed =
+        controller.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(completed["error"].is_null(), "{completed}");
+    assert!(completed["playback"].get("load").is_none(), "{completed}");
+    let played = controller.query(json!({"method":"metrics.get"}));
+    let report = &played["report"];
+    for metric in worker_metrics {
+        assert_eq!(report[metric]["scope"], "last_playback_observation");
+        assert!(report[metric]["unavailable_reason"].is_null(), "{played}");
+    }
+    assert_eq!(report["underruns"]["value"], 0);
+    // A loaded host may miss a deadline, so only the measurement is required here.
+    assert!(report["deadline_misses"]["value"].is_u64());
+    assert_eq!(report["queue_depth_frames"]["value"], 0);
+    let load = report["cpu_load"]["value"].as_f64().unwrap();
+    assert!(load.is_finite() && load >= 0.0, "{played}");
+    controller.apply(json!({"method":"owner.shutdown"}));
+}
+
+#[test]
 fn executable_pause_seek_and_resume_preserve_paused_intent_and_exact_suffix() {
     let directory = directory();
     let source = directory.join("source.wav");

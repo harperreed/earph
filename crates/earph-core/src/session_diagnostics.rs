@@ -115,13 +115,19 @@ impl Session {
         } else {
             let playback = self.measured_playback_facts();
             let processing = playback.as_ref().and_then(|p| p.processing);
+            // DSD and Sendspin playback carry no worker load.
+            let load = match (&playback, &self.state.observation.0) {
+                (Some(playback), _) => playback.load,
+                (None, Some(_)) => PlaybackLoad::unsupported(),
+                (None, None) => PlaybackLoad::not_observed(),
+            };
             let report = MetricsReport {
                 schema_version: 1,
                 cut: binding.cut(),
-                underruns: Metric::unavailable(UnavailableReason::Unsupported),
-                deadline_misses: Metric::unavailable(UnavailableReason::Unsupported),
-                cpu_load: Metric::unavailable(UnavailableReason::Unsupported),
-                queue_depth_frames: Metric::unavailable(UnavailableReason::Unsupported),
+                underruns: load.underruns,
+                deadline_misses: load.deadline_misses,
+                cpu_load: load.cpu_load,
+                queue_depth_frames: load.queue_depth_frames,
                 input_peak: Metric::observed(
                     playback.as_ref().and_then(|p| p.input_peak),
                     MetricScope::LastPlaybackObservation,
@@ -219,6 +225,7 @@ mod tests {
             output_peak: Some(0.0),
             modified: false,
             output_activity: None,
+            load: PlaybackLoad::unsupported(),
             backend: Some(BackendObservation {
                 backend: OutputBackend::Alsa,
                 device_identity_sha256: None,
@@ -274,6 +281,58 @@ mod tests {
         assert_eq!(metrics.report.backend_delay_frames.value, Some(0));
         assert!(metrics.report.saturation_count.value.is_none());
         assert!(metrics.report.underruns.value.is_none());
+    }
+    fn metrics(session: &Session) -> Arc<MetricsRead> {
+        let Some(QueryResult::Metrics(read)) =
+            session.diagnostic_query(&Command::MetricsGet {}).unwrap()
+        else {
+            panic!("metrics")
+        };
+        read
+    }
+    #[test]
+    fn worker_load_reaches_the_metrics_report_and_stays_out_of_state() {
+        let mut session = retained_observation();
+        let scope = MetricScope::LastPlaybackObservation;
+        session.state.observation.pcm_mut().unwrap().load = PlaybackLoad {
+            underruns: Metric::observed(Some(2), scope),
+            deadline_misses: Metric::observed(Some(0), scope),
+            cpu_load: Metric::observed(None, scope),
+            queue_depth_frames: Metric::unavailable(UnavailableReason::Unsupported),
+        };
+        let report = &metrics(&session).report;
+        assert_eq!(report.underruns.value, Some(2));
+        assert_eq!(report.deadline_misses.value, Some(0));
+        assert!(report.deadline_misses.unavailable_reason.is_none());
+        assert_eq!(
+            report.cpu_load.unavailable_reason,
+            Some(UnavailableReason::NotObserved)
+        );
+        assert_eq!(
+            report.queue_depth_frames,
+            Metric::unavailable(UnavailableReason::Unsupported)
+        );
+        let state = serde_json::to_value(session.snapshot()).unwrap();
+        assert!(state["playback"].get("load").is_none());
+    }
+    #[test]
+    fn a_source_without_worker_load_reports_unsupported() {
+        use crate::sendspin_source::{SendspinSourceObservation, SendspinTransportPhase};
+        let mut session = retained_observation();
+        session.state.observation =
+            SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0).into();
+        let report = &metrics(&session).report;
+        for metric in [
+            report.underruns,
+            report.deadline_misses,
+            report.queue_depth_frames,
+        ] {
+            assert_eq!(metric, Metric::unavailable(UnavailableReason::Unsupported));
+        }
+        assert_eq!(
+            report.cpu_load,
+            Metric::unavailable(UnavailableReason::Unsupported)
+        );
     }
     #[test]
     fn decoder_does_not_promote_current_cut_into_unrecorded_sample_provenance() {

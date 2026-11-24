@@ -1313,7 +1313,8 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
-        "evidence/diagnostics/reads-linux-20261119.json"
+        "evidence/diagnostics/reads-linux-20261119.json",
+        "docs/diagnostics.md"
       ]
     },
     {

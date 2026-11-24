@@ -2259,6 +2259,7 @@ fn measured_renderer_ready(s: &mut Session, now: u64) {
         output_peak: None,
         modified: false,
         backend: None,
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
         processing: None,
         replacement_boundary: None,

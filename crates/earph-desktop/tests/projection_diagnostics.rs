@@ -63,6 +63,9 @@ fn diagnostic_projection_rejects_forged_binding_missing_nulls_and_false_metrics(
     invented["receipt"]["result"]["value"]["report"]["underruns"]["value"] = json!(0);
     invented["receipt"]["result"]["value"]["report"]["underruns"]["unavailable_reason"] =
         Value::Null;
+    // A measured value needs an observation scope.
+    invented["receipt"]["result"]["value"]["report"]["underruns"]["scope"] =
+        json!("instrumentation_unavailable");
     assert!(decode_reply(serde_json::to_vec(&invented).unwrap()).is_err());
 }
 

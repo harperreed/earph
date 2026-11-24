@@ -96,6 +96,7 @@ pub fn preparing(endpoint: &str, device_identity: Option<ProfileObjectHash>) -> 
         input_peak: None,
         output_peak: None,
         modified: false,
+        load: earph_core::session::PlaybackLoad::unsupported(),
         output_activity: None,
         backend: Some(BackendObservation {
             backend: OutputBackend::Alsa,

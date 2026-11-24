@@ -191,3 +191,8 @@
   A fact that the closing source must know has to be set before `cancel_active`, as the shutdown flag is.
   The worker and the Host runtime both end a Sendspin connection. Network keeps the first goodbye reason, and a cancel without one takes none later.
   See [Goodbye on a local close](docs/sendspin-runtime.md#goodbye-on-a-local-close).
+
+- A playback observation carries the worker's load, and that load changes between two reads.
+  A test that compares whole observations must forward `Output::underruns` through its output wrapper.
+  A debug build misses real deadlines with an SRC graph, so never require zero `deadline_misses` after rendering.
+  See [the load meter](crates/earph-engine/src/worker/load.rs) and [the metric definitions](docs/diagnostics.md).
