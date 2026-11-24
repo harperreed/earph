@@ -34,9 +34,11 @@ impl ServerStage {
     pub fn muted(&self) -> bool {
         self.muted
     }
-    /// Applies one server command over a short ramp. Returns true when the volume or the mute changed.
+    /// Applies one server command. Returns true when the volume or the mute changed.
+    /// `flowing` says that scheduled audio runs without a break. Only then the change ramps.
+    /// A ramp advances with scheduled audio alone, so without it the ramp would play into the next stream.
     /// The specification keeps the two apart: a volume command never clears the mute.
-    pub fn apply(&mut self, command: PlayerCommand) -> Result<bool, EngineError> {
+    pub fn apply(&mut self, command: PlayerCommand, flowing: bool) -> Result<bool, EngineError> {
         let before = (self.volume, self.muted);
         match command {
             PlayerCommand::Volume(volume) => self.volume = volume,
@@ -45,9 +47,15 @@ impl ServerStage {
         if before == (self.volume, self.muted) {
             return Ok(false);
         }
+        let ramp = if flowing { RAMP_FRAMES } else { 0 };
         self.ramp
-            .set_target(gain_db(self.volume, self.muted), RAMP_FRAMES)?;
+            .set_target(gain_db(self.volume, self.muted), ramp)?;
         Ok(true)
+    }
+    /// Ends a ramp at its level. Call it when the scheduled audio breaks off: silence follows, so nothing clicks.
+    pub fn settle(&mut self) {
+        // The command that set this level already passed the same check.
+        let _ = self.ramp.set_target(gain_db(self.volume, self.muted), 0);
     }
     /// Attenuates one block that Earph's own gain already processed.
     pub fn process(&mut self, block: &mut PcmBlock) -> Result<(), EngineError> {
@@ -107,14 +115,14 @@ mod tests {
         let mut stage = stage(100, false);
         assert_eq!(pass(&mut stage, &samples), samples);
         // A command that changes nothing starts no ramp.
-        assert!(!stage.apply(volume(100)).unwrap());
-        assert!(!stage.apply(PlayerCommand::Mute(false)).unwrap());
+        assert!(!stage.apply(volume(100), true).unwrap());
+        assert!(!stage.apply(PlayerCommand::Mute(false), true).unwrap());
         assert_eq!(pass(&mut stage, &samples), samples);
     }
     #[test]
     fn a_volume_command_ramps_down_to_the_curve_of_the_specification() {
         let mut stage = stage(100, false);
-        assert!(stage.apply(volume(50)).unwrap());
+        assert!(stage.apply(volume(50), true).unwrap());
         let output = pass(&mut stage, &[20000; 1920]);
         assert!(
             output[0] < 20000 && output[0] > 19900,
@@ -136,10 +144,10 @@ mod tests {
     #[test]
     fn mute_and_volume_stay_independent() {
         let mut stage = stage(50, false);
-        assert!(stage.apply(PlayerCommand::Mute(true)).unwrap());
+        assert!(stage.apply(PlayerCommand::Mute(true), true).unwrap());
         assert_eq!(pass(&mut stage, &[20000; 1920])[1919], 0);
         // A volume command changes the reported state and leaves the mute alone.
-        assert!(stage.apply(volume(80)).unwrap());
+        assert!(stage.apply(volume(80), true).unwrap());
         assert_eq!((stage.volume().get(), stage.muted()), (80, true));
         assert!(
             pass(&mut stage, &[20000; 1920])
@@ -147,9 +155,23 @@ mod tests {
                 .all(|sample| *sample == 0)
         );
         // The unmute returns to the server's own volume: 20000 * 0.8^1.5 = 14310.8
-        assert!(stage.apply(PlayerCommand::Mute(false)).unwrap());
+        assert!(stage.apply(PlayerCommand::Mute(false), true).unwrap());
         assert_eq!(pass(&mut stage, &[20000; 1920])[1919], 14311);
         assert_eq!(pass(&mut self::stage(0, false), &[20000; 4]), [0; 4]);
+    }
+    /// Without flowing audio a ramp would wait and then play into the next stream.
+    #[test]
+    fn a_command_without_flowing_audio_holds_from_the_next_frame_and_a_break_ends_a_ramp() {
+        let mut stage = stage(100, false);
+        assert!(stage.apply(volume(50), false).unwrap());
+        assert_eq!(pass(&mut stage, &[20000; 4]), [7071; 4]);
+        assert!(stage.apply(PlayerCommand::Mute(true), false).unwrap());
+        assert_eq!(pass(&mut stage, &[20000; 4]), [0; 4]);
+        // A ramp that began in flowing audio ends at once when that audio breaks off.
+        assert!(stage.apply(PlayerCommand::Mute(false), true).unwrap());
+        assert!(pass(&mut stage, &[20000; 4])[3] < 100);
+        stage.settle();
+        assert_eq!(pass(&mut stage, &[20000; 4]), [7071; 4]);
     }
     /// The safety rule: whatever the server sends, no sample leaves louder than it came in.
     #[test]
@@ -168,13 +190,13 @@ mod tests {
             );
             // A ramp up from silence, and a ramp between two volumes.
             let mut rising = stage(0, false);
-            rising.apply(volume(value)).unwrap();
+            rising.apply(volume(value), true).unwrap();
             assert!(
                 quieter(&pass(&mut rising, &[i16::MAX; 1000]), &[i16::MAX; 1000]),
                 "{value}"
             );
             let mut unmuting = stage(value, true);
-            unmuting.apply(PlayerCommand::Mute(false)).unwrap();
+            unmuting.apply(PlayerCommand::Mute(false), true).unwrap();
             assert!(
                 quieter(&pass(&mut unmuting, &[i16::MIN; 1000]), &[i16::MIN; 1000]),
                 "{value}"

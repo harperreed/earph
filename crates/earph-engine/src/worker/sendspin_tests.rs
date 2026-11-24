@@ -1152,19 +1152,54 @@ fn the_server_cannot_raise_the_output_above_the_earph_level_or_clear_an_earph_mu
     let (audible, _) = without_silence(&capture);
     let at_level = attenuated(&level, earph);
     let below = attenuated(&attenuated(&halved, earph), stage_gain(50));
-    // At full server volume the output is the Earph level, bit for bit. No stretch is louder than that level.
-    assert!(
-        audible == [at_level, below.clone()].concat(),
-        "the Earph mute held"
-    );
-    let louder = |output: &[u8], limit: &[u8]| {
-        let (output, _) = output.as_chunks::<2>();
-        let (limit, _) = limit.as_chunks::<2>();
-        output.iter().zip(limit).any(|(output, limit)| {
-            i16::from_le_bytes(*output).unsigned_abs() > i16::from_le_bytes(*limit).unsigned_abs()
-        })
+    // At full server volume the capture is the Earph level, bit for bit.
+    let (captured_level, captured_below) = audible.split_at(at_level.len());
+    assert!(captured_level == at_level);
+    assert!(captured_below == below, "the Earph mute held");
+    // No captured sample of the attenuated stretch is louder than the same sample at the Earph level.
+    let limit = attenuated(&halved, earph);
+    let (captured, _) = captured_below.as_chunks::<2>();
+    let (limit, _) = limit.as_chunks::<2>();
+    assert_eq!(captured.len(), limit.len());
+    assert!(captured.iter().zip(limit).all(|(captured, limit)| {
+        i16::from_le_bytes(*captured).unsigned_abs() <= i16::from_le_bytes(*limit).unsigned_abs()
+    }));
+}
+
+/// A ramp advances only with scheduled audio. A command between two streams must not ramp into the next one.
+#[test]
+fn a_server_command_between_streams_holds_from_the_first_frame_of_the_next_stream() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_server_command_between_streams_holds_from_the_first_frame_of_the_next_stream",
+    ) else {
+        return;
     };
-    assert!(!louder(&below, &attenuated(&halved, earph)));
+    let bench = unity_bench();
+    let mut peer = streaming_peer(&bench);
+    let [exact, halved, muted, _] = parts();
+    let mut stream = Stretches {
+        next_timestamp: peer.server_now_us() + 150_000,
+        sent: 0,
+    };
+    stream.send(&mut peer, &bench, 0, &exact);
+    for (player, pcm) in [
+        (serde_json::json!({"command":"volume","volume":50}), &halved),
+        (serde_json::json!({"command":"mute","mute":true}), &muted),
+    ] {
+        peer.end_stream();
+        peer.serve_until("the source awaits another stream", || {
+            bench.observed().phase == SendspinTransportPhase::AwaitingStream
+        });
+        command(&mut peer, player);
+        peer.start_stream();
+        stream.next_timestamp = peer.server_now_us() + 150_000;
+        // No silence leads this stretch, so a ramp would show in its first frames.
+        stream.send(&mut peer, &bench, 0, pcm);
+    }
+    let (capture, closed) = finish(peer, bench, &directory);
+    let (audible, silent) = without_silence(&capture);
+    assert!(audible == [exact, attenuated(&halved, stage_gain(50))].concat());
+    assert_eq!(silent, silence(closed) + PART_FRAMES);
 }
 
 /// A reconnect inside one session starts its new source at the stage that the server last set.
@@ -1277,12 +1312,15 @@ fn a_failed_start_reports_one_closed_event_that_carries_its_error() {
         (settings("missing"), ErrorCode::DeviceUnavailable),
         (ramp, ErrorCode::SafetyPolicyBlocked),
     ] {
-        let mut bench = Bench::start(settings);
+        let mut bench = Bench::start_at(settings, 40, true);
         assert_eq!(
             bench.reported(),
             (SendspinTransportPhase::Closed, Some(code))
         );
-        assert_eq!(bench.observed().phase, SendspinTransportPhase::Closed);
+        let closed = bench.observed();
+        assert_eq!(closed.phase, SendspinTransportPhase::Closed);
+        // A reconnect handed this stage. The refusal must not report full volume in its place.
+        assert_eq!((closed.server_volume, closed.server_muted), (40, true));
         settle(&mut bench);
         assert!(
             bench.worker.events.try_recv().is_err(),

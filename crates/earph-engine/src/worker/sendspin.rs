@@ -99,15 +99,21 @@ fn gain_target(snapshot: &SessionSnapshot) -> (Option<f64>, u32) {
     (gain, if zero { 0 } else { snapshot.gain_ramp_frames })
 }
 /// Reports a start that opened no output.
+/// The server stage that a reconnect handed this start stays in the report, so the next attempt gets it again.
 pub(super) fn refuse_start(
     epochs: Epochs,
     shared: &Mutex<SendspinSourceObservation>,
     error: EngineError,
     events: &SyncSender<Event>,
 ) {
+    let mut observation = SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0);
+    if let Ok(handed) = shared.lock() {
+        (observation.server_volume, observation.server_muted) =
+            (handed.server_volume, handed.server_muted);
+    }
     let event = SendspinSourceEvent {
         epochs,
-        observation: SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0),
+        observation,
         error: Some(error.code),
     };
     report_closed(shared, event, events);
@@ -625,8 +631,10 @@ impl SendspinPlayback {
                 SessionEvent::Unsent(_) => self.reducer.declared = None,
                 _ => {}
             }
+            // A change ramps only inside contiguous audio. Otherwise the next audio starts at the new level.
+            let flowing = self.scheduler.snapshot().anchored;
             if let Some(command) = lease.player_command()
-                && self.stage.apply(command)?
+                && self.stage.apply(command, flowing)?
             {
                 // The specification wants a state report after every change.
                 self.state = self
@@ -789,6 +797,8 @@ impl SendspinPlayback {
         self.scheduler.reset();
         self.previous_end = None;
         self.silence = 0;
+        // The audio breaks off here, so a server ramp must not wait for the next audio.
+        self.stage.settle();
     }
     fn release(&mut self) -> Result<(), EngineError> {
         let Some(held) = self.held.take() else {
