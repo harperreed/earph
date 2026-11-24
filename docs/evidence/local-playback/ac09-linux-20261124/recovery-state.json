@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date_utc": "2026-11-24",
+  "commit": "b0c19356f4c7ee65164c53763e3535568a4741c7",
+  "build_id": "8eb520eace010dbda114cd7358338965c515d72a5a7c798b56e23dd04694116f",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "output": "Private ALSA file output to a FIFO with a null slave",
+    "physical_output": false
+  },
+  "command": [
+    "earph-engine owner --runtime <new private directory>"
+  ],
+  "fixture": "Two synthetic signed-16 stereo WAV files at 48000 Hz. At frame i, the first file contains [x, -x], where x = 1 + (31 × i mod 30011). The second file contains the first 8192 frames.",
+  "fixture_sha256": "9af29f91886d28c029f539dd57c3f3e12b83af67b6ac73c9fefb81e2a69137b9",
+  "second_fixture_sha256": "19a9596a994fd3648b691969e635d0f951c6ee1b0fd4b976b75eb854d65509a5",
+  "graph_sha256": null,
+  "harness_version": "earph-engine 0.1.0, framed Unix IPC and ALSA file capture",
+  "started_at": "2026-11-24T15:34:59Z",
+  "finished_at": "2026-11-24T15:35:01Z",
+  "requirement_ids": [
+    "PLAY-02",
+    "PLAY-06",
+    "OUT-04"
+  ],
+  "acceptance_ids": [
+    "AC-09"
+  ],
+  "evidence_id": "transport-crash-recovery-linux-20261124",
+  "requirements": {
+    "PLAY-02": "partial",
+    "PLAY-06": "partial",
+    "OUT-04": "partial"
+  },
+  "acceptance": {
+    "AC-09": "pass"
+  },
+  "scope": "AC-09 local playback and restart after abrupt termination, combined with the sibling transport timeline. PLAY-06 also requires physical-route recovery in AC-14. OUT-04 also requires independent clocks in AC-17.",
+  "linked_evidence": [
+    {
+      "path": "transport-timeline.json",
+      "sha256": "3021820285f9dade8b5a2855f5aac16cd429af02e12023af97f1dbc59033a782",
+      "covers": "Forward and backward seek, buffering, unsupported seeks, position accounting and byte-exact captures."
+    }
+  ],
+  "procedure": [
+    "Confirm nonzero captured audio and an unmuted playing session after both seeks. Read the queue and the live transport snapshot.",
+    "Verify the disposable child’s executable, parent process and fresh runtime argument. Send SIGKILL once to that direct child and reap it.",
+    "Drain the tail already written to the private FIFO. Launch the same binary on the same runtime. Read its queue, consent and transport state.",
+    "Replay the original owner’s start envelope. Keep the capture open and compare its length and the new owner’s state after 150 ms."
+  ],
+  "expected_result": "The new owner restores the persisted queue paused and muted. Old authority cannot start playback. No new samples reach the capture.",
+  "observed_result": {
+    "at_termination": {
+      "transport": "playing",
+      "muted": false,
+      "source": "local_file",
+      "session_id": "transport-fixture",
+      "output_consented": true,
+      "active_entry_id": "local-1",
+      "decoded_position_frames": 23040,
+      "audible_position_frames": 22464,
+      "submitted_frames": 19459
+    },
+    "termination": {
+      "signaled": true,
+      "signal": "SIGKILL",
+      "same_verified_direct_child": true,
+      "captured_frames": 63272
+    },
+    "before_queue": [
+      {
+        "id": "local-1",
+        "path": "first.wav"
+      },
+      {
+        "id": "local-2",
+        "path": "second.wav"
+      }
+    ],
+    "restored_queue": [
+      {
+        "id": "local-1",
+        "path": "first.wav"
+      },
+      {
+        "id": "local-2",
+        "path": "second.wav"
+      }
+    ],
+    "owner_identity_changed": true,
+    "restored": {
+      "transport": "paused",
+      "muted": true,
+      "session_id": null,
+      "source": null,
+      "output": {
+        "backend": "alsa",
+        "buffer_frames": 256,
+        "device_id": "fixture",
+        "endpoint": "capture",
+        "fidelity": "strict_preservation",
+        "period_frames": 64,
+        "profile_id": "fixture",
+        "route": "system",
+        "volume_mode": "fixed"
+      },
+      "output_id": null,
+      "output_consented": false,
+      "active_entry_id": null,
+      "decoded_position_frames": 0,
+      "audible_position_frames": null,
+      "playback": null
+    },
+    "old_start_refusal": "STALE_SESSION",
+    "wait_ms": 150,
+    "state_unchanged_after_wait": true,
+    "additional_capture_frames": 0
+  },
+  "limits": "The recovered owner retained the saved output configuration. Its live output ID, consent, session and playback observation were cleared. Physical output recovery, independent clocks and direct Mac CLI seek have separate open checks."
+}
