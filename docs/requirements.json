@@ -1513,7 +1513,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/packaging/candidate-linux-20261121.json",
-        "evidence/packaging/simple-player-candidates-20261122.json"
+        "evidence/packaging/simple-player-candidates-20261122.json",
+        "evidence/release/gate-linux-20261123.json"
       ]
     },
     {
@@ -1535,7 +1536,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/sendspin/pairing-linux-20261120.json",
-        "evidence/network/music-assistant-track-linux-20261121.json"
+        "evidence/network/music-assistant-track-linux-20261121.json",
+        "evidence/release/gate-linux-20261123.json"
       ]
     },
     {
@@ -1583,8 +1585,10 @@
         "REL-03"
       ],
       "implementation_status": "in_progress",
-      "verification_status": "not_run",
-      "evidence": []
+      "verification_status": "partial",
+      "evidence": [
+        "evidence/release/gate-linux-20261123.json"
+      ]
     },
     {
       "id": "REL-05",
@@ -2337,8 +2341,10 @@
         "release-traceability.json",
         "evidence-validation.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/release/gate-linux-20261123.json"
+      ],
       "requirement_ids": [
         "OBS-04",
         "REL-04"
@@ -2506,7 +2512,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/foundation/verification.json"
+        "evidence/foundation/verification.json",
+        "evidence/release/gate-linux-20261123.json"
       ],
       "requirement_ids": [
         "REL-01",

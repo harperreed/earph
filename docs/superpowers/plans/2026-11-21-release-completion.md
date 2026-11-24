@@ -448,3 +448,10 @@ If you add a path to an `evidence` list in the catalog, add the same link to the
 If the check reports a status difference, change the catalog status to the derived status.
 Declare `complete` scope only for a record that names the entry and says `pass` for the whole scenario.
 If a requirement passes, remove its entry from `gates`.
+
+### State after this build
+
+`REL-04` is now `in_progress` and `partial`. No stress suite and no hardware matrix exist.
+Six scenarios moved from `not_run` to `partial`, because a record names them: AC-03, AC-08, AC-13, AC-14, AC-33, and AC-37.
+AC-21 moved from `partial` to `not_run`, because its only link is a document.
+See [the gate record](../../evidence/release/gate-linux-20261123.json) for the first run.

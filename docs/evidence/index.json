@@ -1207,6 +1207,10 @@
       {
         "record": "docs/evidence/packaging/simple-player-candidates-20261122.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -1220,6 +1224,10 @@
       },
       {
         "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
         "scope": "scoped"
       }
     ],
@@ -1250,6 +1258,12 @@
       },
       {
         "record": "docs/evidence/packaging/macos-attach-only-delivery-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "REL-04": [
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
         "scope": "scoped"
       }
     ],
@@ -1343,9 +1357,19 @@
         "scope": "scoped"
       }
     ],
+    "AC-39": [
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-49": [
       {
         "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
         "scope": "scoped"
       }
     ],
