@@ -33,7 +33,11 @@ Use the [gapless capture record](../../evidence/local-playback/ac10-linux-202611
 [restart record](../../evidence/local-playback/ac09-linux-20261124/recovery-state.json)
 and [installer results](../../evidence/packaging/installer-recovery-linux-20261124.json) for the measured boundaries.
 
-The [integrated Linux check](../../evidence/release/integrated-software-check-20261124.json) passed with both installer interruption sweeps excluded.
+The [combined Linux check](../../evidence/release/integrated-control-and-decoder-linux-20261124.json) passed on the Stop, schema and decoder fixes.
+The Rust summaries reported 2,198 passes and 23 ignored results. Both installer interruption sweeps remain excluded on the shared desktop.
+The current release gate reports 19 of 59 requirements and 15 of 41 scenarios passing.
+
+The [earlier integrated Linux check](../../evidence/release/integrated-software-check-20261124.json) passed under the same exclusions.
 It includes the desktop capability compatibility check and the loopback renderer discovery regression.
 All four catalog, evidence, dependency and SBOM checks passed. The release gate still reports outstanding requirements.
 
