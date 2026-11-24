@@ -698,6 +698,14 @@
       {
         "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261124/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261124/invalidation-tests.json",
+        "scope": "scoped"
       }
     ],
     "OUT-04": [
@@ -1736,7 +1744,16 @@
         "scope": "scoped"
       }
     ],
-    "AC-23": [],
+    "AC-23": [
+      {
+        "record": "docs/evidence/output/capability-20261124/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261124/invalidation-tests.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-24": [
       {
         "record": "docs/evidence/dsp/offline-20261124/graph-fixture-baseline.json",

@@ -602,7 +602,9 @@
         "evidence/alsa/matrix.json",
         "evidence/profiles/macos-device-discovery-20261119.json",
         "evidence/output/backend-20261124/backend-negotiation.json",
-        "evidence/output/backend-20261124/hardware-matrix.json"
+        "evidence/output/backend-20261124/hardware-matrix.json",
+        "evidence/output/capability-20261124/capability-provenance.json",
+        "evidence/output/capability-20261124/invalidation-tests.json"
       ]
     },
     {
@@ -2140,8 +2142,11 @@
         "capability-provenance.json",
         "invalidation-tests.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/output/capability-20261124/capability-provenance.json",
+        "evidence/output/capability-20261124/invalidation-tests.json"
+      ],
       "requirement_ids": [
         "OUT-03"
       ]
