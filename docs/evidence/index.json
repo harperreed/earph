@@ -1,9 +1,6 @@
 {
   "schema_version": 1,
   "gates": {
-    "ARCH-01": [
-      "software_record"
-    ],
     "ARCH-02": [
       "software_record"
     ],
@@ -151,6 +148,10 @@
       {
         "record": "docs/evidence/ci/software-checks-20261120.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/graph-ownership-20261124.json",
+        "scope": "complete"
       }
     ],
     "ARCH-02": [
@@ -1556,6 +1557,10 @@
     "AC-01": [
       {
         "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/graph-ownership-20261124.json",
         "scope": "scoped"
       }
     ],

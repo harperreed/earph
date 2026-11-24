@@ -26,10 +26,11 @@
       ],
       "depends_on": [],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/foundation/verification.json",
-        "evidence/ci/software-checks-20261120.json"
+        "evidence/ci/software-checks-20261120.json",
+        "evidence/foundation/graph-ownership-20261124.json"
       ]
     },
     {
@@ -1710,7 +1711,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/foundation/verification.json"
+        "evidence/foundation/verification.json",
+        "evidence/foundation/graph-ownership-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-01",

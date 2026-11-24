@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "evidence_id": "rust-product-and-realtime-boundaries-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "source_commit": "5a9d79f1e9b061a4bae050a8a6e7c4134116f77d",
+  "requirement_ids": [
+    "ARCH-01"
+  ],
+  "requirements": {
+    "ARCH-01": "pass"
+  },
+  "acceptance_ids": [
+    "AC-01"
+  ],
+  "scope": "Rust ownership of product types, session decisions and prepared DSP. Separation of UI and network I/O from DSP and the native output path.",
+  "observed_result": {
+    "product_and_session": "The desktop uses the Rust foreign client. The owner dispatches local commands into the Rust reducer. Core owns the versioned command, receipt and state types.",
+    "graph": "The Rust compiler accepts a GraphDocument and returns a CompiledPlan or GraphError. PreparedGraph::process takes input and output sample slices. The Core and DSP manifests have no desktop toolkit or network transport dependency.",
+    "execution": "The Sendspin transport has its own thread, and the FLAC decoder has its own worker. The source worker consumes protocol events. Core Audio renders from its ring in the native callback. ALSA accepts prepared buffers in its native write adapter.",
+    "native_runs": "Both native graph records identify the same clean product source. Linux submitted 48,007 frames from 48,000 source frames and reached idle. macOS submitted 24,003 producer-ring frames from 24,000 source frames, including the three-frame graph tail. Its owner exited successfully.",
+    "build_runs": "At ad6ef0ff62c49b199225b4314b7e926164f6fafd, scripts/check exited 0 with 361 tests on x86_64 Linux and 331 on arm64 macOS."
+  },
+  "source_checks": {
+    "crates/earph-core/src/control.rs": [
+      "pub struct CommandEnvelope",
+      "pub struct Receipt"
+    ],
+    "crates/earph-core/src/session.rs": [
+      "pub struct SessionSnapshot",
+      "pub fn submit_with_commit"
+    ],
+    "crates/earph-engine/src/host.rs": [
+      "fn serve(",
+      "Ingress::Local"
+    ],
+    "crates/earph-dsp/src/compile.rs": [
+      "document: &GraphDocument",
+      "Result<CompiledPlan, GraphError>"
+    ],
+    "crates/earph-dsp/src/runtime.rs": [
+      "pub struct PreparedGraph",
+      "pub fn process(&mut self, input: &[f64], output: &mut [f64])"
+    ],
+    "crates/earph-desktop/src/client.rs": [
+      "earph_ffi"
+    ],
+    "crates/earph-network/src/sendspin/worker.rs": [
+      "thread::Builder",
+      "pub struct SendspinObserver"
+    ],
+    "crates/earph-engine/src/network_decode.rs": [
+      "StreamingFlac::open",
+      "decoder.next_frame()"
+    ],
+    "crates/earph-coreaudio/src/playback/native.rs": [
+      "context.ring.render(bytes)"
+    ],
+    "crates/earph-alsa/src/native.rs": [
+      "sys::snd_pcm_writei"
+    ]
+  },
+  "retained_records": [
+    {
+      "path": "docs/evidence/dsp/linux-final-review-canonical-20261118.json",
+      "sha256": "59939818550912c8477fc5e161da4bc8d3c435fdc914e5302ccf33d433a90731"
+    },
+    {
+      "path": "docs/evidence/dsp/macos-final-review-canonical-20261118.json",
+      "sha256": "164714fc6cc915e62c920b936f97ef44fba79f79f13a7878eee909a26998bf6f"
+    },
+    {
+      "path": "docs/evidence/dsp/alsa-final-review-engine-20261118.json",
+      "sha256": "ca4ab31ddde91b1bf05c86129f352056ecaea42c687dda04ea9e3d150de6dc98"
+    },
+    {
+      "path": "docs/evidence/dsp/coreaudio-final-review-engine-20261118.json",
+      "sha256": "7db56118eb3cac83fe7c012d5655e8a5bbddd1d5d5ca71446914d2f897ac8865"
+    },
+    {
+      "path": "docs/evidence/foundation/render-results.json",
+      "sha256": "3ec2cae9b123d89ad0329acf858441454d6c0a555060a77f439724ddfaf5e94a"
+    },
+    {
+      "path": "docs/evidence/release/dependency-protocol-pins-20261124.json",
+      "sha256": "566f411cdbc8b150c94741e12a62434c91b54b72b78e8888c76aea5c204be083"
+    }
+  ],
+  "retained_linux_log": {
+    "path": "target/acceptance/workspace-final.log",
+    "sha256": "2b87f3cdccb16d810761b034bce405054142ad1599bd36c40f4d8507a32d3c68",
+    "passed_tests": [
+      "session::graph::tests::persistence_failure_never_publishes_applied_graph_or_unmutes",
+      "prepared_processing_drain_reset_cancel_and_failures_allocate_and_free_nothing",
+      "local_host_capabilities_report_the_available_native_adapter_without_implying_consent"
+    ]
+  },
+  "limits": [
+    "The host process contains control and transport code. The boundary is the prepared sample processor and native output path. Whole-worker realtime behavior and physical DAC delivery have separate criteria.",
+    "AC-01 stays partial. All 288 archived offline renders match. Revision pins, the dependency inventory and historical cross-platform builds exist. The literal per-candidate filter exercise still lacks an attributable trial for the declined CamillaDSP/RustFFT implementations, or an accepted amendment that substitutes their first-party replacements. The CamillaDSP text importer is a separate code path.",
+    "The cited build and native records cover their recorded source revisions. They do not attest a build of the source-inspection revision."
+  ],
+  "acceptance": {
+    "AC-01": "partial"
+  }
+}
