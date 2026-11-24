@@ -187,6 +187,7 @@ impl Session {
             observation.phase = SendspinTransportPhase::Closed;
             observation.timing.anchored = false;
             observation.timing.start_error_us = None;
+            observation.timing.correction = crate::sendspin_source::SendspinTimingCorrection::None;
             self.state.observation = (*observation).into();
         }
         // A shutdown keeps other sessions. This source loses its connection now.

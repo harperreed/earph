@@ -208,6 +208,8 @@ enum Span {
     Audio,
     /// Silence that the scheduler placed before or between chunks.
     Silence,
+    /// The held chunk's next frame, written again to correct drift.
+    Repeat,
     /// Silence that keeps the output running while no audio is due.
     Idle,
 }
@@ -250,6 +252,8 @@ pub(super) struct SendspinPlayback {
     previous_end: Option<ServerPosition>,
     /// Scheduled silence frames that precede the held chunk's samples.
     silence: u64,
+    /// Times the held chunk's next frame is still written before the chunk itself, to correct drift.
+    repeat: u64,
     /// Whether the output accepted frames since it was last prepared.
     /// ALSA fails a delay query on an output that holds none.
     primed: bool,
@@ -410,6 +414,7 @@ impl SendspinPlayback {
             scheduler,
             previous_end: None,
             silence: 0,
+            repeat: 0,
             primed: false,
             scheduled_until: 0,
             scheduled_run: 0,
@@ -552,6 +557,8 @@ impl SendspinPlayback {
                 },
                 correction: match facts.correction {
                     Correction::None => SendspinTimingCorrection::None,
+                    Correction::DropFrames => SendspinTimingCorrection::DropFrames,
+                    Correction::RepeatFrames => SendspinTimingCorrection::RepeatFrames,
                 },
                 anchored: facts.anchored,
                 anchors: facts.anchors,
@@ -559,6 +566,11 @@ impl SendspinPlayback {
                 start_error_us: facts.start_error_us,
                 last_error_us: facts.last_error_us,
                 max_abs_error_us: facts.max_abs_error_us,
+                drift_error_us: facts.drift_error_us,
+                max_abs_drift_error_us: facts.max_abs_drift_error_us,
+                correction_dropped_frames: facts.correction_dropped_frames,
+                correction_repeated_frames: facts.correction_repeated_frames,
+                resyncs: facts.resyncs,
                 inserted_silence_frames: facts.inserted_silence_frames,
                 idle_silence_frames: self.idle_silence_frames,
                 dropped_frames: facts.dropped_frames,
@@ -799,6 +811,7 @@ impl SendspinPlayback {
         self.silence = 0;
         // The audio breaks off here, so a server ramp must not wait for the next audio.
         self.stage.settle();
+        self.repeat = 0;
     }
     fn release(&mut self) -> Result<(), EngineError> {
         let Some(held) = self.held.take() else {
@@ -884,13 +897,15 @@ impl SendspinPlayback {
             .map_or(0, |end| position.ticks() - end.ticks());
         // The device reports its latency behind the frames that the output holds.
         let (latency, _) = self.device_latency();
+        let held_frames = self.held_frames()?;
         let facts = ChunkFacts {
             target_us: target.time_us,
             mapping_revision: target.mapping_revision,
             frames,
             now_us,
-            delay_frames: latency.delay_frames(self.held_frames()?),
+            delay_frames: latency.delay_frames(held_frames),
             gap_frames: u64::try_from(gap_ticks / ServerPosition::TICKS_PER_FRAME).unwrap_or(0),
+            output_clocked: held_frames.is_some_and(|held| held > 0),
         };
         let decision = self.scheduler.decide(facts).map_err(|_| SCHEDULE)?;
         if let Decision::Wait { until_us } = decision {
@@ -931,12 +946,14 @@ impl SendspinPlayback {
                 Some(Decision::Write {
                     prepend_silence_frames,
                     skip_frames,
+                    repeat_frames,
                 }) => {
                     let held = self.held.as_mut().ok_or(FAILED)?;
                     held.offset += usize::try_from(skip_frames).map_err(|_| SCHEDULE)? * 2;
                     held.scheduled = true;
                     self.previous_end = Some(held.lease.end_position());
                     self.silence = prepend_silence_frames;
+                    self.repeat = repeat_frames;
                     if self.silence > 0 {
                         return Ok(true);
                     }
@@ -967,6 +984,8 @@ impl SendspinPlayback {
         };
         self.span = if self.silence > 0 {
             Span::Silence
+        } else if self.repeat > 0 {
+            Span::Repeat
         } else {
             Span::Audio
         };
@@ -976,6 +995,19 @@ impl SendspinPlayback {
                 self.period.set_integer_sample(index, 0)?;
             }
             self.silence -= frames as u64;
+            frames
+        } else if self.span == Span::Repeat {
+            let held = self.held.as_ref().ok_or(FAILED)?;
+            let frame = held
+                .samples
+                .get(held.offset..held.offset + 2)
+                .ok_or(FAILED)?;
+            let frames = usize::try_from(self.repeat).map_or(capacity, |left| left.min(capacity));
+            for index in 0..frames * 2 {
+                self.period
+                    .set_integer_sample(index, i64::from(frame[index % 2]))?;
+            }
+            self.repeat -= frames as u64;
             frames
         } else {
             let held = self.held.as_mut().ok_or(FAILED)?;

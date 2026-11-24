@@ -31,11 +31,16 @@ pub enum SendspinTimingQualification {
     Unqualified,
 }
 
-/// This player measures its timing error and applies no drift correction, so this type has one value.
+/// What the latest scheduling decision did about drift between the server clock and the output clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SendspinTimingCorrection {
+    /// Every frame passed unchanged.
     None,
+    /// The output plays late, so the decision dropped frames.
+    DropFrames,
+    /// The output plays early, so the decision wrote a frame again.
+    RepeatFrames,
 }
 
 /// Scheduling facts against the server timeline. Every error is `(write time + backend delay) - target`.
@@ -56,6 +61,19 @@ pub struct SendspinTiming {
     pub start_error_us: Option<i64>,
     pub last_error_us: Option<i64>,
     pub max_abs_error_us: u64,
+    /// The drift estimate in microseconds: the chunk errors of the current anchor, averaged over 500 ms of audio.
+    /// A positive value means late audio. Drift correction steers on this value, never on `last_error_us`.
+    /// `None` means that no chunk met an output that reported frames in hand.
+    pub drift_error_us: Option<i64>,
+    /// The largest drift estimate in microseconds since this source started. It counts only full averages.
+    pub max_abs_drift_error_us: u64,
+    /// Frames that drift correction dropped since this source started. `dropped_frames` does not count them.
+    pub correction_dropped_frames: u64,
+    /// Frames that drift correction wrote a second time since this source started.
+    pub correction_repeated_frames: u64,
+    /// Times a drift beyond the correction range made a chunk anchor again.
+    /// That anchor drops late audio or inserts silence, and `anchors` counts it too.
+    pub resyncs: u64,
     /// Silence frames that the scheduler placed before or between chunks.
     pub inserted_silence_frames: u64,
     /// Silence frames that kept the output running while a stream had no audio due.
@@ -64,7 +82,8 @@ pub struct SendspinTiming {
     /// Received frames that arrived too late and never reached the output.
     pub dropped_frames: u64,
     /// Contiguous chunks that were due more than 20 ms before the output could play them.
-    /// The output ran dry or fell behind. The chunk still plays; nothing corrects or bounds the lateness.
+    /// The output ran dry or fell behind. The chunk still plays, and the drift estimate ignores it.
+    /// Two seconds of such chunks count one resync.
     pub late_chunks: u64,
     /// Frames of output time that passed with nothing queued since this source started.
     /// Audio that was due in that time is lost, and no other counter holds it.
@@ -118,6 +137,11 @@ impl SendspinTiming {
         start_error_us: None,
         last_error_us: None,
         max_abs_error_us: 0,
+        drift_error_us: None,
+        max_abs_drift_error_us: 0,
+        correction_dropped_frames: 0,
+        correction_repeated_frames: 0,
+        resyncs: 0,
         inserted_silence_frames: 0,
         idle_silence_frames: 0,
         dropped_frames: 0,
@@ -249,6 +273,11 @@ mod tests {
                     "start_error_us": null,
                     "last_error_us": null,
                     "max_abs_error_us": 0,
+                    "drift_error_us": null,
+                    "max_abs_drift_error_us": 0,
+                    "correction_dropped_frames": 0,
+                    "correction_repeated_frames": 0,
+                    "resyncs": 0,
                     "inserted_silence_frames": 0,
                     "idle_silence_frames": 0,
                     "dropped_frames": 0,
@@ -276,6 +305,12 @@ mod tests {
             start_error_us: Some(-40),
             last_error_us: Some(125),
             max_abs_error_us: 125,
+            correction: SendspinTimingCorrection::DropFrames,
+            drift_error_us: Some(-310),
+            max_abs_drift_error_us: 620,
+            correction_dropped_frames: 14,
+            correction_repeated_frames: 9,
+            resyncs: 1,
             late_chunks: 3,
             starved_frames: Some(128),
             clear_held_frames: Some(1440),
@@ -318,6 +353,12 @@ mod tests {
         assert_eq!(timing["underruns"], 1);
         assert_eq!(timing["start_error_us"], -40);
         assert_eq!(timing["last_error_us"], 125);
+        assert_eq!(timing["correction"], "drop_frames");
+        assert_eq!(timing["drift_error_us"], -310);
+        assert_eq!(timing["max_abs_drift_error_us"], 620);
+        assert_eq!(timing["correction_dropped_frames"], 14);
+        assert_eq!(timing["correction_repeated_frames"], 9);
+        assert_eq!(timing["resyncs"], 1);
         assert_eq!(timing["late_chunks"], 3);
         assert_eq!(timing["starved_frames"], 128);
         assert_eq!(timing["clear_held_frames"], 1440);

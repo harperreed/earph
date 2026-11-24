@@ -14,7 +14,7 @@ use std::{
     net::{IpAddr, TcpListener, UdpSocket},
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::AtomicUsize,
+    sync::atomic::{AtomicIsize, AtomicUsize},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 #[allow(dead_code, reason = "this test uses a subset of the shared peer")]
@@ -414,6 +414,8 @@ static STAGED_BUFFER_FRAMES: AtomicUsize = AtomicUsize::new(0);
 const RENDER_AHEAD_FRAMES: u64 = 1000;
 /// Audible frames that left staging after the output had rendered past them. They never play, and no counter moves.
 static LATE_AUDIBLE_FRAMES: AtomicUsize = AtomicUsize::new(0);
+/// The clocked output plays this many parts per million faster than the server clock. A negative value plays slower.
+static CLOCK_RATE_PPM: AtomicIsize = AtomicIsize::new(0);
 const CLOCK_PERIOD_FRAMES: u64 = 960;
 /// The longest ALSA buffer that a Sendspin source admits: 150 ms, the declared lead time.
 const CLOCK_BUFFER_FRAMES: u64 = 7200;
@@ -485,8 +487,10 @@ impl OutputClock {
     /// Returns the position of the output clock in frames, or the failure of an output that ran dry.
     /// A starved output that drops late frames has a clock ahead of its accepted frames.
     fn played(&mut self) -> Result<u64, EngineError> {
+        let rate = 1_000_000 + CLOCK_RATE_PPM.load(Ordering::Acquire) as i128;
         let mut played = self.running_at.map_or(0, |at| {
-            Instant::now().saturating_duration_since(at).as_micros() as u64 * 48 / 1000
+            let micros = Instant::now().saturating_duration_since(at).as_micros() as i128;
+            (micros * 48 * rate / 1_000_000_000) as u64
         });
         match STARVATION.load(Ordering::Acquire) {
             STARVATION_DROPS => return Ok(played),
@@ -737,6 +741,61 @@ fn assert_audible_on_time(due: &[Instant]) {
             "audio started {late:?} late or {early:?} early"
         );
     }
+}
+/// Returns this many frames. Every frame differs from every other frame, and none is silent.
+fn long_pattern(frames: usize) -> Vec<u8> {
+    (0..frames)
+        .flat_map(|frame| {
+            let left = ((frame % 65535) as u16 + 1).to_le_bytes();
+            let right = ((frame / 65535) as u16).to_le_bytes();
+            [left[0], left[1], right[0], right[1]]
+        })
+        .collect()
+}
+/// Sends PCM as 25 ms chunks, each 300 ms before its timestamp, as a server with a live source does.
+/// Returns the timestamp that continues the PCM.
+fn stream_live(peer: &mut peer::PlayerPeer, first_timestamp: i64, pcm: &[u8]) -> i64 {
+    let mut timestamp = first_timestamp;
+    for chunk in pcm.chunks(CHUNK_FRAMES * 4) {
+        let ahead = (timestamp - 300_000 - peer.server_now_us()).max(0) as u64;
+        let due = Instant::now() + Duration::from_micros(ahead);
+        peer.serve_until("live pacing", || Instant::now() >= due);
+        peer.send_chunk(timestamp, chunk);
+        timestamp += 25_000;
+    }
+    timestamp
+}
+/// Waits until the scheduler placed all `sent` frames of a stream that drift correction changed.
+/// The output accepts each repeated frame, and never a frame that the correction dropped.
+fn placed_with_corrections(peer: &mut peer::PlayerPeer, bench: &Bench, sent: u64) {
+    peer.serve_until("the output accepts every corrected frame", || {
+        let observed = bench.observed();
+        let timing = observed.timing;
+        observed.submitted_frames + timing.dropped_frames + timing.correction_dropped_frames
+            == sent + silence(timing) + timing.correction_repeated_frames
+    });
+}
+/// Walks the capture along the sent frames.
+/// Returns the sent frames that the capture lacks and the frames that it holds a second time.
+/// Every other captured frame is a sent frame, in order. Silence does not count.
+fn account(capture: &[u8], sent: &[u8]) -> (u64, u64) {
+    let (audible, _) = without_silence(capture);
+    let (captured, _) = audible.as_chunks::<4>();
+    let (sent, _) = sent.as_chunks::<4>();
+    let (mut next, mut missing, mut doubled) = (0, 0, 0);
+    for frame in captured {
+        if next > 0 && sent[next - 1] == *frame {
+            doubled += 1;
+            continue;
+        }
+        let ahead = sent[next..]
+            .iter()
+            .position(|sent| sent == frame)
+            .expect("every captured frame was sent, in order");
+        missing += ahead as u64;
+        next += ahead + 1;
+    }
+    (missing + (sent.len() - next) as u64, doubled)
 }
 /// Asserts that the source feeds no idle silence for 100 ms.
 fn assert_no_idle_silence(peer: &mut peer::PlayerPeer, bench: &Bench) {
@@ -2117,7 +2176,7 @@ fn a_starved_output_that_plays_late_frames_late_is_counted_and_nothing_anchors_a
         3 * PART_FRAMES,
     );
     let timing = bench.observed().timing;
-    // No drift or lateness correction exists. State shows the lateness, and the source acts on none of it.
+    // The lateness is an outlier to the drift estimate. Under two seconds of it change nothing.
     assert!(
         timing.late_chunks >= 8,
         "late chunks {}",
@@ -2263,4 +2322,226 @@ fn an_audio_tail_shorter_than_one_staged_buffer_leaves_with_its_audio() {
     assert_eq!(timing.underruns, 0);
     let (capture, closed) = finish(peer, bench, &directory);
     assert_capture(&capture, &[&first, second], closed);
+}
+
+/// Plays `seconds` of live audio into a clocked output that runs `ppm` faster than the server.
+/// Returns the sent audio, the capture, and the final timing.
+fn drifted(directory: &Path, ppm: isize, seconds: usize) -> (Vec<u8>, Vec<u8>, SendspinTiming) {
+    CLOCK_RATE_PPM.store(ppm, Ordering::Release);
+    let bench = clocked_bench(20);
+    let mut peer = streaming_peer(&bench);
+    let sent = long_pattern(seconds * 48_000);
+    let start = peer.server_now_us() + 300_000;
+    stream_live(&mut peer, start, &sent);
+    placed_with_corrections(&mut peer, &bench, sent.len() as u64 / 4);
+    let (capture, timing) = finish(peer, bench, directory);
+    // The output starts once and then runs through: nothing but drift moves the audio.
+    assert_eq!((timing.anchors, timing.resyncs), (1, 0));
+    assert_eq!((timing.underruns, timing.dropped_frames), (0, 0));
+    assert_eq!(without_silence(&capture).1, silence(timing));
+    (sent, capture, timing)
+}
+
+#[test]
+fn a_slow_output_drops_single_frames_and_stays_within_one_millisecond() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_slow_output_drops_single_frames_and_stays_within_one_millisecond",
+    ) else {
+        return;
+    };
+    // 500 ppm slow for 8 s: the output falls 4 ms behind, which is 192 frames.
+    let (sent, capture, timing) = drifted(&directory, -500, 8);
+    let dropped = timing.correction_dropped_frames;
+    // The correction leaves the error inside its band, so it drops fewer frames than the drift.
+    assert!((130..=200).contains(&dropped), "dropped {dropped}");
+    assert_eq!(timing.correction_repeated_frames, 0);
+    assert_eq!(account(&capture, &sent), (dropped, 0));
+    assert!(timing.drift_error_us.is_some());
+    assert!(
+        timing.max_abs_drift_error_us <= 600,
+        "estimate {} us",
+        timing.max_abs_drift_error_us
+    );
+    // This output reports its clock exactly, so each chunk error is the distance to the target.
+    assert!(
+        timing.max_abs_error_us <= 1000,
+        "chunk error {} us",
+        timing.max_abs_error_us
+    );
+}
+
+#[test]
+fn a_fast_output_repeats_single_frames_and_stays_within_one_millisecond() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_fast_output_repeats_single_frames_and_stays_within_one_millisecond",
+    ) else {
+        return;
+    };
+    let (sent, capture, timing) = drifted(&directory, 500, 8);
+    let repeated = timing.correction_repeated_frames;
+    assert!((130..=200).contains(&repeated), "repeated {repeated}");
+    assert_eq!(timing.correction_dropped_frames, 0);
+    assert_eq!(account(&capture, &sent), (0, repeated));
+    assert!(
+        timing.max_abs_drift_error_us <= 600,
+        "estimate {} us",
+        timing.max_abs_drift_error_us
+    );
+    assert!(
+        timing.max_abs_error_us <= 1000,
+        "chunk error {} us",
+        timing.max_abs_error_us
+    );
+}
+
+#[test]
+fn a_slightly_slow_output_is_corrected_after_its_error_leaves_the_band() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_slightly_slow_output_is_corrected_after_its_error_leaves_the_band",
+    ) else {
+        return;
+    };
+    // 50 ppm slow for 14 s: the output falls 0.7 ms behind, which is 34 frames.
+    // The error needs 8 s to leave the band of 0.4 ms, and the correction returns it to 0.1 ms.
+    let (sent, capture, timing) = drifted(&directory, -50, 14);
+    let dropped = timing.correction_dropped_frames;
+    assert!((8..=34).contains(&dropped), "dropped {dropped}");
+    assert_eq!(account(&capture, &sent), (dropped, 0));
+    assert!(
+        timing.max_abs_error_us <= 700,
+        "chunk error {} us",
+        timing.max_abs_error_us
+    );
+}
+
+#[test]
+fn an_output_without_drift_plays_every_frame_unchanged() {
+    let Some(directory) =
+        isolate("worker::sendspin_tests::an_output_without_drift_plays_every_frame_unchanged")
+    else {
+        return;
+    };
+    let (sent, capture, timing) = drifted(&directory, 0, 5);
+    assert_eq!(timing.correction, SendspinTimingCorrection::None);
+    assert_eq!(
+        (
+            timing.correction_dropped_frames,
+            timing.correction_repeated_frames
+        ),
+        (0, 0)
+    );
+    let estimate = timing
+        .drift_error_us
+        .expect("a clocked output gives an estimate");
+    assert!(estimate.abs() <= 300, "estimate {estimate} us");
+    // Bit-exact: the capture holds the sent frames and the counted silence, and nothing else.
+    assert!(without_silence(&capture).0 == sent);
+}
+
+#[test]
+fn a_short_gap_and_a_full_clear_keep_every_correction_counted() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_short_gap_and_a_full_clear_keep_every_correction_counted",
+    ) else {
+        return;
+    };
+    const GAP_FRAMES: u64 = 2400;
+    // 1000 ppm slow: the error leaves its band within the first second after each anchor.
+    CLOCK_RATE_PPM.store(-1000, Ordering::Release);
+    let bench = clocked_bench(20);
+    let mut peer = streaming_peer(&bench);
+    let sent = long_pattern(7 * 48_000);
+    let (first, rest) = sent.split_at(3 * 48_000 * 4);
+    let (second, third) = rest.split_at(2 * 48_000 * 4);
+    let start = peer.server_now_us() + 300_000;
+    let next = stream_live(&mut peer, start, first);
+    placed_with_corrections(&mut peer, &bench, 3 * 48_000);
+    let before_gap = bench.observed().timing;
+    assert!(
+        before_gap.correction_dropped_frames >= 60,
+        "dropped {} before the gap",
+        before_gap.correction_dropped_frames
+    );
+    // The second part starts 50 ms after the first part ends. The gap becomes silence and the filter runs on.
+    stream_live(&mut peer, next + 50_000, second);
+    placed_with_corrections(&mut peer, &bench, 5 * 48_000);
+    let after_gap = bench.observed().timing;
+    assert_eq!(after_gap.anchors, 1, "a short gap keeps the anchor");
+    assert!(
+        after_gap.correction_dropped_frames >= before_gap.correction_dropped_frames + 60,
+        "dropped {} after the gap",
+        after_gap.correction_dropped_frames
+    );
+    let pad = after_gap.inserted_silence_frames - GAP_FRAMES;
+    assert!(pad <= ANCHOR_PAD_FRAMES, "anchor pad {pad}");
+    // A full clear makes the next audio anchor again. That anchor starts a new estimate and keeps the counts.
+    peer.clear_stream(None);
+    let restart = peer.server_now_us() + 300_000;
+    stream_live(&mut peer, restart, third);
+    placed_with_corrections(&mut peer, &bench, 7 * 48_000);
+    let (capture, timing) = finish(peer, bench, &directory);
+    assert_eq!((timing.anchors, timing.resyncs), (2, 0));
+    assert!(
+        timing.correction_dropped_frames >= after_gap.correction_dropped_frames + 20,
+        "dropped {} after the clear",
+        timing.correction_dropped_frames
+    );
+    assert_eq!(timing.correction_repeated_frames, 0);
+    assert_eq!(timing.dropped_frames, 0);
+    assert_eq!(
+        account(&capture, &sent),
+        (timing.correction_dropped_frames, 0)
+    );
+    assert_eq!(without_silence(&capture).1, silence(timing));
+    assert!(
+        timing.max_abs_error_us <= 1500,
+        "chunk error {} us",
+        timing.max_abs_error_us
+    );
+}
+
+#[test]
+fn an_output_that_slipped_anchors_again_after_two_seconds_and_drops_the_late_audio() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::an_output_that_slipped_anchors_again_after_two_seconds_and_drops_the_late_audio",
+    ) else {
+        return;
+    };
+    STARVATION.store(STARVATION_SLIPS, Ordering::Release);
+    let bench = clocked_bench(20);
+    let mut peer = streaming_peer(&bench);
+    let sent = long_pattern(4 * 48_000);
+    let (first, rest) = sent.split_at(48_000 * 4);
+    let start = peer.server_now_us() + 300_000;
+    let next = stream_live(&mut peer, start, first);
+    // The worker stalls for 250 ms. The output holds at most 100 ms, so every later frame plays 150 ms late or more.
+    STALL_MS.store(250, Ordering::Release);
+    stream_live(&mut peer, next, rest);
+    placed_with_corrections(&mut peer, &bench, 4 * 48_000);
+    let timing = bench.observed().timing;
+    // No correction of 0.5 % recovers this in 10 s, and the estimate takes none of these errors.
+    // Two seconds of them anchor the next chunk again, and that anchor drops the audio that is due.
+    assert_eq!((timing.resyncs, timing.anchors), (1, 2));
+    // The chunk that anchors again counts as no late chunk.
+    assert!(
+        timing.late_chunks >= 75,
+        "late chunks {}",
+        timing.late_chunks
+    );
+    assert!(
+        (7200..=12600).contains(&timing.dropped_frames),
+        "dropped {}",
+        timing.dropped_frames
+    );
+    assert_eq!(
+        (
+            timing.correction_dropped_frames,
+            timing.correction_repeated_frames
+        ),
+        (0, 0)
+    );
+    let last = timing.last_error_us.expect("a last error");
+    assert!(last.abs() <= 2000, "last error {last}");
+    let (capture, closed) = finish(peer, bench, &directory);
+    assert_eq!(account(&capture, &sent), (closed.dropped_frames, 0));
 }

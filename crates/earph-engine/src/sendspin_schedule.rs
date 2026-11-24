@@ -1,4 +1,4 @@
-// ABOUTME: Decides whether the Sendspin head chunk waits, pads, drops, or writes, and paces idle silence.
+// ABOUTME: Decides whether the Sendspin head chunk waits, pads, drops, or writes, corrects drift by whole frames, and paces idle silence.
 // ABOUTME: Uses checked integer arithmetic over caller-supplied facts; it reads no clock and performs no I/O.
 
 //! Rounding rules. All comparisons use exact integers in frame-microseconds
@@ -7,14 +7,41 @@
 //! - Pad silence rounds to the nearest frame. A tie rounds up.
 //! - Late frames round up, so the first written frame is never behind its target.
 //! - A recorded error rounds to the nearest microsecond. A tie rounds away from zero.
+//! - The drift estimate keeps frame-microseconds, and its division truncates toward zero.
+//! - A correction count rounds up, so an engaged correction moves at least one frame.
 
 /// While anchoring, a longer lead waits and a shorter positive lead becomes silence.
 pub const ANCHOR_PAD_LIMIT_US: i64 = 5_000;
 /// While locked, a timestamp gap up to this length becomes silence. A longer gap anchors again.
 pub const SHORT_GAP_LIMIT_US: i64 = 100_000;
 /// While locked, a chunk later than this counts as late. It still writes: the count acts on nothing.
-/// This slice corrects no drift and bounds no lateness. Admitted, not measured.
+/// Admitted, not measured.
 pub const LATE_LIMIT_US: i64 = 20_000;
+/// The drift estimate averages the chunk errors over this much audio.
+/// A shorter window follows the jitter of the output's report: a queue clock that steps 1.3 ms then moves it 0.1 ms.
+/// A longer window lags a drifting clock by the drift times the window: 0.25 ms at 500 ppm here.
+/// No correction runs before the estimate has seen one window. Admitted, not measured.
+pub const DRIFT_WINDOW_MS: u64 = 500;
+/// A chunk error this far from the estimate is no drift: a stalled worker or a starved output moved it.
+/// The estimate ignores it. The limit lies above the 1.3 ms report jitter and follows a drift of 0.4 %.
+pub const DRIFT_OUTLIER_US: i64 = 2_000;
+/// Correction starts when the estimate leaves this band. Inside the band every frame passes unchanged.
+/// Without drift, the modelled report jitter of 0.67 ms moved the estimate by at most 0.25 ms.
+/// At 500 ppm the band, the window lag, and that jitter add up to 0.9 ms, inside the 1 ms that the specification allows.
+pub const DRIFT_ENGAGE_US: i64 = 400;
+/// Correction stops when the estimate is back inside this band, the dead band that the specification suggests.
+/// The distance to `DRIFT_ENGAGE_US` keeps a steady drift from switching the correction at each chunk.
+pub const DRIFT_RELEASE_US: i64 = 100;
+/// A correction removes the error beyond the release band over this much audio.
+/// It gives one frame per 25 ms chunk at 48 kHz until that error exceeds 0.83 ms.
+pub const DRIFT_RECOVERY_US: i64 = 1_000_000;
+/// A chunk gives or takes at most one frame in this many: the 0.5 % speed limit of the specification.
+pub const CORRECTION_FRAME_SPAN: u64 = 200;
+/// Outliers through this much audio mean that the position itself moved. The next chunk then anchors again.
+pub const RESYNC_AFTER_MS: u64 = 2_000;
+/// An estimate beyond this limit anchors again as well.
+/// The specification sets it: 1 ms plus what the 0.5 % speed limit recovers in 10 s.
+pub const RESYNC_LIMIT_US: i64 = 51_000;
 const MICROS_PER_SECOND: i128 = 1_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +64,9 @@ pub struct ChunkFacts {
     /// Whole frames between the previous chunk's end and this chunk's start.
     /// The caller computes this from the timeline positions. Anchoring ignores it.
     pub gap_frames: u64,
+    /// Whether the output reported frames in hand at this decision.
+    /// An output without a clock reports none right after a write. Its delay then measures no drift.
+    pub output_clocked: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,9 +74,11 @@ pub enum Decision {
     /// Keep the chunk and decide again at `until_us`. This time never exceeds the target.
     Wait { until_us: i64 },
     /// Write the silence, then the chunk without its first `skip_frames` frames.
+    /// Write the first remaining frame `repeat_frames` more times before it.
     Write {
         prepend_silence_frames: u64,
         skip_frames: u64,
+        repeat_frames: u64,
     },
     /// Discard the whole chunk and decide again with the next one.
     DropChunk,
@@ -54,12 +86,19 @@ pub enum Decision {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Correction {
+    /// The latest decision changed no frame for drift.
     None,
+    /// The latest decision dropped frames: the output plays late.
+    DropFrames,
+    /// The latest decision repeated a frame: the output plays early.
+    RepeatFrames,
 }
 impl Correction {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
+            Self::DropFrames => "drop_frames",
+            Self::RepeatFrames => "repeat_frames",
         }
     }
 }
@@ -103,16 +142,30 @@ pub struct ScheduleSnapshot {
     pub mapping_revision: Option<u64>,
     /// Whether the last decision had a reported output delay.
     pub delay_known: bool,
+    /// The latest filtered error, in microseconds. A positive value means late audio.
+    /// Each anchor starts a new filter, and the value stays until that filter takes its first chunk.
+    /// `None` means that no chunk met a clocked output yet.
+    pub drift_error_us: Option<i64>,
+    /// The largest filtered error after a full window, since the scheduler started.
+    pub max_abs_drift_error_us: u64,
+    /// Frames that drift correction dropped. `dropped_frames` does not count them.
+    pub correction_dropped_frames: u64,
+    /// Frames that drift correction wrote a second time.
+    pub correction_repeated_frames: u64,
+    /// Times a drift beyond the correction range made a chunk anchor again.
+    pub resyncs: u64,
+    /// What the latest decision did about drift.
     pub correction: Correction,
     pub qualification: Qualification,
 }
 
-/// Anchors the first chunk to its target, then measures the error of contiguous playback.
+/// Anchors the first chunk to its target, then measures the error of contiguous playback and corrects its drift.
 #[derive(Clone, Copy, Debug)]
 pub struct Scheduler {
     sample_rate: u32,
     stats: ScheduleSnapshot,
     head: Head,
+    drift: Drift,
 }
 
 /// How far the first chunk after a reset has come.
@@ -149,10 +202,16 @@ impl Scheduler {
                 max_first_wait_us: 0,
                 mapping_revision: None,
                 delay_known: false,
+                drift_error_us: None,
+                max_abs_drift_error_us: 0,
+                correction_dropped_frames: 0,
+                correction_repeated_frames: 0,
+                resyncs: 0,
                 correction: Correction::None,
                 qualification: Qualification::Unqualified,
             },
             head: Head::Unseen,
+            drift: Drift::default(),
         })
     }
 
@@ -160,7 +219,9 @@ impl Scheduler {
     pub fn reset(&mut self) {
         self.stats.anchored = false;
         self.stats.start_error_us = None;
+        self.stats.correction = Correction::None;
         self.head = Head::Unseen;
+        self.drift = Drift::default();
     }
 
     /// Records the head start of the first chunk since the last reset.
@@ -192,11 +253,21 @@ impl Scheduler {
         // Work on a copy, so a failed decision commits nothing.
         let mut stats = self.stats;
         let mut head = self.head;
+        let mut drift = self.drift;
         stats.mapping_revision = Some(chunk.mapping_revision);
         stats.delay_known = chunk.delay_frames.is_some();
-        let decision = if stats.anchored && gap <= mul(SHORT_GAP_LIMIT_US.into(), rate)? {
-            // The chunk's first frame leaves after the delay and the gap silence.
-            let error = narrow(round_nearest(sub(gap, lead)?, rate)?)?;
+        stats.correction = Correction::None;
+        let locked = stats.anchored && gap <= mul(SHORT_GAP_LIMIT_US.into(), rate)?;
+        // The chunk's first frame leaves after the delay and the gap silence.
+        let raw = if locked { sub(gap, lead)? } else { 0 };
+        // The estimate here precedes the correction that this decision makes.
+        let (estimate, step) = if locked && chunk.output_clocked {
+            drift.observe(raw, chunk.frames, rate)?
+        } else {
+            (drift.error, Step::Hold)
+        };
+        let decision = if locked && step != Step::Resync {
+            let error = narrow(round_nearest(raw, rate)?)?;
             if error > LATE_LIMIT_US {
                 stats.late_chunks = add(stats.late_chunks, 1)?;
             }
@@ -204,17 +275,44 @@ impl Scheduler {
             stats.start_error_us.get_or_insert(error);
             stats.last_error_us = Some(error);
             stats.max_abs_error_us = stats.max_abs_error_us.max(error.unsigned_abs());
+            if chunk.output_clocked {
+                let filtered = narrow(round_nearest(estimate, rate)?)?;
+                stats.drift_error_us = Some(filtered);
+                if drift.warmed(rate) {
+                    stats.max_abs_drift_error_us =
+                        stats.max_abs_drift_error_us.max(filtered.unsigned_abs());
+                }
+            }
+            let (skip_frames, repeat_frames) = match step {
+                Step::Drop(frames) => {
+                    stats.correction = Correction::DropFrames;
+                    stats.correction_dropped_frames = add(stats.correction_dropped_frames, frames)?;
+                    (frames, 0)
+                }
+                Step::Repeat(frames) => {
+                    stats.correction = Correction::RepeatFrames;
+                    stats.correction_repeated_frames =
+                        add(stats.correction_repeated_frames, frames)?;
+                    (0, frames)
+                }
+                Step::Hold | Step::Resync => (0, 0),
+            };
             Decision::Write {
                 prepend_silence_frames: chunk.gap_frames,
-                skip_frames: 0,
+                skip_frames,
+                repeat_frames,
             }
         } else {
+            if step == Step::Resync {
+                stats.resyncs = add(stats.resyncs, 1)?;
+            }
             if stats.anchored {
-                // A long gap starts a new anchor attempt with this chunk.
+                // A long gap or a resync starts a new anchor attempt with this chunk.
                 head = Head::Unseen;
             }
             stats.anchored = false;
             stats.start_error_us = None;
+            drift = Drift::default();
             see(&mut stats, &mut head, chunk.target_us, chunk.now_us);
             if let Head::Seen { at_us } = head {
                 let wait = chunk.now_us.saturating_sub(at_us).max(0).unsigned_abs();
@@ -226,6 +324,7 @@ impl Scheduler {
         };
         self.stats = stats;
         self.head = head;
+        self.drift = drift;
         Ok(decision)
     }
 }
@@ -264,13 +363,14 @@ fn anchor(
         return Ok(Decision::Wait { until_us });
     }
     if lead > 0 {
-        let silence = frames(round_nearest(lead, MICROS_PER_SECOND)?)?;
+        let silence = frames_of(round_nearest(lead, MICROS_PER_SECOND)?)?;
         stats.inserted_silence_frames = add(stats.inserted_silence_frames, silence)?;
         stats.anchors = add(stats.anchors, 1)?;
         stats.anchored = true;
         return Ok(Decision::Write {
             prepend_silence_frames: silence,
             skip_frames: 0,
+            repeat_frames: 0,
         });
     }
     let late = ceil_div(
@@ -281,14 +381,120 @@ fn anchor(
         stats.dropped_frames = add(stats.dropped_frames, chunk.frames)?;
         return Ok(Decision::DropChunk);
     }
-    let skip_frames = frames(late)?;
+    let skip_frames = frames_of(late)?;
     stats.dropped_frames = add(stats.dropped_frames, skip_frames)?;
     stats.anchors = add(stats.anchors, 1)?;
     stats.anchored = true;
     Ok(Decision::Write {
         prepend_silence_frames: 0,
         skip_frames,
+        repeat_frames: 0,
     })
+}
+
+/// What one locked chunk does about drift.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Hold,
+    /// Drop this many leading frames: the output plays late.
+    Drop(u64),
+    /// Write the first frame this many more times: the output plays early.
+    Repeat(u64),
+    /// The error left the correction range. Anchor again.
+    Resync,
+}
+
+/// Filters the chunk errors of one anchor into a drift estimate, and turns it into frame corrections.
+/// The pinned specification suggests this method: whole frames, dropped or repeated at a chunk start.
+#[derive(Clone, Copy, Debug, Default)]
+struct Drift {
+    /// The filtered error in frame-microseconds. A positive value means late audio.
+    error: i128,
+    /// Frames of audio that the estimate averages, at most one window.
+    seen: u64,
+    /// Frames of audio in the outliers since the last error that the estimate took.
+    astray: u64,
+    engaged: bool,
+}
+impl Drift {
+    /// Whether the estimate has seen one window of audio. Before that it follows single reports.
+    fn warmed(&self, rate: i128) -> bool {
+        i128::from(self.seen) * 1000 >= rate * i128::from(DRIFT_WINDOW_MS)
+    }
+
+    /// Takes the error of one chunk of `frames` frames, in frame-microseconds.
+    /// Returns the estimate and what the chunk does about it.
+    /// The estimate then takes the correction at once, so the next error confirms it instead of repeating it.
+    /// The caller works on a copy, so an error commits nothing.
+    fn observe(
+        &mut self,
+        raw: i128,
+        frames: u64,
+        rate: i128,
+    ) -> Result<(i128, Step), ScheduleError> {
+        let estimate = self.filter(raw, frames, rate)?;
+        let step = self.step(frames, rate)?;
+        let moved = match step {
+            Step::Drop(frames) => -i128::from(frames),
+            Step::Repeat(frames) => i128::from(frames),
+            Step::Hold | Step::Resync => 0,
+        };
+        self.error += moved * MICROS_PER_SECOND;
+        Ok((estimate, step))
+    }
+
+    fn filter(&mut self, raw: i128, frames: u64, rate: i128) -> Result<i128, ScheduleError> {
+        if frames == 0 {
+            return Ok(self.error);
+        }
+        let window = u64::try_from(rate * i128::from(DRIFT_WINDOW_MS) / 1000)
+            .map_err(|_| ScheduleError::Overflow)?
+            .max(1);
+        let innovation = sub(raw, self.error)?;
+        if innovation.abs() > mul(DRIFT_OUTLIER_US.into(), rate)? {
+            self.astray = self.astray.saturating_add(frames);
+        } else {
+            self.astray = 0;
+            // The first window is a plain mean. After it each chunk weighs its share of one window.
+            self.seen = self.seen.saturating_add(frames).min(window);
+            let weighted = mul(innovation, frames.min(self.seen).into())?;
+            self.error += weighted / i128::from(self.seen);
+        }
+        Ok(self.error)
+    }
+
+    fn step(&mut self, frames: u64, rate: i128) -> Result<Step, ScheduleError> {
+        let magnitude = self.error.abs();
+        let beyond = |limit_us: i64| Ok(magnitude > mul(limit_us.into(), rate)?);
+        if i128::from(self.astray) * 1000 >= rate * i128::from(RESYNC_AFTER_MS)
+            || beyond(RESYNC_LIMIT_US)?
+        {
+            return Ok(Step::Resync);
+        }
+        if !self.warmed(rate) {
+            return Ok(Step::Hold);
+        }
+        if beyond(DRIFT_ENGAGE_US)? {
+            self.engaged = true;
+        } else if !beyond(DRIFT_RELEASE_US)? {
+            self.engaged = false;
+        }
+        let limit = frames / CORRECTION_FRAME_SPAN;
+        if !self.engaged || limit == 0 {
+            return Ok(Step::Hold);
+        }
+        let excess = sub(magnitude, mul(DRIFT_RELEASE_US.into(), rate)?)?;
+        let wanted = ceil_div(
+            mul(excess, frames.into())?,
+            mul(DRIFT_RECOVERY_US.into(), rate)?,
+        )?;
+        let moved = frames_of(wanted)?.clamp(1, limit);
+        Ok(if self.error > 0 {
+            Step::Drop(moved)
+        } else {
+            Step::Repeat(moved)
+        })
+    }
 }
 
 /// Turns successive mapped server times into a non-decreasing sequence.
@@ -464,7 +670,7 @@ fn add(left: u64, right: u64) -> Result<u64, ScheduleError> {
 fn narrow(value: i128) -> Result<i64, ScheduleError> {
     i64::try_from(value).map_err(|_| ScheduleError::Overflow)
 }
-fn frames(value: i128) -> Result<u64, ScheduleError> {
+fn frames_of(value: i128) -> Result<u64, ScheduleError> {
     u64::try_from(value).map_err(|_| ScheduleError::Overflow)
 }
 /// Divide a nonnegative value by a positive divisor and round up.
