@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T16:45:08.701Z",
-  "headline": "The integrated Linux checks passed and local main contains the tested changes.",
-  "focus": "Complete the Bluetooth headphone skip test, multi-device measurements and remaining release qualification.",
-  "summary": "Local main reached 51d8dcb with the verified Linux changes. Fourteen of 59 first-release requirements pass and 45 have partial evidence. Thirteen of 41 scenarios pass and 28 have partial evidence. Signing and legal review remain open. The installer stays on hold for existing installations.",
+  "updated_at": "2026-11-24T17:39:54.978Z",
+  "headline": "Sample protection and named profile persistence passed software qualification.",
+  "focus": "Verify foreign-language bindings and desktop Sendspin behavior. Hardware qualification and the installer hold remain open.",
+  "summary": "Sixteen of 59 first-release requirements pass and 43 have partial evidence. Thirteen of 41 scenarios pass and 28 have partial evidence. Controller safety and physical setup selection still need broader evidence.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Sample protection and saved profiles passed",
+      "detail": "Engine captures verified headroom checks, non-finite sample protection and clipping reports. Saved profile data retained its revision and its graph, source, output, volume and latency policies."
+    },
     {
       "title": "Release catalog and evidence checks passed",
       "detail": "The evidence index checked 383 links across 155 records. Catalog validation, the dependency inventory and the software bill of materials also passed."
@@ -385,6 +389,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Sample safety and named profiles",
+      "detail": "SAFE-02 and PROF-01 pass at the software boundary. The related controller safety and physical setup scenarios, AC-33 and AC-35, remain partial."
+    },
     {
       "title": "Integrated desktop and discovery fixes on local main",
       "detail": "Local main includes the verified desktop compatibility and SSDP fixes, along with a receipt for the scoped workspace and release checks."
@@ -1299,6 +1307,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Two more requirements passed",
+      "detail": "Evidence commit 020cff4 records the software results. Foreign-language binding checks and the desktop Sendspin check continue."
+    },
     {
       "title": "Verified Linux changes reached local main",
       "detail": "Local main advanced to 51d8dcb. The Bluetooth headphone skip test and multi-device measurements remain pending. The installer stays on hold for existing installations."
