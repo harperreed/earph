@@ -145,9 +145,6 @@
       "software_record",
       "legal"
     ],
-    "REL-02": [
-      "software_record"
-    ],
     "REL-03": [
       "software_record",
       "signing"
@@ -1451,6 +1448,10 @@
       {
         "record": "docs/evidence/release/gate-linux-20261123.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/dependency-protocol-pins-20261124.json",
+        "scope": "complete"
       }
     ],
     "REL-03": [

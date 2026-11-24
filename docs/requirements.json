@@ -1594,13 +1594,14 @@
         "D24"
       ],
       "depends_on": [],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/sendspin/pairing-linux-20261120.json",
         "evidence/network/music-assistant-track-linux-20261121.json",
-        "evidence/release/gate-linux-20261123.json"
+        "evidence/release/gate-linux-20261123.json",
+        "evidence/release/dependency-protocol-pins-20261124.json"
       ]
     },
     {
