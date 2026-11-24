@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "product": "earph-engine",
+  "commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+  "build_id": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "executable_sha256": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+  "status": "pass",
+  "harness_version": "Earph 0.1.0 debug executable and independent Ruby PCM comparisons",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "arch": "x86_64",
+    "fixture": "Synthetic owned PCM and FIR WAVs. All audio stayed in a temporary capture or null device."
+  },
+  "evidence_id": "convolution-correctness-linux-20261124",
+  "acceptance_ids": [
+    "AC-26"
+  ],
+  "acceptance": {
+    "AC-26": "pass"
+  },
+  "requirement_ids": [
+    "DSP-02"
+  ],
+  "requirements": {
+    "DSP-02": "partial"
+  },
+  "scope": "Partitioned f64 convolution, channel order, direct-reference latency and tail, FIR provenance and refusal of incompatible or ambiguous assets.",
+  "started_at": "2026-11-24T15:37:23Z",
+  "finished_at": "2026-11-24T15:37:23Z",
+  "command": [
+    "earph-engine import-fir --runtime <private> <correction.wav>",
+    "earph-engine render-graph --runtime <private> --graph <graph> --sample-format signed32 --gain-db 0 --ramp-frames 0 --quantum 64 --output <capture> -- <source.wav>"
+  ],
+  "procedure": [
+    "Write the listed three coefficients as mono float64 WAV at 96000 Hz. Import that correction once into a private asset store.",
+    "Use the same returned asset reference at both graph rates. Give every graph node the declared mono f64 rate and quantum 64.",
+    "Write the four signed16 source samples at each graph rate. Render through the input, convolution and output nodes.",
+    "Within the 96000 Hz capture, compare every signed32 frame with direct convolution and 256 leading silent frames. At 48000 Hz inspect the error and capture bytes."
+  ],
+  "expected_result": "Matching rate yields the exact authored FIR response. An incompatible rate identifies the failing node and emits zero frames. Measurement and unidentified IRs fail import. Stereo output meets the stated direct-reference tolerances.",
+  "observed_result": {
+    "short_and_mismatch": {
+      "source_samples_signed16": [
+        8192,
+        0,
+        0,
+        -4096
+      ],
+      "correction_coefficients": [
+        0.25,
+        0,
+        -0.125
+      ],
+      "correction_wav_sha256": "4bec2cfab8a9f39fdaba664a97b4e537f8e120cbbc1846e53a2df413c57924eb",
+      "asset": {
+        "channels": "mono",
+        "purpose": "correction",
+        "sample_rate_hz": 96000,
+        "sha256": "4bec2cfab8a9f39fdaba664a97b4e537f8e120cbbc1846e53a2df413c57924eb",
+        "taps_per_channel": 3
+      },
+      "captures": {
+        "96000": {
+          "status": 0,
+          "frames": 262,
+          "sha256": "89d97ae620a2a7f300138a146b2c191a8c8cb310565254c953daefeb9a6176bf",
+          "maximum_absolute_error_lsb": 0
+        },
+        "48000": {
+          "status": 1,
+          "report": {
+            "schema_version": 1,
+            "status": "fail",
+            "input_format": {
+              "sample_rate_hz": 48000,
+              "channels": "mono",
+              "representation": "signed16"
+            },
+            "output_format": {
+              "sample_rate_hz": 48000,
+              "channels": "mono",
+              "representation": "signed32"
+            },
+            "gain_db": 0.0,
+            "ramp_frames": 0,
+            "quantum_frames": 64,
+            "quantization": "round ties away; saturate; no dither",
+            "graph_hash": null,
+            "stages": [
+
+            ],
+            "observations": [
+
+            ],
+            "resources": null,
+            "source_frames": 0,
+            "dsp_output_frames": 0,
+            "acknowledged_output_frames": 0,
+            "capture_frames": 0,
+            "files_completed": 0,
+            "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "capture_bytes": 0,
+            "partial_frame_bytes": 0,
+            "saturation_count": 0,
+            "graph_peak": 0.0,
+            "prequantization_peak": 0.0,
+            "output_peak": 0.0,
+            "error": {
+              "domain": "graph",
+              "detail": {
+                "code": "FORMAT_UNSUPPORTED",
+                "message": "explicit matching PCM formats required",
+                "node": "filter",
+                "edge": null
+              }
+            },
+            "finalization_errors": [
+
+            ]
+          },
+          "captured_bytes": 0
+        }
+      }
+    },
+    "long_stereo": {
+      "authored_taps_per_channel": 4097,
+      "channels": 2,
+      "latency_frames": 256,
+      "tail_frames": 4352,
+      "source_frames": 2053,
+      "rendered_frames": 6405,
+      "max_absolute_error": 1.6653345369377348e-16,
+      "relative_l2_error": 3.002787127355438e-16,
+      "tolerance_max_absolute": 1.0e-09,
+      "tolerance_relative_l2": 1.0e-10
+    },
+    "owner_import_refusals": {
+      "measured_ir": {
+        "code": "ASSET_INVALID",
+        "message": "invalid command document"
+      },
+      "unidentified_ir": {
+        "code": "ASSET_INVALID",
+        "message": "invalid command document"
+      },
+      "mismatched_rate": {
+        "code": "ASSET_INVALID",
+        "message": "invalid FIR correction manifest"
+      },
+      "nonfinite_fir": {
+        "code": "ASSET_INVALID",
+        "message": "correction WAV is corrupt or differs from its declared geometry"
+      }
+    }
+  },
+  "linked_evidence": [
+    {
+      "path": "../offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59",
+      "covers": "Frozen executable source and binary identity."
+    },
+    {
+      "path": "../offline-20261124/component-results.json",
+      "sha256": "b9ae7984903446e424accde818ca2c4decb1acc115e5cf77bdf0c27c12e40a7d",
+      "covers": "18 FIR cases including identity, silence, partition boundaries, stereo isolation and authored normalization."
+    },
+    {
+      "path": "../offline-20261124/convolution-comparison.json",
+      "sha256": "397a462c482b5ff93bc439f96c91426988d8ca6c930ebd77360b744943b34994",
+      "covers": "Long stereo direct reference, latency, length, tail and numerical tolerances."
+    },
+    {
+      "path": "../ac30-linux-20261124/import-roundtrip.json",
+      "sha256": "fe8122f3b7ad4fffae807e052433690c00361e006fa350d86eaadcb00201020d",
+      "covers": "Real owner rejected measured and unidentified IR purpose. It preserved authored normalization, coefficients and channel order on valid imports."
+    },
+    {
+      "path": "../ac30-linux-20261124/asset-manifest.json",
+      "sha256": "a4a60fde469e0b62352cc53a1034ae6ae66c5b64cebc1ee24329d7984ed757e7",
+      "covers": "Per-asset hashes, rates, explicit correction purpose, normalization policy, coefficients and retained provenance."
+    }
+  ],
+  "limitations": "IR purpose is supplied explicitly. These fixtures cover asset validation and software convolution. The AC-30 import record identifies its own build and fixtures."
+}
