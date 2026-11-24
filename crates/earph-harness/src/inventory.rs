@@ -118,21 +118,50 @@ fn validate_reviewed_license(
 
 const DECISIONS: &str = "docs/adr/0008-license-elections-and-candidates.md";
 
-/// Splits a license expression into its top-level alternatives; a conjunction has one.
-fn alternatives(expression: &str) -> Vec<&str> {
-    if expression.contains(" AND ") {
-        return vec![expression];
+/// Splits a license expression at each ` OR ` outside parentheses; a conjunction has one alternative.
+fn alternatives(expression: &str) -> Result<Vec<&str>, String> {
+    let keyword = [" AND ", " OR ", " WITH "]
+        .iter()
+        .any(|word| expression.contains(word));
+    if !keyword && !expression.contains('(') {
+        return Ok(expression.split('/').map(str::trim).collect());
     }
-    expression
-        .split(" OR ")
-        .flat_map(|part| part.split('/'))
-        .map(str::trim)
-        .collect()
+    let (mut options, mut depth, mut start) = (Vec::new(), 0usize, 0);
+    for (index, character) in expression.char_indices() {
+        match character {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth
+                    .checked_sub(1)
+                    .ok_or("unbalanced license expression")?
+            }
+            ' ' if depth == 0 && expression[index..].starts_with(" OR ") => {
+                options.push(expression[start..index].trim());
+                start = index + 4;
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 {
+        return Err("unbalanced license expression".into());
+    }
+    options.push(expression[start..].trim());
+    Ok(options)
 }
 
 /// Requires a recorded permissive choice wherever a dependency offers a copyleft alternative.
 fn election(package: &Value, provenance: Option<&Value>) -> Result<(), String> {
-    let options = alternatives(package["license"].as_str().unwrap_or_default());
+    let options = alternatives(package["license"].as_str().unwrap_or_default())
+        .map_err(|error| format!("{error}: {}", package["name"]))?;
+    if options
+        .iter()
+        .any(|option| option.contains("GPL") && option.contains(" OR "))
+    {
+        return Err(format!(
+            "dependency nests a copyleft choice that needs manual license review: {}",
+            package["name"]
+        ));
+    }
     let copyleft = options.len() > 1 && options.iter().any(|option| option.contains("GPL"));
     match provenance.and_then(|record| record.get("selected_license")) {
         Some(selected)
@@ -441,6 +470,22 @@ mod license_tests {
         election(&permissive, None).unwrap();
         election(&permissive, Some(&json!({"selected_license": "MIT"}))).unwrap();
         assert!(election(&permissive, Some(&json!({"selected_license": "Zlib"}))).is_err());
+    }
+
+    #[test]
+    fn nested_license_choices_are_classified_or_refused() {
+        let package = |license: &str| json!({"name": "example", "license": license});
+        let mit = json!({"selected_license": "MIT"});
+        let nested = package("MIT OR (Apache-2.0 AND GPL-2.0-only)");
+        assert!(election(&nested, None).is_err());
+        election(&nested, Some(&mit)).unwrap();
+        let conjunction = package("(MIT OR GPL-2.0-only) AND Zlib");
+        assert!(election(&conjunction, None).is_err());
+        assert!(election(&conjunction, Some(&mit)).is_err());
+        assert!(election(&package("MIT OR (Apache-2.0"), None).is_err());
+        assert!(election(&package("GPL-2.0-only / MIT"), None).is_err());
+        election(&package("(MIT OR Apache-2.0) AND Unicode-3.0"), None).unwrap();
+        election(&package("ISC AND (Apache-2.0 OR ISC) AND MIT"), None).unwrap();
     }
 
     #[test]
