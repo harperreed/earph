@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T15:55:25.946Z",
-  "headline": "Split tracks matched continuous playback through bypass, EQ and convolution.",
-  "focus": "Review capability evidence invalidation and continue hardware and installer qualification.",
-  "summary": "Local main reached 3a420dd. Eleven of 59 first-release requirements pass, with 48 partial. Thirteen of 41 scenarios pass, 27 have partial evidence, and one awaits a run. The installer remains on hold for existing installations.",
+  "updated_at": "2026-11-24T16:01:36.193Z",
+  "headline": "All 41 first-release scenarios now have evidence. Thirteen pass.",
+  "focus": "Verify the integration branch and continue hardware and installer qualification.",
+  "summary": "On integration commit 18d8575, 12 of 59 requirements pass and 47 have partial evidence. Of 41 scenarios, 13 pass and 28 have partial evidence. The broader test suite is running with the two installer interruption sweeps excluded.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Dependency and protocol pins passed engineering review",
+      "detail": "REL-02 passes for the recorded dependency decisions and pinned protocol revisions."
+    },
+    {
+      "title": "The Linux owner detected a change in advertised device capability",
+      "detail": "After reloading the capability record, the owner marked the changed hint stale. It opened no output and granted no playback consent. AC-23 has partial evidence. Confirmation on physical output remains open."
+    },
     {
       "title": "Split tracks matched continuous playback",
       "detail": "Joined tracks produced byte-identical captures through bypass, equalization and convolution. The comparison included 269 EQ tail frames and 258 convolution tail frames. All 50 service playback tests passed."
@@ -357,6 +365,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Dependency decisions and protocol revisions",
+      "detail": "The engineering evidence records the candidate dependency and protocol pins. Release signing and legal review remain open."
+    },
     {
       "title": "Gapless joins on Linux",
       "detail": "AC-10 passes for the measured software path. PLAY-03 remains partial while Core Audio joins and physical output await qualification."
@@ -1259,6 +1271,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "First-release evidence now covers every scenario",
+      "detail": "The integration branch reached 18d8575. Remaining blockers overlap across 41 software, 18 physical, one signing and one legal item. Nineteen catalog items remain deferred."
+    },
     {
       "title": "Local main includes the gapless and privacy evidence",
       "detail": "Local main advanced to 3a420dd. The gapless result moves AC-10 to pass. Capability evidence invalidation, AC-23, remains under review."
