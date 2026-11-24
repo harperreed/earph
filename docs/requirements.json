@@ -1964,8 +1964,11 @@
         "upnp-conformance.json",
         "controller-results.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/network/music-assistant-track-linux-20261121.json",
+        "evidence/network/upnp-muted-transport-20261122.json"
+      ],
       "requirement_ids": [
         "SRC-01"
       ]
@@ -2059,8 +2062,11 @@
         "network-security-tests.json",
         "parser-fuzz-summary.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/network/uri-staging-linux-20261119.json",
+        "evidence/sendspin/pairing-linux-20261120.json"
+      ],
       "requirement_ids": [
         "SRC-06",
         "SAFE-05"
@@ -2339,8 +2345,11 @@
         "privacy-tests.json",
         "redaction-report.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/diagnostics/preview-linux-20261119.json",
+        "evidence/diagnostics/artifacts-linux-software-20261119.json"
+      ],
       "requirement_ids": [
         "SAFE-05",
         "SAFE-06",

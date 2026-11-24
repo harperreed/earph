@@ -1619,7 +1619,16 @@
         "scope": "scoped"
       }
     ],
-    "AC-15": [],
+    "AC-15": [
+      {
+        "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-muted-transport-20261122.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-16": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
@@ -1644,7 +1653,16 @@
         "scope": "scoped"
       }
     ],
-    "AC-20": [],
+    "AC-20": [
+      {
+        "record": "docs/evidence/network/uri-staging-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-22": [],
     "AC-23": [],
     "AC-24": [
@@ -1724,7 +1742,16 @@
       }
     ],
     "AC-32": [],
-    "AC-34": [],
+    "AC-34": [
+      {
+        "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/artifacts-linux-software-20261119.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-35": [
       {
         "record": "docs/evidence/profiles/profile-selection-20261124.json",
