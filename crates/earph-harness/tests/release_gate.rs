@@ -317,7 +317,7 @@ fn command_exits_zero_only_for_a_ready_release() {
 }
 
 #[test]
-fn real_catalog_is_consistent_and_reports_a_stable_not_ready_verdict() {
+fn real_catalog_is_consistent_and_reports_a_stable_evidence_verdict() {
     let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let check = harness(root, "evidence-index-check");
     assert_eq!(
@@ -331,25 +331,36 @@ fn real_catalog_is_consistent_and_reports_a_stable_not_ready_verdict() {
 
     let first = harness(root, "release-gate");
     let second = harness(root, "release-gate");
-    assert_eq!(first.status.code(), Some(1));
+    assert_eq!(first.status.code(), second.status.code());
     assert_eq!(first.stdout, second.stdout);
     assert_eq!(first.stderr, second.stderr);
     let report: Value = serde_json::from_slice(&first.stdout).unwrap();
-    assert_eq!(report["release_ready"], false);
     assert_eq!(report["summary"]["requirements"]["first_release"], 59);
     assert_eq!(report["summary"]["scenarios"]["first_release"], 41);
     assert_eq!(report["deferred"].as_array().unwrap().len(), 19);
-    let passing = |kind: &str| -> Vec<Value> {
-        report[kind]
+    let catalog: Value =
+        serde_json::from_slice(&fs::read(root.join("docs/requirements.json")).unwrap()).unwrap();
+    let mut ready = true;
+    for (report_key, catalog_key, status_key) in [
+        ("requirements", "requirements", "verification_status"),
+        ("scenarios", "acceptance_scenarios", "status"),
+    ] {
+        let reported = report[report_key].as_array().unwrap();
+        let in_scope: Vec<_> = catalog[catalog_key]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|row| row["status"] == "pass")
-            .map(|row| row["id"].clone())
-            .collect()
-    };
-    assert_eq!(passing("requirements"), [json!("ARCH-06")]);
-    assert_eq!(passing("scenarios"), [json!("AC-06")]);
+            .filter(|row| row["milestone"] != "LATER")
+            .collect();
+        assert_eq!(reported.len(), in_scope.len());
+        for (actual, expected) in reported.iter().zip(in_scope) {
+            assert_eq!(actual["id"], expected["id"]);
+            assert_eq!(actual["status"], expected[status_key], "{}", actual["id"]);
+            ready &= expected[status_key] == "pass";
+        }
+    }
+    assert_eq!(report["release_ready"], ready);
+    assert_eq!(first.status.code(), Some(if ready { 0 } else { 1 }));
     for row in report["requirements"].as_array().unwrap() {
         assert_eq!(
             row["status"] == "pass",
@@ -359,8 +370,9 @@ fn real_catalog_is_consistent_and_reports_a_stable_not_ready_verdict() {
         );
     }
     let summary = String::from_utf8(first.stderr).unwrap();
-    assert!(
-        summary.starts_with("release gate: NOT READY\n"),
-        "{summary}"
+    let verdict = if ready { "READY" } else { "NOT READY" };
+    assert_eq!(
+        summary.lines().next().unwrap(),
+        format!("release gate: {verdict}")
     );
 }
