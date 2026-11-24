@@ -2321,8 +2321,11 @@
         "endurance.json",
         "memory-trace.csv"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
+        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json"
+      ],
       "requirement_ids": [
         "DSP-08",
         "OBS-03"
