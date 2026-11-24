@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "scope": "Linux software verification on the integrated release worktree with two installer interruption sweeps excluded.",
+  "source_commit": "4ecfaf380801945247dcfc8a9d25f455d33c2bed",
+  "environment": "Linux x86_64, Rust 1.98.1, one Cargo job and serial tests",
+  "command_sequence": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --offline --locked -- -D warnings",
+    "cargo build --offline --locked -p earph-engine --bin earph-engine",
+    "cargo test --workspace --locked --offline --no-fail-fast -- --skip killed_changes_recover_across_every_phase --skip recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "software_check_status": "pass",
+  "format_exit": 0,
+  "clippy_exit": 0,
+  "engine_build_exit": 0,
+  "workspace_test_exit": 0,
+  "workspace_log_sha256": "f18e5241d1dc84b9083d786562c821e48dbe73e31a9b47198727b1db9b16f2f1",
+  "clippy_log_sha256": "1d1b5805dbc399a65b1d263342dd810a65442f053c4030762a55f87efa662e57",
+  "engine_build_log_sha256": "7cdc925156a2b187647c1fc81cb11afd3eb4049ae8f45a79e09f0e2e687ebe5e",
+  "test_summary_blocks": 207,
+  "passed_test_results": 2182,
+  "failed_test_results": 0,
+  "ignored_test_results": 23,
+  "count_note": "Totals sum Rust test summary blocks and can include child processes. The two filtered installer tests were omitted under the shared-host rule.",
+  "checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 383,
+      "records": 155,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "release_ready": false,
+  "release_summary": {
+    "blocked_by": {
+      "legal": 1,
+      "physical_setup": 18,
+      "signing": 1,
+      "software_record": 39
+    },
+    "requirements": {
+      "first_release": 59,
+      "not_run": 0,
+      "partial": 45,
+      "pass": 14
+    },
+    "scenarios": {
+      "first_release": 41,
+      "not_run": 0,
+      "partial": 28,
+      "pass": 13
+    }
+  },
+  "limits": [
+    "The named Bluetooth skip test, multi-device measurements, signing, and legal review remain open.",
+    "Use of the installer on existing installations remains on hold.",
+    "Device evidence qualification covers advertised data on Linux. Firmware, native Mac and separately measured capabilities require independent qualification."
+  ]
+}

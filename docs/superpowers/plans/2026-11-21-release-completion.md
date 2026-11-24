@@ -22,6 +22,10 @@ Use the [gapless capture record](../../evidence/local-playback/ac10-linux-202611
 [restart record](../../evidence/local-playback/ac09-linux-20261124/recovery-state.json)
 and [installer results](../../evidence/packaging/installer-recovery-linux-20261124.json) for the measured boundaries.
 
+The [integrated Linux check](../../evidence/release/integrated-software-check-20261124.json) passed with both installer interruption sweeps excluded.
+It includes the desktop capability compatibility check and the loopback renderer discovery regression.
+All four catalog, evidence, dependency and SBOM checks passed. The release gate still reports outstanding requirements.
+
 ## Completion rule
 
 A passing unit, review, commit, or package is a checkpoint.
