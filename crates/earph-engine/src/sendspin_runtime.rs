@@ -738,7 +738,7 @@ impl Connection {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use earph_core::{
         control::{ControlLimits, ReceiptStatus, decode_command},
@@ -758,7 +758,7 @@ mod tests {
         assert_ne!(receipt.status, ReceiptStatus::Rejected, "{id}: {receipt:?}");
     }
     /// Returns an owner with an approved output, and a runtime whose credential helper is missing.
-    fn fixture() -> (Session, SendspinRuntime) {
+    pub(crate) fn fixture() -> (Session, SendspinRuntime) {
         let owner = OwnerId::new("owner").unwrap();
         let mut session = Session::new_owner(
             ZoneId::new("main").unwrap(),
@@ -802,7 +802,7 @@ mod tests {
         );
         (session, runtime)
     }
-    fn start(session: &mut Session, id: &str) {
+    pub(crate) fn start(session: &mut Session, id: &str) {
         submit(
             session,
             id,

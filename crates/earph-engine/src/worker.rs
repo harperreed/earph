@@ -291,6 +291,10 @@ impl Worker {
     pub fn announce_shutdown(&self) {
         self.shutting_down.store(true, Ordering::Release);
     }
+    #[cfg(test)]
+    pub fn shutdown_announced(&self) -> bool {
+        self.shutting_down.load(Ordering::Acquire)
+    }
     pub fn cancel_active(&self) {
         if let Some(cancel) = &self.cancel {
             cancel.store(true, Ordering::Release);

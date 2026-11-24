@@ -433,11 +433,8 @@ impl OwnerControl<'_> {
             ) || before.source == Some(SourceKind::HttpFlac)
                 && matches!(command.payload, Command::NetworkGrantsRevoke { .. })
             {
-                if matches!(command.payload, Command::OwnerShutdown) {
-                    // A Sendspin source that this cancel ends tells its server why.
-                    worker.announce_shutdown();
-                }
-                worker.cancel_active();
+                let shutdown = matches!(command.payload, Command::OwnerShutdown);
+                cancel_for(worker, shutdown, capacity);
             }
             if !capacity {
                 if safety {
@@ -821,6 +818,16 @@ fn dispatch(
     }
     Ok(())
 }
+/// Cancels the active source for a stop or a shutdown.
+/// A Sendspin source that this cancel ends tells its server why, so a shutdown is announced first.
+/// A shutdown that the full command queue refuses is not announced: the owner keeps running,
+/// and the announcement would stay for every later close.
+fn cancel_for(worker: &Worker, shutdown: bool, capacity: bool) {
+    if shutdown && capacity {
+        worker.announce_shutdown();
+    }
+    worker.cancel_active();
+}
 /// Closes the local source that a Sendspin takeover replaces, before the credential load begins.
 /// The Sendspin start reaches the worker later, so the outgoing source must not play until then.
 /// The worker keeps a close failure and refuses that start with it.
@@ -952,18 +959,17 @@ fn advance(session: &mut Session, kind: EngineEventKind, epochs: Option<Epochs>,
         && let Some(connection) = session.sendspin_connection()
     {
         // The Sendspin session fails through its own fenced close event.
-        let (frames, reconnects) = session
-            .snapshot()
-            .observation
-            .sendspin()
-            .map_or((0, 0), |observation| {
-                (observation.submitted_frames, observation.reconnects)
-            });
+        let last = session.snapshot().observation.sendspin().copied();
         let mut observation = earph_core::sendspin_source::SendspinSourceObservation::new(
             earph_core::sendspin_source::SendspinTransportPhase::Closed,
-            frames,
+            last.map_or(0, |last| last.submitted_frames),
         );
-        observation.reconnects = reconnects;
+        if let Some(last) = last {
+            observation.reconnects = last.reconnects;
+            // No source reports this close, so the last known server stage stays in it.
+            (observation.server_volume, observation.server_muted) =
+                (last.server_volume, last.server_muted);
+        }
         let _ = session.advance_sendspin(
             connection.generation,
             earph_core::sendspin_source::SendspinSourceEvent {
@@ -1407,6 +1413,46 @@ mod renderer_ownership;
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    /// The owner keeps running after a refused shutdown, so a later close must not say `shutdown`.
+    #[test]
+    fn only_a_shutdown_that_the_worker_can_take_is_announced_to_the_source() {
+        let worker = Worker::spawn();
+        cancel_for(&worker, false, true);
+        assert!(!worker.shutdown_announced(), "a stop is no shutdown");
+        cancel_for(&worker, true, false);
+        assert!(
+            !worker.shutdown_announced(),
+            "the command queue refused this shutdown"
+        );
+        cancel_for(&worker, true, true);
+        assert!(worker.shutdown_announced());
+    }
+    /// A local failure closes the Sendspin session from the Host, which has no source to ask.
+    #[test]
+    fn a_local_failure_keeps_the_server_stage_in_the_closed_sendspin_observation() {
+        use earph_core::sendspin_source::*;
+        let (mut session, _runtime) = crate::sendspin_runtime::tests::fixture();
+        crate::sendspin_runtime::tests::start(&mut session, "player");
+        let fence = session.sendspin_connection().unwrap();
+        let mut observation = SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0);
+        (observation.server_volume, observation.server_muted) = (40, true);
+        let event = SendspinSourceEvent {
+            epochs: fence.epochs,
+            observation,
+            error: None,
+        };
+        let now = session.snapshot().monotonic_ns + 1;
+        session
+            .advance_sendspin(fence.generation, event, now)
+            .unwrap();
+        let failed = EngineEventKind::LocalFailed {
+            code: ErrorCode::OutputFault,
+        };
+        advance(&mut session, failed, None, &Instant::now());
+        let closed = *session.snapshot().observation.sendspin().unwrap();
+        assert_eq!(closed.phase, SendspinTransportPhase::Closed);
+        assert_eq!((closed.server_volume, closed.server_muted), (40, true));
+    }
     #[cfg(target_os = "linux")]
     pub(crate) fn assert_dsd_retirement_evidence(
         failure: Arc<DsdRetirementFailure>,
