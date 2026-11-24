@@ -552,7 +552,9 @@
         "evidence/local-playback/coreaudio-engine-20261118.json",
         "evidence/local-playback/coreaudio-system-20261121.json",
         "evidence/profiles/device-discovery-linux-20261119.json",
-        "evidence/profiles/macos-device-discovery-20261119.json"
+        "evidence/profiles/macos-device-discovery-20261119.json",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ]
     },
     {
@@ -574,7 +576,8 @@
       "evidence": [
         "alsa-spike.md",
         "evidence/alsa/host-system.json",
-        "evidence/alsa/matrix.json"
+        "evidence/alsa/matrix.json",
+        "evidence/output/backend-20261124/linux-route-test.json"
       ]
     },
     {
@@ -596,7 +599,9 @@
       "evidence": [
         "alsa-spike.md",
         "evidence/alsa/matrix.json",
-        "evidence/profiles/macos-device-discovery-20261119.json"
+        "evidence/profiles/macos-device-discovery-20261119.json",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ]
     },
     {
@@ -675,7 +680,9 @@
         "crates/earph-engine/src/output/coreaudio.rs",
         "crates/earph-coreaudio/PLAYBACK.md",
         "crates/earph-engine/PLAYBACK.md",
-        "evidence/local-playback/linux-canonical-20261118.json"
+        "evidence/local-playback/linux-canonical-20261118.json",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ]
     },
     {
@@ -2086,9 +2093,11 @@
         "hardware-matrix.json",
         "backend-negotiation.json"
       ],
-      "status": "not_run",
+      "status": "partial",
       "evidence": [
-        "alsa-spike.md"
+        "alsa-spike.md",
+        "evidence/output/backend-20261124/backend-negotiation.json",
+        "evidence/output/backend-20261124/hardware-matrix.json"
       ],
       "requirement_ids": [
         "OUT-01",
@@ -2106,8 +2115,10 @@
       "evidence_required": [
         "linux-route-test.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/output/backend-20261124/linux-route-test.json"
+      ],
       "requirement_ids": [
         "OUT-02"
       ]

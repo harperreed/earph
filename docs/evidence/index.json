@@ -652,6 +652,14 @@
       {
         "record": "docs/evidence/profiles/macos-device-discovery-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
+        "scope": "scoped"
       }
     ],
     "OUT-02": [
@@ -666,6 +674,10 @@
       {
         "record": "docs/evidence/alsa/matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/linux-route-test.json",
+        "scope": "scoped"
       }
     ],
     "OUT-03": [
@@ -679,6 +691,14 @@
       },
       {
         "record": "docs/evidence/profiles/macos-device-discovery-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
         "scope": "scoped"
       }
     ],
@@ -757,6 +777,14 @@
       },
       {
         "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
         "scope": "scoped"
       }
     ],
@@ -1532,6 +1560,14 @@
       {
         "record": "docs/alsa-spike.md",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/backend-negotiation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
+        "scope": "scoped"
       }
     ],
     "AC-33": [
@@ -1672,7 +1708,12 @@
         "scope": "scoped"
       }
     ],
-    "AC-22": [],
+    "AC-22": [
+      {
+        "record": "docs/evidence/output/backend-20261124/linux-route-test.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-23": [],
     "AC-24": [
       {
