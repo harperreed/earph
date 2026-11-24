@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T15:09:08.043Z",
-  "headline": "Installer recovery can remove a user edit after interrupted activation.",
-  "focus": "Keep recovery off existing installations until the data-loss risk is fixed and verified.",
-  "summary": "An independent review of local main found a recovery data-loss risk. An edit made after interrupted activation can be removed during recovery. The earlier second-recovery regression has a test. The reviewer also identified gaps in journal validation, directory ownership checks and temporary-file creation.",
+  "updated_at": "2026-11-24T15:13:53.411Z",
+  "headline": "Local file playback and queue order passed Linux qualification.",
+  "focus": "Continue playback control qualification and resolve the installer recovery data-loss risk.",
+  "summary": "The Linux playback test verified three source formats and the full 26,112-byte PCM capture in queue order. PLAY-01 and AC-08 now pass. The release gate counts 2 of 59 requirements and 2 of 41 scenarios passed. Recovery on existing installations remains blocked.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Local playback and queue order qualified on Linux",
+      "detail": "PLAY-01 and AC-08 advanced from partial to pass in d90bb8c. The engine played WAV, FLAC and AIFF in the requested order through its published controls. All 26,112 captured PCM bytes matched and all three source hashes stayed unchanged. Missing items, metadata limits and queue limits produced the expected typed errors. The test used ALSA file-to-null output."
+    },
     {
       "title": "Installer recovery review found a data-loss risk",
       "detail": "On 65f2f9e, independent code review found that recovery can remove a user edit made after interrupted activation. The earlier second-recovery bug has a regression test. This review used source inspection and existing test evidence."
@@ -301,6 +305,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Local files and ordered queues",
+      "detail": "The Linux engine plays local WAV, FLAC and AIFF, imports a folder, and applies queue ordering. PLAY-01 and AC-08 carry passing records at the file-to-null output boundary."
+    },
     {
       "title": "Recovery evidence continuity gap is explicit",
       "detail": "Earlier build-output contents and target-resident review, test, protocol, and dashboard packets are missing. A previously target-hosted pinned build cache is also absent. Source worktrees and owner changes remain at base 716. At the recovery checkpoint, hosted v86 and local status matched exactly. Earlier reported results remain historical; statements in those reports do not establish that missing local receipts still exist. Remaining retained artifacts and backups are preserved."
@@ -1167,6 +1175,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "Local queue playback advanced from partial to pass",
+      "detail": "Commit d90bb8c adds the Linux playback receipt for PLAY-01 and AC-08."
+    },
+    {
+      "title": "Release gate verifies 2 of 59 requirements and 2 of 41 scenarios",
+      "detail": "The release gate remains open. An independent check matched all 319 engine input files to the digest embedded in the tested binary."
+    },
     {
       "title": "Installer recovery review found a data-loss risk",
       "detail": "On 65f2f9e, independent code review found that recovery can remove a user edit made after interrupted activation. The earlier second-recovery bug has a regression test. This review used source inspection and existing test evidence."
