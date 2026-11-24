@@ -691,11 +691,12 @@
         "ARCH-04"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/r7-reviewed-platform-verification-20261118.json",
-        "evidence/dsp/offline-20261124/graph-fixture-baseline.json"
+        "evidence/dsp/offline-20261124/graph-fixture-baseline.json",
+        "evidence/dsp/offline-20261124/graph-fixture-results.json"
       ]
     },
     {
@@ -788,12 +789,14 @@
         "ARCH-05"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/final-review-verification-20261118.json",
         "evidence/dsp/backend-refresh-linux-precommit-20261119.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/control/ac29-linux-20261124/graph-transaction-events.json",
+        "evidence/control/ac29-linux-20261124/resource-lifecycle-trace.json"
       ]
     },
     {
@@ -1158,14 +1161,16 @@
         "CTL-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-core/tests/session_contracts.rs",
         "crates/earph-ffi/tests/client.rs",
         "evidence/ffi/macos-swift-hosted-20261120.json",
         "evidence/ffi/linux-kotlin-volume-20261120.json",
         "evidence/dsp/final-review-verification-20261118.json",
-        "evidence/control/ac36-linux-20261124/api-concurrency.json"
+        "evidence/control/ac36-linux-20261124/api-concurrency.json",
+        "evidence/control/ac29-linux-20261124/graph-transaction-events.json",
+        "evidence/control/ac29-linux-20261124/resource-lifecycle-trace.json"
       ]
     },
     {
@@ -2099,9 +2104,10 @@
         "graph-fixture-results.json",
         "compiled-plan.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/graph-fixture-baseline.json"
+        "evidence/dsp/offline-20261124/graph-fixture-baseline.json",
+        "evidence/dsp/offline-20261124/graph-fixture-results.json"
       ],
       "requirement_ids": [
         "DSP-01",
@@ -2196,9 +2202,11 @@
         "graph-transaction-events.json",
         "resource-lifecycle-trace.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/control/ac29-linux-20261124/graph-transaction-events.json",
+        "evidence/control/ac29-linux-20261124/resource-lifecycle-trace.json"
       ],
       "requirement_ids": [
         "DSP-05",

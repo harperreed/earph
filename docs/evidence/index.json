@@ -79,16 +79,10 @@
     "OUT-06": [
       "software_record"
     ],
-    "DSP-01": [
-      "software_record"
-    ],
     "DSP-02": [
       "software_record"
     ],
     "DSP-03": [
-      "software_record"
-    ],
-    "DSP-05": [
       "software_record"
     ],
     "DSP-06": [
@@ -132,9 +126,6 @@
       "software_record"
     ],
     "CTL-01": [
-      "software_record"
-    ],
-    "CTL-02": [
       "software_record"
     ],
     "CTL-03": [
@@ -778,6 +769,10 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/graph-fixture-baseline.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/graph-fixture-results.json",
+        "scope": "complete"
       }
     ],
     "DSP-02": [
@@ -854,6 +849,14 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac29-linux-20261124/graph-transaction-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac29-linux-20261124/resource-lifecycle-trace.json",
+        "scope": "complete"
       }
     ],
     "DSP-06": [
@@ -1098,6 +1101,14 @@
       {
         "record": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac29-linux-20261124/graph-transaction-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac29-linux-20261124/resource-lifecycle-trace.json",
+        "scope": "complete"
       }
     ],
     "CTL-03": [
@@ -1544,6 +1555,10 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/graph-fixture-baseline.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/graph-fixture-results.json",
+        "scope": "complete"
       }
     ],
     "AC-25": [
@@ -1574,6 +1589,14 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac29-linux-20261124/graph-transaction-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac29-linux-20261124/resource-lifecycle-trace.json",
+        "scope": "complete"
       }
     ],
     "AC-30": [
