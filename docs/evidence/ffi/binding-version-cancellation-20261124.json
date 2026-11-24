@@ -62,5 +62,36 @@
     "Each generated client exercised pre-cancellation, repeated cancellation and a successful request with a fresh token. The in-flight cancellation check ran through Rust.",
     "The cross-surface play, pause, seek and active graph matrix and subscriber disconnection still need evidence.",
     "These silent control tests did not open native output or qualify an SDK distribution."
-  ]
+  ],
+  "post_stop_handoff_check": {
+    "source_commit": "5a9d79f1e9b061a4bae050a8a6e7c4134116f77d",
+    "linux_kotlin": {
+      "actual_foreign_commands": 94,
+      "exact_cli_comparisons": 52,
+      "binding_version": "0.1.0",
+      "typed_local_failures": 5,
+      "network_fixture_connections": 0,
+      "network_fixture_requests": 0,
+      "native_output_opened": false,
+      "owner_exit_code": 0,
+      "engine_sha256": "d499e50e251da33ad2d07a3d76de2254600ac6b87c0484c1042313b6380ee79a",
+      "library_sha256": "ce4a3acd0b9f2ccaa2e3c7867401634818c00ae944449ce420edf0382132087d",
+      "summary_sha256": "b4245837303557e0b0e700b8ae3dd5e5ad0a057b61e583dd28a2bba885593166",
+      "compiler": "info: kotlinc-jvm 2.3.20 (JRE 26.0.2.1+1-7)"
+    },
+    "macos_swift": {
+      "actual_foreign_commands": 94,
+      "exact_cli_comparisons": 52,
+      "binding_version": "0.1.0",
+      "typed_local_failures": 5,
+      "network_fixture_connections": 0,
+      "network_fixture_requests": 0,
+      "native_output_opened": false,
+      "owner_exit_code": 0,
+      "engine_sha256": "0ea539eeaec673f557d3b1a935f7ff854a7dab4d5f237ae32e7f30103e8f80b0",
+      "library_sha256": "0e54c00d0d87ce9cd8bb8740a4efd1d72a3eaad4ca765abb23ed23f8fc7b7eab",
+      "summary_sha256": "12ce7a4ada5b97beee077b38419ddba1dc53e9cc1dc391afb31cca92cf2664ab",
+      "compiler": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)"
+    }
+  }
 }
