@@ -212,3 +212,6 @@
   Use that to capture every output open of one session apart, such as around a queue format change.
   alsa-lib reads a changed `ALSA_CONFIG_PATH` file again on the next open, so a test can remove a device mid-session by renaming a new file over it.
   See the `reopen` device in the [worker playback tests](crates/earph-engine/tests/worker_playback.rs).
+||||||| parent of a504ff6 (feat(player): add gpui desktop player from the design handoff)
+- The gpui player keeps its own notes in [its crate](crates/earph-player/gotchas.md).
+  Read them before changing `crates/earph-player`; it is a separate Cargo workspace with its own lockfile.

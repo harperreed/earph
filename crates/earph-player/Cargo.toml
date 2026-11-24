@@ -1,0 +1,27 @@
+# ABOUTME: Defines the gpui desktop player built from the design handoff in design/handoff.
+# ABOUTME: Stays outside the engine workspace so gpui's dependency tree keeps its own lockfile.
+[package]
+name = "earph-player"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[features]
+test-support = ["gpui/test-support"]
+
+[dependencies]
+gpui = "=0.2.2"
+image = { version = "0.25", default-features = false }
+smallvec = "1"
+
+[profile.dev]
+# gpui's debug information is several gigabytes; line tables keep useful backtraces.
+debug = "line-tables-only"
+
+[[test]]
+name = "windows"
+required-features = ["test-support"]

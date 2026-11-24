@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# ABOUTME: Captures the real player in every design-handoff state on a private Xvfb display.
+# ABOUTME: Writes <view>-<appearance>-<art>.png files named like the design reference renders.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $# -ne 1 || "${1:-}" == --help ]]; then
+    printf 'Usage: scripts/cargo-env scripts/capture-design-states OUTPUT-DIRECTORY\n'
+    printf 'Needs Xvfb, openbox, xcompmgr, xprop, xdotool and ImageMagick import; set EARPH_PLAYER_TOOLS if they are not installed.\n'
+    printf 'Uses software Vulkan and never touches the real desktop session.\n'
+    [[ "${1:-}" == --help ]]; exit
+fi
+output=$1
+for tool in Xvfb openbox xcompmgr xprop xdotool import cargo; do
+    command -v "$tool" >/dev/null || { printf 'Missing tool: %s\n' "$tool" >&2; exit 2; }
+done
+mkdir -p "$output"
+cargo build --locked --quiet
+binary=target/debug/earph-player
+
+export LIBGL_ALWAYS_SOFTWARE=true
+if [[ -f /usr/share/vulkan/icd.d/lvp_icd.json ]]; then export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json; fi
+unset WAYLAND_DISPLAY
+
+display_file=$(mktemp)
+Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display_file" 2>"$output/xvfb.log" &
+xvfb_pid=$!
+app_pid= wm_pid= compositor_pid=
+cleanup() {
+    for pid in "$app_pid" "$compositor_pid" "$wm_pid" "$xvfb_pid"; do
+        [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+    done
+    wait 2>/dev/null || true
+    rm -f "$display_file"
+}
+trap cleanup EXIT
+for ((attempt = 0; attempt < 100; attempt++)); do
+    [[ -s "$display_file" ]] && break
+    sleep 0.05
+done
+[[ -s "$display_file" ]] || { printf 'Xvfb did not start; see %s/xvfb.log\n' "$output" >&2; exit 1; }
+export DISPLAY=":$(cat "$display_file")"
+
+# gpui only presents frames to a managed, composited window.
+if [[ -n "${EARPH_PLAYER_TOOLS:-}" ]]; then
+    tools=$(cd "$EARPH_PLAYER_TOOLS" && pwd -P)
+    export XDG_DATA_DIRS="$tools/root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    wm_config=(--config-file "$tools/root/etc/xdg/openbox/rc.xml")
+else
+    wm_config=()
+fi
+openbox --sm-disable "${wm_config[@]}" >"$output/openbox.log" 2>&1 &
+wm_pid=$!
+for ((attempt = 0; attempt < 100; attempt++)); do
+    xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id # 0x[1-9a-f]' && break
+    kill -0 "$wm_pid" 2>/dev/null || { printf 'Openbox exited; see %s/openbox.log\n' "$output" >&2; exit 1; }
+    sleep 0.05
+done
+xcompmgr -a >"$output/compositor.log" 2>&1 &
+compositor_pid=$!
+sleep 0.2
+kill -0 "$compositor_pid" 2>/dev/null || { printf 'xcompmgr exited; see %s/compositor.log\n' "$output" >&2; exit 1; }
+
+states=(
+    "cluster light album" "cluster dark album" "core light album" "core dark album"
+    "core light none" "empty light album" "shade light album" "eq light album"
+    "menu light album" "cmd light album" "about light album"
+)
+for state in "${states[@]}"; do
+    read -r view appearance art <<<"$state"
+    name="$view-$appearance-$art"
+    log="$output/$name.log"
+    "$binary" --view "$view" --appearance "$appearance" --art "$art" --desk --frozen >"$log" 2>&1 &
+    app_pid=$!
+    window=
+    for ((attempt = 0; attempt < 200; attempt++)); do
+        kill -0 "$app_pid" 2>/dev/null || { printf 'Player exited for %s:\n' "$name" >&2; cat "$log" >&2; exit 1; }
+        if grep -q '^Player ready' "$log"; then
+            window=$(xdotool search --pid "$app_pid" 2>/dev/null | tail -1 || true)
+            [[ -n "$window" ]] && break
+        fi
+        sleep 0.05
+    done
+    [[ -n "$window" ]] || { printf 'No player window for %s; see %s\n' "$name" "$log" >&2; exit 1; }
+    # Give the first frames time to reach the X server.
+    sleep 0.6
+    import -window "$window" "$output/$name.png"
+    kill "$app_pid"
+    wait "$app_pid" 2>/dev/null || true
+    app_pid=
+    printf 'Captured %s.png\n' "$name"
+done

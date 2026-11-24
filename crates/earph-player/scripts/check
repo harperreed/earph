@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the gpui player's canonical verification: format, lints, unit and window tests.
+# ABOUTME: With --design it also captures the real player and compares it with the design reference.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+    '') design=false ;;
+    --design) design=true ;;
+    --help)
+        printf 'Usage: scripts/check [--design]\n'
+        printf 'Default: cargo fmt, clippy and tests (model, layout and gpui window tests).\n'
+        printf '%s\n' '--design: also render design/handoff with headless Chromium, capture the player on a'
+        printf '          private Xvfb display and compare them against design/pixel-budget.txt.\n'
+        printf 'Set EARPH_PLAYER_TOOLS when libxkbcommon linker files or Xvfb are not installed.\n'
+        exit 0 ;;
+    *) printf 'Unknown argument: %s. Run scripts/check --help\n' "$1" >&2; exit 2 ;;
+esac
+run() { scripts/cargo-env "$@"; }
+run cargo fmt -- --check
+run cargo clippy --locked --all-targets --features test-support -- -D warnings
+run cargo test --locked --features test-support
+if [[ "$design" == true ]]; then
+    node scripts/render-design-reference.mjs target/design-reference
+    run scripts/capture-design-states target/design-capture
+    scripts/compare-design-states target/design-reference target/design-capture target/design-diff
+fi

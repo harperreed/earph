@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# ABOUTME: Compares captures of the real player with the design reference renders, state by state.
+# ABOUTME: Reports how many pixels differ beyond a colour tolerance and writes diff images to inspect.
+set -euo pipefail
+if [[ $# -ne 3 || "${1:-}" == --help ]]; then
+    printf 'Usage: scripts/compare-design-states REFERENCE-DIRECTORY CAPTURE-DIRECTORY OUTPUT-DIRECTORY\n'
+    printf 'Writes <state>-diff.png (differences in red) and <state>-pair.png (reference left, player right).\n'
+    printf 'Exits 1 when a state differs in more pixels than its budget in design/pixel-budget.txt.\n'
+    printf 'A budget line may end with a WxH+X+Y region; only that region is compared.\n'
+    [[ "${1:-}" == --help ]]; exit
+fi
+crate=$(cd "$(dirname "$0")/.." && pwd -P)
+reference=$1 capture=$2 output=$3
+budget_file="$crate/design/pixel-budget.txt"
+for tool in compare convert; do
+    command -v "$tool" >/dev/null || { printf 'Missing ImageMagick tool: %s\n' "$tool" >&2; exit 2; }
+done
+mkdir -p "$output"
+status=0
+printf '%-22s %10s %10s\n' state differing budget
+while read -r state budget region; do
+    [[ -z "$state" || "$state" == \#* ]] && continue
+    for image in "$reference/$state.png" "$capture/$state.png"; do
+        [[ -f "$image" ]] || { printf 'Missing image: %s\n' "$image" >&2; exit 2; }
+    done
+    crop=()
+    [[ -n "$region" ]] && crop=(-crop "$region" +repage)
+    convert "$reference/$state.png" "${crop[@]}" "$output/$state-reference.png"
+    convert "$capture/$state.png" "${crop[@]}" "$output/$state-player.png"
+    # AE counts pixels whose colour differs by more than the fuzz distance.
+    differing=$(compare -metric AE -fuzz 12% "$output/$state-reference.png" "$output/$state-player.png" \
+        "$output/$state-diff.png" 2>&1 || true)
+    differing=${differing%% *}
+    convert "$output/$state-reference.png" "$output/$state-player.png" +append "$output/$state-pair.png"
+    verdict=
+    if ! [[ "$differing" =~ ^[0-9]+$ ]]; then
+        verdict='  <- comparison failed'; status=1
+    elif (( differing > budget )); then
+        verdict='  <- over budget'; status=1
+    fi
+    printf '%-22s %10s %10s%s\n' "$state" "$differing" "$budget" "$verdict"
+done <"$budget_file"
+if (( status != 0 )); then
+    printf 'Inspect the -diff.png and -pair.png files in %s\n' "$output" >&2
+fi
+exit $status
