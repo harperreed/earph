@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "evidence_id": "correction-assets-and-profile-packages-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "requirement_ids": [
+    "COR-01",
+    "PROF-03"
+  ],
+  "requirements": {
+    "COR-01": "pass",
+    "PROF-03": "pass"
+  },
+  "acceptance_ids": [
+
+  ],
+  "source_commit": "18d857564dccd734f18e7bf08c1be426eb9e89a8",
+  "scope": "Authored correction assets in saved graphs and self-contained directory packages. This record reconciles retained product observations with the two requirement statements.",
+  "correction_assets": {
+    "authored_on_all_five": {
+      "headphone_model": "Synthetic headphone",
+      "measurement_provider": "Owned fixture",
+      "target": "Synthetic target",
+      "parameter_set": "Qualification",
+      "revision": "1",
+      "redistribution_license": "Private fixture"
+    },
+    "model": "headphone_model",
+    "measurement_source": "measurement_provider plus the SHA-256 of the exact original filter text or correction WAV",
+    "target": "target",
+    "preamp": "The report or FIR manifest stores both preamp_db and preamp_explicit. An omitted text preamp remains distinguishable from authored zero.",
+    "rate": "The text processing context records the supplied rate. FIR WAV geometry, the asset reference and its context bind the FIR rate.",
+    "provenance": "The package retains the profile, graph and exact source. Text packages include the source report. FIR packages include the correction manifest, WAV identity and authored metadata.",
+    "returned_by_fresh_owner": [
+      {
+        "package": "autoeq",
+        "graph_sha256": "2f5e9e72f7c30139ba771953fb6894168e01c99bf830e50d12bd1741cc31cc56",
+        "processing_rate_hz": 48000,
+        "preamp_db": -18.0,
+        "preamp_explicit": true,
+        "original_text_sha256": "2d0cc109a7897b6b3d224b4563250919bb6bef6881593055365fecaf82a28278",
+        "text_report_sha256": "6429ec3acf24bcb3d21c611ee6fd548da6389291dc04e65b79307945280c0739"
+      },
+      {
+        "package": "rew",
+        "graph_sha256": "c060db1bfee2d3dd2a02992d0ce07503803d741fb9ce6cb6433f6359a8e9279d",
+        "processing_rate_hz": 48000,
+        "preamp_db": 0.0,
+        "preamp_explicit": false,
+        "original_text_sha256": "4285cbd9d3baf91a82810505b8afa1f0b4e045d6816fe9e5264749dd3b609d08",
+        "text_report_sha256": "add47afd2d51187d45d7f59b02e3a3006797375f06ce824371c9c1ca84ff5219"
+      },
+      {
+        "package": "camilladsp",
+        "graph_sha256": "e1efc8818b37830a08d3f7ef6cd5f15a515141b11d9b0d5d3575d3171237fe29",
+        "processing_rate_hz": 48000,
+        "preamp_db": 0.0,
+        "preamp_explicit": false,
+        "original_text_sha256": "927d402df1c3e25a0d5d38c5f69fbd86195abf1f648805f60e4245845f381b89",
+        "text_report_sha256": "3c357fcce1acac036c3e47e061f7fe0f209d81ccecc754e84df6f8342d2c1a97"
+      },
+      {
+        "package": "fir-mono",
+        "graph_sha256": "36427377872dd4e9adcfb72e8e8c90dfd5d78703e7546d9af5c8c35d3045e974",
+        "processing_rate_hz": 48000,
+        "preamp_db": -3.0,
+        "preamp_explicit": true,
+        "source_wav_sha256": "dcaf8cc53e4a5132ce0c132b66c31ed8afe6e23b26dca39df5fe44cbe2bbf53b",
+        "source_manifest_sha256": "6871a03b324dc38cd17f7cf7760d368857d84a820ec9f935d4f632a486880c5d",
+        "purpose": "correction",
+        "normalization": "preserved"
+      },
+      {
+        "package": "fir-stereo",
+        "graph_sha256": "b22c504428cc5cf1a8a007403470cca1559b923b3430afb8b2677fd7e0c559a0",
+        "processing_rate_hz": 48000,
+        "preamp_db": -3.0,
+        "preamp_explicit": true,
+        "source_wav_sha256": "3287b4475dd692fd1cece0e7fc9c2914e6cad4b1d27838ac85b729002413fbdc",
+        "source_manifest_sha256": "3b6d34d53186bc449e6a582d38b143b206ef92a5297c2cdd0126e32d83b5fdaa",
+        "purpose": "correction",
+        "normalization": "preserved"
+      }
+    ],
+    "interpretation": "The model, provider, target, parameter set, revision and redistribution statement are optional caller-supplied strings. The schema names its model field headphone_model and has no room identity or measured target-curve field. Text export alone requires the caller to supply metadata again. The self-contained package preserves it."
+  },
+  "portable_profiles": {
+    "manifests_identical_after_transfer": 5,
+    "objects_with_matching_bytes": 20,
+    "gain_policy": "The separate owner package test used a saved software cap of -20000 millidecibels. Import returned the original profile reference and the exact profile bytes. Before/after comparison covered output, output consent, mute, live software gain, live volume policy, configured profile and graph epoch.",
+    "correction_import_state": {
+      "transport": "idle",
+      "muted": true,
+      "session_id": null,
+      "software_gain_db": -40.0,
+      "output_consented": false,
+      "graph_epoch": 0,
+      "configured_profile": null
+    },
+    "export_consent": "The producer required exact-candidate and content review. It refused all five exports before explicit measurement-byte redistribution permission and created no destination. Permission to export bytes conveyed no output consent to the fresh owner."
+  },
+  "retained_test_run": {
+    "private_log": "target/acceptance/workspace-final.log",
+    "log_sha256": "2b87f3cdccb16d810761b034bce405054142ad1599bd36c40f4d8507a32d3c68",
+    "test_target": "earph-engine/tests/profile_packages.rs",
+    "passing_cases": [
+      "owner_previews_exports_inspects_and_imports_exact_saved_intent",
+      "actual_owner_and_request_executables_roundtrip_and_restore_packages",
+      "owned_correction_sources_roundtrip_through_real_package_consumers"
+    ]
+  },
+  "linked_evidence": [
+    {
+      "path": "../dsp/ac30-linux-20261124/import-roundtrip.json",
+      "sha256": "fe8122f3b7ad4fffae807e052433690c00361e006fa350d86eaadcb00201020d",
+      "covers": "Two real owners, correction meaning, refusal cases and before/after runtime state."
+    },
+    {
+      "path": "../dsp/ac30-linux-20261124/asset-manifest.json",
+      "sha256": "a4a60fde469e0b62352cc53a1034ae6ae66c5b64cebc1ee24329d7984ed757e7",
+      "covers": "All five manifests, every object hash, authored metadata and exact FIR coefficients."
+    },
+    {
+      "path": "../../../crates/earph-engine/tests/profile_packages.rs",
+      "sha256": "1ec68ea2214cddcb12e44715482a20438491d90ae1b817c8fd9ff9c39acca3c2",
+      "covers": "Exact saved policy, byte comparisons, protected runtime state and CLI restart assertions."
+    },
+    {
+      "path": "../../../crates/earph-media/src/correction_text.rs",
+      "sha256": "442db907e7c6d4bc13e0bed822feaeb57c535f7b7a71f6d4e88dd06ae387f889",
+      "covers": "Optional metadata fields, bounded text, original-source provenance and processing context."
+    },
+    {
+      "path": "../../../crates/earph-media/src/fir_manifest.rs",
+      "sha256": "929a257cab50b42768ae43a17325a50f63fd30e86e4cba626ced780b364feddb",
+      "covers": "Typed rate, channels, purpose, preamp, normalization, source identity and metadata for FIR imports."
+    },
+    {
+      "path": "../../../crates/earph-core/src/profiles.rs",
+      "sha256": "e72c1db1e292626ca438a87cd6a9e406ae88f065d578409d401c003c5e339513",
+      "covers": "The profile document carries its saved volume intent, graph SHA-256 and correction references."
+    },
+    {
+      "path": "profile-selection-20261124.json",
+      "sha256": "1a1e8eaae8f8b58bba1dc7623019c1c95a2e124d29b28015818e9d8707f07ee3",
+      "covers": "Named AC-35 association receipts and the limits of their hardware selection coverage."
+    }
+  ],
+  "limits": [
+    "The fixtures used authored source and target names. Their preservation establishes attribution in the package, without verifying the provider, the rights statement, a room response or the acoustic result.",
+    "AC-35 still has its own selection scenarios across several DAC identities, overlapping bindings and multiple setups on one DAC. The package and correction predicates do not depend on a particular DAC or operating system."
+  ]
+}
