@@ -205,6 +205,7 @@ pub enum Switch {
 /// Everything a control or a command can do to the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    AddFile,
     PlayPause,
     Previous,
     Next,
@@ -229,6 +230,22 @@ pub enum Action {
     CloseAbout,
 }
 
+impl Action {
+    pub fn live_presentation(self) -> bool {
+        matches!(
+            self,
+            Self::OpenAbout
+                | Self::CloseAbout
+                | Self::OpenCommands
+                | Self::CloseCommands
+                | Self::ToggleCollapsed
+                | Self::TogglePalette(Palette::Playlist)
+                | Self::SetPalette(Palette::Playlist, _)
+                | Self::CloseEditor
+        )
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Command {
     /// The stage whose glyph the row shows. Player-level commands have none.
@@ -249,6 +266,11 @@ pub struct CommandPalette {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Player {
+    pub engine_context: Option<serde_json::Value>,
+    pub position_known: bool,
+    pub transport_available: bool,
+    pub engine_status: Option<String>,
+    pub observed_output: Option<String>,
     pub queue: Vec<Track>,
     pub current: Option<usize>,
     pub position_seconds: u32,
@@ -294,6 +316,11 @@ impl Player {
     /// A player with the processing chain configured and nothing queued.
     pub fn empty() -> Self {
         Self {
+            engine_status: None,
+            observed_output: None,
+            engine_context: None,
+            position_known: true,
+            transport_available: true,
             queue: Vec::new(),
             current: None,
             position_seconds: 0,
@@ -393,7 +420,13 @@ impl Player {
     pub fn subtitle(&self) -> String {
         self.track()
             .map_or("Drop a file on this window".into(), |track| {
-                format!("{} · {}", track.artist, track.album)
+                if self.engine_status.is_some() {
+                    self.observed_output
+                        .clone()
+                        .unwrap_or_else(|| "No output selected".into())
+                } else {
+                    format!("{} · {}", track.artist, track.album)
+                }
             })
     }
 
@@ -413,7 +446,7 @@ impl Player {
     }
 
     pub fn clock(&self) -> String {
-        if self.is_loaded() {
+        if self.is_loaded() && self.position_known {
             clock(self.position_seconds)
         } else {
             "--:--".into()
@@ -421,6 +454,11 @@ impl Player {
     }
 
     pub fn remaining(&self) -> String {
+        if !self.position_known
+            || self.engine_status.is_some() && self.track().is_some_and(|t| t.seconds == 0)
+        {
+            return String::new();
+        }
         self.track().map_or(String::new(), |track| {
             format!(
                 "\u{2212}{}",
@@ -447,6 +485,9 @@ impl Player {
     pub fn list_note(&self) -> String {
         if self.queue.is_empty() {
             return "0 tracks".into();
+        }
+        if self.engine_status.is_some() {
+            return format!("{} tracks", self.queue.len());
         }
         let total = self.queue.iter().map(|track| track.seconds).sum();
         format!("{} tracks · {}", self.queue.len(), duration(total))
@@ -573,6 +614,7 @@ impl Player {
 
     pub fn apply(&mut self, action: Action) {
         match action {
+            Action::AddFile => {}
             Action::PlayPause => self.playing = self.is_loaded() && !self.playing,
             Action::Previous => {
                 if let Some(index) = self.current {
@@ -778,6 +820,15 @@ impl Player {
             Action::ToggleCollapsed,
         );
         choice(None, "Player", "About", "version", false, Action::OpenAbout);
+        if self.engine_context.is_some() {
+            commands.retain(|c| {
+                c.action.live_presentation()
+                    || matches!(
+                        c.action,
+                        Action::PlayPause | Action::Next | Action::Previous
+                    )
+            });
+        }
         commands
     }
 
@@ -838,14 +889,16 @@ impl Player {
     }
 
     /// Runs the highlighted command and closes the palette.
-    pub fn run_selected_command(&mut self) {
-        let Some(palette) = &self.commands else {
-            return;
-        };
+    pub fn take_selected_command(&mut self) -> Option<Action> {
+        let palette = self.commands.as_ref()?;
         let command = self.matching_commands().into_iter().nth(palette.selected);
         self.commands = None;
-        if let Some(command) = command {
-            self.apply(command.action);
+        command.map(|command| command.action)
+    }
+
+    pub fn run_selected_command(&mut self) {
+        if let Some(action) = self.take_selected_command() {
+            self.apply(action);
         }
     }
 }

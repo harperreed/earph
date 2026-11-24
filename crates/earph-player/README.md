@@ -3,8 +3,7 @@
 The gpui desktop player, built from the design handoff in [`design/handoff`](design/handoff/README.md).
 A 380 × 300 core window with three palettes that snap to it: Playlist, Signal and Output.
 
-This crate is the interface only. It does not play audio yet.
-The engine is not wired in, so the real application starts empty.
+Start with `--runtime DIRECTORY` to control an existing local engine. Without a runtime the player opens empty.
 The handoff's mock album appears only through the design-review options below.
 
 ## Run
@@ -24,10 +23,30 @@ gpui's dependency tree stays out of the engine workspace and its dependency inve
 If the host lacks `libxkbcommon` linker files, Xvfb, Openbox, xcompmgr or xdotool, extract their packages
 somewhere and set `EARPH_PLAYER_TOOLS` to the directory that holds `root/usr`.
 
+## Play local files
+
+Start or attach the desktop controller to a private engine runtime. Select and approve the output in that controller.
+Keep the engine running. From the repository root, build its player bridge:
+
+```sh
+cargo build --locked -p earph-desktop --bin earph-player-bridge
+cd crates/earph-player
+EARPH_PLAYER_BRIDGE="../../target/debug/earph-player-bridge" scripts/cargo-env cargo run --locked -- --runtime /absolute/path/to/runtime
+```
+
+For an installed player, put `earph-player-bridge` beside the player executable.
+Use Add files, +, or Cmd/Ctrl+O to choose one file. Drop one file or folder to append it.
+Press Play or Space to start the displayed track. Click a row to play it.
+Previous and Next target the adjacent displayed track. Click the seek line to seek a prepared PCM track.
+Volume changes use the engine's guarded software volume control. Output selection and DSP configuration use the desktop controller.
+The engine prepares files on Play. Until it reports a duration or audible position, the player shows a dash.
+Closing the attached player stops the owner and its playback, as specified by the [quit policy](../../docs/adr/0007-quit-stops-playback.md).
+
 ## Check
 
 ```sh
 scripts/check            # fmt, clippy, model and layout tests, gpui window tests
+scripts/check --engine   # Linux: also drive the controller and GPUI against private software output
 scripts/check --design   # also compare the real player with the design, pixel by pixel
 ```
 
@@ -43,7 +62,8 @@ scripts/check --design   # also compare the real player with the design, pixel b
 | `design/handoff/` | The design package as delivered. `tokens.rs` is compiled in as `crate::tokens`. |
 | `design/pixel-budget.txt` | How many pixels each state may differ from the design reference. |
 
-Every control changes state through `Player::apply(Action)`.
+In the design views, controls change state through `Player::apply(Action)`.
+For a live owner, transport and queue edits use its existing desktop controller through private process pipes.
 The command palette runs the same actions, so a new setting needs one `Action` and one command entry.
 
 ## Design verification
@@ -74,8 +94,8 @@ The player cannot blur its own mock desktop, so the frosted material is not pixe
 
 ## Known deviations and gaps
 
-- **Not wired to the engine.** Transport, seek, files, devices and DSP settings change interface state only.
-  `Add files…`, `+`, `−`, `···`, the EQ `+` key and the EQ fields have no behaviour yet.
+- **Live playback scope.** The player shows the owner's current queue page. Use the desktop controller for output and DSP setup.
+  Embedded artwork, tags, multiple-file selection, queue removal and DSD seeking are pending.
 - **Letter spacing.** gpui 0.2.2 has none. The 0.04em small-label tracking is reproduced with fixed cells.
   The ±0.01–0.02em tracking on titles and the time readout is not; it moves text by under 2px.
 - **Seek position.** The mock draws 40%; the player draws the real 134 s / 337 s, one pixel left of it.

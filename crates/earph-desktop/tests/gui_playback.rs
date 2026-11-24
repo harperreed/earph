@@ -1201,3 +1201,34 @@ fn quit_during_playback_stops_the_source_and_the_engine_exits() {
         "the whole source played before the Engine exited"
     );
 }
+
+#[test]
+#[ignore = "cross-workspace GPUI test; run the player check with --engine"]
+fn gpui_transport_controls_the_software_capture_owner() {
+    let mut playback = Playback::with_frames(true, 48000 * 90);
+    let executable =
+        std::env::var_os("EARPH_PLAYER_LIVE_TEST").expect("Run player scripts/check --engine");
+    let status = std::process::Command::new(executable)
+        .env("EARPH_TEST_RUNTIME", &playback.owner.runtime)
+        .env(
+            "EARPH_PLAYER_BRIDGE",
+            env!("CARGO_BIN_EXE_earph-player-bridge"),
+        )
+        .args(["--ignored", "--nocapture"])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert!(
+        playback
+            .owner
+            .child
+            .try_wait()
+            .unwrap()
+            .is_some_and(|s| s.success()),
+        "GPUI Quit returned before owner shutdown"
+    );
+    assert!(
+        fs::read(&playback.capture).unwrap().iter().any(|b| *b != 0),
+        "no unmuted software output"
+    );
+}

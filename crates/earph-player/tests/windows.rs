@@ -11,6 +11,7 @@ use gpui::{Bounds, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext,
 fn open(cx: &mut TestAppContext, player: Player) -> (Entity<PlayerView>, &mut VisualTestContext) {
     cx.update(|cx| assets::load_fonts(cx).expect("the bundled fonts load"));
     let options = Options {
+        runtime: None,
         view: None,
         artwork: Artwork::Album,
         appearance: AppearanceChoice::Light,

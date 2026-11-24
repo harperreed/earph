@@ -30,6 +30,8 @@ pub const MOCK_DESK: (f32, f32) = (840.0, 672.0);
 pub struct PlayerView {
     pub player: Player,
     options: Options,
+    engine: Option<crate::engine::Engine>,
+    input_error: Option<String>,
     focus: FocusHandle,
     /// Rasterised artwork, keyed by composition and device-pixel edge.
     art: HashMap<(Composition, u32), Arc<RenderImage>>,
@@ -38,7 +40,7 @@ pub struct PlayerView {
 
 impl PlayerView {
     pub fn new(
-        player: Player,
+        mut player: Player,
         options: Options,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -48,13 +50,46 @@ impl PlayerView {
         window.set_window_title("Earph");
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
-        let pulses = (!options.frozen).then(|| {
+        let engine = options.runtime.clone().map(|runtime| {
+            player.engine_status = Some("Connecting to engine".into());
+            player.transport_available = false;
+            let bridge = std::env::var_os("EARPH_PLAYER_BRIDGE")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| {
+                    std::env::current_exe()
+                        .expect("player executable path")
+                        .with_file_name("earph-player-bridge")
+                });
+            crate::engine::Engine::attach(runtime, bridge)
+        });
+        cx.on_release(|view, _| {
+            if let Some(mut engine) = view.engine.take() {
+                engine.shutdown();
+            }
+        })
+        .detach();
+        cx.on_app_quit(|view, _| {
+            if let Some(mut engine) = view.engine.take() {
+                engine.shutdown();
+            }
+            async {}
+        })
+        .detach();
+        let pulses = (engine.is_some() || !options.frozen).then(|| {
             cx.spawn(async move |view, cx| {
                 loop {
                     cx.background_executor()
                         .timer(Duration::from_millis(PULSE_TICK_MS))
                         .await;
                     let alive = view.update(cx, |view, cx| {
+                        if let Some(engine) = &mut view.engine
+                            && engine.observe(&mut view.player)
+                        {
+                            if let Some(error) = &view.input_error {
+                                view.player.engine_status = Some(error.clone());
+                            }
+                            cx.notify();
+                        }
                         if !view.player.pulses().is_empty() {
                             view.player.advance_tick();
                             cx.notify();
@@ -69,6 +104,8 @@ impl PlayerView {
         Self {
             player,
             options,
+            engine,
+            input_error: None,
             focus,
             art: HashMap::new(),
             _pulses: pulses,
@@ -82,9 +119,103 @@ impl PlayerView {
 
     /// Applies an action, then resizes the host window if the open windows changed.
     pub fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
-        self.player.apply(action);
+        self.input_error = None;
+        if action == Action::AddFile {
+            self.pick_file(cx);
+        } else if let Some(result) = self
+            .engine
+            .as_ref()
+            .and_then(|engine| engine.transport(action, &self.player))
+        {
+            if let Err(error) = result {
+                self.show_error(error);
+            }
+        } else if self.engine.is_some() && !action.live_presentation() {
+            self.show_error("Open the desktop controller for output and DSP settings.".into());
+        } else {
+            self.player.apply(action);
+        }
         self.fit_window(window);
         cx.notify();
+    }
+
+    fn check_context(
+        &mut self,
+        context: &Option<serde_json::Value>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if context != &self.player.engine_context {
+            self.show_error("The engine changed. Review the current track and try again.".into());
+            cx.notify();
+            return false;
+        }
+        true
+    }
+
+    fn show_error(&mut self, error: String) {
+        self.player.engine_status = Some(error.clone());
+        self.input_error = Some(error);
+    }
+
+    fn pick_file(&mut self, cx: &mut Context<Self>) {
+        let Some(engine) = &self.engine else {
+            if self.options.view.is_none() {
+                self.show_error("Start with --runtime DIRECTORY to add files.".into());
+            }
+            return;
+        };
+        let basis = engine.queue_context();
+        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Add to playlist".into()),
+        });
+        cx.spawn(async move |view, cx| {
+            let selection = match picker.await {
+                Ok(Ok(Some(paths))) => paths.into_iter().next(),
+                Ok(Ok(None)) => return,
+                error => {
+                    let _ = view.update(cx, |view, cx| {
+                        view.show_error(format!("File picker failed: {error:?}"));
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            if let Some(path) = selection {
+                let _ = view.update(cx, |view, cx| view.add_path(path, basis, cx));
+            }
+        })
+        .detach();
+    }
+
+    fn add_path(
+        &mut self,
+        path: std::path::PathBuf,
+        basis: serde_json::Value,
+        cx: &mut Context<Self>,
+    ) {
+        self.input_error = None;
+        cx.spawn(async move |view, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { std::fs::metadata(&path).map(|meta| (path, meta.is_dir())) })
+                .await;
+            let _ = view.update(cx, |view, cx| {
+                let result = result.map_err(|e| e.to_string()).and_then(|(path, dir)| {
+                    view.engine
+                        .as_ref()
+                        .ok_or("Player is closing")?
+                        .add(&path, dir, &basis)
+                });
+                if let Err(error) = result {
+                    view.show_error(error);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn fit_window(&self, window: &mut Window) {
@@ -101,7 +232,11 @@ impl PlayerView {
         if self.player.commands.is_some() {
             match keystroke.key.as_str() {
                 "escape" => self.player.apply(Action::CloseCommands),
-                "enter" => self.player.run_selected_command(),
+                "enter" => {
+                    if let Some(action) = self.player.take_selected_command() {
+                        self.act(action, window, cx);
+                    }
+                }
                 "up" => self.player.move_selection(-1),
                 "down" => self.player.move_selection(1),
                 "backspace" => self.player.erase_query(),
@@ -125,7 +260,8 @@ impl PlayerView {
             match keystroke.key.as_str() {
                 "k" if command => self.player.apply(Action::OpenCommands),
                 "q" if command => cx.quit(),
-                "space" => self.player.apply(Action::PlayPause),
+                "space" => self.act(Action::PlayPause, window, cx),
+                "o" if command => self.act(Action::AddFile, window, cx),
                 "escape" if self.player.about_open => self.player.apply(Action::CloseAbout),
                 "escape" => self.player.apply(Action::CloseEditor),
                 _ => return,
@@ -210,6 +346,18 @@ impl Render for PlayerView {
             .overflow_hidden()
             .body()
             .text_color(theme.ink);
+        if self.engine.is_some() {
+            desk = desk.on_drop(cx.listener(|view, paths: &gpui::ExternalPaths, _, cx| {
+                let [path] = paths.paths() else {
+                    view.show_error("Drop one file or folder at a time.".into());
+                    cx.notify();
+                    return;
+                };
+                if let Some(engine) = &view.engine {
+                    view.add_path(path.clone(), engine.queue_context(), cx);
+                }
+            }));
+        }
         if self.options.desk {
             desk = desk
                 .bg(solid(if dark { 0x15171B } else { 0xBFC8D1 }))

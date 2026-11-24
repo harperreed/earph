@@ -17,6 +17,7 @@ test-support = ["gpui/test-support"]
 gpui = "=0.2.2"
 image = { version = "0.25", default-features = false }
 smallvec = "1"
+serde_json = "1"
 
 [profile.dev]
 # gpui's debug information is several gigabytes; line tables keep useful backtraces.
@@ -24,4 +25,8 @@ debug = "line-tables-only"
 
 [[test]]
 name = "windows"
+required-features = ["test-support"]
+
+[[test]]
+name = "live"
 required-features = ["test-support"]

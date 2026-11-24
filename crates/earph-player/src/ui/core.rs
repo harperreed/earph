@@ -204,8 +204,41 @@ fn display(
         .px(px(12.0))
         .pb(px(8.0))
         .child(track_row(player, theme, art))
-        .child(signal_strip(player, theme, cx))
-        .child(seek_line(player, theme))
+        .map(|view| match &player.engine_status {
+            Some(status) => view.child(div().text_sm().child(status.clone())),
+            None => view.child(signal_strip(player, theme, cx)),
+        })
+        .child(if player.engine_context.is_some() {
+            let bounds = std::rc::Rc::new(std::cell::Cell::new(gpui::Bounds::default()));
+            let painted = bounds.clone();
+            let context = player.engine_context.clone();
+            seek_line(player, theme)
+                .id("seek")
+                .debug_selector(|| "seek".into())
+                .cursor_pointer()
+                .child(
+                    gpui::canvas(move |area, _, _| painted.set(area), |_, _, _, _| {})
+                        .absolute()
+                        .inset_0(),
+                )
+                .on_click(cx.listener(move |view, event: &gpui::ClickEvent, _, cx| {
+                    if !view.check_context(&context, cx) {
+                        return;
+                    }
+                    let area = bounds.get();
+                    if area.size.width > px(0.)
+                        && let Some(engine) = &view.engine
+                        && let Err(error) =
+                            engine.seek((event.position().x - area.origin.x) / area.size.width)
+                    {
+                        view.show_error(error);
+                        cx.notify();
+                    }
+                }))
+                .into_any_element()
+        } else {
+            seek_line(player, theme).into_any_element()
+        })
 }
 
 /// Previous, play / pause and next. `icon_size` and the key sizes differ between core and bar.
@@ -242,18 +275,20 @@ fn transport(
             sized(key(theme), side)
                 .id("previous")
                 .child(icon("icons/previous.svg", icon_size, theme.ink))
-                .on_click(on_click(cx, Action::Previous)),
+                .on_click(super::parts::observed_click(cx, player, Action::Previous)),
         )
         .child(
             sized(play, middle)
                 .id("play-pause")
-                .on_click(on_click(cx, Action::PlayPause)),
+                .debug_selector(|| "play-pause".into())
+                .when(!player.transport_available, |key| key.opacity(0.48))
+                .on_click(super::parts::observed_click(cx, player, Action::PlayPause)),
         )
         .child(
             sized(key(theme), side)
                 .id("next")
                 .child(icon("icons/next.svg", icon_size, theme.ink))
-                .on_click(on_click(cx, Action::Next)),
+                .on_click(super::parts::observed_click(cx, player, Action::Next)),
         )
 }
 
@@ -271,7 +306,11 @@ fn key_row(player: &Player, theme: &Theme, cx: &mut Context<PlayerView>) -> Div 
                     bar.border_1().border_color(theme.key_border)
                 }
             })
-            .on_click(on_click(cx, Action::SetVolume(segment + 1)))
+            .on_click(super::parts::observed_click(
+                cx,
+                player,
+                Action::SetVolume(segment + 1),
+            ))
     });
     let volume: Vec<_> = volume.collect();
     let palettes = [

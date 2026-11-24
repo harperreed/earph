@@ -24,6 +24,20 @@ pub fn on_click(
     })
 }
 
+pub fn observed_click(
+    cx: &mut Context<PlayerView>,
+    player: &crate::model::Player,
+    action: Action,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let context = player.engine_context.clone();
+    cx.listener(move |view, _, window, cx| {
+        cx.stop_propagation();
+        if view.check_context(&context, cx) {
+            view.act(action, window, cx);
+        }
+    })
+}
+
 fn shadow(y: f32, blur: f32, alpha: f32) -> Vec<BoxShadow> {
     vec![BoxShadow {
         color: color(0x000000, alpha),

@@ -4,13 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-    '') design=false ;;
-    --design) design=true ;;
+    '') design=false; engine=false ;;
+    --engine) design=false; engine=true ;;
+    --design) design=true; engine=false ;;
     --help)
-        printf 'Usage: scripts/check [--design]\n'
+        printf 'Usage: scripts/check [--design|--engine]\n'
         printf 'Default: cargo fmt, clippy and tests (model, layout and gpui window tests).\n'
         printf '%s\n' '--design: also render design/handoff with headless Chromium, capture the player on a'
         printf '          private Xvfb display and compare them against design/pixel-budget.txt.\n'
+        printf '%s\n' '--engine: also run file and transport checks against private Linux software output.'
         printf 'Set EARPH_PLAYER_TOOLS when libxkbcommon linker files or Xvfb are not installed.\n'
         exit 0 ;;
     *) printf 'Unknown argument: %s. Run scripts/check --help\n' "$1" >&2; exit 2 ;;
@@ -19,6 +21,17 @@ run() { scripts/cargo-env "$@"; }
 run cargo fmt -- --check
 run cargo clippy --locked --all-targets --features test-support -- -D warnings
 run cargo test --locked --features test-support
+if [[ "$engine" == true ]]; then
+    root=$(cd ../.. && pwd -P)
+    if [[ $(uname -s) != Linux ]]; then printf '%s\n' '--engine requires the private Linux ALSA output fixture' >&2; exit 2; fi
+    EARPH_PLAYER_LIVE_TEST=$(run cargo test --no-run --locked --features test-support --test live --message-format=json |
+        jq -er 'select(.reason == "compiler-artifact" and .target.name == "live" and .executable != null) | .executable' | tail -1)
+    [[ -x "$EARPH_PLAYER_LIVE_TEST" ]] || { printf '%s\n' 'Cargo did not build the live player test' >&2; exit 1; }
+    export EARPH_PLAYER_LIVE_TEST CARGO_TARGET_DIR="${EARPH_ENGINE_TARGET_DIR:-$root/target}"
+    (cd "$root" && cargo build --locked -p earph-engine --bin earph-engine &&
+        cargo test --locked -p earph-desktop --test player_bridge &&
+        cargo test --locked -p earph-desktop --test gui_playback gpui_transport_controls_the_software_capture_owner -- --ignored)
+fi
 if [[ "$design" == true ]]; then
     node scripts/render-design-reference.mjs target/design-reference
     run scripts/capture-design-states target/design-capture

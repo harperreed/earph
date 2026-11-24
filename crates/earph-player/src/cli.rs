@@ -8,6 +8,8 @@ Usage: earph-player [OPTIONS]
 
 Opens the player. Without options it starts empty and follows the system appearance.
 
+  --runtime DIRECTORY  Attach to the local Engine. Closing the player stops that Engine.
+
 Design review options (these load the handoff's mock album, not real audio):
   --view VIEW          One of: cluster, core, empty, shade, eq, menu, cmd, about
   --art ART            album (default) or none
@@ -32,8 +34,9 @@ pub enum Material {
     Opaque,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
+    pub runtime: Option<String>,
     pub view: Option<View>,
     pub artwork: Artwork,
     pub appearance: AppearanceChoice,
@@ -45,6 +48,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            runtime: None,
             view: None,
             artwork: Artwork::Album,
             appearance: AppearanceChoice::System,
@@ -77,6 +81,7 @@ pub fn parse<I: IntoIterator<Item = String>>(arguments: I) -> Result<Parsed, Str
         };
         match flag.as_str() {
             "--help" | "-h" => return Ok(Parsed::Help),
+            "--runtime" => options.runtime = Some(value("a private Engine runtime directory")?),
             "--desk" => options.desk = true,
             "--frozen" => options.frozen = true,
             "--view" => {
@@ -121,6 +126,9 @@ pub fn parse<I: IntoIterator<Item = String>>(arguments: I) -> Result<Parsed, Str
                 ));
             }
         }
+    }
+    if options.runtime.is_some() && options.view.is_some() {
+        return Err("--runtime and --view cannot be combined".into());
     }
     Ok(Parsed::Run(options))
 }
@@ -172,6 +180,15 @@ mod tests {
                 ..
             }))
         ));
+    }
+
+    #[test]
+    fn runtime_is_explicit_and_cannot_attach_a_design_preview() {
+        assert!(matches!(
+            parse_words(&["--runtime", "/tmp/owner"]),
+            Ok(Parsed::Run(_))
+        ));
+        assert!(parse_words(&["--runtime", "/tmp/owner", "--view", "core"]).is_err());
     }
 
     #[test]

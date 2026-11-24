@@ -71,8 +71,20 @@ fn playlist_rows(player: &Player, theme: &Theme, cx: &mut Context<PlayerView>) -
                     .text_color(theme.sub)
                     .child(track.artist.clone()),
             )
-            .child(number(duration(track.seconds)).w(px(38.0)).text_right())
-            .on_click(on_click(cx, Action::PlayTrack(index)))
+            .child(
+                number(if player.engine_context.is_some() && track.seconds == 0 {
+                    "—".into()
+                } else {
+                    duration(track.seconds)
+                })
+                .w(px(38.0))
+                .text_right(),
+            )
+            .on_click(super::parts::observed_click(
+                cx,
+                player,
+                Action::PlayTrack(index),
+            ))
     });
     div()
         .id("playlist-rows")
@@ -83,7 +95,7 @@ fn playlist_rows(player: &Player, theme: &Theme, cx: &mut Context<PlayerView>) -
 }
 
 /// The drop zone shown while nothing is queued.
-fn drop_zone(theme: &Theme) -> Div {
+fn drop_zone(theme: &Theme, cx: &mut Context<PlayerView>) -> Div {
     let open_hint = if cfg!(target_os = "macos") {
         "⌘O"
     } else {
@@ -124,6 +136,9 @@ fn drop_zone(theme: &Theme) -> Div {
                 .px(px(12.0))
                 .gap(px(8.0))
                 .font_weight(FontWeight::MEDIUM)
+                .id("add-files")
+                .cursor_pointer()
+                .on_click(on_click(cx, Action::AddFile))
                 .child("Add files…")
                 .child(
                     small(open_hint)
@@ -136,7 +151,7 @@ fn drop_zone(theme: &Theme) -> Div {
 /// The 380 × 244 playlist.
 pub fn playlist(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<PlayerView>) -> Div {
     let body = if player.queue.is_empty() {
-        drop_zone(theme).into_any_element()
+        drop_zone(theme, cx).into_any_element()
     } else {
         playlist_rows(player, theme, cx).into_any_element()
     };
@@ -144,7 +159,12 @@ pub fn playlist(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Pla
         .child(body)
         .child(
             footer()
-                .child(mini_key("+", theme))
+                .child(
+                    mini_key("+", theme)
+                        .id("playlist-add")
+                        .cursor_pointer()
+                        .on_click(on_click(cx, Action::AddFile)),
+                )
                 .child(mini_key("−", theme))
                 .child(mini_key("···", theme))
                 .child(foot_note(player.list_note(), theme)),
