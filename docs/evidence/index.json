@@ -351,6 +351,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-04": [
@@ -1659,6 +1663,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
+        "scope": "complete"
       }
     ],
     "AC-11": [
