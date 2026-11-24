@@ -456,3 +456,9 @@ If a requirement passes, remove its entry from `gates`.
 Six scenarios moved from `not_run` to `partial`, because a record names them: AC-03, AC-08, AC-13, AC-14, AC-33, and AC-37.
 AC-21 moved from `partial` to `not_run`, because its only link is a document.
 See [the gate record](../../evidence/release/gate-linux-20261123.json) for the first run.
+
+### Installer recovery decision, November 24
+
+Doctor Biz approved stopping recovery when package files have changed or ownership records disagree.
+Report the affected paths before changing the installation or asking a running owner to quit.
+Exercise recovery on disposable package directories. The installed-prefix hold remains in effect.

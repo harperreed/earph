@@ -694,7 +694,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/dsp/verification-20261118.json",
-        "evidence/dsp/r7-reviewed-platform-verification-20261118.json"
+        "evidence/dsp/r7-reviewed-platform-verification-20261118.json",
+        "evidence/dsp/offline-20261124/graph-fixture-baseline.json"
       ]
     },
     {
@@ -720,7 +721,8 @@
         "evidence/dsp/linux-src-native-release-verification-20261118.json",
         "evidence/dsp/macos-src-native-release-verification-20261118.json",
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
-        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json"
+        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "evidence/dsp/offline-20261124/component-results.json"
       ]
     },
     {
@@ -743,7 +745,8 @@
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/macos-components-verification-20261118.json",
-        "evidence/dsp/linux-src-native-release-verification-20261118.json"
+        "evidence/dsp/linux-src-native-release-verification-20261118.json",
+        "evidence/dsp/offline-20261124/component-results.json"
       ]
     },
     {
@@ -762,10 +765,11 @@
         "DSP-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/verification-20261118.json",
-        "evidence/dsp/r7-reviewed-platform-verification-20261118.json"
+        "evidence/dsp/r7-reviewed-platform-verification-20261118.json",
+        "evidence/dsp/offline-20261124/branch-alignment.json"
       ]
     },
     {
@@ -788,7 +792,8 @@
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/final-review-verification-20261118.json",
-        "evidence/dsp/backend-refresh-linux-precommit-20261119.json"
+        "evidence/dsp/backend-refresh-linux-precommit-20261119.json",
+        "evidence/dsp/offline-20261124/component-results.json"
       ]
     },
     {
@@ -810,7 +815,8 @@
       "evidence": [
         "evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
         "evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
-        "evidence/desktop/native-correction-linux-20261119.json"
+        "evidence/desktop/native-correction-linux-20261119.json",
+        "evidence/dsp/offline-20261124/component-results.json"
       ]
     },
     {
@@ -834,7 +840,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
-        "evidence/profiles/macos-task2b-precommit-root-verification-20261118.json"
+        "evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
+        "evidence/dsp/offline-20261124/component-results.json"
       ]
     },
     {
@@ -2092,8 +2099,10 @@
         "graph-fixture-results.json",
         "compiled-plan.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/graph-fixture-baseline.json"
+      ],
       "requirement_ids": [
         "DSP-01",
         "DSP-03"
@@ -2110,8 +2119,10 @@
         "peq-response.csv",
         "numeric-test-results.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/component-results.json"
+      ],
       "requirement_ids": [
         "DSP-02",
         "DSP-03"
@@ -2128,8 +2139,10 @@
         "convolution-comparison.json",
         "fir-provenance.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/component-results.json"
+      ],
       "requirement_ids": [
         "DSP-02"
       ]
@@ -2145,8 +2158,10 @@
         "resampler-benchmarks.json",
         "response-data.csv"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/component-results.json"
+      ],
       "requirement_ids": [
         "DSP-02"
       ]
@@ -2162,8 +2177,10 @@
         "branch-alignment.json",
         "impulse-capture.wav"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "pass",
+      "evidence": [
+        "evidence/dsp/offline-20261124/branch-alignment.json"
+      ],
       "requirement_ids": [
         "DSP-04"
       ]
@@ -2179,8 +2196,10 @@
         "graph-transaction-events.json",
         "resource-lifecycle-trace.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/component-results.json"
+      ],
       "requirement_ids": [
         "DSP-05",
         "CTL-02"
@@ -2197,8 +2216,10 @@
         "import-roundtrip.json",
         "asset-manifest.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/component-results.json"
+      ],
       "requirement_ids": [
         "DSP-06",
         "DSP-07",
@@ -2217,8 +2238,10 @@
         "dsp-safety-tests.json",
         "fault-events.json"
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "partial",
+      "evidence": [
+        "evidence/dsp/offline-20261124/component-results.json"
+      ],
       "requirement_ids": [
         "DSP-07",
         "SAFE-02",

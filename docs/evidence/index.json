@@ -88,9 +88,6 @@
     "DSP-03": [
       "software_record"
     ],
-    "DSP-04": [
-      "software_record"
-    ],
     "DSP-05": [
       "software_record"
     ],
@@ -777,6 +774,10 @@
       {
         "record": "docs/evidence/dsp/r7-reviewed-platform-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/graph-fixture-baseline.json",
+        "scope": "scoped"
       }
     ],
     "DSP-02": [
@@ -799,6 +800,10 @@
       {
         "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
       }
     ],
     "DSP-03": [
@@ -813,6 +818,10 @@
       {
         "record": "docs/evidence/dsp/linux-src-native-release-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
       }
     ],
     "DSP-04": [
@@ -823,6 +832,10 @@
       {
         "record": "docs/evidence/dsp/r7-reviewed-platform-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/branch-alignment.json",
+        "scope": "complete"
       }
     ],
     "DSP-05": [
@@ -836,6 +849,10 @@
       },
       {
         "record": "docs/evidence/dsp/backend-refresh-linux-precommit-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
       }
     ],
@@ -851,6 +868,10 @@
       {
         "record": "docs/evidence/desktop/native-correction-linux-20261119.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
       }
     ],
     "DSP-07": [
@@ -860,6 +881,10 @@
       },
       {
         "record": "docs/evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
       }
     ],
@@ -1515,14 +1540,54 @@
     "AC-20": [],
     "AC-22": [],
     "AC-23": [],
-    "AC-24": [],
-    "AC-25": [],
-    "AC-26": [],
-    "AC-27": [],
-    "AC-28": [],
-    "AC-29": [],
-    "AC-30": [],
-    "AC-31": [],
+    "AC-24": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/graph-fixture-baseline.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-25": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-26": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-27": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-28": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/branch-alignment.json",
+        "scope": "complete"
+      }
+    ],
+    "AC-29": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-30": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-31": [
+      {
+        "record": "docs/evidence/dsp/offline-20261124/component-results.json",
+        "scope": "scoped"
+      }
+    ],
     "AC-32": [],
     "AC-34": [],
     "AC-35": [],
