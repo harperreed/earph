@@ -153,6 +153,8 @@ pub enum Command {
     },
     #[serde(rename = "diagnostics.cancel")]
     DiagnosticsCancel { request_id: RequestId },
+    #[serde(rename = "devices.evidence.capabilities")]
+    DevicesEvidenceCapabilities {},
     #[serde(rename = "devices.evidence")]
     DevicesEvidence {
         backend: OutputBackend,
@@ -493,6 +495,7 @@ impl Command {
         matches!(
             self,
             Self::Capabilities
+                | Self::DevicesEvidenceCapabilities {}
                 | Self::DevicesEvidence { .. }
                 | Self::DevicesList { .. }
                 | Self::DevicesInspect { .. }
@@ -873,6 +876,7 @@ pub enum QueryResult {
     Renderer(crate::renderer::RendererSnapshot),
     Devices(Arc<crate::devices::DeviceQueryResult>),
     DeviceEvidence(Arc<crate::devices::DeviceEvidenceRead>),
+    DeviceEvidenceCapabilities(crate::devices::DeviceEvidenceCapabilities),
     State(Box<crate::session::SessionSnapshot>),
     Capabilities(Capabilities),
     Queue(crate::queue::QueuePage),

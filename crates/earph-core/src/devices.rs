@@ -68,6 +68,14 @@ pub enum DeviceEvidenceLevel {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct DeviceEvidenceCapabilities {
+    pub backends: Vec<OutputBackend>,
+    pub actions: [DeviceEvidenceAction; 2],
+    pub level: DeviceEvidenceLevel,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeviceEvidenceRecord {
     pub level: DeviceEvidenceLevel,
     pub backend: OutputBackend,
@@ -157,7 +165,7 @@ impl DeviceEvidenceRead {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DeviceCapabilities {
     pub backends: Vec<OutputBackend>,
-    pub methods: [&'static str; 3],
+    pub methods: [&'static str; 2],
     pub asynchronous_replay: bool,
     pub max_concurrent_queries: usize,
     pub max_entries: usize,
@@ -170,7 +178,7 @@ impl DeviceCapabilities {
     pub fn new(backends: Vec<OutputBackend>) -> Self {
         Self {
             backends,
-            methods: ["devices.list", "devices.inspect", "devices.evidence"],
+            methods: ["devices.list", "devices.inspect"],
             asynchronous_replay: true,
             max_concurrent_queries: 1,
             max_entries: MAX_DEVICES,

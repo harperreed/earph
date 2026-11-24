@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct DeviceCapabilitiesView {
     pub backends: Vec<OutputBackend>,
-    pub methods: Vec<String>,
+    pub methods: [String; 2],
     pub asynchronous_replay: bool,
     pub max_concurrent_queries: u64,
     pub max_entries: u64,

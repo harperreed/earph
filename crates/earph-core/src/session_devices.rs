@@ -25,6 +25,13 @@ impl Session {
     pub(super) fn device_capabilities(&self) -> DeviceCapabilities {
         DeviceCapabilities::new(self.devices.backend.into_iter().collect())
     }
+    pub(super) fn device_evidence_capabilities(&self) -> DeviceEvidenceCapabilities {
+        DeviceEvidenceCapabilities {
+            backends: self.devices.backend.into_iter().collect(),
+            actions: [DeviceEvidenceAction::Record, DeviceEvidenceAction::Compare],
+            level: DeviceEvidenceLevel::Advertised,
+        }
+    }
     pub(super) fn device_receipt(&self, request: &RequestId) -> Option<&Record> {
         self.devices
             .pending

@@ -175,6 +175,51 @@ fn documents() -> Vec<Vec<u8>> {
 }
 
 #[test]
+fn default_capabilities_keep_the_installed_desktop_wire_shape() {
+    let mut owner = session(OutputBackend::Alsa);
+    let request = query(Command::Capabilities);
+    assert_eq!(
+        serde_json::to_value(&request.payload).unwrap(),
+        json!({"method":"capabilities.get"})
+    );
+    let reply = serde_json::to_value(owner.submit(request)).unwrap();
+    let methods = reply["result"]["value"]["devices"]["methods"].clone();
+    let installed_methods: [String; 2] = serde_json::from_value(methods).unwrap();
+    assert_eq!(installed_methods, ["devices.list", "devices.inspect"]);
+    decode_reply(serde_json::to_vec(&json!({"receipt":reply})).unwrap()).unwrap();
+}
+
+#[test]
+fn explicit_evidence_discovery_reports_backends_without_dispatching_device_work() {
+    let mut owner = Session::new_owner(
+        ZoneId::new("main").unwrap(),
+        OwnerId::new("discover").unwrap(),
+        ControlLimits::default(),
+    );
+    for (id, backends) in [("unconfigured", json!([])), ("configured", json!(["alsa"]))] {
+        if id == "configured" {
+            owner.enable_device_discovery(OutputBackend::Alsa);
+        }
+        let before = owner.snapshot();
+        let payload =
+            serde_json::from_value(json!({"method":"devices.evidence.capabilities"})).unwrap();
+        let mut request = query(payload);
+        request.request_id = RequestId::new(id).unwrap();
+        let receipt = owner.submit(request);
+        assert_eq!(receipt.status, ReceiptStatus::Applied);
+        let reply = serde_json::to_value(receipt).unwrap();
+        assert_eq!(reply["result"]["kind"], "device_evidence_capabilities");
+        assert_eq!(
+            reply["result"]["value"],
+            json!({"backends":backends, "actions":["record","compare"], "level":"advertised"})
+        );
+        decode_reply(serde_json::to_vec(&json!({"receipt":reply})).unwrap()).unwrap();
+        assert!(owner.device_query_job().is_none());
+        assert_eq!(owner.snapshot(), before);
+    }
+}
+
+#[test]
 fn actual_core_discovery_variants_preserve_exact_reply_bytes() {
     for bytes in documents() {
         let reply =

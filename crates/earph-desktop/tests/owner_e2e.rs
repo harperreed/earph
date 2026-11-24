@@ -222,11 +222,22 @@ fn standalone_discovery_reads_owned_hints_with_exact_replay_and_no_playback_chan
         panic!("typed capabilities");
     };
     assert_eq!(caps.devices.backends, vec![OutputBackend::Alsa]);
-    assert_eq!(
-        caps.devices.methods,
-        ["devices.list", "devices.inspect", "devices.evidence"]
-    );
+    assert_eq!(caps.devices.methods, ["devices.list", "devices.inspect"]);
     assert!(caps.devices.asynchronous_replay);
+    let cap_request =
+        query(serde_json::from_value(json!({"method":"devices.evidence.capabilities"})).unwrap());
+    let discovery = terminal(&mut client, cap_request);
+    let result = serde_json::to_value(discovery.result).unwrap();
+    assert_eq!(result["value"]["backends"], json!(["alsa"]));
+    assert_eq!(result["value"]["level"], "advertised");
+    assert_eq!(result["value"]["actions"], json!(["record", "compare"]));
+    assert!(!owner.runtime.join("device-evidence.json").exists());
+    let wire = json!({"default_device_capabilities":caps.devices, "evidence_capabilities":result, "ledger_exists":false});
+    fs::write(
+        owner.artifacts.join("evidence-discovery.json"),
+        serde_json::to_vec_pretty(&wire).unwrap(),
+    )
+    .unwrap();
     let mut retained = vec![];
     for (index, payload) in [
         Command::DevicesList {

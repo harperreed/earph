@@ -80,5 +80,56 @@
   "remaining": [
     "A physical-device or firmware change, native macOS execution, and an OS/backend upgrade followed by a profile reload remain unobserved in this run.",
     "An explicitly approved signal test following invalidation and independently measured evidence remain open."
-  ]
+  ],
+  "discovery_wire_compatibility": {
+    "product": "Standalone Linux owner and typed desktop client",
+    "engine_sha256": "790de86b6025f312d6ad744a68127340b51b3cc50e235015ebf7df8cd9fa0d49",
+    "build_parent": "d857298504d27c0784007433c9b119922ab8a674",
+    "source_dirty": true,
+    "source_inputs_sha256": "0035edca7f2c3e982af7624f46db35b9df42d4858d1cd04a9be2ae22a8932627",
+    "installed_projection_sha256": "f6efcbf715aec0d8590611acf95d294f91210a478eb4c038fdf0e37aa8f3f105",
+    "baseline": "The decoder matched the 965a24e source. At d857298 it rejected the three-element methods list; explicit discovery returned Rejected.",
+    "queries": [
+      "capabilities.get",
+      "devices.evidence.capabilities"
+    ],
+    "observed": {
+      "default_device_capabilities": {
+        "asynchronous_replay": true,
+        "backends": [
+          "alsa"
+        ],
+        "max_concurrent_queries": 1,
+        "max_entries": 256,
+        "max_result_bytes": 262144,
+        "max_retained_result_bytes": 2097152,
+        "max_text_bytes": 4096,
+        "methods": [
+          "devices.list",
+          "devices.inspect"
+        ],
+        "query_timeout_ms": 5000
+      },
+      "evidence_capabilities": {
+        "kind": "device_evidence_capabilities",
+        "value": {
+          "actions": [
+            "record",
+            "compare"
+          ],
+          "backends": [
+            "alsa"
+          ],
+          "level": "advertised"
+        }
+      },
+      "ledger_exists": false
+    },
+    "checks": [
+      "The unchanged desktop device projection decoded the default reply.",
+      "Explicit discovery returned applied with no device job for both configured and unconfigured sessions.",
+      "The standalone owner exposed the supported actions before any ledger existed.",
+      "The existing restart and invalidation regression passed against the corrected owner."
+    ]
+  }
 }

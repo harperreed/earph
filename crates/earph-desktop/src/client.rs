@@ -210,6 +210,7 @@ impl Request {
             self.envelope.payload,
             Command::State
                 | Command::Capabilities
+                | Command::DevicesEvidenceCapabilities {}
                 | Command::QueueGet { .. }
                 | Command::NetworkGet {}
                 | Command::RendererGet {}
@@ -406,7 +407,13 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                 && value.backend == *backend
                 && matches!(value.observation, DeviceObservationView::Failed { .. })
         }
-        (_, Some(ResultView::DeviceEvidence(_))) => false,
+        (
+            Command::DevicesEvidenceCapabilities {},
+            Some(ResultView::DeviceEvidenceCapabilities(_)),
+        ) => receipt.status == ReplyStatus::Applied,
+        (_, Some(ResultView::DeviceEvidence(_) | ResultView::DeviceEvidenceCapabilities(_))) => {
+            false
+        }
         (
             Command::DevicesList { .. }
             | Command::DevicesInspect { .. }

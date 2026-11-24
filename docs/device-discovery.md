@@ -40,7 +40,7 @@ Discovery performs no output open, registration, format write, ownership write, 
 
 ## Receipts and limits
 
-The first response is `accepted` with no result.
+The native list and inspection queries first return `accepted` with no result.
 Replay the same command envelope and request ID until its retained receipt becomes terminal.
 Matching replay never dispatches the native query again.
 Reusing an ID with changed content rejects with `ASSET_INVALID`.
@@ -102,13 +102,17 @@ Linux ALSA read-only tests do not establish native Mac properties or completed o
 
 ## Saved advertisement evidence
 
+Send `{"method":"devices.evidence.capabilities"}` to discover evidence support.
+Its `device_evidence_capabilities` reply lists configured backends, the `record` and `compare` actions, and the `advertised` level.
+The owner returns this metadata immediately. The query needs no endpoint and reads no device. Empty backends indicate that the owner has no configured discovery helper.
+An older owner returns `CAPABILITY_UNSUPPORTED` for this optional query. Its ordinary `capabilities.get` reply remains usable.
+
 Use `devices.evidence` with an explicit `owner_id`, a null session target, and an exact backend and endpoint.
 Set `action` to `record` to inspect that endpoint and save its advertisement.
 Supply the current expected revision when recording. Set `action` to `compare` to inspect it against the saved record.
 After restart or profile reload, compare again with the current owner.
 Both operations use the existing read-only helper and receipt polling.
 The terminal result kind is `device_evidence`.
-The owner advertises this method in the device capabilities list.
 
 The private runtime holds up to 64 endpoint records across owner restarts.
 Each record contains the advertised level, backend, read boundary, observation time and hashes of the endpoint, environment and advertisement.

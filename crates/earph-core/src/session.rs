@@ -952,6 +952,11 @@ impl Session {
                     Command::QueueGet { offset, limit } => {
                         self.queue.page(offset, limit).ok().map(QueryResult::Queue)
                     }
+                    Command::DevicesEvidenceCapabilities {} => {
+                        Some(QueryResult::DeviceEvidenceCapabilities(
+                            self.device_evidence_capabilities(),
+                        ))
+                    }
                     Command::Capabilities => Some(QueryResult::Capabilities(Capabilities {
                         diagnostics: crate::diagnostics::DiagnosticCapabilities::default(),
                         devices: Arc::new(self.device_capabilities()),
@@ -1456,6 +1461,7 @@ impl Session {
                 | Command::DiagnosticsInspect { .. }
                 | Command::DiagnosticsCancel { .. }
                 | Command::Capabilities
+                | Command::DevicesEvidenceCapabilities {}
                 | Command::DevicesEvidence { .. }
                 | Command::DevicesList { .. }
                 | Command::DevicesInspect { .. }
