@@ -1297,7 +1297,9 @@ impl Session {
                     || command.payload.starts_diagnostic_work()
                     || matches!(
                         command.payload,
-                        Command::DevicesList { .. } | Command::DevicesInspect { .. }
+                        Command::DevicesList { .. }
+                            | Command::DevicesInspect { .. }
+                            | Command::DevicesEvidence { .. }
                     ) {
                     commit(&staged)
                 } else {
@@ -1389,7 +1391,9 @@ impl Session {
                 || command.payload.prepares_graph()
                 || matches!(
                     command.payload,
-                    Command::DevicesList { .. } | Command::DevicesInspect { .. }
+                    Command::DevicesList { .. }
+                        | Command::DevicesInspect { .. }
+                        | Command::DevicesEvidence { .. }
                 ))
         {
             return Err(EngineError::new(
@@ -1452,6 +1456,7 @@ impl Session {
                 | Command::DiagnosticsInspect { .. }
                 | Command::DiagnosticsCancel { .. }
                 | Command::Capabilities
+                | Command::DevicesEvidence { .. }
                 | Command::DevicesList { .. }
                 | Command::DevicesInspect { .. }
                 | Command::QueueGet { .. }
@@ -1503,7 +1508,9 @@ impl Session {
             self.diagnostic_query(&command.payload)?;
             if matches!(
                 command.payload,
-                Command::DevicesList { .. } | Command::DevicesInspect { .. }
+                Command::DevicesList { .. }
+                    | Command::DevicesInspect { .. }
+                    | Command::DevicesEvidence { .. }
             ) {
                 return self.admit_device_query(command);
             }

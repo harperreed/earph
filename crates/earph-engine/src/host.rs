@@ -43,7 +43,7 @@ pub(crate) fn serve(
     let server = ipc::Server::spawn(listener)?;
     let mut graphs = GraphJobs::spawn(directory.clone())?;
     let mut artifacts = crate::profiles::ArtifactJobs::spawn(directory.clone());
-    let mut devices = crate::devices::DeviceJobs::spawn(device_helper)?;
+    let mut devices = crate::devices::DeviceJobs::spawn(device_helper, directory.clone())?;
     // Worker pipelines must retire before the preparation service shuts down.
     let mut worker = Worker::spawn();
     let mut terminal_acknowledgement = None;
@@ -431,7 +431,9 @@ impl OwnerControl<'_> {
             actual_check?;
             if matches!(
                 command.payload,
-                Command::DevicesList { .. } | Command::DevicesInspect { .. }
+                Command::DevicesList { .. }
+                    | Command::DevicesInspect { .. }
+                    | Command::DevicesEvidence { .. }
             ) {
                 return devices.submit(staged);
             }

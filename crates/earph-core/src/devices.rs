@@ -51,11 +51,113 @@ pub struct DeviceQueryJob {
     pub request_id: RequestId,
     pub owner_id: OwnerId,
     pub query: DeviceQuery,
+    pub evidence_action: Option<DeviceEvidenceAction>,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceEvidenceAction {
+    Record,
+    Compare,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceEvidenceLevel {
+    Advertised,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceEvidenceRecord {
+    pub level: DeviceEvidenceLevel,
+    pub backend: OutputBackend,
+    pub read_boundary: DeviceReadBoundary,
+    pub endpoint_sha256: crate::profiles::ProfileObjectHash,
+    pub observation_sha256: crate::profiles::ProfileObjectHash,
+    pub environment_sha256: crate::profiles::ProfileObjectHash,
+    pub observed_at_unix_ms: u64,
+}
+
+impl DeviceEvidenceRecord {
+    pub fn endpoint_digest(
+        backend: OutputBackend,
+        endpoint: &str,
+    ) -> crate::profiles::ProfileObjectHash {
+        let bytes = serde_json::to_vec(&(backend, endpoint))
+            .expect("backend and endpoint are serializable");
+        crate::profiles::ProfileObjectHash::digest(&bytes)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceFreshness {
+    Unknown,
+    Current,
+    Stale,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceReason {
+    NoRecord,
+    IncompleteObservation,
+    EnvironmentChanged,
+    AdvertisementChanged,
+    EndpointNoLongerAdvertised,
+    AdvertisementMatches,
+}
+
+impl EvidenceReason {
+    pub fn freshness(self) -> EvidenceFreshness {
+        match self {
+            Self::NoRecord | Self::IncompleteObservation => EvidenceFreshness::Unknown,
+            Self::AdvertisementMatches => EvidenceFreshness::Current,
+            Self::EnvironmentChanged
+            | Self::AdvertisementChanged
+            | Self::EndpointNoLongerAdvertised => EvidenceFreshness::Stale,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceEvidenceRead {
+    pub freshness: EvidenceFreshness,
+    pub record: Option<DeviceEvidenceRecord>,
+    pub reason: EvidenceReason,
+}
+
+impl DeviceEvidenceRead {
+    pub fn matches_query(
+        &self,
+        action: DeviceEvidenceAction,
+        backend: OutputBackend,
+        endpoint: &str,
+    ) -> bool {
+        if self.freshness != self.reason.freshness()
+            || (action == DeviceEvidenceAction::Record
+                && self.freshness != EvidenceFreshness::Current)
+        {
+            return false;
+        }
+        match &self.record {
+            None => self.freshness == EvidenceFreshness::Unknown,
+            Some(record) => {
+                self.reason != EvidenceReason::NoRecord
+                    && record.backend == backend
+                    && record.read_boundary == backend.into()
+                    && record.endpoint_sha256
+                        == DeviceEvidenceRecord::endpoint_digest(backend, endpoint)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DeviceCapabilities {
     pub backends: Vec<OutputBackend>,
-    pub methods: [&'static str; 2],
+    pub methods: [&'static str; 3],
     pub asynchronous_replay: bool,
     pub max_concurrent_queries: usize,
     pub max_entries: usize,
@@ -68,7 +170,7 @@ impl DeviceCapabilities {
     pub fn new(backends: Vec<OutputBackend>) -> Self {
         Self {
             backends,
-            methods: ["devices.list", "devices.inspect"],
+            methods: ["devices.list", "devices.inspect", "devices.evidence"],
             asynchronous_replay: true,
             max_concurrent_queries: 1,
             max_entries: MAX_DEVICES,

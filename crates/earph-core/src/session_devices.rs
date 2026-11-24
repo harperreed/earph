@@ -49,12 +49,32 @@ impl Session {
         if self.state.shutdown_requested {
             return Err(STATE);
         }
+        let action = match &command.payload {
+            Command::DevicesEvidence { action, .. } => {
+                if command.owner_id.is_none() || command.session_id.is_some() {
+                    return Err(STALE);
+                }
+                if *action == DeviceEvidenceAction::Record
+                    && command.expected_revision != Some(self.state.revision)
+                {
+                    return Err(EngineError::new(
+                        ErrorCode::StaleRevision,
+                        "refresh expected revision",
+                    ));
+                }
+                Some(*action)
+            }
+            _ => None,
+        };
         let query = match &command.payload {
             Command::DevicesList { backend } => DeviceQuery {
                 backend: *backend,
                 endpoint: None,
             },
-            Command::DevicesInspect { backend, endpoint } => DeviceQuery {
+            Command::DevicesInspect { backend, endpoint }
+            | Command::DevicesEvidence {
+                backend, endpoint, ..
+            } => DeviceQuery {
                 backend: *backend,
                 endpoint: Some(endpoint.clone()),
             },
@@ -79,6 +99,7 @@ impl Session {
                 .iter()
                 .filter_map(|record| match &record.1.result {
                     Some(QueryResult::Devices(result)) => Some(result.retained_bytes),
+                    Some(QueryResult::DeviceEvidence(_)) => Some(size_of::<DeviceEvidenceRead>()),
                     _ => None,
                 })
                 .sum();
@@ -91,7 +112,12 @@ impl Session {
             let index = self
                 .receipts
                 .iter()
-                .position(|record| matches!(record.1.result, Some(QueryResult::Devices(_))))
+                .position(|record| {
+                    matches!(
+                        record.1.result,
+                        Some(QueryResult::Devices(_) | QueryResult::DeviceEvidence(_))
+                    )
+                })
                 .ok_or(DEVICE_BUDGET)?;
             self.receipts.remove(index);
         }
@@ -100,6 +126,7 @@ impl Session {
                 request_id: command.request_id.clone(),
                 owner_id: self.state.owner_id.clone().ok_or(STALE)?,
                 query,
+                evidence_action: action,
             },
             record: None,
         });
@@ -143,11 +170,42 @@ impl Session {
             ),
             _ => (ReceiptStatus::Applied, None),
         };
+        self.settle_device_read(job, status, error, QueryResult::Devices(Arc::new(result)))
+    }
+
+    pub fn complete_device_evidence(
+        &mut self,
+        job: &DeviceQueryJob,
+        read: DeviceEvidenceRead,
+    ) -> Result<(), EngineError> {
+        let action = job.evidence_action.ok_or(DEVICE_INVALID)?;
+        let endpoint = job.query.endpoint.as_deref().ok_or(DEVICE_INVALID)?;
+        if !read.matches_query(action, job.query.backend, endpoint) {
+            return Err(DEVICE_INVALID);
+        }
+        self.settle_device_read(
+            job,
+            ReceiptStatus::Applied,
+            None,
+            QueryResult::DeviceEvidence(Arc::new(read)),
+        )
+    }
+    fn settle_device_read(
+        &mut self,
+        job: &DeviceQueryJob,
+        status: ReceiptStatus,
+        error: Option<EngineError>,
+        result: QueryResult,
+    ) -> Result<(), EngineError> {
+        let pending = self.devices.pending.as_ref().ok_or(STALE)?;
+        if pending.job != *job || self.state.owner_id.as_ref() != Some(&job.owner_id) {
+            return Err(STALE);
+        }
         let prior = pending.record.as_ref().ok_or(STALE)?;
         let mut updated = (**prior).clone();
         updated.1.status = status;
         updated.1.error = error;
-        updated.1.result = Some(QueryResult::Devices(Arc::new(result)));
+        updated.1.result = Some(result);
         let updated = Arc::new(updated);
         if let Some(slot) = self
             .receipts

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-24",
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "status": "partial",
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "evidence_id": "advertised-device-capability-20261124",
+  "producer": "Standalone earph-engine and its pinned read-only discovery helper, run against a generated private ALSA null hint on Linux.",
+  "build": {
+    "cargo_profile_class": {
+      "unavailable_reason": null,
+      "value": "debug"
+    },
+    "commit": {
+      "unavailable_reason": null,
+      "value": "965a24ebde518a974524d4169c2bbd0554a59330"
+    },
+    "compiler": {
+      "unavailable_reason": null,
+      "value": {
+        "channel": "stable",
+        "commit": {
+          "unavailable_reason": null,
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+        },
+        "major": 1,
+        "minor": 98,
+        "patch": 1
+      }
+    },
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "input_set_version": 1,
+    "producer": "engine_package",
+    "source_dirty": {
+      "unavailable_reason": null,
+      "value": true
+    },
+    "source_inputs_sha256": "910e1d6702d0704e75573352cf894b3d283669f35661b2a77a8a3ddea6e68d4c",
+    "target": {
+      "unavailable_reason": null,
+      "value": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "executable_sha256": "a8652374c9b02e07ee4b9c32e29ee8881e674b152907311d763883dd4e2d6e11",
+  "persisted_ledger": {
+    "schema_version": 1,
+    "records": [
+      {
+        "level": "advertised",
+        "backend": "alsa",
+        "read_boundary": "alsa_pcm_hints",
+        "endpoint_sha256": "54ca480b945188ba57d7337a125f372085cc3574be24fb15d39b2fa8cb67d51d",
+        "observation_sha256": "8fae5b26c09e015cb8052b5a080d322c1c12bf208452489992ba820758f1f9c4",
+        "environment_sha256": "431645d42c604ec9fbb94c144dfa06fd9d756a136b9de6fdd41edd075a86a8dd",
+        "observed_at_unix_ms": 1795535958006
+      }
+    ]
+  },
+  "ledger_bytes": 402,
+  "ledger_sha256": "f234e3d6939b14b132b2006457b9ab2f506d33692c50ed5b97d81e6d7024184d",
+  "ledger_mode": "0600",
+  "level": "advertised",
+  "physical_identity": "unknown",
+  "firmware_identity": "unknown",
+  "formats": "unknown",
+  "signal_emitted": false,
+  "limits": [
+    "The private runtime must survive the owner restart.",
+    "The saved digest represents the logical advertisement. A hardware change invisible to native discovery may leave that digest unchanged.",
+    "Opened, exercised and independently measured records require separate evidence."
+  ]
+}

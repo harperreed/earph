@@ -17,6 +17,7 @@ use std::{
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
+mod evidence;
 mod native;
 const HELPER_ROLE: &str = "device-query-helper";
 const REQUEST_BYTES: usize = 2048;
@@ -190,9 +191,13 @@ struct Work {
     job: DeviceQueryJob,
     cancel: Arc<AtomicBool>,
 }
+enum DeviceRead {
+    Native(DeviceObservation),
+    Evidence(DeviceEvidenceRead),
+}
 struct Completion {
     job: DeviceQueryJob,
-    observation: DeviceObservation,
+    read: DeviceRead,
 }
 pub(crate) struct DeviceJobs {
     sender: Option<SyncSender<Work>>,
@@ -201,7 +206,10 @@ pub(crate) struct DeviceJobs {
     join: Option<JoinHandle<()>>,
 }
 impl DeviceJobs {
-    pub(crate) fn spawn(helper: Option<DeviceDiscoveryHelper>) -> Result<Self, EngineError> {
+    pub(crate) fn spawn(
+        helper: Option<DeviceDiscoveryHelper>,
+        directory: PathBuf,
+    ) -> Result<Self, EngineError> {
         let (sender, jobs) = mpsc::sync_channel::<Work>(1);
         let (complete, receiver) = mpsc::sync_channel(1);
         let Some(helper) = helper else {
@@ -228,17 +236,36 @@ impl DeviceJobs {
                                     Duration::from_millis(DEVICE_QUERY_TIMEOUT_MS),
                                 )
                             });
-                    let observation = match result {
-                        Ok(observation) => observation,
-                        Err(error) => DeviceObservation::Failed {
+                    let result = result.and_then(|observation| {
+                        if let Some(action) = work.job.evidence_action {
+                            if work.cancel.load(Ordering::Acquire) {
+                                return Err(DeviceQueryError::from(EngineError::new(
+                                    ErrorCode::OperationCancelled,
+                                    "capability inspection cancelled",
+                                )));
+                            }
+                            return evidence::inspect(
+                                &directory,
+                                &helper.executable_sha256,
+                                &work.job,
+                                action,
+                                &observation,
+                            )
+                            .map(DeviceRead::Evidence)
+                            .map_err(DeviceQueryError::from);
+                        }
+                        Ok(DeviceRead::Native(observation))
+                    });
+                    let read = result.unwrap_or_else(|error| {
+                        DeviceRead::Native(DeviceObservation::Failed {
                             error,
                             cleanup_confirmed: true,
-                        },
-                    };
+                        })
+                    });
                     if complete
                         .send(Completion {
                             job: work.job,
-                            observation,
+                            read,
                         })
                         .is_err()
                     {
@@ -284,9 +311,15 @@ impl DeviceJobs {
                 continue;
             }
             self.active = None;
-            if let Err(error) =
-                session.complete_device_query(&completion.job, now, completion.observation)
-            {
+            let settled = match completion.read {
+                DeviceRead::Native(observation) => {
+                    session.complete_device_query(&completion.job, now, observation)
+                }
+                DeviceRead::Evidence(evidence) => {
+                    session.complete_device_evidence(&completion.job, evidence)
+                }
+            };
+            if let Err(error) = settled {
                 let _ = session.fail_device_query(&completion.job, now, error);
             }
         }

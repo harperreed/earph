@@ -153,6 +153,12 @@ pub enum Command {
     },
     #[serde(rename = "diagnostics.cancel")]
     DiagnosticsCancel { request_id: RequestId },
+    #[serde(rename = "devices.evidence")]
+    DevicesEvidence {
+        backend: OutputBackend,
+        endpoint: String,
+        action: crate::devices::DeviceEvidenceAction,
+    },
     #[serde(rename = "devices.list")]
     DevicesList { backend: OutputBackend },
     #[serde(rename = "devices.inspect")]
@@ -487,6 +493,7 @@ impl Command {
         matches!(
             self,
             Self::Capabilities
+                | Self::DevicesEvidence { .. }
                 | Self::DevicesList { .. }
                 | Self::DevicesInspect { .. }
                 | Self::State
@@ -692,7 +699,9 @@ impl CommandEnvelope {
         if let Command::OutputSelect { output } = &self.payload {
             output.validate()?;
         }
-        if let Command::DevicesInspect { endpoint, .. } = &self.payload {
+        if let Command::DevicesInspect { endpoint, .. }
+        | Command::DevicesEvidence { endpoint, .. } = &self.payload
+        {
             crate::devices::validate_endpoint(endpoint)?;
         }
         self.validate_retained_storage()
@@ -758,7 +767,10 @@ impl CommandEnvelope {
             Command::SourceStageUri { uri, metadata } => {
                 crate::source::validate_storage(uri, metadata)
             }
-            Command::DevicesInspect { endpoint, .. } if endpoint.capacity() > 4096 => {
+            Command::DevicesInspect { endpoint, .. }
+            | Command::DevicesEvidence { endpoint, .. }
+                if endpoint.capacity() > 4096 =>
+            {
                 Err(crate::devices::DEVICE_BUDGET)
             }
             Command::GraphValidate { graph, .. } | Command::GraphPrepare { graph, .. } => {
@@ -860,6 +872,7 @@ pub enum QueryResult {
     Sendspin(crate::sendspin_control::SendspinSnapshot),
     Renderer(crate::renderer::RendererSnapshot),
     Devices(Arc<crate::devices::DeviceQueryResult>),
+    DeviceEvidence(Arc<crate::devices::DeviceEvidenceRead>),
     State(Box<crate::session::SessionSnapshot>),
     Capabilities(Capabilities),
     Queue(crate::queue::QueuePage),

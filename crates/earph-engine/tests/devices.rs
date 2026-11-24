@@ -234,3 +234,102 @@ fn waiting_helper_keeps_safety_queries_responsive_and_inherits_no_owner_descript
     let pid = fs::read_to_string(executable.with_extension("pid")).unwrap();
     assert!(!std::path::Path::new(&format!("/proc/{}", pid.trim())).exists());
 }
+
+#[test]
+fn capability_evidence_survives_restart_and_detects_changed_advertisement() {
+    let runtime = support::runtime();
+    fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
+    let config = runtime.join("private.conf");
+    let endpoint = "ac23-private-hint";
+    let configure = |description: &str| {
+        fs::write(&config, format!(
+            "ctl.hw {{ @args [ CARD ] @args.CARD {{ type string }} type hw card $CARD }}\npcm.{endpoint} {{ type null hint {{ show on description \"{description}\" }} }}\n"
+        )).unwrap();
+    };
+    let start_owner = || {
+        let mut owner = Owner(
+            Command::new(env!("CARGO_BIN_EXE_earph-engine"))
+                .args(["owner", "--runtime"])
+                .arg(&runtime)
+                .env("ALSA_CONFIG_PATH", &config)
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let mut boot = String::new();
+        BufReader::new(owner.0.stdout.take().unwrap())
+            .read_line(&mut boot)
+            .unwrap();
+        let bootstrap: Value = serde_json::from_str(&boot).unwrap();
+        (owner, bootstrap["owner_id"].clone())
+    };
+    let evidence = |id: &str, owner: &Value, action: &str| {
+        let request = serde_json::to_vec(&json!({"schema_version":1,"request_id":id,
+            "zone_id":"main","owner_id":owner,"session_id":null,"expected_revision":0,
+            "payload":{"method":"devices.evidence","backend":"alsa","endpoint":endpoint,"action":action}})).unwrap();
+        let first = call(&runtime, &request);
+        assert_eq!(first["receipt"]["status"], "accepted", "{first}");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let response = call(&runtime, &request);
+            if response["receipt"]["status"] != "accepted" {
+                assert_eq!(response["receipt"]["status"], "applied", "{response}");
+                assert_eq!(
+                    response["receipt"]["result"]["kind"], "device_evidence",
+                    "{response}"
+                );
+                assert_eq!(response, call(&runtime, &request));
+                break response["receipt"]["result"]["value"].clone();
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    let shutdown = |mut owner: Owner, id: &Value| {
+        let state = call(
+            &runtime,
+            &document("shutdown-state", json!({"method":"state.get"})),
+        );
+        let revision = &state["receipt"]["result"]["value"]["revision"];
+        let cmd = serde_json::to_vec(&json!({"schema_version":1,"request_id":"stop",
+            "zone_id":"main","owner_id":id,"session_id":null,"expected_revision":revision,
+            "payload":{"method":"owner.shutdown"}}))
+        .unwrap();
+        let reply = call(&runtime, &cmd);
+        assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
+        assert!(owner.0.wait().unwrap().success());
+    };
+    configure("private original label");
+    let (owner, id) = start_owner();
+    let initial = evidence("fresh", &id, "compare");
+    assert_eq!(initial["freshness"], "unknown");
+    let saved = evidence("save", &id, "record");
+    assert_eq!(saved["freshness"], "current");
+    assert_eq!(saved["record"]["level"], "advertised");
+    assert_eq!(saved["record"]["read_boundary"], "alsa_pcm_hints");
+    let file = runtime.join("device-evidence.json");
+    let bytes = fs::read_to_string(&file).unwrap();
+    assert!(!bytes.contains(endpoint) && !bytes.contains("private original label"));
+    shutdown(owner, &id);
+
+    let (owner, id) = start_owner();
+    let restored = evidence("restored", &id, "compare");
+    assert_eq!(restored, saved);
+    configure("changed private label");
+    let changed = evidence("changed", &id, "compare");
+    assert_eq!(changed["freshness"], "stale");
+    assert_eq!(changed["record"], saved["record"]);
+    assert_eq!(fs::read_to_string(&file).unwrap(), bytes);
+    let state = call(&runtime, &document("state", json!({"method":"state.get"})));
+    let state = &state["receipt"]["result"]["value"];
+    assert_eq!(state["muted"], true);
+    assert!(state["output"].is_null() && state["session_id"].is_null());
+    assert_eq!(state["output_consented"], false);
+    shutdown(owner, &id);
+    let receipts = json!({"before_record":initial, "recorded":saved, "after_restart":restored, "after_advertisement_change":changed});
+    fs::write(
+        runtime.join("invalidation-receipts.json"),
+        serde_json::to_vec_pretty(&receipts).unwrap(),
+    )
+    .unwrap();
+}

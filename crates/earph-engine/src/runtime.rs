@@ -527,6 +527,18 @@ fn replace_atomic(
     bytes: &[u8],
     sync: &mut impl FnMut(&Path) -> std::io::Result<()>,
 ) -> Result<(), ReplacementError> {
+    replace_atomic_with_writer(directory, name, token, bytes, sync, &mut |file, bytes| {
+        file.write_all(bytes)
+    })
+}
+fn replace_atomic_with_writer(
+    directory: &Path,
+    name: &str,
+    token: &str,
+    bytes: &[u8],
+    sync: &mut impl FnMut(&Path) -> std::io::Result<()>,
+    write: &mut impl FnMut(&mut File, &[u8]) -> std::io::Result<()>,
+) -> Result<(), ReplacementError> {
     let unchanged = ReplacementError::Unchanged;
     let destination = directory.join(name);
     match fs::symlink_metadata(&destination) {
@@ -541,10 +553,17 @@ fn replace_atomic(
         .mode(0o600)
         .open(&temporary)
         .map_err(|_| unchanged(IO))?;
-    validate_file(&file.metadata().map_err(|_| unchanged(IO))?).map_err(unchanged)?;
-    file.write_all(bytes).map_err(|_| unchanged(IO))?;
-    file.sync_all().map_err(|_| unchanged(IO))?;
-    fs::rename(temporary, &destination).map_err(|_| unchanged(IO))?;
+    let staged = (|| {
+        validate_file(&file.metadata().map_err(|_| IO)?)?;
+        write(&mut file, bytes).map_err(|_| IO)?;
+        file.sync_all().map_err(|_| IO)?;
+        fs::rename(&temporary, &destination).map_err(|_| IO)
+    })();
+    if let Err(error) = staged {
+        // Exclusive creation succeeded. This invocation owns the unpublished temporary file.
+        fs::remove_file(&temporary).map_err(|_| unchanged(IO))?;
+        return Err(unchanged(error));
+    }
     if sync(directory).is_ok() {
         return Ok(());
     }
@@ -580,6 +599,33 @@ mod tests {
             ));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+    #[test]
+    fn failed_atomic_replacement_releases_only_its_own_temp_for_retry() {
+        let dir = fixture();
+        let destination = dir.join("state");
+        let temporary = dir.join(".state.owner");
+        write_atomic(&dir, "state", "owner", b"before").unwrap();
+        let failure = replace_atomic_with_writer(
+            &dir,
+            "state",
+            "owner",
+            b"after",
+            &mut sync_directory,
+            &mut |file, bytes| {
+                file.write_all(&bytes[..2])?;
+                Err(std::io::Error::other("interrupted write"))
+            },
+        );
+        assert!(matches!(failure, Err(ReplacementError::Unchanged(_))));
+        assert_eq!(fs::read(&destination).unwrap(), b"before");
+        assert!(!temporary.exists());
+        fs::write(&temporary, b"another writer").unwrap();
+        assert!(write_atomic(&dir, "state", "owner", b"after").is_err());
+        assert_eq!(fs::read(&temporary).unwrap(), b"another writer");
+        fs::remove_file(&temporary).unwrap();
+        write_atomic(&dir, "state", "owner", b"after").unwrap();
+        assert_eq!(fs::read(destination).unwrap(), b"after");
     }
     #[test]
     fn interrupted_immutable_write_preserves_prefix_and_retry_publishes() {

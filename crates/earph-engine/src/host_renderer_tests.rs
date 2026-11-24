@@ -877,7 +877,7 @@ fn run_bridge_case(case: &str, directory: &Path) {
     let mut renderer = crate::renderer::RendererRuntime::new(surface, &f.session);
     let mut graphs = GraphJobs::spawn(directory.join("assets")).unwrap();
     let mut artifacts = crate::profiles::ArtifactJobs::spawn(directory.into());
-    let mut devices = crate::devices::DeviceJobs::spawn(None).unwrap();
+    let mut devices = crate::devices::DeviceJobs::spawn(None, directory.to_path_buf()).unwrap();
     f.stage_play("a", 1, "/a");
     let pin = f.session.renderer_graph_continuation().unwrap();
     assert!(

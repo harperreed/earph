@@ -37,7 +37,7 @@ pub struct Request {
 }
 impl Request {
     pub fn query(id: RequestId, zone: ZoneId, payload: Command) -> Result<Self, RequestError> {
-        if !payload.is_query() {
+        if !payload.is_query() || matches!(payload, Command::DevicesEvidence { .. }) {
             return Err(RequestError::NotQuery);
         }
         Self::query_envelope(id, zone, None, payload)
@@ -50,9 +50,20 @@ impl Request {
     ) -> Result<Self, RequestError> {
         if !matches!(
             payload,
-            Command::DevicesList { .. } | Command::DevicesInspect { .. }
+            Command::DevicesList { .. }
+                | Command::DevicesInspect { .. }
+                | Command::DevicesEvidence { .. }
         ) {
             return Err(RequestError::NotDeviceQuery);
+        }
+        if matches!(
+            payload,
+            Command::DevicesEvidence {
+                action: earph_core::devices::DeviceEvidenceAction::Record,
+                ..
+            }
+        ) {
+            return Self::targeted(id, state, None, payload);
         }
         let owner = state.owner_id.clone().ok_or(RequestError::MissingOwner)?;
         Self::query_envelope(id, state.zone_id.clone(), Some(owner), payload)
@@ -378,9 +389,30 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                     _ => false,
                 }
         }
-        (Command::DevicesList { .. } | Command::DevicesInspect { .. }, _) => {
-            receipt.status != ReplyStatus::Applied && receipt.result.is_none()
+        (
+            Command::DevicesEvidence {
+                backend,
+                endpoint,
+                action,
+            },
+            Some(ResultView::DeviceEvidence(value)),
+        ) => {
+            receipt.status == ReplyStatus::Applied
+                && value.matches_query(*action, *backend, endpoint)
         }
+        (Command::DevicesEvidence { backend, .. }, Some(ResultView::Devices(value))) => {
+            matches!(receipt.status, ReplyStatus::Failed | ReplyStatus::Cancelled)
+                && envelope.owner_id.as_ref() == Some(&value.owner_id)
+                && value.backend == *backend
+                && matches!(value.observation, DeviceObservationView::Failed { .. })
+        }
+        (_, Some(ResultView::DeviceEvidence(_))) => false,
+        (
+            Command::DevicesList { .. }
+            | Command::DevicesInspect { .. }
+            | Command::DevicesEvidence { .. },
+            _,
+        ) => receipt.status != ReplyStatus::Applied && receipt.result.is_none(),
         _ => {
             receipt.status != ReplyStatus::Applied
                 || match (&envelope.payload, &receipt.result) {

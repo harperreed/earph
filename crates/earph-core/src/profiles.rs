@@ -24,6 +24,21 @@ const BUDGET: EngineError = EngineError::new(
 #[serde(try_from = "String", into = "String")]
 pub struct ProfileObjectHash([u8; 64]);
 impl ProfileObjectHash {
+    pub fn digest(bytes: &[u8]) -> Self {
+        use sha2::{Digest, Sha256};
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut text = [0; 64];
+        for (pair, byte) in text
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .zip(Sha256::digest(bytes))
+        {
+            pair[0] = HEX[usize::from(byte >> 4)];
+            pair[1] = HEX[usize::from(byte & 15)];
+        }
+        Self(text)
+    }
     pub fn as_str(&self) -> &str {
         std::str::from_utf8(&self.0).expect("validated ASCII object hash")
     }

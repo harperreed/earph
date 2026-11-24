@@ -222,7 +222,10 @@ fn standalone_discovery_reads_owned_hints_with_exact_replay_and_no_playback_chan
         panic!("typed capabilities");
     };
     assert_eq!(caps.devices.backends, vec![OutputBackend::Alsa]);
-    assert_eq!(caps.devices.methods, ["devices.list", "devices.inspect"]);
+    assert_eq!(
+        caps.devices.methods,
+        ["devices.list", "devices.inspect", "devices.evidence"]
+    );
     assert!(caps.devices.asynchronous_replay);
     let mut retained = vec![];
     for (index, payload) in [
@@ -373,6 +376,33 @@ fn standalone_discovery_reads_owned_hints_with_exact_replay_and_no_playback_chan
         )
         .unwrap();
         retained.push(id.as_str().to_owned());
+    }
+    use earph_core::devices::{DeviceEvidenceAction, EvidenceFreshness};
+    for action in [DeviceEvidenceAction::Record, DeviceEvidenceAction::Compare] {
+        let request = Request::device_query(
+            RequestId::new(unique()).unwrap(),
+            &before,
+            Command::DevicesEvidence {
+                backend: OutputBackend::Alsa,
+                endpoint: "null".into(),
+                action,
+            },
+        )
+        .unwrap();
+        assert_eq!(request.envelope().owner_id, before.owner_id);
+        assert_eq!(
+            request.envelope().expected_revision,
+            (action == DeviceEvidenceAction::Record).then_some(before.revision)
+        );
+        let receipt = terminal(&mut client, request);
+        let Some(ResultView::DeviceEvidence(read)) = receipt.result else {
+            panic!("missing evidence: {receipt:?}");
+        };
+        assert_eq!(read.freshness, EvidenceFreshness::Current);
+        assert_eq!(
+            read.record.as_ref().unwrap().read_boundary,
+            DeviceReadBoundary::AlsaPcmHints
+        );
     }
     let after = refresh(&mut client);
     assert_eq!(after.owner_id, before.owner_id);

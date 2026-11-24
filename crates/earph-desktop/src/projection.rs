@@ -188,6 +188,7 @@ pub enum ResultView {
     Capabilities(CapabilitiesView),
     Queue(QueueView),
     Devices(Arc<DeviceQueryResultView>),
+    DeviceEvidence(Arc<earph_core::devices::DeviceEvidenceRead>),
     GraphPreview(Arc<GraphPreviewView>),
     GraphPrepared(GraphPreparedView),
     GraphInspection(Arc<GraphInspectionView>),

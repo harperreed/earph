@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-24",
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "status": "partial",
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "evidence_id": "advertisement-invalidation-linux-20261124",
+  "producer": "crates/earph-engine/tests/devices.rs::capability_evidence_survives_restart_and_detects_changed_advertisement",
+  "provenance": "capability-provenance.json",
+  "provenance_sha256": "725963a85af8e5b57ff5b922846719e7389db4ca3f19e2fa75d50b5ef29fc414",
+  "receipt_values": {
+    "after_advertisement_change": {
+      "freshness": "stale",
+      "reason": "advertisement_changed",
+      "record": {
+        "backend": "alsa",
+        "endpoint_sha256": "54ca480b945188ba57d7337a125f372085cc3574be24fb15d39b2fa8cb67d51d",
+        "environment_sha256": "431645d42c604ec9fbb94c144dfa06fd9d756a136b9de6fdd41edd075a86a8dd",
+        "level": "advertised",
+        "observation_sha256": "8fae5b26c09e015cb8052b5a080d322c1c12bf208452489992ba820758f1f9c4",
+        "observed_at_unix_ms": 1795535958006,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    },
+    "after_restart": {
+      "freshness": "current",
+      "reason": "advertisement_matches",
+      "record": {
+        "backend": "alsa",
+        "endpoint_sha256": "54ca480b945188ba57d7337a125f372085cc3574be24fb15d39b2fa8cb67d51d",
+        "environment_sha256": "431645d42c604ec9fbb94c144dfa06fd9d756a136b9de6fdd41edd075a86a8dd",
+        "level": "advertised",
+        "observation_sha256": "8fae5b26c09e015cb8052b5a080d322c1c12bf208452489992ba820758f1f9c4",
+        "observed_at_unix_ms": 1795535958006,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    },
+    "before_record": {
+      "freshness": "unknown",
+      "reason": "no_record",
+      "record": null
+    },
+    "recorded": {
+      "freshness": "current",
+      "reason": "advertisement_matches",
+      "record": {
+        "backend": "alsa",
+        "endpoint_sha256": "54ca480b945188ba57d7337a125f372085cc3574be24fb15d39b2fa8cb67d51d",
+        "environment_sha256": "431645d42c604ec9fbb94c144dfa06fd9d756a136b9de6fdd41edd075a86a8dd",
+        "level": "advertised",
+        "observation_sha256": "8fae5b26c09e015cb8052b5a080d322c1c12bf208452489992ba820758f1f9c4",
+        "observed_at_unix_ms": 1795535958006,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    }
+  },
+  "assertions": [
+    "The first comparison returned unknown.",
+    "Explicit recording saved advertised evidence.",
+    "A second standalone owner reloaded the baseline from the same private runtime.",
+    "Changing the advertised hint description produced stale and preserved the saved record.",
+    "Exact request replay returned the same terminal receipt.",
+    "The final owner state stayed muted, with no session, selected output, or output consent."
+  ],
+  "additional_test_scope": [
+    "Unit fixtures substitute the environment digest, simulate an incomplete inspection and remove an advertised endpoint.",
+    "Storage tests cover a full 64-record ledger, a 64 KiB read limit, an interrupted atomic write and a same-owner retry.",
+    "The desktop client exercises the advertised method and projects the owner-bound record and compare replies."
+  ],
+  "remaining": [
+    "A physical-device or firmware change, native macOS execution, and an OS/backend upgrade followed by a profile reload remain unobserved in this run.",
+    "An explicitly approved signal test following invalidation and independently measured evidence remain open."
+  ]
+}

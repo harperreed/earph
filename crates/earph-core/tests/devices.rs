@@ -20,6 +20,73 @@ fn query(method: &str) -> CommandEnvelope {
     decode_command(&bytes, &ControlLimits::default()).expect("canonical device query must decode")
 }
 #[test]
+fn evidence_result_cannot_match_another_target_or_overstate_freshness() {
+    let backend = OutputBackend::Alsa;
+    let target = "null";
+    let mut read = DeviceEvidenceRead {
+        reason: EvidenceReason::AdvertisementMatches,
+        freshness: EvidenceFreshness::Current,
+        record: None,
+    };
+    assert!(!read.matches_query(DeviceEvidenceAction::Record, backend, target));
+    let digest = DeviceEvidenceRecord::endpoint_digest(backend, target);
+    read.record = Some(DeviceEvidenceRecord {
+        level: DeviceEvidenceLevel::Advertised,
+        backend,
+        read_boundary: backend.into(),
+        endpoint_sha256: digest,
+        environment_sha256: digest,
+        observation_sha256: digest,
+        observed_at_unix_ms: 1,
+    });
+    assert!(read.matches_query(DeviceEvidenceAction::Record, backend, target));
+    assert!(!read.matches_query(DeviceEvidenceAction::Compare, backend, "different"));
+    read.reason = EvidenceReason::EnvironmentChanged;
+    assert!(!read.matches_query(DeviceEvidenceAction::Compare, backend, target));
+    read.freshness = EvidenceFreshness::Stale;
+    assert!(read.matches_query(DeviceEvidenceAction::Compare, backend, target));
+    assert!(!read.matches_query(DeviceEvidenceAction::Record, backend, target));
+}
+
+#[test]
+fn evidence_requires_the_live_owner_and_recording_revision() {
+    let mut owner = session();
+    owner.enable_device_discovery(OutputBackend::Alsa);
+    let initial = owner.snapshot();
+    let mut command = query("devices.inspect");
+    command.payload = Command::DevicesEvidence {
+        backend: OutputBackend::Alsa,
+        endpoint: "null".into(),
+        action: DeviceEvidenceAction::Record,
+    };
+    assert_eq!(
+        owner.submit(command.clone()).error.unwrap().code,
+        ErrorCode::StaleSession
+    );
+    command.request_id = RequestId::new("missing-revision").unwrap();
+    command.owner_id = initial.owner_id.clone();
+    assert_eq!(
+        owner.submit(command.clone()).error.unwrap().code,
+        ErrorCode::StaleRevision
+    );
+    command.request_id = RequestId::new("old-revision").unwrap();
+    command.expected_revision = Some(initial.revision + 1);
+    assert_eq!(
+        owner.submit(command.clone()).error.unwrap().code,
+        ErrorCode::StaleRevision
+    );
+    command.request_id = RequestId::new("target-session").unwrap();
+    command.expected_revision = Some(initial.revision);
+    command.session_id = Some(SessionId::new("forbidden").unwrap());
+    assert_eq!(
+        owner.submit(command).error.unwrap().code,
+        ErrorCode::StaleSession
+    );
+    assert!(owner.device_query_job().is_none());
+    assert_eq!(owner.snapshot(), initial);
+}
+
+#[test]
 fn owner_bound_discovery_cannot_dispatch_after_owner_replacement() {
     for method in ["devices.list", "devices.inspect"] {
         let mut original = session();

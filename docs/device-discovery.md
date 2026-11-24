@@ -99,3 +99,26 @@ No fallback native thread or alternate receipt cache exists.
 
 Controlled process fixtures establish supervisor behavior only.
 Linux ALSA read-only tests do not establish native Mac properties or completed output qualification.
+
+## Saved advertisement evidence
+
+Use `devices.evidence` with an explicit `owner_id`, a null session target, and an exact backend and endpoint.
+Set `action` to `record` to inspect that endpoint and save its advertisement.
+Supply the current expected revision when recording. Set `action` to `compare` to inspect it against the saved record.
+After restart or profile reload, compare again with the current owner.
+Both operations use the existing read-only helper and receipt polling.
+The terminal result kind is `device_evidence`.
+The owner advertises this method in the device capabilities list.
+
+The private runtime holds up to 64 endpoint records across owner restarts.
+Each record contains the advertised level, backend, read boundary, observation time and hashes of the endpoint, environment and advertisement.
+The environment digest binds the helper executable, OS version, architecture and backend version information.
+Recording the same endpoint replaces its baseline. Comparison preserves it.
+A changed environment or advertisement makes the prior record stale.
+An empty, complete ALSA hint inspection makes a prior record stale. CoreAudio reports a missing UID as a native query failure.
+Missing records, unavailable environment facts and incomplete inspections yield unknown freshness.
+
+Freshness describes the logical advertisement at its native read boundary.
+ALSA hints contain no observed hardware identity or format.
+Firmware identity and independent measurements remain unknown.
+These operations grant no playback or signal permission and open no output.
