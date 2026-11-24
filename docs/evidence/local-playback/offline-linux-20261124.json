@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "evidence_id": "offline-playback-linux-20261124",
+  "date": "2026-11-24",
+  "status": "partial",
+  "requirement_ids": [
+    "REL-05"
+  ],
+  "acceptance_ids": [
+    "AC-34"
+  ],
+  "scope": "Real local playback with no signed-in account, a fresh home, and IP socket creation denied for the runner and all children.",
+  "runner": "scripts/qualify-local-queue.mjs",
+  "runner_sha256": "e9bc163f4e81c750665959eed92fc912654c6a8cc18630c054b707cc1227c78b",
+  "engine_sha256": "32eef224944fa3d8d6fabd2c3fd2cbd55f0f12d639299ebb591976bdffe5d0fe",
+  "build": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "ee0d16094abf6a4cc23519913ecc8ef484f07bd9",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": true,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "boundary": "systemd per-process RestrictAddressFamilies=AF_UNIX, env -i, strace -f -e trace=network",
+  "control": "IPv4 and IPv6 socket creation each returned EAFNOSUPPORT in the same sandbox. A Unix socket pair succeeded.",
+  "observed": {
+    "unix_connection_attempts": 52,
+    "internet_or_packet_socket_attempts": 0,
+    "network_syscall_trace_sha256": "82b2a33fbb4f49cec421d3e5fd9f778f7f5a36bdbaada52765403ea4b1366688",
+    "tested_formats": [
+      "WAV",
+      "FLAC",
+      "AIFF"
+    ],
+    "capture_bytes": 26112,
+    "capture_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "expected_pcm_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "source_files_unchanged": true
+  },
+  "limits": [
+    "The private ALSA file output qualifies local CLI/owner playback. No cross-user IPC attempt or native GUI run was part of this trace.",
+    "The fixture made no asset redistribution request. Explicit export policy has separate tests."
+  ]
+}

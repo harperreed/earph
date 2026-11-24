@@ -1674,7 +1674,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/profiles/owner-package-precommit-verification-20261118.json",
-        "evidence/desktop/native-packages-linux-20261119.json"
+        "evidence/desktop/native-packages-linux-20261119.json",
+        "evidence/local-playback/offline-linux-20261124.json"
       ]
     }
   ],
@@ -2372,7 +2373,8 @@
       "status": "partial",
       "evidence": [
         "evidence/diagnostics/preview-linux-20261119.json",
-        "evidence/diagnostics/artifacts-linux-software-20261119.json"
+        "evidence/diagnostics/artifacts-linux-software-20261119.json",
+        "evidence/local-playback/offline-linux-20261124.json"
       ],
       "requirement_ids": [
         "SAFE-05",

@@ -6,6 +6,20 @@ Its M0–M4 requirements define this release. Requirements marked LATER remain f
 Keep [requirements.json](../../requirements.json) as the canonical requirement catalog.
 Keep exact execution evidence separate from intended behavior and catalog progress labels.
 
+## Current software qualification, November 24
+
+Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
+
+- Local queue playback and transport recovery passed on private Linux output. The restored owner kept both tracks paused and muted.
+- Split and continuous recordings matched through bypass, EQ and convolution, including final tails. Core Audio and physical joins stay open for PLAY-03.
+- The software graph passed AC-24 through AC-31, including live changes, observable refusals, resampling and fault containment.
+- Installer recovery reports edited paths before changing package files. Seventeen disposable-package tests passed. Keep existing installations on hold pending isolated interruption and native qualification.
+- The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
+
+Use the [gapless capture record](../../evidence/local-playback/ac10-linux-20261124/gapless-comparison.json),
+[restart record](../../evidence/local-playback/ac09-linux-20261124/recovery-state.json)
+and [installer results](../../evidence/packaging/installer-recovery-linux-20261124.json) for the measured boundaries.
+
 ## Completion rule
 
 A passing unit, review, commit, or package is a checkpoint.
