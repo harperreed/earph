@@ -185,14 +185,15 @@
         "ARCH-04"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-media/tests/decode.rs",
         "crates/earph-engine/tests/owner.rs",
         "docs/local-playback.md",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/macos-canonical-20261118.json",
-        "evidence/local-playback/simple-player-20261121.json"
+        "evidence/local-playback/simple-player-20261121.json",
+        "evidence/local-playback/local-queue-linux-20261124.json"
       ]
     },
     {
@@ -1771,9 +1772,10 @@
         "queue-tests.json",
         "source-hashes.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/local-playback/simple-player-20261121.json"
+        "evidence/local-playback/simple-player-20261121.json",
+        "evidence/local-playback/local-queue-linux-20261124.json"
       ],
       "requirement_ids": [
         "PLAY-01"

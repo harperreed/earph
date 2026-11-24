@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "evidence_id": "local-queue-linux-20261124",
+  "date": "2026-11-24",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-01"
+  ],
+  "acceptance_ids": [
+    "AC-08"
+  ],
+  "scope": "Local WAV, FLAC and AIFF playback, folder import and ordered queue at the Linux ALSA file-to-null boundary.",
+  "command": "node scripts/qualify-local-queue.mjs PATH_TO_EARPH_ENGINE",
+  "script_sha256": "e9bc163f4e81c750665959eed92fc912654c6a8cc18630c054b707cc1227c78b",
+  "verified_checkout": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "matched_engine_input_files": 319,
+  "observed": {
+    "engine_sha256": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+    "build": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": true,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "source_before": [
+      {
+        "name": "first.wav",
+        "sha256": "36bc2bf3b6a7362f3ba2699c4f086bcc0f2ec17ba5c09738988ac8a5c328aa98"
+      },
+      {
+        "name": "a.flac",
+        "sha256": "192b5bc53bc13ac2da7a1230c16a33bdb8d504b65292639227883a5f8766150b"
+      },
+      {
+        "name": "z.aiff",
+        "sha256": "6f784a0b5ea6d435386071b3a864ae25264473d8e476b2505dec952d7bf55279"
+      }
+    ],
+    "source_after": [
+      {
+        "name": "first.wav",
+        "sha256": "36bc2bf3b6a7362f3ba2699c4f086bcc0f2ec17ba5c09738988ac8a5c328aa98"
+      },
+      {
+        "name": "a.flac",
+        "sha256": "192b5bc53bc13ac2da7a1230c16a33bdb8d504b65292639227883a5f8766150b"
+      },
+      {
+        "name": "z.aiff",
+        "sha256": "6f784a0b5ea6d435386071b3a864ae25264473d8e476b2505dec952d7bf55279"
+      }
+    ],
+    "queue_order": [
+      "first.wav",
+      "z.aiff",
+      "a.flac"
+    ],
+    "directory_limit": "RESOURCE_BUDGET_EXCEEDED",
+    "missing_entry": {
+      "code": "ASSET_INVALID",
+      "state": "failed"
+    },
+    "oversized_metadata_entry": {
+      "code": "RESOURCE_BUDGET_EXCEEDED",
+      "state": "failed"
+    },
+    "expected_pcm_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "capture_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "captured_bytes": 26112
+  },
+  "limitations": [
+    "Generated stereo 48 kHz PCM fixtures. This record qualifies local file and queue behavior. Hardware, Core Audio timing and cross-track format changes have separate requirements."
+  ]
+}

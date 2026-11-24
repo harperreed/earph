@@ -19,9 +19,6 @@
     "ARCH-07": [
       "software_record"
     ],
-    "PLAY-01": [
-      "software_record"
-    ],
     "PLAY-02": [
       "software_record",
       "physical_setup"
@@ -325,6 +322,10 @@
       {
         "record": "docs/evidence/local-playback/simple-player-20261121.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/local-queue-linux-20261124.json",
+        "scope": "complete"
       }
     ],
     "PLAY-02": [
@@ -1333,6 +1334,10 @@
       {
         "record": "docs/evidence/local-playback/simple-player-20261121.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/local-queue-linux-20261124.json",
+        "scope": "complete"
       }
     ],
     "AC-13": [
