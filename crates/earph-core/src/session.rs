@@ -556,10 +556,8 @@ pub enum EngineEventKind {
         active: QueueEntryId,
         next: Option<QueueEntryId>,
     },
-    /// The drained output closed for a queue format change. `LocalPrepared` follows the reopen.
-    LocalReconfiguring {
-        observation: LocalPlaybackObservation,
-    },
+    /// The drained output closed for a queue format change. The reopen needs the next epoch.
+    LocalReconfiguring,
     LocalPaused {
         observation: LocalPlaybackObservation,
     },
@@ -2421,7 +2419,6 @@ impl Session {
         match &event.kind {
             EngineEventKind::LocalPrepared { observation }
             | EngineEventKind::LocalProgress { observation }
-            | EngineEventKind::LocalReconfiguring { observation }
             | EngineEventKind::LocalPaused { observation }
             | EngineEventKind::LocalCompleted { observation }
             | EngineEventKind::LocalStopped {
@@ -2552,17 +2549,19 @@ impl Session {
                 next.audible_position_frames = observation.audible_pcm_frames();
                 next.observation = (observation).into();
             }
-            // Mute, level, and epochs stay as they are: the closed output holds no audio.
-            EngineEventKind::LocalReconfiguring { observation }
+            // The reopened output is another stream: its positions and counters start a new epoch.
+            // The closed output's facts leave with the old one. Mute and level stay as they are.
+            EngineEventKind::LocalReconfiguring
                 if next.source == Some(SourceKind::LocalFile)
                     && matches!(
                         next.transport,
                         TransportState::Buffering | TransportState::Playing
                     ) =>
             {
-                next.decoded_position_frames = observation.decoded_pcm_frames();
-                next.audible_position_frames = observation.audible_pcm_frames();
-                next.observation = (observation).into();
+                next.epochs = next.epochs.next_stream()?;
+                next.decoded_position_frames = 0;
+                next.audible_position_frames = None;
+                next.observation = PlaybackState::default();
                 next.transport = TransportState::Reconfiguring;
             }
             EngineEventKind::LocalReserved {

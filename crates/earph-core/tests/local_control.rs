@@ -973,26 +973,26 @@ fn an_output_reconfiguration_reports_its_state_and_keeps_mute_level_and_epochs()
         let mut time = 0;
         let mut event = |s: &mut Session, kind| {
             time += 1;
+            let epochs = s.snapshot().epochs;
             s.advance(EngineEvent {
                 epochs,
                 monotonic_ns: time,
                 kind,
             })
-            .unwrap();
         };
         event(
             &mut s,
-            EngineEventKind::LocalPrepared {
-                observation: first.clone(),
-            },
-        );
+            EngineEventKind::LocalPrepared { observation: first },
+        )
+        .unwrap();
         s.submit(command(&s, "unmute", Command::Mute { muted: false }));
         event(
             &mut s,
             EngineEventKind::Started {
                 activation_frame: 0,
             },
-        );
+        )
+        .unwrap();
         s.submit(command(&s, "mute", Command::Mute { muted }));
         let before = s.snapshot();
         assert_eq!(
@@ -1002,22 +1002,34 @@ fn an_output_reconfiguration_reports_its_state_and_keeps_mute_level_and_epochs()
         let kept = |state: &SessionSnapshot| {
             (
                 state.muted,
-                state.epochs,
+                state.epochs.session,
                 state.software_gain_db,
                 state.output_consented,
             )
         };
-        event(
-            &mut s,
-            EngineEventKind::LocalReconfiguring { observation: first },
-        );
-        assert_eq!(s.snapshot().transport, TransportState::Reconfiguring);
-        assert_eq!(kept(&s.snapshot()), kept(&before));
+        event(&mut s, EngineEventKind::LocalReconfiguring).unwrap();
+        let closed = s.snapshot();
+        assert_eq!(closed.transport, TransportState::Reconfiguring);
+        assert_eq!(kept(&closed), kept(&before));
+        // The closed output's facts leave with its epoch. The new epoch has none yet.
+        assert_eq!(closed.epochs.stream, epochs.stream + 1);
+        assert!(serde_json::to_value(&closed).unwrap()["playback"].is_null());
+        assert_eq!(closed.audible_position_frames, None);
+        // An event of the closed output is stale now.
+        let stale = s.advance(EngineEvent {
+            epochs,
+            monotonic_ns: 100,
+            kind: EngineEventKind::EndOfInput,
+        });
+        assert_eq!(stale.unwrap_err().code, ErrorCode::StaleSession);
+        let seek = s.submit(command(&s, "seek", Command::Seek { position_frames: 1 }));
+        assert_eq!(seek.status, ReceiptStatus::Rejected);
         if muted {
-            // A pause stays available while the output is closed.
+            // A pause stays available while the output is closed. It needs no further epoch.
             let pause = s.submit(command(&s, "pause", Command::Pause));
-            assert_eq!(pause.status, ReceiptStatus::Accepted);
+            assert_eq!(pause.status, ReceiptStatus::Applied);
             assert_eq!(s.snapshot().transport, TransportState::Paused);
+            assert_eq!(s.snapshot().epochs, closed.epochs);
             continue;
         }
         event(
@@ -1025,16 +1037,19 @@ fn an_output_reconfiguration_reports_its_state_and_keeps_mute_level_and_epochs()
             EngineEventKind::LocalPrepared {
                 observation: second,
             },
-        );
+        )
+        .unwrap();
         assert_eq!(s.snapshot().transport, TransportState::Buffering);
         event(
             &mut s,
             EngineEventKind::Started {
                 activation_frame: 0,
             },
-        );
+        )
+        .unwrap();
         assert_eq!(s.snapshot().transport, TransportState::Playing);
         assert_eq!(kept(&s.snapshot()), kept(&before));
+        assert_eq!(s.snapshot().epochs, closed.epochs);
         let playback = serde_json::to_value(s.snapshot()).unwrap()["playback"].clone();
         assert_eq!(playback["format"]["sample_rate_hz"], 48000, "{playback}");
     }

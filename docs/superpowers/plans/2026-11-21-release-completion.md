@@ -314,10 +314,10 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `ARCH-04` | implemented / partial | PCM comparison on a real route and a DSD hardware route remain open. | b |
 | `ARCH-05` | in_progress / partial | The playback worker allocates and locks. Only prepared processing is measured as allocation-free. | a |
 | `ARCH-07` | in_progress / partial | Every schema has one version. No migration path and no older-version fixture exist. | a |
-| `PLAY-01` | implemented / partial | No AC-08 record with source hashes exists. A bad later entry may fail the whole start ⚠️ (source reading, untested). | a |
+| `PLAY-01` | implemented / partial | No AC-08 record with source hashes exists. A bad later entry now fails the session at its turn, after the earlier tracks play; the queue stops and does not skip. | a |
 | `PLAY-02` | implemented / partial | No AC-09 timeline record exists. `earph seek` is unverified on a Mac output. | a, b |
 | `PLAY-03` | implemented / partial | Gapless is exact at the ALSA capture boundary only. Core Audio and hardware joins are unqualified. | b |
-| `PLAY-04` | in_progress / partial | A queue with a rate or format change refuses to start. No muted reconfiguration exists. | a |
+| `PLAY-04` | in_progress / partial | The output reopens in a new stream epoch for a rate or width change without a graph. A configured graph interrupts the queue at the change. A PCM/DSD change fails at that entry. No AC-11 record exists, and Core Audio and hardware reopens are unverified. | a, b |
 | `PLAY-05` | in_progress / partial | Sendspin takeover has owner tests since build 3 and no recorded run. No HTTP or renderer handover with Sendspin runs through a real owner. No AC-12 handoff record exists. | a |
 | `PLAY-06` | implemented / partial | No test kills the owner during playback. AC-14 needs two physical outputs. | a, b |
 | `PLAY-07` | in_progress / partial | Public DSD submission is refused in code until an endpoint is qualified. Core Audio has no DSD output. | b, a |

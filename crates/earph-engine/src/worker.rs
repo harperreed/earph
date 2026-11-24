@@ -195,10 +195,10 @@ pub(crate) enum Event {
         active: QueueEntryId,
         next: Option<QueueEntryId>,
     },
-    /// The drained output closed for a format change. `Ready` follows once it reopens.
+    /// The drained output closed for a format change. The worker reopens it once settings
+    /// arrive in the next stream epoch, then reports `Ready`, or `Paused` after a pause or seek.
     Reconfiguring {
         epochs: Epochs,
-        observation: LocalPlaybackObservation,
     },
     Paused {
         epochs: Epochs,
@@ -473,6 +473,8 @@ enum RenderPhase {
     Feeding,
     GraphTail,
     BackendDrain,
+    /// The output closed for a format change and waits for the session's next stream epoch.
+    Reconfiguring,
     Finished,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -500,6 +502,8 @@ struct Playback {
     admitted_bytes: u64,
     /// Why the queue cannot continue past the current track. The track still plays to its end.
     refused: Option<EngineError>,
+    /// The output reopened for a format change and has taken no step yet.
+    reopened: bool,
     load: load::LoadMeter,
     /// The source format that a network source's staged metadata declares, read once at open.
     declared_format: SourceFormatFact<DeclaredSourceFormat>,
@@ -692,6 +696,7 @@ impl Playback {
         let mut playback = Self {
             admitted_bytes: base,
             refused: None,
+            reopened: false,
             load: load::LoadMeter::start(),
             declared_format,
             preparation_failure: None,
@@ -828,6 +833,7 @@ impl Playback {
         }
         let binding = pipeline.binding();
         if binding != &activation.previous_binding
+            || self.phase == RenderPhase::Reconfiguring
             || self.epochs() != binding.epochs
             || self.settings.snapshot.owner_id.as_ref() != Some(&binding.owner_id)
             || self.settings.snapshot.session_id.as_ref() != Some(&binding.session_id)
@@ -936,6 +942,14 @@ impl Playback {
         events: &SyncSender<Event>,
     ) -> Result<(), EngineError> {
         if self.cancelled_stream_source() {
+            return Ok(());
+        }
+        if self.phase == RenderPhase::Reconfiguring {
+            if self.epochs() != settings.snapshot.epochs {
+                return self.reopen(settings, None, events, false);
+            }
+            // The closed output plays nothing. A mute or level change waits for the reopen.
+            self.settings = settings;
             return Ok(());
         }
         if self.epochs() == settings.snapshot.epochs {
@@ -1051,69 +1065,77 @@ impl Playback {
         self.gain = GainRamp::new(self.format())?;
         Ok(())
     }
-    /// Reopens the drained output at the next track's format and continues the queue there.
-    /// No frame is added to either stream, and the settings keep the listener's mute and level.
-    /// Returns true when a cancel arrived while no output was open.
-    fn reconfigure(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
-        let next = self.next.take().ok_or(FAILED)?;
-        let entry = next.local_entry()?.id.clone();
-        // Close first: two outputs never coexist, and a failed open leaves none open.
-        self.output.stop()?;
+    /// Opens a new output in the session's next stream epoch after a format change closed the old
+    /// one. Without a seek the queue continues at the next track; a seek stays on the drained one.
+    /// No frame is added to either stream, and `settings` carries the listener's mute and level.
+    fn reopen(
+        &mut self,
+        settings: Settings,
+        position: Option<u64>,
+        events: &SyncSender<Event>,
+        paused: bool,
+    ) -> Result<(), EngineError> {
+        if self.cancel.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        self.settings = settings;
+        let epochs = self.epochs();
+        if position.is_none() {
+            self.current = self.next.take().ok_or(FAILED)?;
+        }
+        let entry = self.current.local_entry()?.id.clone();
+        let reserved = {
+            let mut view = self.view.lock().map_err(|_| FAILED)?;
+            view.active = Some(entry.clone());
+            view.epochs = Some(epochs);
+            view.reserved = view.following(&entry).map(|entry| entry.id);
+            view.reserved.clone()
+        };
+        self.reservation.epochs = epochs;
         emit(
             events,
-            Event::Reconfiguring {
-                epochs: self.epochs(),
-                observation: self.observation(self.last_counters).into(),
+            Event::Reserved {
+                epochs,
+                active: entry.clone(),
+                next: reserved,
             },
         )?;
-        #[cfg(all(test, target_os = "linux"))]
-        tests::after_preparation_check();
-        if self.cancel.load(Ordering::Acquire) {
-            return Ok(true);
-        }
-        let opened =
-            match Self::open_output(&self.settings, next.file.format(), self.admitted_bytes) {
-                Ok(opened) => opened,
-                Err(error) => {
-                    let status = PreparationStatus::Failed { code: error.code };
-                    item(events, self.epochs(), &entry, status)?;
-                    return Err(error);
-                }
-            };
+        let opened = match Self::open_output(&self.settings, self.format(), self.admitted_bytes) {
+            Ok(opened) => opened,
+            Err(error) => {
+                let status = PreparationStatus::Failed { code: error.code };
+                item(events, epochs, &entry, status)?;
+                return Err(error);
+            }
+        };
         self.output = opened.output;
         self.backend = opened.backend;
         self.last_counters = opened.counters;
         self.period = opened.period;
         self.control_stop_observation = None;
-        self.current = next;
-        self.restart_stream(0)?;
-        let reserved = {
-            let mut view = self.view.lock().map_err(|_| FAILED)?;
-            view.active = Some(entry.clone());
-            view.reserved = view.following(&entry).map(|entry| entry.id);
-            view.reserved.clone()
-        };
-        // A sample of the closed output must not replace the facts of the new one.
-        *self.progress.lock().map_err(|_| FAILED)? = None;
+        self.native_epochs = epochs;
+        self.source_epochs = epochs;
+        let position = position.unwrap_or(0);
+        self.current.seek(position, epochs)?;
+        self.restart_stream(position)?;
+        let observation = self.observe()?.into();
         emit(
             events,
-            Event::Reserved {
-                epochs: self.epochs(),
-                active: entry,
-                next: reserved,
-            },
-        )?;
-        let observation = self.observe()?;
-        emit(
-            events,
-            Event::Ready {
-                epochs: self.epochs(),
-                observation: observation.into(),
+            if paused {
+                Event::Paused {
+                    epochs,
+                    observation,
+                }
+            } else {
+                Event::Ready {
+                    epochs,
+                    observation,
+                }
             },
         )?;
         self.set_gain()?;
-        self.prefetch(events)?;
-        Ok(false)
+        self.reopened = true;
+        self.prefetch(events)
     }
     fn observe(&mut self) -> Result<PlaybackObservation, EngineError> {
         let progress = self.output.progress()?;
@@ -1309,6 +1331,9 @@ impl Playback {
         if self.cancelled_stream_source() {
             return Ok(());
         }
+        if self.phase == RenderPhase::Reconfiguring {
+            return self.reopen(settings, position, events, notify);
+        }
         if self.is_network() && self.pipeline.is_none() {
             if position.is_some() {
                 return Err(ENDED);
@@ -1452,6 +1477,10 @@ impl Playback {
         {
             return Ok(false);
         }
+        if self.phase == RenderPhase::Reconfiguring {
+            thread::sleep(Duration::from_millis(1));
+            return Ok(false);
+        }
         if self
             .pipeline
             .as_ref()
@@ -1476,7 +1505,16 @@ impl Playback {
                     return Err(error);
                 }
                 if self.next.is_some() {
-                    return self.reconfigure(events);
+                    // Close first: two outputs never coexist, and a failed open leaves none open.
+                    self.output.stop()?;
+                    self.phase = RenderPhase::Reconfiguring;
+                    emit(
+                        events,
+                        Event::Reconfiguring {
+                            epochs: self.epochs(),
+                        },
+                    )?;
+                    return Ok(false);
                 }
                 self.phase = RenderPhase::Finished;
                 return Ok(true);
@@ -3114,6 +3152,11 @@ fn run(
                 thread::sleep(Duration::from_millis(1));
                 continue;
             }
+            // A mute or pause sent while the output was closed acts before its first frame.
+            if current.reopened && queued.load(Ordering::Acquire) != 0 {
+                continue;
+            }
+            current.reopened = false;
             match current.step(&events) {
                 Ok(true) => {
                     if current.is_network() {
@@ -3223,7 +3266,7 @@ pub(crate) mod tests {
         release: Receiver<()>,
     }
     #[cfg(target_os = "linux")]
-    pub(super) struct PreparationRelease(Option<SyncSender<()>>);
+    struct PreparationRelease(Option<SyncSender<()>>);
     #[cfg(target_os = "linux")]
     impl Drop for PreparationRelease {
         fn drop(&mut self) {
@@ -3239,7 +3282,7 @@ pub(crate) mod tests {
         static PREPARATION_GATE: std::cell::RefCell<Option<PreparationGate>> = const { std::cell::RefCell::new(None) };
     }
     #[cfg(target_os = "linux")]
-    pub(super) fn preparation_gate() -> (PreparationGate, Receiver<()>, PreparationRelease) {
+    fn preparation_gate() -> (PreparationGate, Receiver<()>, PreparationRelease) {
         let (reached, receiver) = mpsc::sync_channel(1);
         let (release, wait) = mpsc::sync_channel(1);
         (

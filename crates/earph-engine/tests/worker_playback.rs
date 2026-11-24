@@ -36,7 +36,7 @@ fn isolated(name: &str, diagnostic: Option<&str>) -> bool {
     let capture = directory.join("capture.pcm");
     // The file device truncates on each open. Without truncation each later open of `reopen`
     // writes its own numbered file, so a test reads the audio of every output open apart.
-    fs::write(&config, format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\npcm.reopen {{ type file slave.pcm null file \"{}\" format raw truncate false }}\npcm.full {{ type file slave.pcm null file \"/dev/full\" format raw }}\n", capture.display(), directory.join("open.pcm").display())).unwrap();
+    fs::write(&config, format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\npcm.reopen {{ type file slave.pcm null file \"{}\" format raw truncate false }}\npcm.held {{ type file slave.pcm null file \"{}\" format raw }}\npcm.full {{ type file slave.pcm null file \"/dev/full\" format raw }}\n", capture.display(), directory.join("open.pcm").display(), directory.join("held.pcm").display())).unwrap();
     let output = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
         .env("EARPH_WORKER_TEST_CHILD", name)
@@ -461,7 +461,13 @@ fn a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|event| (event["transport"].as_str().unwrap(), event["muted"] == true))
+        .map(|event| {
+            (
+                event["transport"].as_str().unwrap(),
+                event["muted"] == true,
+                event["epochs"]["stream"].as_u64().unwrap(),
+            )
+        })
         .collect();
     // Events that keep the transport, such as a reservation, repeat its state.
     transports.dedup();
@@ -472,17 +478,118 @@ fn a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly() {
     assert_eq!(
         transports[change - 1..change + 3],
         [
-            ("playing", false),
-            ("reconfiguring", false),
-            ("buffering", false),
-            ("playing", false)
+            ("playing", false, 0),
+            ("reconfiguring", false, 1),
+            ("buffering", false, 1),
+            ("playing", false, 1)
         ],
         "{events}"
     );
+    // The same-format join before the reopen and the playback after it advance no epoch.
+    let playing = transports.iter().filter(|event| event.0 == "playing");
+    assert_eq!(playing.count(), 2, "{events}");
     let reopens = transports.iter().filter(|event| event.0 == "reconfiguring");
     assert_eq!(reopens.count(), 1, "{events}");
     c.apply(Command::OwnerShutdown);
     join.join().unwrap().unwrap();
+}
+
+/// Holds the worker in the reopen for a format change, applies `control`, then lets it finish.
+fn control_during_a_reopen(control: &str) {
+    let directory = artifacts();
+    let (first, other) = (directory.join("first.wav"), directory.join("other.wav"));
+    let played = wave(&first, 44100, 500, 0);
+    let expected = wave(&other, 48000, 500, 500);
+    let (c, join) = host("held");
+    c.append(&first);
+    c.append(&other);
+    c.start();
+    c.wait(|state| state["transport"] == "buffering");
+    // The open output keeps its file under another name. The next open meets a FIFO with no
+    // reader and blocks there until this test opens one.
+    let held = directory.join("held.pcm");
+    fs::hard_link(&held, directory.join("first.pcm")).unwrap();
+    let fifo = directory.join("fifo");
+    rustix::fs::mkfifoat(rustix::fs::CWD, &fifo, rustix::fs::Mode::RWXU).unwrap();
+    fs::rename(fifo, &held).unwrap();
+    c.apply(Command::Mute { muted: false });
+    let closed = c.wait(|state| state["transport"] == "reconfiguring");
+    assert_eq!(fs::read(directory.join("first.pcm")).unwrap(), played);
+    // The closed output's counters leave with its epoch.
+    assert_eq!(closed["epochs"]["stream"], 1, "{closed}");
+    assert!(closed["playback"].is_null(), "{closed}");
+    assert!(closed["audible_position_frames"].is_null(), "{closed}");
+    match control {
+        "pause" => c.apply(Command::Pause),
+        "mute" => c.apply(Command::Mute { muted: true }),
+        _ => {
+            let seek = c.send(Command::Seek { position_frames: 1 });
+            assert_eq!(seek["receipt"]["status"], "rejected", "{seek}");
+            assert_eq!(seek["receipt"]["error"]["code"], "CAPABILITY_UNSUPPORTED");
+        }
+    }
+    let mut reader = fs::File::open(&held).unwrap();
+    if control != "seek" {
+        // The control holds the new track at its start, in the epoch of the new output.
+        let settled = c.wait(|state| {
+            !state["playback"].is_null()
+                && state["transport"]
+                    == if control == "pause" {
+                        "paused"
+                    } else {
+                        "buffering"
+                    }
+        });
+        assert_eq!(settled["epochs"]["stream"], 1, "{settled}");
+        assert_eq!(settled["playback"]["submitted_frames"], 0, "{settled}");
+        assert_eq!(settled["playback"]["source_position_frames"], 0);
+        assert_eq!(settled["playback"]["format"]["sample_rate_hz"], 48000);
+        assert_eq!(settled["muted"], control == "mute");
+        assert_eq!(settled["active_entry_id"], c.queue()["entries"][1]["id"]);
+        if control == "pause" {
+            assert_eq!(c.send(Command::Resume)["receipt"]["status"], "accepted");
+        } else {
+            c.apply(Command::Mute { muted: false });
+        }
+    }
+    let done = c.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(done["error"].is_null(), "{done}");
+    assert_eq!(done["playback"]["submitted_frames"], 500, "{done}");
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+    let mut captured = Vec::new();
+    std::io::Read::read_to_end(&mut reader, &mut captured).unwrap();
+    assert_eq!(captured, expected);
+}
+
+#[test]
+fn a_pause_during_a_reopen_holds_the_new_track_in_the_new_epoch() {
+    if !isolated(
+        "a_pause_during_a_reopen_holds_the_new_track_in_the_new_epoch",
+        None,
+    ) {
+        control_during_a_reopen("pause");
+    }
+}
+
+#[test]
+fn a_mute_during_a_reopen_holds_the_new_track_in_the_new_epoch() {
+    if !isolated(
+        "a_mute_during_a_reopen_holds_the_new_track_in_the_new_epoch",
+        None,
+    ) {
+        control_during_a_reopen("mute");
+    }
+}
+
+#[test]
+fn a_seek_during_a_reopen_is_refused_and_the_queue_continues() {
+    if !isolated(
+        "a_seek_during_a_reopen_is_refused_and_the_queue_continues",
+        None,
+    ) {
+        control_during_a_reopen("seek");
+    }
 }
 
 #[test]

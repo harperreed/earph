@@ -264,6 +264,8 @@
       "evidence": [
         "crates/earph-engine/tests/service_playback.rs",
         "crates/earph-engine/tests/worker_playback.rs",
+        "crates/earph-engine/src/worker/reconfigure_tests.rs",
+        "docs/local-playback.md",
         "evidence/dsp/final-review-verification-20261118.json",
         "evidence/dsp/linux-src-native-release-verification-20261118.json"
       ]

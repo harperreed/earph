@@ -104,7 +104,8 @@ stateDiagram-v2
 Seek and discontinuity preserve it.
 Reconfiguration can finish while retaining pause.
 A local queue format change enters `Reconfiguring` from `Playing` after the output drains and closes.
-That change keeps the mute and the epochs, and the reopened output reports `Buffering`.
+That change keeps the mute and advances the stream epoch once.
+The worker reopens the output only after the session sent settings in that epoch, then reports `Buffering`.
 See [queue format changes](local-playback.md#queue-format-changes).
 Failed and suspended sessions reject source progress and discontinuity events.
 Explicit restart creates a fresh session generation and stays muted.

@@ -150,8 +150,27 @@ pub(crate) fn serve(
                     }
                 }
                 Ok(event) => {
+                    let closed = matches!(event, Event::Reconfiguring { .. })
+                        .then(|| session.snapshot().epochs);
                     if let Ok(Some(token)) = observation(&mut session, event, &clock) {
                         terminal_acknowledgement = Some(token);
+                    }
+                    // The worker reopens the output only in the stream epoch that the session
+                    // gave the change. A stale close event leaves that to the newer control.
+                    if closed.is_some_and(|before| before != session.snapshot().epochs)
+                        && let Err(error) = worker.send(Action::Settings(Settings {
+                            pcm_processing: session.has_pcm_processing(),
+                            snapshot: session.snapshot(),
+                            playing: session.wants_playback(),
+                        }))
+                    {
+                        worker.cancel_active();
+                        advance(
+                            &mut session,
+                            EngineEventKind::LocalFailed { code: error.code },
+                            None,
+                            &clock,
+                        );
                     }
                 }
                 Err(TryRecvError::Empty) => break,
@@ -1091,12 +1110,9 @@ fn observation(
             Some(epochs),
             clock,
         ),
-        Event::Reconfiguring {
-            epochs,
-            observation,
-        } => advance(
+        Event::Reconfiguring { epochs } => advance(
             session,
-            EngineEventKind::LocalReconfiguring { observation },
+            EngineEventKind::LocalReconfiguring,
             Some(epochs),
             clock,
         ),

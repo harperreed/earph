@@ -55,20 +55,30 @@ A rate conversion needs an explicit SRC node in a prepared graph.
 
 1. The current track plays to its last frame, and the output drains.
 2. The Engine closes the output and reports the `reconfiguring` transport state.
-3. The Engine opens the same output at the next track's format and reports `buffering`.
+   The stream epoch advances once here, and `playback` is null until the reopen.
+3. The Engine opens the same output at the next track's format in the new epoch and reports `buffering`.
 4. The next track starts from silence, and the state returns to `playing`.
+
+Every position and counter belongs to the output of its stream epoch.
+The reopened output counts from zero in the new epoch.
+The closed output's facts leave the state with the old epoch, and its late events are stale.
+A same-format join advances no epoch.
 
 The Engine writes no frame of its own to either output.
 The listener hears silence for as long as the device takes to close and open.
 The Engine does not measure that time, and a DAC can add its own relock time.
 No fade runs: each track keeps its exact samples.
 
-The change keeps the mute, the level, the consent, and the session epochs.
+The change keeps the mute, the level, the consent, and the session epoch.
 A new output starts at zero gain and reaches at most the level that the listener set.
 A muted or paused worker submits nothing, so the change runs only during unmuted playback.
-A mute or pause that arrives near the change holds the track that plays at that moment.
+A mute or pause during `reconfiguring` holds the next track at its start in the new epoch.
+The new output takes no frame before those controls act.
+A seek during `reconfiguring` is refused with `CAPABILITY_UNSUPPORTED`: no track is open to seek in.
+A command built on the state before the change fails its revision check as usual.
+A pause or seek that left before the close reached the session carries the next epoch itself.
+The worker then opens the output in that epoch: a pause holds the next track, a seek the drained one.
 A cancel or Stop that arrives while the output is closed opens no new output.
-Playback counters restart at zero on the new output.
 The Core Audio activity counters also restart, because a new output instance owns them.
 
 ### A track that cannot play

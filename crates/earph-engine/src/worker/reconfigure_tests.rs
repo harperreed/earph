@@ -1,5 +1,5 @@
 // ABOUTME: Drives the playback owner step by step across a queue format change on the null device.
-// ABOUTME: Covers cancel, pause, mute, and a graph conflict around the muted output reopen.
+// ABOUTME: Covers cancel, pause, seek, mute, and a graph conflict around the output reopen.
 use super::{tests::*, *};
 
 /// Prepares a two-track queue whose second track changes the sample rate.
@@ -43,30 +43,33 @@ fn step_until(
 fn reopened(playback: &Playback) -> bool {
     playback.format().sample_rate_hz() == 44_100
 }
+fn closed(playback: &Playback) -> bool {
+    playback.phase == RenderPhase::Reconfiguring
+}
+/// The settings that the session sends after it gave the change its next stream epoch.
+fn next_epoch(playback: &Playback) -> Settings {
+    let mut settings = playback.settings.clone();
+    settings.snapshot.epochs = settings.snapshot.epochs.next_stream().unwrap();
+    settings
+}
 
 #[test]
 fn a_cancel_while_the_output_is_closed_for_a_format_change_opens_no_output() {
     let (mut playback, events, receiver) = rate_change();
-    let (gate, reached, release) = preparation_gate();
-    install_preparation_gate(gate);
-    let cancel = playback.cancel.clone();
-    let stop = thread::spawn(move || {
-        reached.recv_timeout(Duration::from_secs(5)).unwrap();
-        cancel.store(true, Ordering::Release);
-        drop(release);
-    });
-    assert!(step_until(&mut playback, &events, |_| false).unwrap());
-    stop.join().unwrap();
+    assert!(!step_until(&mut playback, &events, closed).unwrap());
+    // The worker holds the closed output until the session answers.
+    for _ in 0..8 {
+        assert!(!playback.step(&events).unwrap());
+    }
+    playback.cancel.store(true, Ordering::Release);
+    let late = next_epoch(&playback);
+    playback.apply_settings(late, &events).unwrap();
+    assert!(playback.step(&events).unwrap());
     let events: Vec<_> = receiver.try_iter().collect();
-    let closed = events
-        .iter()
-        .position(|event| matches!(event, Event::Reconfiguring { .. }))
-        .unwrap();
-    assert!(
-        !events[closed..]
-            .iter()
-            .any(|event| matches!(event, Event::Ready { .. }))
-    );
+    let closing = |event: &Event| matches!(event, Event::Reconfiguring { .. });
+    let reported = events.iter().position(closing).unwrap();
+    let opened = |event: &Event| matches!(event, Event::Ready { .. } | Event::Paused { .. });
+    assert!(!events[reported..].iter().any(opened));
     assert!(!reopened(&playback));
     // The first output stays closed: a closed ALSA output cannot suspend.
     let epochs = playback.epochs();
@@ -75,59 +78,81 @@ fn a_cancel_while_the_output_is_closed_for_a_format_change_opens_no_output() {
 }
 
 #[test]
-fn a_pause_or_mute_around_a_format_change_holds_and_then_finishes_the_queue() {
-    for (before_change, pause) in [(false, true), (false, false), (true, true)] {
+fn a_control_that_meets_the_closed_output_reopens_it_in_the_next_epoch() {
+    for control in ["settings", "mute", "pause", "seek"] {
         let (mut playback, events, receiver) = rate_change();
         let entries = playback.view.lock().unwrap().entries.clone();
         let original = playback.settings.clone();
-        let at_boundary = |playback: &Playback| {
-            if before_change {
-                playback.phase == RenderPhase::BackendDrain && playback.next.is_some()
-            } else {
-                reopened(playback)
-            }
-        };
-        assert!(!step_until(&mut playback, &events, at_boundary).unwrap());
-        // The reopen itself changes neither the mute nor the level.
-        assert_eq!(playback.settings.snapshot, original.snapshot);
+        assert!(!step_until(&mut playback, &events, closed).unwrap());
         receiver.try_iter().for_each(drop);
-        let mut hold = original.clone();
-        if pause {
-            hold.snapshot.epochs = hold.snapshot.epochs.next_stream().unwrap();
-            hold.playing = false;
-            playback
-                .reposition(hold.clone(), None, &events, true)
-                .unwrap();
-        } else {
-            hold.snapshot.muted = true;
-            playback.apply_settings(hold.clone(), &events).unwrap();
+        let mut next = next_epoch(&playback);
+        match control {
+            "mute" => {
+                // The mute left before the session saw the close. It opens nothing.
+                let mut muted = original.clone();
+                muted.snapshot.muted = true;
+                playback.apply_settings(muted, &events).unwrap();
+                assert!(closed(&playback) && receiver.try_recv().is_err());
+                next.snapshot.muted = true;
+                playback.apply_settings(next.clone(), &events).unwrap();
+            }
+            "pause" => {
+                next.playing = false;
+                playback
+                    .reposition(next.clone(), None, &events, true)
+                    .unwrap();
+            }
+            "seek" => playback
+                .reposition(next.clone(), Some(17), &events, true)
+                .unwrap(),
+            _ => playback.apply_settings(next.clone(), &events).unwrap(),
         }
-        let held = receiver
+        let (epochs, held) = receiver
             .try_iter()
             .find_map(|event| match event {
-                Event::Paused { observation, .. } => Some(observation.pcm().unwrap().clone()),
+                Event::Ready {
+                    epochs,
+                    observation,
+                }
+                | Event::Paused {
+                    epochs,
+                    observation,
+                } => Some((epochs, observation.pcm().unwrap().clone())),
                 _ => None,
             })
             .unwrap();
-        let (entry, position) = if before_change { (0, 65) } else { (1, 0) };
-        assert_eq!(held.source_entry_id, entries[entry].id);
+        // A seek targets the drained track. Everything else continues the queue.
+        let (entry, position, rate) = if control == "seek" {
+            (0, 17, 48_000)
+        } else {
+            (1, 0, 44_100)
+        };
+        assert_eq!(epochs, next.snapshot.epochs, "{control}");
+        assert_eq!(held.source_entry_id, entries[entry].id, "{control}");
         assert_eq!(held.source_position_frames, position);
+        assert_eq!(held.format.sample_rate_hz(), rate);
         assert_eq!(held.submitted_frames, 0);
-        for _ in 0..8 {
-            assert!(!playback.step(&events).unwrap());
+        assert_eq!(playback.period.header().epochs, next.snapshot.epochs);
+        if matches!(control, "mute" | "pause") {
+            for _ in 0..8 {
+                assert!(!playback.step(&events).unwrap());
+            }
+            assert_eq!(playback.stream_position, 0);
+            next.playing = true;
+            next.snapshot.muted = false;
+            playback.apply_settings(next, &events).unwrap();
         }
-        assert_eq!(playback.stream_position, 0);
-        hold.playing = true;
-        hold.snapshot.muted = false;
-        playback.apply_settings(hold, &events).unwrap();
+        if control == "seek" {
+            // The rest of the drained track plays, and the output closes for the change again.
+            assert!(!step_until(&mut playback, &events, closed).unwrap());
+            assert_eq!(playback.last_counters.submitted, 48);
+            let again = next_epoch(&playback);
+            playback.apply_settings(again, &events).unwrap();
+        }
         assert!(step_until(&mut playback, &events, |_| false).unwrap());
         assert_eq!(playback.phase, RenderPhase::Finished);
         assert!(reopened(&playback));
         assert_eq!(playback.last_counters.submitted, 65);
-        let reopens = receiver
-            .try_iter()
-            .filter(|event| matches!(event, Event::Reconfiguring { .. }));
-        assert_eq!(reopens.count(), usize::from(before_change));
     }
 }
 
