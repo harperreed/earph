@@ -159,3 +159,91 @@ fn audio_body_uses_one_borrowed_header_and_rejects_geometry_before_allocation() 
         PlayerError::NumericRange
     );
 }
+
+#[test]
+fn a_state_with_volume_declares_both_commands_and_reports_both_values() {
+    let state = PlayerState::new(0, 150, 200).unwrap();
+    assert_eq!(
+        state.with_volume(Volume::new(40).unwrap(), true).to_value(),
+        json!({"volume":40,"muted":true,"output_delay_ms":0,"required_lead_time_ms":150,"min_buffer_ms":200,"supported_commands":["volume","mute"]})
+    );
+    assert!(Volume::new(101).is_err());
+    assert_eq!(Volume::FULL.get(), 100);
+}
+/// The specification gives the curve: amplitude = (volume / 100)^1.5.
+#[test]
+fn volume_maps_to_the_amplitude_curve_of_the_specification() {
+    let amplitude = |volume: u8| Volume::new(volume).unwrap().amplitude();
+    assert_eq!(amplitude(100), 1.0);
+    assert_eq!(amplitude(0), 0.0);
+    assert!((amplitude(50) - 0.5_f64.powf(1.5)).abs() < 1e-12);
+    assert!((amplitude(25) - 0.125).abs() < 1e-12);
+    for volume in 1..=100 {
+        assert!(amplitude(volume) > amplitude(volume - 1), "{volume}");
+        assert!(amplitude(volume) <= 1.0, "{volume}");
+    }
+}
+#[test]
+fn player_commands_decode_volume_and_mute_and_ignore_what_the_player_never_offered() {
+    let command =
+        |player: Value| PlayerCommand::decode(&message("server/command", json!({"player":player})));
+    assert_eq!(
+        command(json!({"command":"volume","volume":0,"unknown":1})),
+        Ok(Some(PlayerCommand::Volume(Volume::new(0).unwrap())))
+    );
+    assert_eq!(
+        command(json!({"command":"volume","volume":100})),
+        Ok(Some(PlayerCommand::Volume(Volume::FULL)))
+    );
+    assert_eq!(
+        command(json!({"command":"mute","mute":true})),
+        Ok(Some(PlayerCommand::Mute(true)))
+    );
+    assert_eq!(
+        command(json!({"command":"mute","mute":false})),
+        Ok(Some(PlayerCommand::Mute(false)))
+    );
+    // The player never offers this command, so it ignores it and leaves the value unvalidated.
+    assert_eq!(
+        command(json!({"command":"set_output_delay","output_delay_ms":9000})),
+        Ok(None)
+    );
+    assert_eq!(command(json!({"command":"dance"})), Ok(None));
+    // A command for another role, and another message, are no player command.
+    let other = message("server/command", json!({"source":{"command":"start"}}));
+    assert_eq!(PlayerCommand::decode(&other), Ok(None));
+    assert_eq!(
+        PlayerCommand::decode(&message("stream/end", json!({}))),
+        Ok(None)
+    );
+    assert_eq!(PlayerCommand::decode(&wire(4, vec![0; 17])), Ok(None));
+}
+/// The specification makes a value outside a fixed range a protocol error that closes the connection.
+#[test]
+fn a_player_command_outside_its_range_or_shape_is_an_error() {
+    let command =
+        |player: Value| PlayerCommand::decode(&message("server/command", json!({"player":player})));
+    for volume in [json!(101), json!(-1), json!(1_i64 << 40)] {
+        assert_eq!(
+            command(json!({"command":"volume","volume":volume})),
+            Err(PlayerError::NumericRange),
+            "{volume}"
+        );
+    }
+    for player in [
+        json!({"command":"volume"}),
+        json!({"command":"volume","volume":"50"}),
+        json!({"command":"volume","volume":50.5}),
+        json!({"command":"mute"}),
+        json!({"command":"mute","mute":1}),
+        json!({"command":7}),
+        json!({}),
+        json!(false),
+    ] {
+        assert_eq!(
+            command(player.clone()),
+            Err(PlayerError::Malformed),
+            "{player}"
+        );
+    }
+}

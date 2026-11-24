@@ -3,7 +3,9 @@
 use super::DriverError;
 use earph_sendspin::{
     message::Complete,
-    player::{MAX_CHUNK_WIRE_BYTES, PlayerEvent, PlayerState, PlayerSupport, StreamFormat},
+    player::{
+        MAX_CHUNK_WIRE_BYTES, PlayerCommand, PlayerEvent, PlayerState, PlayerSupport, StreamFormat,
+    },
     session::ApplicationMessage,
     timing::UsableMapping,
 };
@@ -71,6 +73,8 @@ pub(super) enum PlayerMetadata {
         from_timestamp_us: Option<i64>,
     },
     End,
+    /// A command that the sent player state offered.
+    Command(PlayerCommand),
 }
 impl From<PlayerEvent<'_>> for PlayerMetadata {
     fn from(event: PlayerEvent<'_>) -> Self {
@@ -97,9 +101,17 @@ impl From<PlayerEvent<'_>> for PlayerMetadata {
     }
 }
 impl PlayerMetadata {
-    pub fn borrow(self, message: &Complete) -> PlayerEvent<'_> {
-        let arrival = message.arrival;
+    pub fn command(self) -> Option<PlayerCommand> {
         match self {
+            Self::Command(command) => Some(command),
+            _ => None,
+        }
+    }
+    /// Returns the stream event. A command is none.
+    pub fn borrow(self, message: &Complete) -> Option<PlayerEvent<'_>> {
+        let arrival = message.arrival;
+        Some(match self {
+            Self::Command(_) => return None,
             Self::Start {
                 server_transmitted_us,
                 format,
@@ -126,7 +138,7 @@ impl PlayerMetadata {
                 arrival,
             },
             Self::End => PlayerEvent::End { arrival },
-        }
+        })
     }
 }
 /// Reserve queue storage plus the largest simultaneous consumer-held metadata population.

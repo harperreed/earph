@@ -294,7 +294,7 @@ use earph_sendspin::{
     },
 };
 use earph_sendspin::{
-    player::{PlayerEvent, PlayerState, PlayerSupport},
+    player::{PlayerCommand, PlayerEvent, PlayerState, PlayerSupport},
     timing::UsableMapping,
 };
 use futures_util::Stream;
@@ -583,7 +583,11 @@ impl EventLease {
             return None;
         };
         self.player_metadata
-            .map(|metadata| metadata.borrow(message))
+            .and_then(|metadata| metadata.borrow(message))
+    }
+    /// The volume or mute command of this `server/command`, typed once the sent player state offered it.
+    pub fn player_command(&self) -> Option<PlayerCommand> {
+        self.player_metadata.and_then(PlayerMetadata::command)
     }
     pub fn player_activation_generation(&self) -> Option<u64> {
         self.player.map(|p| p.activation_generation)
@@ -1162,6 +1166,8 @@ struct Pump {
     profile: Profile,
     player_stream_active: bool,
     player_state: Option<StateUpdate>,
+    /// Whether the player state that reached the socket offers the volume and mute commands.
+    commands_offered: bool,
     /// Whether the latest proposed activation ran on a long-term pairing record.
     paired: bool,
     /// The server sent `server/unpair`. The connection ends once the goodbye left.
@@ -1263,6 +1269,7 @@ impl Pump {
                             self.player_stream_active = false;
                         }
                     }
+                    self.commands_offered = false;
                     self.shared.publish(SessionEvent::Activated(notice))?;
                 }
                 SessionEvent::Message(message) => {
@@ -1297,6 +1304,12 @@ impl Pump {
                                 }
                                 PlayerEvent::Clear { .. } => {}
                             }
+                        } else if player.participating && self.commands_offered {
+                            // The server may send only what the state that it received offers.
+                            // Before that state left, a command stays unvalidated and untyped.
+                            metadata = PlayerCommand::decode(&message)
+                                .map_err(|_| DriverError::Protocol)?
+                                .map(PlayerMetadata::Command);
                         }
                     }
                     self.shared
@@ -1352,10 +1365,8 @@ impl Pump {
             update.generation,
             update.mapping,
         )?;
-        if self.player_state.is_some() {
-            return Err(DriverError::Busy);
-        }
-        if !self.session.probe_write_ready() {
+        // An earlier state still waits for its flush. The producer declares again after it.
+        if self.player_state.is_some() || !self.session.probe_write_ready() {
             return self.shared.publish(SessionEvent::Unsent(update.message()));
         }
         match self
@@ -1394,6 +1405,7 @@ impl Pump {
                 .ok_or(DriverError::Admission)?;
             player.state_sent = true;
             player.available = update.available;
+            self.commands_offered = update.state.offers_commands();
         }
         Ok(())
     }
@@ -1489,6 +1501,7 @@ async fn run(
         profile,
         player_stream_active: false,
         player_state: None,
+        commands_offered: false,
         paired: false,
         unpaired: false,
     };

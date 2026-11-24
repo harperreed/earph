@@ -86,12 +86,72 @@ impl PlayerSupport {
         json!({"supported_formats":[StreamFormat::PCM.to_value()],"buffer_capacity":self.buffer_capacity})
     }
 }
+/// A player volume from 0 to 100. The specification defines it as perceived loudness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Volume(u8);
+impl Volume {
+    pub const FULL: Self = Self(100);
+    pub fn new(value: u8) -> Result<Self, PlayerError> {
+        if value > 100 {
+            return Err(PlayerError::NumericRange);
+        }
+        Ok(Self(value))
+    }
+    pub fn get(self) -> u8 {
+        self.0
+    }
+    /// The gain for samples, from the curve that the specification gives: `(volume / 100)^1.5`.
+    /// 100 is exactly 1.0 and 0 is exactly 0.0, so no volume amplifies.
+    pub fn amplitude(self) -> f64 {
+        (f64::from(self.0) / 100.0).powf(1.5)
+    }
+}
+/// A command that the server sends to a player that offered it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayerCommand {
+    Volume(Volume),
+    Mute(bool),
+}
+impl PlayerCommand {
+    /// Reads the player object of a `server/command`. Call it only after the player offered both commands.
+    /// `None` is another message, a command without a player object, or a command that this player never offers.
+    /// A value outside its fixed range is an error: the specification then closes the connection.
+    pub fn decode(complete: &Complete) -> Result<Option<Self>, PlayerError> {
+        if complete.id != 0 {
+            return Ok(None);
+        }
+        let envelope = Envelope::parse(&complete.body).map_err(|_| PlayerError::Malformed)?;
+        if envelope.kind != "server/command" {
+            return Ok(None);
+        }
+        let Some(player) = envelope.payload.get("player") else {
+            return Ok(None);
+        };
+        let field = |name| player.as_object().and_then(|object| object.get(name));
+        let command = field("command").and_then(Value::as_str);
+        Ok(match command.ok_or(PlayerError::Malformed)? {
+            "volume" => {
+                let volume = field("volume").and_then(Value::as_i64);
+                let volume = u8::try_from(volume.ok_or(PlayerError::Malformed)?);
+                let volume = volume.map_err(|_| PlayerError::NumericRange)?;
+                Some(Self::Volume(Volume::new(volume)?))
+            }
+            "mute" => {
+                let mute = field("mute").and_then(Value::as_bool);
+                Some(Self::Mute(mute.ok_or(PlayerError::Malformed)?))
+            }
+            _ => None,
+        })
+    }
+}
 /// Numeric player state only. Engine must independently establish availability and authority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerState {
     output_delay_ms: u32,
     required_lead_time_ms: u64,
     min_buffer_ms: u32,
+    /// Present for a player that offers the volume and mute commands.
+    volume: Option<(Volume, bool)>,
 }
 impl PlayerState {
     pub fn new(
@@ -109,10 +169,28 @@ impl PlayerState {
             output_delay_ms,
             required_lead_time_ms,
             min_buffer_ms,
+            volume: None,
         })
     }
+    /// Offers the volume and mute commands and reports both values, as the specification requires together.
+    pub fn with_volume(self, volume: Volume, muted: bool) -> Self {
+        Self {
+            volume: Some((volume, muted)),
+            ..self
+        }
+    }
+    /// True when this state offers the volume and mute commands.
+    pub fn offers_commands(self) -> bool {
+        self.volume.is_some()
+    }
     pub fn to_value(self) -> Value {
-        json!({"output_delay_ms":self.output_delay_ms,"required_lead_time_ms":self.required_lead_time_ms,"min_buffer_ms":self.min_buffer_ms,"supported_commands":[]})
+        let mut state = json!({"output_delay_ms":self.output_delay_ms,"required_lead_time_ms":self.required_lead_time_ms,"min_buffer_ms":self.min_buffer_ms,"supported_commands":[]});
+        if let Some((volume, muted)) = self.volume {
+            state["volume"] = json!(volume.get());
+            state["muted"] = json!(muted);
+            state["supported_commands"] = json!(["volume", "mute"]);
+        }
+        state
     }
 }
 
@@ -195,7 +273,7 @@ impl<'a> PlayerEvent<'a> {
             "stream/end" => {
                 (targets_player(payload)? && participating).then_some(Self::End { arrival })
             }
-            // No player commands were offered, so their payloads remain unvalidated.
+            // `PlayerCommand::decode` reads a `server/command`, once the player offered commands.
             _ => None,
         })
     }

@@ -102,6 +102,7 @@ mod player_tests {
                 profile: Profile::Player(PlayerSupport::new(1048576).unwrap()),
                 player_stream_active: false,
                 player_state: None,
+                commands_offered: false,
                 paired: false,
                 unpaired: false,
             },
@@ -366,6 +367,7 @@ mod player_flush_tests {
     use super::player_tests::{activate, pump, pump_on};
     use super::*;
     use crate::sendspin::session_fixture as fixture;
+    use earph_sendspin::player::Volume;
     use futures_util::StreamExt;
     use serde_json::json;
     fn mapping(p: &mut Pump, peer: &mut crate::sendspin::session_fixture::Peer) -> UsableMapping {
@@ -768,6 +770,117 @@ mod player_flush_tests {
             json!({"type":"client/goodbye","payload":{"reason":"unpaired"}})
         );
         assert!(!p.session.application_pending());
+    }
+    /// Declares a player state and completes its writes, as a flushed socket does.
+    fn declare(p: &mut Pump, mapping: UsableMapping, state: PlayerState) {
+        let update = StateUpdate {
+            generation: 1,
+            mapping,
+            state,
+            available: true,
+        };
+        p.send_player_state(update).unwrap();
+        let now = p.clock.domain.milliseconds();
+        while let Some(write) = p.session.next_write(now).unwrap() {
+            p.session
+                .complete_write(write.id, WriteResult::Complete, now)
+                .unwrap();
+            p.player_state_written().unwrap();
+        }
+    }
+    /// Passes one `server/command` for the player through the pump.
+    fn command(
+        p: &mut Pump,
+        peer: &mut fixture::Peer,
+        player: serde_json::Value,
+    ) -> Result<(), DriverError> {
+        let now = p.clock.domain.milliseconds();
+        let events = peer
+            .send_json(
+                &mut p.session,
+                "server/command",
+                json!({"player":player}),
+                now,
+            )
+            .unwrap();
+        p.events(events)
+    }
+    /// Returns the typed command of the next `server/command` that the consumer reads.
+    fn next_command(p: &Pump) -> Option<PlayerCommand> {
+        let observer = SendspinObserver {
+            shared: p.shared.clone(),
+        };
+        loop {
+            let lease = observer
+                .next_event()
+                .expect("the consumer sees the command");
+            if matches!(lease.event(), SessionEvent::Message(_)) {
+                assert!(lease.player_event().is_none());
+                return lease.player_command();
+            }
+            assert_eq!(lease.player_command(), None);
+        }
+    }
+    /// The specification lets the server send only the commands of the latest state that it received.
+    #[test]
+    fn a_player_command_is_typed_only_after_the_sent_state_offered_it() {
+        let (mut p, mut peer) = pump();
+        activate(&mut p, &mut peer);
+        let mapping = mapping(&mut p, &mut peer);
+        let state = PlayerState::new(0, 100, 50).unwrap();
+        // No state left yet, so the player offered nothing. The value stays unvalidated.
+        command(&mut p, &mut peer, json!({"command":"volume","volume":300})).unwrap();
+        assert_eq!(next_command(&p), None);
+        declare(&mut p, mapping, state);
+        command(&mut p, &mut peer, json!({"command":"mute","mute":true})).unwrap();
+        assert_eq!(next_command(&p), None, "this state offered no command");
+        declare(&mut p, mapping, state.with_volume(Volume::FULL, false));
+        command(&mut p, &mut peer, json!({"command":"volume","volume":40})).unwrap();
+        assert_eq!(
+            next_command(&p),
+            Some(PlayerCommand::Volume(Volume::new(40).unwrap()))
+        );
+        command(&mut p, &mut peer, json!({"command":"mute","mute":true})).unwrap();
+        assert_eq!(next_command(&p), Some(PlayerCommand::Mute(true)));
+        command(
+            &mut p,
+            &mut peer,
+            json!({"command":"set_output_delay","output_delay_ms":7}),
+        )
+        .unwrap();
+        assert_eq!(next_command(&p), None);
+        // The specification makes a value outside its range a protocol error.
+        let refused = command(&mut p, &mut peer, json!({"command":"volume","volume":101}));
+        assert_eq!(refused, Err(DriverError::Protocol));
+    }
+    /// A changed volume needs a new state while the previous state may still wait for its flush.
+    #[test]
+    fn a_second_state_behind_an_unflushed_one_returns_unsent_and_keeps_the_connection() {
+        let (mut p, mut peer) = pump();
+        activate(&mut p, &mut peer);
+        let mapping = mapping(&mut p, &mut peer);
+        let update = |volume| StateUpdate {
+            generation: 1,
+            mapping,
+            state: PlayerState::new(0, 100, 50)
+                .unwrap()
+                .with_volume(Volume::new(volume).unwrap(), false),
+            available: true,
+        };
+        p.send_player_state(update(100)).unwrap();
+        assert!(p.session.application_pending());
+        p.send_player_state(update(40)).unwrap();
+        let observer = SendspinObserver {
+            shared: p.shared.clone(),
+        };
+        let mut unsent = vec![];
+        while let Some(lease) = observer.next_event() {
+            if let SessionEvent::Unsent(message) = lease.event() {
+                unsent.push(message.body.clone());
+            }
+        }
+        assert_eq!(unsent, [update(40).message().body]);
+        assert!(p.player_state.is_some(), "the first state still waits");
     }
     fn runtime() -> tokio::runtime::Runtime {
         tokio::runtime::Builder::new_current_thread()
