@@ -87,9 +87,6 @@
       "software_record",
       "physical_setup"
     ],
-    "SAFE-02": [
-      "software_record"
-    ],
     "SAFE-03": [
       "software_record",
       "physical_setup"
@@ -102,9 +99,6 @@
     ],
     "SAFE-06": [
       "software_record"
-    ],
-    "PROF-01": [
-      "physical_setup"
     ],
     "PROF-02": [
       "software_record",
@@ -562,6 +556,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+        "scope": "scoped"
       }
     ],
     "SRC-05": [
@@ -1018,6 +1016,10 @@
       {
         "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-safety-and-named-profiles-20261124.json",
+        "scope": "complete"
       }
     ],
     "SAFE-03": [
@@ -1112,6 +1114,10 @@
       {
         "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-safety-and-named-profiles-20261124.json",
+        "scope": "complete"
       }
     ],
     "PROF-02": [
@@ -1361,6 +1367,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "scope": "scoped"
       }
     ],
@@ -1725,6 +1735,10 @@
     "AC-18": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "scope": "scoped"
       }
     ],

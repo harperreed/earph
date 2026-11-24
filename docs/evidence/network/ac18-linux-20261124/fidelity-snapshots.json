@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "evidence_id": "source-format-fidelity-linux-20261124",
+  "date": "2026-11-24",
+  "requirement_ids": [
+    "SRC-04",
+    "OBS-01"
+  ],
+  "acceptance_ids": [
+    "AC-18"
+  ],
+  "status": "partial",
+  "scope": "A new local offline transcode and two Earph renders, with separate retained HTTP/UPnP and Sendspin observations.",
+  "offline_fixture": {
+    "build": {
+      "cargo_profile_class": {
+        "unavailable_reason": null,
+        "value": "debug"
+      },
+      "commit": {
+        "unavailable_reason": null,
+        "value": "4ecfaf380801945247dcfc8a9d25f455d33c2bed"
+      },
+      "compiler": {
+        "unavailable_reason": null,
+        "value": {
+          "channel": "stable",
+          "commit": {
+            "unavailable_reason": null,
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+          },
+          "major": 1,
+          "minor": 98,
+          "patch": 1
+        }
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "input_set_version": 1,
+      "producer": "engine_package",
+      "source_dirty": {
+        "unavailable_reason": null,
+        "value": false
+      },
+      "source_inputs_sha256": "d9e98e6db68334c283064b4684a38620bca0f942a5b21fc14003c6b5f509e652",
+      "target": {
+        "unavailable_reason": null,
+        "value": "x86_64-unknown-linux-gnu"
+      }
+    },
+    "observations": {
+      "ffmpeg": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+      "engine_sha256": "30915d80c8694ed15a5d009767757b984a3797884f5a8fe0f95b1fc665610c5e",
+      "inputs": {
+        "original.flac": {
+          "codec_name": "flac",
+          "sample_rate": "192000",
+          "channels": 2,
+          "duration_ts": 4096,
+          "bits_per_raw_sample": "24",
+          "sha256": "259fb41926e3fa50a977452c0583560c99be6fecca9e57a7488090cd4c7ea4a3"
+        },
+        "transcoded.flac": {
+          "codec_name": "flac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "duration_ts": 1024,
+          "bits_per_raw_sample": "16",
+          "sha256": "8c24c8e59646f805b76d386ee9e5c390a1c63213b466da6de592c873e39697e5"
+        }
+      },
+      "runs": {
+        "unity": {
+          "status": "pass",
+          "input_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "signed16"
+          },
+          "output_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "signed16"
+          },
+          "gain_db": 0.0,
+          "ramp_frames": 0,
+          "quantum_frames": 64,
+          "graph_hash": "6ab626b62c966e7221853bd78b043202e706fb7715ce6ec413278789ceb1f56a",
+          "source_frames": 1024,
+          "capture_frames": 1024,
+          "capture_bytes": 4096,
+          "capture_sha256": "729fa76ef5613bf1ad5085661431062e383ecc77eaa30d199507bb99b4233117",
+          "saturation_count": 0,
+          "output_peak": 0.1322021484375
+        },
+        "attenuated": {
+          "status": "pass",
+          "input_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "signed16"
+          },
+          "output_format": {
+            "sample_rate_hz": 48000,
+            "channels": "stereo",
+            "representation": "signed24"
+          },
+          "gain_db": -6.0,
+          "ramp_frames": 0,
+          "quantum_frames": 64,
+          "graph_hash": "6ab626b62c966e7221853bd78b043202e706fb7715ce6ec413278789ceb1f56a",
+          "source_frames": 1024,
+          "capture_frames": 1024,
+          "capture_bytes": 6144,
+          "capture_sha256": "0efdbe11d33ac5734c2395dbb9cbf7043603e5090bca5ea8aea514d641e85420",
+          "saturation_count": 0,
+          "output_peak": 0.06625807285308838
+        }
+      },
+      "reference_pcm_sha256": "729fa76ef5613bf1ad5085661431062e383ecc77eaa30d199507bb99b4233117",
+      "unity_exact": true,
+      "attenuated_max_error_lsb": 0,
+      "compared_channel_samples": 2048
+    },
+    "recipe": {
+      "source": "Pack ((i * 7919) % 2000000) - 1000000 as signed little-endian 24-bit PCM for i = 0..8191 inclusive. Interleave consecutive samples into two channels.",
+      "source_pcm_sha256": "bd5850e84977a85f78eeda31ebaba909e332dead019b37b6a9354d3693f0623a",
+      "encode": "ffmpeg -nostdin -loglevel error -threads 1 -f s24le -ar 192000 -ac 2 -i original.s24le -map_metadata -1 -flags:a +bitexact -fflags +bitexact -c:a flac original.flac",
+      "transcode": "ffmpeg -nostdin -loglevel error -threads 1 -i original.flac -map_metadata -1 -ar 48000 -sample_fmt s16 -flags:a +bitexact -fflags +bitexact -c:a flac transcoded.flac",
+      "reference": "ffmpeg -nostdin -loglevel error -threads 1 -i transcoded.flac -f s16le -c:a pcm_s16le reference.s16le",
+      "graph": "Schema 1. Connect input -> bypass -> output using those literal node IDs and kinds. All nodes use float64 stereo PCM at 48000 Hz, a 64-frame maximum quantum and port zero.",
+      "render": "earph-engine render-graph --graph bypass.json --sample-format FORMAT --gain-db GAIN --ramp-frames 0 --quantum 64 --output NEW_DIR -- transcoded.flac",
+      "checks": "Compare unity S16 bytes against the decoded FFmpeg reference. Compare each little-endian S24 sample against round(S16 * 256 * 10^(-6/20)). Both renders must finalize, process 1024 frames and report zero saturation."
+    }
+  },
+  "real_owner_and_worker_cases": {
+    "source_commit": "676981de52213dd58de94d0361a339f8a0e61cb1",
+    "suite": "scripts/check",
+    "suite_log_sha256": "bc628c69cca236595eaa401dff9c0d6d30fbb5ac7a739eaf4b52154d0d9514da",
+    "passed": [
+      "network_playback::network_owner_keeps_the_declared_received_and_output_formats_apart",
+      "worker::sendspin_tests::the_source_reports_its_received_and_output_formats_apart_and_no_original",
+      "gui::signal_path::tests::http_widgets_show_received_format_unknown_total_and_separate_output_progress",
+      "idle_signal_path_is_owner_bound_but_shareable_content_has_no_private_ids",
+      "an_original_format_must_hold_a_declared_value_or_a_reason",
+      "upnp::didl::tests::anything_less_than_one_complete_declaration_gives_nothing",
+      "upnp::didl::tests::one_resource_with_a_complete_declaration_gives_its_format"
+    ],
+    "http": "A standalone owner staged a single DIDL resource declaring 192 kHz stereo/24-bit. It decoded a separate generated 48 kHz stereo/24-bit FLAC, opened software output, reported the declaration separately and checked that output matched the received format. An opaque metadata run reported original format as not_declared.",
+    "sendspin": "A worker used an authenticated local peer and software capture. Before stream start it reported no_stream and an open 48 kHz/S16 stereo output. While streaming it reported received and output independently; its original remained not_declared. Close changed output to no_output.",
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ],
+    "inspector": "The HTTP widget test showed the received FLAC format and output format. The idle API diagnostic retained all three named unknown segments."
+  },
+  "named_server": {
+    "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+    "record_sha256": "14fcd0e29bc15f3dfeac9a12d3ea4db77bc4f5095556d84fb62f762e3a8167d8",
+    "music_assistant": {
+      "version": "2.10.12",
+      "source_commit": "6ab5bfa63f02d0daa237d342097a42feae5c5aae",
+      "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97"
+    },
+    "earph": {
+      "fixture_compiled_root_head": "486760081d49a4bcd7500f13400a50369a6ded42",
+      "engine_sha256": "36ac0a5eb091a24da197efeab2ff6676890f152e90221df2cba7da8ac5b2d28d"
+    },
+    "observed": {
+      "received_format": {
+        "channels": "stereo",
+        "representation": "signed24",
+        "sample_rate_hz": 48000
+      },
+      "backend_client_format": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000
+      },
+      "backend_measurement_boundary": "alsa_client_negotiation",
+      "physical_preservation_verified": false
+    },
+    "pcm_comparison": {
+      "frames": 2048,
+      "maximum_error_lsb": 0,
+      "graph_gain": 0.5
+    },
+    "scope": "The archived Music Assistant TRACK run measured 2048 frames on the Linux ALSA file-to-null client. It did not record the three modern source fields after a deliberate upstream transcode."
+  },
+  "remaining": [
+    "The offline transcode did not traverse the network owner in this run. Its result and the retained network sessions qualify different paths.",
+    "The Rust HTTP inspector shows received and output formats. The current record has no GUI view of a declared original or Sendspin triple, or same-session GUI/API comparison around gain or sync changes.",
+    "These runs establish no macOS source-format inspector result, firmware behavior or physical output preservation."
+  ]
+}

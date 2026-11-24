@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "evidence_id": "owner-sample-safety-and-named-profiles-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "source_commit": "eaa3442de135f0195c4e60e9e5af207a53e21a0d",
+  "requirement_ids": [
+    "SAFE-02",
+    "PROF-01"
+  ],
+  "requirements": {
+    "SAFE-02": "pass",
+    "PROF-01": "pass"
+  },
+  "acceptance_ids": [
+
+  ],
+  "scope": "Software sample safety and the saved named-profile contract. AC-33 controller behavior and AC-35 physical setup selection keep their own acceptance evidence.",
+  "sample_safety": {
+    "headroom": {
+      "rejected_gain_linear": 101.0,
+      "safety_refusals": 8,
+      "working_graph": "The active and configured graphs, configuration revision and graph epoch matched the baseline. The service returned to 2172271 resident bytes, no candidate and zero pending retirements."
+    },
+    "nonfinite": [
+      {
+        "point": "fir_output",
+        "injected": "quiet NaN",
+        "state": {
+          "transport": "failed",
+          "muted": true,
+          "error": "OUTPUT_FAULT"
+        },
+        "capture_frames": 448
+      },
+      {
+        "point": "quantizer_input",
+        "injected": "quiet NaN",
+        "state": {
+          "transport": "failed",
+          "muted": true,
+          "error": "OUTPUT_FAULT"
+        },
+        "capture_frames": 448
+      }
+    ],
+    "finite_overrange": {
+      "injected": [
+        1.25,
+        -1.25
+      ],
+      "captured_frames": 196864,
+      "altered_frame": 448,
+      "captured_signed16": [
+        32767,
+        -32768
+      ],
+      "capture_sha256": "31f9fbf6ac6410b354812864989c32922385e1998bef11957a6616ee22973c50",
+      "reported_saturations": 2,
+      "reported_fidelity": {
+        "protective_alteration": "saturated",
+        "modified": true
+      }
+    },
+    "clean_comparison": "The separate executable test observed zero saturated samples and protective_alteration none. Its configured processing still reported modified true."
+  },
+  "named_profile": {
+    "observed_document": {
+      "schema_version": 1,
+      "id": "autoeq",
+      "revision": 1,
+      "name": "Synthetic profile",
+      "graph_sha256": "2f5e9e72f7c30139ba771953fb6894168e01c99bf830e50d12bd1741cc31cc56",
+      "source_policy": "local_file",
+      "fidelity": "compatible_conversion",
+      "output": {
+        "backend": "alsa",
+        "route": "system",
+        "device_id": "fixture",
+        "manual_setup": "headphones"
+      },
+      "volume": {
+        "mode": "software",
+        "software_cap_db": -20.0,
+        "hardware_cap_db": null
+      },
+      "latency": {
+        "mode": "balanced",
+        "max_resident_bytes": 268435456,
+        "max_preparation_bytes": 268435456,
+        "max_latency_frames": null
+      }
+    },
+    "profile_sha256": "8d6c6a46601da6e077eb18a02fd125c19f5373557427ca80da72d4b6671bf686",
+    "object_check": "The retained AC-30 producer package and consumer store contained byte-identical profile and graph objects. Their hashes match the published manifest.",
+    "revision_check": "The owner test saved and updated the separate headphones profile. A stale edit returned STALE_REVISION and a restarted owner returned revision 2."
+  },
+  "retained_test_run": {
+    "log_sha256": "f7d496e562bf8c0787583e89cf14f2cb0c13b9e45f182eca0008c89a4ac3e950",
+    "passing_cases": {
+      "real_owner_saves_updates_resolves_and_restores_without_output_authority": "The owner created revision 1, updated the same name and ID, rejected a stale revision and returned revision 2 after restart.",
+      "real_owner_create_get_list_resolve_and_update_publish_exact_saved_intent_without_application": "The desktop client created, listed, fetched, manually resolved and updated the saved intent against the real owner.",
+      "executable_headroom_refuses_a_clipping_graph_and_a_clean_run_reports_no_alteration": "The owner refused gain 1000, allowed a safe graph and reported protective_alteration none after rendering with zero saturations."
+    },
+    "scope": "Only the named passing tests support this record. The integrated log also reported an unrelated SSDP receipt timeout."
+  },
+  "linked_evidence": [
+    {
+      "path": "../dsp/ac31-linux-20261124/dsp-safety-tests.json",
+      "sha256": "7af2e060d9c15875817c5dde7dfddadb2af5e8f49496495fd7033df68428aa6c",
+      "covers": "Unsafe gain refusal before graph activation."
+    },
+    {
+      "path": "../dsp/ac31-linux-20261124/fault-events.json",
+      "sha256": "398af41f2c4a8719bd3b31bb28b1b58cbb19aa1ec6e5159c7de9d48c401b608a",
+      "covers": "Two non-finite injection points, captured PCM and finite clipping with the actual reported fidelity."
+    },
+    {
+      "path": "../dsp/ac30-linux-20261124/asset-manifest.json",
+      "sha256": "a4a60fde469e0b62352cc53a1034ae6ae66c5b64cebc1ee24329d7984ed757e7",
+      "covers": "Published profile and graph hashes independently matched to the retained producer and consumer object bytes."
+    },
+    {
+      "path": "../../../crates/earph-engine/tests/profiles.rs",
+      "sha256": "5cf69c858328eda72cdf6d4f34a6c403547c602ff64fd62a0e3170fe22448579",
+      "covers": "Owner create, revision conflict and restart assertions."
+    },
+    {
+      "path": "../../../crates/earph-desktop/tests/gui_profiles.rs",
+      "sha256": "83444873ec404804ce1783034477edba310f807ea706144a0658d17b8cae8268",
+      "covers": "Named profile flow through the desktop client and a real owner."
+    },
+    {
+      "path": "../../../crates/earph-engine/tests/service_playback.rs",
+      "sha256": "c59384f15c31c3142f2ca4107d17f41cc6a045b16c7db76bbeda8a1c1bd3451e",
+      "covers": "Executable control and clean-render fidelity comparison."
+    }
+  ],
+  "limits": [
+    "The safety evidence covers the prepared f64 graph and PCM quantization path. It makes no hardware signal or acoustic claim.",
+    "The profile stores output and latency policy as intent. A saved policy does not qualify a physical setup, a hardware volume control or a latency deadline."
+  ]
+}
