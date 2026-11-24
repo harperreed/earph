@@ -154,7 +154,7 @@ pub(super) enum SourcePoll {
     End,
 }
 pub(super) enum Reader {
-    Local(LocalFile),
+    Local(Box<LocalFile>),
     Http(Box<HttpSource>),
 }
 impl Reader {

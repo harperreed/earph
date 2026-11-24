@@ -437,7 +437,7 @@ impl Track {
                 )?;
                 Ok(Self {
                     entry: Some(entry),
-                    file: Reader::Local(file),
+                    file: Reader::Local(Box::new(file)),
                     packet,
                     offset: 0,
                 })

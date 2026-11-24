@@ -158,6 +158,7 @@ pub struct StreamingFlac {
     pcm: PcmState,
     track_id: u32,
     ended: bool,
+    decoded_packets: u64,
     failure: Option<EngineError>,
 }
 impl StreamingFlac {
@@ -223,6 +224,7 @@ impl StreamingFlac {
             pcm,
             track_id,
             ended: false,
+            decoded_packets: 0,
             failure: None,
         })
     }
@@ -232,6 +234,10 @@ impl StreamingFlac {
     pub fn total_frames(&self) -> Option<u64> {
         self.pcm.total_frames
     }
+    /// Number of FLAC packets admitted, independently of the number of published PCM blocks.
+    pub fn decoded_packets(&self) -> u64 {
+        self.decoded_packets
+    }
     pub fn next_frame(&mut self) -> Result<Option<DecodedPcmFrame>, EngineError> {
         if let Some(error) = self.failure {
             return Err(error);
@@ -240,7 +246,12 @@ impl StreamingFlac {
             return Ok(None);
         }
         lock(&self.guard).remaining = RAW_BYTES;
-        let result = self.decode_frame();
+        let result = loop {
+            match self.decode_frame() {
+                Ok(None) if !self.ended => continue,
+                result => break result,
+            }
+        };
         if let Err(error) = result {
             self.failure = Some(error);
         }
@@ -265,7 +276,7 @@ impl StreamingFlac {
                 return Err(INVALID);
             }
             self.ended = true;
-            return Ok(None);
+            return self.pcm.finish();
         };
         if packet.data.len() > 1048576 || packet.block_dur().get() > MAX_FRAMES as u64 {
             return Err(BUDGET);
@@ -290,9 +301,10 @@ impl StreamingFlac {
         if audio.frames() as u64 != packet.block_dur().get() {
             return Err(INVALID);
         }
-        let frame = self.pcm.convert(audio)?.ok_or(INVALID)?;
+        let frame = self.pcm.convert(audio)?;
         lock(&self.guard).drain(packet.data.len());
-        Ok(Some(frame))
+        self.decoded_packets += 1;
+        Ok(frame)
     }
 }
 

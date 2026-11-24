@@ -410,21 +410,22 @@ fn decode(reader: earph_network::MediaReader, shared: &Shared, observer: &FetchO
         drop(state);
         // Decoder and transport reads never run under either publication lock.
         let result = decoder.next_frame();
+        let mut state = shared.lock();
+        state.decoded_packets = decoder.decoded_packets();
         match result {
             Ok(Some(frame)) => {
-                let mut state = shared.lock();
                 state.observe_transport(observer.observation().terminal);
                 if state.outcome.is_some() {
                     return;
                 }
-                state.decoded_packets += 1;
                 state.pending = Some(frame);
             }
             Ok(None) => {
-                shared.lock().eof = true;
+                state.eof = true;
                 return;
             }
             Err(error) => {
+                drop(state);
                 decode_failure(shared, observer, error);
                 return;
             }

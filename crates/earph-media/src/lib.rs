@@ -133,13 +133,13 @@ impl LocalFile {
             .expect("local files require known duration")
     }
     pub fn next_block(&mut self) -> Result<Option<PcmBlock>, EngineError> {
+        if let Some(block) = self.pending.take() {
+            return Ok(Some(block));
+        }
         match self.state {
             ReadState::Failed => return Err(INVALID),
             ReadState::SeekedEnd | ReadState::Ended => return Ok(None),
             ReadState::Reading => {}
-        }
-        if let Some(block) = self.pending.take() {
-            return Ok(Some(block));
         }
         let result = self.decode_block();
         if result.is_err() {
@@ -157,29 +157,29 @@ impl LocalFile {
         // A failed native seek may have changed reader state. Never expose the old pending block.
         self.pending = None;
         self.state = ReadState::Failed;
-        if frame < self.total_frames() {
+        let actual = if frame < self.total_frames() {
+            let from = self.pcm.seek_from(frame);
             let result = self
                 .reader
                 .seek(
                     SeekMode::Accurate,
                     SeekTo::Timestamp {
-                        ts: Timestamp::new(frame as i64),
+                        ts: Timestamp::new(from as i64),
                         track_id: self.track_id,
                     },
                 )
                 .map_err(|_| INVALID)?;
             let actual = u64::try_from(result.actual_ts.get()).map_err(|_| INVALID)?;
-            if actual > frame {
+            if actual > from {
                 return Err(INVALID);
             }
-            self.pcm.position = actual;
+            actual
         } else {
-            self.pcm.position = frame;
-        }
+            frame
+        };
         self.decoder.reset();
-        self.pcm.discard_until = frame;
+        self.pcm.reset_seek(actual, frame);
         self.epochs = epochs;
-        self.pcm.sequence = 0;
         self.state = if frame == self.total_frames() {
             ReadState::SeekedEnd
         } else {
@@ -188,14 +188,14 @@ impl LocalFile {
         Ok(())
     }
     fn decode_block(&mut self) -> Result<Option<PcmBlock>, EngineError> {
-        if self.pcm.position == self.total_frames() {
-            if self.reader.next_packet().map_err(|_| INVALID)?.is_some() {
-                return Err(INVALID);
+        let frame = loop {
+            if self.pcm.position == self.total_frames() {
+                if self.reader.next_packet().map_err(|_| INVALID)?.is_some() {
+                    return Err(INVALID);
+                }
+                self.state = ReadState::Ended;
+                break self.pcm.finish()?;
             }
-            self.state = ReadState::Ended;
-            return Ok(None);
-        }
-        loop {
             let packet = self
                 .reader
                 .next_packet()
@@ -211,21 +211,24 @@ impl LocalFile {
                 return Err(INVALID);
             }
             let audio = self.decoder.decode(&packet).map_err(|_| INVALID)?;
-            let Some(frame) = self.pcm.convert(audio)? else {
-                continue;
-            };
-            let block = PcmBlock::new(
-                BlockHeader {
-                    epochs: self.epochs,
-                    sequence: frame.sequence(),
-                    frame_position: frame.frame_position(),
-                    frame_count: frame.frame_count(),
-                    format: self.pcm.format,
-                    time_domain: TimeDomain::LocalFrames,
-                },
-                frame.into_samples(),
-            )?;
-            return Ok(Some(block));
-        }
+            if let Some(frame) = self.pcm.convert(audio)? {
+                break Some(frame);
+            }
+        };
+        frame
+            .map(|frame| {
+                PcmBlock::new(
+                    BlockHeader {
+                        epochs: self.epochs,
+                        sequence: frame.sequence(),
+                        frame_position: frame.frame_position(),
+                        frame_count: frame.frame_count(),
+                        format: self.pcm.format,
+                        time_domain: TimeDomain::LocalFrames,
+                    },
+                    frame.into_samples(),
+                )
+            })
+            .transpose()
     }
 }

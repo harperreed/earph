@@ -264,3 +264,219 @@ fn oversized_container_metadata_is_rejected_before_probe() {
         ErrorCode::ResourceBudgetExceeded
     );
 }
+
+const RIFF_PACKET: usize = 1152;
+
+fn marker_wave(name: &str, frames: usize, runs: &[std::ops::Range<usize>]) -> (PathBuf, Vec<i32>) {
+    let path = wave(name, 24, 2, frames);
+    let mut bytes = fs::read(&path).unwrap();
+    let mut expected = Vec::new();
+    for (i, word) in bytes[44..].chunks_exact_mut(3).enumerate() {
+        let frame = i / 2;
+        let marker = runs.iter().any(|r| r.contains(&frame));
+        let high = if marker && frame.is_multiple_of(2) {
+            5
+        } else if marker {
+            0xfa
+        } else {
+            0
+        };
+        word.copy_from_slice(&[i as u8, (i >> 8) as u8, high]);
+        expected.push(i32::from_le_bytes([
+            word[0],
+            word[1],
+            high,
+            if high == 0xfa { 255 } else { 0 },
+        ]));
+    }
+    fs::write(&path, bytes).unwrap();
+    (path, expected)
+}
+
+fn marker_flac(wav: &std::path::Path) -> Vec<u8> {
+    let path = wav.with_extension("flac");
+    let encoded = std::process::Command::new("ffmpeg")
+        .args(["-nostdin", "-v", "error", "-y", "-i"])
+        .arg(wav)
+        .args(["-c:a", "flac", "-frame_size", "1152"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        encoded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&encoded.stderr)
+    );
+    fs::read(path).unwrap()
+}
+
+#[test]
+fn split_dop_is_refused_before_either_reader_publishes_a_marker() {
+    use earph_media::StreamingFlac;
+    let start = RIFF_PACKET - 8;
+    let (path, _) = marker_wave(
+        "crossing.wav",
+        RIFF_PACKET * 2,
+        std::slice::from_ref(&(start..start + 16)),
+    );
+    let mut local = LocalFile::open(&path, Epochs::default()).unwrap();
+    let first = local.next_block().unwrap().unwrap();
+    assert_eq!(first.header().frame_count, start as u64);
+    assert_eq!(
+        local.next_block().unwrap_err().code,
+        ErrorCode::FidelityPolicyConflict
+    );
+
+    let mut stream = StreamingFlac::open(std::io::Cursor::new(marker_flac(&path))).unwrap();
+    assert_eq!(
+        stream.next_frame().unwrap().unwrap().frame_count(),
+        start as u64
+    );
+    assert_eq!(
+        stream.next_frame().unwrap_err().code,
+        ErrorCode::FidelityPolicyConflict
+    );
+}
+
+#[test]
+fn unconfirmed_packet_and_eof_markers_preserve_all_samples_and_positions() {
+    use earph_core::audio::PcmSamples;
+    use earph_media::StreamingFlac;
+    let frames = RIFF_PACKET + 31;
+    let (path, expected) = marker_wave(
+        "short-runs.wav",
+        frames,
+        &[RIFF_PACKET - 8..RIFF_PACKET + 7, frames - 15..frames],
+    );
+    let mut local = LocalFile::open(&path, Epochs::default()).unwrap();
+    let mut seen = 0;
+    let mut sequence = 0;
+    while let Some(block) = local.next_block().unwrap() {
+        let header = block.header();
+        assert_eq!(
+            (header.sequence, header.frame_position),
+            (sequence, seen as u64)
+        );
+        for n in 0..header.frame_count as usize * 2 {
+            assert_eq!(
+                block.integer_sample(n),
+                Some(i64::from(expected[2 * seen + n]))
+            );
+        }
+        seen += header.frame_count as usize;
+        sequence += 1;
+    }
+    assert_eq!(seen, frames);
+    let bytes = marker_flac(&path);
+    let mut stream = StreamingFlac::open(std::io::Cursor::new(bytes.clone())).unwrap();
+    let mut seen = 0;
+    let mut sequence = 0;
+    while let Some(frame) = stream.next_frame().unwrap() {
+        assert_eq!(
+            (frame.sequence(), frame.frame_position()),
+            (sequence, seen as u64)
+        );
+        let count = frame.frame_count() as usize;
+        let PcmSamples::Signed24(samples) = frame.into_samples() else {
+            panic!("signed24")
+        };
+        assert_eq!(samples, expected[2 * seen..2 * (seen + count)]);
+        seen += count;
+        sequence += 1;
+    }
+    assert_eq!(seen, frames);
+
+    // A wrong STREAMINFO MD5 is discovered only when the decoder verifies EOF.
+    let mut damaged = bytes;
+    damaged[26] ^= 1;
+    let mut stream = StreamingFlac::open(std::io::Cursor::new(damaged)).unwrap();
+    let mut released = 0;
+    loop {
+        match stream.next_frame() {
+            Ok(Some(frame)) => {
+                assert_eq!(frame.frame_position(), released);
+                released += frame.frame_count();
+            }
+            Ok(None) => panic!("invalid checksum reached EOF"),
+            Err(error) => {
+                assert_eq!(released, (frames - 15) as u64);
+                assert_eq!(stream.next_frame().unwrap_err(), error);
+                break;
+            }
+        }
+    }
+}
+
+#[test]
+fn seek_discards_pending_markers_and_checks_the_run_at_the_target() {
+    let boundary = 2 * RIFF_PACKET;
+    let (path, expected) = marker_wave(
+        "seek-run.wav",
+        boundary + 37,
+        &[RIFF_PACKET - 6..RIFF_PACKET, boundary - 8..boundary + 8],
+    );
+    for target in [boundary, boundary + 7, boundary + 8, boundary + 11] {
+        let mut local = LocalFile::open(&path, Epochs::default()).unwrap();
+        local
+            .seek(
+                target as u64,
+                Epochs {
+                    session: 2,
+                    stream: 7,
+                },
+            )
+            .unwrap();
+        if target < boundary + 8 {
+            assert_eq!(
+                local.next_block().unwrap_err().code,
+                ErrorCode::FidelityPolicyConflict
+            );
+        } else {
+            let block = local.next_block().unwrap().unwrap();
+            let header = block.header();
+            assert_eq!(
+                (header.frame_position, header.sequence, header.epochs.stream),
+                (target as u64, 0, 7)
+            );
+            assert_eq!(
+                block.integer_sample(0),
+                Some(i64::from(expected[2 * target]))
+            );
+        }
+    }
+}
+
+#[test]
+fn an_entire_short_marker_file_is_released_once_after_verified_eof() {
+    let (wav, expected) = marker_wave("short-only.wav", 15, std::slice::from_ref(&(0..15)));
+    let mut local = LocalFile::open(&wav, Epochs::default()).unwrap();
+    let block = local.next_block().unwrap().unwrap();
+    assert_eq!(block.header().frame_count, 15);
+    for (index, sample) in expected.iter().enumerate() {
+        assert_eq!(block.integer_sample(index), Some(i64::from(*sample)));
+    }
+    assert!(local.next_block().unwrap().is_none());
+    let mut stream =
+        earph_media::StreamingFlac::open(std::io::Cursor::new(marker_flac(&wav))).unwrap();
+    let block = stream.next_frame().unwrap().unwrap();
+    assert_eq!(block.frame_count(), 15);
+    assert_eq!(
+        block.into_samples(),
+        earph_core::audio::PcmSamples::Signed24(expected)
+    );
+    assert!(stream.next_frame().unwrap().is_none());
+}
+
+#[test]
+fn one_flac_packet_can_publish_two_blocks_without_counting_eof_as_a_packet() {
+    let (path, _) = marker_wave("single-packet.wav", 32, std::slice::from_ref(&(24..32)));
+    let mut decoder =
+        earph_media::StreamingFlac::open(std::io::Cursor::new(marker_flac(&path))).unwrap();
+    assert_eq!(decoder.decoded_packets(), 0);
+    for frames in [24, 8] {
+        assert_eq!(decoder.next_frame().unwrap().unwrap().frame_count(), frames);
+        assert_eq!(decoder.decoded_packets(), 1);
+    }
+    assert!(decoder.next_frame().unwrap().is_none());
+    assert_eq!(decoder.decoded_packets(), 1);
+}

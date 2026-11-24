@@ -37,12 +37,15 @@ impl DecodedPcmFrame {
     }
 }
 
+const DOP_MARKERS: usize = 16;
+
 pub(crate) struct PcmState {
     pub(crate) format: PcmFormat,
     pub(crate) total_frames: Option<u64>,
     pub(crate) position: u64,
-    pub(crate) discard_until: u64,
-    pub(crate) sequence: u64,
+    discard_until: u64,
+    sequence: u64,
+    held: Vec<i64>,
 }
 impl PcmState {
     pub(crate) fn new(format: PcmFormat, total_frames: Option<u64>) -> Self {
@@ -52,7 +55,27 @@ impl PcmState {
             position: 0,
             discard_until: 0,
             sequence: 0,
+            held: Vec::new(),
         }
+    }
+    pub(crate) fn seek_from(&self, target: u64) -> u64 {
+        if self.format.representation().bytes() >= 3 {
+            target.saturating_sub((DOP_MARKERS - 1) as u64)
+        } else {
+            target
+        }
+    }
+    pub(crate) fn reset_seek(&mut self, actual: u64, target: u64) {
+        self.position = actual;
+        self.discard_until = target;
+        self.sequence = 0;
+        self.held.clear();
+    }
+    /// Only a verified end of input can release an unconfirmed trailing marker run.
+    pub(crate) fn finish(&mut self) -> Result<Option<DecodedPcmFrame>, EngineError> {
+        let held = std::mem::take(&mut self.held);
+        let start = self.position - (held.len() / self.format.channels().count()) as u64;
+        self.frame(start, &held)
     }
     pub(crate) fn convert(
         &mut self,
@@ -74,7 +97,9 @@ impl PcmState {
             .filter(|n| *n <= i64::MAX as u64)
             .ok_or(INVALID)?;
         let bits = (self.format.representation().bytes() * 8) as u32;
-        let mut values = Vec::with_capacity(frames * channels);
+        let start = self.position - (self.held.len() / channels) as u64;
+        let mut values = Vec::with_capacity(self.held.len() + frames * channels);
+        values.extend_from_slice(&self.held);
         for frame in 0..frames {
             for ch in 0..channels {
                 let value = match &audio {
@@ -92,22 +117,37 @@ impl PcmState {
                 values.push(value);
             }
         }
-        if bits >= 24 && detected_dop(&values, channels, bits) {
-            return Err(EngineError::new(
-                ErrorCode::FidelityPolicyConflict,
-                "DoP transport cannot enter the PCM lane",
-            ));
-        }
-        let skip = self
-            .discard_until
-            .saturating_sub(self.position)
-            .min(frames as u64) as usize;
-        let start = self.position + skip as u64;
+        let count = values.len() / channels;
+        let suffix = if bits >= 24 {
+            dop_suffix(
+                &values,
+                channels,
+                bits,
+                self.discard_until.saturating_sub(start),
+            )?
+        } else {
+            0
+        };
+        // A previous suffix may join a full packet. Keep the public block size bounded.
+        let release = (count - suffix).min(MAX_FRAMES) * channels;
+        self.held.clear();
+        self.held.extend_from_slice(&values[release..]);
         self.position = end;
-        if skip == frames {
+        self.frame(start, &values[..release])
+    }
+
+    fn frame(
+        &mut self,
+        start: u64,
+        values: &[i64],
+    ) -> Result<Option<DecodedPcmFrame>, EngineError> {
+        let channels = self.format.channels().count();
+        let count = (values.len() / channels) as u64;
+        let skip = self.discard_until.saturating_sub(start).min(count);
+        if skip == count {
             return Ok(None);
         }
-        let values = &values[skip * channels..];
+        let values = &values[skip as usize * channels..];
         let samples = match self.format.representation() {
             PcmRepresentation::Signed16 => {
                 PcmSamples::Signed16(values.iter().map(|v| *v as i16).collect())
@@ -122,9 +162,9 @@ impl PcmState {
         };
         let result = DecodedPcmFrame {
             format: self.format,
-            frame_position: start,
+            frame_position: start + skip,
             sequence: self.sequence,
-            frame_count: end - start,
+            frame_count: count - skip,
             samples,
         };
         self.sequence = self.sequence.checked_add(1).ok_or(BUDGET)?;
@@ -132,10 +172,10 @@ impl PcmState {
     }
 }
 
-fn detected_dop(values: &[i64], channels: usize, bits: u32) -> bool {
+fn dop_suffix(values: &[i64], channels: usize, bits: u32, skip: u64) -> Result<usize, EngineError> {
     let mut previous = None;
     let mut run = 0;
-    for frame in values.chunks_exact(channels) {
+    for (index, frame) in values.chunks_exact(channels).enumerate() {
         let marker = ((frame[0] >> (bits - 8)) & 255) as u8;
         if matches!(marker, 0x05 | 0xfa)
             && frame
@@ -147,8 +187,11 @@ fn detected_dop(values: &[i64], channels: usize, bits: u32) -> bool {
             } else {
                 1
             };
-            if run >= 16 {
-                return true;
+            if run >= DOP_MARKERS && index as u64 >= skip {
+                return Err(EngineError::new(
+                    ErrorCode::FidelityPolicyConflict,
+                    "DoP transport cannot enter the PCM lane",
+                ));
             }
             previous = Some(marker);
         } else {
@@ -156,5 +199,50 @@ fn detected_dop(values: &[i64], channels: usize, bits: u32) -> bool {
             previous = None;
         }
     }
-    false
+    Ok(run.min(DOP_MARKERS - 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use earph_core::audio::ChannelLayout;
+    use symphonia::core::audio::{AudioBuffer, AudioMut, AudioSpec, layouts::CHANNEL_LAYOUT_MONO};
+
+    #[test]
+    fn a_pending_marker_suffix_does_not_enlarge_a_maximum_pcm_block() {
+        let format =
+            PcmFormat::new(176400, ChannelLayout::Mono, PcmRepresentation::Signed32).unwrap();
+        let mut pcm = PcmState::new(format, None);
+        let spec = AudioSpec::new(format.sample_rate_hz(), CHANNEL_LAYOUT_MONO);
+        let mut packet = AudioBuffer::<i32>::new(spec, MAX_FRAMES);
+        packet.resize_with_silence(DOP_MARKERS - 1);
+        for (i, sample) in packet.plane_mut(0).unwrap().iter_mut().enumerate() {
+            *sample = if i.is_multiple_of(2) {
+                0x0500_0001
+            } else {
+                -0x05ff_ffff
+            };
+        }
+        assert!(
+            pcm.convert(GenericAudioBufferRef::S32(&packet))
+                .unwrap()
+                .is_none()
+        );
+        packet.resize_with_silence(MAX_FRAMES);
+        packet.plane_mut(0).unwrap().fill(7);
+        let block = pcm
+            .convert(GenericAudioBufferRef::S32(&packet))
+            .unwrap()
+            .unwrap();
+        assert_eq!(block.frame_count(), MAX_FRAMES as u64);
+        assert_eq!(block.frame_position(), 0);
+        let PcmSamples::Signed32(samples) = block.into_samples() else {
+            panic!("signed32")
+        };
+        assert_eq!(samples[..15], [0x0500_0001, -0x05ff_ffff].repeat(8)[..15]);
+        assert!(samples[15..].iter().all(|&n| n == 7));
+        let tail = pcm.finish().unwrap().unwrap();
+        assert_eq!(tail.frame_position(), MAX_FRAMES as u64);
+        assert_eq!(tail.into_samples(), PcmSamples::Signed32(vec![7; 15]));
+    }
 }
