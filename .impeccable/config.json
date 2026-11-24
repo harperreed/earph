@@ -92,6 +92,24 @@
         ],
         "createdAt": "2026-11-24T04:49:30.763Z",
         "reason": "Player designer: the handoff typography table specifies Inter for UI text and window titles."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "dashboard/index.html"
+        ],
+        "createdAt": "2026-11-24T15:05:15.610Z",
+        "reason": "Maintainer verified in hosted Chromium at 320–1440px: bordered sections have 24–32px before headings, and archive summaries have 11px before text."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sans\",system-ui,sans-serif",
+        "files": [
+          "dashboard/index.html"
+        ],
+        "createdAt": "2026-11-24T15:05:15.625Z",
+        "reason": "Maintainer verified the skip link computes to the Public Sans, system-ui, sans-serif stack declared in DESIGN.md. The detector truncates the first family name."
       }
     ]
   }
