@@ -37,6 +37,8 @@ pub struct PackageRequest {
     pub linux_final_prefix: Option<String>,
 }
 
+pub mod install;
+
 const MAX_PRODUCT: u64 = 512 * 1024 * 1024;
 const MAX_METADATA: u64 = 8 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 128 * 1024;

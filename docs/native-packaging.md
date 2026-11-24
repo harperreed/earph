@@ -4,8 +4,9 @@
 # Native package candidates
 
 `earph-harness` prepares an unsigned, unreleased application directory from explicit, already-built products.
-The tool never builds products, starts an owner, installs files, signs artifacts, or extracts source archives.
-It retains partial outputs after errors and names their path.
+`package-build` and `package-verify` never build products, start an owner, install files, sign artifacts, or extract source archives.
+They retain partial outputs after errors and name their path.
+The separate [installation commands](#install-upgrade-rollback-and-uninstall) place a verified candidate for one user.
 Use a new output directory for every attempt.
 
 Build the harness through the repository's pinned toolchain.
@@ -147,8 +148,100 @@ It then sends a guarded shutdown and observes a normal exit.
 It uses no selected output, source, user media, or physical audio.
 GUI acceptance remains a separate native harness gate.
 
+## Install, upgrade, rollback, and uninstall
+
+These commands place one verified candidate for one user.
+They need no elevated rights, and they never run `sudo`.
+They never sign, never read or change quarantine attributes, privacy permissions, or keychains, and never register a menu entry.
+Output is one JSON object on standard output. Each file step goes to standard error as it starts.
+A refusal prints `{"status":"fail","error":{...}}` and exits with status 2.
+
+```sh
+earph-harness package-install   --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]
+earph-harness package-upgrade   --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]
+earph-harness package-rollback  --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]
+earph-harness package-uninstall --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]
+earph-harness package-recover   --prefix DIR [--dry-run]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--package DIR` | A candidate directory that `package-verify` accepts. |
+| `--prefix DIR` | An existing absolute directory without symlink components. Linux: the candidate's `linux_final_prefix`. macOS: the directory that receives `Earph.app`, such as `$HOME/Applications`. |
+| `--dry-run` | Run every check, print the plan, and change nothing. |
+| `--stop-owner` | If an installed product runs, run the installed `earph quit` and wait five seconds. |
+| `--runtime DIR` | Pass `--runtime DIR` to that `earph quit`. Without it the player reads `EARPH_RUNTIME`. |
+
+Use the harness revision that built the candidate; an older or newer revision refuses its canonical metadata.
+
+### What each command does
+
+- `package-install` requires a prefix with no installation. It refuses any destination file that already exists.
+- `package-upgrade` requires an installation. It may replace only the files that the installed manifest lists.
+- `package-rollback` restores the newest retained version. The version that it replaces becomes a retained version, so a second rollback returns to it.
+- `package-uninstall` removes the files that the installed manifest lists, then the directories that this left empty.
+- `package-recover` undoes a change that stopped midway and restores the state before it.
+
+Install and upgrade run in this order:
+
+1. Verify the whole candidate with the `package-verify` rules. Check its target against the host and its final prefix against `--prefix`.
+2. Refuse when an installed product still runs.
+3. Copy the candidate to `PREFIX/.earph-install/stage` and verify that copy.
+4. Move the installed files to `PREFIX/.earph-install/retained/NNNN-<manifest digest>/`, with their manifest.
+5. Move the staged files into the prefix, then verify every installed file against the manifest.
+
+Steps 1 and 2 change nothing. No step overwrites a file: each move refuses an occupied destination.
+Rollback verifies every retained file against its retained manifest before step 4, and every restored file after step 5.
+
+### State and retained versions
+
+All state lives under `PREFIX/.earph-install`.
+
+| Path | Content |
+|---|---|
+| `current.json` | The manifest of the installed version. It defines the files that this tool owns. |
+| `retained/NNNN-<digest>/` | One replaced version as a complete candidate directory. `NNNN` rises with each change. |
+| `stage/` | The copy of an incoming candidate during a change. |
+| `transaction.json` | The journal of a change in progress. |
+
+The tool never deletes a retained version. Remove an unwanted one by hand.
+
+### Running owner
+
+The commands refuse while a process runs from an installed `earph-desktop`, `earph-engine`, or `earph`.
+The refusal names each process ID.
+`--stop-owner` asks the owner to quit through the installed player. It sends no signal and kills no process.
+If a process still runs after five seconds, the command refuses.
+`earph quit` stops the Engine; quit the desktop application yourself.
+Linux reads `/proc/PID/exe`. macOS reads `/bin/ps -axo pid=,comm=`.
+
+### Interrupted changes
+
+The journal names the action and its phase: `stage`, `retain`, or `activate`.
+While a journal exists, every command except `package-recover` refuses and names that command.
+`package-recover` moves activated files back, restores the retained files, deletes the staged copy, and verifies the restored installation.
+The tests kill a real process at file-level steps of install, upgrade, and rollback, then recover.
+File contents are synced after each staged copy. Directory entries are not synced, so power loss stays unqualified.
+
+### What uninstall leaves
+
+Uninstall removes only paths that `current.json` lists, including a listed file that changed after installation.
+It never removes user data, credentials, a runtime directory, or any file outside the manifest; it never looks for them.
+Its `left` array names every retained version and every directory that still holds other files.
+Remove `PREFIX/.earph-install/retained` by hand to finish a complete removal.
+
+### Limits
+
+- Linux x86_64: tested with real candidates in private test prefixes, including corruption, conflicts, interruption, and a running owner.
+- macOS: the same code with two isolated differences, the Mach-O target check and the `ps` process listing. ⚠️ No Mac run exists.
+- ⚠️ On macOS the staged copy uses the system file copy, which may carry extended attributes of the source. The tool adds and removes none.
+- The owner tests use fixture processes. No test stops a real Engine through `earph quit`.
+- Candidates stay unsigned. The manifest authenticates nothing.
+- The Linux desktop entry lands under the prefix. Menu registration stays manual.
+- Profiles, queues, and credentials live outside the prefix. These commands migrate and restore none of them.
+
 REL-03 and AC-50 remain partial.
-Installation, authenticated artifacts, signing, macOS launch, rollback, and the full release evidence matrix remain later gates.
+Authenticated artifacts, signing, a Mac run of these commands, data migration, and the full release evidence matrix remain later gates.
 
 ## Qualified software scope
 
