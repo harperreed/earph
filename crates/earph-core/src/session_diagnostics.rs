@@ -15,42 +15,50 @@ impl Session {
         }
         let binding = self.diagnostic_binding();
         if matches!(command, Command::SignalPathGet {}) {
-            let resolved = self.graph.active.as_ref().map(|preview| ResolvedPath {
-                preparation_epochs: preview.binding.epochs,
-                preparation_revision: preview.binding.expected_revision,
-                compiled_nodes: preview
-                    .diagnostic_nodes
-                    .as_ref()
-                    .map(|nodes| nodes.to_vec()),
-                nodes_unavailable_reason: preview
-                    .diagnostic_nodes
-                    .is_none()
-                    .then_some(UnavailableReason::NotObserved),
-                source_format: preview.source_format,
-                processing_input_format: preview.processing_input_format,
-                processing_output_format: preview.processing_output_format,
-                native_output_format: preview.native_output_format,
-                preservation: preview.preservation,
-                transformations: preview.transformations.iter().map(transformation).collect(),
-                required_headroom_db: preview.required_headroom_db,
-                timing: match &preview.timing {
-                    GraphTiming::SameRate {
-                        latency_frames,
-                        tail_frames,
-                        ..
-                    } => DiagnosticTiming::SameRate {
-                        sample_rate_hz: preview.processing_input_format.sample_rate_hz(),
-                        latency_frames: *latency_frames,
-                        tail_frames: *tail_frames,
+            let resolved = self.graph.active.as_ref().map(|preview| {
+                let transformations: Vec<_> =
+                    preview.transformations.iter().map(transformation).collect();
+                ResolvedPath {
+                    preparation_epochs: preview.binding.epochs,
+                    preparation_revision: preview.binding.expected_revision,
+                    compiled_nodes: preview
+                        .diagnostic_nodes
+                        .as_ref()
+                        .map(|nodes| nodes.to_vec()),
+                    nodes_unavailable_reason: preview
+                        .diagnostic_nodes
+                        .is_none()
+                        .then_some(UnavailableReason::NotObserved),
+                    source_format: preview.source_format,
+                    processing_input_format: preview.processing_input_format,
+                    processing_output_format: preview.processing_output_format,
+                    native_output_format: preview.native_output_format,
+                    preservation: preview.preservation,
+                    conversions: transformations
+                        .iter()
+                        .filter_map(|kind| DiagnosticConversion::of(*kind))
+                        .collect(),
+                    transformations,
+                    required_headroom_db: preview.required_headroom_db,
+                    timing: match &preview.timing {
+                        GraphTiming::SameRate {
+                            latency_frames,
+                            tail_frames,
+                            ..
+                        } => DiagnosticTiming::SameRate {
+                            sample_rate_hz: preview.processing_input_format.sample_rate_hz(),
+                            latency_frames: *latency_frames,
+                            tail_frames: *tail_frames,
+                        },
+                        GraphTiming::Streaming { stages } => DiagnosticTiming::Streaming {
+                            stages: stages
+                                .iter()
+                                .enumerate()
+                                .map(|(index, stage)| DiagnosticStage::from_compiled(index, stage))
+                                .collect(),
+                        },
                     },
-                    GraphTiming::Streaming { stages } => DiagnosticTiming::Streaming {
-                        stages: stages
-                            .iter()
-                            .enumerate()
-                            .map(|(index, stage)| DiagnosticStage::from_compiled(index, stage))
-                            .collect(),
-                    },
-                },
+                }
             });
             let report = SignalPathReport {
                 schema_version: 1,
@@ -182,7 +190,10 @@ fn transformation(value: &SignalTransformation) -> TransformationKind {
     match value {
         SignalTransformation::IntegerToFloat64 => TransformationKind::IntegerToFloat64,
         SignalTransformation::SoftwareVolume => TransformationKind::SoftwareVolume,
-        SignalTransformation::Quantization { .. } => TransformationKind::Quantization,
+        // A policy that adds dither must also change the reported dither use.
+        SignalTransformation::Quantization {
+            policy: crate::graph::QuantizationPolicy::RoundTiesAwaySaturateNoDither,
+        } => TransformationKind::Quantization,
         SignalTransformation::BackendAdapterConversion { .. } => {
             TransformationKind::BackendAdapterConversion
         }

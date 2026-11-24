@@ -305,6 +305,86 @@ pub enum TransformationKind {
     Quantization,
     BackendAdapterConversion,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversionKind {
+    SampleRate,
+    SampleFormat,
+    ChannelMatrix,
+}
+/// The resolved fact that requires a conversion. No reason is inferred from playback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversionReason {
+    /// The configured graph contains a node that asks for this conversion.
+    AuthoredGraphNode,
+    /// The graph processes float64 samples, and the source delivers integer samples.
+    Float64GraphProcessing,
+    /// The native output takes integer samples, and the graph delivers float64 samples.
+    IntegerNativeOutput,
+    /// The backend adapter takes another sample representation than the native format.
+    BackendClientRepresentation,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DitherUse {
+    /// The one quantization policy rounds ties away from zero and adds no dither.
+    NoneByQuantizationPolicy,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiagnosticConversion {
+    pub kind: ConversionKind,
+    pub reason: ConversionReason,
+    /// Present for the quantization to the native output, and null for every other conversion.
+    #[serde(deserialize_with = "nullable")]
+    pub dither: Option<DitherUse>,
+}
+impl DiagnosticConversion {
+    /// Names the conversion that a resolved transformation performs, if it converts anything.
+    pub fn of(transformation: TransformationKind) -> Option<Self> {
+        let (kind, reason, dither) = match transformation {
+            TransformationKind::Src => (
+                ConversionKind::SampleRate,
+                ConversionReason::AuthoredGraphNode,
+                None,
+            ),
+            TransformationKind::Matrix => (
+                ConversionKind::ChannelMatrix,
+                ConversionReason::AuthoredGraphNode,
+                None,
+            ),
+            TransformationKind::IntegerToFloat64 => (
+                ConversionKind::SampleFormat,
+                ConversionReason::Float64GraphProcessing,
+                None,
+            ),
+            TransformationKind::Quantization => (
+                ConversionKind::SampleFormat,
+                ConversionReason::IntegerNativeOutput,
+                Some(DitherUse::NoneByQuantizationPolicy),
+            ),
+            TransformationKind::BackendAdapterConversion => (
+                ConversionKind::SampleFormat,
+                ConversionReason::BackendClientRepresentation,
+                None,
+            ),
+            TransformationKind::Gain
+            | TransformationKind::Peq
+            | TransformationKind::Convolution
+            | TransformationKind::BoundedIirTruncation
+            | TransformationKind::Delay
+            | TransformationKind::Sum
+            | TransformationKind::Compensation
+            | TransformationKind::SoftwareVolume => return None,
+        };
+        Some(Self {
+            kind,
+            reason,
+            dither,
+        })
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResolvedPath {
@@ -316,6 +396,8 @@ pub struct ResolvedPath {
     pub native_output_format: PcmFormat,
     pub preservation: PreservationDecision,
     pub transformations: Vec<TransformationKind>,
+    /// One entry for each transformation that converts rate, format, or channels, in path order.
+    pub conversions: Vec<DiagnosticConversion>,
     pub required_headroom_db: f64,
     pub timing: DiagnosticTiming,
     #[serde(deserialize_with = "nullable")]
@@ -349,16 +431,33 @@ pub struct DiagnosticNode {
     #[serde(deserialize_with = "nullable")]
     pub gain_linear: Option<f64>,
     pub bypass: bool,
+    /// The algorithm version that the node's own implementation declares.
     #[serde(deserialize_with = "nullable")]
     pub implementation_version: Option<String>,
-    pub implementation_unavailable_reason: UnavailableReason,
+    #[serde(deserialize_with = "nullable")]
+    pub implementation_unavailable_reason: Option<UnavailableReason>,
 }
+pub const MAX_IMPLEMENTATION_VERSION_BYTES: usize = 64;
 impl DiagnosticNode {
     pub fn validate(&self, index: usize) -> Result<(), EngineError> {
+        // A version is a short constant name. Free text never enters the shareable report.
+        let version = match (
+            &self.implementation_version,
+            self.implementation_unavailable_reason,
+        ) {
+            (Some(version), None) => {
+                !version.is_empty()
+                    && version.capacity() <= MAX_IMPLEMENTATION_VERSION_BYTES
+                    && version.bytes().all(|byte| {
+                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-".contains(&byte)
+                    })
+            }
+            (None, Some(UnavailableReason::NotObserved)) => true,
+            _ => false,
+        };
         if usize::from(self.alias) != index + 1
             || index >= crate::graph::MAX_GRAPH_NODES
-            || self.implementation_version.is_some()
-            || self.implementation_unavailable_reason != UnavailableReason::NotObserved
+            || !version
             || self.bypass != (self.kind == DiagnosticNodeKind::Bypass)
             || self.gain_linear.is_some() != (self.kind == DiagnosticNodeKind::Gain)
             || self.gain_linear.is_some_and(|v| !v.is_finite())
@@ -644,6 +743,11 @@ impl DiagnosticReport for SignalPathReport {
             if resolved.transformations.len() > crate::graph::MAX_GRAPH_NODES * 2 + 4
                 || resolved.transformations.capacity() > crate::graph::MAX_GRAPH_NODES * 2 + 4
                 || !resolved.required_headroom_db.is_finite()
+                || resolved.conversions.capacity() > crate::graph::MAX_GRAPH_NODES * 2 + 4
+                || !resolved.conversions.iter().copied().eq(resolved
+                    .transformations
+                    .iter()
+                    .filter_map(|kind| DiagnosticConversion::of(*kind)))
             {
                 return Err(INVALID);
             }

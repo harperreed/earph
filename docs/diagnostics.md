@@ -29,7 +29,28 @@ Same-rate nodes come from the actual compiler schedule.
 Their latency is a path latency in their declared sample-rate domain.
 The bypass flag describes an explicit compiled bypass node.
 These are compiler facts, not a per-node execution trace.
-Per-node implementation versions remain null because the producer does not supply them.
+Each node reports the algorithm version that its own implementation declares.
+PEQ, convolution, and SRC use the `ALGORITHM_VERSION` constant of their module in `earph-dsp`.
+Input, output, bypass, gain, delay, matrix, sum, and meter run inside the graph runtime and use its `STRUCTURAL_ALGORITHM_VERSION`.
+Change the constant with every change that can alter an output sample.
+The version is no crate version and no build identity; `running_build` carries those.
+A reader accepts only a short name of lowercase letters, digits, dots, and hyphens.
+A streaming graph reports stages, not nodes, so it reports no node version.
+
+`resolved.conversions` lists each resolved transformation that converts rate, format, or channels, in path order.
+Each entry holds the resolved fact that requires it:
+
+| Kind | Reason | Fact |
+|---|---|---|
+| `sample_rate` | `authored_graph_node` | The configured graph contains an SRC node. Earph inserts no SRC of its own. |
+| `channel_matrix` | `authored_graph_node` | The configured graph contains a matrix node. |
+| `sample_format` | `float64_graph_processing` | The graph processes float64 samples, and the source delivers integers. |
+| `sample_format` | `integer_native_output` | The native output takes integers. `dither` reports `none_by_quantization_policy`. |
+| `sample_format` | `backend_client_representation` | The backend adapter takes another representation than the native format. |
+
+`dither` is null for every other conversion. The one quantization policy adds no dither.
+A reader rejects a conversion list that differs from the list that `transformations` implies.
+These reasons come from the compiled plan. They explain no conversion upstream of Earph or inside the output route.
 Streaming reports use actual stage formats and stage-local timing.
 They supply no scalar aggregate latency or tail across rate domains.
 A library's truncated output delay does not establish exact SRC group delay.

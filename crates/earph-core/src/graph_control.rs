@@ -359,8 +359,14 @@ impl GraphPreview {
         );
         let mut bytes = size_of::<Self>();
         if let Some(nodes) = &self.diagnostic_nodes {
+            let versions: usize = nodes
+                .iter()
+                .filter_map(|node| node.implementation_version.as_ref())
+                .map(String::capacity)
+                .sum();
             bytes = bytes
                 .checked_add(nodes.len() * size_of::<crate::diagnostics::DiagnosticNode>())
+                .and_then(|bytes| bytes.checked_add(versions))
                 .ok_or(budget)?;
         }
         let add = |bytes: &mut usize, count: usize| -> Result<(), EngineError> {

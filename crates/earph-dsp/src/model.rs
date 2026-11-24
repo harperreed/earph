@@ -243,11 +243,10 @@ pub struct CompiledPlan {
     pub(crate) enforce_input_bounds: bool,
 }
 impl CompiledPlan {
-    /// Projects this compiler's resolved schedule without authored names or inferred kernel versions.
+    /// Projects this compiler's resolved schedule without authored names.
+    /// Each node reports the algorithm version that its own implementation declares.
     pub fn diagnostic_nodes(&self) -> Vec<earph_core::diagnostics::DiagnosticNode> {
-        use earph_core::diagnostics::{
-            DiagnosticNode, DiagnosticNodeKind as Kind, UnavailableReason,
-        };
+        use earph_core::diagnostics::{DiagnosticNode, DiagnosticNodeKind as Kind};
         self.schedule
             .iter()
             .enumerate()
@@ -278,8 +277,23 @@ impl CompiledPlan {
                     _ => None,
                 },
                 bypass: matches!(node.kind(), NodeKind::Bypass),
-                implementation_version: None,
-                implementation_unavailable_reason: UnavailableReason::NotObserved,
+                implementation_version: Some(
+                    match node.kind() {
+                        NodeKind::Peq { .. } => crate::peq::ALGORITHM_VERSION,
+                        NodeKind::Convolution { .. } => crate::convolution::ALGORITHM_VERSION,
+                        NodeKind::Src { .. } => crate::resample::ALGORITHM_VERSION,
+                        NodeKind::Input
+                        | NodeKind::Output
+                        | NodeKind::Bypass
+                        | NodeKind::Gain { .. }
+                        | NodeKind::Delay { .. }
+                        | NodeKind::Matrix { .. }
+                        | NodeKind::Sum
+                        | NodeKind::Meter => crate::STRUCTURAL_ALGORITHM_VERSION,
+                    }
+                    .into(),
+                ),
+                implementation_unavailable_reason: None,
             })
             .collect()
     }

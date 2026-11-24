@@ -127,6 +127,39 @@ fn fir_graph_retains_authored_zeros_and_exact_partition_support() {
 }
 
 #[test]
+fn each_diagnostic_node_reports_the_algorithm_version_its_implementation_declares() {
+    let asset = asset(vec![0.5, -0.25, 0.0]);
+    let graph = document(vec![
+        peq(),
+        NodeKind::Convolution {
+            asset: asset.reference().clone(),
+        },
+    ]);
+    let plan = compile_with_assets(&graph, &context(), &[asset]).unwrap();
+    let versions: Vec<_> = plan
+        .diagnostic_nodes()
+        .into_iter()
+        .map(|node| {
+            assert!(node.implementation_unavailable_reason.is_none());
+            (node.kind, node.implementation_version.unwrap())
+        })
+        .collect();
+    use earph_core::diagnostics::DiagnosticNodeKind as Kind;
+    assert_eq!(
+        versions,
+        [
+            (Kind::Input, STRUCTURAL_ALGORITHM_VERSION.to_owned()),
+            (Kind::Peq, peq::ALGORITHM_VERSION.to_owned()),
+            (Kind::Convolution, convolution::ALGORITHM_VERSION.to_owned()),
+            (Kind::Output, STRUCTURAL_ALGORITHM_VERSION.to_owned()),
+        ]
+    );
+    for (index, node) in plan.diagnostic_nodes().iter().enumerate() {
+        node.validate(index).unwrap();
+    }
+}
+
+#[test]
 fn peq_graph_matches_the_recurrence_and_publishes_a_proved_tail() {
     let plan = compile(&document(vec![peq(), peq()]), &context()).unwrap();
     assert!(plan.tail_frames() > 0 && plan.tail_frames() <= 1048576);

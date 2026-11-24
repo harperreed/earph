@@ -14,4 +14,4 @@ pub use model::*;
 pub use rate_compile::{
     CompiledStreamPlan, CompiledStreamStage, CompiledStreamStageKind, compile_stream,
 };
-pub use runtime::{GraphLifecycle, MeterObservation, PreparedGraph};
+pub use runtime::{GraphLifecycle, MeterObservation, PreparedGraph, STRUCTURAL_ALGORITHM_VERSION};

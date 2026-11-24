@@ -571,11 +571,11 @@ fn compiler_origin_diagnostic_nodes_keep_aliases_gain_and_path_latency() {
     assert_eq!(value[1]["gain_linear"], 0.5);
     assert_eq!(value[1]["path_latency_frames"], 0);
     assert_eq!(value[1]["format"]["sample_rate_hz"], 48000);
-    assert!(value[1]["implementation_version"].is_null());
     assert_eq!(
-        value[1]["implementation_unavailable_reason"],
-        "not_observed"
+        value[1]["implementation_version"],
+        earph_dsp::STRUCTURAL_ALGORITHM_VERSION
     );
+    assert!(value[1]["implementation_unavailable_reason"].is_null());
     assert!(!value.to_string().contains("private"));
     let delayed = compile(&chain(NodeKind::Delay { delay_frames: 17 }), &context()).unwrap();
     let delayed = serde_json::to_value(delayed.diagnostic_nodes()).unwrap();

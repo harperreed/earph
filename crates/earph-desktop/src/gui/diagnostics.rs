@@ -446,6 +446,27 @@ fn signal_path(ui: &mut egui::Ui, report: &SignalPathReport) {
             "Resolved transformations: {:?}; required headroom {} dB; preservation {:?}",
             resolved.transformations, resolved.required_headroom_db, resolved.preservation
         ));
+        for conversion in &resolved.conversions {
+            ui.label(format!(
+                "Conversion: {:?}; reason {:?}; dither {}",
+                conversion.kind,
+                conversion.reason,
+                match conversion.dither {
+                    Some(DitherUse::NoneByQuantizationPolicy) => "none, by quantization policy",
+                    None => "not applicable",
+                }
+            ));
+        }
+        for node in resolved.compiled_nodes.iter().flatten() {
+            ui.label(format!(
+                "Node {}: {:?}; algorithm version {}",
+                node.alias,
+                node.kind,
+                node.implementation_version
+                    .as_deref()
+                    .unwrap_or("unavailable")
+            ));
+        }
         ui.label("Compiler schedule facts do not establish per-node execution.");
         ui.collapsing("Exact resolved compiler facts", |ui| {
             ui.label(serde_json::to_string_pretty(resolved).expect("typed resolved report"));

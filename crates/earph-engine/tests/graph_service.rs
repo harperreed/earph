@@ -1738,7 +1738,10 @@ fn diagnostic_builder_retains_actual_compiler_nodes_without_changing_graph_wire_
     assert_eq!(nodes[1]["gain_linear"], 0.5);
     assert_eq!(nodes[1]["path_latency_frames"], 0);
     assert_eq!(nodes[1]["format"]["sample_rate_hz"], 48000);
-    assert!(nodes[1]["implementation_version"].is_null());
+    assert_eq!(
+        nodes[1]["implementation_version"],
+        earph_dsp::STRUCTURAL_ALGORITHM_VERSION
+    );
     assert!(!nodes.to_string().contains("effect"));
     assert!(
         serde_json::to_value(&success.preview)
@@ -1792,6 +1795,71 @@ fn diagnostic_review_shareable_report_is_independent_of_private_route_fingerprin
     let first = report(first);
     assert_eq!(first, report(endpoint));
     assert_eq!(first, report(identity));
+}
+
+#[test]
+fn signal_path_reports_node_versions_and_conversion_reasons_from_compiler_facts() {
+    use earph_core::diagnostics::SignalPathRead;
+    use serde_json::{Value, json};
+    let (_, receipt) = compiled_diagnostic_receipt("/private/version-route", 'a');
+    let original = serde_json::to_value(receipt).unwrap()["result"]["value"].clone();
+    let decodes = |value: &Value| SignalPathRead::decode(&serde_json::to_vec(value).unwrap());
+    decodes(&original).unwrap();
+    let resolved = &original["report"]["resolved"];
+    let nodes = resolved["compiled_nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 3);
+    for node in nodes {
+        assert_eq!(
+            node["implementation_version"],
+            earph_dsp::STRUCTURAL_ALGORITHM_VERSION
+        );
+        assert!(node["implementation_unavailable_reason"].is_null());
+    }
+    assert_eq!(
+        resolved["transformations"],
+        json!([
+            "integer_to_float64",
+            "gain",
+            "software_volume",
+            "quantization"
+        ])
+    );
+    // Each conversion carries the compiler fact that requires it. Gain and volume convert nothing.
+    assert_eq!(
+        resolved["conversions"],
+        json!([
+            {"kind":"sample_format","reason":"float64_graph_processing","dither":null},
+            {"kind":"sample_format","reason":"integer_native_output",
+                "dither":"none_by_quantization_policy"}
+        ])
+    );
+    let node = |field: &str, replacement: Value| {
+        let mut altered = original.clone();
+        altered["report"]["resolved"]["compiled_nodes"][1][field] = replacement;
+        altered
+    };
+    assert!(decodes(&node("implementation_version", json!("/private/kernel"))).is_err());
+    assert!(decodes(&node("implementation_version", json!("x".repeat(65)))).is_err());
+    assert!(decodes(&node("implementation_version", Value::Null)).is_err());
+    assert!(
+        decodes(&node(
+            "implementation_unavailable_reason",
+            json!("not_observed")
+        ))
+        .is_err()
+    );
+    let conversions = |replacement: Value| {
+        let mut altered = original.clone();
+        altered["report"]["resolved"]["conversions"] = replacement;
+        altered
+    };
+    let mut invented = resolved["conversions"].clone();
+    invented[0]["reason"] = json!("authored_graph_node");
+    assert!(decodes(&conversions(invented)).is_err());
+    let mut dithered = resolved["conversions"].clone();
+    dithered[0]["dither"] = json!("none_by_quantization_policy");
+    assert!(decodes(&conversions(dithered)).is_err());
+    assert!(decodes(&conversions(json!([]))).is_err());
 }
 
 #[test]

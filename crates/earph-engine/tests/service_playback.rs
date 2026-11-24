@@ -1806,6 +1806,22 @@ fn executable_headroom_refuses_a_clipping_graph_and_a_clean_run_reports_no_alter
     assert_eq!(refused["receipt"]["error"]["code"], "SAFETY_POLICY_BLOCKED");
     let applied = activate(0.5);
     assert_eq!(applied["receipt"]["status"], "applied", "{applied}");
+    // The active graph names each node's algorithm version and the reason for each conversion.
+    let path = controller.query(json!({"method":"signal_path.get"}));
+    let resolved = &path["report"]["resolved"];
+    assert_eq!(resolved["compiled_nodes"][2]["kind"], "gain");
+    assert_eq!(
+        resolved["compiled_nodes"][2]["implementation_version"],
+        "earph-structural-f64-v1"
+    );
+    assert_eq!(
+        resolved["conversions"],
+        json!([
+            {"kind":"sample_format","reason":"float64_graph_processing","dither":null},
+            {"kind":"sample_format","reason":"integer_native_output",
+                "dither":"none_by_quantization_policy"}
+        ])
+    );
     controller.apply(json!({"method":"mute.set","muted":false}));
     let completed =
         controller.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");

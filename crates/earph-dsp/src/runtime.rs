@@ -4,6 +4,11 @@ use crate::{CompiledNode, CompiledPlan, GraphError, NodeId, NodeKind, Preservati
 use crate::{convolution::PreparedConvolution, model::ResolvedKernel, peq::PreparedPeq};
 use earph_core::{ErrorCode, ids::Epochs};
 
+/// Names the numeric behavior of the nodes that this runtime executes itself:
+/// input, output, bypass, gain, delay, matrix, sum, and meter.
+/// Change it with every change that can alter an output sample.
+pub const STRUCTURAL_ALGORITHM_VERSION: &str = "earph-structural-f64-v1";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GraphLifecycle {
     Prepared,
