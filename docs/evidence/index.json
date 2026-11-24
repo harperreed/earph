@@ -85,9 +85,6 @@
     "DSP-03": [
       "software_record"
     ],
-    "DSP-07": [
-      "software_record"
-    ],
     "DSP-08": [
       "software_record",
       "physical_setup"
@@ -902,6 +899,14 @@
       {
         "record": "docs/evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "scope": "complete"
       }
     ],
     "DSP-08": [
@@ -951,6 +956,14 @@
       },
       {
         "record": "docs/evidence/dsp/coreaudio-final-review-engine-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
         "scope": "scoped"
       }
     ],
@@ -1015,6 +1028,14 @@
       },
       {
         "record": "docs/evidence/network/upnp-wire-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
         "scope": "scoped"
       }
     ],
@@ -1646,6 +1667,14 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "scope": "complete"
       }
     ],
     "AC-32": [],
