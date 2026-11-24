@@ -154,8 +154,10 @@ An HTTP or UPnP source reports `network_playback.output_format`.
 A Sendspin source reports `sendspin_playback.output_format`. It is null with `no_output` after the source closes.
 
 The desktop consumer requires `network_playback.original_format`.
-It rejects a fact that holds both a format and a reason, or neither.
-The desktop has no Sendspin view, and no GUI shows these facts yet.
+The desktop also reads Sendspin phase, submitted frames, and each reported format.
+Older owners can omit the Sendspin observation or its formats. The desktop keeps those fields absent.
+For each reported format fact, the desktop requires either a format or an unknown reason.
+The Rust Signal Path screen shows HTTP received and output formats. The declared original and Sendspin formats remain available through the API.
 A declared original that differs from the received format proves no transcode.
 Upstream processing stays an unknown segment of the signal path.
 

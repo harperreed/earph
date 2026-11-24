@@ -2,6 +2,10 @@
 // ABOUTME: Keeps nullable accounting separate from explicitly omitted processing observations.
 use super::{graph::*, nullable, present};
 use earph_core::{audio::PcmFormat, control::OutputBackend, ids::*, profiles::ProfileObjectHash};
+use earph_core::{
+    network_source::{DeclaredSourceFormat, SourceFormatFact},
+    sendspin_source::SendspinTransportPhase,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -212,6 +216,47 @@ pub struct StreamingReplacementView {
     pub source_position_frames: u64,
     pub source_epochs: Epochs,
     pub discarded_output_frames: u64,
+}
+
+/// Format and submission facts from a Sendspin source. Older owners omit format facts.
+/// The receipt bytes retain the owner's full timing and controller observations.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct SendspinPlaybackObservationView {
+    pub phase: SendspinTransportPhase,
+    pub submitted_frames: u64,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub original_format: Option<SourceFormatFact<DeclaredSourceFormat>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub received_format: Option<SourceFormatFact<PcmFormat>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub output_format: Option<SourceFormatFact<PcmFormat>>,
+}
+impl SendspinPlaybackObservationView {
+    pub(super) fn valid(&self) -> bool {
+        self.original_format
+            .as_ref()
+            .is_none_or(SourceFormatFact::valid)
+            && self
+                .received_format
+                .as_ref()
+                .is_none_or(SourceFormatFact::valid)
+            && self
+                .output_format
+                .as_ref()
+                .is_none_or(SourceFormatFact::valid)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]

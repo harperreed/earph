@@ -1,0 +1,156 @@
+// ABOUTME: Decodes state.get receipts from an in-process Sendspin owner.
+// ABOUTME: Checks absent, unknown and measured formats without an output or network connection.
+mod network_fixture;
+use earph_core::{
+    audio::{ChannelLayout, PcmFormat, PcmRepresentation},
+    control::{ControlLimits, ReceiptStatus},
+    ids::{OwnerId, SessionId, ZoneId},
+    network_source::SourceFormatFact,
+    sendspin_source::{SendspinSourceEvent, SendspinSourceObservation, SendspinTransportPhase},
+    session::Session,
+};
+use earph_desktop::{Reply, decode_reply};
+use serde_json::{Value, json};
+
+fn state(owner: &mut Session, id: &str) -> Value {
+    let request = network_fixture::command(owner, id, json!({"method":"state.get"}));
+    json!({"receipt":owner.submit(request)})
+}
+
+fn started() -> Session {
+    let mut owner = Session::new_owner(
+        ZoneId::new("main").unwrap(),
+        OwnerId::new("sendspin-owner").unwrap(),
+        ControlLimits::default(),
+    );
+    owner.enable_local_playback();
+    owner.enable_sendspin();
+    for (id, payload) in [
+        (
+            "select",
+            json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"in-memory","device_id":"dac","profile_id":"profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}}),
+        ),
+        (
+            "consent",
+            json!({"method":"output.consent","device_id":"dac","profile_id":"profile"}),
+        ),
+    ] {
+        let request = network_fixture::command(&owner, id, payload);
+        assert_eq!(owner.submit(request).status, ReceiptStatus::Applied);
+    }
+    let mut start = network_fixture::command(
+        &owner,
+        "start",
+        json!({"method":"sources.sendspin.start","device_id":"dac"}),
+    );
+    start.session_id = Some(SessionId::new("player-1").unwrap());
+    assert_eq!(owner.submit(start).status, ReceiptStatus::Accepted);
+    owner
+}
+
+fn observe(owner: &mut Session, observation: SendspinSourceObservation, id: &str) -> Value {
+    let connection = owner.sendspin_connection().unwrap();
+    owner
+        .advance_sendspin(
+            connection.generation,
+            SendspinSourceEvent {
+                epochs: connection.epochs,
+                observation,
+                error: None,
+            },
+            owner.snapshot().monotonic_ns + 1,
+        )
+        .unwrap();
+    state(owner, id)
+}
+
+fn projected(reply: &Value) -> Value {
+    let bytes = serde_json::to_vec(reply).unwrap();
+    let projected = decode_reply(bytes.clone()).unwrap_or_else(|error| {
+        let state_error = serde_json::from_value::<earph_desktop::StateView>(
+            reply["receipt"]["result"]["value"].clone(),
+        )
+        .err();
+        panic!(
+            "actual Core state.get must project: {}; {state_error:?}",
+            error.detail
+        )
+    });
+    assert_eq!(projected.bytes(), bytes);
+    let Reply::Receipt(receipt) = projected else {
+        panic!("expected receipt")
+    };
+    serde_json::to_value(receipt.state().unwrap()).unwrap()
+}
+
+#[test]
+fn sendspin_owner_projects_unknown_and_streaming_formats_independently() {
+    let mut owner = started();
+    let waiting = SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0);
+    let reply = observe(&mut owner, waiting, "waiting");
+    let view = projected(&reply);
+    assert_eq!(
+        view["sendspin_playback"]["original_format"]["unknown_reason"],
+        "not_declared"
+    );
+    assert_eq!(
+        view["sendspin_playback"]["received_format"]["unknown_reason"],
+        "no_stream"
+    );
+    assert_eq!(
+        view["sendspin_playback"]["output_format"]["unknown_reason"],
+        "no_output"
+    );
+
+    let mut stream = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 2048);
+    stream.received_format = SourceFormatFact::known(
+        PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap(),
+    );
+    stream.output_format = SourceFormatFact::known(
+        PcmFormat::new(96000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap(),
+    );
+    let reply = observe(&mut owner, stream, "streaming");
+    let view = projected(&reply);
+    let observed = &view["sendspin_playback"];
+    assert_eq!(observed["phase"], "streaming");
+    assert_eq!(observed["submitted_frames"], 2048);
+    assert_eq!(observed["original_format"], json!(stream.original_format));
+    assert_eq!(observed["received_format"], json!(stream.received_format));
+    assert_eq!(observed["output_format"], json!(stream.output_format));
+    assert!(view["audible_position_frames"].is_null());
+}
+
+#[test]
+fn sendspin_projection_keeps_omitted_facts_and_rejects_contradictory_observations() {
+    let mut owner = started();
+    let reply = observe(
+        &mut owner,
+        SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0),
+        "waiting",
+    );
+    let mut legacy = reply.clone();
+    for key in ["original_format", "received_format", "output_format"] {
+        legacy["receipt"]["result"]["value"]["sendspin_playback"]
+            .as_object_mut()
+            .unwrap()
+            .remove(key);
+    }
+    let view = projected(&legacy);
+    assert!(view["sendspin_playback"].get("received_format").is_none());
+    legacy["receipt"]["result"]["value"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sendspin_playback");
+    assert!(projected(&legacy).get("sendspin_playback").is_none());
+
+    let mut bad = reply.clone();
+    bad["receipt"]["result"]["value"]["sendspin_playback"]["received_format"]["unknown_reason"] =
+        Value::Null;
+    assert!(decode_reply(serde_json::to_vec(&bad).unwrap()).is_err());
+    bad["receipt"]["result"]["value"]["sendspin_playback"] = Value::Null;
+    assert!(decode_reply(serde_json::to_vec(&bad).unwrap()).is_err());
+    let mut http = state(&mut network_fixture::ready(None), "http");
+    http["receipt"]["result"]["value"]["sendspin_playback"] =
+        reply["receipt"]["result"]["value"]["sendspin_playback"].clone();
+    assert!(decode_reply(serde_json::to_vec(&http).unwrap()).is_err());
+}

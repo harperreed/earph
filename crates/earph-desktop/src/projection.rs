@@ -124,6 +124,12 @@ pub struct StateView {
     #[serde(default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dsd_playback: Option<DsdPlaybackObservationView>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sendspin_playback: Option<SendspinPlaybackObservationView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -311,10 +317,12 @@ pub fn decode_reply(bytes: Vec<u8>) -> Result<Reply, ProjectionError> {
                             && value.epochs == receipt.epochs
                             && value.network_playback.as_ref().is_none_or(|p| p.valid())
                             && value.dsd_playback.as_ref().is_none_or(|p| p.valid())
+                            && value.sendspin_playback.as_ref().is_none_or(|p| p.valid())
                             && [
                                 value.playback.is_some(),
                                 value.network_playback.is_some(),
                                 value.dsd_playback.is_some(),
+                                value.sendspin_playback.is_some(),
                             ]
                             .into_iter()
                             .filter(|present| *present)
