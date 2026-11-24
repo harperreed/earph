@@ -82,9 +82,6 @@
     "DSP-02": [
       "software_record"
     ],
-    "DSP-03": [
-      "software_record"
-    ],
     "DSP-08": [
       "software_record",
       "physical_setup"
@@ -805,6 +802,14 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac26-linux-20261124/fir-provenance.json",
+        "scope": "scoped"
       }
     ],
     "DSP-03": [
@@ -823,6 +828,10 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "scope": "complete"
       }
     ],
     "DSP-04": [
@@ -1679,12 +1688,20 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "scope": "complete"
       }
     ],
     "AC-26": [
       {
         "record": "docs/evidence/dsp/offline-20261124/component-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac26-linux-20261124/fir-provenance.json",
+        "scope": "complete"
       }
     ],
     "AC-27": [

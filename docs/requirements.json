@@ -726,7 +726,9 @@
         "evidence/dsp/macos-src-native-release-verification-20261118.json",
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac25-linux-20261124/peq-qualification.json",
+        "evidence/dsp/ac26-linux-20261124/fir-provenance.json"
       ]
     },
     {
@@ -745,12 +747,13 @@
         "DSP-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/macos-components-verification-20261118.json",
         "evidence/dsp/linux-src-native-release-verification-20261118.json",
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac25-linux-20261124/peq-qualification.json"
       ]
     },
     {
@@ -2158,9 +2161,10 @@
         "peq-response.csv",
         "numeric-test-results.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac25-linux-20261124/peq-qualification.json"
       ],
       "requirement_ids": [
         "DSP-02",
@@ -2178,9 +2182,10 @@
         "convolution-comparison.json",
         "fir-provenance.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/component-results.json"
+        "evidence/dsp/offline-20261124/component-results.json",
+        "evidence/dsp/ac26-linux-20261124/fir-provenance.json"
       ],
       "requirement_ids": [
         "DSP-02"
