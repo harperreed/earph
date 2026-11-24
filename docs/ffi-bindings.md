@@ -134,7 +134,10 @@ The foreign gate compares actual replies with the CLI and checks literal safety 
 Safety comparisons cover fields actually exposed by the shared snapshot.
 Private fixed-output arming is not directly observable through that JSON snapshot.
 It does not qualify desktop hosting, UI workflows, audio callbacks, or real-time performance.
-The full play/pause/seek/profile/graph and subscriber/cancellation matrices remain later T13 work.
+Both generated clients reported their version and exercised a pre-cancelled request against the same source revision.
+Each made 52 exact CLI comparisons across 94 owner commands. The in-flight cancellation test ran through Rust.
+The full play/pause/seek/graph matrix and subscriber disconnection remain open.
+See the [binding version and cancellation record](evidence/ffi/binding-version-cancellation-20261124.json).
 Run both platform gates and record their exact source and artifact bindings before claiming cross-platform qualification.
 
 The integrated scenario reads fresh State before each profile or package mutation.

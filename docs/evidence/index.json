@@ -176,6 +176,10 @@
       {
         "record": "crates/earph-desktop/tests/client.rs",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/binding-version-cancellation-20261124.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-03": [
@@ -1132,6 +1136,10 @@
       {
         "record": "docs/evidence/profiles/profile-selection-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/manual-setups-and-verified-association-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PROF-03": [
@@ -1323,6 +1331,10 @@
       },
       {
         "record": "docs/evidence/desktop/kotlin-profile-replay-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/binding-version-cancellation-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1680,6 +1692,10 @@
       {
         "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/binding-version-cancellation-20261124.json",
+        "scope": "scoped"
       }
     ],
     "AC-09": [
@@ -1889,6 +1905,10 @@
     "AC-35": [
       {
         "record": "docs/evidence/profiles/profile-selection-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/manual-setups-and-verified-association-20261124.json",
         "scope": "scoped"
       }
     ],

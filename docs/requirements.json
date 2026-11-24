@@ -54,7 +54,8 @@
         "evidence/ffi/linux-kotlin-volume-20261120.json",
         "evidence/desktop/workspace-integration-precommit-verification-20261118.json",
         "crates/earph-ffi/tests/client.rs",
-        "crates/earph-desktop/tests/client.rs"
+        "crates/earph-desktop/tests/client.rs",
+        "evidence/ffi/binding-version-cancellation-20261124.json"
       ]
     },
     {
@@ -1106,7 +1107,8 @@
       "evidence": [
         "evidence/profiles/observed-associations-linux-precommit-20261119.json",
         "evidence/profiles/macos-software-profile-association-20261119.json",
-        "evidence/profiles/profile-selection-20261124.json"
+        "evidence/profiles/profile-selection-20261124.json",
+        "evidence/profiles/manual-setups-and-verified-association-20261124.json"
       ]
     },
     {
@@ -1288,7 +1290,8 @@
         "evidence/ffi/linux-kotlin-network-20261120.json",
         "evidence/ffi/linux-kotlin-renderer-20261120.json",
         "evidence/ffi/linux-kotlin-volume-20261120.json",
-        "evidence/desktop/kotlin-profile-replay-linux-20261119.json"
+        "evidence/desktop/kotlin-profile-replay-linux-20261119.json",
+        "evidence/ffi/binding-version-cancellation-20261124.json"
       ]
     },
     {
@@ -1726,7 +1729,8 @@
       "status": "partial",
       "evidence": [
         "evidence/ffi/linux-kotlin-volume-20261120.json",
-        "evidence/ffi/macos-swift-hosted-20261120.json"
+        "evidence/ffi/macos-swift-hosted-20261120.json",
+        "evidence/ffi/binding-version-cancellation-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-02",
@@ -2410,7 +2414,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/profiles/profile-selection-20261124.json"
+        "evidence/profiles/profile-selection-20261124.json",
+        "evidence/profiles/manual-setups-and-verified-association-20261124.json"
       ],
       "requirement_ids": [
         "PROF-01",

@@ -15,6 +15,10 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The software graph passed AC-24 through AC-31, including live changes, observable refusals, resampling and fault containment.
 - Installer recovery reports edited paths before changing package files. Seventeen disposable-package tests passed. Keep existing installations on hold pending isolated interruption and native qualification.
 - Device discovery can retain an advertised capability and detect a changed hint after restart. Opened, exercised and measured records still need qualification.
+- Sample safety and named profile persistence passed. Eight manual resolutions on one unchanged output kept headphones and speakers distinct.
+- Swift on macOS and Kotlin on Linux each matched 52 CLI replies. Both report the library version and support explicit wait cancellation.
+- A cancelled queue append can still complete. Replaying its original envelope returned the applied receipt and advanced the revision only once.
+- The Linux Signal Path screen shows separate source, stream and output formats for HTTP and Sendspin. One live upstream-transcode comparison remains open.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
 

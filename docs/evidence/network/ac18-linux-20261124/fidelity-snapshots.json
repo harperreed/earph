@@ -191,7 +191,20 @@
   },
   "remaining": [
     "The offline transcode did not traverse the network owner in this run. Its result and the retained network sessions qualify different paths.",
-    "The Rust HTTP inspector shows received and output formats. The current record has no GUI view of a declared original or Sendspin triple, or same-session GUI/API comparison around gain or sync changes.",
+    "The Linux widget exercised an undeclared original. A single network session with a known declaration, a deliberate upstream transcode, and matching GUI/API observations around gain or sync changes remains open.",
     "These runs establish no macOS source-format inspector result, firmware behavior or physical output preservation."
-  ]
+  ],
+  "linux_signal_path": {
+    "implementation_commit": "e121c9de195c38227ae5c25929edb031b4e6742c",
+    "boundary": "Headless egui accessibility tree rendered from the Core snapshot through the desktop StateView. No window or native output opened.",
+    "passing_signal_path_tests": 5,
+    "observed": {
+      "original": "unknown (not declared)",
+      "received": "48000 Hz, 2 ch, 24-bit PCM",
+      "output": "96000 Hz, 2 ch, 16-bit PCM",
+      "submitted_frames": 2048,
+      "audible_position": "unknown"
+    },
+    "log_sha256": "c470932b501d5cd5a37682a459cdd8128fd785312ee6731c67c289ce94619b12"
+  }
 }

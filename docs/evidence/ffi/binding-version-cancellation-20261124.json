@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "evidence_id": "native-binding-version-and-wait-cancellation-20261124",
+  "date": "2026-11-24",
+  "source_commit": "2f20479680e9ccc51a3d3b39da022bae24506842",
+  "status": "partial",
+  "requirement_ids": [
+    "CTL-05",
+    "ARCH-02"
+  ],
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "binding_version": "0.1.0",
+  "linux_kotlin": {
+    "actual_foreign_commands": 94,
+    "exact_cli_comparisons": 52,
+    "typed_local_failures": 5,
+    "engine_sha256": "25c7fa7bef54698bc3825565fa2461dc241c208a3842574de81c1cea93dfd321",
+    "library_sha256": "80c05fc03aed67c0d8b21ee615da5dc2b4d21fd6296dcdc96d07d2a73fedd8c4",
+    "network_fixture_connections": 0,
+    "network_fixture_requests": 0,
+    "signal_exercises": 0,
+    "pre_cancelled_wait_qualified": true,
+    "foreign_in_flight_cancellation_qualified": false,
+    "subscriptions_qualified": false,
+    "native_output_opened": false,
+    "owner_exit_code": 0,
+    "summary_sha256": "e43908acb66a82c28725297e4eeb2e88de126d89fe878ff6158a6e98418f3367",
+    "compiler": "info: kotlinc-jvm 2.3.20 (JRE 26.0.2.1+1-7)"
+  },
+  "macos_swift": {
+    "actual_foreign_commands": 94,
+    "exact_cli_comparisons": 52,
+    "typed_local_failures": 5,
+    "engine_sha256": "25d08bc34bd507aa142acf53381a7c49e931c77821e9e96aec5af59484e7d3a4",
+    "library_sha256": "fa87ccbc4d902abd12728566c2459462010b6020398f88df8181a2bd736dc4ea",
+    "network_fixture_connections": 0,
+    "network_fixture_requests": 0,
+    "signal_exercises": 0,
+    "pre_cancelled_wait_qualified": true,
+    "foreign_in_flight_cancellation_qualified": false,
+    "subscriptions_qualified": false,
+    "native_output_opened": false,
+    "owner_exit_code": 0,
+    "summary_sha256": "c51120c47f615df6ac2524ad714fd1702022d3a9684072fc8738df072be7706f",
+    "compiler": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)"
+  },
+  "rust": {
+    "client_test_branch": "ddf6974e8cf21b53d847e39262331f28c4d62c4b",
+    "ffi_client_tests": 15,
+    "engine_transport_tests": 5,
+    "client_log_sha256": "cf9e9033b9810f3ff2828610880579cd202b558720d7a4b5cc186f81a3c4db1f",
+    "transport_log_sha256": "0eba3038a387301fa595864259e0d9c0a4121ea6f23d25f533c0293934f7e425",
+    "observations": [
+      "A pre-cancelled queue.append returned OPERATION_CANCELLED and left owner state unchanged.",
+      "Cancelling a blocked Unix frame write returned before its deadline.",
+      "The real owner applied queue.append before the client cancelled its wait for the reply. Replay returned the original receipt and the queue revision advanced once."
+    ]
+  },
+  "limits": [
+    "Each generated client exercised pre-cancellation, repeated cancellation and a successful request with a fresh token. The in-flight cancellation check ran through Rust.",
+    "The cross-surface play, pause, seek and active graph matrix and subscriber disconnection still need evidence.",
+    "These silent control tests did not open native output or qualify an SDK distribution."
+  ]
+}
