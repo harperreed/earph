@@ -423,7 +423,7 @@ fn recovery_killed_at_every_step_finishes_on_the_next_run() {
 }
 
 #[test]
-fn recovery_restores_an_edited_installation_once_and_then_refuses() {
+fn recovery_reports_a_preexisting_edit_and_resumes_only_after_operator_resolution() {
     let root = support::TestDir::new();
     let home = fs::canonicalize(&root.0).unwrap();
     let prefix = prefix(&home);
@@ -433,19 +433,18 @@ fn recovery_restores_an_edited_installation_once_and_then_refuses() {
     );
     run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
     fs::write(prefix.join("share/earph/LICENSE"), b"edited by the user").unwrap();
-    let edited = tree(&prefix);
     assert!(killed("upgrade", Some(&v2), &prefix, 80));
-    assert_ne!(tree(&prefix), edited);
-    let first = run(Action::Recover, &prefix, &PLAIN).unwrap();
-    assert_eq!(
-        first["modified"],
-        serde_json::json!(["share/earph/LICENSE"])
-    );
-    assert_eq!(tree(&prefix), edited);
-    for _ in 0..2 {
-        assert!(run(Action::Recover, &prefix, &PLAIN).is_err());
-        assert_eq!(tree(&prefix), edited);
-    }
+    let interrupted = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains("share/earph/LICENSE"), "{error}");
+    assert_eq!(tree(&prefix), interrupted);
+    let kept = retained(&prefix).pop().unwrap().join("share/earph/LICENSE");
+    assert_eq!(fs::read(&kept).unwrap(), b"edited by the user");
+    fs::copy(v1.join("share/earph/LICENSE"), &kept).unwrap();
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    let restored = tree(&prefix);
+    assert!(run(Action::Recover, &prefix, &PLAIN).is_err());
+    assert_eq!(tree(&prefix), restored);
 }
 
 #[test]
@@ -585,7 +584,7 @@ fn tampered_state_files_cannot_widen_a_change() {
 }
 
 #[test]
-fn an_unreadable_journal_is_set_aside_only_when_the_installation_verifies() {
+fn unreadable_ownership_records_always_leave_the_installation_untouched() {
     let root = support::TestDir::new();
     let home = fs::canonicalize(&root.0).unwrap();
     let prefix = prefix(&home);
@@ -611,11 +610,10 @@ fn an_unreadable_journal_is_set_aside_only_when_the_installation_verifies() {
     );
     assert!(journal.exists());
     fs::write(&engine, genuine).unwrap();
-    let reply = run(Action::Recover, &prefix, &PLAIN).unwrap();
-    assert!(!journal.exists());
-    let aside = PathBuf::from(reply["set_aside"].as_str().unwrap());
-    assert_eq!(fs::read(aside.join("transaction.json")).unwrap(), b"");
-    run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
+    let before = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains("transaction.json"), "{error}");
+    assert_eq!(tree(&prefix), before);
 }
 
 #[test]
@@ -787,5 +785,182 @@ fn running_owner_blocks_changes_until_it_stops() {
     assert_eq!(
         tree(&prefix)[Path::new("bin/earph-engine")],
         tree(&v2)[Path::new("bin/earph-engine")]
+    );
+}
+
+#[test]
+fn recovery_reports_each_edited_file_before_changing_the_prefix() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let first = package(&home, &prefix, "v1", None);
+    let second = package(&home, &prefix, "v2", None);
+    run(Action::Install(&first), &prefix, &PLAIN).unwrap();
+
+    // Interrupt before final verification, after all incoming files have reached the prefix.
+    let interrupted = std::panic::catch_unwind(|| {
+        install::run(Action::Upgrade(&second), &prefix, &PLAIN, &mut |step| {
+            if step == "verify" {
+                panic!("test interruption before verify");
+            }
+        })
+        .unwrap();
+    });
+    assert!(interrupted.is_err());
+    let directory_record = prefix.join(".earph-install/directories.json");
+    let saved = fs::read(&directory_record).unwrap();
+    fs::remove_file(&directory_record).unwrap();
+    let without_record = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains("directories.json"), "{error}");
+    assert_eq!(tree(&prefix), without_record);
+    fs::write(directory_record, saved).unwrap();
+    let edits = ["share/earph/LICENSE", "share/earph/SOURCE-INSTRUCTIONS.txt"];
+    for path in edits {
+        assert!(prefix.join(path).is_file());
+        fs::write(prefix.join(path), b"operator edit after interruption").unwrap();
+    }
+    let before = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    for path in edits {
+        assert!(error.contains(path), "{error}");
+    }
+    assert_eq!(tree(&prefix), before);
+    for path in edits {
+        fs::copy(second.join(path), prefix.join(path)).unwrap();
+    }
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert_eq!(
+        fs::read(prefix.join("bin/earph-engine")).unwrap(),
+        fs::read(first.join("bin/earph-engine")).unwrap()
+    );
+}
+
+#[test]
+fn commit_recovery_checks_payload_and_directory_ownership_even_in_dry_run() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let first = package(&home, &prefix, "v1", None);
+    let stale_partial = prefix.join(".earph-install/transaction.json.partial");
+    fs::create_dir(stale_partial.parent().unwrap()).unwrap();
+    fs::write(&stale_partial, b"preexisting data").unwrap();
+    let stopped = std::panic::catch_unwind(|| {
+        install::run(Action::Install(&first), &prefix, &PLAIN, &mut |step| {
+            if step == "record directories" {
+                panic!("test interruption at commit");
+            }
+        })
+        .unwrap();
+    });
+    assert!(stopped.is_err());
+    assert_eq!(fs::read(&stale_partial).unwrap(), b"preexisting data");
+    let live = prefix.join("share/earph/LICENSE");
+    fs::write(&live, b"operator edit during commit").unwrap();
+    let before = tree(&prefix);
+    for dry_run in [true, false] {
+        let error = run(Action::Recover, &prefix, &Options { dry_run, ..PLAIN }).unwrap_err();
+        assert!(error.contains("share/earph/LICENSE"), "{error}");
+        assert_eq!(tree(&prefix), before);
+    }
+    fs::copy(first.join("share/earph/LICENSE"), &live).unwrap();
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    let directory = prefix.join("personal");
+    fs::create_dir(&directory).unwrap();
+    let record = prefix.join(".earph-install/directories.json");
+    let mut names: Vec<String> = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    names.push("personal".into());
+    fs::write(&record, serde_json::to_vec(&names).unwrap()).unwrap();
+    let before = tree(&prefix);
+    let error = run(Action::Uninstall, &prefix, &PLAIN).unwrap_err();
+    assert!(
+        error.contains("directories.json") && error.contains("personal"),
+        "{error}"
+    );
+    assert!(directory.is_dir());
+    assert_eq!(tree(&prefix), before);
+}
+
+#[test]
+fn optional_linux_launcher_directory_survives_version_changes_and_recovery() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let fixed = package(&home, &prefix, "fixed", None);
+    let inputs = home.join("portable-inputs");
+    fs::create_dir(&inputs).unwrap();
+    let mut request = package_fixture::request(&inputs);
+    request.linux_final_prefix = None;
+    let portable = home.join("portable");
+    package::build(&request, &portable).unwrap();
+
+    run(Action::Install(&fixed), &prefix, &PLAIN).unwrap();
+    let stopped = std::panic::catch_unwind(|| {
+        install::run(Action::Upgrade(&portable), &prefix, &PLAIN, &mut |step| {
+            if step == "verify" {
+                panic!("test interruption after replacing the package");
+            }
+        })
+        .unwrap();
+    });
+    assert!(stopped.is_err());
+    let launcher = prefix.join("share/applications/earph.desktop");
+    fs::write(&launcher, b"user launcher").unwrap();
+    let before = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(
+        error.contains("share/applications/earph.desktop"),
+        "{error}"
+    );
+    assert_eq!(tree(&prefix), before);
+    fs::rename(&launcher, home.join("saved.desktop")).unwrap();
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    run(Action::Upgrade(&portable), &prefix, &PLAIN).unwrap();
+    run(Action::Rollback, &prefix, &PLAIN).unwrap();
+    assert!(launcher.is_file());
+    run(Action::Uninstall, &prefix, &PLAIN).unwrap();
+}
+
+#[test]
+fn rollback_recovery_checks_the_whole_retained_source_before_dismissing_the_journal() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let first = package(&home, &prefix, "v1", None);
+    let second = package(&home, &prefix, "v2", None);
+    run(Action::Install(&first), &prefix, &PLAIN).unwrap();
+    run(Action::Upgrade(&second), &prefix, &PLAIN).unwrap();
+    let stopped = std::panic::catch_unwind(|| {
+        install::run(Action::Rollback, &prefix, &PLAIN, &mut |step| {
+            if step == "journal retain" {
+                panic!("test interruption before retain");
+            }
+        })
+        .unwrap();
+    });
+    assert!(stopped.is_err());
+    let file = retained(&prefix).pop().unwrap().join("share/earph/LICENSE");
+    let saved = home.join("saved-license");
+    fs::rename(&file, &saved).unwrap();
+    let before = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains("share/earph/LICENSE"), "{error}");
+    assert_eq!(tree(&prefix), before);
+    fs::rename(saved, file).unwrap();
+
+    let journal = prefix.join(".earph-install/transaction.json");
+    let original = fs::read(&journal).unwrap();
+    let mut record: serde_json::Value = serde_json::from_slice(&original).unwrap();
+    record["phase"] = "forget".into();
+    fs::write(&journal, serde_json::to_vec(&record).unwrap()).unwrap();
+    let before = tree(&prefix);
+    let error = run(Action::Recover, &prefix, &PLAIN).unwrap_err();
+    assert!(error.contains("transaction.json"), "{error}");
+    assert_eq!(tree(&prefix), before);
+    fs::write(journal, original).unwrap();
+    run(Action::Recover, &prefix, &PLAIN).unwrap();
+    assert_eq!(
+        fs::read(prefix.join("bin/earph-engine")).unwrap(),
+        fs::read(second.join("bin/earph-engine")).unwrap()
     );
 }

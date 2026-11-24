@@ -24,7 +24,7 @@ const DIRECTORIES: &str = "directories.json";
 const JOURNAL: &str = "transaction.json";
 const RETAINED: &str = "retained";
 const STAGE: &str = "stage";
-const PARTIAL: &str = "package.json.partial";
+mod recovery;
 const QUIT_WAIT: Duration = Duration::from_secs(5);
 
 pub struct Options<'a> {
@@ -91,15 +91,20 @@ fn sync_directory(path: &Path) -> Result<(), String> {
 
 /// Replaces a state file through a synced sibling, then syncs the directory entry.
 fn publish(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let partial = path.with_extension("json.partial");
-    let write = || -> std::io::Result<()> {
-        let mut file = File::create(&partial)?;
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let partial = path.with_extension(format!("partial-{}-{id}", std::process::id()));
+    let mut file = io(File::create_new(&partial), "create", &partial)?;
+    let mut write = || -> std::io::Result<()> {
         file.write_all(bytes)?;
         file.set_permissions(fs::Permissions::from_mode(0o644))?;
         file.sync_all()?;
         fs::rename(&partial, path)
     };
-    io(write(), "write", path)?;
+    if let Err(error) = write() {
+        let _ = fs::remove_file(&partial);
+        return io(Err(error), "write", path);
+    }
     sync_directory(path.parent().unwrap_or(path))
 }
 
@@ -142,30 +147,55 @@ fn sequence(name: &str) -> Option<u32> {
 
 impl Journal {
     fn check(&self) -> Result<(), String> {
-        let digest = |value: &Option<String>| value.as_ref().is_none_or(|v| hex(v, 64));
-        let incoming = match self.incoming.as_deref() {
-            None | Some(STAGE) => true,
-            Some(other) => other
-                .strip_prefix("retained/")
-                .is_some_and(|name| sequence(name).is_some()),
+        let stage = self.incoming.as_deref() == Some(STAGE);
+        let incoming = self.incoming_sha256.as_deref().filter(|hash| hex(hash, 64));
+        let prior = self.prior_sha256.as_deref().filter(|hash| hex(hash, 64));
+        let named =
+            |name: &str, hash: &str| sequence(name).is_some() && name.ends_with(&hash[..12]);
+        let retained = self
+            .retained
+            .as_deref()
+            .zip(prior)
+            .is_some_and(|(name, hash)| named(name, hash));
+        let replace = matches!(
+            self.phase.as_str(),
+            "stage" | "retain" | "activate" | "commit" | "discard"
+        );
+        let valid = match self.action.as_str() {
+            "install" => {
+                replace
+                    && stage
+                    && incoming.is_some()
+                    && self.retained.is_none()
+                    && self.prior_sha256.is_none()
+            }
+            "upgrade" => replace && stage && incoming.is_some() && retained,
+            "rollback" => {
+                replace
+                    && retained
+                    && self
+                        .incoming
+                        .as_deref()
+                        .and_then(|name| name.strip_prefix("retained/"))
+                        .zip(incoming)
+                        .is_some_and(|(name, hash)| {
+                            named(name, hash) && Some(name) != self.retained.as_deref()
+                        })
+            }
+            "uninstall" => {
+                matches!(self.phase.as_str(), "remove" | "forget")
+                    && prior.is_some()
+                    && self.incoming.is_none()
+                    && self.incoming_sha256.is_none()
+                    && self.retained.is_none()
+                    && self.created.is_empty()
+            }
+            _ => false,
         };
-        let valid = ["install", "upgrade", "rollback", "uninstall"].contains(&self.action.as_str())
-            && [
-                "stage", "retain", "activate", "commit", "discard", "remove", "forget",
-            ]
-            .contains(&self.phase.as_str())
-            && incoming
-            && self
-                .retained
-                .as_ref()
-                .is_none_or(|name| sequence(name).is_some())
-            && digest(&self.incoming_sha256)
-            && digest(&self.prior_sha256)
-            && self.created.iter().all(|path| relative(path).is_ok());
-        if valid {
+        if valid && self.created.iter().all(|name| relative(name).is_ok()) {
             Ok(())
         } else {
-            Err("the journal holds an unsupported value".into())
+            Err("inconsistent action, phase or ownership fields".into())
         }
     }
 }
@@ -179,7 +209,11 @@ fn canonical_layout(manifest: &Manifest) -> Result<(), String> {
         .iter()
         .filter(|e| e.kind == "mpl-source-archive")
     {
-        let archive = entry.path.strip_prefix(&archives).unwrap_or("/");
+        let archive = entry
+            .path
+            .strip_prefix(&archives)
+            .filter(|name| !name.contains('/') && name.ends_with(".crate"))
+            .ok_or_else(|| format!("invalid package archive path: {}", entry.path))?;
         packages.push(Source {
             name: String::new(),
             version: String::new(),
@@ -216,10 +250,11 @@ fn canonical_layout(manifest: &Manifest) -> Result<(), String> {
 }
 
 fn stored(path: &Path) -> Result<Stored, String> {
-    let bytes = super::read(path, MAX_MANIFEST)?;
+    let bytes =
+        super::read(path, MAX_MANIFEST).map_err(|error| format!("{}: {error}", path.display()))?;
     let manifest: Manifest = serde_json::from_slice(&bytes)
         .map_err(|error| format!("invalid manifest {}: {error}", path.display()))?;
-    canonical_layout(&manifest)?;
+    canonical_layout(&manifest).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok(Stored { manifest, bytes })
 }
 
@@ -263,6 +298,29 @@ fn directories(manifest: &Manifest) -> BTreeSet<String> {
     manifest.files.iter().flat_map(parents).collect()
 }
 
+/// All possible prefix directories on this platform, including optional desktop integration.
+fn package_directory_names() -> BTreeSet<String> {
+    let (bin, resources) = if cfg!(target_os = "macos") {
+        super::MACOS_LAYOUT
+    } else {
+        super::LINUX_LAYOUT
+    };
+    let mut roots = vec![PathBuf::from(bin), Path::new(resources).join("mpl-sources")];
+    if cfg!(target_os = "linux") {
+        roots.push(
+            Path::new(super::LINUX_DESKTOP_ENTRY)
+                .parent()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    roots
+        .iter()
+        .flat_map(|root| root.ancestors())
+        .filter(|path| !path.as_os_str().is_empty())
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect()
+}
 /// Removes the named directories when empty, children first. Any other directory stays.
 fn remove_empty<'a>(root: &Path, names: impl DoubleEndedIterator<Item = &'a String>) {
     for name in names.rev() {
@@ -384,12 +442,61 @@ impl Session<'_> {
         if !exists(&path) {
             return Ok(BTreeSet::new());
         }
-        let names: BTreeSet<String> = serde_json::from_slice(&super::read(&path, MAX_MANIFEST)?)
-            .map_err(|_| "invalid directory record")?;
+        let bytes = super::read(&path, MAX_MANIFEST)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let names: BTreeSet<String> = serde_json::from_slice(&bytes)
+            .map_err(|error| format!("invalid {}: {error}", path.display()))?;
         for name in &names {
-            plain(self.prefix, name)?;
+            plain(self.prefix, name).map_err(|error| format!("{}: {error}", path.display()))?;
         }
         Ok(names)
+    }
+
+    /// A version can omit an optional directory that an earlier installed version created.
+    fn unowned_directories(&self, allowed: &BTreeSet<String>) -> Result<BTreeSet<String>, String> {
+        let mut unknown: BTreeSet<_> = self.created()?.difference(allowed).cloned().collect();
+        if !unknown.is_empty() {
+            for name in self.retained()? {
+                let path = self.state.join(RETAINED).join(&name).join(MANIFEST);
+                if exists(&path) {
+                    let record = stored(&path)?;
+                    if name.ends_with(&sha256(&record.bytes)[..12]) {
+                        let historical = directories(&record.manifest);
+                        unknown.retain(|dir| !historical.contains(dir));
+                    } else {
+                        return Err(format!(
+                            "{} disagrees with its retained version name; nothing changed",
+                            path.display()
+                        ));
+                    }
+                }
+                if unknown.is_empty() {
+                    break;
+                }
+            }
+        }
+        Ok(unknown)
+    }
+
+    fn check_directory_owners(&self, current: Option<&Manifest>) -> Result<(), String> {
+        let path = self.state.join(DIRECTORIES);
+        if current.is_some() != exists(&path) {
+            return Err(format!(
+                "{} disagrees with {}; nothing changed",
+                path.display(),
+                self.state.join(CURRENT).display()
+            ));
+        }
+        let allowed = current.map(directories).unwrap_or_default();
+        let unowned: Vec<_> = self.unowned_directories(&allowed)?.into_iter().collect();
+        if !unowned.is_empty() {
+            return Err(format!(
+                "{} lists directories outside the package: {}; nothing changed",
+                path.display(),
+                unowned.join(", ")
+            ));
+        }
+        Ok(())
     }
 
     fn record(&mut self, journal: &Journal) -> Result<(), String> {
@@ -527,6 +634,7 @@ impl Session<'_> {
             }
         };
         let incoming = stored(&source.join(MANIFEST))?;
+        self.check_directory_owners(prior.as_ref().map(|record| &record.manifest))?;
         let staging = state.join(&incoming_name);
         let keep = match &prior {
             Some(prior) => {
@@ -686,14 +794,14 @@ impl Session<'_> {
     /// Undoes an interrupted change, or finishes one that passed its last reversible step.
     fn recover(&mut self) -> Result<Value, String> {
         let (prefix, state) = (self.prefix, self.state.clone());
-        let read = super::read(&state.join(JOURNAL), MAX_MANIFEST).and_then(|bytes| {
-            let journal: Journal = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-            journal.check().map(|()| journal)
-        });
-        let mut journal = match read {
-            Ok(journal) => journal,
-            Err(reason) => return self.set_aside(&reason),
-        };
+        let path = state.join(JOURNAL);
+        let bytes = super::read(&path, MAX_MANIFEST)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut journal: Journal = serde_json::from_slice(&bytes)
+            .map_err(|error| format!("unreadable {}: {error}; nothing changed", path.display()))?;
+        journal
+            .check()
+            .map_err(|error| format!("{}: {error}; nothing changed", path.display()))?;
         let current = self.current()?;
         let incoming = self.incoming(&journal)?;
         let staging = journal.incoming.as_ref().map(|name| state.join(name));
@@ -706,7 +814,7 @@ impl Session<'_> {
         let forward = ["commit", "remove", "forget"].contains(&journal.phase.as_str());
         if current_sha256 != journal.prior_sha256
             && !(journal.phase == "commit" && committed)
-            && journal.phase != "forget"
+            && !(journal.phase == "forget" && current.is_none())
         {
             return Err(format!(
                 "{} differs from the journal digest; nothing changed; inspect {}",
@@ -729,6 +837,7 @@ impl Session<'_> {
         for name in &journal.created {
             plain(prefix, name)?;
         }
+        self.check_recovery(&journal, current.as_ref(), incoming.as_ref(), committed)?;
         let verb = if forward { "finish" } else { "undo" };
         let mut plan = vec![format!(
             "{verb} the {} that stopped in its {} phase",
@@ -777,7 +886,6 @@ impl Session<'_> {
                 }
                 (self.step)("clear retained directory");
                 remove_if_present(&keep.join(MANIFEST))?;
-                remove_if_present(&keep.join(PARTIAL))?;
                 remove_empty(keep, directories(&prior.manifest).iter());
                 let _ = fs::remove_dir(keep);
             }
@@ -800,7 +908,6 @@ impl Session<'_> {
             }
             (self.step)("discard package.json");
             remove_if_present(&staging.join(MANIFEST))?;
-            remove_if_present(&staging.join(PARTIAL))?;
             let _ = fs::remove_dir(&staging);
             left.extend(exists(&staging).then_some(staging));
         }
@@ -813,54 +920,13 @@ impl Session<'_> {
         }))
     }
 
-    /// Moves an unreadable journal and any stage directory aside when no change can be half done.
-    fn set_aside(&mut self, reason: &str) -> Result<Value, String> {
-        let (prefix, state) = (self.prefix, self.state.clone());
-        let staging = state.join(STAGE);
-        plain(&state, STAGE)?;
-        let intact = match self.current()? {
-            Some(current) => changed(prefix, &current.manifest).is_empty(),
-            None if exists(&staging.join(MANIFEST)) => {
-                let staged = stored(&staging.join(MANIFEST))?.manifest;
-                let active = |entry: &super::Entry| exists(&prefix.join(&entry.path));
-                !staged.files.iter().any(active)
-            }
-            None => !exists(&staging),
-        };
-        if !intact {
-            return Err(format!(
-                "the journal is unreadable ({reason}) and the installation does not verify; nothing changed; inspect {}",
-                state.display()
-            ));
-        }
-        let number = (1..).find(|n| !exists(&state.join(format!("abandoned-{n:04}"))));
-        let aside = state.join(format!("abandoned-{:04}", number.unwrap_or(0)));
-        let plan = vec![format!(
-            "move the unreadable journal and any stage directory to {}",
-            aside.display()
-        )];
-        if self.options.dry_run {
-            return Ok(self.planned("recover", plan));
-        }
-        io(fs::create_dir(&aside), "create", &aside)?;
-        if exists(&staging) {
-            move_file(&staging, &aside.join(STAGE))?;
-        }
-        move_file(&state.join(JOURNAL), &aside.join(JOURNAL))?;
-        sync_directory(&state)?;
-        Ok(json!({
-            "status":"pass", "action":"recover", "set_aside":aside, "notes":self.notes,
-            "reason":format!("the journal was unreadable ({reason}); the installation verifies"),
-        }))
-    }
-
     /// Removes the files that the installed manifest lists, and nothing else.
     fn uninstall(&mut self) -> Result<Value, String> {
         let current = self
             .current()?
             .ok_or("no installation exists at this prefix")?;
         self.plain_plan(&[self.prefix], &[&current.manifest])?;
-        self.created()?;
+        self.check_directory_owners(Some(&current.manifest))?;
         let mut plan = vec![format!(
             "remove the {} files that {} lists",
             current.manifest.files.len(),

@@ -149,11 +149,15 @@ fn target(target: &str) -> Result<(&'static str, u32), String> {
         _ => Err("unsupported native package target".into()),
     }
 }
+const LINUX_LAYOUT: (&str, &str) = ("bin", "share/earph");
+const MACOS_LAYOUT: (&str, &str) = ("Earph.app/Contents/MacOS", "Earph.app/Contents/Resources");
+const LINUX_DESKTOP_ENTRY: &str = "share/applications/earph.desktop";
+
 fn layout(target_name: &str) -> Result<(&'static str, &'static str), String> {
     if target(target_name)?.0 == "elf" {
-        Ok(("bin", "share/earph"))
+        Ok(LINUX_LAYOUT)
     } else {
-        Ok(("Earph.app/Contents/MacOS", "Earph.app/Contents/Resources"))
+        Ok(MACOS_LAYOUT)
     }
 }
 fn hex(value: &str, length: usize) -> bool {
@@ -614,7 +618,7 @@ fn build_new(request: &PackageRequest, output: &Path) -> Result<(), String> {
         if let Some(prefix) = &request.linux_final_prefix {
             files.push(write_new(
                 output,
-                "share/applications/earph.desktop",
+                LINUX_DESKTOP_ENTRY,
                 desktop(prefix)?.as_bytes(),
                 0o644,
                 "desktop-entry",
@@ -682,10 +686,7 @@ fn expected(manifest: &Manifest, index: &Sources) -> Result<BTreeMap<String, Str
     if target(&manifest.target)?.0 == "elf" {
         if let Some(prefix) = &manifest.linux_final_prefix {
             desktop(prefix)?;
-            result.insert(
-                "share/applications/earph.desktop".into(),
-                "desktop-entry".into(),
-            );
+            result.insert(LINUX_DESKTOP_ENTRY.into(), "desktop-entry".into());
         }
     } else {
         if manifest.linux_final_prefix.is_some() {
@@ -878,10 +879,7 @@ pub fn verify(output: &Path) -> Result<(), String> {
     }
     if target(&manifest.target)?.0 == "elf" {
         if let Some(prefix) = &manifest.linux_final_prefix
-            && read(
-                &output.join("share/applications/earph.desktop"),
-                MAX_MANIFEST,
-            )? != desktop(prefix)?.as_bytes()
+            && read(&output.join(LINUX_DESKTOP_ENTRY), MAX_MANIFEST)? != desktop(prefix)?.as_bytes()
         {
             return Err("desktop entry differs from stable final prefix".into());
         }

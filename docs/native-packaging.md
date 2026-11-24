@@ -212,7 +212,6 @@ All state lives under `PREFIX/.earph-install`.
 | `retained/NNNN-<digest>/` | One replaced version as a complete candidate directory. `NNNN` rises with each change. |
 | `stage/` | The copy of an incoming candidate during a change. |
 | `transaction.json` | The journal of a change in progress. |
-| `abandoned-NNNN/` | An unreadable journal and its stage directory, set aside by `package-recover`. |
 
 A second command at the same prefix refuses with `another package command is running`.
 The lock ends with its process, so a killed command leaves no stale lock.
@@ -225,7 +224,7 @@ A changed `current.json`, `directories.json`, journal, or retained manifest cann
 Every command, including `package-recover`, refuses while a process runs from an installed `earph-desktop`, `earph-engine`, or `earph`.
 The refusal names each process ID.
 `--stop-owner` asks the owner to quit through the installed player. It sends no signal and kills no process.
-If a process still runs after five seconds, the command refuses.
+After the quit helper exits, the installer waits up to five seconds for installed processes to exit. The helper itself has no timeout.
 `earph quit` stops the Engine; quit the desktop application yourself.
 Linux compares the file behind `/proc/PID/exe` with each installed product.
 It cannot inspect other users' processes; the `notes` array states their count.
@@ -249,11 +248,11 @@ While a journal exists, every command except `package-recover` refuses and names
 | `commit` | Finish the change: record directories and `current.json`. Close the journal. |
 | `remove`, `forget` | Finish the uninstall. |
 
-Each phase can run again after a kill, so recovery itself is safe to interrupt and rerun.
-Recovery restores the earlier installation as it was, including a file that the user had edited; the `modified` array names such files.
-Recovery deletes only staged files that the journal's digest identifies. It reports any other content of the stage directory in `left`.
-If the journal is unreadable and the installed files verify, recovery moves the journal and any stage directory to `abandoned-NNNN/` and reports it.
-If the journal is unreadable and the installed files do not verify, recovery refuses and changes nothing; inspect the state directory by hand.
+Recovery can resume a phase when its files match a recognized interruption point. A partial file copy can require manual reconciliation.
+Recovery first checks the journal, recorded package directories, and the expected file locations for the interrupted phase.
+If package bytes changed or ownership records disagree, it reports the affected paths and leaves the installation untouched.
+This also applies to edits made before the interrupted upgrade and to an unreadable journal.
+Preserve edited files separately and reconcile them against the intended package before retrying recovery.
 The tests send SIGKILL to a real process at chosen steps in every phase of install, upgrade, rollback, and uninstall.
 They also kill recovery before every one of its steps in the stage, retain, and activate phases of an upgrade, then run it again.
 Power loss itself stays unqualified: no test cuts power.
