@@ -15,7 +15,8 @@ function element(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
-function status(value) { return element('span', value === 'done' ? 'Scoped done' : value, `status ${value}`); }
+const labels = {done:'Complete', active:'In progress', planned:'Planned', blocked:'Blocked'};
+function status(value) { return element('span', labels[value], `status ${value}`); }
 function entries(id, items, className, tag = 'article') {
   $(id).replaceChildren(...items.map(item => {
     const node = element(tag, undefined, className);
@@ -25,13 +26,11 @@ function entries(id, items, className, tag = 'article') {
 }
 function renderTasks() {
   const tasks = filterTasks(progress.tasks, filter);
-  const totals = counts(progress.tasks);
-  $('package-count').textContent = `${tasks.length} of ${progress.tasks.length} packages · ${totals.active} active`;
+  $('package-count').textContent = `${tasks.length} of ${progress.tasks.length} packages`;
   $('packages').replaceChildren(...tasks.map(task => {
     const card = element('article', undefined, 'package');
-    const top = element('div',undefined,'package-top');
-    top.append(element('span',task.id,'task-id'), status(task.status));
-    card.append(top, element('h3',task.title), element('p',`Requires: ${task.dependencies}`,'dependencies'));
+    card.append(element('span',task.id,'task-id'), element('h3',task.title), status(task.status),
+      element('p',`Prerequisites: ${task.dependencies}`,'dependencies'));
     return card;
   }));
   if (!tasks.length) $('packages').append(element('p','No work packages have this status.','empty'));
@@ -60,16 +59,24 @@ function accept(value, live = false) {
     entries('active',progress.active,'active-item');
     entries('pending',progress.pending,'pending-item');
     entries('activity-list',progress.activity,'','li');
+    $('work-total').textContent = `${counts(progress.tasks).done} of ${progress.tasks.length}`;
+    $('gate-total').textContent = `${progress.milestones.filter(gate => gate.state === 'done').length} of ${progress.milestones.length}`;
+    $('activity-count').textContent = progress.activity.length;
+    $('record-count').textContent = progress.checks.length + progress.verified.length;
+    const openGates = new Set([...$('gates').querySelectorAll('details[open]')].map(node => node.id));
     $('gates').replaceChildren(...progress.milestones.map(gate => {
       const card = element('article',undefined,`gate ${gate.state}`);
-      const top = element('div',undefined,'gate-top');
-      top.append(element('span',gate.id,'gate-id'),status(gate.state));
+      const heading = element('div',undefined,'gate-heading');
+      heading.append(element('span',gate.id,'gate-id'),element('h3',gate.title),status(gate.state));
       const details = element('details');
-      details.append(element('summary','Specification exit evidence'),element('p',gate.evidence));
-      card.append(top,element('h3',gate.title),element('p',gate.detail),details);
+      details.id = `evidence-${gate.id}`;
+      details.open = openGates.has(details.id);
+      details.append(element('summary','Completion criteria'),element('p',gate.evidence),
+        element('h4','Recorded milestone note'),element('p',gate.detail));
+      card.append(heading,details);
       return card;
     }));
-    $('updated').textContent = `Verified update: ${date(progress.updated_at)}`;
+    $('updated').textContent = date(progress.updated_at);
     $('updated').dataset.timestamp = progress.updated_at;
     $('provenance').textContent = `${progress.requirement_count ?? '—'} catalog requirements · source ${progress.source_digest?.slice(0,12) ?? 'unknown'}`;
     renderTasks();

@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { checkLayout } from './layout-check.mjs';
 import { homedir } from 'node:os';
 
 const { chromium } = await import(pathToFileURL(resolve('target/progress-browser/node_modules/playwright/index.mjs')));
@@ -12,6 +13,7 @@ const browser = await chromium.launch({executablePath:process.env.PROGRESS_CHROM
 const facts = JSON.parse(await readFile('dashboard/status.json','utf8'));
 const expectedCounts = {all:18,active:0,done:0,planned:18-Object.keys(facts.task_states).length,blocked:0};
 for (const state of Object.values(facts.task_states)) expectedCounts[state]++;
+const viewer = 'https://artifacts.folk-fujita.ts.net/a/earph-progress/view';
 const errors = [];
 const log = [];
 await mkdir('target/progress-dashboard/browser', {recursive:true});
@@ -21,37 +23,39 @@ try {
   desktop.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   let socketCount = 0;
   desktop.on('websocket', () => socketCount++);
-  const response = await desktop.goto('https://artifacts.folk-fujita.ts.net/p/earph-progress/');
+  const response = await desktop.goto(viewer);
   assert.equal(response.status(),200,'Published dashboard must exist');
-  await desktop.locator('#headline').filter({hasText:facts.headline}).waitFor();
-  await desktop.locator('#connection').filter({hasText:'Live connection'}).waitFor();
-  await desktop.waitForFunction(() => document.querySelectorAll('.package').length === 18);
+  const project = desktop.frameLocator('#artifact-content');
+  await checkLayout(desktop, project, facts);
+  await project.locator('#connection').filter({hasText:'Live connection'}).waitFor();
+  await project.locator('.package').nth(17).waitFor();
   assert.ok(socketCount > 0, 'The page must open its real live WebSocket');
   for (const filter of ['active','done','planned','blocked','all']) {
-    await desktop.locator(`[data-filter="${filter}"]`).click();
-    assert.equal(await desktop.locator('.package').count(),expectedCounts[filter],`Filter ${filter}`);
+    await project.locator(`[data-filter="${filter}"]`).click();
+    assert.equal(await project.locator('.package').count(),expectedCounts[filter],`Filter ${filter}`);
   }
-  assert.equal(await desktop.locator('.gate.done').count(),Object.values(facts.milestone_states).filter(gate => gate.state === 'done').length,'Milestone claims match recorded evidence');
-  await desktop.locator('.gate details summary').first().click();
-  assert.match(await desktop.locator('.gate details[open]').innerText(),/Reproducible offline render/);
+  assert.equal(await project.locator('.gate.done').count(),Object.values(facts.milestone_states).filter(gate => gate.state === 'done').length,'Milestone claims match recorded evidence');
+  await project.locator('.gate details summary').first().click();
+  assert.match(await project.locator('.gate details[open]').innerText(),/Reproducible offline render/);
   await desktop.screenshot({path:'target/progress-dashboard/browser/desktop.png',fullPage:true});
-  log.push('PASS desktop layout, 18 packages, all five filters, milestone evidence, live connection');
+  log.push('PASS 320px, 390px, 768px and 1440px layouts, 18 packages, all five filters, milestone evidence, live connection');
 
   const mobile = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   mobile.on('pageerror', error => errors.push(error.message));
   mobile.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await mobile.goto('https://artifacts.folk-fujita.ts.net/p/earph-progress/');
-  await mobile.waitForFunction(() => document.querySelectorAll('.package').length === 18);
-  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,'Mobile must not overflow');
-  await mobile.locator('[data-filter="active"]').click();
-  assert.equal(await mobile.locator('.package').count(),expectedCounts.active);
+  await mobile.goto(viewer);
+  const phone = mobile.frameLocator('#artifact-content');
+  await phone.locator('.package').nth(17).waitFor();
+  assert.equal(await phone.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth),true,'Mobile must not overflow');
+  await phone.locator('[data-filter="active"]').click();
+  assert.equal(await phone.locator('.package').count(),expectedCounts.active);
   await mobile.screenshot({path:'target/progress-dashboard/browser/mobile.png',fullPage:true});
   log.push('PASS mobile 390px layout, filter, and no horizontal overflow');
 
   if (process.argv.includes('--publish-verification')) {
     let navigations = 0;
-    desktop.on('framenavigated', frame => { if (frame === desktop.mainFrame()) navigations++; });
-    mobile.on('framenavigated', frame => { if (frame === mobile.mainFrame()) navigations++; });
+    desktop.on('framenavigated', frame => { if (frame === desktop.mainFrame() || frame.name() === 'artifact-host-view') navigations++; });
+    mobile.on('framenavigated', frame => { if (frame === mobile.mainFrame() || frame.name() === 'artifact-host-view') navigations++; });
     const file = 'dashboard/status.json';
     const current = JSON.parse(await readFile(file,'utf8'));
     current.updated_at = new Date().toISOString();
@@ -60,9 +64,9 @@ try {
     await writeFile(file,`${JSON.stringify(current,null,2)}\n`);
     const publication = spawnSync('scripts/publish-progress',['--data-only'],{encoding:'utf8'});
     assert.equal(publication.status,0,publication.stderr);
-    await desktop.waitForFunction(timestamp => document.querySelector('#updated').dataset.timestamp === timestamp,current.updated_at);
-    await mobile.waitForFunction(timestamp => document.querySelector('#updated').dataset.timestamp === timestamp,current.updated_at);
-    assert.equal(await desktop.locator('#activity-list h3').first().textContent(),title);
+    await project.locator(`#updated[data-timestamp="${current.updated_at}"]`).waitFor();
+    await phone.locator(`#updated[data-timestamp="${current.updated_at}"]`).waitFor();
+    assert.equal(await project.locator('#activity-list h3').first().textContent(),title);
     assert.equal(navigations,0,'Live data updates must preserve the open page');
     log.push('PASS real shared-store update reached both open pages over WebSocket without reload');
     log.push(publication.stdout.trim());
