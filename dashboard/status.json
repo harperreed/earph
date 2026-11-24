@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T16:26:05.979Z",
-  "headline": "Desktop compatibility and network discovery fixes passed their focused Linux tests.",
-  "focus": "Run the broader Linux suite on the frozen integration commit and retain the installer hold.",
-  "summary": "Integration commit 4ecfaf3 is frozen for a serialized Linux run with two installer interruption sweeps excluded. Fourteen of 59 release requirements pass and 45 have partial evidence. Thirteen of 41 scenarios pass and 28 have partial evidence.",
+  "updated_at": "2026-11-24T16:45:08.701Z",
+  "headline": "The integrated Linux checks passed and local main contains the tested changes.",
+  "focus": "Complete the Bluetooth headphone skip test, multi-device measurements and remaining release qualification.",
+  "summary": "Local main reached 51d8dcb with the verified Linux changes. Fourteen of 59 first-release requirements pass and 45 have partial evidence. Thirteen of 41 scenarios pass and 28 have partial evidence. Signing and legal review remain open. The installer stays on hold for existing installations.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Release catalog and evidence checks passed",
+      "detail": "The evidence index checked 383 links across 155 records. Catalog validation, the dependency inventory and the software bill of materials also passed."
+    },
+    {
+      "title": "Integrated Linux workspace passed with two installer sweeps excluded",
+      "detail": "On 4ecfaf3, the Rust summaries reported 2,182 passing result entries, zero failures and 23 ignored. These totals include child-process results. The Linux run excluded both installer interruption sweeps. Formatting, Clippy and the engine build passed."
+    },
     {
       "title": "Network discovery replied within the polling window",
       "detail": "The deterministic 995 ms SSDP regression passed with the polling margin. All 68 network tests and all 16 renderer-owner cases passed."
@@ -377,6 +385,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Integrated desktop and discovery fixes on local main",
+      "detail": "Local main includes the verified desktop compatibility and SSDP fixes, along with a receipt for the scoped workspace and release checks."
+    },
     {
       "title": "Correction metadata and profile transfer",
       "detail": "The evidence covers self-contained packages, their content hashes and their source and license metadata."
@@ -1287,6 +1299,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Verified Linux changes reached local main",
+      "detail": "Local main advanced to 51d8dcb. The Bluetooth headphone skip test and multi-device measurements remain pending. The installer stays on hold for existing installations."
+    },
     {
       "title": "Integration entered the broader Linux verification run",
       "detail": "Commit 4ecfaf3 includes the desktop and SSDP fixes. The two installer interruption sweeps remain excluded. Use on existing installations remains blocked."
