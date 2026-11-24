@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T05:30:09.214Z",
-  "headline": "Full Linux check passed with the Sendspin drift fix.",
-  "focus": "Installer recovery review and real-device qualification remain open.",
-  "summary": "The second canonical Linux run exited zero on the compiled source from 676981d. All five steady-drift scenarios, the clear-after-anchor case, and all 13 Sendspin owner cases passed. The first run exited 101 after a separate owner connection reset. Its cause remains unknown. The drift fixture verifies timing against controlled clocks. Physical timing evidence is still needed.",
+  "updated_at": "2026-11-24T14:20:05.293Z",
+  "headline": "Desktop work merged into local main. Scoped Linux verification passed.",
+  "focus": "Installer recovery review, the two interruption sweeps and real-device qualification remain open.",
+  "summary": "Local main contains the conflict-free merge c49aab8. The combined engine and player bridge passed verification, including 324 engine tests with one ignored. All included workspace tests and all four post-suite gates passed. Two installer interruption sweeps remain outside this run. The merge was local.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,18 @@
     }
   },
   "checks": [
+    {
+      "title": "Merged main passed Linux verification with two installer sweeps excluded",
+      "detail": "The scoped verification on local merge c49aab8 exited zero. All included workspace tests passed. The catalog, evidence index, dependency inventory, and SBOM checks also passed. The two installer interruption sweeps were excluded under the shared-host rule."
+    },
+    {
+      "title": "Engine library and player bridge passed on merged main",
+      "detail": "On c49aab8 the engine library passed 324 tests with one ignored, including the three earlier drift failures and the clear-after-anchor case. The player bridge passed against the attached owner. Formatting, Clippy, the build, and all 11 dashboard checks passed."
+    },
+    {
+      "title": "Desktop work merged into local main",
+      "detail": "Merge commit c49aab8 has parents 536bf6d and d80652c. The merge completed without conflicts. Both parent identities and the merged tree were verified."
+    },
     {
       "title": "Full Linux verification passed on the second canonical run",
       "detail": "The unmodified scripts/check command exited zero. The workspace suite, requirement catalog, evidence index, dependency inventory and SBOM checks all passed. The engine library passed 324 tests with one ignored. All 13 Sendspin owner cases passed."
@@ -1142,11 +1154,31 @@
   ],
   "pending": [
     {
+      "title": "Installer interruption sweeps need separate verification",
+      "detail": "The shared-host run excluded two installer interruption sweeps. The independent installer recovery review also remains open."
+    },
+    {
       "title": "Real-device and server qualification remain open",
       "detail": "The Bluetooth headphone skip test needs a playback status check after five or six track changes, with dropped frames near zero. Real Music Assistant controls and drift qualification with independent device clocks still need results."
     }
   ],
   "activity": [
+    {
+      "title": "Merged main passed Linux verification with two installer sweeps excluded",
+      "detail": "The scoped verification on local merge c49aab8 exited zero. All included workspace tests passed. The catalog, evidence index, dependency inventory, and SBOM checks also passed. The two installer interruption sweeps were excluded under the shared-host rule."
+    },
+    {
+      "title": "Engine library and player bridge passed on merged main",
+      "detail": "On c49aab8 the engine library passed 324 tests with one ignored, including the three earlier drift failures and the clear-after-anchor case. The player bridge passed against the attached owner. Formatting, Clippy, the build, and all 11 dashboard checks passed."
+    },
+    {
+      "title": "Desktop work merged into local main",
+      "detail": "Merge commit c49aab8 has parents 536bf6d and d80652c. The merge completed without conflicts. Both parent identities and the merged tree were verified."
+    },
+    {
+      "title": "Local main integration started",
+      "detail": "The two branches share the earlier desktop engine and installer work. Three commits remain on the desktop branch, including the controlled drift fixture and its passing Linux verification. Local main has six additional commits. The merge result still needs verification."
+    },
     {
       "title": "Full Linux verification passed on the second canonical run",
       "detail": "The unmodified scripts/check command exited zero. The workspace suite, requirement catalog, evidence index, dependency inventory and SBOM checks all passed. The engine library passed 324 tests with one ignored. All 13 Sendspin owner cases passed."
