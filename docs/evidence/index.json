@@ -205,6 +205,10 @@
       {
         "record": "docs/evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-04": [

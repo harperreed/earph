@@ -82,7 +82,8 @@
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/native-connect-queue-linux-20261119.json",
         "evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json",
-        "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json"
+        "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
+        "evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json"
       ]
     },
     {

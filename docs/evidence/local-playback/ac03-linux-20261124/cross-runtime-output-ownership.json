@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "evidence_id": "single-output-cross-runtime-linux-20261124",
+  "date_utc": "2026-11-24",
+  "status": "fail",
+  "requirement_ids": [
+    "ARCH-03"
+  ],
+  "requirements": {
+    "ARCH-03": "partial"
+  },
+  "acceptance_ids": [],
+  "scope": "One authoritative owner per output across two private runtimes on the same Linux account. AC-03 has a separate passing shared-runtime trace.",
+  "expected_result": "If ownership is per output, at most one live engine can open the same named endpoint during preparation.",
+  "observed_result": {
+    "owners": 2,
+    "distinct_processes": true,
+    "distinct_owner_ids": true,
+    "distinct_private_runtimes": true,
+    "backend": "ALSA system route",
+    "endpoint": "scenario_sink",
+    "sink": "The same ALSA file-over-null PCM definition referred to one private FIFO.",
+    "state": "Both reported buffering and muted before either unmuted.",
+    "live_descriptors": "Two reads of each process descriptor table, 75 ms apart, found a single write-only descriptor per owner with the same device and inode as the fixture FIFO.",
+    "trace": {
+      "A": {
+        "capture_write_opens": 1,
+        "physical_alsa_node_open_attempts": 0
+      },
+      "B": {
+        "capture_write_opens": 1,
+        "physical_alsa_node_open_attempts": 0
+      }
+    },
+    "discarded_audio_bytes": 0,
+    "shutdown": "Each owner returned Applied to owner.shutdown and exited 0 without signals."
+  },
+  "method": [
+    "Start two frozen standalone engines in distinct newly created private runtimes. Give each the same isolated ALSA configuration.",
+    "Select and consent to the same named endpoint through both owners. Queue the same generated WAV and start both sessions muted.",
+    "Compare the owners’ identities, state, exact file descriptors and file status flags. Compare those descriptors to the device and inode of the one private output FIFO.",
+    "Inspect both strace process trees for opens. Shut down both owners through their own local control APIs."
+  ],
+  "source_reference": "520c2a61931d0881a6081ae5096a15b233272932",
+  "source_paths": [
+    "crates/earph-engine/src/lib.rs",
+    "crates/earph-engine/README.md",
+    "docs/adr/0004-local-source-and-owner.md"
+  ],
+  "engine_sha256": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1",
+  "private_evidence": {
+    "events_sha256": "f2685da3d18c0ca017d3b7ce3de210fc3bd51fb358d81fe13fb985e18aace092",
+    "trace_manifest_sha256": "ae833cca3cd01bec526041b93cd82decb265b02f052ceb67eb707e88f7e8bfd7",
+    "qualification_harness_sha256": "16a3a1a067413b62178d12a0aa37ac99f41cb9161b1ab97242c996dbf27cf791",
+    "input_wav_sha256": "3093179d6c1d16ccae2f6b0eeafdcfb8a4d17ee2335cc3965c87460d7ef6fa74"
+  },
+  "decision": "Define whether a share-capable system endpoint must have one Earph owner across independent runtimes, or scope authority to one configured runtime and document sharing. A cross-runtime rule requires a shared endpoint identity and an atomic admission point before opening the backend.",
+  "limits": [
+    "The fixture uses a share-capable software endpoint. No physical device was opened. Exclusive hardware backend behavior is a separate claim.",
+    "The same runtime still enforces one owner. The source reference identifies the reviewed contract; the executable digest identifies the actual run."
+  ]
+}

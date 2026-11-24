@@ -24,7 +24,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The Linux Signal Path screen shows separate source, stream and output formats for HTTP and Sendspin. One live upstream-transcode comparison remains open.
 - [Rust ownership](../../evidence/foundation/graph-ownership-20261124.json) and [v1 schema compatibility](../../evidence/foundation/schema-compatibility-20261124/schema-tests.json) passed. AC-01 still lacks filter trial records for the declined DSP candidates.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
-- The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner.
+- The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. Two [separate runtimes](../../evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json) opened the same silent endpoint. ARCH-03 remains partial.
 - DSP-08 needs a decision for saved Low Latency profiles without a frame limit. The graph compiler currently treats the missing limit as unbounded.
 - OBS-04 still needs a decision on including qualification records in diagnostic exports.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
