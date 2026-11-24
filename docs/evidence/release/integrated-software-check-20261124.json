@@ -66,5 +66,17 @@
     "The named Bluetooth skip test, multi-device measurements, signing, and legal review remain open.",
     "Use of the installer on existing installations remains on hold.",
     "Device evidence qualification covers advertised data on Linux. Firmware, native Mac and separately measured capabilities require independent qualification."
-  ]
+  ],
+  "cli_state_comparison": {
+    "scope": "One fresh Linux owner and two actual executables. No output was selected. The player status JSON was identical to the raw state.get payload; an idle seek left state unchanged.",
+    "equal_complete_json_state": true,
+    "state_field_count": 32,
+    "idle_seek_exit": 1,
+    "idle_seek_stderr": "earph: nothing is playing",
+    "state_unchanged": true,
+    "output_consented": false,
+    "physical_output": false,
+    "engine_sha256": "30915d80c8694ed15a5d009767757b984a3797884f5a8fe0f95b1fc665610c5e",
+    "player_sha256": "6bd1cb7eb847fb99f1f75a045328527ef52e04bc7d5582254b56b1b9aaf5d74e"
+  }
 }
