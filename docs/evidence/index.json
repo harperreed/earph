@@ -201,6 +201,10 @@
       {
         "record": "docs/evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-04": [
@@ -1569,6 +1573,10 @@
       {
         "record": "docs/evidence/local-playback/native-status-20261122.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
+        "scope": "complete"
       }
     ],
     "AC-04": [

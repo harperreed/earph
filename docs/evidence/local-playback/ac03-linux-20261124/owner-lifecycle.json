@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "platform": "Linux x86_64; private software-rendered Xvfb, private D-Bus and AT-SPI, isolated home, ALSA file over null",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-03"
+  ],
+  "acceptance_ids": [
+    "AC-03"
+  ],
+  "source_reference": "520c2a61931d0881a6081ae5096a15b233272932",
+  "executable_sha256": {
+    "earph": "6b45a646eb728cf8c7e338fe18f867a4b00871c1d816617cb5c3076a2aeaecdd",
+    "earph-desktop": "fc7cd542842a275078f9608f6f5dc8c5bccb5f8bac756ad79c17acd90a45443d",
+    "earph-engine": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1"
+  },
+  "evidence_id": "single-owner-lifecycle-linux-20261124",
+  "scope": "Single product engine using its shared private owner runtime; actual desktop UI and standalone executables on one machine.",
+  "requirements": {
+    "ARCH-03": "partial"
+  },
+  "acceptance": {
+    "AC-03": "pass"
+  },
+  "procedure": [
+    "Launch the real GUI on a fresh Xvfb display. Enter the private runtime and click Start local engine. Observe Connected and OwnedRunning in the native accessibility tree.",
+    "Select the isolated ALSA file-to-null route, authorize it, and prepare a generated file with the owner muted. Concurrently invoke a second standalone owner and an independent CLI status client against the same runtime. Compare owner and session identities.",
+    "Click Disconnect in the native GUI and wait for the disconnected state. Query the still-buffered owner. Finish the synthetic file into the private capture. Send owner.shutdown, observe successful child exit, retry state through the old endpoint, and quit the GUI."
+  ],
+  "observed_result": {
+    "initial_muted": true,
+    "same_owner_id_in_gui_competing_owner_and_cli": true,
+    "competing_owner_returned_existing_state": true,
+    "competing_owner_exit": 0,
+    "cli_status_exit": 0,
+    "gui_connected_before_disconnect": true,
+    "gui_disconnected_after_action": true,
+    "original_session_still_buffered": true,
+    "output_open_count": 1,
+    "competing_output_open_count": 0,
+    "shutdown_receipt": "applied",
+    "owned_child_exit_success": true,
+    "fresh_request_error_code": "DEVICE_UNAVAILABLE",
+    "gui_exit_code": 0
+  },
+  "output_open_record": {
+    "path": "output-open-trace.json",
+    "sha256": "e67bd286a22330d3e36a2395a4ab7344ee679bbf87d7884adabdbc96ca0ac3c4"
+  },
+  "private_receipts": {
+    "events.json": "86b79b73486c4d9894074f008734315aed56eadb083f494ab8e05662f99abba3",
+    "logs/tree-owned": "70fb99e4f3a56f71d9c7a61dbeaff1caca5dd90ade43a5115174e6ce420e8dbc",
+    "logs/tree-before-disconnect": "9c139cd66f44b141b212d4096651df5b924b8e750af410bdc967a87da2de0b0c",
+    "logs/tree-disconnected": "113d54d5900d48c61171fe9c58f735b39c0e0eb9e2237f4ccaf8afb155e1d453",
+    "logs/tree-final": "5b4de16295ba2695e508e846b96443e6a4d1d3cd227223670cbcc043a16361e3",
+    "logs/rival": "1578d2b571d9d91d9d3098793b11750d5489b83771e9268fdb56aafc4dbaac59",
+    "logs/controller-status": "35be3e6dbbecc42f6ae1f071b3d561d2d9a64c02e2e6b6fc228dcf6b97f1464f",
+    "logs/after-shutdown": "77d703002f5bc86bae744693ccf9f6a8be2bf2a20214d781706f3238f74bc9a5",
+    "gui-exit.json": "124fd50cb6d223cdd18fedc166d00af7254199b6e6dedf9be82f71db87af6d01",
+    "setup-local.sh": "6a954f7e7a8cac409f73fc0efa4dca1903732f9085fb0f42eebbd071a6610d35",
+    "native-case.py": "4bc9611f8fb2593247473416a1459638f2a2793c12df848dbab0a8bf516b4e83",
+    "drive.py": "6ce355d5e739234aa35d930ba868d4d28e7a7b789108f91744c8170e5fcf2830"
+  },
+  "scope_limits": [
+    "Binary digests identify the frozen executables. The source reference identifies the inspected lifecycle contract and is not a fresh build attestation.",
+    "All controllers used the documented shared runtime. This exercise does not claim hardware exclusivity for separate runtimes or across user accounts.",
+    "An earlier harness expected the endpoint metadata to disappear. The product retains the endpoint, so its child exit and a fresh refused request establish shutdown.",
+    "ADR 0004 scopes the owner lock per runtime. This run establishes AC-03. Ownership of a shared endpoint across separate runtimes needs separate evidence for ARCH-03."
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "platform": "Linux x86_64; private software-rendered Xvfb, private D-Bus and AT-SPI, isolated home, ALSA file over null",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-03"
+  ],
+  "acceptance_ids": [
+    "AC-03"
+  ],
+  "source_reference": "520c2a61931d0881a6081ae5096a15b233272932",
+  "executable_sha256": {
+    "earph": "6b45a646eb728cf8c7e338fe18f867a4b00871c1d816617cb5c3076a2aeaecdd",
+    "earph-desktop": "fc7cd542842a275078f9608f6f5dc8c5bccb5f8bac756ad79c17acd90a45443d",
+    "earph-engine": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1"
+  },
+  "evidence_id": "single-owner-output-open-trace-linux-20261124",
+  "scope": "Filesystem output opens during native GUI ownership, an attach attempt from a second standalone owner, a controller disconnect and deliberate shutdown.",
+  "command": "strace -ff -qq -s 320 -e trace=open,openat,execve on the native GUI and separately on the competing standalone owner invocation; both trace all descendants.",
+  "observed_result": {
+    "native_gui_and_child_host": {
+      "capture_open_attempts": 1,
+      "capture_opens_written": 1,
+      "alsa_device_node_open_attempts": 0
+    },
+    "competing_standalone": {
+      "capture_open_attempts": 0,
+      "capture_opens_written": 0,
+      "alsa_device_node_open_attempts": 0
+    }
+  },
+  "product_execs": [
+    {
+      "family": "native_gui_and_child_host",
+      "program": "earph-desktop"
+    },
+    {
+      "family": "native_gui_and_child_host",
+      "program": "earph-engine"
+    },
+    {
+      "family": "competing_standalone",
+      "program": "earph-engine"
+    }
+  ],
+  "redacted_open": "openat(AT_FDCWD, \"<private>/capture.pcm\", O_WRONLY|O_CREAT|O_TRUNC, 0600) = 7",
+  "input": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "representation": "signed16 little-endian",
+    "frames": 1319
+  },
+  "capture": {
+    "bytes": 5276,
+    "sha256": "11b1fcd41d6aa8c63545943aa7614b27917b6b8badacc408a1cc347fdf166779",
+    "expected_pcm_sha256": "11b1fcd41d6aa8c63545943aa7614b27917b6b8badacc408a1cc347fdf166779",
+    "sample_differences": 0
+  },
+  "private_trace_manifest_sha256": "7bb722a26fede42993a0672548954d79aad31245e06cc488a5b7f9e8867d4835",
+  "scope_limits": [
+    "This trace counts opens by the GUI subtree (including the real standalone child) and the competing owner invocation. The CLI status client is evidenced by its JSON response.",
+    "The file plugin writes to a private regular file over ALSA null. Physical endpoints and acoustic delivery are outside this case."
+  ]
+}

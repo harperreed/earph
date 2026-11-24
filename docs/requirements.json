@@ -81,7 +81,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/native-connect-queue-linux-20261119.json",
-        "evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json"
+        "evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json",
+        "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json"
       ]
     },
     {
@@ -1757,9 +1758,10 @@
         "owner-lifecycle.json",
         "output-open-trace.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/local-playback/native-status-20261122.json"
+        "evidence/local-playback/native-status-20261122.json",
+        "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json"
       ],
       "requirement_ids": [
         "ARCH-03"
