@@ -1091,6 +1091,15 @@ fn observation(
             Some(epochs),
             clock,
         ),
+        Event::Reconfiguring {
+            epochs,
+            observation,
+        } => advance(
+            session,
+            EngineEventKind::LocalReconfiguring { observation },
+            Some(epochs),
+            clock,
+        ),
         Event::Paused {
             epochs,
             observation,

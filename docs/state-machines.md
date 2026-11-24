@@ -103,6 +103,9 @@ stateDiagram-v2
 `PlaybackIntent` changes on explicit start, pause, and resume.
 Seek and discontinuity preserve it.
 Reconfiguration can finish while retaining pause.
+A local queue format change enters `Reconfiguring` from `Playing` after the output drains and closes.
+That change keeps the mute and the epochs, and the reopened output reports `Buffering`.
+See [queue format changes](local-playback.md#queue-format-changes).
 Failed and suspended sessions reject source progress and discontinuity events.
 Explicit restart creates a fresh session generation and stays muted.
 

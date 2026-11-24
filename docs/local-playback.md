@@ -19,6 +19,7 @@ Inspection validates the container and first packet, rather than the complete pa
 Rendering validates every packet, expected frame positions, and actual end of input.
 Pass compatible tracks as successive arguments to capture their exact concatenation.
 Changed formats reject before writing the next track.
+Live playback reopens the output instead; see [Queue format changes](#queue-format-changes).
 Capture files contain packed, little-endian PCM at the reported format.
 These commands never open an audio device.
 
@@ -42,6 +43,55 @@ The reader rejects detected alternating DoP markers in 24-bit and 32-bit carrier
 Marker detection does not prove an arbitrary file's intended sample domain.
 Keep known DoP and DSD sources outside the PCM lane.
 Physical signal emission requires explicit approval for the selected output.
+
+## Queue format changes
+
+Tracks that share one sample rate, channel layout, and sample width join without a gap.
+The join adds, drops, and repeats no frame.
+
+If the next track has another format, the Engine reconfigures the output between the tracks.
+It never converts the next track to the open format on its own.
+A rate conversion needs an explicit SRC node in a prepared graph.
+
+1. The current track plays to its last frame, and the output drains.
+2. The Engine closes the output and reports the `reconfiguring` transport state.
+3. The Engine opens the same output at the next track's format and reports `buffering`.
+4. The next track starts from silence, and the state returns to `playing`.
+
+The Engine writes no frame of its own to either output.
+The listener hears silence for as long as the device takes to close and open.
+The Engine does not measure that time, and a DAC can add its own relock time.
+No fade runs: each track keeps its exact samples.
+
+The change keeps the mute, the level, the consent, and the session epochs.
+A new output starts at zero gain and reaches at most the level that the listener set.
+A muted or paused worker submits nothing, so the change runs only during unmuted playback.
+A mute or pause that arrives near the change holds the track that plays at that moment.
+A cancel or Stop that arrives while the output is closed opens no new output.
+Playback counters restart at zero on the new output.
+The Core Audio activity counters also restart, because a new output instance owns them.
+
+### A track that cannot play
+
+A later queue entry no longer fails the start.
+The Engine opens only the selected entry at start, and each next entry while its predecessor plays.
+If the next entry cannot play, its queue status shows the typed code at once.
+The current track still plays to its end and drains.
+Then the session fails with that code, and the queue stops there.
+The Engine does not skip the entry.
+
+| Cause | Code |
+|---|---|
+| The file is missing, damaged, or not supported PCM. | The decoder's code, such as `FORMAT_UNSUPPORTED`. |
+| The output refuses the next format, or the device is gone. | The backend's code, such as `DEVICE_UNAVAILABLE`. |
+| A graph is configured or active, and the next track changes the format. | `FIDELITY_POLICY_CONFLICT` |
+
+A prepared graph belongs to one source format, and the Engine never replaces it with bypass.
+The graph tail drains once before the session fails.
+Start the queue again at the refused entry, then prepare and commit the graph for its format.
+A failed open leaves no output open.
+A failed session revokes output consent, as every local source failure does.
+A change between PCM and DSD has no reconfiguration yet: the session fails at that entry.
 
 ## Output activity
 

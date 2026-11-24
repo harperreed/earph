@@ -13,6 +13,8 @@ If safety traffic exhausts the reserve, cancellation requests native closure and
 The failed receipt does not claim confirmed native closure.
 Progress uses one coalesced observation slot.
 Preparation and compatible transitions can emit at most three events per admitted queue entry before control catches up.
+A transition that reopens the output for another format can emit seven.
+A full event queue only delays the worker until control reads it.
 The queue admits at most 256 entries.
 The worker holds the current decoder and one prefetched decoder.
 Decoded packets remain subject to the media adapter's fixed packet and frame budgets.
@@ -45,6 +47,7 @@ The file-to-null acceptance path proves exact byte continuity for this fallback.
 
 Source positions refer to frames within a queue entry.
 Output positions refer to the current output stream epoch.
+A reopen for a queue format change keeps that epoch and restarts the positions at zero.
 The worker maintains spans across compatible joins to map output consumption to an entry and source position.
 Decoded position can lead submitted position.
 Submitted position can lead the backend consumption estimate.

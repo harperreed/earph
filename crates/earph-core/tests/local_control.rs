@@ -937,6 +937,110 @@ fn a_local_stream_can_finish_without_claiming_a_sample_activation() {
 }
 
 #[test]
+fn an_output_reconfiguration_reports_its_state_and_keeps_mute_level_and_epochs() {
+    for muted in [false, true] {
+        let mut s = session();
+        configure(&mut s);
+        s.submit(start(&s));
+        let epochs = s.snapshot().epochs;
+        let observation = |rate| -> LocalPlaybackObservation {
+            PlaybackObservation {
+                load: earph_core::session::PlaybackLoad::unsupported(),
+                output_activity: None,
+                processing: None,
+                format: earph_core::audio::PcmFormat::new(
+                    rate,
+                    earph_core::audio::ChannelLayout::Stereo,
+                    earph_core::audio::PcmRepresentation::Signed24,
+                )
+                .unwrap(),
+                submitted_frames: 0,
+                consumed_frames: Some(0),
+                backend_delay_frames: Some(0),
+                consumption_basis: "alsa_client_estimate",
+                source_entry_id: s.snapshot().active_entry_id.unwrap(),
+                source_position_frames: 0,
+                audible_entry_id: None,
+                audible_source_position_frames: None,
+                input_peak: None,
+                output_peak: None,
+                modified: false,
+                backend: None,
+            }
+            .into()
+        };
+        let (first, second) = (observation(44100), observation(48000));
+        let mut time = 0;
+        let mut event = |s: &mut Session, kind| {
+            time += 1;
+            s.advance(EngineEvent {
+                epochs,
+                monotonic_ns: time,
+                kind,
+            })
+            .unwrap();
+        };
+        event(
+            &mut s,
+            EngineEventKind::LocalPrepared {
+                observation: first.clone(),
+            },
+        );
+        s.submit(command(&s, "unmute", Command::Mute { muted: false }));
+        event(
+            &mut s,
+            EngineEventKind::Started {
+                activation_frame: 0,
+            },
+        );
+        s.submit(command(&s, "mute", Command::Mute { muted }));
+        let before = s.snapshot();
+        assert_eq!(
+            (before.transport, before.muted),
+            (TransportState::Playing, muted)
+        );
+        let kept = |state: &SessionSnapshot| {
+            (
+                state.muted,
+                state.epochs,
+                state.software_gain_db,
+                state.output_consented,
+            )
+        };
+        event(
+            &mut s,
+            EngineEventKind::LocalReconfiguring { observation: first },
+        );
+        assert_eq!(s.snapshot().transport, TransportState::Reconfiguring);
+        assert_eq!(kept(&s.snapshot()), kept(&before));
+        if muted {
+            // A pause stays available while the output is closed.
+            let pause = s.submit(command(&s, "pause", Command::Pause));
+            assert_eq!(pause.status, ReceiptStatus::Accepted);
+            assert_eq!(s.snapshot().transport, TransportState::Paused);
+            continue;
+        }
+        event(
+            &mut s,
+            EngineEventKind::LocalPrepared {
+                observation: second,
+            },
+        );
+        assert_eq!(s.snapshot().transport, TransportState::Buffering);
+        event(
+            &mut s,
+            EngineEventKind::Started {
+                activation_frame: 0,
+            },
+        );
+        assert_eq!(s.snapshot().transport, TransportState::Playing);
+        assert_eq!(kept(&s.snapshot()), kept(&before));
+        let playback = serde_json::to_value(s.snapshot()).unwrap()["playback"].clone();
+        assert_eq!(playback["format"]["sample_rate_hz"], 48000, "{playback}");
+    }
+}
+
+#[test]
 fn unknown_audible_timing_is_not_replaced_with_a_software_restart_cursor() {
     let mut s = session();
     configure(&mut s);

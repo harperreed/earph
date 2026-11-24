@@ -28,6 +28,9 @@ mod dsd;
 mod dsd_tests;
 mod load;
 mod network;
+#[cfg(all(test, target_os = "linux"))]
+#[path = "worker/reconfigure_tests.rs"]
+mod reconfigure_tests;
 mod sendspin;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/sendspin_tests.rs"]
@@ -56,6 +59,10 @@ const ENDED: EngineError = EngineError::new(
 const INVALID_STREAM_COUNT: EngineError = EngineError::new(
     ErrorCode::InternalFault,
     "stream source count disagrees with its offered span",
+);
+const GRAPH_FORMAT_CHANGE: EngineError = EngineError::new(
+    ErrorCode::FidelityPolicyConflict,
+    "the prepared graph cannot follow a queue format change",
 );
 #[derive(Clone)]
 pub(crate) struct Settings {
@@ -187,6 +194,11 @@ pub(crate) enum Event {
         epochs: Epochs,
         active: QueueEntryId,
         next: Option<QueueEntryId>,
+    },
+    /// The drained output closed for a format change. `Ready` follows once it reopens.
+    Reconfiguring {
+        epochs: Epochs,
+        observation: LocalPlaybackObservation,
     },
     Paused {
         epochs: Epochs,
@@ -406,9 +418,12 @@ impl Track {
         event_epochs: Epochs,
         events: &SyncSender<Event>,
     ) -> Result<Self, EngineError> {
-        match LocalFile::open(Path::new(&entry.path), epochs) {
-            Ok(mut file) => {
-                let packet = file.next_block()?;
+        let opened = LocalFile::open(Path::new(&entry.path), epochs).and_then(|mut file| {
+            let packet = file.next_block()?;
+            Ok((file, packet))
+        });
+        match opened {
+            Ok((file, packet)) => {
                 item(
                     events,
                     event_epochs,
@@ -474,7 +489,17 @@ impl Drop for QueueReservation {
         clear_reservation(&self.view, self.epochs);
     }
 }
+struct OpenedOutput {
+    output: Box<dyn Output>,
+    backend: BackendObservation,
+    counters: Counters,
+    period: PcmBlock,
+}
 struct Playback {
+    /// Memory admitted before any output opened. Each output open adds its own storage to it.
+    admitted_bytes: u64,
+    /// Why the queue cannot continue past the current track. The track still plays to its end.
+    refused: Option<EngineError>,
     load: load::LoadMeter,
     /// The source format that a network source's staged metadata declares, read once at open.
     declared_format: SourceFormatFact<DeclaredSourceFormat>,
@@ -580,33 +605,14 @@ impl Playback {
             .iter()
             .position(|entry| &entry.id == selected)
             .ok_or(FAILED)?;
-        let mut expected = None;
-        for entry in &entries[selected_index..] {
-            if cancel.load(Ordering::Acquire) {
-                return Err(EngineError::new(
-                    ErrorCode::OperationCancelled,
-                    "preparation was cancelled",
-                ));
-            }
-            #[cfg(all(test, target_os = "linux"))]
-            tests::after_preparation_check();
-            let track = Track::open(entry.clone(), epochs, epochs, events)?;
-            if expected.is_some_and(|format| format != track.file.format()) {
-                item(
-                    events,
-                    epochs,
-                    &entry.id,
-                    PreparationStatus::Failed {
-                        code: ErrorCode::FormatUnsupported,
-                    },
-                )?;
-                return Err(EngineError::new(
-                    ErrorCode::FormatUnsupported,
-                    "queue transition requires an unsupported format change",
-                ));
-            }
-            expected = Some(track.file.format());
+        if cancel.load(Ordering::Acquire) {
+            return Err(EngineError::new(
+                ErrorCode::OperationCancelled,
+                "preparation was cancelled",
+            ));
         }
+        #[cfg(all(test, target_os = "linux"))]
+        tests::after_preparation_check();
         let mut current = Some(Track::open(
             entries[selected_index].clone(),
             epochs,
@@ -614,6 +620,41 @@ impl Playback {
             events,
         )?);
         Self::prepare_current(settings, &mut current, cancel, view, progress, events, base)
+    }
+    /// Opens the selected output at `format` with its period block, inside memory admission.
+    fn open_output(
+        settings: &Settings,
+        format: PcmFormat,
+        base: u64,
+    ) -> Result<OpenedOutput, EngineError> {
+        let profile_budget = EngineError::new(
+            ErrorCode::ResourceBudgetExceeded,
+            "source preparation exceeds memory admission",
+        );
+        let epochs = settings.snapshot.epochs;
+        let config = settings.snapshot.output.as_ref().ok_or(FAILED)?;
+        let mut output = output::open(config, format, epochs)?;
+        let backend = output.observation()?;
+        let retained = base
+            .checked_add(output.audio_storage_bytes()?)
+            .and_then(|n| {
+                n.checked_add(format.storage_bytes(config.period_frames as u64).ok()? as u64)
+            })
+            .ok_or(profile_budget)?;
+        MemoryBudget::default().admit(usize::try_from(retained).map_err(|_| profile_budget)?)?;
+        let counters = output.progress()?;
+        let period = PcmBlock::prepare(
+            format,
+            config.period_frames as usize,
+            epochs,
+            MemoryBudget::default(),
+        )?;
+        Ok(OpenedOutput {
+            output,
+            backend,
+            counters,
+            period,
+        })
     }
     fn prepare_current(
         settings: Settings,
@@ -624,35 +665,20 @@ impl Playback {
         events: &SyncSender<Event>,
         base: u64,
     ) -> Result<Self, EngineError> {
-        let profile_budget = EngineError::new(
-            ErrorCode::ResourceBudgetExceeded,
-            "source preparation exceeds memory admission",
-        );
         let epochs = settings.snapshot.epochs;
         let format = current.as_ref().ok_or(FAILED)?.file.format();
-        let config = settings.snapshot.output.as_ref().ok_or(FAILED)?;
         if cancel.load(Ordering::Acquire) {
             return Err(EngineError::new(
                 ErrorCode::OperationCancelled,
                 "preparation was cancelled",
             ));
         }
-        let mut output = output::open(config, format, epochs)?;
-        let backend = output.observation()?;
-        let retained = base
-            .checked_add(output.audio_storage_bytes()?)
-            .and_then(|n| {
-                n.checked_add(format.storage_bytes(config.period_frames as u64).ok()? as u64)
-            })
-            .ok_or(profile_budget)?;
-        MemoryBudget::default().admit(usize::try_from(retained).map_err(|_| profile_budget)?)?;
-        let last_counters = output.progress()?;
-        let period = PcmBlock::prepare(
-            format,
-            config.period_frames as usize,
-            epochs,
-            MemoryBudget::default(),
-        )?;
+        let OpenedOutput {
+            output,
+            backend,
+            counters: last_counters,
+            period,
+        } = Self::open_output(&settings, format, base)?;
         let gain = GainRamp::new(format)?;
         let declared_format = SourceFormatFact::from_option(
             match &current.as_ref().ok_or(FAILED)?.file {
@@ -664,6 +690,8 @@ impl Playback {
             SourceFormatUnknown::NotDeclared,
         );
         let mut playback = Self {
+            admitted_bytes: base,
+            refused: None,
             load: load::LoadMeter::start(),
             declared_format,
             preparation_failure: None,
@@ -969,7 +997,7 @@ impl Playback {
         if self.is_network() {
             return Ok(());
         }
-        if self.next.is_some() || self.phase != RenderPhase::Feeding {
+        if self.next.is_some() || self.refused.is_some() || self.phase != RenderPhase::Feeding {
             return Ok(());
         }
         let next = {
@@ -992,24 +1020,100 @@ impl Playback {
                     next: Some(entry.id.clone()),
                 },
             )?;
-            let next = Track::open(entry.clone(), self.source_epochs, self.epochs(), events)?;
-            if next.file.format() != self.format() {
-                item(
-                    events,
-                    self.epochs(),
-                    &entry.id,
-                    PreparationStatus::Failed {
-                        code: ErrorCode::FormatUnsupported,
-                    },
-                )?;
-                return Err(EngineError::new(
-                    ErrorCode::FormatUnsupported,
-                    "prefetched track changes the exact PCM format",
-                ));
+            // The entry already shows a failed open. The current track still plays to its end.
+            match Track::open(entry, self.source_epochs, self.epochs(), events) {
+                Ok(next) => self.next = Some(next),
+                Err(error) => self.refused = Some(error),
             }
-            self.next = Some(next);
         }
         Ok(())
+    }
+    /// Starts the current track's output stream at `source_position` with nothing submitted.
+    fn restart_stream(&mut self, source_position: u64) -> Result<(), EngineError> {
+        self.next = None;
+        self.refused = None;
+        self.pending = false;
+        self.period_offset = 0;
+        self.stream_position = 0;
+        self.source_stream_position = 0;
+        self.source_position = source_position;
+        self.sequence = 0;
+        self.started = false;
+        self.phase = RenderPhase::Feeding;
+        self.pending_kind = PendingPeriodKind::Source;
+        self.spans.clear();
+        self.spans.push(Span {
+            entry: self.current.local_entry()?.clone(),
+            start: 0,
+            source_start: source_position,
+            end: 0,
+        });
+        self.gain = GainRamp::new(self.format())?;
+        Ok(())
+    }
+    /// Reopens the drained output at the next track's format and continues the queue there.
+    /// No frame is added to either stream, and the settings keep the listener's mute and level.
+    /// Returns true when a cancel arrived while no output was open.
+    fn reconfigure(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        let next = self.next.take().ok_or(FAILED)?;
+        let entry = next.local_entry()?.id.clone();
+        // Close first: two outputs never coexist, and a failed open leaves none open.
+        self.output.stop()?;
+        emit(
+            events,
+            Event::Reconfiguring {
+                epochs: self.epochs(),
+                observation: self.observation(self.last_counters).into(),
+            },
+        )?;
+        #[cfg(all(test, target_os = "linux"))]
+        tests::after_preparation_check();
+        if self.cancel.load(Ordering::Acquire) {
+            return Ok(true);
+        }
+        let opened =
+            match Self::open_output(&self.settings, next.file.format(), self.admitted_bytes) {
+                Ok(opened) => opened,
+                Err(error) => {
+                    let status = PreparationStatus::Failed { code: error.code };
+                    item(events, self.epochs(), &entry, status)?;
+                    return Err(error);
+                }
+            };
+        self.output = opened.output;
+        self.backend = opened.backend;
+        self.last_counters = opened.counters;
+        self.period = opened.period;
+        self.control_stop_observation = None;
+        self.current = next;
+        self.restart_stream(0)?;
+        let reserved = {
+            let mut view = self.view.lock().map_err(|_| FAILED)?;
+            view.active = Some(entry.clone());
+            view.reserved = view.following(&entry).map(|entry| entry.id);
+            view.reserved.clone()
+        };
+        // A sample of the closed output must not replace the facts of the new one.
+        *self.progress.lock().map_err(|_| FAILED)? = None;
+        emit(
+            events,
+            Event::Reserved {
+                epochs: self.epochs(),
+                active: entry,
+                next: reserved,
+            },
+        )?;
+        let observation = self.observe()?;
+        emit(
+            events,
+            Event::Ready {
+                epochs: self.epochs(),
+                observation: observation.into(),
+            },
+        )?;
+        self.set_gain()?;
+        self.prefetch(events)?;
+        Ok(false)
     }
     fn observe(&mut self) -> Result<PlaybackObservation, EngineError> {
         let progress = self.output.progress()?;
@@ -1303,24 +1407,7 @@ impl Playback {
         }
         self.current.seek(requested.1, self.epochs())?;
         self.source_epochs = self.epochs();
-        self.next = None;
-        self.pending = false;
-        self.period_offset = 0;
-        self.stream_position = 0;
-        self.source_stream_position = 0;
-        self.source_position = requested.1;
-        self.sequence = 0;
-        self.started = false;
-        self.phase = RenderPhase::Feeding;
-        self.pending_kind = PendingPeriodKind::Source;
-        self.spans.clear();
-        self.spans.push(Span {
-            entry: self.current.local_entry()?.clone(),
-            start: 0,
-            source_start: requested.1,
-            end: 0,
-        });
-        self.gain = GainRamp::new(self.format())?;
+        self.restart_stream(requested.1)?;
         if reset_graph {
             let epochs = self.epochs();
             if let Some(pipeline) = &mut self.pipeline {
@@ -1385,6 +1472,12 @@ impl Playback {
         if self.phase == RenderPhase::BackendDrain {
             if let Some(counters) = self.output.finish()? {
                 self.last_counters = counters;
+                if let Some(error) = self.refused {
+                    return Err(error);
+                }
+                if self.next.is_some() {
+                    return self.reconfigure(events);
+                }
                 self.phase = RenderPhase::Finished;
                 return Ok(true);
             }
@@ -1559,6 +1652,9 @@ impl Playback {
                     .ok_or(FAILED)?
                     .observe(counters.submitted, restart_cursor(counters)?)?;
                 self.last_counters = counters;
+                if let Some(error) = self.refused {
+                    return Err(error);
+                }
                 self.phase = RenderPhase::Finished;
                 return Ok(true);
             }
@@ -1744,6 +1840,27 @@ impl Playback {
                 }
                 Ok(None) => {
                     self.prefetch(events)?;
+                    let changed = self
+                        .next
+                        .as_ref()
+                        .is_some_and(|next| next.file.format() != self.format());
+                    if changed && (self.pipeline.is_some() || self.settings.pcm_processing) {
+                        // A graph is compiled for one format, and bypass never replaces it.
+                        let next = self.next.take().ok_or(FAILED)?;
+                        let code = GRAPH_FORMAT_CHANGE.code;
+                        item(
+                            events,
+                            self.epochs(),
+                            &next.local_entry()?.id,
+                            PreparationStatus::Failed { code },
+                        )?;
+                        self.refused = Some(GRAPH_FORMAT_CHANGE);
+                    }
+                    if changed || self.refused.is_some() {
+                        // The track ends here. Its tail and the output drain before what follows.
+                        self.phase = RenderPhase::GraphTail;
+                        return Ok(false);
+                    }
                     if let Some(next) = self.next.take() {
                         self.current = next;
                         self.source_position = 0;
@@ -3106,7 +3223,7 @@ pub(crate) mod tests {
         release: Receiver<()>,
     }
     #[cfg(target_os = "linux")]
-    struct PreparationRelease(Option<SyncSender<()>>);
+    pub(super) struct PreparationRelease(Option<SyncSender<()>>);
     #[cfg(target_os = "linux")]
     impl Drop for PreparationRelease {
         fn drop(&mut self) {
@@ -3122,7 +3239,7 @@ pub(crate) mod tests {
         static PREPARATION_GATE: std::cell::RefCell<Option<PreparationGate>> = const { std::cell::RefCell::new(None) };
     }
     #[cfg(target_os = "linux")]
-    fn preparation_gate() -> (PreparationGate, Receiver<()>, PreparationRelease) {
+    pub(super) fn preparation_gate() -> (PreparationGate, Receiver<()>, PreparationRelease) {
         let (reached, receiver) = mpsc::sync_channel(1);
         let (release, wait) = mpsc::sync_channel(1);
         (
@@ -3267,7 +3384,7 @@ pub(crate) mod tests {
         sources
     }
     #[cfg(target_os = "linux")]
-    fn local_source_fixture(tracks: usize) -> (Settings, earph_core::queue::LocalQueue) {
+    pub(super) fn local_source_fixture(tracks: usize) -> (Settings, earph_core::queue::LocalQueue) {
         use earph_core::{
             control::{OutputBackend, OutputConfiguration, OutputRoute, SourceKind},
             ids::{DeviceId, ProfileId, SessionId},

@@ -196,3 +196,9 @@
   A test that compares whole observations must forward `Output::underruns` through its output wrapper.
   A debug build misses real deadlines with an SRC graph, so never require zero `deadline_misses` after rendering.
   See [the load meter](crates/earph-engine/src/worker/load.rs) and [the metric definitions](docs/diagnostics.md).
+
+- The ALSA file plugin with `truncate false` does not append on a later open.
+  Each later open writes its own numbered file: `open.pcm`, then `open.pcm.0001`.
+  Use that to capture every output open of one session apart, such as around a queue format change.
+  alsa-lib reads a changed `ALSA_CONFIG_PATH` file again on the next open, so a test can remove a device mid-session by renaming a new file over it.
+  See the `reopen` device in the [worker playback tests](crates/earph-engine/tests/worker_playback.rs).

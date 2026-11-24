@@ -556,6 +556,10 @@ pub enum EngineEventKind {
         active: QueueEntryId,
         next: Option<QueueEntryId>,
     },
+    /// The drained output closed for a queue format change. `LocalPrepared` follows the reopen.
+    LocalReconfiguring {
+        observation: LocalPlaybackObservation,
+    },
     LocalPaused {
         observation: LocalPlaybackObservation,
     },
@@ -1962,6 +1966,7 @@ impl Session {
                         | TransportState::Buffering
                         | TransportState::Playing
                         | TransportState::Paused
+                        | TransportState::Reconfiguring
                 ) =>
             {
                 next.transport = TransportState::Paused;
@@ -2416,6 +2421,7 @@ impl Session {
         match &event.kind {
             EngineEventKind::LocalPrepared { observation }
             | EngineEventKind::LocalProgress { observation }
+            | EngineEventKind::LocalReconfiguring { observation }
             | EngineEventKind::LocalPaused { observation }
             | EngineEventKind::LocalCompleted { observation }
             | EngineEventKind::LocalStopped {
@@ -2545,6 +2551,19 @@ impl Session {
                 next.decoded_position_frames = observation.decoded_pcm_frames();
                 next.audible_position_frames = observation.audible_pcm_frames();
                 next.observation = (observation).into();
+            }
+            // Mute, level, and epochs stay as they are: the closed output holds no audio.
+            EngineEventKind::LocalReconfiguring { observation }
+                if next.source == Some(SourceKind::LocalFile)
+                    && matches!(
+                        next.transport,
+                        TransportState::Buffering | TransportState::Playing
+                    ) =>
+            {
+                next.decoded_position_frames = observation.decoded_pcm_frames();
+                next.audible_position_frames = observation.audible_pcm_frames();
+                next.observation = (observation).into();
+                next.transport = TransportState::Reconfiguring;
             }
             EngineEventKind::LocalReserved {
                 active,
