@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs a command with the build environment the gpui player needs on this kind of host.
+# ABOUTME: Keeps temporary files in target/tmp and adds extracted native libraries when supplied.
+set -euo pipefail
+if [[ $# -eq 0 || "${1:-}" == --help ]]; then
+    printf 'Usage: scripts/cargo-env COMMAND [ARGUMENT ...]\n'
+    printf 'Set EARPH_PLAYER_TOOLS to a directory holding root/usr from extracted Linux packages\n'
+    printf '(libxkbcommon linker files, Xvfb, xdotool) when the host does not install them.\n'
+    [[ "${1:-}" == --help ]]; exit
+fi
+crate=$(cd "$(dirname "$0")/.." && pwd -P)
+mkdir -p "$crate/target/tmp"
+export TMPDIR="$crate/target/tmp"
+# Cargo may otherwise prune global cache entries that other worktrees still use.
+export CARGO_CACHE_AUTO_CLEAN_FREQUENCY=never
+if [[ -n "${EARPH_PLAYER_TOOLS:-}" ]]; then
+    tools=$(cd "$EARPH_PLAYER_TOOLS" && pwd -P)
+    libraries="$tools/root/usr/lib/x86_64-linux-gnu"
+    [[ -d "$libraries" ]] || { printf 'Missing extracted libraries: %s\n' "$libraries" >&2; exit 2; }
+    export LIBRARY_PATH="$libraries${LIBRARY_PATH:+:$LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="$libraries${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export PATH="$tools/root/usr/bin:$PATH"
+fi
+exec "$@"

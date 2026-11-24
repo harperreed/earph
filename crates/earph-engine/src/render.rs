@@ -80,12 +80,16 @@ pub struct PreparedRender {
     input_format: PcmFormat,
     input: Vec<f64>,
     output: Vec<f64>,
-    period: PcmBlock,
+    // The serial worker may silence its unaccepted suffix without regenerating graph output.
+    pub(crate) period: PcmBlock,
     gain: GainRamp,
     resources: RenderResources,
     sequence: u64,
     output_frames: u64,
     failure: Option<RenderError>,
+    /// The next period carries one non-finite sample into the quantizer.
+    #[cfg(test)]
+    pub(crate) nonfinite_next_period: bool,
 }
 impl PreparedRender {
     /// Prepare on the non-processing owner before handing this pipeline to playback.
@@ -143,6 +147,8 @@ impl PreparedRender {
             sequence: 0,
             output_frames: 0,
             failure: None,
+            #[cfg(test)]
+            nonfinite_next_period: false,
         })
     }
 
@@ -257,7 +263,16 @@ impl PreparedRender {
         let format = self.period.header().format;
         let count = frames * format.channels().count();
         let gain = self.gain.process_f64(&mut self.output[..count], frames)?;
-        let quantized = quantize(&self.output[..count], &mut self.period)?;
+        #[cfg(test)]
+        if std::mem::take(&mut self.nonfinite_next_period) {
+            self.output[0] = f64::NAN;
+        }
+        // A refused span leaves the period untouched, and the fault stays terminal.
+        let quantized = quantize(&self.output[..count], &mut self.period).map_err(|error| {
+            let error = RenderError::from(error);
+            self.failure = Some(error);
+            error
+        })?;
         self.period.set_span(
             self.graph.epochs(),
             self.sequence,
@@ -322,11 +337,17 @@ pub(crate) fn quantize(
     if output.is_empty()
         || !output.len().is_multiple_of(channels)
         || output.len() / channels > period.capacity_frames()
-        || output.iter().any(|sample| !sample.is_finite())
     {
         return Err(EngineError::new(
             ErrorCode::AssetInvalid,
             "invalid quantization span",
+        ));
+    }
+    // A non-finite sample is a runtime fault. It is never clamped, zeroed, or passed on.
+    if output.iter().any(|sample| !sample.is_finite()) {
+        return Err(EngineError::new(
+            ErrorCode::OutputFault,
+            "quantizer input is non-finite",
         ));
     }
     let (minimum, maximum) = format.representation().integer_bounds()?;

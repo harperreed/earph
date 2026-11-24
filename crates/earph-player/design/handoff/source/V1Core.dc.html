@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player — Core alone — light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Pixelify+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 500px; height: 420px">
+<dc-import name="Player" view="core" appearance="light" art="album" w="500" h="420" hint-size="500px,420px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":500,"height":420}}'>
+class Component extends DCLogic {
+  // Same player as Player.dc.html, shown in one state: view / appearance / artwork
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -19,6 +19,7 @@ Inspection validates the container and first packet, rather than the complete pa
 Rendering validates every packet, expected frame positions, and actual end of input.
 Pass compatible tracks as successive arguments to capture their exact concatenation.
 Changed formats reject before writing the next track.
+Live playback reopens the output instead; see [Queue format changes](#queue-format-changes).
 Capture files contain packed, little-endian PCM at the reported format.
 These commands never open an audio device.
 
@@ -42,6 +43,88 @@ The reader rejects detected alternating DoP markers in 24-bit and 32-bit carrier
 Marker detection does not prove an arbitrary file's intended sample domain.
 Keep known DoP and DSD sources outside the PCM lane.
 Physical signal emission requires explicit approval for the selected output.
+
+## Queue format changes
+
+Tracks that share one sample rate, channel layout, and sample width join without a gap.
+The join adds, drops, and repeats no frame.
+
+If the next track has another format, the Engine reconfigures the output between the tracks.
+It never converts the next track to the open format on its own.
+A rate conversion needs an explicit SRC node in a prepared graph.
+
+1. The current track plays to its last frame, and the output drains.
+2. The Engine closes the output and reports the `reconfiguring` transport state.
+   The stream epoch advances once here, and `playback` is null until the reopen.
+3. The Engine opens the same output at the next track's format in the new epoch and reports `buffering`.
+4. The next track starts from silence, and the state returns to `playing`.
+
+Every position and counter belongs to the output of its stream epoch.
+The reopened output counts from zero in the new epoch.
+The closed output's facts leave the state with the old epoch, and its late events are stale.
+A same-format join advances no epoch.
+
+The Engine writes no frame of its own to either output.
+The listener hears silence for as long as the device takes to close and open.
+The Engine does not measure that time, and a DAC can add its own relock time.
+No fade runs: each track keeps its exact samples.
+
+The change keeps the mute, the level, the consent, and the session epoch.
+A new output starts at zero gain and reaches at most the level that the listener set.
+A muted or paused worker submits nothing, so the change runs only during unmuted playback.
+A mute or pause during `reconfiguring` holds the next track at its start in the new epoch.
+The new output takes no frame before those controls act.
+A seek during `reconfiguring` is refused with `CAPABILITY_UNSUPPORTED`: no track is open to seek in.
+A command built on the state before the change fails its revision check as usual.
+A pause or seek that left before the close reached the session carries the next epoch itself.
+The worker then opens the output in that epoch: a pause holds the next track, a seek the drained one.
+A cancel or Stop that arrives while the output is closed opens no new output.
+The Core Audio activity counters also restart, because a new output instance owns them.
+
+### A track that cannot play
+
+A later queue entry no longer fails the start.
+The Engine opens only the selected entry at start, and each next entry while its predecessor plays.
+If the next entry cannot play, its queue status shows the typed code at once.
+The current track still plays to its end and drains.
+Then the session fails with that code, and the queue stops there.
+The Engine does not skip the entry.
+
+| Cause | Code |
+|---|---|
+| The file is missing, damaged, or not supported PCM. | The decoder's code, such as `FORMAT_UNSUPPORTED`. |
+| The output refuses the next format, or the device is gone. | The backend's code, such as `DEVICE_UNAVAILABLE`. |
+| A graph is configured or active, and the next track changes the format. | `FIDELITY_POLICY_CONFLICT` |
+
+A prepared graph belongs to one source format, and the Engine never replaces it with bypass.
+The graph tail drains once before the session fails.
+Start the queue again at the refused entry, then prepare and commit the graph for its format.
+A failed open leaves no output open.
+A failed session revokes output consent, as every local source failure does.
+A change between PCM and DSD has no reconfiguration yet: the session fails at that entry.
+
+## Output activity
+
+Playback observations include nullable `output_activity` diagnostics.
+Capability discovery advertises the supported backends and the measurement boundary.
+Only the enabled macOS owner advertises `core_audio`; ALSA observations report null.
+
+One Core Audio output instance owns the counters across its native stream reopens.
+`sdk_write_attempts` and `sdk_start_attempts` count entries into the SDK, including failed entries.
+`accepted_frames` counts only frames accepted by actual SDK write results.
+These counters do not measure OS calls, callback consumption, DAC delivery, or audible output.
+`native_open_successes` counts successful opens without changing the original output epochs.
+Overflow saturates totals and sets `counter_overflow`; those totals are then lower bounds.
+
+Live observations are samples and cannot establish future inactivity.
+A matching Stop acknowledgment carries the final activity sample after cleanup.
+Require `close_confirmed: true` to qualify that output scope as closed.
+Missing observations and failed closes leave the scope unqualified.
+Cancellation retains source-prefix facts while refreshing only the activity diagnostics.
+
+Activity never changes graph identity or grants consent, arming, or signal permission.
+Checkpoints and profile packages do not save activity; owner restart clears its playback observation.
+Clients must retain integer precision and preserve unknown values rather than inventing zero counts.
 
 ## Verification
 

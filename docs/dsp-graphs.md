@@ -126,6 +126,8 @@ Live graph records and one shared terminal record preserve asynchronous reconcil
 Control history and previews remain separate from the graph audio budget.
 
 Compatible queue joins preserve graph history.
+A queue format change ends the session after the current track and its graph tail drain.
+The refused entry reports `FIDELITY_POLICY_CONFLICT`; see [queue format changes](local-playback.md#queue-format-changes).
 Final EOF drains the declared graph tail once, then drains the native backend.
 Tail frames increase output counts and never advance source positions.
 Structural graphs subtract scheduling latency when backend consumption is known.

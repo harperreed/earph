@@ -1,8 +1,11 @@
 // ABOUTME: Runs the offline engine qualification tools.
 // ABOUTME: Reports structured outcomes without opening physical audio devices.
 use earph_core::{EngineError, ErrorCode, audio::MemoryBudget, ids::Epochs};
+use earph_harness::package::install::{self, Action};
 use earph_harness::render::{self, FaultSchedule, RenderRequest};
-use earph_harness::{atomic_json, catalog, evidence, fixture, inventory, read_bounded};
+use earph_harness::{
+    atomic_json, catalog, evidence, fixture, gate, inventory, package, read_bounded, sbom,
+};
 use serde_json::{Value, json};
 use std::{env, fs, path::Path, process::ExitCode};
 #[cfg(test)]
@@ -87,6 +90,47 @@ fn persist_render(directory: &Path, report: &render::RenderReport) -> Result<(),
     Ok(())
 }
 
+/// Parses one installation command. Each file-level step goes to standard error as it starts.
+fn installation(command: &str, arguments: &[&str]) -> Result<Value, CliFailure> {
+    let (mut package, mut prefix) = (None, None);
+    let mut options = install::Options {
+        dry_run: false,
+        stop_owner: false,
+        runtime: None,
+    };
+    let mut rest = arguments.iter();
+    while let Some(flag) = rest.next() {
+        match *flag {
+            "--dry-run" => options.dry_run = true,
+            "--stop-owner" => options.stop_owner = true,
+            "--package" | "--prefix" | "--runtime" => {
+                let value = rest
+                    .next()
+                    .ok_or("a path must follow the flag; use --help")?;
+                let value = Some(Path::new(*value));
+                match *flag {
+                    "--package" => package = value,
+                    "--prefix" => prefix = value,
+                    _ => options.runtime = value,
+                }
+            }
+            _ => return Err("unsupported installation flag; use --help".into()),
+        }
+    }
+    let prefix = prefix.ok_or("--prefix DIR is required; use --help")?;
+    let action = match (command, package) {
+        ("package-install", Some(package)) => Action::Install(package),
+        ("package-upgrade", Some(package)) => Action::Upgrade(package),
+        ("package-rollback", None) => Action::Rollback,
+        ("package-uninstall", None) => Action::Uninstall,
+        ("package-recover", None) => Action::Recover,
+        _ => return Err("only install and upgrade take --package DIR; use --help".into()),
+    };
+    Ok(install::run(action, prefix, &options, &mut |step| {
+        eprintln!("{step}")
+    })?)
+}
+
 fn run(args: &[String]) -> Result<Value, CliFailure> {
     match args
         .iter()
@@ -95,6 +139,26 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
         .as_slice()
     {
         ["build-info"] => Ok(earph_harness::build_provenance()),
+        ["package-build", "--request", request, "--output", output] => {
+            package::build(
+                &package::load_request(Path::new(request))?,
+                Path::new(output),
+            )?;
+            Ok(
+                json!({"status":"pass","package":output,"release":"unreleased-development-candidate","physical_output":false}),
+            )
+        }
+        ["package-verify", "--package", output] => {
+            package::verify(Path::new(output))?;
+            Ok(
+                json!({"status":"pass","package":output,"authenticated":false,"physical_output":false}),
+            )
+        }
+        [
+            command @ ("package-install" | "package-upgrade" | "package-rollback"
+            | "package-uninstall" | "package-recover"),
+            arguments @ ..,
+        ] => installation(command, arguments),
         ["qualify", "--output", directory] => {
             let record = evidence::qualify(Path::new(directory))?;
             Ok(
@@ -137,6 +201,26 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
                 catalog::validate_catalog(&read_bounded(Path::new(path), 2 * 1024 * 1024)?)?;
             Ok(serde_json::to_value(summary).map_err(|e| e.to_string())?)
         }
+        [
+            command @ ("release-gate" | "evidence-index-check"),
+            "--catalog",
+            catalog,
+            "--index",
+            index,
+        ] => {
+            // Index paths start at the repository root, which is the working directory.
+            let report = gate::evaluate(
+                Path::new("."),
+                &read_bounded(Path::new(catalog), 2 * 1024 * 1024)?,
+                &read_bounded(Path::new(index), 2 * 1024 * 1024)?,
+            )?;
+            if *command == "evidence-index-check" {
+                let (records, links) = report.coverage();
+                return Ok(json!({"status":"pass","records":records,"links":links}));
+            }
+            eprint!("{}", report.summary_text());
+            Ok(serde_json::to_value(report).map_err(|e| e.to_string())?)
+        }
         ["dependency-check", "--inventory", path] => {
             let value = serde_json::from_slice(&read_bounded(Path::new(path), 2 * 1024 * 1024)?)
                 .map_err(|e| e.to_string())?;
@@ -159,8 +243,19 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
             fs::write(notices_path, notices).map_err(|_| "cannot write notices")?;
             Ok(json!({"status":"pass"}))
         }
+        ["sbom", "--output", path] => {
+            let bom = serde_json::to_vec_pretty(&sbom::snapshot()?).map_err(|e| e.to_string())?;
+            fs::write(path, bom).map_err(|_| "cannot write bill of materials")?;
+            Ok(json!({"status":"pass","format":"CycloneDX 1.6 JSON"}))
+        }
+        ["sbom-check", "--sbom", path] => {
+            let value = serde_json::from_slice(&read_bounded(Path::new(path), 2 * 1024 * 1024)?)
+                .map_err(|e| e.to_string())?;
+            sbom::validate(&value)?;
+            Ok(json!({"status":"pass"}))
+        }
         ["--help"] => Ok(
-            json!({"commands":["build-info","catalog-check --catalog PATH","dependency-check --inventory PATH","dependency-lock --output PATH --notices PATH","fixtures --output DIR","render --fixture PATH --block-frames N --output DIR [--faults PATH]","qualify --output DIR","evidence-check --record PATH"],"physical_output":false}),
+            json!({"commands":["build-info","package-build --request PATH --output DIR","package-verify --package DIR","package-install --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-upgrade --package DIR --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-rollback --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-uninstall --prefix DIR [--dry-run] [--stop-owner] [--runtime DIR]","package-recover --prefix DIR [--dry-run]","catalog-check --catalog PATH","evidence-index-check --catalog PATH --index PATH","release-gate --catalog PATH --index PATH","dependency-check --inventory PATH","dependency-lock --output PATH --notices PATH","sbom --output PATH","sbom-check --sbom PATH","fixtures --output DIR","render --fixture PATH --block-frames N --output DIR [--faults PATH]","qualify --output DIR","evidence-check --record PATH"],"physical_output":false}),
         ),
         _ => Err("unsupported command or arguments; use --help".into()),
     }
@@ -170,7 +265,12 @@ fn main() -> ExitCode {
     match run(&env::args().skip(1).collect::<Vec<_>>()) {
         Ok(value) => {
             println!("{value}");
-            ExitCode::SUCCESS
+            // Only the release gate reports a verdict; an unready release exits 1, a broken input exits 2.
+            if value["release_ready"] == false {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
         }
         Err(error) => {
             println!(

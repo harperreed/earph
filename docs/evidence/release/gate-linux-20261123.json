@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "evidence_id": "release-gate-linux-20261123",
+  "date_utc": "2026-11-24",
+  "started_at": "2026-11-24T02:31:44Z",
+  "finished_at": "2026-11-24T02:32:02Z",
+  "scope": "Release evidence gate and its consistency checks on fixture catalogs and the real catalog; existing SBOM and dependency inventory tests. Linux software only.",
+  "status": "partial",
+  "requirement_status": "partial",
+  "acceptance_status": "partial",
+  "requirement_ids": [
+    "REL-04",
+    "REL-01",
+    "REL-02"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-49"
+  ],
+  "commit": "5fd7eb5adedb7f0b8935b91047e7319ca991c0dc",
+  "source_dirty": false,
+  "build_provenance": {
+    "commit": "5fd7eb5adedb7f0b8935b91047e7319ca991c0dc",
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "profile": "debug",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "schema_version": 1,
+    "source_dirty": false,
+    "source_inputs_sha256": "63ddc029203ba2341c3368e2c531eff557a9c83d43017c07aaa038f453fad440",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "environment": {
+    "os": "Linux 7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": null,
+    "device_identity": null,
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "measurement_boundary": "Process exit codes, standard output, and standard error of earph-harness. No audio device."
+  },
+  "fixture_sha256": null,
+  "graph_sha256": null,
+  "harness_version": "0.1.0",
+  "inputs": {
+    "docs/requirements.json": "17e91d449c02bfc7ad25cf1d3a6a35b2a379d1b88c724b0e5b746fb5661ab8b0",
+    "docs/evidence/index.json": "b79acc25a591b7b5fa12fb722470e7564d8a80aa17226f1f7d5423cb97b46527"
+  },
+  "commands": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "-p",
+        "earph-harness",
+        "--test",
+        "release_gate",
+        "--test",
+        "catalog",
+        "--test",
+        "sbom",
+        "--test",
+        "dependencies"
+      ],
+      "environment": {
+        "CARGO_INCREMENTAL": "0",
+        "RUST_TEST_THREADS": "1"
+      },
+      "exit_code": 0,
+      "results": {
+        "release_gate": {
+          "passed": 10,
+          "failed": 0,
+          "ignored": 0
+        },
+        "catalog": {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        },
+        "sbom": {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0
+        },
+        "dependencies": {
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "log_sha256": "434b0ecc7118c49eb560c0fef37c86eef990571ec81e9f8ac6c12f51d4e57a23",
+      "log_retained_in_git": false
+    },
+    {
+      "command": [
+        "earph-harness",
+        "evidence-index-check",
+        "--catalog",
+        "docs/requirements.json",
+        "--index",
+        "docs/evidence/index.json"
+      ],
+      "exit_code": 0,
+      "artifact": "gate-linux-20261123/evidence-validation.json"
+    },
+    {
+      "command": [
+        "earph-harness",
+        "release-gate",
+        "--catalog",
+        "docs/requirements.json",
+        "--index",
+        "docs/evidence/index.json"
+      ],
+      "exit_code": 1,
+      "artifact": "gate-linux-20261123/release-traceability.json"
+    }
+  ],
+  "expected_result": "All four test targets pass. The index check exits 0. The release gate exits 1 and reports the release as not ready.",
+  "observed_result": {
+    "tests_passed": 24,
+    "tests_failed": 0,
+    "index_check": {
+      "records": 122,
+      "links": 258
+    },
+    "release_ready": false,
+    "requirements": {
+      "first_release": 59,
+      "pass": 1,
+      "partial": 56,
+      "not_run": 2
+    },
+    "scenarios": {
+      "first_release": 41,
+      "pass": 1,
+      "partial": 12,
+      "not_run": 28
+    },
+    "requirements_blocked_by": {
+      "software_record": 52,
+      "physical_setup": 18,
+      "signing": 1,
+      "legal": 1
+    }
+  },
+  "artifacts": [
+    {
+      "path": "gate-linux-20261123/evidence-validation.json",
+      "bytes": 44,
+      "sha256": "152413a386fa4b7fc0bde78272bf5f289c51db4788437ae4b75497edae7f6aac"
+    },
+    {
+      "path": "gate-linux-20261123/release-traceability.json",
+      "bytes": 55015,
+      "sha256": "a83a4a45d33765a496b6c765ea70d91b785ec08c4b45a7dc12e1488a2d9df2fa"
+    }
+  ],
+  "limitations": [
+    "The gate checks links, paths, statuses, and each record's own verdict. It does not recompute artifact hashes or validate environments inside the linked records.",
+    "No stress suite and no hardware matrix exist. REL-04 and AC-39 stay partial.",
+    "The SBOM and dependency tests ran unchanged. They add no legal review and no license decision for REL-01, REL-02, or AC-49.",
+    "The artifacts describe commit 5fd7eb5. Later index changes, including the link to this record, change the gate counts.",
+    "The test log holds local paths and stays out of Git. Only its hash is recorded.",
+    "Linux x86_64 only. No Mac run."
+  ],
+  "reviewer": null
+}

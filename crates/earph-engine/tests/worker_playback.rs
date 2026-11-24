@@ -1,6 +1,9 @@
 // ABOUTME: Tests reservation, fault, and pause behavior through real private IPC.
 // ABOUTME: Uses isolated child processes with generated media and ALSA file-to-null routes.
 #![cfg(target_os = "linux")]
+#[allow(dead_code)]
+#[path = "../../earph-media/tests/support/dsd.rs"]
+mod dsd_containers;
 mod support;
 use earph_core::{control::*, ids::*};
 use earph_engine::{EngineOwner, request};
@@ -31,7 +34,9 @@ fn isolated(name: &str, diagnostic: Option<&str>) -> bool {
     fs::create_dir_all(&directory).unwrap();
     let config = directory.join("alsa.conf");
     let capture = directory.join("capture.pcm");
-    fs::write(&config, format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\npcm.full {{ type file slave.pcm null file \"/dev/full\" format raw }}\n", capture.display())).unwrap();
+    // The file device truncates on each open. Without truncation each later open of `reopen`
+    // writes its own numbered file, so a test reads the audio of every output open apart.
+    fs::write(&config, format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\npcm.reopen {{ type file slave.pcm null file \"{}\" format raw truncate false }}\npcm.held {{ type file slave.pcm null file \"{}\" format raw }}\npcm.full {{ type file slave.pcm null file \"/dev/full\" format raw }}\n", capture.display(), directory.join("open.pcm").display(), directory.join("held.pcm").display())).unwrap();
     let output = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
         .env("EARPH_WORKER_TEST_CHILD", name)
@@ -58,10 +63,14 @@ fn artifacts() -> PathBuf {
         .into()
 }
 fn wave(path: &Path, rate: u32, frames: usize, origin: usize) -> Vec<u8> {
+    wave_bits(path, rate, 24, frames, origin)
+}
+fn wave_bits(path: &Path, rate: u32, bits: u16, frames: usize, origin: usize) -> Vec<u8> {
+    let width = usize::from(bits / 8);
     let mut payload = Vec::new();
     for scalar in origin * 2..(origin + frames) * 2 {
         let value = ((scalar as i64 * 17 + 19) % 16777216 - 8388608) as i32;
-        payload.extend(&value.to_le_bytes()[..3]);
+        payload.extend(&(value >> (24 - bits)).to_le_bytes()[..width]);
     }
     let mut bytes = Vec::new();
     bytes.extend(b"RIFF");
@@ -71,9 +80,9 @@ fn wave(path: &Path, rate: u32, frames: usize, origin: usize) -> Vec<u8> {
     bytes.extend(1_u16.to_le_bytes());
     bytes.extend(2_u16.to_le_bytes());
     bytes.extend(rate.to_le_bytes());
-    bytes.extend((rate * 6).to_le_bytes());
-    bytes.extend(6_u16.to_le_bytes());
-    bytes.extend(24_u16.to_le_bytes());
+    bytes.extend((rate * 2 * width as u32).to_le_bytes());
+    bytes.extend((2 * width as u16).to_le_bytes());
+    bytes.extend(bits.to_le_bytes());
     bytes.extend(b"data");
     bytes.extend((payload.len() as u32).to_le_bytes());
     bytes.extend(&payload);
@@ -196,30 +205,515 @@ fn host(
 }
 
 #[test]
-fn incompatible_future_is_visible_before_any_samples_are_written() {
+fn generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint() {
     if isolated(
-        "incompatible_future_is_visible_before_any_samples_are_written",
+        "generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint",
         None,
     ) {
         return;
     }
     let directory = artifacts();
-    let first = directory.join("first.wav");
-    let other = directory.join("other.wav");
-    wave(&first, 48000, 500, 0);
-    wave(&other, 44100, 500, 500);
+    let source = directory.join("typed-source.data");
+    fs::write(
+        &source,
+        dsd_containers::dsf(&[0xa5, 0x5a, 0x69, 0x96], 1, 2_822_400, b""),
+    )
+    .unwrap();
     let (c, join) = host("capture");
+    c.append(&source);
+    c.start();
+    let state = c.wait(|s| s["transport"] == "buffering" || s["transport"] == "failed");
+    let queue = c.queue();
+    let unmute = c.send(Command::Mute { muted: false });
+    assert_eq!(unmute["receipt"]["status"], "rejected", "{unmute}");
+    assert_eq!(unmute["receipt"]["error"]["code"], "SAFETY_POLICY_BLOCKED");
+    let seek = c.send(
+        serde_json::from_value(json!({"method":"transport.seek_dsd","position_bits":16})).unwrap(),
+    );
+    assert_eq!(seek["receipt"]["status"], "accepted", "{seek}");
+    let ended = c.wait(|s| s["transport"] == "idle" || s["transport"] == "failed");
+    let shutdown = c.send(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+    assert_eq!(shutdown["receipt"]["status"], "applied", "{shutdown}");
+    assert_eq!(state["transport"], "buffering", "{state}; queue={queue}");
+    assert!(state["playback"].is_null(), "{state}");
+    assert_eq!(
+        state["dsd_playback"]["source_format"]["bit_rate_hz"],
+        2_822_400
+    );
+    assert_eq!(state["dsd_playback"]["qualification"], "unverified");
+    assert_eq!(
+        queue["entries"][0]["status"]["state"], "dsd_ready",
+        "{queue}"
+    );
+    assert_eq!(
+        ended["dsd_playback"]["completion_basis"], "source_submitted",
+        "{ended}"
+    );
+    assert!(
+        fs::read(directory.join("capture.pcm"))
+            .unwrap_or_default()
+            .is_empty()
+    );
+}
+
+#[test]
+fn muted_dsd_shutdown_accepts_retirement_before_the_owner_exits() {
+    if isolated(
+        "muted_dsd_shutdown_accepts_retirement_before_the_owner_exits",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let source = directory.join("source.dff");
+    fs::write(
+        &source,
+        dsd_containers::dff(&[0x69, 0x96, 0xa5, 0x5a], 2_822_400),
+    )
+    .unwrap();
+    let (c, join) = host("capture");
+    c.append(&source);
+    c.start();
+    c.wait(|state| state["dsd_playback"].is_object());
+    let reply = c.send(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+    assert_eq!(reply["receipt"]["status"], "accepted", "{reply}");
+    assert!(
+        fs::read(directory.join("capture.pcm"))
+            .unwrap_or_default()
+            .is_empty()
+    );
+}
+
+#[test]
+fn exact_software_zero_is_distinct_from_finite_minus_120_db_in_real_signed24_capture() {
+    if isolated(
+        "exact_software_zero_is_distinct_from_finite_minus_120_db_in_real_signed24_capture",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let source = directory.join("nonzero-signed24.wav");
+    wave(&source, 48000, 4096, 0);
+    for zero in [false, true] {
+        let (c, join) = host("capture");
+        c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"capture","device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
+        c.apply(Command::OutputConsent {
+            device_id: DeviceId::new("native").unwrap(),
+            profile_id: ProfileId::new("native-profile").unwrap(),
+        });
+        c.apply(Command::VolumeSet {
+            millidecibels: -120000,
+            ramp_frames: 0,
+        });
+        if zero {
+            c.apply(Command::VolumeSilence);
+        }
+        c.append(&source);
+        c.start();
+        c.wait(|state| state["transport"] == "buffering");
+        c.apply(Command::Mute { muted: false });
+        let state = c.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+        assert!(state["error"].is_null(), "{state}");
+        assert_eq!(state["software_gain_zero"], zero);
+        assert_eq!(state["software_gain_db"], -120.0);
+        assert_eq!(state["playback"]["source_position_frames"], 4096);
+        let captured = fs::read(directory.join("capture.pcm")).unwrap();
+        assert_eq!(captured.len(), 4096 * 6);
+        assert_eq!(captured.iter().all(|sample| *sample == 0), zero);
+        fs::write(
+            directory.join(if zero {
+                "exact-zero.pcm"
+            } else {
+                "finite-minus120.pcm"
+            }),
+            captured,
+        )
+        .unwrap();
+        c.apply(Command::OwnerShutdown);
+        join.join().unwrap().unwrap();
+    }
+}
+
+#[test]
+fn factory_defaults_reaches_the_live_worker_before_finite_playback_resumes() {
+    if isolated(
+        "factory_defaults_reaches_the_live_worker_before_finite_playback_resumes",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let source = directory.join("factory-source.wav");
+    let original = wave(&source, 48000, 300000, 0);
+    let (c, join) = host("capture");
+    c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"capture","device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
+    c.apply(Command::OutputConsent {
+        device_id: DeviceId::new("native").unwrap(),
+        profile_id: ProfileId::new("native-profile").unwrap(),
+    });
+    c.append(&source);
+    c.start();
+    c.wait(|state| state["transport"] == "buffering");
+    c.apply(Command::Mute { muted: false });
+    c.wait(|state| {
+        state["transport"] == "playing"
+            && state["playback"]["submitted_frames"].as_u64().unwrap_or(0) > 0
+    });
+    let before = c.state();
+    c.apply(Command::VolumeFactoryDefaults);
+    let muted = c.wait(|state| state["transport"] == "buffering" && state["muted"] == true);
+    assert_eq!(muted["software_gain_db"], -40.0);
+    assert_eq!(muted["software_gain_zero"], false);
+    assert_eq!(muted["source"], before["source"]);
+    assert_eq!(muted["session_id"], before["session_id"]);
+    assert_eq!(muted["output_consented"], before["output_consented"]);
+    let capture = directory.join("capture.pcm");
+    let prefix = fs::read(&capture).unwrap();
+    assert!(!prefix.is_empty() && prefix.len() < original.len());
+    assert_eq!(prefix, original[..prefix.len()]);
+    c.apply(Command::Mute { muted: false });
+    let done = c.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(done["error"].is_null(), "{done}");
+    let captured = fs::read(capture).unwrap();
+    assert_eq!(captured.len(), original.len());
+    assert_eq!(captured[..prefix.len()], prefix);
+    for (actual, raw) in captured[prefix.len()..]
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(original[prefix.len()..].as_chunks::<3>().0)
+    {
+        let mut bytes = [0_u8; 4];
+        bytes[..3].copy_from_slice(raw);
+        bytes[3] = if raw[2] & 0x80 == 0 { 0 } else { 255 };
+        let attenuated = (f64::from(i32::from_le_bytes(bytes)) * 0.01).round() as i32;
+        assert_eq!(actual, &attenuated.to_le_bytes()[..3]);
+    }
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+}
+
+/// Returns what each open of the `reopen` device captured, in open order.
+fn opens(directory: &Path) -> Vec<Vec<u8>> {
+    let mut captures = vec![fs::read(directory.join("open.pcm")).unwrap()];
+    while let Ok(next) = fs::read(directory.join(format!("open.pcm.{:04}", captures.len()))) {
+        captures.push(next);
+    }
+    captures
+}
+/// Plays the queue from its first entry and returns the final state.
+fn play_through(c: &Controller, sources: &[&Path]) -> Value {
+    for source in sources {
+        c.append(source);
+    }
+    c.start();
+    c.wait(|state| state["transport"] == "buffering");
+    c.apply(Command::Mute { muted: false });
+    c.wait(|state| state["transport"] == "idle" || state["transport"] == "failed")
+}
+
+#[test]
+fn a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly() {
+    if isolated(
+        "a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let sources = [
+        directory.join("first.wav"),
+        directory.join("joined.wav"),
+        directory.join("other.wav"),
+    ];
+    let joined = [
+        wave(&sources[0], 44100, 500, 0),
+        wave(&sources[1], 44100, 333, 500),
+    ]
+    .concat();
+    let changed = wave(&sources[2], 48000, 700, 833);
+    let (c, join) = host("reopen");
+    let state = play_through(&c, &[&sources[0], &sources[1], &sources[2]]);
+    assert!(state["error"].is_null(), "{state}");
+    // Two opens: the 44.1 kHz tracks join on the first output, and neither output gains a frame.
+    assert_eq!(opens(&directory), [joined, changed]);
+    assert_eq!(
+        state["playback"]["backend"]["client_format"]["sample_rate_hz"].as_f64(),
+        Some(48000.0)
+    );
+    assert_eq!(state["playback"]["submitted_frames"], 700, "{state}");
+    assert_eq!(state["playback"]["source_position_frames"], 700);
+    let queue = c.queue();
+    assert_eq!(
+        state["playback"]["source_entry_id"],
+        queue["entries"][2]["id"]
+    );
+    let events = c.query(Command::EventsGet {
+        cursor: Some(earph_core::diagnostics::EventCursor {
+            owner_id: serde_json::from_value(state["owner_id"].clone()).unwrap(),
+            after_sequence: 0,
+        }),
+    });
+    let mut transports: Vec<_> = events["receipt"]["result"]["value"]["report"]["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| {
+            (
+                event["transport"].as_str().unwrap(),
+                event["muted"] == true,
+                event["epochs"]["stream"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    // Events that keep the transport, such as a reservation, repeat its state.
+    transports.dedup();
+    let change = transports
+        .iter()
+        .position(|event| event.0 == "reconfiguring")
+        .unwrap_or_else(|| panic!("{events}"));
+    assert_eq!(
+        transports[change - 1..change + 3],
+        [
+            ("playing", false, 0),
+            ("reconfiguring", false, 1),
+            ("buffering", false, 1),
+            ("playing", false, 1)
+        ],
+        "{events}"
+    );
+    // The same-format join before the reopen and the playback after it advance no epoch.
+    let playing = transports.iter().filter(|event| event.0 == "playing");
+    assert_eq!(playing.count(), 2, "{events}");
+    let reopens = transports.iter().filter(|event| event.0 == "reconfiguring");
+    assert_eq!(reopens.count(), 1, "{events}");
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+}
+
+/// Holds the worker in the reopen for a format change, applies `control`, then lets it finish.
+fn control_during_a_reopen(control: &str) {
+    let directory = artifacts();
+    let (first, other) = (directory.join("first.wav"), directory.join("other.wav"));
+    let played = wave(&first, 44100, 500, 0);
+    let expected = wave(&other, 48000, 500, 500);
+    let (c, join) = host("held");
     c.append(&first);
     c.append(&other);
     c.start();
-    let state = c.wait(|state| state["transport"] == "failed");
-    assert_eq!(state["error"], "FORMAT_UNSUPPORTED");
+    c.wait(|state| state["transport"] == "buffering");
+    // The open output keeps its file under another name. The next open meets a FIFO with no
+    // reader and blocks there until this test opens one.
+    let held = directory.join("held.pcm");
+    fs::hard_link(&held, directory.join("first.pcm")).unwrap();
+    let fifo = directory.join("fifo");
+    rustix::fs::mkfifoat(rustix::fs::CWD, &fifo, rustix::fs::Mode::RWXU).unwrap();
+    fs::rename(fifo, &held).unwrap();
+    c.apply(Command::Mute { muted: false });
+    let closed = c.wait(|state| state["transport"] == "reconfiguring");
+    assert_eq!(fs::read(directory.join("first.pcm")).unwrap(), played);
+    // The closed output's counters leave with its epoch.
+    assert_eq!(closed["epochs"]["stream"], 1, "{closed}");
+    assert!(closed["playback"].is_null(), "{closed}");
+    assert!(closed["audible_position_frames"].is_null(), "{closed}");
+    match control {
+        "pause" => c.apply(Command::Pause),
+        "mute" => c.apply(Command::Mute { muted: true }),
+        _ => {
+            let seek = c.send(Command::Seek { position_frames: 1 });
+            assert_eq!(seek["receipt"]["status"], "rejected", "{seek}");
+            assert_eq!(seek["receipt"]["error"]["code"], "CAPABILITY_UNSUPPORTED");
+        }
+    }
+    let mut reader = fs::File::open(&held).unwrap();
+    if control != "seek" {
+        // The control holds the new track at its start, in the epoch of the new output.
+        let settled = c.wait(|state| {
+            !state["playback"].is_null()
+                && state["transport"]
+                    == if control == "pause" {
+                        "paused"
+                    } else {
+                        "buffering"
+                    }
+        });
+        assert_eq!(settled["epochs"]["stream"], 1, "{settled}");
+        assert_eq!(settled["playback"]["submitted_frames"], 0, "{settled}");
+        assert_eq!(settled["playback"]["source_position_frames"], 0);
+        assert_eq!(settled["playback"]["format"]["sample_rate_hz"], 48000);
+        assert_eq!(settled["muted"], control == "mute");
+        assert_eq!(settled["active_entry_id"], c.queue()["entries"][1]["id"]);
+        if control == "pause" {
+            assert_eq!(c.send(Command::Resume)["receipt"]["status"], "accepted");
+        } else {
+            c.apply(Command::Mute { muted: false });
+        }
+    }
+    let done = c.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(done["error"].is_null(), "{done}");
+    assert_eq!(done["playback"]["submitted_frames"], 500, "{done}");
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+    let mut captured = Vec::new();
+    std::io::Read::read_to_end(&mut reader, &mut captured).unwrap();
+    assert_eq!(captured, expected);
+}
+
+#[test]
+fn a_pause_during_a_reopen_holds_the_new_track_in_the_new_epoch() {
+    if !isolated(
+        "a_pause_during_a_reopen_holds_the_new_track_in_the_new_epoch",
+        None,
+    ) {
+        control_during_a_reopen("pause");
+    }
+}
+
+#[test]
+fn a_mute_during_a_reopen_holds_the_new_track_in_the_new_epoch() {
+    if !isolated(
+        "a_mute_during_a_reopen_holds_the_new_track_in_the_new_epoch",
+        None,
+    ) {
+        control_during_a_reopen("mute");
+    }
+}
+
+#[test]
+fn a_seek_during_a_reopen_is_refused_and_the_queue_continues() {
+    if !isolated(
+        "a_seek_during_a_reopen_is_refused_and_the_queue_continues",
+        None,
+    ) {
+        control_during_a_reopen("seek");
+    }
+}
+
+#[test]
+fn a_sample_width_change_reconfigures_the_output_and_plays_both_tracks_exactly() {
+    if isolated(
+        "a_sample_width_change_reconfigures_the_output_and_plays_both_tracks_exactly",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let (narrow, wide) = (directory.join("narrow.wav"), directory.join("wide.wav"));
+    let expected = [
+        wave_bits(&narrow, 48000, 16, 500, 0),
+        wave(&wide, 48000, 500, 500),
+    ];
+    let (c, join) = host("reopen");
+    let state = play_through(&c, &[&narrow, &wide]);
+    assert!(state["error"].is_null(), "{state}");
+    assert_eq!(opens(&directory), expected);
+    assert_eq!(
+        state["playback"]["backend"]["client_format"]["representation"],
+        "signed24"
+    );
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+}
+
+#[test]
+fn the_software_level_survives_an_output_reconfiguration() {
+    if isolated(
+        "the_software_level_survives_an_output_reconfiguration",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let (first, other) = (directory.join("first.wav"), directory.join("other.wav"));
+    let original = [wave(&first, 44100, 500, 0), wave(&other, 48000, 500, 500)].concat();
+    let (c, join) = host("reopen");
+    c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"reopen","device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
+    c.apply(Command::OutputConsent {
+        device_id: DeviceId::new("native").unwrap(),
+        profile_id: ProfileId::new("native-profile").unwrap(),
+    });
+    c.apply(Command::VolumeSet {
+        millidecibels: -40000,
+        ramp_frames: 0,
+    });
+    let state = play_through(&c, &[&first, &other]);
+    assert!(state["error"].is_null(), "{state}");
+    assert_eq!(state["software_gain_db"], -40.0);
+    let captured = opens(&directory).concat();
+    assert_eq!(captured.len(), original.len());
+    for (actual, raw) in captured
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(original.as_chunks::<3>().0)
+    {
+        let extension = if raw[2] & 0x80 == 0 { 0 } else { 255 };
+        let source = i32::from_le_bytes([raw[0], raw[1], raw[2], extension]);
+        let attenuated = (f64::from(source) * 0.01).round() as i32;
+        assert_eq!(actual, &attenuated.to_le_bytes()[..3]);
+    }
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+}
+
+#[test]
+fn a_failed_reopen_refuses_only_the_changed_track_and_leaves_no_output_open() {
+    if isolated(
+        "a_failed_reopen_refuses_only_the_changed_track_and_leaves_no_output_open",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let (first, other) = (directory.join("first.wav"), directory.join("other.wav"));
+    let expected = wave(&first, 44100, 500, 0);
+    wave(&other, 48000, 500, 500);
+    let (c, join) = host("reopen");
+    c.append(&first);
+    c.append(&other);
+    c.start();
+    c.wait(|state| state["transport"] == "buffering");
+    // The first output is open. The device goes away before the next open.
+    let replacement = directory.join("alsa.conf.next");
+    fs::write(&replacement, "pcm.null { type null }\n").unwrap();
+    fs::rename(replacement, directory.join("alsa.conf")).unwrap();
+    c.apply(Command::Mute { muted: false });
+    let state = c.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert_eq!(state["transport"], "failed", "{state}");
+    assert_eq!(state["error"], "DEVICE_UNAVAILABLE", "{state}");
     assert_eq!(state["muted"], true);
+    assert_eq!(state["output_consented"], false);
     let queue = c.queue();
-    assert_eq!(queue["entries"][1]["status"]["code"], "FORMAT_UNSUPPORTED");
-    assert!(fs::read(directory.join("capture.pcm")).is_err());
-    let id = serde_json::from_value(queue["entries"][1]["id"].clone()).unwrap();
-    c.apply(Command::QueueRemove { id });
+    assert_eq!(queue["entries"][0]["status"]["state"], "ready", "{queue}");
+    assert_eq!(queue["entries"][1]["status"]["code"], "DEVICE_UNAVAILABLE");
+    assert_eq!(opens(&directory), [expected]);
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+}
+
+#[test]
+fn a_bad_later_entry_fails_at_its_turn_after_the_earlier_track_plays_completely() {
+    if isolated(
+        "a_bad_later_entry_fails_at_its_turn_after_the_earlier_track_plays_completely",
+        None,
+    ) {
+        return;
+    }
+    let directory = artifacts();
+    let (first, broken) = (directory.join("first.wav"), directory.join("broken.wav"));
+    let expected = wave(&first, 48000, 500, 0);
+    fs::write(&broken, b"RIFF this is no audio file").unwrap();
+    let (c, join) = host("capture");
+    let state = play_through(&c, &[&first, &broken]);
+    assert_eq!(state["transport"], "failed", "{state}");
+    let queue = c.queue();
+    assert_eq!(queue["entries"][0]["status"]["state"], "ready", "{queue}");
+    assert_eq!(queue["entries"][1]["status"]["state"], "failed", "{queue}");
+    assert_eq!(queue["entries"][1]["status"]["code"], state["error"]);
+    assert_eq!(fs::read(directory.join("capture.pcm")).unwrap(), expected);
     c.apply(Command::OwnerShutdown);
     join.join().unwrap().unwrap();
 }

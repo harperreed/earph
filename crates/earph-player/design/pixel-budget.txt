@@ -1,0 +1,16 @@
+# Pixels allowed to differ from the design reference, per state (a full frame is 840 x 672 = 564480).
+# Format: STATE BUDGET [WxH+X+Y region to compare]
+# Measured differences are text and edge antialiasing only; budgets add about 25% headroom.
+# Read the crate README's "Design verification" section before raising a budget.
+cluster-light-album 20000
+cluster-dark-album 19000
+core-light-album 4200
+core-dark-album 4200
+core-light-none 4200
+empty-light-album 6000
+shade-light-album 1400
+eq-light-album 17500
+menu-light-album 21500
+cmd-light-album 14000
+# The handoff draws About alone; the player keeps the core behind it. Compare the dialog only.
+about-light-album 9000 320x340+260+166

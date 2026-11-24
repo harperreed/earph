@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player — core with snapping palettes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Pixelify+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{desk}}">
+  <!-- Desktop shapes, so the frosted material has something to pick up -->
+  <div aria-hidden="true" style="{{blobA}}"></div>
+  <div aria-hidden="true" style="{{blobB}}"></div>
+
+  <div style="{{cluster}}">
+    <div style="{{colA}}">
+
+      <!-- ============ CORE PLAYER ============ -->
+      <sc-if value="{{showCore}}" hint-placeholder-val="{{true}}">
+      <section aria-label="Player" style="{{winCore}}">
+        <div style="{{tbar}}">
+          <button aria-label="Close" style="{{closeBox}}"></button>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+          <span style="{{tTitle}}">Player</span>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+          <button aria-label="Collapse to bar" style="{{shadeBox}}"></button>
+        </div>
+
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px">
+          <!-- Display -->
+          <div style="{{display}}">
+            <div style="display: flex; gap: 12px; align-items: center">
+              <div aria-hidden="true" style="{{art}}"><div style="{{artA}}"></div><div style="{{artB}}"></div></div>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                <div style="{{dTitle}}">{{trackTitle}}</div>
+                <div style="{{dSub}}">{{trackSub}}</div>
+                <div style="{{dTag}}">{{trackTag}}</div>
+              </div>
+              <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0">
+                <div style="{{dTime}}">{{clock}}</div>
+                <div style="{{dTag}}">{{remain}}</div>
+              </div>
+            </div>
+
+            <!-- Live signal path: pulses travel source → DAC, nodes light as a pulse passes -->
+            <a href="DSP.dc.html" aria-label="Signal path: source, gain, EQ, filter, modulator, output" style="display: block; position: relative; height: 44px; margin: 0 22px; text-decoration: none">
+              <div style="position: absolute; left: 0; right: 0; top: 9px; height: 1px; background: #3A3D42"></div>
+              <sc-for list="{{pulses}}" as="p" hint-placeholder-count="4">
+                <div aria-hidden="true" style="{{p}}"></div>
+              </sc-for>
+              <sc-for list="{{nodes}}" as="n" hint-placeholder-count="6">
+                <div style="{{n.pos}}">
+                  <span style="{{n.gbox}}"><span style="{{n.g}}"></span></span>
+                  <span style="{{n.label}}">{{n.text}}</span>
+                </div>
+              </sc-for>
+            </a>
+
+            <div role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="337" aria-valuenow="134" tabindex="0" style="height: 10px; display: flex; align-items: center; position: relative">
+              <div style="flex: 1; height: 2px; background: #3A3D42"></div>
+              <div style="{{seekFill}}"></div>
+              <div style="{{seekThumb}}"></div>
+            </div>
+          </div>
+
+          <!-- Keys -->
+          <div style="display: flex; align-items: stretch; gap: 10px; height: 44px">
+            <div style="display: flex; gap: 4px" role="group" aria-label="Transport">
+              <button aria-label="Previous" style="{{key}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"></path></svg></button>
+              <button aria-label="{{playLabel}}" style="{{keyAccent}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{playD}}"></path></svg></button>
+              <button aria-label="Next" style="{{key}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"></path></svg></button>
+            </div>
+            <div role="slider" aria-label="Volume" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-12" tabindex="0" style="flex: 1; display: flex; align-items: stretch; gap: 3px">
+              <sc-for list="{{vol}}" as="v" hint-placeholder-count="8">
+                <div style="{{v}}"></div>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 4px" role="group" aria-label="Palettes">
+              <sc-for list="{{toggles}}" as="t" hint-placeholder-count="3">
+                <button aria-pressed="{{t.on}}" aria-label="{{t.aria}}" style="{{t.style}}"><span style="{{t.dot}}"></span>{{t.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </section>
+      </sc-if>
+
+      <!-- ============ CORE, COLLAPSED TO A BAR ============ -->
+      <sc-if value="{{showShade}}" hint-placeholder-val="{{false}}">
+      <section aria-label="Player, collapsed" style="{{winShade}}">
+        <button aria-label="Close" style="{{closeBox}}"></button>
+        <div aria-hidden="true" style="{{artSmall}}"><div style="{{artSmallA}}"></div></div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+          <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Blue in Green</div>
+          <div style="{{shadeSub}}">Miles Davis · DSD256</div>
+        </div>
+        <div style="{{shadeTime}}">02:14</div>
+        <div style="display: flex; gap: 3px" role="group" aria-label="Transport">
+          <button aria-label="Previous" style="{{miniKey}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"></path></svg></button>
+          <button aria-label="Pause" style="{{miniKeyAccent}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></button>
+          <button aria-label="Next" style="{{miniKey}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"></path></svg></button>
+        </div>
+        <button aria-label="Expand" style="{{shadeBox}}"></button>
+        <div aria-hidden="true" style="{{shadeProgress}}"></div>
+      </section>
+      </sc-if>
+
+      <!-- ============ PLAYLIST PALETTE ============ -->
+      <sc-if value="{{showList}}" hint-placeholder-val="{{true}}">
+      <section aria-label="Playlist" style="{{winList}}">
+        <div style="{{tbar}}">
+          <button aria-label="Close" style="{{closeBox}}"></button>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+          <span style="{{tTitle}}">Playlist</span>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+        </div>
+        <sc-if value="{{hasTracks}}" hint-placeholder-val="{{true}}">
+          <div style="flex: 1; min-height: 0; overflow: hidden">
+            <sc-for list="{{tracks}}" as="t" hint-placeholder-count="6">
+              <div style="{{t.row}}">
+                <span style="{{t.num}}">{{t.n}}</span>
+                <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
+                <span style="{{t.artist}}">{{t.by}}</span>
+                <span style="{{t.dur}}">{{t.time}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+          <div style="{{dropZone}}">
+            <div style="display: flex; align-items: center; gap: 7px" aria-hidden="true">
+              <sc-for list="{{logo}}" as="g" hint-placeholder-count="6"><span style="{{g.box}}"><span style="{{g.g}}"></span></span></sc-for>
+            </div>
+            <div style="font-weight: 600">Nothing queued</div>
+            <div style="{{quiet}}">Drop files or a folder anywhere on the player.</div>
+            <button style="{{textKey}}">Add files…<span style="{{kbd}}">⌘O</span></button>
+          </div>
+        </sc-if>
+        <div style="{{foot}}">
+          <button aria-label="Add files" style="{{miniKey}}">+</button>
+          <button aria-label="Remove" style="{{miniKey}}">−</button>
+          <button aria-label="More" style="{{miniKey}}">···</button>
+          <span style="{{footNote}}">{{listNote}}</span>
+        </div>
+      </section>
+      </sc-if>
+    </div>
+
+    <sc-if value="{{showColB}}" hint-placeholder-val="{{true}}">
+    <div style="{{colB}}">
+
+      <!-- ============ SIGNAL & DSP PALETTE ============ -->
+      <section aria-label="Signal and DSP" style="{{winSig}}">
+        <div style="{{tbar}}">
+          <button aria-label="Close" style="{{closeBox}}"></button>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+          <span style="{{tTitle}}">Signal</span>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+        </div>
+        <sc-for list="{{stagesTop}}" as="s" hint-placeholder-count="3">
+          <div style="{{s.row}}">
+            <span style="{{s.gbox}}"><span style="{{s.g}}"></span></span>
+            <span style="flex: 1">{{s.name}}</span>
+            <span style="{{s.val}}">{{s.value}}</span>
+            <sc-if value="{{s.hasToggle}}" hint-placeholder-val="{{false}}">
+              <button role="switch" aria-checked="true" aria-label="{{s.name}}" style="{{swOn}}"><span style="{{swKnobOn}}"></span></button>
+            </sc-if>
+          </div>
+        </sc-for>
+
+        <!-- EQ editor, opened in place under the EQ row -->
+        <sc-if value="{{showEq}}" hint-placeholder-val="{{false}}">
+          <div style="{{eqBlock}}">
+            <div style="{{eqGraph}}">
+              <svg width="100%" height="100%" viewBox="0 0 296 120" preserveAspectRatio="none" role="img" aria-label="EQ curve: low shelf +3 dB, dip −2 dB at 3.2 kHz, high shelf +1.5 dB">
+                <line x1="0" y1="60" x2="296" y2="60" stroke="{{inkHex}}" stroke-opacity="0.25" stroke-width="1"></line>
+                <path d="M0,36 C26,36 48,38 70,54 S111,62 141,60 S178,60 196,72 S222,80 237,68 S266,46 296,45 L296,60 L0,60 Z" fill="{{accent}}" fill-opacity="0.3"></path>
+                <path d="M0,36 C26,36 48,38 70,54 S111,62 141,60 S178,60 196,72 S222,80 237,68 S266,46 296,45" fill="none" stroke="{{inkHex}}" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
+              </svg>
+              <sc-for list="{{eqDots}}" as="d" hint-placeholder-count="5"><div aria-hidden="true" style="{{d}}"></div></sc-for>
+              <span style="{{eqAxisL}}">20</span><span style="{{eqAxisM}}">1k</span><span style="{{eqAxisR}}">20k</span>
+            </div>
+            <div style="display: flex; gap: 4px" role="group" aria-label="Bands">
+              <sc-for list="{{eqBands}}" as="b" hint-placeholder-count="5">
+                <button aria-pressed="{{b.on}}" style="{{b.style}}">{{b.label}}</button>
+              </sc-for>
+              <button aria-label="Add band" style="{{bandAdd}}">+</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+              <sc-for list="{{eqFields}}" as="f" hint-placeholder-count="4">
+                <label style="{{field}}"><span style="{{lab}}">{{f.label}}</span><span style="{{valInk}}">{{f.value}}</span></label>
+              </sc-for>
+            </div>
+            <div style="{{quietRow}}"><span>Pre‑gain −3.0 dB</span><span style="margin-left: auto">No clipping</span></div>
+          </div>
+        </sc-if>
+
+        <sc-for list="{{stagesBottom}}" as="s" hint-placeholder-count="3">
+          <div style="{{s.row}}">
+            <span style="{{s.gbox}}"><span style="{{s.g}}"></span></span>
+            <span style="flex: 1">{{s.name}}</span>
+            <span style="{{s.val}}">{{s.value}}</span>
+            <sc-if value="{{s.hasToggle}}" hint-placeholder-val="{{false}}">
+              <button role="switch" aria-checked="true" aria-label="{{s.name}}" style="{{swOn}}"><span style="{{swKnobOn}}"></span></button>
+            </sc-if>
+          </div>
+        </sc-for>
+        <div style="{{block}}">
+          <span style="{{lab}}">Output rate</span>
+          <div style="{{seg}}" role="group" aria-label="Output rate">
+            <sc-for list="{{rates}}" as="r" hint-placeholder-count="4">
+              <button aria-pressed="{{r.on}}" style="{{r.style}}">{{r.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="{{footGrow}}">
+          <button role="switch" aria-checked="false" aria-label="Bit-perfect" style="{{swOff}}"><span style="{{swKnobOff}}"></span></button>
+          <span>Bit‑perfect</span>
+          <span style="{{footNote}}">CPU 18%</span>
+        </div>
+      </section>
+
+      <!-- ============ OUTPUT PALETTE ============ -->
+      <sc-if value="{{showOut}}" hint-placeholder-val="{{true}}">
+      <section aria-label="Output device" style="{{winOut}}">
+        <div style="{{tbar}}">
+          <button aria-label="Close" style="{{closeBox}}"></button>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+          <span style="{{tTitle}}">Output</span>
+          <span aria-hidden="true" style="{{stripes}}"></span>
+        </div>
+        <div style="flex: 1; min-height: 0" role="radiogroup" aria-label="Device">
+          <sc-for list="{{devices}}" as="d" hint-placeholder-count="3">
+            <div role="radio" aria-checked="{{d.on}}" tabindex="0" style="{{d.row}}">
+              <span style="{{d.radio}}"><span style="{{d.pip}}"></span></span>
+              <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</span>
+              <span style="{{d.caps}}">{{d.cap}}</span>
+            </div>
+          </sc-for>
+          <div style="{{optRow}}"><span style="flex: 1">Exclusive access</span><button role="switch" aria-checked="true" aria-label="Exclusive access" style="{{swOn}}"><span style="{{swKnobOn}}"></span></button></div>
+          <div style="{{optRow}}"><span style="flex: 1">DSD transport</span>
+            <div style="{{segSmall}}" role="group" aria-label="DSD transport">
+              <button aria-pressed="true" style="{{segOn}}">Native</button><button aria-pressed="false" style="{{segOff}}">DoP</button>
+            </div>
+          </div>
+          <div style="{{optRow}}"><span style="flex: 1">Buffer</span><span style="{{valInk}}">100 ms</span></div>
+        </div>
+        <div style="{{foot}}">
+          <span style="{{okDot}}"></span><span>Open · DSD256 native</span>
+          <span style="{{footNote}}">0 dropouts</span>
+        </div>
+      </section>
+      </sc-if>
+    </div>
+    </sc-if>
+  </div>
+
+  <!-- ============ FILTER MENU (opens from the Filter row) ============ -->
+  <sc-if value="{{showMenu}}" hint-placeholder-val="{{false}}">
+    <div role="menu" aria-label="Filter" style="{{menu}}">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+        <div role="menuitemradio" aria-checked="{{f.on}}" tabindex="0" style="{{f.row}}">
+          <span style="{{f.check}}">{{f.mark}}</span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 500">{{f.name}}</span><span style="{{f.note}}">{{f.desc}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <!-- ============ COMMAND PALETTE (⌘K) ============ -->
+  <sc-if value="{{showCmd}}" hint-placeholder-val="{{false}}">
+    <div aria-hidden="true" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.28)"></div>
+    <div role="dialog" aria-label="Command palette" style="{{cmd}}">
+      <label style="{{cmdInput}}">
+        <span style="{{quiet}}">›</span>
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Command</span>
+        <input type="text" value="dsd" style="{{cmdField}}">
+        <span style="{{kbd}}">esc</span>
+      </label>
+      <div role="listbox" aria-label="Results">
+        <sc-for list="{{cmds}}" as="c" hint-placeholder-count="5">
+          <div role="option" aria-selected="{{c.on}}" style="{{c.row}}">
+            <span style="{{c.gbox}}"><span style="{{c.g}}"></span></span>
+            <span style="{{c.group}}">{{c.scope}}</span>
+            <span style="flex: 1">{{c.name}}</span>
+            <span style="{{c.key}}">{{c.shortcut}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="{{cmdFoot}}"><span>↑↓ move</span><span>↵ run</span><span style="margin-left: auto">5 of 42 commands</span></div>
+    </div>
+  </sc-if>
+
+  <!-- ============ ABOUT BOX ============ -->
+  <sc-if value="{{showAbout}}" hint-placeholder-val="{{false}}">
+    <section role="dialog" aria-label="About" style="{{about}}">
+      <div style="{{tbar}}">
+        <button aria-label="Close" style="{{closeBox}}"></button>
+        <span aria-hidden="true" style="{{stripes}}"></span>
+        <span style="{{tTitle}}">About</span>
+        <span aria-hidden="true" style="{{stripes}}"></span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 28px; text-align: center">
+        <div style="display: flex; align-items: center; gap: 9px; margin-bottom: 4px" aria-hidden="true">
+          <sc-for list="{{logoBig}}" as="g" hint-placeholder-count="6"><span style="{{g.box}}"><span style="{{g.g}}"></span></span></sc-for>
+        </div>
+        <div style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em">[APP NAME]</div>
+        <div style="{{valSub}}">Version 0.1 · [BUILD]</div>
+        <div style="line-height: 1.45">A small music player for people who like to see where the bits go.</div>
+        <div style="{{quiet}}">This is shareware. If you're still using it in 30 days, tell a friend.</div>
+        <button style="{{textKeyAccent}}">OK</button>
+      </div>
+      <div style="{{aboutFoot}}">© [YEAR] [YOUR NAME]</div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["cluster","core","empty","shade","eq","menu","cmd","about"],"default":"cluster"},"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"art":{"editor":"enum","options":["album","none"],"default":"album"},"soul":{"editor":"enum","options":["nods","retro","pixel"],"default":"nods"},"w":{"editor":null,"default":840},"h":{"editor":null,"default":672},"$preview":{"width":840,"height":672}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    // Drives the pulses on the signal path
+    var self = this;
+    this._timer = setInterval(function () { self.setState({ tick: ((self.state && self.state.tick) || 0) + 1 }); }, 90);
+  }
+  componentWillUnmount() { clearInterval(this._timer); }
+
+  renderVals() {
+    var view = this.props.view ?? 'cluster';        // which screen / state to show
+    var soul = this.props.soul ?? 'nods';           // how literal the classic-Mac furniture is
+    var dark = (this.props.appearance ?? 'light') === 'dark';
+    var hasArt = (this.props.art ?? 'album') === 'album';
+    var W = parseInt(this.props.w ?? 840, 10) || 840, H = parseInt(this.props.h ?? 672, 10) || 672;
+    var tick = (this.state && this.state.tick) || 0;
+    var pixel = soul === 'pixel', retro = soul === 'retro', nods = soul === 'nods';
+
+    var empty = view === 'empty';
+    var showCore = view !== 'shade' && view !== 'about';
+    var showShade = view === 'shade';
+    var showList = view === 'cluster' || view === 'empty' || view === 'eq' || view === 'menu' || view === 'cmd';
+    var showColB = view === 'cluster' || view === 'eq' || view === 'menu' || view === 'cmd';
+    var showEq = view === 'eq';
+    var showOut = showColB && !showEq;
+    if (empty) hasArt = false;
+
+    // ---- Tokens ----------------------------------------------------------
+    // Accent comes from the album art; with no art, a fixed warm fallback
+    var accent = hasArt ? '#8DB4F0' : '#FF7A59';
+    var ink = dark ? '#F2F2F0' : '#111214';
+    var paper = dark ? '#000000' : '#FFFFFF';
+    var onInk = dark ? '#111214' : '#FFFFFF';
+    var sub = pixel ? ink : (dark ? '#A4A9B0' : '#565B62');
+    var line = pixel || retro ? ink : (dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)');
+    var rowLine = pixel ? ink : (dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.09)');
+    var panel = pixel ? paper : (dark ? 'rgba(28,30,34,0.74)' : 'rgba(248,248,246,0.76)');
+    var popBg = pixel ? paper : (dark ? 'rgba(36,38,43,0.90)' : 'rgba(252,252,250,0.92)');
+    var keyBg = pixel ? paper : (dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)');
+    var keyLine = pixel || retro ? ink : (dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)');
+    var DK = '#0B0C0E', DW = '#F2F2F0', DD = '#A4A9B0';   // display is always black
+
+    var UI = "Inter, -apple-system, 'Segoe UI', sans-serif";
+    var MONO = "'JetBrains Mono', ui-monospace, monospace";
+    var PX = "'Pixelify Sans', " + UI;
+    var body = pixel ? 'font-family: ' + PX + '; font-size: 15px' : 'font-family: ' + UI + '; font-size: 12.5px';
+    var num = pixel ? 'font-family: ' + PX + '; font-size: 15px' : 'font-family: ' + MONO + '; font-size: 11px';
+    var small = pixel ? 'font-family: ' + PX + '; font-size: 13px; line-height: 1' : 'font-family: ' + MONO + '; font-size: 9.5px; letter-spacing: 0.04em';
+    var r = nods ? 7 : (retro ? 2 : 0);
+    var gap = nods ? 8 : 6;
+    var round = nods ? '50%' : '0';
+
+    function rgba(hex, a) {
+      var n = parseInt(hex.slice(1), 16);
+      return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+    var DITHER = 'background-image: repeating-conic-gradient(' + ink + ' 0 25%, ' + paper + ' 0 50%); background-size: 4px 4px';
+
+    // ---- Desktop ---------------------------------------------------------
+    var desk = 'width: ' + W + 'px; height: ' + H + 'px; position: relative; overflow: hidden; ' + body + '; color: ' + ink + '; ' +
+      (pixel ? DITHER : 'background: ' + (dark ? '#15171B' : '#BFC8D1'));
+    var blob = 'position: absolute; border-radius: 50%; ' + (pixel ? 'display: none; ' : '');
+    var blobA = blob + 'left: ' + Math.round(W * 0.3) + 'px; top: -90px; width: 420px; height: 420px; background: ' + accent;
+    var blobB = blob + 'left: 30px; top: ' + (H - 292) + 'px; width: 300px; height: 300px; background: ' + (dark ? '#3A3F48' : '#F2EEE6');
+
+    // ---- Windows ---------------------------------------------------------
+    var skin = nods ? 'backdrop-filter: blur(28px) saturate(1.6); border: 1px solid ' + line + '; border-radius: 12px; box-shadow: 0 16px 44px rgba(0,0,0,0.24)'
+      : retro ? 'backdrop-filter: blur(28px) saturate(1.6); border: 1px solid ' + ink + '; border-radius: 4px; box-shadow: 2px 2px 0 ' + (dark ? 'rgba(242,242,240,0.5)' : 'rgba(17,18,20,0.55)')
+      : 'border: 1px solid ' + ink + '; box-shadow: 2px 2px 0 ' + ink;
+    var win = 'box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; color: ' + ink + '; background: ' + panel + '; ' + skin;
+    var pop = 'box-sizing: border-box; overflow: hidden; color: ' + ink + '; background: ' + popBg + '; ' + skin + (nods ? '; border-radius: 10px; box-shadow: 0 22px 60px rgba(0,0,0,0.38)' : '');
+
+    var tbar = 'flex: 0 0 24px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid ' + (nods ? rowLine : ink);
+    var boxBase = 'flex: none; width: 11px; height: 11px; padding: 0; box-sizing: border-box; background: transparent; border: 1px solid ' + (nods ? sub : ink) + '; ';
+    var closeBox = boxBase + 'border-radius: ' + round;
+    // Collapse / expand box: a close box with a bar through the middle
+    var shadeBox = boxBase + 'border-radius: ' + (nods ? '3px' : '0') + '; background-image: linear-gradient(' + (nods ? sub : ink) + ', ' + (nods ? sub : ink) + '); background-size: 5px 1px; background-position: center; background-repeat: no-repeat';
+    // nods: two faint pinstripes; retro / pixel: the full six-line System 7 rack
+    var stripes = nods
+      ? 'flex: 1; height: 3px; border-top: 1px solid ' + rowLine + '; border-bottom: 1px solid ' + rowLine
+      : 'flex: 1; height: 11px; background-image: repeating-linear-gradient(to bottom, ' + ink + ' 0 1px, transparent 1px 2px)';
+    var tTitle = nods ? 'font-family: ' + UI + '; font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em'
+      : 'font-family: ' + PX + '; font-size: 15px; font-weight: 500; line-height: 1';
+
+    // ---- Display ---------------------------------------------------------
+    var display = 'flex: 1; min-height: 0; box-sizing: border-box; background: ' + DK + '; color: ' + DW + '; border-radius: ' + (nods ? 8 : r) + 'px; padding: 12px 12px 8px; display: flex; flex-direction: column; justify-content: space-between' + (pixel && dark ? '; border: 1px solid ' + ink : '');
+    var art = 'flex: none; width: 56px; height: 56px; box-sizing: border-box; position: relative; overflow: hidden; border-radius: ' + (nods ? 5 : 0) + 'px; ';
+    var artA, artB;
+    if (empty) {
+      // Nothing loaded: an empty slot
+      art += 'border: 1px dashed #5B6068';
+      artA = 'display: none'; artB = 'display: none';
+    } else if (pixel) {
+      // 1-bit: dithered ground with solid shapes
+      art += 'background-image: repeating-conic-gradient(#F2F2F0 0 25%, #0B0C0E 0 50%); background-size: 4px 4px; border: 1px solid #F2F2F0';
+      artA = 'position: absolute; right: -10px; top: -8px; width: 38px; height: 38px; border-radius: 50%; background: #F2F2F0';
+      artB = hasArt ? 'display: none' : 'position: absolute; left: -12px; bottom: -14px; width: 40px; height: 40px; border-radius: 50%; background: #0B0C0E; border: 1px solid #F2F2F0';
+    } else if (hasArt) {
+      art += 'background: #22406B';
+      artA = 'position: absolute; right: -10px; top: -8px; width: 38px; height: 38px; border-radius: 50%; background: #6D8FBF';
+      artB = 'display: none';
+    } else {
+      // No artwork: a small flat composition instead of a grey box
+      art += 'background: #FFD166';
+      artA = 'position: absolute; left: -16px; bottom: -18px; width: 52px; height: 52px; border-radius: 50%; background: #FF7A59';
+      artB = 'position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: #6CC5FF';
+    }
+    var dTitle = (pixel ? 'font-family: ' + PX + '; font-size: 18px; line-height: 1' : 'font-family: ' + UI + '; font-size: 14px; font-weight: 600; letter-spacing: -0.01em') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis';
+    var dSub = (pixel ? 'font-family: ' + PX + '; font-size: 14px; line-height: 1' : 'font-family: ' + UI + '; font-size: 11.5px') + '; color: ' + DD + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis';
+    var dTag = small + '; color: ' + DD;
+    // The bitmap time readout is the one period touch every version keeps
+    var dTime = 'font-family: ' + PX + '; font-size: 44px; font-weight: 500; line-height: 0.9; letter-spacing: 0.01em' + (empty ? '; color: #5B6068' : '');
+
+    // ---- Signal path glyphs (shared by display, Signal palette, command palette, about) ----
+    function glyph(kind, color, k) {
+      k = k || 1;
+      function px(n) { return Math.round(n * k) + 'px'; }
+      if (kind === 'ring') return 'width: ' + px(10) + '; height: ' + px(10) + '; box-sizing: border-box; border-radius: 50%; border: ' + px(2) + ' solid ' + color;
+      if (kind === 'bar') return 'width: ' + px(12) + '; height: ' + px(4) + '; background: ' + color;
+      if (kind === 'square') return 'width: ' + px(9) + '; height: ' + px(9) + '; background: ' + color;
+      if (kind === 'diamond') return 'width: ' + px(8) + '; height: ' + px(8) + '; transform: rotate(45deg); background: ' + color;
+      if (kind === 'dome') return 'width: ' + px(11) + '; height: ' + px(7) + '; border-radius: ' + px(6) + ' ' + px(6) + ' 0 0; background: ' + color;
+      return 'width: ' + px(11) + '; height: ' + px(11) + '; border-radius: 50%; background: ' + color;
+    }
+    function gbox(size) { return 'width: ' + size + 'px; height: ' + size + 'px; flex: none; display: flex; align-items: center; justify-content: center'; }
+    var chain = [
+      ['ring', 'SRC', 'Source', 'FLAC 24/192'], ['bar', 'GAIN', 'Gain', '−12.0 dB'], ['square', 'EQ', 'EQ', '5 bands'],
+      ['diamond', 'SINC', 'Filter', 'Sinc min‑phase'], ['dome', 'ΣΔ7', 'Modulator', 'ΣΔ 7th order'], ['dot', 'DSD256', 'Output', 'DSD256']
+    ];
+    // Four pulses, evenly spaced, looping 0 → 100 %; none when nothing is playing
+    var pos = empty ? [] : [0, 1, 2, 3].map(function (k) { return (tick * 1.6 + k * 25) % 100; });
+    var pulses = pos.map(function (p) {
+      return 'position: absolute; top: 8px; left: calc(' + p.toFixed(1) + '% - 2px); width: 4px; height: 3px; background: ' + (p > 80 ? accent : DW);
+    });
+    var nodes = chain.map(function (c, i) {
+      var at = i * 20, last = i === chain.length - 1;
+      var hot = pos.some(function (p) { return Math.abs(p - at) < 4; });
+      var color = empty ? '#5B6068' : (last || hot ? accent : DW);
+      return {
+        text: empty ? (last ? 'DAC' : c[1].replace('SINC', 'FILT').replace('ΣΔ7', 'MOD')) : c[1],
+        pos: 'position: absolute; top: 0; left: ' + at + '%; width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px',
+        gbox: gbox(18) + '; background: ' + DK,
+        g: glyph(c[0], color),
+        label: small + '; white-space: nowrap; color: ' + (last && !empty ? accent : DD)
+      };
+    });
+    var seekFill = empty ? 'display: none' : 'position: absolute; left: 0; top: 4px; height: 2px; width: 40%; background: ' + accent;
+    var seekThumb = empty ? 'display: none' : 'position: absolute; left: 40%; top: 1px; width: 3px; height: 8px; margin-left: -1px; background: ' + DW;
+    var logo = chain.map(function (c, i) { return { box: gbox(14), g: glyph(c[0], i === 5 ? accent : sub) }; });
+    var logoBig = chain.map(function (c, i) { return { box: gbox(26), g: glyph(c[0], i === 5 ? accent : ink, 2) }; });
+
+    // ---- Keys (flat: a border and a fill, nothing else) ---------------------
+    var keyBase = 'box-sizing: border-box; padding: 0; border-radius: ' + r + 'px; display: flex; align-items: center; justify-content: center; ';
+    var keyOff = 'border: 1px solid ' + keyLine + '; background: ' + keyBg + '; color: ' + ink;
+    var keyOn = 'border: 1px solid ' + (pixel || retro ? ink : accent) + '; background: ' + accent + '; color: #0B0C0E';
+    var vol = [];
+    for (var v = 0; v < 8; v++) {
+      vol.push('flex: 1; box-sizing: border-box; border-radius: ' + Math.min(r, 2) + 'px; ' + (v < 5 ? 'background: ' + ink : 'border: 1px solid ' + keyLine));
+    }
+    var openMap = { PL: showList, DSP: showColB, OUT: showOut };
+    var toggles = [['PL', 'Playlist'], ['DSP', 'Signal'], ['OUT', 'Output']].map(function (t) {
+      var on = openMap[t[0]];
+      return {
+        label: t[0], aria: t[1] + ' palette', on: on,
+        style: keyBase + 'width: 36px; flex-direction: column; gap: 5px; ' + keyOff + '; ' + small,
+        // Filled pip = palette open, hollow = closed
+        dot: 'width: 5px; height: 5px; box-sizing: border-box; border-radius: ' + round + '; ' + (on ? 'background: ' + ink : 'border: 1px solid ' + sub)
+      };
+    });
+    var miniKey = keyBase + 'width: 28px; height: 24px; ' + keyOff + '; ' + body + '; line-height: 1';
+    var textKeyBase = keyBase + 'height: 28px; padding: 0 12px; gap: 8px; ' + body + '; font-weight: 500; ';
+    var kbd = small + '; color: ' + sub;
+
+    // ---- Lists -------------------------------------------------------------
+    var rowBase = 'flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-bottom: 1px solid ' + rowLine + '; ';
+    var list = [['So What', '9:22'], ['Freddie Freeloader', '9:46'], ['Blue in Green', '5:37'], ['All Blues', '11:33'], ['Flamenco Sketches', '9:26'], ['Blue Train', '10:43']];
+    var tracks = list.map(function (t, i) {
+      var on = i === 2, done = i < 2;
+      var fg = on && pixel ? paper : (done ? sub : ink);
+      return {
+        n: on ? '▶' : String(i + 1).padStart(2, '0'), title: t[0], by: i < 5 ? 'Miles Davis' : 'John Coltrane', time: t[1],
+        row: rowBase + 'color: ' + fg + (on ? '; font-weight: ' + (pixel ? 500 : 600) + '; background: ' + (pixel ? ink : rgba(accent, dark ? 0.26 : 0.34)) : ''),
+        num: num + '; width: 18px; color: ' + (on && pixel ? paper : sub),
+        artist: 'color: ' + (on && pixel ? paper : sub) + '; white-space: nowrap',
+        dur: num + '; width: 38px; text-align: right'
+      };
+    });
+
+    var openRow = view === 'eq' ? 2 : (view === 'menu' ? 3 : -1);
+    var stages = chain.map(function (c, i) {
+      var last = i === chain.length - 1;
+      return {
+        name: c[2], value: c[3] + (i === 3 || i === 4 ? '  ▾' : ''), hasToggle: i === 2 || i === 3,
+        row: rowBase + (i === openRow ? 'background: ' + keyBg + '; font-weight: 600' : ''),
+        gbox: gbox(14), g: glyph(c[0], ink),
+        val: num + (last ? '; padding: 2px 6px; border-radius: ' + Math.min(r, 4) + 'px; background: ' + accent + '; color: #0B0C0E' : '; color: ' + sub + '; white-space: pre')
+      };
+    });
+
+    // Flat switch: a pill outline, filled when on
+    var swBase = 'flex: none; width: 26px; height: 14px; padding: 1px; box-sizing: border-box; border-radius: ' + (nods ? 7 : 0) + 'px; border: 1px solid ' + ink + '; display: flex; ';
+    var knob = 'width: 10px; height: 10px; border-radius: ' + round + '; ';
+
+    var segBase = (pixel ? 'font-family: ' + PX + '; font-size: 14px; line-height: 1' : 'font-family: ' + MONO + '; font-size: 10.5px') + '; box-sizing: border-box; height: 24px; padding: 0 8px; border: 0; ';
+    var segOn = segBase + 'background: ' + ink + '; color: ' + onInk;
+    var segOff = segBase + 'background: transparent; color: ' + ink;
+    var segWrap = 'display: flex; overflow: hidden; border: 1px solid ' + keyLine + '; border-radius: ' + Math.min(r, 6) + 'px';
+    var rates = [['PCM 384', false], ['DSD128', false], ['DSD256', true], ['DSD512', false]].map(function (x) {
+      return { label: x[0], on: x[1], style: (x[1] ? segOn : segOff) + '; flex: 1' };
+    });
+
+    var devices = [['USB DAC [YOUR DAC]', '768k · DSD512', true], ['Built‑in output', '192k', false], ['AirPlay / network', '48k', false]].map(function (d) {
+      return {
+        name: d[0], cap: d[1], on: d[2], row: rowBase,
+        radio: 'flex: none; width: 12px; height: 12px; box-sizing: border-box; border: 1px solid ' + ink + '; border-radius: ' + round + '; display: flex; align-items: center; justify-content: center',
+        pip: d[2] ? 'width: 6px; height: 6px; border-radius: ' + round + '; background: ' + ink : 'display: none',
+        caps: num + '; color: ' + sub
+      };
+    });
+
+    // ---- EQ editor -----------------------------------------------------------
+    // Band handles sit on the curve; x in % of the graph width, y in px of its 120px height
+    var eqPts = [[9.5, 37], [30, 59], [47.5, 60], [70.5, 79], [92, 46]];
+    var eqDots = eqPts.map(function (p, i) {
+      var sel = i === 3;
+      return 'position: absolute; left: calc(' + p[0] + '% - ' + (sel ? 6 : 5) + 'px); top: ' + (p[1] - (sel ? 6 : 5)) + 'px; width: ' + (sel ? 12 : 10) + 'px; height: ' + (sel ? 12 : 10) + 'px; box-sizing: border-box; border-radius: ' + round + '; ' +
+        (sel ? 'background: ' + accent + '; border: 2px solid ' + ink : 'background: ' + (pixel ? paper : (dark ? '#1C1E22' : '#F8F8F6')) + '; border: 1.5px solid ' + ink);
+    });
+    var eqBands = ['105', '420', '1k', '3.2k', '10k'].map(function (f, i) {
+      return { label: f, on: i === 3, style: (i === 3 ? segOn : segOff + '; border: 1px solid ' + keyLine) + '; flex: 1; height: 26px; border-radius: ' + Math.min(r, 6) + 'px' };
+    });
+    var eqFields = [['Type', 'Peak ▾'], ['Freq', '3.2 kHz'], ['Gain', '−2.0 dB'], ['Q', '1.40']].map(function (f) { return { label: f[0], value: f[1] }; });
+    var axis = small + '; position: absolute; bottom: 4px; color: ' + sub;
+
+    // ---- Filter menu ---------------------------------------------------------
+    var filters = [
+      ['Sinc · linear‑phase', 'Symmetric impulse, pre‑ringing', false], ['Sinc · min‑phase', 'No pre‑ringing, more post‑ringing', true],
+      ['Gaussian · short', 'Minimal ringing, gentle roll‑off', false], ['Closed‑form', 'Long, very steep transition', false]
+    ].map(function (f) {
+      return {
+        name: f[0], desc: f[1], on: f[2], mark: f[2] ? '✓' : '',
+        check: 'width: 12px; flex: none; font-weight: 600',
+        note: (pixel ? 'font-size: 13px' : 'font-size: 11px') + '; color: ' + (f[2] ? (pixel ? paper : ink) : sub),
+        row: 'display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: ' + Math.min(r, 6) + 'px; ' + (f[2] ? (pixel ? 'background: ' + ink + '; color: ' + paper : 'background: ' + rgba(accent, dark ? 0.28 : 0.36)) : '')
+      };
+    });
+
+    // ---- Command palette -----------------------------------------------------
+    var cmds = [
+      ['dot', 'Output rate', 'DSD256', 'current', true], ['dot', 'Output rate', 'DSD128', '', false], ['dot', 'Output rate', 'DSD512', '', false],
+      ['dot', 'DSD transport', 'DoP', '', false], ['dome', 'Modulator', 'ΣΔ 5th order', '', false]
+    ].map(function (c) {
+      return {
+        scope: c[1], name: c[2], shortcut: c[3], on: c[4],
+        gbox: gbox(14), g: glyph(c[0], ink),
+        group: 'width: 104px; color: ' + sub,
+        key: kbd,
+        row: 'display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; margin: 0 6px; border-radius: ' + Math.min(r, 6) + 'px; ' + (c[4] ? 'background: ' + (pixel ? keyBg + '; outline: 1px solid ' + ink : rgba(accent, dark ? 0.28 : 0.36)) + '; font-weight: 600' : '')
+      };
+    });
+
+    var foot = 'flex: 0 0 40px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 12px';
+    var colAH = 300 + gap + 244;
+
+    return {
+      accent: accent, inkHex: ink,
+      showCore: showCore, showShade: showShade, showList: showList, showColB: showColB, showEq: showEq, showOut: showOut,
+      showMenu: view === 'menu', showCmd: view === 'cmd', showAbout: view === 'about',
+      hasTracks: showList && !empty, isEmpty: empty,
+      trackTitle: empty ? 'Nothing playing' : 'Blue in Green',
+      trackSub: empty ? 'Drop a file on this window' : 'Miles Davis · Kind of Blue',
+      trackTag: empty ? 'IDLE' : '03/10 · FLAC 24/192',
+      clock: empty ? '--:--' : '02:14', remain: empty ? '' : '−03:23',
+      playLabel: empty ? 'Play' : 'Pause',
+      playD: empty ? 'M7 4v16l13-8z' : 'M6 5h4v14H6zM14 5h4v14h-4z',
+      listNote: empty ? '0 tracks' : '10 tracks · 1:27:49',
+
+      desk: desk, blobA: blobA, blobB: blobB,
+      cluster: 'position: absolute; left: 60px; top: 60px; display: flex; gap: ' + gap + 'px; align-items: flex-start',
+      colA: 'width: 380px; display: flex; flex-direction: column; gap: ' + gap + 'px',
+      colB: 'width: 320px; display: flex; flex-direction: column; gap: ' + gap + 'px',
+      winCore: win + '; height: 300px', winList: win + '; height: 244px',
+      winSig: win + '; height: ' + (showEq ? colAH : 300) + 'px', winOut: win + '; height: 244px',
+      winShade: win + '; flex-direction: row; align-items: center; gap: 10px; height: 46px; padding: 0 10px; position: relative',
+      tbar: tbar, closeBox: closeBox, shadeBox: shadeBox, stripes: stripes, tTitle: tTitle,
+      display: display, art: art, artA: artA, artB: artB, dTitle: dTitle, dSub: dSub, dTag: dTag, dTime: dTime,
+      pulses: pulses, nodes: nodes, seekFill: seekFill, seekThumb: seekThumb, logo: logo, logoBig: logoBig,
+      key: keyBase + 'width: 46px; ' + keyOff,
+      keyAccent: keyBase + 'width: 54px; ' + (empty ? keyOff : keyOn),
+      vol: vol, toggles: toggles, miniKey: miniKey, miniKeyAccent: keyBase + 'width: 28px; height: 24px; ' + keyOn,
+      textKey: textKeyBase + keyOff, textKeyAccent: textKeyBase + keyOn + '; min-width: 84px; margin-top: 6px', kbd: kbd,
+      artSmall: 'flex: none; width: 28px; height: 28px; position: relative; overflow: hidden; border-radius: ' + (nods ? 4 : 0) + 'px; background: ' + (hasArt ? '#22406B' : '#FFD166'),
+      artSmallA: 'position: absolute; right: -6px; top: -5px; width: 20px; height: 20px; border-radius: 50%; background: ' + (hasArt ? '#6D8FBF' : '#FF7A59'),
+      shadeSub: (pixel ? 'font-size: 13px' : 'font-size: 11px') + '; color: ' + sub + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+      shadeTime: 'font-family: ' + PX + '; font-size: 22px; font-weight: 500; line-height: 1',
+      shadeProgress: 'position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: ' + accent,
+      tracks: tracks, stagesTop: stages.slice(0, 3), stagesBottom: stages.slice(3), rates: rates, devices: devices,
+      dropZone: 'flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; margin: 10px 10px 0; border: 1px dashed ' + keyLine + '; border-radius: ' + r + 'px; text-align: center',
+      quiet: 'color: ' + sub, quietRow: 'display: flex; color: ' + sub + '; ' + (pixel ? 'font-size: 13px' : 'font-size: 11px'),
+      foot: foot, footGrow: foot + '; margin-top: auto', footNote: num + '; margin-left: auto; color: ' + sub,
+      block: 'flex: none; box-sizing: border-box; height: 56px; padding: 6px 12px 0; display: flex; flex-direction: column; gap: 5px; border-bottom: 1px solid ' + rowLine,
+      lab: (pixel ? 'font-family: ' + PX + '; font-size: 13px; line-height: 1' : 'font-family: ' + UI + '; font-size: 10.5px; font-weight: 500') + '; color: ' + sub,
+      seg: segWrap, segSmall: segWrap, segOn: segOn, segOff: segOff,
+      swOn: swBase + 'justify-content: flex-end; background: ' + ink, swKnobOn: knob + 'background: ' + onInk,
+      swOff: swBase + 'justify-content: flex-start; background: transparent', swKnobOff: knob + 'background: ' + ink,
+      optRow: rowBase, valInk: num, valSub: num + '; color: ' + sub,
+      okDot: 'width: 7px; height: 7px; border-radius: ' + round + '; background: ' + accent + (pixel || retro ? '; border: 1px solid ' + ink + '; box-sizing: border-box' : ''),
+
+      eqBlock: 'flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-bottom: 1px solid ' + rowLine + '; background: ' + keyBg,
+      eqGraph: 'flex: 1; min-height: 100px; position: relative; overflow: hidden; border: 1px solid ' + keyLine + '; border-radius: ' + Math.min(r, 6) + 'px',
+      eqDots: eqDots, eqBands: eqBands, eqFields: eqFields,
+      eqAxisL: axis + '; left: 6px', eqAxisM: axis + '; left: 50%; transform: translateX(-50%)', eqAxisR: axis + '; right: 6px',
+      bandAdd: keyBase + 'width: 28px; height: 26px; ' + keyOff + '; ' + body + '; line-height: 1',
+      field: 'box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 5px 7px; border: 1px solid ' + keyLine + '; border-radius: ' + Math.min(r, 6) + 'px',
+
+      filters: filters,
+      menu: pop + '; position: absolute; left: ' + (60 + 380 + gap + 56) + 'px; top: ' + (60 + 24 + 4 * 30 + 4) + 'px; width: 252px; padding: 5px; display: flex; flex-direction: column; gap: 1px',
+      cmds: cmds,
+      cmd: pop + '; position: absolute; left: ' + Math.round((W - 440) / 2) + 'px; top: 118px; width: 440px; padding-bottom: 0; display: flex; flex-direction: column',
+      cmdInput: 'display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; margin-bottom: 6px; border-bottom: 1px solid ' + rowLine + '; position: relative',
+      cmdField: 'flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: ' + ink + '; ' + (pixel ? 'font-family: ' + PX + '; font-size: 17px' : 'font-family: ' + UI + '; font-size: 15px'),
+      cmdFoot: 'display: flex; gap: 14px; height: 32px; align-items: center; padding: 0 14px; margin-top: 6px; border-top: 1px solid ' + rowLine + '; ' + kbd,
+      about: win + '; background: ' + popBg + '; position: absolute; left: ' + Math.round((W - 320) / 2) + 'px; top: ' + Math.round((H - 340) / 2) + 'px; width: 320px; height: 340px',
+      aboutFoot: 'flex: 0 0 34px; display: flex; align-items: center; justify-content: center; border-top: 1px solid ' + rowLine + '; ' + kbd
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1456 @@
+{
+  "schema_version": 1,
+  "gates": {
+    "ARCH-01": [
+      "software_record"
+    ],
+    "ARCH-02": [
+      "software_record"
+    ],
+    "ARCH-03": [
+      "software_record"
+    ],
+    "ARCH-04": [
+      "physical_setup"
+    ],
+    "ARCH-05": [
+      "software_record"
+    ],
+    "ARCH-07": [
+      "software_record"
+    ],
+    "PLAY-01": [
+      "software_record"
+    ],
+    "PLAY-02": [
+      "software_record",
+      "physical_setup"
+    ],
+    "PLAY-03": [
+      "physical_setup"
+    ],
+    "PLAY-04": [
+      "software_record"
+    ],
+    "PLAY-05": [
+      "software_record"
+    ],
+    "PLAY-06": [
+      "software_record",
+      "physical_setup"
+    ],
+    "PLAY-07": [
+      "physical_setup",
+      "software_record"
+    ],
+    "SRC-01": [
+      "software_record"
+    ],
+    "SRC-02": [
+      "software_record"
+    ],
+    "SRC-03": [
+      "software_record",
+      "physical_setup"
+    ],
+    "SRC-04": [
+      "software_record"
+    ],
+    "SRC-05": [
+      "software_record"
+    ],
+    "SRC-06": [
+      "software_record"
+    ],
+    "OUT-01": [
+      "software_record",
+      "physical_setup"
+    ],
+    "OUT-02": [
+      "physical_setup"
+    ],
+    "OUT-03": [
+      "software_record"
+    ],
+    "OUT-04": [
+      "physical_setup"
+    ],
+    "OUT-05": [
+      "software_record",
+      "physical_setup"
+    ],
+    "OUT-06": [
+      "software_record"
+    ],
+    "DSP-01": [
+      "software_record"
+    ],
+    "DSP-02": [
+      "software_record"
+    ],
+    "DSP-03": [
+      "software_record"
+    ],
+    "DSP-04": [
+      "software_record"
+    ],
+    "DSP-05": [
+      "software_record"
+    ],
+    "DSP-06": [
+      "software_record"
+    ],
+    "DSP-07": [
+      "software_record"
+    ],
+    "DSP-08": [
+      "software_record",
+      "physical_setup"
+    ],
+    "SAFE-01": [
+      "software_record",
+      "physical_setup"
+    ],
+    "SAFE-02": [
+      "software_record"
+    ],
+    "SAFE-03": [
+      "software_record",
+      "physical_setup"
+    ],
+    "SAFE-04": [
+      "physical_setup"
+    ],
+    "SAFE-05": [
+      "software_record"
+    ],
+    "SAFE-06": [
+      "software_record"
+    ],
+    "PROF-01": [
+      "physical_setup"
+    ],
+    "PROF-02": [
+      "software_record",
+      "physical_setup"
+    ],
+    "PROF-03": [
+      "software_record"
+    ],
+    "CTL-01": [
+      "software_record"
+    ],
+    "CTL-02": [
+      "software_record"
+    ],
+    "CTL-03": [
+      "software_record",
+      "physical_setup"
+    ],
+    "CTL-04": [
+      "software_record"
+    ],
+    "CTL-05": [
+      "software_record"
+    ],
+    "CTL-06": [
+      "software_record"
+    ],
+    "OBS-01": [
+      "software_record"
+    ],
+    "OBS-02": [
+      "software_record"
+    ],
+    "OBS-03": [
+      "software_record"
+    ],
+    "OBS-04": [
+      "software_record"
+    ],
+    "COR-01": [
+      "software_record"
+    ],
+    "REL-01": [
+      "software_record",
+      "legal"
+    ],
+    "REL-02": [
+      "software_record"
+    ],
+    "REL-03": [
+      "software_record",
+      "signing"
+    ],
+    "REL-04": [
+      "software_record",
+      "physical_setup"
+    ],
+    "REL-05": [
+      "software_record"
+    ]
+  },
+  "links": {
+    "ARCH-01": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ci/software-checks-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "ARCH-02": [
+      {
+        "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-volume-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/workspace-integration-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-ffi/tests/client.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-desktop/tests/client.rs",
+        "scope": "scoped"
+      }
+    ],
+    "ARCH-03": [
+      {
+        "record": "crates/earph-engine/tests/owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/cli.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/native-status-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-connect-queue-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "ARCH-04": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/software-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/engine-software-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/engine-retirement-linux-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "ARCH-05": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "ARCH-06": [
+      {
+        "record": "docs/evidence/foundation/evidence.json",
+        "scope": "complete"
+      }
+    ],
+    "ARCH-07": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-core/tests/schema_contracts.rs",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-01": [
+      {
+        "record": "crates/earph-media/tests/decode.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/local-playback.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/macos-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-02": [
+      {
+        "record": "crates/earph-engine/tests/service_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/worker_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-output-transport-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-03": [
+      {
+        "record": "crates/earph-media/tests/cli.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/local-playback.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/service_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-04": [
+      {
+        "record": "crates/earph-engine/tests/service_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/worker_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/final-review-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-src-native-release-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/src/worker/reconfigure_tests.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/local-playback.md",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-05": [
+      {
+        "record": "crates/earph-core/tests/session_contracts.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-core/tests/sendspin_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/sendspin_owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/renderer-ownership-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/renderer-execution-linux-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-06": [
+      {
+        "record": "crates/earph-engine/tests/owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/cli.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/final-review-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-07": [
+      {
+        "record": "docs/evidence/dsd/software-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/engine-software-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/engine-retirement-linux-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "SRC-01": [
+      {
+        "record": "docs/evidence/network/upnp-core-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/renderer-execution-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-wire-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/renderer-ownership-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-native-getmute-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-current-rendering-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-muted-source-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-muted-transport-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "SRC-02": [
+      {
+        "record": "docs/evidence/sendspin/session-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/runtime-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/native-credentials-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/native-credentials-macos-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/runtime-timing-native-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/noise-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-player-timeline-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-player-transport-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/sendspin-runtime.md",
+        "scope": "scoped"
+      }
+    ],
+    "SRC-03": [
+      {
+        "record": "docs/evidence/sendspin/runtime-timing-native-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-player-timeline-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/sendspin-runtime.md",
+        "scope": "scoped"
+      }
+    ],
+    "SRC-04": [
+      {
+        "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/reads-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/signal-path-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/diagnostics.md",
+        "scope": "scoped"
+      }
+    ],
+    "SRC-05": [
+      {
+        "record": "crates/earph-core/tests/network_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-core/tests/sendspin_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/sendspin_owner.rs",
+        "scope": "scoped"
+      }
+    ],
+    "SRC-06": [
+      {
+        "record": "docs/evidence/network/uri-staging-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-wire-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/session-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-player-transport-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "OUT-01": [
+      {
+        "record": "docs/alsa-spike.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/coreaudio-spike.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/alsa/host-direct.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/alsa/hardware-ownership.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/coreaudio/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/alsa-engine-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/coreaudio-engine-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/coreaudio-system-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/device-discovery-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/macos-device-discovery-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "OUT-02": [
+      {
+        "record": "docs/alsa-spike.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/alsa/host-system.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/alsa/matrix.json",
+        "scope": "scoped"
+      }
+    ],
+    "OUT-03": [
+      {
+        "record": "docs/alsa-spike.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/alsa/matrix.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/macos-device-discovery-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "OUT-04": [
+      {
+        "record": "crates/earph-engine/tests/worker_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-coreaudio/tests/playback_native.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-coreaudio/evidence/hardware-handoff-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/native-timing-observations-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/coreaudio-running-retreat-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "OUT-05": [
+      {
+        "record": "crates/earph-engine/tests/worker_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-core/tests/local_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/alsa/hardware-ownership.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "OUT-06": [
+      {
+        "record": "crates/earph-core/tests/local_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/src/output/coreaudio.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-coreaudio/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-01": [
+      {
+        "record": "docs/evidence/dsp/verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/r7-reviewed-platform-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-02": [
+      {
+        "record": "docs/evidence/dsp/macos-components-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-src-native-release-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-src-native-release-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-03": [
+      {
+        "record": "docs/evidence/dsp/verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-components-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-src-native-release-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-04": [
+      {
+        "record": "docs/evidence/dsp/verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/r7-reviewed-platform-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-05": [
+      {
+        "record": "docs/evidence/dsp/verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/final-review-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/backend-refresh-linux-precommit-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-06": [
+      {
+        "record": "docs/evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-correction-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-07": [
+      {
+        "record": "docs/evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/macos-task2b-precommit-root-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "DSP-08": [
+      {
+        "record": "docs/evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "SAFE-01": [
+      {
+        "record": "crates/earph-core/tests/local_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/service_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/software-zero-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-zero-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "SAFE-02": [
+      {
+        "record": "docs/evidence/dsp/final-review-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/coreaudio-final-review-engine-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "SAFE-03": [
+      {
+        "record": "crates/earph-core/tests/safety.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-core/tests/local_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/software-zero-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "SAFE-04": [
+      {
+        "record": "docs/evidence/dsd/software-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/engine-software-linux-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "SAFE-05": [
+      {
+        "record": "crates/earph-engine/tests/owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/README.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "SAFE-06": [
+      {
+        "record": "docs/evidence/profiles/owner-package-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-wire-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "PROF-01": [
+      {
+        "record": "docs/evidence/profiles/task2a-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/task3a-integrated-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/macos-task3a-integrated-precommit-root-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-profiles-dsp-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "PROF-02": [
+      {
+        "record": "docs/evidence/profiles/observed-associations-linux-precommit-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/macos-software-profile-association-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "PROF-03": [
+      {
+        "record": "docs/evidence/profiles/package-contract-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/owner-package-round2-integration-precommit-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-packages-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-fir-packages-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "CTL-01": [
+      {
+        "record": "crates/earph-core/tests/owner_control.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/worker_playback.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "CTL-02": [
+      {
+        "record": "crates/earph-core/tests/session_contracts.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-ffi/tests/client.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-volume-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/final-review-verification-20261118.json",
+        "scope": "scoped"
+      }
+    ],
+    "CTL-03": [
+      {
+        "record": "docs/evidence/desktop/native-connect-queue-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-output-transport-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-profiles-dsp-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-correction-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-packages-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-diagnostics-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-zero-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-native-controls-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/native-status-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "CTL-04": [
+      {
+        "record": "crates/earph-engine/tests/cli.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/player_cli.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYER-CLI.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/candidate-linux-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "CTL-05": [
+      {
+        "record": "docs/evidence/ffi/integration-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/macos-swift-hosted-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/macos-swift-profiles-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-network-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-renderer-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/linux-kotlin-volume-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/kotlin-profile-replay-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "CTL-06": [
+      {
+        "record": "crates/earph-engine/src/ipc.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/tests/owner.rs",
+        "scope": "scoped"
+      },
+      {
+        "record": "crates/earph-engine/PLAYBACK.md",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "OBS-01": [
+      {
+        "record": "docs/evidence/diagnostics/reads-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/signal-path-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-zero-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "OBS-02": [
+      {
+        "record": "docs/evidence/diagnostics/reads-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/signal-path-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "OBS-03": [
+      {
+        "record": "docs/evidence/diagnostics/reads-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/diagnostics.md",
+        "scope": "scoped"
+      }
+    ],
+    "OBS-04": [
+      {
+        "record": "docs/evidence/diagnostics/preview-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/artifacts-linux-software-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-diagnostics-linux-20261120.json",
+        "scope": "scoped"
+      }
+    ],
+    "COR-01": [
+      {
+        "record": "docs/evidence/profiles/task2b-integrated-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-correction-linux-20261119.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-fir-packages-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "REL-01": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/candidate-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/simple-player-candidates-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      }
+    ],
+    "REL-02": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      }
+    ],
+    "REL-03": [
+      {
+        "record": "docs/evidence/packaging/software-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/packaged-gui-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/candidate-linux-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/simple-player-candidates-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-user-install-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-player-delivery-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-attach-only-delivery-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "REL-04": [
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      }
+    ],
+    "REL-05": [
+      {
+        "record": "docs/evidence/profiles/owner-package-precommit-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-packages-linux-20261119.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-01": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-03": [
+      {
+        "record": "docs/evidence/local-playback/native-status-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-04": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-05": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-06": [
+      {
+        "record": "docs/evidence/foundation/evidence.json",
+        "scope": "complete"
+      }
+    ],
+    "AC-07": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-08": [
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-13": [
+      {
+        "record": "docs/evidence/dsd/software-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsd/engine-software-linux-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-14": [
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-21": [
+      {
+        "record": "docs/alsa-spike.md",
+        "scope": "scoped"
+      }
+    ],
+    "AC-33": [
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-37": [
+      {
+        "record": "docs/evidence/local-playback/simple-player-20261121.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/native-status-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-39": [
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-49": [
+      {
+        "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      }
+    ],
+    "AC-50": [
+      {
+        "record": "docs/evidence/packaging/software-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/packaged-gui-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/simple-player-candidates-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-player-delivery-20261122.json",
+        "scope": "scoped"
+      }
+    ],
+    "PLAY-08": [],
+    "DSP-09": [],
+    "PROF-04": [],
+    "OBS-05": [],
+    "COR-02": [],
+    "COR-03": [],
+    "COR-04": [],
+    "EXT-01": [],
+    "EXT-02": [],
+    "EXT-03": [],
+    "AC-02": [],
+    "AC-09": [],
+    "AC-10": [],
+    "AC-11": [],
+    "AC-12": [],
+    "AC-15": [],
+    "AC-16": [],
+    "AC-17": [],
+    "AC-18": [],
+    "AC-19": [],
+    "AC-20": [],
+    "AC-22": [],
+    "AC-23": [],
+    "AC-24": [],
+    "AC-25": [],
+    "AC-26": [],
+    "AC-27": [],
+    "AC-28": [],
+    "AC-29": [],
+    "AC-30": [],
+    "AC-31": [],
+    "AC-32": [],
+    "AC-34": [],
+    "AC-35": [],
+    "AC-36": [],
+    "AC-38": [],
+    "AC-40": [],
+    "AC-41": [],
+    "AC-42": [],
+    "AC-43": [],
+    "AC-44": [],
+    "AC-45": [],
+    "AC-46": [],
+    "AC-47": [],
+    "AC-48": []
+  }
+}
