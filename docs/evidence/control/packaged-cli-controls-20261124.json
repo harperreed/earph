@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "evidence_id": "packaged-cli-controls-linux-20261124",
+  "date": "2026-11-24",
+  "status": "partial",
+  "requirement_ids": [
+    "CTL-04"
+  ],
+  "requirements": {
+    "CTL-04": "partial"
+  },
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "acceptance": {
+    "AC-02": "partial"
+  },
+  "scope": "Actual uninstalled Linux distribution, high-level player CLI, framed service request CLI, typed failures, separate exits and bounded local reply waits. Includes retained end-to-end two-terminal playback.",
+  "source_commit": "cf8ad383843048c09ca476565190cc6bd790ad8c",
+  "build_id": "c3d9e3077af8b739a1e9f826c9b96422081d08685f94a3301ce8e8eda87dc23a",
+  "package": {
+    "target": "x86_64-unknown-linux-gnu",
+    "workspace_version": "0.1.0",
+    "release": "unreleased-development-candidate",
+    "signing": "unsigned",
+    "authenticated": false,
+    "package_json_sha256": "1d85609c2ff50bd485a27be014e11322cc7e89432e3ec582e69b56e1fc81dbfd",
+    "published_files": 27,
+    "executables": [
+      {
+        "path": "bin/earph",
+        "byte_length": 88101032,
+        "sha256": "9c1afb7915319d3f2e728ff8c2b81c4674509796bc48f0a4d703824762bf11ef",
+        "mode": 493,
+        "kind": "player"
+      },
+      {
+        "path": "bin/earph-desktop",
+        "byte_length": 177715536,
+        "sha256": "39296568c3eb5bc9174a579c4aebcb1d433093d6986e96e8fe8d77f0a7ac2f32",
+        "mode": 493,
+        "kind": "desktop"
+      },
+      {
+        "path": "bin/earph-engine",
+        "byte_length": 89935336,
+        "sha256": "49cdb961c5ab6daa4ef370844d2312edcb69eea91d769204e7b927208631619e",
+        "mode": 493,
+        "kind": "engine"
+      }
+    ],
+    "tool_sha256": "30bbf39c667d26f9bb03a5b524a3e675b4751d94ac79ea1440b2c4b9071ffeab",
+    "constructed": "A frozen earph-harness assembled three real, already-built native binaries and the locked MPL source archives. A second package-verify verified the entire candidate. The live checks executed both CLIs from candidate/bin. No installer or compiler ran.",
+    "declared_provenance": "declared-unverified",
+    "source_limit": "The two CLI binaries contain clean engine-build provenance at the stated commit. The package tool verifies manifests and hashes; its declared product provenance remains unverified. The GUI binary was packaged only."
+  },
+  "controls": {
+    "friendly": "earph status --json returned exactly the service State object before and after mutation. earph volume -37 applied one owner revision; the structured service reported -37 dB while muted. Plain controls emit human-readable acknowledgements.",
+    "structured": "earph-engine request --runtime DIR reads a schema-1 JSON request from stdin. Its stdout carries the typed owner receipt or a decode error. The same queue.append bytes replayed the first Applied receipt exactly.",
+    "outcomes": [
+      {
+        "case": "player-status",
+        "exit": 0,
+        "json_equals_service_state": true,
+        "transport": "idle"
+      },
+      {
+        "label": "player-volume",
+        "exit": 0,
+        "elapsed_ms": 7.799754,
+        "stdout": "volume -37.0 dB",
+        "stderr": ""
+      },
+      {
+        "label": "player-idle-pause",
+        "exit": 1,
+        "elapsed_ms": 4.698326,
+        "stdout": "",
+        "stderr": "earph: nothing is playing"
+      },
+      {
+        "label": "player-usage",
+        "exit": 2,
+        "elapsed_ms": 2.371881,
+        "stdout": "",
+        "stderr": "earph: volume must be a number of dB, not `not-a-number`"
+      },
+      {
+        "label": "player-refused-unmute",
+        "exit": 3,
+        "elapsed_ms": 7.262981,
+        "stdout": "",
+        "stderr": "earph: mute.set was rejected: select and approve the current output before unmuting (SAFETY_POLICY_BLOCKED)"
+      },
+      {
+        "case": "engine-append",
+        "exit": 0,
+        "receipt": "applied",
+        "revision": 2
+      },
+      {
+        "case": "engine-exact-replay",
+        "exit": 0,
+        "reply_sha256": "8909fcbf5ad1ecc41f067f7c57518d7197454ec85ae78a112e5984eab1c1cb46"
+      },
+      {
+        "case": "engine-stale",
+        "exit": 1,
+        "status": "rejected",
+        "error": "STALE_REVISION"
+      },
+      {
+        "case": "engine-unsupported",
+        "exit": 1,
+        "status": null,
+        "error": "CAPABILITY_UNSUPPORTED"
+      },
+      {
+        "case": "engine-usage",
+        "exit": 2
+      }
+    ],
+    "final_state": {
+      "muted": true,
+      "source": null,
+      "output": null,
+      "output_consented": false,
+      "revision": 2,
+      "transport": "idle",
+      "playback": null
+    }
+  },
+  "bounded_wait": {
+    "setup": "A private Unix relay forwarded each complete status request to the active production owner. It held that genuine Applied reply and supplied no response bytes. The client closed first. A direct final owner read returned the same state. No external timeout fired.",
+    "observed": [
+      {
+        "run": {
+          "label": "held-engine",
+          "exit": 3,
+          "elapsed_ms": 1003.717007,
+          "stdout": "",
+          "stderr": "{\"error\":{\"code\":\"DEVICE_UNAVAILABLE\",\"message\":\"local IPC disconnected or exceeded its deadline\"}}"
+        },
+        "held": {
+          "method": "state.get",
+          "real_owner_status": "applied",
+          "real_owner_identity_matched": true,
+          "deliberately_withheld": true
+        }
+      },
+      {
+        "run": {
+          "label": "held-player",
+          "exit": 3,
+          "elapsed_ms": 1004.155137,
+          "stdout": "",
+          "stderr": "earph: no Engine is running at <private-held-reply-runtime>; start one with `earph play`"
+        },
+        "held": {
+          "method": "state.get",
+          "real_owner_status": "applied",
+          "real_owner_identity_matched": true,
+          "deliberately_withheld": true
+        }
+      }
+    ],
+    "source": "crates/earph-engine/src/transport.rs:15 sets a one-second local transport deadline. crates/earph-engine/src/bin/earph/link.rs:200 bounds polling for an accepted mutation to ten seconds plus any last IPC exchange.",
+    "scope": "Only the one-second IPC wait was timed here. The two-terminal playback test collects a real terminal Stop receipt."
+  },
+  "retained_player_test": {
+    "source": "383a00b28167551ff4bfc61831002a45991a4307",
+    "linux_workspace_log_sha256": "2b13626edc2220255c1799f8611338b40fb458dde5ec28fa4d95f45277fec089",
+    "passing_tests": {
+      "another_terminal_can_watch_pause_and_stop_a_running_play": 2221,
+      "interrupting_play_stops_audio_and_the_engine": 2223,
+      "unreadable_and_invalid_files_fail_with_distinct_statuses": 2232,
+      "play_sends_every_frame_in_order_then_stops_its_engine": 2224
+    },
+    "source_path": "crates/earph-engine/tests/player_cli.rs:316",
+    "two_terminal_behavior": "One real earph play process used a privately paced ALSA file-to-null output. Separate earph status, pause, resume, and stop processes observed play and pause, collected the Stop acknowledgement, and the original player exited zero with result stopped.",
+    "hosted_stop_record": {
+      "path": "docs/evidence/local-playback/hosted-stop-replay-linux-20261124.json",
+      "sha256": "64d12d0f4ace4bf894171c9bdf10a6805d8ea6ece1aa18fe3cd9797208dcf2d2"
+    }
+  },
+  "limits": [
+    "The high-level CLI exits 3 on a held handshake but replaces the actual IPC error with a claim that no engine is running. The owner had already applied that very query. The lower-level request CLI preserved DEVICE_UNAVAILABLE and the deadline diagnostic.",
+    "No current native macOS distribution was exercised here. The historical Mac candidate recorded in docs/evidence/packaging/macos-player-delivery-20261122.json names only earph-engine and earph-desktop. It cannot qualify delivery of the newer friendly binary.",
+    "Unsigned, uninstalled Linux development staging only. No machine-wide install, native DAC, GUI display, authenticated publication or cross-surface equivalence was exercised."
+  ]
+}

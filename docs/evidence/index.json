@@ -1335,6 +1335,10 @@
       {
         "record": "docs/evidence/local-playback/hosted-stop-replay-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-controls-20261124.json",
+        "scope": "scoped"
       }
     ],
     "CTL-05": [
@@ -1780,6 +1784,10 @@
       },
       {
         "record": "docs/evidence/control/owner-control-contract-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-controls-20261124.json",
         "scope": "scoped"
       }
     ],
