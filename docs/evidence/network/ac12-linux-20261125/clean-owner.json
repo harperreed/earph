@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "evidence_id": "network-handoff-clean-linux-20261125",
+  "date_utc": "2026-11-25",
+  "status": "partial",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "scope": "A clean build of the combined resident owner on Linux x86_64, private ALSA file-over-null and isolated SOAP/Noise peers.",
+  "expected": "Only replacement samples follow the first replacement frame. A stale Stop leaves the replacement session active.",
+  "source_commit": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63",
+  "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "qualification_command": "scripts/qualify-network-handoff ENGINE_BINARY SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "input_sha256": {
+    "owner": "29e59ef4c63d63e6e68c5e6a8cb72aa359f7615cbf57ca42ed95dd6e7534e578",
+    "driver": "007f36acdc30b74c61e691a7b3316143e2cc21b12f31e3dc511c5f9210a89fdd",
+    "flac": "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+    "decoded_pcm": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+  },
+  "cases": [
+    {
+      "direction": "http-first",
+      "comparison": {
+        "captured_frames": 83020,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 39820,
+        "http_frames": 23360,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0,
+        "sendspin_frames": 43200
+      },
+      "receipt_sha256": "fcc0fd8a57ea2c01038930214956dbc6e251ed273aa7b3f937ee93a7b9a6d877",
+      "late_delivery": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_transport_accepted_write": true
+      }
+    },
+    {
+      "direction": "sendspin-first",
+      "comparison": {
+        "captured_frames": 255815,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 59207,
+        "http_frames": 196608,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0,
+        "sendspin_frames": 43200
+      },
+      "receipt_sha256": "24e3cb6d8ad76a72b9fa0d2681a8f7db7773c22b170a79054acb501e759e2f46",
+      "late_delivery": {
+        "goodbye": {
+          "reason": "user_request"
+        },
+        "retired_frames_attempted_after_takeover": 1200,
+        "retired_frames_scheduled_before_takeover": 1200,
+        "retired_transport_accepted_write": true
+      }
+    }
+  ],
+  "workspace_check": {
+    "format": "pass",
+    "clippy_all_targets": "pass",
+    "build": "pass",
+    "workspace": "pass",
+    "summaries": 208,
+    "passed": 2206,
+    "ignored": 23,
+    "workspace_log_sha256": "fa13de1a68a8f83bd69d451e5d88a14f87accd1f74ac982c4a9cbfa702ff2096",
+    "release_validators": [
+      "catalog-check",
+      "evidence-index-check",
+      "dependency-check",
+      "sbom-check"
+    ],
+    "exclusions": [
+      "killed_changes_recover_across_every_phase",
+      "recovery_killed_at_every_step_finishes_on_the_next_run"
+    ]
+  },
+  "limits": [
+    "Tagged local-file to SOAP and SOAP to local-file handoffs remain open.",
+    "This capture does not qualify physical or acoustic output."
+  ]
+}
