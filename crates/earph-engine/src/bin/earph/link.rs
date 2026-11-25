@@ -41,7 +41,7 @@ pub type Outcome<T> = Result<T, Failure>;
 pub enum Target<'a> {
     None,
     Current,
-    New(&'a str),
+    Exact(&'a str),
 }
 
 pub struct Link {
@@ -176,7 +176,7 @@ impl Link {
             let session = match target {
                 Target::None => None,
                 Target::Current => state["session_id"].as_str(),
-                Target::New(id) => Some(id),
+                Target::Exact(id) => Some(id),
             };
             let envelope = self.envelope(
                 state["owner_id"].as_str(),

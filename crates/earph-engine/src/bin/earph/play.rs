@@ -64,7 +64,7 @@ pub fn stop_own(link: &mut Link, session: &str) {
             .is_ok_and(|state| state["session_id"] == session && !idle(&state))
     };
     if ours(link) {
-        let _ = link.mutate(json!({"method": "sessions.stop"}), Target::Current);
+        let _ = link.mutate(json!({"method": "sessions.stop"}), Target::Exact(session));
         let deadline = Instant::now() + Duration::from_secs(5);
         while ours(link) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(50));
@@ -195,7 +195,8 @@ fn play(
     interrupted: &AtomicBool,
 ) -> Outcome<u8> {
     let existing = queue(link)?;
-    let busy = !idle(&link.state()?);
+    let incumbent = link.state()?;
+    let busy = !idle(&incumbent);
     if (busy || !existing.is_empty()) && !arguments.replace_queue {
         return Err(Failure::usage(format!(
             "the Engine at {} {}; pass --replace-queue to stop that and replace its queue",
@@ -208,7 +209,10 @@ fn play(
         )));
     }
     if busy {
-        link.mutate(json!({"method": "sessions.stop"}), Target::Current)?;
+        let id = incumbent["session_id"]
+            .as_str()
+            .ok_or_else(|| Failure::engine("active playback has no session identifier"))?;
+        link.mutate(json!({"method": "sessions.stop"}), Target::Exact(id))?;
         link.wait(
             Duration::from_secs(10),
             "the earlier playback to stop",
@@ -252,7 +256,7 @@ fn play(
             "takeover": !state["session_id"].is_null(),
             "seekable": true,
         }),
-        Target::New(session),
+        Target::Exact(session),
     )?;
     let prepared = link.wait(
         Duration::from_secs(30),
@@ -278,7 +282,10 @@ fn play(
         },
     )?;
     if prepared && link.state()?["muted"] == true {
-        link.mutate(json!({"method": "mute.set", "muted": false}), Target::None)?;
+        link.mutate(
+            json!({"method": "mute.set", "muted": false}),
+            Target::Exact(session),
+        )?;
     }
     follow(link, session, interrupted)
 }
@@ -343,11 +350,7 @@ fn follow(link: &mut Link, session: &str, interrupted: &AtomicBool) -> Outcome<u
     loop {
         if interrupted.load(Ordering::Relaxed) {
             finish(&line);
-            let _ = link.mutate(json!({"method": "sessions.stop"}), Target::Current);
-            let deadline = Instant::now() + Duration::from_secs(5);
-            while !idle(&link.state()?) && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(50));
-            }
+            stop_own(link, session);
             println!("result   interrupted");
             return Ok(INTERRUPTED);
         }

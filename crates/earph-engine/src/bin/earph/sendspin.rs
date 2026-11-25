@@ -116,7 +116,7 @@ fn stream(
             "drift_correction": arguments.correct_drift,
             "controller": arguments.controller,
         }),
-        Target::New(session),
+        Target::Exact(session),
     )?;
     let terminal = std::io::stdout().is_terminal();
     let finish = |line: &str| {
@@ -143,7 +143,10 @@ fn stream(
             let prepared = matches!(state["transport"].as_str(), Some("buffering" | "playing"));
             if prepared && !unmuted {
                 unmuted = link
-                    .mutate(json!({"method": "mute.set", "muted": false}), Target::None)
+                    .mutate(
+                        json!({"method": "mute.set", "muted": false}),
+                        Target::Exact(session),
+                    )
                     .is_ok();
             }
             line = status_line(&state);

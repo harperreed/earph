@@ -121,6 +121,24 @@ impl Bench {
             text(&output.stderr)
         );
     }
+    fn owner(&self) -> Player {
+        let engine = Player(Some(
+            Command::new(env!("CARGO_BIN_EXE_earph-engine"))
+                .args(["owner", "--runtime"])
+                .arg(self.directory.join("rt"))
+                .env("ALSA_CONFIG_PATH", self.directory.join("alsa.conf"))
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        ));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while self.run(&["status"]).status.code() != Some(0) {
+            assert!(Instant::now() < deadline, "the Engine never answered");
+            thread::sleep(Duration::from_millis(20));
+        }
+        engine
+    }
     fn spawn(&self, arguments: &[&str]) -> Player {
         Player(Some(
             self.earph()
@@ -373,6 +391,58 @@ fn interrupting_play_stops_audio_and_the_engine() {
 }
 
 #[test]
+fn interrupting_a_replaced_player_leaves_its_successor_playing() {
+    let (bench, _pacer) = Bench::new(true);
+    let engine = bench.owner();
+    let old = bench.tone("old.wav", 48000 * 30);
+    let new = bench.tone("successor.wav", 48000 * 30);
+    let log = bench.directory.join("old-player.log");
+    let first = Player(Some(
+        bench
+            .earph()
+            .args(["play", old.to_str().unwrap(), "-o", &bench.endpoint])
+            .stdout(fs::File::create(&log).unwrap())
+            .spawn()
+            .unwrap(),
+    ));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .any(|line| line.starts_with("track    "))
+    {
+        assert!(
+            Instant::now() < deadline,
+            "old player never followed its session"
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+    let pid = rustix::process::Pid::from_child(first.0.as_ref().unwrap());
+    rustix::process::kill_process(pid, rustix::process::Signal::STOP).unwrap();
+    let second = bench.spawn(&[
+        "play",
+        new.to_str().unwrap(),
+        "-o",
+        &bench.endpoint,
+        "--replace-queue",
+    ]);
+    bench.until_status("successor.wav");
+    bench.until_status("playing");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).unwrap();
+    rustix::process::kill_process(pid, rustix::process::Signal::CONT).unwrap();
+    assert_eq!(finish(first).status.code(), Some(130));
+    let status = text(&bench.run(&["status"]).stdout);
+    assert!(
+        status.contains("playing") && status.contains("successor.wav"),
+        "{status}"
+    );
+    bench.succeed("stop");
+    assert!(finish(second).status.success());
+    bench.succeed("quit");
+    assert!(finish(engine).status.success());
+}
+
+#[test]
 fn devices_lists_outputs_without_a_running_engine() {
     let (bench, _) = Bench::new(false);
     let output = bench.run(&["devices"]);
@@ -426,21 +496,7 @@ fn play_uses_a_running_engine_and_replaces_its_playback_only_on_request() {
     let (bench, _pacer) = Bench::new(true);
     let long = bench.tone("long.wav", 48000 * 60);
     let short = bench.tone_at("short.wav", 4800, 2000);
-    let engine = Player(Some(
-        Command::new(env!("CARGO_BIN_EXE_earph-engine"))
-            .args(["owner", "--runtime"])
-            .arg(bench.directory.join("rt"))
-            .env("ALSA_CONFIG_PATH", bench.directory.join("alsa.conf"))
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap(),
-    ));
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while bench.run(&["status"]).status.code() != Some(0) {
-        assert!(Instant::now() < deadline, "the Engine never answered");
-        thread::sleep(Duration::from_millis(20));
-    }
+    let engine = bench.owner();
     let first = bench.spawn(&["play", long.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
     let replaced = bench.run(&[
