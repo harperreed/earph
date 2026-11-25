@@ -44,6 +44,8 @@ The [earlier integrated Linux check](../../evidence/release/integrated-software-
 It includes the desktop capability compatibility check and the loopback renderer discovery regression.
 All four catalog, evidence, dependency and SBOM checks passed. The release gate still reports outstanding requirements.
 
+Doctor Biz confirmed on November 25 that native packages are greenfield. Use one package manifest with the credential helper required. Upgrade and rollback qualify between candidates of that format. Existing installed copies stay on hold.
+
 ### Same-user output reservation
 
 The [baseline trace](../../evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json) captured two owners writing to the same endpoint before the fix.

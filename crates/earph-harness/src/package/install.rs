@@ -549,15 +549,15 @@ impl Session<'_> {
 
     /// Refuses while an installed product runs. With `stop_owner`, asks the owner to quit and waits.
     fn quiesce(&mut self, manifests: &[&Manifest], plan: &mut Vec<String>) -> Result<(), String> {
-        let products = |kinds: &[&str]| -> Vec<PathBuf> {
+        let products = |include: fn(&str) -> bool| -> Vec<PathBuf> {
             let entries = manifests.iter().flat_map(|manifest| &manifest.files);
-            let chosen = entries.filter(|entry| kinds.contains(&entry.kind.as_str()));
+            let chosen = entries.filter(|entry| include(&entry.kind));
             chosen
                 .map(|entry| self.prefix.join(&entry.path))
                 .filter(|path| exists(path))
                 .collect()
         };
-        let all = products(&["desktop", "engine", "player"]);
+        let all = products(super::is_executable);
         let (mut running, hidden) = processes(&all)?;
         if hidden > 0 {
             self.notes.push(format!(
@@ -566,7 +566,7 @@ impl Session<'_> {
         }
         if !running.is_empty()
             && self.options.stop_owner
-            && let Some(player) = products(&["player"]).pop()
+            && let Some(player) = products(|kind| kind == "player").pop()
         {
             plan.insert(0, format!("run {} quit and wait", player.display()));
             if self.options.dry_run {

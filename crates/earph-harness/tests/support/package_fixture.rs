@@ -52,6 +52,7 @@ pub fn request(root: &Path) -> PackageRequest {
         desktop: product(root, "desktop"),
         engine: product(root, "engine"),
         player: product(root, "player"),
+        credential_helper: product(root, "credential-helper"),
         workspace_manifest: workspace.join("Cargo.toml"),
         cargo_lock: workspace.join("Cargo.lock"),
         dependency_inventory: workspace.join("docs/dependency-lock.json"),

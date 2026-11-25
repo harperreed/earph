@@ -26,6 +26,7 @@ pub struct PackageRequest {
     pub desktop: Product,
     pub engine: Product,
     pub player: Product,
+    pub credential_helper: Product,
     pub workspace_manifest: PathBuf,
     pub cargo_lock: PathBuf,
     pub dependency_inventory: PathBuf,
@@ -40,8 +41,17 @@ pub struct PackageRequest {
 pub mod install;
 
 const MAX_PRODUCT: u64 = 512 * 1024 * 1024;
+// The credential supervisor hashes helpers up to this size before launch.
+const MAX_CREDENTIAL_HELPER: u64 = 128 * 1024 * 1024;
 const MAX_METADATA: u64 = 8 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 128 * 1024;
+const PACKAGE_SCHEMA_VERSION: u32 = 2;
+const PRODUCTS: [(&str, &str); 4] = [
+    ("earph-desktop", "desktop"),
+    ("earph-engine", "engine"),
+    ("earph", "player"),
+    ("earph-credential-helper", "credential-helper"),
+];
 const MANIFEST: &str = "package.json";
 const SOURCE_SCOPE: &str = "All exact MPL-2.0 packages in the audited workspace feature union. This does not assert that every archive is linked into every product.";
 const INSTRUCTIONS: &str = "MPL-2.0 source delivery\n\nThe adjacent mpl-sources directory contains original, unmodified crates.io source archives and index.json. The index names each archive, version, checksum, and upstream URL. These cover the audited workspace feature union, not a per-product linkage assertion.\n\nRecipients may obtain the covered source directly from those included archives. The archives preserve their original licence and copyright notices. MPL-2.0 governs covered source; the application's MIT licence does not replace dependency terms. See https://www.mozilla.org/en-US/MPL/2.0/ and the MPL licence in THIRD_PARTY_NOTICES.txt. Packaging and verification do not extract these archives.\n\nThis unsigned development candidate is unreleased. Checksums do not authenticate distribution. Installation, signing, macOS launch, native audio, SDK distribution, and rollback require separate qualification. Linux runtime dependencies are not bundled or fully enumerated.\n";
@@ -332,21 +342,13 @@ fn copy(
     target_name: Option<&str>,
 ) -> Result<Entry, String> {
     relative(path)?;
-    let limit = if target_name.is_some() {
-        MAX_PRODUCT
-    } else {
-        MAX_METADATA
-    };
+    let limit = file_limit(kind);
     if product.byte_length > limit || !hex(&product.sha256, 64) {
         return Err("invalid expected length or SHA256".into());
     }
     let (mut input, meta) = opened(&product.path, limit)?;
     let mode = meta.mode() & 0o7777;
-    if meta.len() != product.byte_length
-        || mode & 0o7000 != 0
-        || (target_name.is_some() && mode & 0o111 == 0)
-        || (target_name.is_none() && (mode & 0o111 != 0 || mode & 0o400 == 0))
-    {
+    if meta.len() != product.byte_length || !valid_mode(kind, mode) {
         return Err("input length or permissions do not match package contract".into());
     }
     let output = root.join(path);
@@ -540,29 +542,22 @@ fn build_new(request: &PackageRequest, output: &Path) -> Result<(), String> {
     let index_bytes = read(&source_index_path, MAX_MANIFEST)?;
     let index: Sources = serde_json::from_slice(&index_bytes).map_err(|e| e.to_string())?;
     sources(&index)?;
-    let mut files = vec![
-        copy(
-            output,
-            &format!("{bin}/earph-desktop"),
-            &request.desktop,
-            "desktop",
-            Some(&request.target),
-        )?,
-        copy(
-            output,
-            &format!("{bin}/earph-engine"),
-            &request.engine,
-            "engine",
-            Some(&request.target),
-        )?,
-        copy(
-            output,
-            &format!("{bin}/earph"),
-            &request.player,
-            "player",
-            Some(&request.target),
-        )?,
+    let mut files = Vec::new();
+    let inputs = [
+        &request.desktop,
+        &request.engine,
+        &request.player,
+        &request.credential_helper,
     ];
+    for ((name, kind), product) in PRODUCTS.into_iter().zip(inputs) {
+        files.push(copy(
+            output,
+            &format!("{bin}/{name}"),
+            product,
+            kind,
+            Some(&request.target),
+        )?);
+    }
     let paths = [
         &request.license,
         &request.specification_license,
@@ -635,7 +630,7 @@ fn build_new(request: &PackageRequest, output: &Path) -> Result<(), String> {
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let manifest = Manifest {
-        schema_version: 1,
+        schema_version: PACKAGE_SCHEMA_VERSION,
         target: request.target.clone(),
         workspace_version: version()?,
         cargo_lock_sha256: sha256(canonical()[3].1),
@@ -660,11 +655,10 @@ fn build_new(request: &PackageRequest, output: &Path) -> Result<(), String> {
 fn expected(manifest: &Manifest, index: &Sources) -> Result<BTreeMap<String, String>, String> {
     let (bin, resources) = layout(&manifest.target)?;
     let mut result = BTreeMap::new();
-    for (name, kind) in [
-        ("earph-desktop", "desktop"),
-        ("earph-engine", "engine"),
-        ("earph", "player"),
-    ] {
+    if manifest.schema_version != PACKAGE_SCHEMA_VERSION {
+        return Err("unsupported package manifest version".into());
+    }
+    for (name, kind) in PRODUCTS {
         result.insert(format!("{bin}/{name}"), kind.into());
     }
     for (name, _) in canonical() {
@@ -730,31 +724,42 @@ fn scan(
     }
     Ok(())
 }
+fn is_executable(kind: &str) -> bool {
+    PRODUCTS
+        .iter()
+        .any(|(_, product_kind)| *product_kind == kind)
+}
+
+fn file_limit(kind: &str) -> u64 {
+    if kind == "credential-helper" {
+        MAX_CREDENTIAL_HELPER
+    } else if is_executable(kind) {
+        MAX_PRODUCT
+    } else {
+        MAX_METADATA
+    }
+}
+
+fn valid_mode(kind: &str, mode: u32) -> bool {
+    if mode & !0o777 != 0 || mode & 0o400 == 0 {
+        return false;
+    }
+    if is_executable(kind) {
+        return mode & 0o100 != 0 && (kind != "credential-helper" || mode & 0o002 == 0);
+    }
+    mode & 0o111 == 0
+}
+
 fn verify_entry(root: &Path, entry: &Entry, target_name: &str) -> Result<(), String> {
     relative(&entry.path)?;
-    let executable = matches!(entry.kind.as_str(), "desktop" | "engine" | "player");
-    if !hex(&entry.sha256, 64)
-        || entry.byte_length
-            > if executable {
-                MAX_PRODUCT
-            } else {
-                MAX_METADATA
-            }
-        || entry.mode & !0o777 != 0
-        || (executable && entry.mode & 0o111 == 0)
-        || (!executable && (entry.mode & 0o111 != 0 || entry.mode & 0o400 == 0))
+    let executable = is_executable(&entry.kind);
+    let limit = file_limit(&entry.kind);
+    if !hex(&entry.sha256, 64) || entry.byte_length > limit || !valid_mode(&entry.kind, entry.mode)
     {
         return Err("manifest file bounds or mode are invalid".into());
     }
     let path = root.join(&entry.path);
-    let (mut file, meta) = opened(
-        &path,
-        if executable {
-            MAX_PRODUCT
-        } else {
-            MAX_METADATA
-        },
-    )?;
+    let (mut file, meta) = opened(&path, limit)?;
     if meta.len() != entry.byte_length || meta.mode() & 0o7777 != entry.mode {
         return Err(format!("package length or mode differs: {}", entry.path));
     }
@@ -792,8 +797,7 @@ fn verify_entry(root: &Path, entry: &Entry, target_name: &str) -> Result<(), Str
 pub fn verify(output: &Path) -> Result<(), String> {
     no_symlinks(output)?;
     let manifest: Manifest = json(&output.join(MANIFEST))?;
-    if manifest.schema_version != 1
-        || manifest.files.len() > 40
+    if manifest.files.len() > 40
         || manifest.workspace_version != version()?
         || manifest.cargo_lock_sha256 != sha256(canonical()[3].1)
         || manifest.product_provenance_state != "declared-unverified"

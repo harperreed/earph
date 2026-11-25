@@ -46,6 +46,10 @@ fn package_preserves_every_explicit_executable_bytes() {
         fs::read(output.join("bin/earph")).unwrap(),
         fs::read(&request.player.path).unwrap()
     );
+    assert_eq!(
+        fs::read(output.join("bin/earph-credential-helper")).unwrap(),
+        fs::read(&request.credential_helper.path).unwrap()
+    );
     assert!(
         !output
             .join("share/earph/mpl-sources/private-receipt.json")
@@ -68,6 +72,54 @@ fn package_preserves_every_explicit_executable_bytes() {
         fs::metadata(&request.license).unwrap().permissions().mode() & 0o7777
     );
 }
+#[test]
+fn helper_must_be_readable_and_executable_by_its_owner_and_safe_to_pin() {
+    for mode in [0o757, 0o641, 0o155] {
+        let root = directory();
+        let request = request(&root);
+        let output = root.join("candidate");
+        package::build(&request, &output).unwrap();
+        let path = output.join("package.json");
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let helper = manifest["files"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|entry| entry["kind"] == "credential-helper")
+            .unwrap();
+        helper["mode"] = mode.into();
+        fs::write(path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+        fs::set_permissions(
+            output.join("bin/earph-credential-helper"),
+            fs::Permissions::from_mode(mode),
+        )
+        .unwrap();
+        assert!(
+            package::verify(&output).is_err(),
+            "accepted helper mode {mode:o}"
+        );
+        fs::set_permissions(
+            &request.credential_helper.path,
+            fs::Permissions::from_mode(mode),
+        )
+        .unwrap();
+        assert!(
+            package::build(&request, &root.join("rebuilt")).is_err(),
+            "copied helper mode {mode:o}"
+        );
+    }
+}
+
+#[test]
+fn overlarge_helper_is_refused_before_copying() {
+    let root = directory();
+    let mut request = request(&root);
+    request.credential_helper.byte_length = 128 * 1024 * 1024 + 1;
+    let error = package::build(&request, &root.join("candidate")).unwrap_err();
+    assert!(error.contains("invalid expected length"), "{error}");
+}
+
 #[test]
 fn candidate_round_trip_rejects_corruption_extras_and_changed_modes() {
     let root = directory();
@@ -140,6 +192,8 @@ fn verifier_rejects_traversal_duplicate_missing_entries_and_symlinks() {
         "symlink",
         "layout",
         "empty-directory",
+        "missing-helper",
+        "old-version",
         "oversized",
     ] {
         let root = directory();
@@ -156,6 +210,14 @@ fn verifier_rejects_traversal_duplicate_missing_entries_and_symlinks() {
             "duplicate" => {
                 let entry = manifest["files"][0].clone();
                 manifest["files"].as_array_mut().unwrap().push(entry);
+            }
+            "old-version" => manifest["schema_version"] = 1.into(),
+            "missing-helper" => {
+                fs::remove_file(output.join("bin/earph-credential-helper")).unwrap();
+                manifest["files"]
+                    .as_array_mut()
+                    .unwrap()
+                    .retain(|entry| entry["path"] != "bin/earph-credential-helper");
             }
             "missing" => {
                 manifest["files"].as_array_mut().unwrap().pop();
@@ -192,6 +254,7 @@ fn macos_layout_and_linux_final_prefix_are_explicit() {
         &mut request.engine,
         &mut request.desktop,
         &mut request.player,
+        &mut request.credential_helper,
     ] {
         let mut bytes = vec![0u8; 32];
         bytes[..4].copy_from_slice(&[0xcf, 0xfa, 0xed, 0xfe]);
@@ -216,6 +279,11 @@ fn macos_layout_and_linux_final_prefix_are_explicit() {
             .is_file()
     );
     assert!(output.join("Earph.app/Contents/MacOS/earph").is_file());
+    assert!(
+        output
+            .join("Earph.app/Contents/MacOS/earph-credential-helper")
+            .is_file()
+    );
     let plist = fs::read_to_string(output.join("Earph.app/Contents/Info.plist")).unwrap();
     assert!(plist.contains("<string>0.1.0</string>"));
     assert!(plist.contains("com.harperreed.earph"));

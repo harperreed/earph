@@ -25,6 +25,7 @@ The request uses this JSON shape:
   "desktop": {"path": "products/earph-desktop", "byte_length": 123, "sha256": "<64 lowercase hex digits>"},
   "engine": {"path": "products/earph-engine", "byte_length": 456, "sha256": "<64 lowercase hex digits>"},
   "player": {"path": "products/earph", "byte_length": 789, "sha256": "<64 lowercase hex digits>"},
+  "credential_helper": {"path": "products/earph-credential-helper", "byte_length": 321, "sha256": "<64 lowercase hex digits>"},
   "workspace_manifest": "Cargo.toml",
   "cargo_lock": "Cargo.lock",
   "dependency_inventory": "docs/dependency-lock.json",
@@ -43,7 +44,8 @@ Request paths stay outside the distributed manifest.
 The tool compares supplied canonical metadata against its compiled workspace metadata.
 Use the matching tool revision when dependencies or notices change.
 Metadata inputs must have owner read permission and no executable or special mode bits.
-Products must have executable permission and no special mode bits.
+Products require owner read and execute permission and ordinary mode bits.
+The credential helper accepts up to 128 MiB. Its mode must prevent writes by other users outside its group.
 The tool preserves accepted input bytes and modes.
 Generated metadata uses mode `0644`.
 Private input modes can limit access for other accounts; broader-user installation remains unqualified.
@@ -75,7 +77,8 @@ The manifest records the package tool's own embedded build provenance separately
 Packaging older qualified products does not make them products of the tool's current source revision.
 Do not infer source identity from binary strings or invent a desktop build-info command.
 
-Linux candidates contain adjacent `bin/earph-desktop`, `bin/earph-engine`, and `bin/earph` products.
+Package manifest version 2 requires four executables.
+Linux places `earph-desktop`, `earph-engine`, `earph`, and `earph-credential-helper` together in `bin/`.
 `earph` is the command-line player; see [its guide](../crates/earph-engine/PLAYER-CLI.md).
 Notices, canonical manifests, source archives, and declared provenance live under `share/earph`.
 A non-null `linux_final_prefix` creates `share/applications/earph.desktop`.
@@ -86,7 +89,7 @@ Set the prefix to `null` to omit the desktop entry and register it separately la
 The package tool does not install or register it.
 Linux runtime dependencies remain external and incompletely enumerated.
 
-macOS candidates contain `Earph.app/Contents/MacOS/earph-desktop`, the adjacent engine, and the adjacent `earph` player.
+macOS places the same four executables in `Earph.app/Contents/MacOS/`.
 Resources live under `Earph.app/Contents/Resources`.
 The native Mac controller uses SwiftUI and standard AppKit text editing.
 Build it against the generated desktop bindings and Rust static library:
@@ -100,7 +103,7 @@ It retains compiler logs, generated bindings, native link arguments, tests, and 
 Its owner integration uses a separate private runtime without selecting output or starting playback.
 It retains that runtime after the check.
 It never changes the general clipboard or grants system permissions.
-Use its `products/earph-desktop`, `products/earph-engine`, and `products/earph` as the package inputs.
+Supply all four application executables from its `products/` directory.
 The Swift product statically links the Rust controller; no extra runtime bridge library is bundled.
 Build and package checks do not establish native user acceptance or physical audio delivery.
 

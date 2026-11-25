@@ -30,6 +30,7 @@ fn package(root: &Path, prefix: &Path, name: &str, engine: Option<Product>) -> P
     let inputs = root.join(format!("{name}-inputs"));
     fs::create_dir(&inputs).unwrap();
     let mut request = package_fixture::request(&inputs);
+    request.credential_helper = package_fixture::product(&inputs, &format!("{name}-helper"));
     request.engine = engine.unwrap_or_else(|| package_fixture::product(&inputs, name));
     request.linux_final_prefix = Some(prefix.to_str().unwrap().into());
     let output = root.join(name);
@@ -85,6 +86,8 @@ fn install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files() {
     );
     let (source1, source2) = (tree(&v1), tree(&v2));
     let engine = Path::new("bin/earph-engine");
+    let helper = Path::new("bin/earph-credential-helper");
+    assert_ne!(source1[helper], source2[helper]);
     assert_ne!(source1[engine], source2[engine]);
     let dry = Options {
         dry_run: true,
@@ -121,6 +124,7 @@ fn install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files() {
     }
     run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
     assert_eq!(tree(&prefix)[engine], source2[engine]);
+    assert_eq!(tree(&prefix)[helper], source2[helper]);
     let kept = retained(&prefix);
     assert_eq!(kept.len(), 1);
     assert_eq!(tree(&kept[0]), source1);
@@ -129,6 +133,7 @@ fn install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files() {
     let restored = run(Action::Rollback, &prefix, &PLAIN).unwrap();
     assert_eq!(restored["status"], "pass");
     assert_eq!(tree(&prefix)[engine], source1[engine]);
+    assert_eq!(tree(&prefix)[helper], source1[helper]);
     let kept = retained(&prefix);
     assert_eq!(kept.len(), 1);
     assert_eq!(tree(&kept[0]), source2);
