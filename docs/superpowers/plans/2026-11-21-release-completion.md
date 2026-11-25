@@ -15,14 +15,14 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The software graph passed AC-24 through AC-31, including live changes, observable refusals, resampling and fault containment.
 - Installer recovery reports edited paths before changing package files. Seventeen disposable-package tests passed. Keep existing installations on hold pending isolated interruption and native qualification.
 - Device discovery can retain an advertised capability and detect a changed hint after restart. Opened, exercised and measured records still need qualification.
-- Offline local playback and asset export consent passed. The network-denied run captured exact PCM without an internet socket attempt.
+- [Offline playback and local privacy](../../evidence/diagnostics/ac34-linux-20261125/privacy-tests.json) passed AC-34. The default export omitted the private source markers. A second OS user could neither change the queue nor write the socket.
 - A packet-spanning DoP marker sequence now stops both WAV and streaming FLAC decoding before a marker reaches PCM output.
 - Sample safety and named profile persistence passed. Eight manual resolutions on one unchanged output kept headphones and speakers distinct.
 - Swift on macOS and Kotlin on Linux each matched 52 CLI replies. Both report the library version and support explicit wait cancellation.
 - A cancelled queue append can still complete. Replaying its original envelope returned the applied receipt and advanced the revision only once.
 - A closing owner serves the [original terminal Stop receipt](../../evidence/local-playback/hosted-stop-replay-linux-20261124.json) for up to one second.
 - The Linux Signal Path screen shows separate source, stream and output formats for HTTP and Sendspin. One live upstream-transcode comparison remains open.
-- [Rust ownership](../../evidence/foundation/graph-ownership-20261124.json) and [v1 schema compatibility](../../evidence/foundation/schema-compatibility-20261124/schema-tests.json) passed. AC-01 still lacks filter trial records for the declined DSP candidates.
+- [Rust ownership](../../evidence/foundation/graph-ownership-20261124.json) and [v1 schema compatibility](../../evidence/foundation/schema-compatibility-20261124/schema-tests.json) passed. The [two candidate filter trials](../../evidence/foundation/candidate-filters-20261125/verification.json) complete AC-01.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. The [cross-runtime regression](../../evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json) now passes. One owner kept the private output and its rival reported `SOURCE_BUSY`. ARCH-03 passed.
 - [Queue recovery](../../evidence/local-playback/ac09-linux-20261124/recovery-authorization.json) passed. A restored owner required matching consent and a separate Start before opening output.
@@ -60,7 +60,7 @@ The resident owner now accepts both renderer and Sendspin settings at startup.
 Both network handoffs passed with late traffic and stale commands on the private Linux output.
 The [handoff receipts](../../evidence/network/ac12-linux-20261125/handoff-events.json) record the original failures and their causes.
 The [captured samples](../../evidence/network/ac12-linux-20261125/tagged-output-analysis.json) match both replacement streams.
-PLAY-05 and AC-12 still need tagged captures between local files and SOAP in both directions.
+The [six-direction qualification](../../evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json) rejected stale commands and late data in every pairing. A separate resident CLI test found a setup race when two controllers start playback together.
 
 The [combined Linux verification](../../evidence/release/integrated-output-ownership-linux-20261124.json) passed with both installer interruption sweeps excluded.
 All three corrected Engine fixtures passed in isolation and in the workspace run.
