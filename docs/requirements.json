@@ -311,7 +311,10 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac12-linux-20261124/handoff-events.json",
         "evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
-        "evidence/network/dual-network-owner-launcher-20261124.json"
+        "evidence/network/dual-network-owner-launcher-20261124.json",
+        "evidence/network/dual-network-handoff-baseline-linux-20261125.json",
+        "evidence/network/ac12-linux-20261125/handoff-events.json",
+        "evidence/network/ac12-linux-20261125/tagged-output-analysis.json"
       ]
     },
     {
@@ -1974,7 +1977,10 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac12-linux-20261124/handoff-events.json",
         "evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
-        "evidence/network/dual-network-owner-launcher-20261124.json"
+        "evidence/network/dual-network-owner-launcher-20261124.json",
+        "evidence/network/dual-network-handoff-baseline-linux-20261125.json",
+        "evidence/network/ac12-linux-20261125/handoff-events.json",
+        "evidence/network/ac12-linux-20261125/tagged-output-analysis.json"
       ],
       "requirement_ids": [
         "PLAY-05"

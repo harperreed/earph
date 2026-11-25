@@ -56,9 +56,11 @@ Keep cross-user and physical-device exclusivity outside this evidence until sepa
 
 The [packaged Linux controls](../../evidence/control/packaged-cli-handshake-linux-20261124.json) also retained the real IPC deadline when an owner withheld an applied response. Both CLIs exited 3 after about one second. The [native Mac package](../../evidence/control/packaged-cli-handshake-macos-20261124.json) passed the same controls and deadlines. CTL-04 passed. AC-02 still needs the full cross-surface comparison.
 
-The [network launcher check](../../evidence/network/dual-network-owner-launcher-20261124.json) found a separate source handoff gap.
-The running UPnP owner cannot accept a Sendspin server from the player. The library can configure both before serving.
-Verify a combined launch path, both handoff directions and late-frame rejection before closing PLAY-05 or AC-12.
+The resident owner now accepts both renderer and Sendspin settings at startup.
+Both network handoffs passed with late traffic and stale commands on the private Linux output.
+The [handoff receipts](../../evidence/network/ac12-linux-20261125/handoff-events.json) record the original failures and their causes.
+The [captured samples](../../evidence/network/ac12-linux-20261125/tagged-output-analysis.json) match both replacement streams.
+PLAY-05 and AC-12 still need tagged captures between local files and SOAP in both directions.
 
 The [combined Linux verification](../../evidence/release/integrated-output-ownership-linux-20261124.json) passed with both installer interruption sweeps excluded.
 All three corrected Engine fixtures passed in isolation and in the workspace run.
