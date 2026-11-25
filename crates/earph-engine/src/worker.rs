@@ -3437,6 +3437,10 @@ pub(crate) mod tests {
         sources
     }
     #[cfg(target_os = "linux")]
+    fn file_endpoint(source: &std::path::Path, filename: &str) -> String {
+        format!("file:{},raw", source.with_file_name(filename).display())
+    }
+    #[cfg(target_os = "linux")]
     pub(super) fn local_source_fixture(tracks: usize) -> (Settings, earph_core::queue::LocalQueue) {
         use earph_core::{
             control::{OutputBackend, OutputConfiguration, OutputRoute, SourceKind},
@@ -3447,7 +3451,7 @@ pub(crate) mod tests {
         };
         let mut queue = LocalQueue::default();
         let sources = owned_silence_waves(tracks);
-        let capture = sources[0].with_file_name("output.pcm");
+        let endpoint = file_endpoint(&sources[0], "output.pcm");
         for source in sources {
             queue.append(source.to_str().unwrap()).unwrap();
         }
@@ -3463,7 +3467,7 @@ pub(crate) mod tests {
         settings.snapshot.output = Some(OutputConfiguration {
             backend: OutputBackend::Alsa,
             route: OutputRoute::System,
-            endpoint: format!("file:{},raw", capture.display()),
+            endpoint,
             device_id: DeviceId::new("null").unwrap(),
             profile_id: ProfileId::new("profile").unwrap(),
             period_frames: 64,
@@ -4163,6 +4167,9 @@ pub(crate) mod tests {
         settings.playing = false;
         let replacement_epochs = settings.snapshot.epochs;
         let entries = view.lock().unwrap().entries.clone();
+        // Both sources share the queue view while each owns a separate native output.
+        settings.snapshot.output.as_mut().unwrap().endpoint =
+            file_endpoint(std::path::Path::new(&entries[0].path), "replacement.pcm");
         let replacement = Playback::prepare(
             settings,
             entries,
@@ -5769,6 +5776,9 @@ pub(crate) mod tests {
         next.playing = false;
         let next_epochs = next.snapshot.epochs;
         let entries = view.lock().unwrap().entries.clone();
+        // Both sources share the queue view while each owns a separate native output.
+        next.snapshot.output.as_mut().unwrap().endpoint =
+            file_endpoint(std::path::Path::new(&entries[0].path), "replacement.pcm");
         let replacement = Playback::prepare(
             next,
             entries,
@@ -6187,7 +6197,23 @@ pub(crate) mod tests {
                 ));
             std::fs::create_dir_all(&directory).unwrap();
             let config = directory.join("alsa.conf");
-            std::fs::write(&config,"pcm.null { type null }\npcm.earph_fault { type file slave.pcm \"null\" file \"/dev/full\" format \"raw\" }\n").unwrap();
+            std::fs::write(
+                &config,
+                r#"
+pcm.null { type null }
+pcm.file {
+    @args [ FILE FORMAT ]
+    @args.FILE { type string }
+    @args.FORMAT { type string }
+    type file
+    slave.pcm null
+    file $FILE
+    format $FORMAT
+}
+pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
+"#,
+            )
+            .unwrap();
             let result = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", name, "--nocapture"])
                 .env("EARPH_STOP_FAULT_TEST_CHILD", name)
