@@ -49,6 +49,11 @@
   Keep the container preflight budget before probing files.
   See [local file admission](crates/earph-media/src/admission.rs).
 
+- Separate ALSA configuration files can still contend for the same Earph endpoint name.
+  Give independent test outputs distinct names with the [fixture helper](crates/earph-engine/tests/support/alsa_fixture.rs).
+  Reuse a name to test contention or reopen. Queue-lifetime tests can share a queue while using separate outputs.
+  If a fixture uses `file:PATH,raw` under a private ALSA configuration, declare its file PCM and null slave.
+
 - ALSA 1.2.15.3 can reinstall hardware end silence on each nonblocking drain call.
   After native `DRAINING` begins, observe `SETUP` instead of restarting drain or polling ordinary I/O readiness.
   Plugins may need commit work while still prepared or running.
