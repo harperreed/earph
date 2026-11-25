@@ -2,7 +2,7 @@
 // ABOUTME: Stops what it started on interruption or failure, and removes its own queue entries.
 use crate::{
     Arguments, decibel_text, device_name, devices,
-    link::{Failure, Link, Outcome, Target, text},
+    link::{Failure, Link, Outcome, SetupRevision, Target, text},
     progress_line,
 };
 use serde_json::{Value, json};
@@ -32,6 +32,7 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
         );
     }
     let mut link = Link::open(&arguments.runtime, true)?;
+    let mut setup = SetupRevision::from_state(&link.state()?)?;
     let mut entries = Vec::new();
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -39,6 +40,7 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
     let session = format!("cli-session-{:x}-{nanos:x}", std::process::id());
     let result = play(
         &mut link,
+        &mut setup,
         arguments,
         &files,
         &session,
@@ -49,7 +51,11 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
         stop_own(&mut link, &session);
     }
     for entry in &entries {
-        let _ = link.mutate(json!({"method": "queue.remove", "id": entry}), Target::None);
+        let _ = link.mutate_for_owner(
+            json!({"method": "queue.remove", "id": entry}),
+            Target::None,
+            Some(setup.owner()),
+        );
     }
     let closed = link.close();
     let code = result?;
@@ -150,7 +156,12 @@ fn only_output(link: &mut Link) -> Outcome<String> {
 pub fn keeps_output(named: &Option<String>, state: &Value) -> bool {
     named.is_none() && !state["output"].is_null() && state["output_consented"] == true
 }
-pub fn prepare_output(link: &mut Link, arguments: &Arguments, state: &Value) -> Outcome<()> {
+pub fn prepare_output(
+    link: &mut Link,
+    setup: &mut SetupRevision,
+    arguments: &Arguments,
+    state: &Value,
+) -> Outcome<()> {
     let endpoint = match &arguments.output {
         Some(name) if name.trim().is_empty() => {
             return Err(Failure::usage("--output needs an output name"));
@@ -172,22 +183,25 @@ pub fn prepare_output(link: &mut Link, arguments: &Arguments, state: &Value) -> 
         "fidelity": "compatible_conversion",
     });
     if state["output"] != output {
-        link.mutate(
+        setup.apply(
+            link,
             json!({"method": "output.select", "output": output}),
-            Target::None,
+            None,
         )?;
     } else if state["output_consented"] == true {
         return Ok(());
     }
-    link.mutate(
+    setup.apply(
+        link,
         json!({"method": "output.consent", "device_id": "cli-output", "profile_id": "listening"}),
-        Target::None,
+        None,
     )?;
     Ok(())
 }
 
 fn play(
     link: &mut Link,
+    setup: &mut SetupRevision,
     arguments: &Arguments,
     files: &[String],
     session: &str,
@@ -195,7 +209,7 @@ fn play(
     interrupted: &AtomicBool,
 ) -> Outcome<u8> {
     let existing = queue(link)?;
-    let incumbent = link.state()?;
+    let incumbent = setup.state(link)?;
     let busy = !idle(&incumbent);
     if (busy || !existing.is_empty()) && !arguments.replace_queue {
         return Err(Failure::usage(format!(
@@ -212,52 +226,80 @@ fn play(
         let id = incumbent["session_id"]
             .as_str()
             .ok_or_else(|| Failure::engine("active playback has no session identifier"))?;
-        link.mutate(json!({"method": "sessions.stop"}), Target::Exact(id))?;
-        link.wait(
+        setup.apply(link, json!({"method":"sessions.stop"}), Some(id))?;
+        let settled = link.wait(
             Duration::from_secs(10),
             "the earlier playback to stop",
-            |link| Ok(idle(&link.state()?).then_some(())),
+            |link| {
+                let state = link.state()?;
+                if state["owner_id"] != incumbent["owner_id"]
+                    || state["epochs"]["session"] != incumbent["epochs"]["session"]
+                    || (!state["session_id"].is_null() && state["session_id"] != id)
+                {
+                    return Err(Failure::engine(
+                        "another session replaced the earlier playback",
+                    ));
+                }
+                Ok(idle(&state).then_some(state))
+            },
         )?;
+        // Stop can settle asynchronously. Reconcile its queue before accepting that revision.
+        *setup = SetupRevision::from_state(&settled)?;
+        let current = queue(link)?;
+        setup.state(link)?;
+        if !current
+            .iter()
+            .map(|entry| &entry["id"])
+            .eq(existing.iter().map(|entry| &entry["id"]))
+        {
+            return Err(Failure::engine(
+                "the queue changed while stopping the earlier playback",
+            ));
+        }
     }
     for entry in &existing {
-        link.mutate(
-            json!({"method": "queue.remove", "id": entry["id"]}),
-            Target::None,
+        setup.apply(
+            link,
+            json!({"method":"queue.remove","id":entry["id"]}),
+            None,
         )?;
     }
-    let state = link.state()?;
-    prepare_output(link, arguments, &state)?;
+    let state = setup.state(link)?;
+    prepare_output(link, setup, arguments, &state)?;
     if let Some(millidecibels) = arguments.volume_millidecibels {
-        link.mutate(
-            json!({"method": "volume.set", "millidecibels": millidecibels, "ramp_frames": 960}),
-            Target::None,
+        setup.apply(
+            link,
+            json!({"method":"volume.set","millidecibels":millidecibels,"ramp_frames":960}),
+            None,
         )?;
     }
     for file in files {
-        link.mutate(
-            json!({"method": "queue.append", "path": file}),
-            Target::None,
-        )?;
+        setup.apply(link, json!({"method":"queue.append","path":file}), None)?;
+        // Only this append could put an entry at this position at the acknowledged revision.
+        let offset = entries.len();
+        let page = link.query(json!({"method":"queue.get","offset":offset,"limit":1}))?;
+        setup.state(link)?;
+        let entry = &page["entries"][0];
+        if page["total"] != offset + 1 || entry["path"] != file.as_str() || !entry["id"].is_string()
+        {
+            return Err(Failure::engine(
+                "cannot identify the queue entry added by this player",
+            ));
+        }
+        entries.push(entry["id"].clone());
     }
-    let queued = queue(link)?;
-    entries.extend(queued.iter().map(|entry| entry["id"].clone()));
-    let first = queued
+    let first = entries
         .first()
-        .ok_or_else(|| Failure::engine("the Engine queued no files"))?["id"]
+        .ok_or_else(|| Failure::engine("the player queued no files"))?
         .clone();
-    link.mutate(json!({"method": "queue.select", "id": first}), Target::None)?;
-    let state = link.state()?;
+    setup.apply(link, json!({"method":"queue.select","id":first}), None)?;
+    let state = setup.state(link)?;
     announce_output(link, &state);
-    link.mutate(
-        json!({
-            "method": "sessions.start",
-            "source": "local_file",
-            "device_id": state["output"]["device_id"],
-            "takeover": !state["session_id"].is_null(),
-            "seekable": true,
-        }),
-        Target::Exact(session),
-    )?;
+    // Failed or suspended playback may retain its ID until an explicit takeover.
+    let takeover = !state["session_id"].is_null()
+        && state["session_id"] == incumbent["session_id"]
+        && idle(&state);
+    setup.apply(link,json!({"method":"sessions.start","source":"local_file","device_id":state["output"]["device_id"],"takeover":takeover,"seekable":true}),Some(session))?;
     let prepared = link.wait(
         Duration::from_secs(30),
         "the first file to prepare",

@@ -587,3 +587,136 @@ fn status_preserves_the_deadline_when_a_bound_owner_does_not_reply() {
     );
     assert!(error.contains("DEVICE_UNAVAILABLE"), "{error}");
 }
+
+#[test]
+fn competing_play_during_setup_keeps_its_session_gain_and_queue() {
+    use std::os::unix::fs::PermissionsExt;
+    const CHILD: &str = "EARPH_SETUP_FIXTURE_DIRECTORY";
+    if let Some(directory) = std::env::var_os(CHILD) {
+        let directory = PathBuf::from(directory);
+        let helper =
+            earph_engine::DeviceDiscoveryHelper::from_executable(&directory.join("helper"))
+                .unwrap();
+        earph_engine::EngineOwner::bind(&directory.join("rt"))
+            .unwrap()
+            .with_device_discovery(helper)
+            .serve()
+            .unwrap();
+        return;
+    }
+
+    let (bench, _pacer) = Bench::new(true);
+    // Hold only the discovery child. The resident owner and its other clients remain live.
+    let helper = bench.directory.join("helper");
+    fs::write(
+        &helper,
+        r#"#!/bin/sh
+dir=${0%/*}
+if test -f "$dir/armed"; then
+    > "$dir/reached"
+    while ! test -f "$dir/released"; do sleep 0.01; done
+fi
+exec "$dir/engine" "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
+    std::os::unix::fs::symlink(
+        env!("CARGO_BIN_EXE_earph-engine"),
+        bench.directory.join("engine"),
+    )
+    .unwrap();
+    let _owner = Player(Some(
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "competing_play_during_setup_keeps_its_session_gain_and_queue",
+            ])
+            .env(CHILD, &bench.directory)
+            .env("ALSA_CONFIG_PATH", bench.directory.join("alsa.conf"))
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap(),
+    ));
+    bench.until_status("idle");
+    let warm = bench.tone("prime.wav", 2400);
+    let ready = bench.run(&["play", warm.to_str().unwrap(), "-o", &bench.endpoint]);
+    assert!(ready.status.success(), "{}", text(&ready.stderr));
+    fs::write(bench.directory.join("armed"), b"").unwrap();
+    let losing = bench.tone("losing.wav", 9600);
+    let mut first = bench.spawn(&[
+        "play",
+        losing.to_str().unwrap(),
+        "-o",
+        &bench.endpoint,
+        "--volume",
+        "-41",
+    ]);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !bench.directory.join("reached").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "player did not reach device discovery"
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+    let first_track = bench.tone("winner.wav", 48000 * 10);
+    let last_track = bench.tone("later.wav", 4800);
+    let _second = bench.spawn(&[
+        "play",
+        first_track.to_str().unwrap(),
+        last_track.to_str().unwrap(),
+        "--volume",
+        "-24",
+    ]);
+    bench.until_status("playing");
+    fn read(bench: &Bench, method: &str) -> serde_json::Value {
+        let payload = if method == "queue.get" {
+            serde_json::json!({"method":method,"offset":0,"limit":64})
+        } else {
+            serde_json::json!({"method":method})
+        };
+        static NEXT_READ: AtomicU64 = AtomicU64::new(0);
+        let envelope = serde_json::json!({"schema_version":1,"request_id":format!("read-setup-{}", NEXT_READ.fetch_add(1, Ordering::Relaxed)),"zone_id":"main","owner_id":null,"session_id":null,"expected_revision":null,"payload":payload});
+        let reply = earph_engine::request(
+            &bench.directory.join("rt"),
+            &serde_json::to_vec(&envelope).unwrap(),
+        )
+        .unwrap();
+        serde_json::from_slice::<serde_json::Value>(&reply).unwrap()["receipt"]["result"]["value"]
+            .clone()
+    }
+    let winner = read(&bench, "state.get");
+    let queue = read(&bench, "queue.get");
+    assert_eq!(winner["software_gain_db"], -24.0);
+    fs::write(bench.directory.join("released"), b"").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        let state = read(&bench, "state.get");
+        assert_eq!(
+            state["software_gain_db"], winner["software_gain_db"],
+            "a competing setup changed the winner's gain"
+        );
+        assert_eq!(
+            state["session_id"], winner["session_id"],
+            "a competing setup replaced the winner"
+        );
+        if first.0.as_mut().unwrap().try_wait().unwrap().is_some() {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "competing player did not refuse setup"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    let refused = first.0.take().unwrap().wait_with_output().unwrap();
+    assert_eq!(refused.status.code(), Some(3), "{}", text(&refused.stderr));
+    assert!(
+        text(&refused.stderr).contains("STALE_REVISION"),
+        "{}",
+        text(&refused.stderr)
+    );
+    assert_eq!(read(&bench, "queue.get"), queue);
+    assert_eq!(read(&bench, "state.get")["transport"], "playing");
+}

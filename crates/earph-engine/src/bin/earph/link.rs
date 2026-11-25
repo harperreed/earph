@@ -44,6 +44,45 @@ pub enum Target<'a> {
     Exact(&'a str),
 }
 
+/// Setup advances only through receipts for this player's own writes.
+pub struct SetupRevision {
+    owner: String,
+    revision: u64,
+}
+impl SetupRevision {
+    pub fn from_state(state: &Value) -> Outcome<Self> {
+        Ok(Self {
+            owner: state["owner_id"]
+                .as_str()
+                .ok_or_else(|| Failure::engine("missing Engine owner"))?
+                .to_owned(),
+            revision: state["revision"]
+                .as_u64()
+                .ok_or_else(|| Failure::engine("missing Engine revision"))?,
+        })
+    }
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+    pub fn state(&self, link: &mut Link) -> Outcome<Value> {
+        let state = link.state()?;
+        if state["owner_id"] != self.owner || state["revision"] != self.revision {
+            return Err(Failure::engine("the Engine changed during playback setup"));
+        }
+        Ok(state)
+    }
+    pub fn apply(&mut self, link: &mut Link, payload: Value, session: Option<&str>) -> Outcome<()> {
+        let method = text(&payload["method"]);
+        let envelope = link.envelope(Some(&self.owner), session, Some(self.revision), payload);
+        let receipt = link.exchange(&envelope)?;
+        accepted_or_applied(&receipt, &method)?;
+        self.revision = receipt["revision"]
+            .as_u64()
+            .ok_or_else(|| Failure::engine("missing Engine receipt revision"))?;
+        Ok(())
+    }
+}
+
 pub struct Link {
     runtime: PathBuf,
     hosted: Option<JoinHandle<Result<(), earph_core::EngineError>>>,
@@ -170,9 +209,20 @@ impl Link {
     }
     /// Sends one mutation against fresh state. A changed revision earns a fresh attempt.
     pub fn mutate(&mut self, payload: Value, target: Target<'_>) -> Outcome<(Value, Vec<u8>)> {
+        self.mutate_for_owner(payload, target, None)
+    }
+    pub fn mutate_for_owner(
+        &mut self,
+        payload: Value,
+        target: Target<'_>,
+        owner: Option<&str>,
+    ) -> Outcome<(Value, Vec<u8>)> {
         let method = text(&payload["method"]);
         for _ in 0..8 {
             let state = self.state()?;
+            if owner.is_some_and(|owner| state["owner_id"] != owner) {
+                return Err(Failure::engine("the playback owner changed"));
+            }
             let session = match target {
                 Target::None => None,
                 Target::Current => state["session_id"].as_str(),

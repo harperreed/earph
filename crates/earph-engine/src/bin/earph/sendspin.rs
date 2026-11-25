@@ -3,7 +3,7 @@
 use crate::sendspin_launch;
 use crate::{
     Arguments, clock, decibel_text,
-    link::{Failure, Link, Outcome, Target, text},
+    link::{Failure, Link, Outcome, SetupRevision, Target, text},
     pairing,
     play::{INTERRUPTED, announce_output, keeps_output, prepare_output, stop_own},
 };
@@ -99,24 +99,27 @@ fn stream(
 ) -> Outcome<u8> {
     let state = link.state()?;
     let kept = keeps_output(&arguments.output, &state);
-    prepare_output(link, arguments, &state)?;
+    let mut setup = SetupRevision::from_state(&state)?;
+    prepare_output(link, &mut setup, arguments, &state)?;
     if let Some(millidecibels) = arguments.volume_millidecibels {
-        link.mutate(
+        setup.apply(
+            link,
             json!({"method": "volume.set", "millidecibels": millidecibels, "ramp_frames": 960}),
-            Target::None,
+            None,
         )?;
     }
-    let state = link.state()?;
+    let state = setup.state(link)?;
     check_buffer(&state["output"], kept)?;
     announce_output(link, &state);
-    link.mutate(
+    setup.apply(
+        link,
         json!({
             "method": "sources.sendspin.start",
             "device_id": state["output"]["device_id"],
             "drift_correction": arguments.correct_drift,
             "controller": arguments.controller,
         }),
-        Target::Exact(session),
+        Some(session),
     )?;
     let terminal = std::io::stdout().is_terminal();
     let finish = |line: &str| {
