@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "evidence_id": "local-queue-recovery-consent-linux-20261124",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-06"
+  ],
+  "requirements": {
+    "PLAY-06": "pass"
+  },
+  "acceptance_ids": [
+    "AC-09",
+    "AC-14"
+  ],
+  "acceptance": {
+    "AC-09": "pass",
+    "AC-14": "partial"
+  },
+  "scope": "Persist the local queue, restore paused and muted after process death, and prevent autonomous playback into an unverified output. AC-14 has additional physical scenarios.",
+  "previous_crash": {
+    "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+    "sha256": "93ef2e0a3416a1694580683dc6c9bef0e0e62751dae22619d26f62e2e7feacfa",
+    "commit": "b0c19356f4c7ee65164c53763e3535568a4741c7",
+    "build_id": "8eb520eace010dbda114cd7358338965c515d72a5a7c798b56e23dd04694116f",
+    "scenario": "A real playing private owner was abruptly terminated once. The same product restarted against its runtime. This qualification reused that retained observation and issued no new crash.",
+    "before": {
+      "transport": "playing",
+      "muted": false,
+      "source": "local_file",
+      "session_id": "transport-fixture",
+      "output_consented": true,
+      "active_entry_id": "local-1",
+      "decoded_position_frames": 23040,
+      "audible_position_frames": 22464,
+      "submitted_frames": 19459
+    },
+    "before_queue": [
+      {
+        "id": "local-1",
+        "path": "first.wav"
+      },
+      {
+        "id": "local-2",
+        "path": "second.wav"
+      }
+    ],
+    "restored_queue": [
+      {
+        "id": "local-1",
+        "path": "first.wav"
+      },
+      {
+        "id": "local-2",
+        "path": "second.wav"
+      }
+    ],
+    "old_owner_start_error": "STALE_SESSION",
+    "owner_changed": true,
+    "wait_ms": 150,
+    "additional_pcm_frames": 0
+  },
+  "consent_check": {
+    "commit": "b887a7916808d9cc9ac6530c0a943bca93d1430f",
+    "source_dirty": false,
+    "source_inputs_sha256": "06a81bd92985bceeeb3e3920974b9ef7bfbe31bf3910246c932a103e7c43fb53",
+    "engine_sha256": "09b8cf381053c28a79a0807ee9ec2969a8c88726c63a1d97b4fcc9502e3c25f1",
+    "platform": "Linux x86_64",
+    "backend": "Private ALSA file-to-null with an initially absent capture file. When the owner opened the native route the file appeared.",
+    "procedure": "Copy the settled queue checkpoint and recovery marker from the retained crash fixture after its recovery shutdown into an empty private runtime. Start one uninstalled owner. Read the recovered state and queue. Wait 200 ms, send the commands below using the new owner identity and current revision, and shut down normally. The archived input checkpoint and marker kept their original hashes.",
+    "checkpoint_hashes": {
+      "queue.json": "2ecc808147e6fc09c825a82bef221891676e07ea9a24450253ffcc3f8925590b",
+      "checkpoint-recovery.json": "ae0bd6962be028845caa69e8f3ae411e77aaa006c6b4fdedbc7fa83652133d2b"
+    },
+    "queue": [
+      {
+        "id": "local-1",
+        "file": "first.wav",
+        "content_sha256": "9af29f91886d28c029f539dd57c3f3e12b83af67b6ac73c9fefb81e2a69137b9"
+      },
+      {
+        "id": "local-2",
+        "file": "second.wav",
+        "content_sha256": "19a9596a994fd3648b691969e635d0f951c6ee1b0fd4b976b75eb854d65509a5"
+      }
+    ],
+    "selected": "local-1",
+    "restored_state": {
+      "transport": "paused",
+      "muted": true,
+      "source": null,
+      "output_id": null,
+      "output_consented": false,
+      "volume_policy": {
+        "hardware_cap_db": null,
+        "software_cap_db": 0.0
+      },
+      "software_gain_db": -40.0,
+      "active_entry_id": null,
+      "session_id": null,
+      "revision": 24,
+      "error": null,
+      "playback_present": false
+    },
+    "passive_wait_ms": 200,
+    "capture_after_wait": {
+      "created": false,
+      "bytes": 0
+    },
+    "state_unchanged_after_wait": true,
+    "requests": [
+      {
+        "case": "new_owner_start_before_consent",
+        "receipt": "rejected",
+        "error": "SAFETY_POLICY_BLOCKED",
+        "detail": "approve the selected output before opening it",
+        "revision": 24,
+        "muted": true,
+        "capture": {
+          "created": false,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "unmute_before_consent",
+        "receipt": "rejected",
+        "error": "SAFETY_POLICY_BLOCKED",
+        "detail": "select and approve the current output before unmuting",
+        "revision": 24,
+        "muted": true,
+        "capture": {
+          "created": false,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "fixed_arm_before_consent",
+        "receipt": "rejected",
+        "error": "SAFETY_POLICY_BLOCKED",
+        "detail": "approve the current output before arming fixed gain",
+        "revision": 24,
+        "muted": true,
+        "capture": {
+          "created": false,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "consent_for_different_device",
+        "receipt": "rejected",
+        "error": "STALE_SESSION",
+        "detail": "session or zone target changed",
+        "revision": 24,
+        "muted": true,
+        "capture": {
+          "created": false,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "resume_without_live_session",
+        "receipt": "rejected",
+        "error": "STALE_SESSION",
+        "detail": "session or zone target changed",
+        "revision": 24,
+        "muted": true,
+        "capture": {
+          "created": false,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "matching_fresh_output_consent",
+        "receipt": "applied",
+        "error": null,
+        "detail": null,
+        "revision": 25,
+        "muted": true,
+        "capture": {
+          "created": false,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "fresh_start_after_matching_output_consent",
+        "receipt": "accepted",
+        "error": null,
+        "detail": null,
+        "revision": 27,
+        "muted": true,
+        "capture": {
+          "created": true,
+          "bytes": 0
+        }
+      },
+      {
+        "case": "unmute_fixed_output_before_fresh_arming",
+        "receipt": "rejected",
+        "error": "FIDELITY_POLICY_CONFLICT",
+        "detail": "volume mode conflicts with sample preservation",
+        "revision": 27,
+        "muted": true,
+        "capture": {
+          "created": true,
+          "bytes": 0
+        }
+      }
+    ],
+    "buffered_after_explicit_start": {
+      "transport": "buffering",
+      "muted": true,
+      "source": "local_file",
+      "output_id": "fixture",
+      "output_consented": true,
+      "volume_policy": {
+        "hardware_cap_db": null,
+        "software_cap_db": 0.0
+      },
+      "software_gain_db": -40.0,
+      "active_entry_id": "local-1",
+      "session_id": "recovery-check",
+      "revision": 27,
+      "error": null,
+      "playback_present": true
+    },
+    "capture_before_graceful_shutdown": {
+      "created": true,
+      "bytes": 0
+    }
+  },
+  "source_contract": [
+    "crates/earph-engine/src/lib.rs:176 uses Session::restore_owner before serving commands. Linux and macOS share this path.",
+    "crates/earph-core/src/session.rs:752 restores configuration and the queue into a fresh owner, disarms both policies and sets paused intent. A restored fixed output starts at -40 dB or a lower saved cap.",
+    "crates/earph-core/src/session.rs:1746 requires the current saved device and profile for output.consent. Local sessions.start also requires prior consent.",
+    "crates/earph-core/src/safety.rs:112 checks gain constraints and then fixed-output arming before unmute. In this run the restored -40 dB fixed setting hit the gain check first."
+  ],
+  "existing_native_tests": {
+    "commit": "4ecfaf380801945247dcfc8a9d25f455d33c2bed",
+    "workspace_log_sha256": "f18e5241d1dc84b9083d786562c821e48dbe73e31a9b47198727b1db9b16f2f1",
+    "passed_log_lines": {
+      "restored_queue_is_paused_muted_and_rejects_old_owner_commands": 491,
+      "output_change_loses_consent_and_persisted_restore_loses_arming": 423,
+      "session::graph::tests::fixed_profile_checkpoint_restores_intent_at_lower_gain_without_runtime_authority": 145,
+      "real_owner_persists_queue_and_restarts_paused_without_output": 2197,
+      "executable_attaches_and_recovers_after_owner_process_crash": 2003
+    }
+  },
+  "limits": [
+    "One abrupt playing-owner termination, on Linux, in the earlier AC-09 run. The fresh consent checks used its recovered, settled checkpoint. They involved no further abrupt termination.",
+    "Output verification here means a fresh explicit consent command that matches the saved logical device and profile. The owner does not attest that physical hardware belongs to that identifier.",
+    "The product owner shares this recovery gate across native backends. This record does not qualify DAC unplug, system default changes, routing between two physical outputs, analog level changes, or hardware identity. They remain open under AC-14/OUT-05/SAFE-01.",
+    "The raw fixture verified zero new frames for 150 ms on the original restored owner. The second run verified that the capture file remained absent before explicit fresh approval and start. The native positive-control open produced an empty file."
+  ]
+}

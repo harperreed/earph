@@ -325,13 +325,14 @@
         "SAFE-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-engine/tests/owner.rs",
         "crates/earph-engine/tests/cli.rs",
         "evidence/dsp/final-review-verification-20261118.json",
         "evidence/local-playback/linux-canonical-20261118.json",
-        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json"
       ]
     },
     {
@@ -1885,7 +1886,8 @@
       ],
       "status": "pass",
       "evidence": [
-        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json"
       ],
       "requirement_ids": [
         "PLAY-02",
@@ -1991,7 +1993,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/local-playback/simple-player-20261121.json"
+        "evidence/local-playback/simple-player-20261121.json",
+        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json"
       ],
       "requirement_ids": [
         "PLAY-06",

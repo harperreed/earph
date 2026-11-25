@@ -26,10 +26,6 @@
     "PLAY-05": [
       "software_record"
     ],
-    "PLAY-06": [
-      "software_record",
-      "physical_setup"
-    ],
     "PLAY-07": [
       "physical_setup",
       "software_record"
@@ -441,6 +437,10 @@
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
+        "scope": "complete"
       }
     ],
     "PLAY-07": [
@@ -1651,6 +1651,10 @@
       {
         "record": "docs/evidence/local-playback/simple-player-20261121.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
+        "scope": "scoped"
       }
     ],
     "AC-21": [
@@ -1752,6 +1756,10 @@
     "AC-09": [
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
         "scope": "complete"
       }
     ],
