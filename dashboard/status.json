@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T04:19:19.346Z",
-  "headline": "After a crash, the engine restored the queue in order, paused and muted.",
-  "focus": "Verify in-flight requests through the Swift binding. Physical output recovery remains partially qualified.",
-  "summary": "On integration commit 450b833, 20 of 59 first-release requirements pass and 39 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. Restarting playback required fresh consent for the matching output and an explicit Start.",
+  "updated_at": "2026-11-25T04:24:05.904Z",
+  "headline": "Swift and Kotlin each cancelled a live wait and recovered the original queue receipt.",
+  "focus": "Complete the combined Linux verification and document the remaining gaps in signal-path reporting.",
+  "summary": "Twenty-one of 59 requirements pass and 38 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. The native GUI and API checks qualified reporting of requested, resolved and observed playback state.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Both native clients recovered the original receipt after cancellation",
+      "detail": "Swift on macOS and Kotlin on Linux each cancelled a live wait after the engine applied a queue edit. An identical retry returned the original receipt. Each run added one entry and advanced revision 12 to 13. Both passed 96 frames and 53 exact CLI comparisons, opened no native output and exited the owner normally."
+    },
+    {
+      "title": "The native GUI and API distinguished playback state",
+      "detail": "The GUI and API comparison, together with retained source evidence, qualified OBS-01. Streaming graphs still omit per-node detail. OBS-02 and the broader signal-path scenario AC-38 remain partial."
+    },
     {
       "title": "Queue recovery and fresh output consent passed",
       "detail": "A recorded crash and a checkpoint recovery test verified the saved queue order, paused transport and muted output. Playback resumed only after fresh consent matched the output and the caller requested Start. PLAY-06 passes. The physical recovery scenario AC-14 remains partial."
@@ -1387,6 +1395,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Native cancellation and playback state reporting passed",
+      "detail": "Commit edaa499 records the two native binding results. The requirement catalog now marks OBS-01 as passing. Combined Linux verification remains in progress."
+    },
     {
       "title": "Queue recovery advanced to pass",
       "detail": "Integration commit 450b833 records the recovery and output authorization evidence. The cross-runtime ownership decision and the hold on existing installations remain open."
