@@ -25,6 +25,9 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - [Rust ownership](../../evidence/foundation/graph-ownership-20261124.json) and [v1 schema compatibility](../../evidence/foundation/schema-compatibility-20261124/schema-tests.json) passed. AC-01 still lacks filter trial records for the declined DSP candidates.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. Two [separate runtimes](../../evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json) opened the same silent endpoint. ARCH-03 remains partial.
+- [Queue recovery](../../evidence/local-playback/ac09-linux-20261124/recovery-authorization.json) passed. A restored owner required matching consent and a separate Start before opening output.
+- [Swift and Kotlin](../../evidence/ffi/in-flight-cancellation-20261124.json) both cancelled a wait after the real owner applied the command. Exact replay recovered the receipt.
+- [Signal-path reporting](../../evidence/diagnostics/native-signal-path-20261124.json) passed OBS-01. Mixed-rate plans expose stage timing, but the inspector lacks their per-node details.
 - DSP-08 needs a decision for saved Low Latency profiles without a frame limit. The graph compiler currently treats the missing limit as unbounded.
 - OBS-04 still needs a decision on including qualification records in diagnostic exports.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
@@ -35,11 +38,21 @@ and [installer results](../../evidence/packaging/installer-recovery-linux-202611
 
 The [combined Linux check](../../evidence/release/integrated-control-and-decoder-linux-20261124.json) passed on the Stop, schema and decoder fixes.
 The Rust summaries reported 2,198 passes and 23 ignored results. Both installer interruption sweeps remain excluded on the shared desktop.
-The current release gate reports 19 of 59 requirements and 15 of 41 scenarios passing.
+That run recorded 19 of 59 requirements and 15 of 41 scenarios passing. Read the live catalog for later qualifications.
 
 The [earlier integrated Linux check](../../evidence/release/integrated-software-check-20261124.json) passed under the same exclusions.
 It includes the desktop capability compatibility check and the loopback renderer discovery regression.
 All four catalog, evidence, dependency and SBOM checks passed. The release gate still reports outstanding requirements.
+
+### Pending ownership decision
+
+ADR 0004 locks one runtime. Two same-user runtimes can still open the same named software output.
+The proposed rule reserves the exact backend and endpoint before native open, including muted PCM and DoP preparation.
+It would refuse a second Earph opener with `SOURCE_BUSY`.
+ALSA configuration aliases can name one physical device differently. Separate configurations can also reuse a name for different sinks.
+The decision affects applications and tests that deliberately share a mixable output.
+If approved, verify same-name contention, distinct endpoints, shutdown and crash release, and uncertain native teardown.
+Keep cross-user and physical-device exclusivity outside this evidence until separately qualified.
 
 ## Completion rule
 
