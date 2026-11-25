@@ -28,6 +28,10 @@ It admits only the pinned GraphPrepare or its exact fresh GraphCommit token and 
 `GraphJobRequest.renderer_application` and `GraphActivationRequest.renderer_application` carry the binding.
 Profile application and renderer application remain exclusive.
 Preparation completion and activation acknowledgement recheck renderer authority.
+The active renderer graph belongs to the source session.
+The checkpoint retains the locally configured graph and profile, including a graph identical to the renderer grant.
+An explicit Sendspin takeover retires the renderer graph with the outgoing source.
+If a local graph remains configured, Earph refuses the takeover and keeps the current playback.
 The existing five-second preparation deadline and thirty-second token lifetime remain intact.
 
 Stop, revocation, expiry, replacement, and competing local graph work invalidate the continuation.
