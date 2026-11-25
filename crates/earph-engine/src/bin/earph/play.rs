@@ -299,7 +299,17 @@ fn play(
     let takeover = !state["session_id"].is_null()
         && state["session_id"] == incumbent["session_id"]
         && idle(&state);
-    setup.apply(link,json!({"method":"sessions.start","source":"local_file","device_id":state["output"]["device_id"],"takeover":takeover,"seekable":true}),Some(session))?;
+    setup.apply(
+        link,
+        json!({
+            "method": "sessions.start",
+            "source": "local_file",
+            "device_id": state["output"]["device_id"],
+            "takeover": takeover,
+            "seekable": true,
+        }),
+        Some(session),
+    )?;
     let prepared = link.wait(
         Duration::from_secs(30),
         "the first file to prepare",
