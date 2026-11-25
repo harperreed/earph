@@ -447,6 +447,14 @@
       {
         "record": "docs/evidence/network/ac12-linux-20261125/clean-owner.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-local-soap-linux-20261125/handoff-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-06": [
@@ -1659,6 +1667,10 @@
       {
         "record": "docs/evidence/foundation/graph-ownership-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/candidate-filters-20261125/verification.json",
+        "scope": "complete"
       }
     ],
     "AC-03": [
@@ -1922,6 +1934,14 @@
       },
       {
         "record": "docs/evidence/network/ac12-linux-20261125/clean-owner.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-local-soap-linux-20261125/handoff-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
         "scope": "scoped"
       }
     ],

@@ -315,7 +315,9 @@
         "evidence/network/dual-network-handoff-baseline-linux-20261125.json",
         "evidence/network/ac12-linux-20261125/handoff-events.json",
         "evidence/network/ac12-linux-20261125/tagged-output-analysis.json",
-        "evidence/network/ac12-linux-20261125/clean-owner.json"
+        "evidence/network/ac12-linux-20261125/clean-owner.json",
+        "evidence/local-playback/ac12-local-soap-linux-20261125/handoff-events.json",
+        "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json"
       ]
     },
     {
@@ -1738,10 +1740,11 @@
         "architecture-check.txt",
         "offline-output.sha256"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/foundation/verification.json",
-        "evidence/foundation/graph-ownership-20261124.json"
+        "evidence/foundation/graph-ownership-20261124.json",
+        "evidence/foundation/candidate-filters-20261125/verification.json"
       ],
       "requirement_ids": [
         "ARCH-01",
@@ -1986,7 +1989,9 @@
         "evidence/network/dual-network-handoff-baseline-linux-20261125.json",
         "evidence/network/ac12-linux-20261125/handoff-events.json",
         "evidence/network/ac12-linux-20261125/tagged-output-analysis.json",
-        "evidence/network/ac12-linux-20261125/clean-owner.json"
+        "evidence/network/ac12-linux-20261125/clean-owner.json",
+        "evidence/local-playback/ac12-local-soap-linux-20261125/handoff-events.json",
+        "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json"
       ],
       "requirement_ids": [
         "PLAY-05"
