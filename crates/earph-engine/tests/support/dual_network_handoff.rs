@@ -95,8 +95,8 @@ impl Media {
     }
 }
 
-fn authorize(bench: &Bench, ip: Ipv4Addr, media: &Media) -> SocketAddrV4 {
-    let origin = media.uri.strip_suffix("/tagged.flac").unwrap();
+fn authorize(bench: &Bench, ip: Ipv4Addr, uri: &str) -> SocketAddrV4 {
+    let origin = uri.strip_suffix("/tagged.flac").unwrap();
     bench.apply(json!({"method":"sources.grants.replace","expected_generation":0,"lifetime_ms":60000,"grants":{"origins":[{"origin":origin,"pins":[ip],"roots_der":[]}]}}));
     let state = bench.state();
     let format = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo","precision":"float64","max_quantum_frames":512});
@@ -182,27 +182,41 @@ fn check_fence(bench: &Bench, old: &Value, new: &Value) {
     assert_eq!(bench.state()["session_id"], new["session_id"]);
 }
 
-fn compare(capture: &[u8], http_first: bool, local: bool) -> Value {
+/// Compare the symmetric-channel source and the complementary-channel source independently.
+fn compare(capture: &[u8], direction: &str) -> Value {
+    let (symmetric_key, complementary_key) = match direction {
+        "http-first" | "sendspin-first" => ("http_frames", "sendspin_frames"),
+        "http-to-local" | "local-to-http" => ("http_frames", "local_frames"),
+        "local-to-sendspin" | "sendspin-to-local" => ("local_frames", "sendspin_frames"),
+        _ => unreachable!(),
+    };
+    let symmetric_first = matches!(
+        direction,
+        "http-first" | "http-to-local" | "local-to-sendspin"
+    );
     let kinds = classify(capture);
-    let http = frames_of(capture, &kinds, Frame::Local);
+    let symmetric = frames_of(capture, &kinds, Frame::Local);
     let stream = frames_of(capture, &kinds, Frame::Stream);
-    let original = http_samples();
-    assert!(!http.is_empty());
-    if http_first {
+    let mut original = http_samples();
+    if symmetric_key == "local_frames" {
+        original.truncate(PATTERN_FRAMES * 4);
+    }
+    assert!(!symmetric.is_empty());
+    if symmetric_first {
         assert!(
-            http.len() < original.len() && original.starts_with(&http),
-            "HTTP prefix mismatch: {} bytes",
-            http.len()
+            symmetric.len() < original.len() && original.starts_with(&symmetric),
+            "symmetric source prefix mismatch: {} bytes",
+            symmetric.len()
         );
     } else {
         assert!(
-            http == original,
-            "HTTP output mismatch: {} bytes",
-            http.len()
+            symmetric == original,
+            "symmetric output mismatch: {} bytes",
+            symmetric.len()
         );
     }
     let wave = pattern();
-    if local && !http_first {
+    if direction == "local-to-http" {
         assert!(
             !stream.is_empty() && stream.len() < wave.len() && wave.starts_with(&stream),
             "outgoing WAV prefix mismatch"
@@ -215,14 +229,14 @@ fn compare(capture: &[u8], http_first: bool, local: bool) -> Value {
         );
     }
     assert!(!kinds.contains(&Frame::Retired));
-    let (old, new) = if http_first {
+    let (old, new) = if symmetric_first {
         (Frame::Local, Frame::Stream)
     } else {
         (Frame::Stream, Frame::Local)
     };
     let first_new = kinds.iter().position(|kind| *kind == new).unwrap();
     assert!(!kinds[first_new..].contains(&old));
-    json!({"captured_frames":kinds.len(),"http_frames":http.len()/4,(if local {"local_frames"} else {"sendspin_frames"}):stream.len()/4,"first_replacement_frame":first_new,"retired_tags":0,"old_frames_after_fresh":0,"different_samples_in_compared_frames":0})
+    json!({"captured_frames":kinds.len(),(symmetric_key):symmetric.len()/4,(complementary_key):stream.len()/4,"first_replacement_frame":first_new,"retired_tags":0,"old_frames_after_fresh":0,"different_samples_in_compared_frames":0})
 }
 
 fn start_http_output(bench: &Bench, renderer: SocketAddrV4, uri: &str, dir: &Path) {
@@ -235,6 +249,48 @@ fn start_http_output(bench: &Bench, renderer: SocketAddrV4, uri: &str, dir: &Pat
             .unwrap_or(0)
             >= 4096
     });
+}
+
+fn retire_file(gate: &Gate, path: &Path) -> Value {
+    // Replace the far tail on the same inode while the outgoing native write is still held.
+    // The WAV header and file length stay exact. The tag cannot match either source.
+    use std::os::unix::fs::FileExt;
+    const TAG_START_FRAME: usize = 36000;
+    let tag = retired_pattern((PATTERN_FRAMES - TAG_START_FRAME) as u16);
+    let held = gate.held_bytes();
+    fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .write_all_at(&tag, (44 + 4 * TAG_START_FRAME) as u64)
+        .unwrap();
+    json!({"old_output_bytes_held_at_takeover":held,"retired_file_tail_start_frame":TAG_START_FRAME,"retired_file_frames_written_after_takeover":tag.len()/4})
+}
+
+fn retire_peer(mut peer: peer::PlayerPeer, due: i64, tag: &[u8]) -> Value {
+    use tokio_tungstenite::tungstenite::{Error as PeerError, error::ProtocolError};
+    let accepted = match peer.try_send_chunk(due + 25_000, tag) {
+        Ok(()) => true,
+        Err(
+            PeerError::ConnectionClosed
+            | PeerError::AlreadyClosed
+            | PeerError::Protocol(ProtocolError::SendAfterClosing),
+        ) => false,
+        Err(PeerError::Io(error))
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::BrokenPipe
+                    | std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::NotConnected
+            ) =>
+        {
+            false
+        }
+        Err(error) => panic!("unexpected retired Sendspin write error: {error}"),
+    };
+    let goodbye = peer.serve_to_close("retired source closes after takeover");
+    assert_eq!(goodbye, Some(json!({"reason":"user_request"})));
+    json!({"retired_frames_scheduled_before_takeover":CHUNK_FRAMES,"retired_frames_attempted_after_takeover":CHUNK_FRAMES,"retired_transport_accepted_write":accepted,"goodbye":goodbye})
 }
 
 fn local_handoff(
@@ -285,19 +341,7 @@ fn local_handoff(
         stage(bench, renderer, &media.uri);
         new = play_http(bench, renderer);
         check_fence(bench, &old, &new);
-        // Replace the far tail on the same inode while the outgoing native write is still held.
-        // The WAV header and file length stay exact. The tag cannot match either source.
-        use std::os::unix::fs::FileExt;
-        const TAG_START_FRAME: usize = 36000;
-        let tag = retired_pattern((PATTERN_FRAMES - TAG_START_FRAME) as u16);
-        let held = gate.held_bytes();
-        fs::OpenOptions::new()
-            .write(true)
-            .open(path)
-            .unwrap()
-            .write_all_at(&tag, (44 + 4 * TAG_START_FRAME) as u64)
-            .unwrap();
-        late = json!({"old_output_bytes_held_at_takeover":held,"retired_file_tail_start_frame":TAG_START_FRAME,"retired_file_frames_written_after_takeover":tag.len()/4});
+        late = retire_file(gate, &path);
         write_json(dir, "handoff", &json!({"old":old,"new":new,"late":late}));
         gate.open();
         media.finish();
@@ -312,11 +356,18 @@ fn local_handoff(
 pub(super) fn run(arguments: &[String]) {
     let [owner, ip, flac, direction, output] = arguments else {
         panic!(
-            "dual-handoff OWNER PRIVATE_IPV4 FLAC (http-first|sendspin-first|local-to-http|http-to-local) RESULT_DIRECTORY"
+            "dual-handoff OWNER PRIVATE_IPV4 FLAC (http-first|sendspin-first|local-to-http|http-to-local|local-to-sendspin|sendspin-to-local) RESULT_DIRECTORY"
         );
     };
     let ip: Ipv4Addr = ip.parse().unwrap();
     assert!(ip.is_private(), "select the isolated fixture address");
+    if matches!(
+        direction.as_str(),
+        "local-to-sendspin" | "sendspin-to-local"
+    ) {
+        local_sendspin(Path::new(owner), ip, direction, Path::new(output));
+        return;
+    }
     let local = matches!(direction.as_str(), "http-to-local" | "local-to-http");
     let http_first = match direction.as_str() {
         "http-first" | "http-to-local" => true,
@@ -330,7 +381,7 @@ pub(super) fn run(arguments: &[String]) {
         ip.into(),
         Some(Path::new(owner)),
     );
-    let renderer = authorize(&bench, ip, &media);
+    let renderer = authorize(&bench, ip, &media.uri);
     let dir = Path::new(output);
     fs::create_dir(dir).unwrap();
     let preview = bench.query("diagnostics.preview");
@@ -375,42 +426,122 @@ pub(super) fn run(arguments: &[String]) {
         peer.send_chunk(due, &tag);
         new = play_http(&bench, renderer);
         check_fence(&bench, &old, &new);
-        use tokio_tungstenite::tungstenite::{Error as PeerError, error::ProtocolError};
-        let accepted = match peer.try_send_chunk(due + 25_000, &tag) {
-            Ok(()) => true,
-            Err(
-                PeerError::ConnectionClosed
-                | PeerError::AlreadyClosed
-                | PeerError::Protocol(ProtocolError::SendAfterClosing),
-            ) => false,
-            Err(PeerError::Io(error))
-                if matches!(
-                    error.kind(),
-                    std::io::ErrorKind::BrokenPipe
-                        | std::io::ErrorKind::ConnectionReset
-                        | std::io::ErrorKind::NotConnected
-                ) =>
-            {
-                false
-            }
-            Err(error) => panic!("unexpected retired Sendspin write error: {error}"),
-        };
-        let goodbye = peer.serve_to_close("retired source closes after SOAP Play");
-        assert_eq!(goodbye, Some(json!({"reason":"user_request"})));
-        late = json!({"retired_frames_scheduled_before_takeover":CHUNK_FRAMES,"retired_frames_attempted_after_takeover":CHUNK_FRAMES,"retired_transport_accepted_write":accepted,"goodbye":goodbye});
+        late = retire_peer(peer, due, &tag);
         write_json(dir, "handoff", &json!({"old":old,"new":new,"late":late}));
         media.finish();
         unmute_http(&bench, renderer, dir);
         bench.wait("HTTP ran to EOF", |b| b.state()["transport"] == "idle");
     }
+    report(
+        bench,
+        dir,
+        direction,
+        bundle["running_build"].clone(),
+        old,
+        new,
+        late,
+    );
+}
+fn report(
+    bench: Bench,
+    dir: &Path,
+    direction: &str,
+    build: Value,
+    old: Value,
+    new: Value,
+    late: Value,
+) {
     let capture = bench.capture();
     fs::write(dir.join("capture.pcm"), &capture).unwrap();
-    let compared = compare(&capture, http_first, local);
-    let result = json!({"direction":direction,"build":bundle["running_build"],"outgoing":{"source":old["source"],"epochs":old["epochs"]},"incoming":{"source":new["source"],"epochs":new["epochs"]},"same_owner":true,"metadata_only_preserved_owner_and_epochs":true,"retired_stop":"STALE_SESSION","late_delivery":late,"comparison":compared});
+    let compared = compare(&capture, direction);
+    let result = json!({"direction":direction,"build":build,"outgoing":{"source":old["source"],"epochs":old["epochs"]},"incoming":{"source":new["source"],"epochs":new["epochs"]},"same_owner":true,"metadata_only_preserved_owner_and_epochs":true,"retired_stop":"STALE_SESSION","late_delivery":late,"comparison":compared});
     fs::write(
         dir.join("result.json"),
         serde_json::to_vec_pretty(&result).unwrap(),
     )
     .unwrap();
     println!("{result}");
+}
+
+fn local_sendspin(owner: &Path, ip: Ipv4Addr, direction: &str, dir: &Path) {
+    let local_first = direction == "local-to-sendspin";
+    let bench = Bench::spawn(server_public(), Some(!local_first), ip.into(), Some(owner));
+    let listener = TcpListener::bind((ip, 0)).unwrap();
+    let uri = format!("http://{}/tagged.flac", listener.local_addr().unwrap());
+    let renderer = authorize(&bench, ip, &uri);
+    let path = bench.queue_wave(&http_samples()[..PATTERN_FRAMES * 4]);
+    fs::create_dir(dir).unwrap();
+    let preview = bench.query("diagnostics.preview");
+    let bundle: Value = serde_json::from_str(preview["report"]["bytes"].as_str().unwrap()).unwrap();
+    let old;
+    let new;
+    let late;
+    if local_first {
+        assert_eq!(
+            bench.start_local("outgoing-file", false)["status"],
+            "accepted"
+        );
+        bench.play_local();
+        let gate = bench.gate.as_ref().unwrap();
+        bench.wait("local frames fill the held output", |_| {
+            gate.held_bytes() >= 32768
+        });
+        old = bench.state();
+        assert_eq!(old["transport"], "playing");
+        stage(&bench, renderer, &uri);
+        let refused = bench.start("replacement-player");
+        assert_eq!(refused["error"]["code"], "SOURCE_BUSY", "{refused}");
+        assert_eq!(bench.state()["session_id"], old["session_id"]);
+        let started = bench.takeover("replacement-player");
+        assert_eq!(started["status"], "accepted", "{started}");
+        new = bench.state();
+        assert_eq!(new["source"], "sendspin");
+        check_fence(&bench, &old, &new);
+        late = retire_file(gate, &path);
+        gate.open();
+        let mut peer = bench.attach();
+        bench.stream(&mut peer);
+        bench.end("sessions.stop");
+    } else {
+        let mut peer = bench.connect("outgoing-player");
+        bench.stream(&mut peer);
+        old = bench.state();
+        stage(&bench, renderer, &uri);
+        let tag = retired_pattern(CHUNK_FRAMES as u16);
+        let due = peer.server_now_us() + 1_000_000;
+        peer.send_chunk(due, &tag);
+        let refused = bench.start_local("replacement-file", false);
+        assert_eq!(refused["error"]["code"], "SOURCE_BUSY", "{refused}");
+        assert_eq!(bench.state()["session_id"], old["session_id"]);
+        let started = bench.start_local("replacement-file", true);
+        assert_eq!(started["status"], "accepted", "{started}");
+        new = bench.state();
+        assert_eq!(new["source"], "local_file");
+        late = retire_peer(peer, due, &tag);
+        check_fence(&bench, &old, &new);
+        bench.play_local();
+        bench.wait("replacement file reached EOF", |b| {
+            b.state()["transport"] == "idle"
+        });
+    }
+    // Staging the renderer metadata during playback must never fetch the URI.
+    listener.set_nonblocking(true).unwrap();
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    write_json(
+        dir,
+        "handoff",
+        &json!({"old":old,"new":new,"late":late,"staged_uri_fetched":false}),
+    );
+    report(
+        bench,
+        dir,
+        direction,
+        bundle["running_build"].clone(),
+        old,
+        new,
+        late,
+    );
 }

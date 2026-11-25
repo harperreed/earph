@@ -3,15 +3,15 @@
 # ABOUTME: Packages local binaries and generated audio. It pulls no images and publishes no host ports.
 set -euo pipefail
 if [[ $# -lt 3 || $# -gt 4 || ! -x $1 || ! -x $2 || $3 != /* || -e $3 ]]; then
-    echo 'Usage: scripts/qualify-network-handoff ENGINE_BINARY SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY [http-first|sendspin-first|local-to-http|http-to-local]' >&2
+    echo 'Usage: scripts/qualify-network-handoff ENGINE_BINARY SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY [http-first|sendspin-first|local-to-http|http-to-local|local-to-sendspin|sendspin-to-local]' >&2
     exit 2
 fi
 engine=$(realpath "$1")
 driver=$(realpath "$2")
 result=$3
-directions=(http-first sendspin-first local-to-http http-to-local)
+directions=(http-first sendspin-first local-to-http http-to-local local-to-sendspin sendspin-to-local)
 if [[ $# == 4 ]]; then
-    case $4 in http-first|sendspin-first|local-to-http|http-to-local) directions=("$4") ;; *) echo "Unknown handoff direction" >&2; exit 2 ;; esac
+    case $4 in http-first|sendspin-first|local-to-http|http-to-local|local-to-sendspin|sendspin-to-local) directions=("$4") ;; *) echo "Unknown handoff direction" >&2; exit 2 ;; esac
 fi
 umask 077
 mkdir "$result"
