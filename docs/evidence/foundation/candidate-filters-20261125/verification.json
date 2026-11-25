@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "evidence_id": "ac01-candidate-filter-trials-linux-20261125",
+  "date_utc": "2026-11-25",
+  "acceptance_ids": [
+    "AC-01"
+  ],
+  "status": "pass",
+  "scope": "M0 architecture and dependency spike, using the retained workspace and offline records plus isolated filter trials.",
+  "earph_base_commit": "9fcb90da06481b9eeda5e7065939a50d60e8bab6",
+  "combined_evidence": {
+    "architecture_and_offline_renders": {
+      "path": "docs/evidence/foundation/graph-ownership-20261124.json",
+      "sha256": "b707a7c71d17eedf6a9500b85b72bf2daecdfc66a0832dcc3ce5186f64e665df"
+    },
+    "candidate_and_protocol_decisions": {
+      "path": "docs/evidence/release/dependency-protocol-pins-20261124.json",
+      "sha256": "566f411cdbc8b150c94741e12a62434c91b54b72b78e8888c76aea5c204be083"
+    },
+    "dependency_inventory": {
+      "path": "docs/dependency-lock.json",
+      "sha256": "4175e9ed1c5b272d99869d79dd142c5b3f9d051255fe832207c70b286f8c8aa5"
+    },
+    "historical_workspace_checks": [
+      {
+        "path": "docs/evidence/dsp/linux-final-review-canonical-20261118.json",
+        "sha256": "59939818550912c8477fc5e161da4bc8d3c435fdc914e5302ccf33d433a90731"
+      },
+      {
+        "path": "docs/evidence/dsp/macos-final-review-canonical-20261118.json",
+        "sha256": "164714fc6cc915e62c920b936f97ef44fba79f79f13a7878eee909a26998bf6f"
+      }
+    ],
+    "conclusion": "The architecture record traces stable Earph types and verifies 288 archived offline renders. Its referenced Linux and macOS workspace checks passed at their recorded revisions. Both previously unexercised filter candidates now produced measured PCM. Production support classifications and dependency decisions stayed unchanged."
+  },
+  "environment": {
+    "os": "Linux",
+    "architecture": "x86_64",
+    "rustc": "1.98.1 (48a229cea 2026-09-01)",
+    "cargo_profile": "dev"
+  },
+  "candidates": {
+    "camilladsp": {
+      "production_disposition": "not_adopted",
+      "qualified_route": "CamillaDSP RawFile capture, prepared Conv Values filter and File playback",
+      "revision": "05e9cfcdf43c0dfe078ed3feb8af4c8bd701fd74",
+      "tag": "v4.1.3",
+      "earph_revision_reference": "docs/correction-text-import.md",
+      "upstream_source": "https://github.com/HEnquist/camilladsp/tree/05e9cfcdf43c0dfe078ed3feb8af4c8bd701fd74",
+      "release_asset": "https://github.com/HEnquist/camilladsp/releases/download/v4.1.3/camilladsp-linux-amd64.tar.gz",
+      "release_asset_sha256": "55f5ec2ed80fcc79a543672f9f89ace4557d290d80584ef31ee0442111bd0b11",
+      "executable_sha256": "e69090287d9af87eeb5720d59cf8ebf8cab1ed3adbe24de1dd60b66a47f5385b",
+      "config_check_exit": 0,
+      "render_exit": 0
+    },
+    "rustfft": {
+      "production_disposition": "not_adopted",
+      "qualified_route": "RustFFT f64 planner, 512-point forward/inverse transforms and frequency-domain FIR convolution with 256-frame overlap-add.",
+      "version": "6.4.1",
+      "source_revision": "4758ab0dd6f256c50ac8987c75c9cb96152dc2ca",
+      "source": "https://docs.rs/rustfft/6.4.1/rustfft/",
+      "crate_sha256": "21db5f9893e91f41798c88680037dba611ca6674703c1a18601b01a72c8adb89",
+      "trial_binary_sha256": "d0a0afbe105e8016bc00746be128a366e7afcd9288497900fbf4db70644e0ce2",
+      "render_exit": 0,
+      "pin_basis": "ADR 0008 records no production revision. This trial pins the locally available published 6.4.1 crate. Its packaged VCS metadata identifies the source revision. Its FFT size follows the original DSP node decision."
+    }
+  },
+  "validation": "One deterministic mono input crosses three 256-frame boundaries. Two trailing zeros preserve the full three-tap FIR response in the capture interval. The reference computes each sample with the direct time-domain sum. Both file lengths must match and every finite sample must meet the absolute-error limit.",
+  "observations": {
+    "frames": 1024,
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "format": "f64le",
+    "taps": [
+      0.5,
+      0.25,
+      -0.125
+    ],
+    "absolute_error_limit": 1e-12,
+    "camilladsp_version": "CamillaDSP 4.1.3 (05e9cfc)",
+    "fixture_sha256": {
+      "config.yml": "1b4268541ac1d1a37b2944c5de240c2d21bbf957f57f14b343e46b7e07e7706c",
+      "input.f64le": "43cd0ef1d69fdea7f193b4c8821695cd5a69a0cd412a4985728727c97f79ddf4",
+      "taps.f64le": "8b579b7634a8c0e9ffc0bebdd92f48ce20a28a47ed3ddd2d36126db0d4db2be9",
+      "reference.f64le": "14422152a8acb504fd71204a32951740163a726c905722bc3f07598fc4a507e7"
+    },
+    "renders": {
+      "camilla": {
+        "frames": 1024,
+        "output_sha256": "56637cf3e83dcc1a9084bcb2d25a54bcd05b4708d9fa3eb6f6524ec8920881b2",
+        "max_absolute_error": 1.6653345369377348e-16
+      },
+      "rustfft": {
+        "frames": 1024,
+        "output_sha256": "ee3765fd75fbe055026f00f6dfe5639095c5c58e57da7eaf4cec154cf777e2d3",
+        "max_absolute_error": 6.938893903907228e-17
+      }
+    }
+  },
+  "fixture_files": [
+    {
+      "path": "docs/evidence/foundation/candidate-filters-20261125/Cargo.toml",
+      "sha256": "dee24a9c7191c9df12564d7bfc554e73ea64e621ae9d21e828dfd0ca3a976c74"
+    },
+    {
+      "path": "docs/evidence/foundation/candidate-filters-20261125/Cargo.lock",
+      "sha256": "3d7918abbc0bce2d2290dd52fd35c5f17c7a7acd3581bb00dd45cc14b6737adb"
+    },
+    {
+      "path": "docs/evidence/foundation/candidate-filters-20261125/filter-trial.rs",
+      "sha256": "56586995a4d877aa48ad2e1a26a1adf584687836585839f07bb61432713b309a"
+    },
+    {
+      "path": "docs/evidence/foundation/candidate-filters-20261125/qualify.py",
+      "sha256": "3d16635e25190c425525f1cf530f98aed81023cae584b5017670d9af265756ba"
+    }
+  ],
+  "reproduction": [
+    "Use the listed Linux amd64 CamillaDSP release archive. Verify the archive SHA-256, then extract only its camilladsp executable.",
+    "From this fixture directory, run cargo +1.98.1 build --locked --target-dir /path/to/scratch-build. With cached crates, add --offline.",
+    "Run uv run --no-project qualify.py /path/to/camilladsp /path/to/scratch-build/debug/filter-trial /path/to/new-run. The runner creates the input and reference, checks the config, renders both candidates, and prints frame counts, hashes and errors."
+  ],
+  "limits": [
+    "This trial exercises the upstream CamillaDSP file pipeline and RustFFT library outside the Earph product process. Neither software candidate became a shipped backend or dependency.",
+    "The captured output hashes identify this run. The numerical criterion for another CPU or FFT planner is the absolute sample-error bound.",
+    "The record covers one offline FIR per candidate. It provides no physical-device, broad numerical equivalence, CPU margin, or distribution qualification."
+  ]
+}

@@ -1,0 +1,16 @@
+# ABOUTME: Pins RustFFT for the isolated AC-01 filter qualification.
+# ABOUTME: Keeps the candidate outside Earph's product workspace.
+[package]
+name = "earph-rustfft-candidate-trial"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+rustfft = "=6.4.1"
+
+[[bin]]
+name = "filter-trial"
+path = "filter-trial.rs"
