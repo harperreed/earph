@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "evidence_id": "typed-owner-control-linux-20261124",
+  "status": "pass",
+  "date": "2026-11-24",
+  "requirement_ids": [
+    "CTL-01"
+  ],
+  "requirements": {
+    "CTL-01": "pass"
+  },
+  "acceptance_ids": [
+    "AC-02",
+    "AC-36"
+  ],
+  "acceptance": {
+    "AC-02": "partial",
+    "AC-36": "pass"
+  },
+  "scope": "Typed owner commands and refusals, authoritative state snapshots, discoverable capabilities, sequenced state events and two asynchronous receipt lifecycles. Covers the requirement text in docs/SPEC.md. Cross-surface and concurrency scenarios have wider procedures.",
+  "commit": "cf8ad383843048c09ca476565190cc6bd790ad8c",
+  "build_id": "c991d54601bd49194644e56e6bcab39138e4227f1d11a99e7a56812bc437bed4",
+  "source_inputs_sha256": "c3d9e3077af8b739a1e9f826c9b96422081d08685f94a3301ce8e8eda87dc23a",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "dirty": false,
+  "platform": "Linux x86_64, workspace debug binary copied privately before the run.",
+  "procedure": [
+    "Start a real owner with an empty private runtime and a stub-free ALSA configuration containing only the null plug-in. The run never selects an output, consents or calls a playback command.",
+    "Send schema-1 JSON through the native framed Unix socket. Use the same uninstalled engine request CLI to replay identical request bytes. Retain raw request and reply bytes before JSON decoding.",
+    "Append one queue entry and replay it. Submit a stale-revision append, an unsupported method, and an unsupported field on owner.shutdown. Compare state before and after the refusals.",
+    "Create a saved bypass profile without applying it. Inspect a nonexistent private package. For each operation, observe its first receipt, poll the same request to a terminal receipt, then compare the raw terminal reply with a direct native replay.",
+    "Read owner-sequenced events, resume after the first event and at head, and submit future and wrong-owner cursors. Check the final queue and close the silent owner normally."
+  ],
+  "typed_contract": {
+    "command_enum": "crates/earph-core/src/control.rs:136",
+    "envelope": "crates/earph-core/src/control.rs:554",
+    "decoder": "crates/earph-core/src/control.rs:813",
+    "receipt_status": "crates/earph-core/src/control.rs:865",
+    "query_result": "crates/earph-core/src/control.rs:874",
+    "receipt": "crates/earph-core/src/control.rs:921",
+    "event_page": "crates/earph-core/src/session_diagnostics.rs:616",
+    "ingress_before_dispatch": "crates/earph-engine/src/ipc.rs:53"
+  },
+  "observed_result": {
+    "wire": "Native one-MiB bounded, big-endian length-prefixed JSON on a mode-0600 Unix socket. Matching bytes rechecked through the uninstalled engine request CLI.",
+    "initial": {
+      "revision": 0,
+      "event_sequence": 0,
+      "session_id": null,
+      "source": null,
+      "transport": "idle",
+      "muted": true,
+      "output": null,
+      "output_id": null,
+      "output_consented": false,
+      "playback": null,
+      "operation": null,
+      "error": null,
+      "shutdown_requested": false
+    },
+    "final_state": {
+      "revision": 2,
+      "event_sequence": 2,
+      "session_id": null,
+      "source": null,
+      "transport": "idle",
+      "muted": true,
+      "output": null,
+      "output_id": null,
+      "output_consented": false,
+      "playback": null,
+      "operation": null,
+      "error": null,
+      "shutdown_requested": false
+    },
+    "capabilities": {
+      "result_kind": "capabilities",
+      "sections": [
+        "devices",
+        "diagnostics",
+        "output_activity",
+        "physical_output",
+        "profiles",
+        "schema_version",
+        "sources"
+      ],
+      "schema_version": 1,
+      "advertised_device_methods": [
+        "devices.list",
+        "devices.inspect"
+      ],
+      "package_format": "directory",
+      "diagnostic_methods": [
+        "signal_path.get",
+        "metrics.get",
+        "events.get",
+        "diagnostics.preview",
+        "diagnostics.export",
+        "diagnostics.inspect",
+        "diagnostics.cancel"
+      ],
+      "max_events_per_page": 128,
+      "retained_events": 1024
+    },
+    "supported_append": {
+      "request_id": "append",
+      "status": "applied",
+      "revision": 1,
+      "error": null,
+      "result_kind": null,
+      "reply_sha256": "694f807485ebefd8aa16f1e393d635c655efa4d47dbb506f06819ff3c1ddb98f"
+    },
+    "exact_append_replay": {
+      "request_id": "append",
+      "status": "applied",
+      "revision": 1,
+      "error": null,
+      "result_kind": null,
+      "reply_sha256": "694f807485ebefd8aa16f1e393d635c655efa4d47dbb506f06819ff3c1ddb98f"
+    },
+    "queue_after_all_commands": [
+      {
+        "id": "local-1",
+        "path": "typed-fixture.wav",
+        "status": {
+          "state": "unprepared"
+        }
+      }
+    ],
+    "refusals": {
+      "stale-revision": {
+        "request_id": "stale-revision",
+        "status": "rejected",
+        "revision": 1,
+        "error": "STALE_REVISION",
+        "result_kind": null,
+        "reply_sha256": "83e2012a622795b81e2612c62d8155768f05392cfaf8393b8d1fdac1e4c58d92"
+      },
+      "unknown": {
+        "request_id": null,
+        "status": null,
+        "revision": null,
+        "error": "CAPABILITY_UNSUPPORTED",
+        "result_kind": null,
+        "reply_sha256": "c172d0a8d09993bf3d3cee29842db939e44aab5023289651efefd4472bc21dfd"
+      },
+      "unknown-field": {
+        "request_id": null,
+        "status": null,
+        "revision": null,
+        "error": "ASSET_INVALID",
+        "result_kind": null,
+        "reply_sha256": "8d968c3b444a2dc98e008d8d96de3776ad26aef298ce5ce41aa9addf0eececd3"
+      }
+    },
+    "state_unchanged_after_refusals": true,
+    "asynchronous": {
+      "successful_persisted_profile": {
+        "request_sha256": "c581bb634b091ee3d3d6cf429ef1b261b1f793c00b887da80cc7cbbe153c4248",
+        "first": {
+          "request_id": "create",
+          "status": "accepted",
+          "revision": 1,
+          "error": null,
+          "result_kind": null,
+          "reply_sha256": "660b996cc0cf70f216234b36d004d3e9e779e2e520a3604c8ad8ab062d1cbb67"
+        },
+        "terminal_cli": {
+          "request_id": "create",
+          "status": "applied",
+          "revision": 2,
+          "error": null,
+          "result_kind": "profile_saved",
+          "reply_sha256": "e7b55ef24b957abfd7cbb621febc18806949246bfd25302963a572f7e178bdee"
+        },
+        "terminal_api_replay": {
+          "request_id": "create",
+          "status": "applied",
+          "revision": 2,
+          "error": null,
+          "result_kind": "profile_saved",
+          "reply_sha256": "e7b55ef24b957abfd7cbb621febc18806949246bfd25302963a572f7e178bdee"
+        },
+        "polls": 1
+      },
+      "saved_profile_readback": {
+        "id": "typed-contract",
+        "revision": 1,
+        "sha256": "0a309c449669ebae9e79221f723d429a7923599ba9de1680eba3f71f85b19738"
+      },
+      "failed_missing_package": {
+        "request_sha256": "20e06a43b670907efb7cc1f6ad6868d82d611af440a0fd31cfc05791bf5c3b87",
+        "first": {
+          "request_id": "missing",
+          "status": "accepted",
+          "revision": 2,
+          "error": null,
+          "result_kind": null,
+          "reply_sha256": "99ef6dcf2ace8c54c3c9ea5a79e0530849d9d8aa642548c7b994f51861dddb38"
+        },
+        "terminal_cli": {
+          "request_id": "missing",
+          "status": "failed",
+          "revision": 2,
+          "error": "ASSET_INVALID",
+          "result_kind": "profile_package_issue",
+          "reply_sha256": "758075519a1a3a52b1fa17011864085d35ce958a4a7d6ad444dedff7d03906f4"
+        },
+        "terminal_api_replay": {
+          "request_id": "missing",
+          "status": "failed",
+          "revision": 2,
+          "error": "ASSET_INVALID",
+          "result_kind": "profile_package_issue",
+          "reply_sha256": "758075519a1a3a52b1fa17011864085d35ce958a4a7d6ad444dedff7d03906f4"
+        },
+        "polls": 1
+      }
+    },
+    "events": {
+      "initial": {
+        "gap": false,
+        "has_more": false,
+        "next_sequence": 0,
+        "snapshot_cut": {
+          "device_epoch": 0,
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "event_sequence": 0,
+          "graph_epoch": 0,
+          "monotonic_ns": 0,
+          "revision": 0
+        },
+        "scope": "retained_state_events",
+        "complete_audit_log": false,
+        "events": []
+      },
+      "page": {
+        "gap": false,
+        "has_more": false,
+        "next_sequence": 2,
+        "snapshot_cut": {
+          "device_epoch": 0,
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "event_sequence": 2,
+          "graph_epoch": 0,
+          "monotonic_ns": 22821383,
+          "revision": 2
+        },
+        "scope": "retained_state_events",
+        "complete_audit_log": false,
+        "events": [
+          {
+            "sequence": 1,
+            "revision": 1,
+            "transport": "idle",
+            "muted": true
+          },
+          {
+            "sequence": 2,
+            "revision": 2,
+            "transport": "idle",
+            "muted": true
+          }
+        ]
+      },
+      "after_first_sequence": {
+        "gap": false,
+        "has_more": false,
+        "next_sequence": 2,
+        "snapshot_cut": {
+          "device_epoch": 0,
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "event_sequence": 2,
+          "graph_epoch": 0,
+          "monotonic_ns": 22821383,
+          "revision": 2
+        },
+        "scope": "retained_state_events",
+        "complete_audit_log": false,
+        "events": [
+          {
+            "sequence": 2,
+            "revision": 2,
+            "transport": "idle",
+            "muted": true
+          }
+        ]
+      },
+      "at_head": {
+        "gap": false,
+        "has_more": false,
+        "next_sequence": 2,
+        "snapshot_cut": {
+          "device_epoch": 0,
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "event_sequence": 2,
+          "graph_epoch": 0,
+          "monotonic_ns": 22821383,
+          "revision": 2
+        },
+        "scope": "retained_state_events",
+        "complete_audit_log": false,
+        "events": []
+      },
+      "future_cursor": {
+        "gap": true,
+        "has_more": false,
+        "next_sequence": 2,
+        "snapshot_cut": {
+          "device_epoch": 0,
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "event_sequence": 2,
+          "graph_epoch": 0,
+          "monotonic_ns": 22821383,
+          "revision": 2
+        },
+        "scope": "retained_state_events",
+        "complete_audit_log": false,
+        "events": []
+      },
+      "wrong_owner": {
+        "request_id": "wrong-owner-cursor",
+        "status": "rejected",
+        "revision": 2,
+        "error": "STALE_SESSION",
+        "result_kind": null,
+        "reply_sha256": "8bdbce01741ff1ceea585deff65d850aac262f579144f2908144f486142a5599"
+      }
+    }
+  },
+  "prior_execution": [
+    {
+      "path": "docs/evidence/control/ac36-linux-20261124/api-concurrency.json",
+      "sha256": "3ee4212488616f31d7e85bd7161b5aa39d5fbee22ca893f9518b272f277f126b",
+      "evidence_id": "control-api-concurrency-linux-20261124",
+      "acceptance": {
+        "AC-36": "partial"
+      },
+      "scope": "Concurrent configuration, retained receipt replay, explicit device targeting, and accepted, applied, failed, and rejected outcomes."
+    },
+    {
+      "path": "docs/evidence/control/ac36-linux-20261124/event-recovery.json",
+      "sha256": "9e254b81580889a73b61a2196e7286dc849c06ba77e10691caef6a7602ccf246",
+      "evidence_id": "control-event-recovery-linux-20261124",
+      "acceptance": {
+        "AC-36": "pass"
+      },
+      "scope": "Receipts, concurrency and slow clients on the local control protocol. This record incorporates the sibling API concurrency result.",
+      "retained_overflow_result": {
+        "initial_cursor": 0,
+        "normal_mutations_while_cursor_lagged": 1024,
+        "gap": true,
+        "returned_events": 128,
+        "has_more": true,
+        "snapshot_sequence": 1085,
+        "snapshot_transport": "playing",
+        "snapshot_revision": 1033,
+        "resumed_gap": false,
+        "resumed_events": 1
+      }
+    }
+  ],
+  "limits": [
+    "The owner returns a typed input error before a malformed or unrecognized command is admitted. Admitted commands carry identity-bound receipts. State events may be sparse and are distinct from a complete audit log.",
+    "This run covers the CLI and raw local protocol. AC-02 separately requires matched Rust, CLI, API and Swift transport/profile/graph behavior, plus Kotlin binding smoke and FFI lifetime/cancellation checks.",
+    "Retention overflow, backpressure, and playback are supported by the separate AC-36 record. No load, physical output, LAN, or playback was used in the fresh silent probe."
+  ]
+}

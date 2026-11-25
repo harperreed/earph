@@ -1181,14 +1181,15 @@
         "ARCH-02"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-core/tests/owner_control.rs",
         "crates/earph-engine/tests/worker_playback.rs",
         "crates/earph-engine/PLAYBACK.md",
         "evidence/ffi/macos-swift-hosted-20261120.json",
         "evidence/diagnostics/preview-linux-20261119.json",
-        "evidence/control/ac36-linux-20261124/api-concurrency.json"
+        "evidence/control/ac36-linux-20261124/api-concurrency.json",
+        "evidence/control/owner-control-contract-20261124.json"
       ]
     },
     {
@@ -1747,7 +1748,8 @@
         "evidence/ffi/macos-swift-hosted-20261120.json",
         "evidence/ffi/binding-version-cancellation-20261124.json",
         "evidence/local-playback/hosted-stop-replay-linux-20261124.json",
-        "evidence/ffi/in-flight-cancellation-20261124.json"
+        "evidence/ffi/in-flight-cancellation-20261124.json",
+        "evidence/control/owner-control-contract-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-02",
@@ -2463,7 +2465,8 @@
       "status": "pass",
       "evidence": [
         "evidence/control/ac36-linux-20261124/api-concurrency.json",
-        "evidence/control/ac36-linux-20261124/event-recovery.json"
+        "evidence/control/ac36-linux-20261124/event-recovery.json",
+        "evidence/control/owner-control-contract-20261124.json"
       ],
       "requirement_ids": [
         "CTL-01",
