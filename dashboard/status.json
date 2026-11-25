@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T04:24:05.904Z",
-  "headline": "Swift and Kotlin each cancelled a live wait and recovered the original queue receipt.",
-  "focus": "Complete the combined Linux verification and document the remaining gaps in signal-path reporting.",
-  "summary": "Twenty-one of 59 requirements pass and 38 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. The native GUI and API checks qualified reporting of requested, resolved and observed playback state.",
+  "updated_at": "2026-11-25T04:28:14.757Z",
+  "headline": "The replacement source supplied all 997 captured frames. The old source supplied none.",
+  "focus": "Qualify UPnP and Sendspin handoffs and resolve output ownership across separate runtimes.",
+  "summary": "At integration commit 37bb3d7, 23 of 59 requirements pass and 36 have partial evidence. Sixteen of 41 scenarios pass and 25 have partial evidence. The takeover result covers one local source replacing another.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The replacement source supplied every captured frame",
+      "detail": "The capture contained all 997 replacement frames, zero retired frames and zero unexpected frames. The engine rejected both commands from the retired session. PLAY-05 and AC-12 pass for the local source replacement. Real UPnP and Sendspin handoffs still need testing."
+    },
+    {
+      "title": "Owner command receipts survived replay",
+      "detail": "The owner accepted and applied a create request. It accepted an inspect request for a missing package, then reported failure. Both retries returned the exact terminal receipt. Event cursors recovered after gaps. CTL-01 passes."
+    },
     {
       "title": "Both native clients recovered the original receipt after cancellation",
       "detail": "Swift on macOS and Kotlin on Linux each cancelled a live wait after the engine applied a queue edit. An identical retry returned the original receipt. Each run added one entry and advanced revision 12 to 13. Both passed 96 frames and 53 exact CLI comparisons, opened no native output and exited the owner normally."
@@ -1395,6 +1403,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Local source handoff and terminal receipts passed",
+      "detail": "The control receipt at 8e31675 moved the release gate to 22 requirements and 15 scenarios passing. The local handoff evidence at 37bb3d7 lifted those counts to 23 and 16. The separate-runtime ownership decision remains pending."
+    },
     {
       "title": "Native cancellation and playback state reporting passed",
       "detail": "Commit edaa499 records the two native binding results. The requirement catalog now marks OBS-01 as passing. Combined Linux verification remains in progress."
