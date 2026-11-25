@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "evidence_id": "generated-client-in-flight-cancellation-20261124",
+  "source_commit": "01208d892fcdabb15b62b40a773ac64a2232eb08",
+  "date_local": "2026-11-24",
+  "status": "partial",
+  "requirement_ids": [
+    "CTL-05",
+    "ARCH-02"
+  ],
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "procedure": "A private Unix listener checked the full foreign request frame. The real owner applied the append through its request CLI. The listener withheld that reply and then signaled the foreign process to cancel. The generated client replayed the original envelope directly to the owner.",
+  "platforms": {
+    "linux_kotlin": {
+      "binding_version": "0.1.0",
+      "actual_foreign_commands": 96,
+      "exact_cli_comparisons": 53,
+      "owner_exit_code": 0,
+      "engine_sha256": "1d2b0dc1ad8b54ca9c40aa2c5d2d24e267d1d6a1bed21b12a5c6354187ceb57d",
+      "library_sha256": "46136ae7982f624ed73d1d1731d7222ef1daadcf1f36fb6edb531251010ce0e8",
+      "native_output_opened": false,
+      "network_fixture_connections": 0,
+      "owner_revision_before": 12,
+      "owner_revision_after_replay": 13,
+      "receipt_sha256": "2b0ff39a9bcbd69edad1edc1c567d7fb85a1c1c463379dda430c18837b6ac463",
+      "cancellation_error": "OPERATION_CANCELLED",
+      "matching_new_queue_entries": 1,
+      "compiler": "info: kotlinc-jvm 2.3.20 (JRE 26.0.2.1+1-7)",
+      "summary_sha256": "ed37705be98d9ae82b1a0971c99cecd7d0de1bce3c28e396b37e3f01fc079af1"
+    },
+    "macos_arm64_swift": {
+      "binding_version": "0.1.0",
+      "actual_foreign_commands": 96,
+      "exact_cli_comparisons": 53,
+      "owner_exit_code": 0,
+      "engine_sha256": "7aeb31d210ad2853167948951063541f50705f5b5a0379cc9a7b54e87fd1fd39",
+      "library_sha256": "0eec19e4c0908745915475d21d3127091ea0ba49c6da338e4f5fcb549ef8096d",
+      "native_output_opened": false,
+      "network_fixture_connections": 0,
+      "owner_revision_before": 12,
+      "owner_revision_after_replay": 13,
+      "receipt_sha256": "aeae63a4d829a2855761e0e0e602bea9f747063db306f9db06c3529ff6a98e1f",
+      "cancellation_error": "OPERATION_CANCELLED",
+      "matching_new_queue_entries": 1,
+      "compiler": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+      "summary_sha256": "b6bb3c295db0b3db8b44700e03e1e96796abad2bb8c87f6d5ed4b78fe8305fa8"
+    }
+  },
+  "limits": [
+    "These are silent control calls. Hardware playback, the full cross-surface transport/graph matrix, subscriptions and SDK distribution remain separate."
+  ]
+}

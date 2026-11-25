@@ -168,6 +168,10 @@
       {
         "record": "docs/evidence/ffi/binding-version-cancellation-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/in-flight-cancellation-20261124.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-03": [
@@ -1356,6 +1360,10 @@
       {
         "record": "docs/evidence/ffi/binding-version-cancellation-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/in-flight-cancellation-20261124.json",
+        "scope": "scoped"
       }
     ],
     "CTL-06": [
@@ -1755,6 +1763,10 @@
       },
       {
         "record": "docs/evidence/local-playback/hosted-stop-replay-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/in-flight-cancellation-20261124.json",
         "scope": "scoped"
       }
     ],

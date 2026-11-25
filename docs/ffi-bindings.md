@@ -134,8 +134,10 @@ The foreign gate compares actual replies with the CLI and checks literal safety 
 Safety comparisons cover fields actually exposed by the shared snapshot.
 Private fixed-output arming is not directly observable through that JSON snapshot.
 It does not qualify desktop hosting, UI workflows, audio callbacks, or real-time performance.
-Both generated clients reported their version and exercised a pre-cancelled request against the same source revision.
-Each made 52 exact CLI comparisons across 94 owner commands. The in-flight cancellation test ran through Rust.
+Swift and Kotlin each checked 96 foreign request frames and made 53 exact comparisons against the owner CLI.
+Each cancelled an in-flight wait after the owner applied a queue append.
+Replaying the original envelope returned the applied receipt. The queue gained one entry and its revision advanced once.
+See the [in-flight cancellation results](evidence/ffi/in-flight-cancellation-20261124.json).
 The full play/pause/seek/graph matrix and subscriber disconnection remain open.
 See the [binding version and cancellation record](evidence/ffi/binding-version-cancellation-20261124.json).
 Run both platform gates and record their exact source and artifact bindings before claiming cross-platform qualification.
