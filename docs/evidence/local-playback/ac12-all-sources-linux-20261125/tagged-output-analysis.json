@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "pass",
+  "requirements": {
+    "PLAY-05": "pass"
+  },
+  "acceptance": {
+    "AC-12": "pass"
+  },
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "source_reference": "6972c27ff8acd6c2d264536b3bf18b609c2cc9c0",
+  "evidence_id": "all-source-tagged-output-linux-20261125",
+  "scope": "Six uninterrupted per-direction ALSA file-over-null captures, interleaved signed 16-bit stereo at 48 kHz.",
+  "input": {
+    "http_flac_sha256": "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+    "http_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e",
+    "http_frames": 196608,
+    "sendspin_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+    "sendspin_frames": 43200,
+    "wav_with_http_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+    "wav_with_sendspin_pcm_sha256": "cf5573cf5c8b47682c3c3e90163f916de8fc931e78d572dbdaae279d21731f80",
+    "wav_frames": 43200
+  },
+  "checks": [
+    "An independent reader regenerated both tagged signals, identified each captured stereo frame and compared its bytes with the next expected source frame.",
+    "In every direction the replacement contributed its complete input. Outgoing WAV or FLAC contributed an exact prefix. An outgoing Sendspin session contributed all its scheduled nonretired test audio.",
+    "The comparison rejected unknown data, any retired marker, and every outgoing frame after the first incoming frame. Capture lengths include inserted silence. Frame indexes start at zero."
+  ],
+  "cases": [
+    {
+      "outgoing": "http_flac",
+      "incoming": "sendspin",
+      "outgoing_frames": 51072,
+      "incoming_frames": 43200,
+      "captured_frames": 110282,
+      "first_incoming_frame": 67082,
+      "silence_frames": 16010,
+      "old_frames_after_incoming": 0,
+      "retired_tags": 0,
+      "different_samples": 0,
+      "capture_sha256": "9856b2cc5721e4feef5598a37116b42b7b6e1d298c173914f9d94ce320be9f13",
+      "outgoing_pcm_sha256": "6486988c7e8369827c3bca024f302907e0180531e134e307e58ae6eca515254f",
+      "incoming_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e"
+    },
+    {
+      "outgoing": "sendspin",
+      "incoming": "http_flac",
+      "outgoing_frames": 43200,
+      "incoming_frames": 196608,
+      "captured_frames": 256597,
+      "first_incoming_frame": 59989,
+      "silence_frames": 16789,
+      "old_frames_after_incoming": 0,
+      "retired_tags": 0,
+      "different_samples": 0,
+      "capture_sha256": "cafa6d84a3a30149933f15458e85b89b558c3b80dcaadb0906d96a859d565dd7",
+      "outgoing_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+      "incoming_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+    },
+    {
+      "outgoing": "local_file",
+      "incoming": "http_flac",
+      "outgoing_frames": 15456,
+      "incoming_frames": 196608,
+      "captured_frames": 212064,
+      "first_incoming_frame": 15456,
+      "silence_frames": 0,
+      "old_frames_after_incoming": 0,
+      "retired_tags": 0,
+      "different_samples": 0,
+      "capture_sha256": "a59a3aa5e4a0698dfb7529b5753161d4992d647604b4103b1d955d8ee9f736a7",
+      "outgoing_pcm_sha256": "d42b6b9a055af1640cdeae267d8d41ef0eaf7c53a631c843f33c7aefc10ca8e4",
+      "incoming_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+    },
+    {
+      "outgoing": "http_flac",
+      "incoming": "local_file",
+      "outgoing_frames": 51072,
+      "incoming_frames": 43200,
+      "captured_frames": 94272,
+      "first_incoming_frame": 51072,
+      "silence_frames": 0,
+      "old_frames_after_incoming": 0,
+      "retired_tags": 0,
+      "different_samples": 0,
+      "capture_sha256": "7133e932ad597f711f142882e1ae470013017deb45dd74e2bbebc43367d98c1d",
+      "outgoing_pcm_sha256": "6486988c7e8369827c3bca024f302907e0180531e134e307e58ae6eca515254f",
+      "incoming_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e"
+    },
+    {
+      "outgoing": "local_file",
+      "incoming": "sendspin",
+      "outgoing_frames": 15456,
+      "incoming_frames": 43200,
+      "captured_frames": 75429,
+      "first_incoming_frame": 32229,
+      "silence_frames": 16773,
+      "old_frames_after_incoming": 0,
+      "retired_tags": 0,
+      "different_samples": 0,
+      "capture_sha256": "fa70e0d254aa73adcb4303f5fb998c13e7d8386d85ec110d298f10ad9e382f73",
+      "outgoing_pcm_sha256": "431a632373d46b9a9418ab458beb05f31cfdfe698f7e887281cdb78756d9b559",
+      "incoming_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e"
+    },
+    {
+      "outgoing": "sendspin",
+      "incoming": "local_file",
+      "outgoing_frames": 43200,
+      "incoming_frames": 43200,
+      "captured_frames": 103194,
+      "first_incoming_frame": 59994,
+      "silence_frames": 16794,
+      "old_frames_after_incoming": 0,
+      "retired_tags": 0,
+      "different_samples": 0,
+      "capture_sha256": "fa232eee473713c8ea46905629f9127c3b226c752c144c7c1f30c96278f35622",
+      "outgoing_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+      "incoming_pcm_sha256": "cf5573cf5c8b47682c3c3e90163f916de8fc931e78d572dbdaae279d21731f80"
+    }
+  ],
+  "limits": [
+    "Capture ends at the native ALSA client. It supplies no acoustic, DAC or physical timing evidence."
+  ]
+}

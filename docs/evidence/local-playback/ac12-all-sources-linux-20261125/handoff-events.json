@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "pass",
+  "requirements": {
+    "PLAY-05": "pass"
+  },
+  "acceptance": {
+    "AC-12": "pass"
+  },
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "source_reference": "6972c27ff8acd6c2d264536b3bf18b609c2cc9c0",
+  "evidence_id": "all-source-handoff-events-linux-20261125",
+  "scope": "One invocation exercised every ordered pair of local WAV, UPnP SOAP with HTTP FLAC, and authenticated Sendspin. Each direction ran in a separate private local zone.",
+  "operator": "scripts/qualify-network-handoff ENGINE SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "owner_build": {
+    "cargo_profile_class": {
+      "unavailable_reason": null,
+      "value": "debug"
+    },
+    "commit": {
+      "unavailable_reason": null,
+      "value": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63"
+    },
+    "compiler": {
+      "unavailable_reason": null,
+      "value": {
+        "channel": "stable",
+        "commit": {
+          "unavailable_reason": null,
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+        },
+        "major": 1,
+        "minor": 98,
+        "patch": 1
+      }
+    },
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "input_set_version": 1,
+    "producer": "engine_package",
+    "source_dirty": {
+      "unavailable_reason": null,
+      "value": false
+    },
+    "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555",
+    "target": {
+      "unavailable_reason": null,
+      "value": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "owner_binary_sha256": "29e59ef4c63d63e6e68c5e6a8cb72aa359f7615cbf57ca42ed95dd6e7534e578",
+  "test_driver_sha256": "7aee7ceac9c30811147efa0c0611de465cc5aa09eecdca6a37b06276ab757649",
+  "environment": "An internal Docker bridge with isolated gateway mode. Each unprivileged container had no published ports, devices or host mounts. A private FIFO spanned both source sessions on ALSA file-over-null.",
+  "cases": [
+    {
+      "outgoing": "http_flac",
+      "incoming": "sendspin",
+      "outgoing_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "incoming_epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_source_and_epochs": true,
+      "post_takeover_retired_stop": "STALE_SESSION",
+      "late_data": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_transport_accepted_write": true
+      },
+      "source_result_sha256": "d7a88929dc89c93e59990cc01b0f90320dcf1ab556b1ff402e1b6ea4492b7240"
+    },
+    {
+      "outgoing": "sendspin",
+      "incoming": "http_flac",
+      "outgoing_epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "incoming_epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_source_and_epochs": true,
+      "post_takeover_retired_stop": "STALE_SESSION",
+      "late_data": {
+        "goodbye": {
+          "reason": "user_request"
+        },
+        "retired_frames_attempted_after_takeover": 1200,
+        "retired_frames_scheduled_before_takeover": 1200,
+        "retired_transport_accepted_write": true
+      },
+      "source_result_sha256": "e54fdb2b5a90fbfb414f9af5b7aefbe857445701aa8a6a1fbc75600fdb06e590"
+    },
+    {
+      "outgoing": "local_file",
+      "incoming": "http_flac",
+      "outgoing_epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "incoming_epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_source_and_epochs": true,
+      "post_takeover_retired_stop": "STALE_SESSION",
+      "late_data": {
+        "old_output_bytes_held_at_takeover": 52224,
+        "retired_file_frames_written_after_takeover": 7200,
+        "retired_file_tail_start_frame": 36000
+      },
+      "source_result_sha256": "25ee9a6906666785d7a9b34b39e0f7dc85187cbf2083f56ea6e0956f202ea368"
+    },
+    {
+      "outgoing": "http_flac",
+      "incoming": "local_file",
+      "outgoing_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "incoming_epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_source_and_epochs": true,
+      "post_takeover_retired_stop": "STALE_SESSION",
+      "late_data": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_soap_pause_fault": 701,
+        "retired_transport_accepted_write": true
+      },
+      "source_result_sha256": "cbe508f6f6b5823743ec4af70701351d52e2f5fa2012c9d54a85779ca33a7ec7"
+    },
+    {
+      "outgoing": "local_file",
+      "incoming": "sendspin",
+      "outgoing_epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "incoming_epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_source_and_epochs": true,
+      "post_takeover_retired_stop": "STALE_SESSION",
+      "late_data": {
+        "old_output_bytes_held_at_takeover": 52224,
+        "retired_file_frames_written_after_takeover": 7200,
+        "retired_file_tail_start_frame": 36000
+      },
+      "staged_uri_fetches": 0,
+      "source_result_sha256": "c02f1d44a4dcd9f7c5f6c75f37f309b34890ef31e4cb5de42b99ef9b422e9a47"
+    },
+    {
+      "outgoing": "sendspin",
+      "incoming": "local_file",
+      "outgoing_epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "incoming_epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_source_and_epochs": true,
+      "post_takeover_retired_stop": "STALE_SESSION",
+      "late_data": {
+        "goodbye": {
+          "reason": "user_request"
+        },
+        "retired_frames_attempted_after_takeover": 1200,
+        "retired_frames_scheduled_before_takeover": 1200,
+        "retired_transport_accepted_write": true
+      },
+      "staged_uri_fetches": 0,
+      "source_result_sha256": "1eda22262ce6559c819683bc0fe5877a5637732f2afaf9e811d0ea3ae9c048d3"
+    }
+  ],
+  "interpretation": [
+    "The owner moved from session epoch 1 to 2 in each direction. A Stop naming the outgoing session and current owner revision returned STALE_SESSION after each takeover.",
+    "When HTTP was the incumbent, SOAP metadata staging ran before Play. With another incumbent, metadata staging left the current source and epochs intact. The two local/Sendspin cases also observed zero staged HTTP connections.",
+    "The queued old Sendspin audio and post-switch encrypted write used a distinct marker. Both old sockets accepted the write and returned a user_request goodbye. Both retired HTTP connections accepted the held FLAC tail.",
+    "For local incumbents the new session already existed when the fixture rewrote 7,200 frames at the far end of the same WAV inode. It then released the blocked native output. No retired marker reached the capture."
+  ],
+  "limits": [
+    "A successful old socket write measures delivery to the sending TCP stack. The retained capture checks what reached the local output. The local tail write records file availability without requiring an already retired decoder to read it.",
+    "The requirement concerns local-zone source ownership. This run covers the Linux native client boundary with protocol fixtures and the uninstalled clean owner. It made no physical-device, third-party media-server or macOS measurement."
+  ],
+  "tagged_output": "tagged-output-analysis.json"
+}
