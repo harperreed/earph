@@ -961,7 +961,11 @@ impl Session {
         }
         let mut activated = staged.graph.activation.take().ok_or(STALE)?;
         staged.graph.active = Some(activated.request.prepared.preview.clone());
-        staged.graph.configured = Some(activated.intent);
+        // A renderer grant authorizes processing only for its source session.
+        let local_install = activated.request.renderer_application.is_none();
+        if local_install {
+            staged.graph.configured = Some(activated.intent);
+        }
         if let Some(application) = &activated.request.prepared.preview.profile_application {
             staged.state.configured_profile = Some(application.profile.clone());
             staged.state.volume_policy = application.effective_policy.clone();
@@ -969,7 +973,7 @@ impl Session {
             staged.state.software_gain_db = application.software_gain_db;
             staged.state.output.as_mut().ok_or(STALE)?.profile_id = application.profile.id.clone();
             staged.state.output_consented = false;
-        } else if staged.state.configured_profile.take().is_some() {
+        } else if local_install && staged.state.configured_profile.take().is_some() {
             staged.state.volume_policy = staged.state.local_volume_policy.clone();
             staged.state.volume_policy.disarm();
         }

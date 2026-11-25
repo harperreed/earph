@@ -122,7 +122,12 @@ impl Session {
             ));
         }
         // A configured pipeline would block unmute for the whole session.
-        if self.has_pcm_processing() {
+        let outgoing_renderer = self
+            .network
+            .active
+            .as_ref()
+            .is_some_and(|source| self.renderer_owns_active_source(&source.binding));
+        if self.graph.configured.is_some() || (self.graph.active.is_some() && !outgoing_renderer) {
             return Err(EngineError::new(
                 ErrorCode::FidelityPolicyConflict,
                 "Sendspin cannot run with a PCM pipeline",
@@ -136,6 +141,7 @@ impl Session {
         next.epochs = next.epochs.next_session()?;
         // A takeover retires an outgoing network source under the epochs that it played in.
         self.close_network_at(self.state.epochs, None)?;
+        self.graph.active = None;
         next.session_id = Some(session_id.clone());
         next.source = Some(SourceKind::Sendspin);
         next.output_id = Some(device_id.clone());

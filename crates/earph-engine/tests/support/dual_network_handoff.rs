@@ -251,6 +251,12 @@ pub(super) fn run(arguments: &[String]) {
         old = bench.state();
         let failed = bench.start("replacement-player");
         assert_eq!(failed["error"]["code"], "SOURCE_BUSY", "{failed}");
+        let retained = bench.state();
+        for field in ["owner_id", "session_id", "epochs", "source", "muted"] {
+            assert_eq!(retained[field], old[field], "refused start changed {field}");
+        }
+        assert!(bench.query("graph.inspect")["active"].is_object());
+        assert!(bench.query("graph.inspect")["configured"].is_null());
         let explicit = bench.takeover("replacement-player");
         write_json(dir, "sendspin-takeover", &explicit);
         write_json(dir, "outgoing-state", &old);
