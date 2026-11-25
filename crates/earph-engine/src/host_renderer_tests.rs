@@ -32,8 +32,9 @@ const CASES: [&str; 7] = [
     "origin-replace",
     "origin-expire",
 ];
-const BRIDGE_CASES: [&str; 11] = [
+const BRIDGE_CASES: [&str; 12] = [
     "commit",
+    "sendspin-retirement",
     "stop-prepare",
     "revoke-prepare",
     "stop-ready",
@@ -284,7 +285,12 @@ struct Media {
 impl Media {
     fn new(body: Vec<u8>, b_body: Vec<u8>) -> Self {
         let route = UdpSocket::bind("0.0.0.0:0").unwrap();
-        route.connect("192.0.2.1:9").unwrap();
+        // An isolated qualification network can select its private interface without a default route.
+        let destination = std::env::var("EARPH_RENDERER_WORKER_INTERFACE").map_or_else(
+            |_| "192.0.2.1:9".to_string(),
+            |address| format!("{address}:9"),
+        );
+        route.connect(destination).unwrap();
         let peer = route.local_addr().unwrap().ip();
         assert!(matches!(peer, IpAddr::V4(ip) if ip.is_private()));
         let listener = TcpListener::bind((peer, 0)).unwrap();
@@ -879,7 +885,18 @@ fn run_bridge_case(case: &str, directory: &Path) {
     let mut graphs = GraphJobs::spawn(directory.join("assets")).unwrap();
     let mut artifacts = crate::profiles::ArtifactJobs::spawn(directory.into());
     let mut devices = crate::devices::DeviceJobs::spawn(None, directory.to_path_buf()).unwrap();
-    f.stage_play("a", 1, "/a");
+    if case == "sendspin-retirement" {
+        f.session.enable_sendspin();
+        let mut start = f.command(
+            "outgoing",
+            json!({"method":"sources.sendspin.start","device_id":"fixture"}),
+        );
+        start.session_id = Some(SessionId::new("outgoing").unwrap());
+        assert_eq!(f.session.submit(start).status, ReceiptStatus::Accepted);
+        f.stage_play("b", 1, "/a");
+    } else {
+        f.stage_play("a", 1, "/a");
+    }
     let pin = f.session.renderer_graph_continuation().unwrap();
     assert!(
         renderer
@@ -898,6 +915,18 @@ fn run_bridge_case(case: &str, directory: &Path) {
         f.session.network_snapshot().lifecycle,
         Some(earph_core::network_source::NetworkLifecycle::Ready)
     );
+    if case == "sendspin-retirement" {
+        let generation = f.session.retiring_sendspin_connection().unwrap();
+        assert!(
+            renderer
+                .next_graph_command(&f.session, monotonic(&f.clock))
+                .is_none(),
+            "the graph must wait for retirement to publish its revision"
+        );
+        f.session
+            .complete_sendspin_retirement(generation, monotonic(&f.clock))
+            .unwrap();
+    }
     let (prepare, captured) = renderer
         .next_graph_command(&f.session, monotonic(&f.clock))
         .expect("measured Ready source must start fresh renderer graph preparation");

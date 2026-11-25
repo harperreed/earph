@@ -425,8 +425,10 @@ impl RendererRuntime {
             self.graph_attempt = None;
             return None;
         };
-        if session.network_snapshot().lifecycle
-            != Some(earph_core::network_source::NetworkLifecycle::Ready)
+        // Joining the outgoing Sendspin workers advances the revision that pins preparation.
+        if session.retiring_sendspin_connection().is_some()
+            || session.network_snapshot().lifecycle
+                != Some(earph_core::network_source::NetworkLifecycle::Ready)
         {
             return None;
         }
