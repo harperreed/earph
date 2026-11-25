@@ -23,9 +23,6 @@
     "PLAY-04": [
       "software_record"
     ],
-    "PLAY-05": [
-      "software_record"
-    ],
     "PLAY-07": [
       "physical_setup",
       "software_record"
@@ -413,6 +410,14 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-linux-20261124/handoff-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
+        "scope": "complete"
       }
     ],
     "PLAY-06": [
@@ -1813,6 +1818,14 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-linux-20261124/handoff-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
+        "scope": "complete"
       }
     ],
     "AC-15": [

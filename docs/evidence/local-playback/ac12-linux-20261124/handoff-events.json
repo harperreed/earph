@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "platform": "Linux x86_64; private standalone Engine, AF_UNIX control, ALSA file output over null",
+  "source_reference": "01208d892fcdabb15b62b40a773ac64a2232eb08",
+  "executable_sha256": "49cdb961c5ab6daa4ef370844d2312edcb69eea91d769204e7b927208631619e",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "evidence_id": "source-handoff-events-linux-20261124",
+  "status": "partial",
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "scope": "New real local generation handoff, supplemented by source-bound records for the three distinct adapters.",
+  "new_run": {
+    "old_session_epoch": 1,
+    "new_session_epoch": 2,
+    "metadata_generation": 1,
+    "source_and_epochs_unchanged_by_metadata": true,
+    "implicit_takeover_error": "SOURCE_BUSY",
+    "stale_pause_error": "STALE_SESSION",
+    "stale_stop_error": "STALE_SESSION",
+    "new_revision_and_epochs_unchanged": true,
+    "same_owner": true,
+    "internet_socket_syscalls": 0,
+    "owner_shutdown_exit": 0,
+    "tagged_output_record": {
+      "path": "tagged-output-analysis.json",
+      "sha256": "d9af519cfddbe2e7d95c1c34dcc9d789646c74d84c9f43cb244137f0de157660"
+    }
+  },
+  "cross_adapter_coverage": [
+    {
+      "outgoing": "Sendspin",
+      "incoming": "Local file",
+      "observed": "Real owner and authenticated fixture peer. A takeover refused without the explicit flag. Previously queued uniquely tagged chunks had timestamps due after takeover. The peer closed and no retired tags appeared.",
+      "case": "crates/earph-engine/tests/sendspin_owner.rs::a_local_start_takes_the_output_and_the_retired_stream_stays_silent"
+    },
+    {
+      "outgoing": "Local file",
+      "incoming": "Sendspin",
+      "observed": "Real owner and authenticated fixture peer. Capture contained an unbroken truncated local prefix and the exact stream pattern. No positive local frames reappeared after stream audio began.",
+      "case": "crates/earph-engine/tests/sendspin_owner.rs::a_sendspin_start_takes_the_output_from_local_playback"
+    },
+    {
+      "outgoing": "Local file",
+      "incoming": "UPnP",
+      "observed": "Partial via the shared HTTP FLAC worker. Local IPC staged the HTTP source and started it over local playback. Separate SOAP tests exercised the renderer. The combined SOAP-initiated handoff and delayed old-source capture are missing.",
+      "case": "crates/earph-engine/tests/support/network_playback.rs::network_owner_local_network_local_takeover_keeps_real_queue_selection_and_readiness"
+    },
+    {
+      "outgoing": "UPnP",
+      "incoming": "Local file",
+      "observed": "Partial via the shared HTTP FLAC worker. Local takeover retired the HTTP context and restored the selected queue entry. Both phases were muted. No SOAP-originated session and late audio were compared in this combined case.",
+      "case": "crates/earph-engine/tests/support/network_playback.rs::network_owner_local_network_local_takeover_keeps_real_queue_selection_and_readiness"
+    },
+    {
+      "outgoing": "UPnP",
+      "incoming": "Sendspin",
+      "observed": "Core reducer exercises incumbent HTTP ownership and explicit Sendspin takeover. No retained integrated renderer-plus-player run captured delayed old packets and stale controls.",
+      "case": "crates/earph-core/tests/network_control.rs::sendspin_takes_the_output_from_a_network_session_only_with_takeover"
+    },
+    {
+      "outgoing": "Sendspin",
+      "incoming": "UPnP",
+      "observed": "Core reducer exercises explicit HTTP takeover of a Sendspin incumbent. No retained integrated player-plus-renderer run captured delayed old packets and stale controls.",
+      "case": "crates/earph-core/tests/network_control.rs::a_network_start_takes_the_output_from_sendspin_only_with_takeover"
+    }
+  ],
+  "linked_records": [
+    {
+      "path": "docs/evidence/release/playback-network-linux-20261124.json",
+      "sha256": "1c3728f273221cc62dad2dbbf414a4bbe241151711a62a4e30ee66050a709237"
+    },
+    {
+      "path": "docs/evidence/network/renderer-execution-linux-20261121.json",
+      "sha256": "fe2eec3ab13122674b123589abc9fdd6a411e16c62dad71b4db46d4eb0ce8fcc"
+    },
+    {
+      "path": "docs/evidence/network/renderer-ownership-linux-20261120.json",
+      "sha256": "1463bea81cb859130b040692acc9108be38f4671959d83a861c32e2179d72fef"
+    }
+  ],
+  "private_evidence": {
+    "logs/result.json": "e33d1cc1db18f06aa43d9642932a05afb5d2981451b71d78836778b4da0d11f4",
+    "logs/old-prepared.json": "93859930575d1fcfa7f0b5fd3d50759c6baaa4b068ec0ec759b5e74ff068714d",
+    "logs/staged.json": "40cc650e9b5181d3619321e5171d1a3d27326fdc8d02ad30478419760379fbce",
+    "logs/new-prepared.json": "c654777f3ece2cb93000e9de39d959c5ad75672ece7ca9d0a84bd93d6c922368",
+    "logs/late-receipts.json": "e20fae869d240b9b747e5d845d026776d1c6353355f595e8d0b81c227daaf2ae",
+    "logs/finished.json": "56274d1b9c29099d023d355edac1ddb82582b75f5595669089dfaa3bb52443d9",
+    "trace.sha256": "32843227f255c71d58cfa4f218ede6bc94fe142d67b5fd9ca64ceb265785b493",
+    "measure.mjs": "6c9e94853b84fa81994ae745f6193d147de347e7e319839043ec68a07c7cdb52"
+  },
+  "limits": [
+    "The retained Sendspin fixture delivered old packets before takeover for later presentation. It did not deliver an old packet after the new session started. The new stale-command proof is specific to local generations.",
+    "The production HTTP and Sendspin media admission rules exclude ordinary loopback peers. No remote service, non-loopback peer or relaxed policy was used for this new run.",
+    "The binary digest identifies the tested build. The source reference identifies the pairwise coverage review."
+  ]
+}

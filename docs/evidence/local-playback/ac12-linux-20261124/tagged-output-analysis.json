@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-24",
+  "platform": "Linux x86_64; private standalone Engine, AF_UNIX control, ALSA file output over null",
+  "source_reference": "01208d892fcdabb15b62b40a773ac64a2232eb08",
+  "executable_sha256": "49cdb961c5ab6daa4ef370844d2312edcb69eea91d769204e7b927208631619e",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "evidence_id": "handoff-tagged-output-linux-20261124",
+  "status": "pass",
+  "scope": "Tagged local-file session replacement. A private FIFO remained open for the entire old and new sessions, including backend reopen.",
+  "tag_definition": "Old fixture frames had two positive signed16 samples. The replacement had two negative signed16 samples with independent 311/211-frame repeating patterns. Both fixtures were 48 kHz stereo.",
+  "method": "The old decoder held its original open inode. The fixture driver atomically replaced only the private selected filename with another inode before the new session opened its source. This kept the queue unchanged and made any old samples identifiable.",
+  "observed_result": {
+    "old_fixture_frames": 1537,
+    "old_decoded_before_replacement": 1152,
+    "bytes_visible_before_unmute": 0,
+    "new_fixture_frames": 997,
+    "captured_new_frames": 997,
+    "captured_old_frames": 0,
+    "unexpected_frames": 0,
+    "captured_bytes": 3988,
+    "reference_sha256": "239ec7d6a9a666a6b7ec01fe8f0916389cd46ae2699d200b59fb6495c0fb3794",
+    "capture_sha256": "239ec7d6a9a666a6b7ec01fe8f0916389cd46ae2699d200b59fb6495c0fb3794",
+    "old_pcm_sha256": "fb2affe05a0bed80811e9a6e67e683aa787efbbc79d39b565a9992d6e6a50484"
+  },
+  "limits": [
+    "This is a local-to-local session replacement. The first session was prepared and muted. No network payload or physical output was involved."
+  ]
+}

@@ -298,14 +298,16 @@
         "ARCH-03"
       ],
       "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-core/tests/session_contracts.rs",
         "crates/earph-core/tests/sendspin_control.rs",
         "crates/earph-engine/tests/sendspin_owner.rs",
         "evidence/network/renderer-ownership-linux-20261120.json",
         "evidence/network/renderer-execution-linux-20261121.json",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/local-playback/ac12-linux-20261124/handoff-events.json",
+        "evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json"
       ]
     },
     {
@@ -1955,9 +1957,11 @@
         "handoff-events.json",
         "tagged-output-analysis.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/local-playback/ac12-linux-20261124/handoff-events.json",
+        "evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json"
       ],
       "requirement_ids": [
         "PLAY-05"
