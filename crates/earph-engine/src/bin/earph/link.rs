@@ -69,8 +69,8 @@ impl Link {
                 failure
             } else {
                 Failure::engine(format!(
-                    "no Engine is running at {}; start one with `earph play`",
-                    runtime.display()
+                    "could not read Engine state at {}: {}. If no Engine is running, start one with `earph play`",
+                    runtime.display(), failure.message
                 ))
             }
         })?;
