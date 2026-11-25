@@ -44,14 +44,14 @@ The [earlier integrated Linux check](../../evidence/release/integrated-software-
 It includes the desktop capability compatibility check and the loopback renderer discovery regression.
 All four catalog, evidence, dependency and SBOM checks passed. The release gate still reports outstanding requirements.
 
-### Pending ownership decision
+### Same-user output reservation
 
 ADR 0004 locks one runtime. Two same-user runtimes can still open the same named software output.
-The proposed rule reserves the exact backend and endpoint before native open, including muted PCM and DoP preparation.
-It would refuse a second Earph opener with `SOURCE_BUSY`.
+Doctor Biz delegated the same-user choice on November 24. We selected the exact backend and endpoint. Acquire the reservation before native open, including muted PCM and DoP preparation.
+Refuse a second Earph opener with `SOURCE_BUSY`.
 ALSA configuration aliases can name one physical device differently. Separate configurations can also reuse a name for different sinks.
 The decision affects applications and tests that deliberately share a mixable output.
-If approved, verify same-name contention, distinct endpoints, shutdown and crash release, and uncertain native teardown.
+Verify same-name contention, distinct endpoints, shutdown and crash release, and uncertain native teardown.
 Keep cross-user and physical-device exclusivity outside this evidence until separately qualified.
 
 ## Completion rule
