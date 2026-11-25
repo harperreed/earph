@@ -70,6 +70,7 @@ fn reported_latency(native: &CoreAudioOutput, request: &OutputRequest) -> Option
 pub(in crate::output) struct NativeOutput {
     native: CoreAudioOutput,
     request: OutputRequest,
+    reservation: std::sync::Arc<crate::runtime::OwnerLock>,
     /// Read when the native output opened, and again after each reopen.
     latency: Option<DeviceLatency>,
     drain_deadline: Option<Instant>,
@@ -83,6 +84,7 @@ impl NativeOutput {
         config: &OutputConfiguration,
         format: PcmFormat,
         epochs: Epochs,
+        reservation: std::sync::Arc<crate::runtime::OwnerLock>,
     ) -> Result<Self, EngineError> {
         if RESTART_REQUIRED.load(Ordering::Acquire) {
             return Err(EngineError::new(
@@ -100,12 +102,13 @@ impl NativeOutput {
             ));
         }
         let request = request(config, format)?;
-        let native = CoreAudioOutput::open(request.clone(), epochs)
+        let native = CoreAudioOutput::open_reserved(request.clone(), epochs, reservation.clone())
             .map_err(|failure| open_error("open", failure))?;
         Ok(Self {
             latency: reported_latency(&native, &request),
             native,
             request,
+            reservation,
             drain_deadline: None,
             complete: None,
             activity: ActivityTracker::opened(epochs),
@@ -124,8 +127,9 @@ impl NativeOutput {
             .close()
             .map_err(|failure| self.native_error(close, failure))?;
         self.activity.closed();
-        self.native = CoreAudioOutput::open(self.request.clone(), epochs)
-            .map_err(|failure| open_error(open, failure))?;
+        self.native =
+            CoreAudioOutput::open_reserved(self.request.clone(), epochs, self.reservation.clone())
+                .map_err(|failure| open_error(open, failure))?;
         self.activity.reopened();
         self.latency = reported_latency(&self.native, &self.request);
         self.drain_deadline = None;
@@ -334,7 +338,9 @@ mod tests {
             volume_mode: VolumeMode::Software,
             fidelity: FidelityPolicy::CompatibleConversion,
         };
-        let mut output = NativeOutput::open(&config, format, Epochs::default()).unwrap();
+        let reservation = crate::output::reservation::acquire(&config).unwrap();
+        let mut output =
+            NativeOutput::open(&config, format, Epochs::default(), reservation).unwrap();
         output.start_permission = Some(SignalPermission::Denied);
         let frames = device.buffer_frames as usize;
         let mut block =

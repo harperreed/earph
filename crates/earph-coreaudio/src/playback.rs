@@ -343,6 +343,8 @@ struct Ring {
     fault: &'static FaultSignal,
     #[cfg(any(target_os = "macos", test))]
     rendering: AtomicBool,
+    // Uncertain HAL or AudioQueue teardown retains this ring through its callback context.
+    _endpoint_reservation: Option<Arc<dyn Send + Sync>>,
 }
 impl Ring {
     fn audio_storage_bytes(&self) -> Result<u64, CoreAudioError> {
@@ -356,7 +358,11 @@ impl Ring {
             ))
     }
     #[cfg(any(target_os = "macos", test))]
-    fn new(frames: u32, frame_bytes: usize) -> Result<Self, CoreAudioError> {
+    fn new(
+        frames: u32,
+        frame_bytes: usize,
+        reservation: Option<Arc<dyn Send + Sync>>,
+    ) -> Result<Self, CoreAudioError> {
         let fault = FAULT_SIGNALS.reserve()?;
         Ok(Self {
             bytes: (0..frames as usize * frame_bytes)
@@ -372,6 +378,7 @@ impl Ring {
             finished: AtomicBool::new(false),
             fault,
             rendering: AtomicBool::new(false),
+            _endpoint_reservation: reservation,
         })
     }
     fn queued_frames(&self) -> u64 {
@@ -465,7 +472,11 @@ struct Producer {
 }
 impl Producer {
     #[cfg(any(target_os = "macos", test))]
-    fn new(request: OutputRequest, epochs: Epochs) -> Result<Self, CoreAudioError> {
+    fn new(
+        request: OutputRequest,
+        epochs: Epochs,
+        reservation: Option<Arc<dyn Send + Sync>>,
+    ) -> Result<Self, CoreAudioError> {
         request.validate()?;
         let frame_bytes = if request.route == PlaybackRoute::StrictInteger {
             request
@@ -476,7 +487,7 @@ impl Producer {
             request.format.channels().count() * 4
         };
         Ok(Self {
-            ring: Arc::new(Ring::new(request.ring_frames, frame_bytes)?),
+            ring: Arc::new(Ring::new(request.ring_frames, frame_bytes, reservation)?),
             request,
             epochs,
             next_position: None,
@@ -602,10 +613,27 @@ pub struct CoreAudioOutput {
 }
 impl CoreAudioOutput {
     pub fn open(request: OutputRequest, epochs: Epochs) -> Result<Self, CoreAudioError> {
+        Self::open_inner(request, epochs, None)
+    }
+
+    /// Keeps the caller's endpoint reservation alive while native callbacks can still use it.
+    pub fn open_reserved(
+        request: OutputRequest,
+        epochs: Epochs,
+        reservation: Arc<dyn Send + Sync>,
+    ) -> Result<Self, CoreAudioError> {
+        Self::open_inner(request, epochs, Some(reservation))
+    }
+
+    fn open_inner(
+        request: OutputRequest,
+        epochs: Epochs,
+        reservation: Option<Arc<dyn Send + Sync>>,
+    ) -> Result<Self, CoreAudioError> {
         request.validate()?;
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = epochs;
+            let _ = (epochs, reservation);
             Err(error(
                 ErrorCode::CapabilityUnsupported,
                 "Core Audio playback requires macOS",
@@ -615,7 +643,7 @@ impl CoreAudioOutput {
         {
             let observed = crate::inspect(&request.device_uid)?;
             negotiate(&request, &observed)?;
-            let producer = Producer::new(request.clone(), epochs)?;
+            let producer = Producer::new(request.clone(), epochs, reservation)?;
             let native = match request.route {
                 PlaybackRoute::StrictInteger => Driver::Hal(native::Registration::new(
                     observed.object_id,

@@ -392,3 +392,31 @@ fn late_notification_outlives_freed_ring_and_cannot_fault_a_new_generation() {
         .write(&super::super::tests::block(0, &[1, 2]), 0, 1)
         .unwrap();
 }
+
+#[test]
+fn hal_reservation_survives_uncertain_teardown_and_releases_after_confirmed_teardown() {
+    for closed in [true, false] {
+        let (producer, reservation) =
+            super::super::tests::reserved_producer(PlaybackRoute::StrictInteger);
+        // Both teardown outcomes were already recorded. Neither branch calls the SDK.
+        let registration = Registration {
+            device: 0,
+            id: None,
+            context: Some(Box::new(Context {
+                ring: producer.ring.clone(),
+                channels: 2,
+                timing: Timing::new(),
+                entered: AtomicBool::new(false),
+            })),
+            started: false,
+            closed,
+            terminal: Some(error(ErrorCode::OutputFault, "uncertain HAL teardown")),
+            listeners: Vec::new(),
+            _owner: PhantomData,
+        };
+        drop(producer);
+        assert!(reservation.upgrade().is_some());
+        drop(registration);
+        assert_eq!(reservation.upgrade().is_some(), !closed);
+    }
+}
