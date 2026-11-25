@@ -1,0 +1,100 @@
+// ABOUTME: Validates the Sendspin peer and selects a native credential store for both launchers.
+// ABOUTME: Builds launch configuration without opening a connection or reading any credentials.
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use earph_core::{EngineError, ErrorCode, ids::OwnerId};
+use earph_credentials::NativeConfig;
+use earph_engine::sendspin_credentials::StoreConfiguration;
+use earph_network::sendspin::SendspinConnectPermit;
+use std::{
+    net::IpAddr,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+fn invalid(message: &'static str) -> EngineError {
+    EngineError::new(ErrorCode::AssetInvalid, message)
+}
+
+pub fn address(server: &str) -> Result<IpAddr, EngineError> {
+    if server.starts_with("wss://") {
+        return Err(invalid(
+            "a wss:// server is refused: this player has no TLS. Use ws://IP:PORT/PATH",
+        ));
+    }
+    // The URL can contain a password. Report the required form without echoing the input.
+    let shape = invalid(
+        "the server must look like ws://IP:PORT/PATH, with a numeric IP address and a port",
+    );
+    let (authority, _) = server
+        .strip_prefix("ws://")
+        .and_then(|rest| rest.split_once('/'))
+        .ok_or(shape)?;
+    let (host, _) = authority.rsplit_once(':').ok_or(shape)?;
+    let ip = host.trim_matches(['[', ']']).parse().map_err(|_| shape)?;
+    SendspinConnectPermit::new(
+        OwnerId::new("earph-cli")?, 1, 1, Instant::now() + Duration::from_secs(60), server, vec![ip]
+    ).map_err(|_| invalid("the Engine refuses this server address. It refuses loopback, link-local, 100.64.0.0/10, and other special-purpose addresses. Use the server's local network address as ws://IP:PORT/PATH"))?;
+    Ok(ip)
+}
+
+pub fn public_key(encoded: &str) -> Result<[u8; 32], EngineError> {
+    URL_SAFE_NO_PAD
+        .decode(encoded)
+        .ok()
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or(invalid(
+            "--server-key must be the server's public key: 43 characters of URL-safe base64",
+        ))
+}
+
+pub fn store(
+    runtime: &Path,
+    helper: Option<&str>,
+    named: Option<&str>,
+    lock: Option<&str>,
+) -> Result<StoreConfiguration, EngineError> {
+    let helper = match helper {
+        Some(path) => PathBuf::from(path),
+        None => std::env::current_exe()
+            .map_err(|_| {
+                EngineError::new(ErrorCode::InternalFault, "cannot locate this executable")
+            })?
+            .with_file_name("earph-credential-helper"),
+    };
+    let helper = helper
+        .canonicalize()
+        .map_err(|_| invalid("cannot find the credential helper; pass --credential-helper PATH"))?;
+    let named = named
+        .map(str::to_owned)
+        .or_else(|| {
+            std::env::var("DBUS_SESSION_BUS_ADDRESS")
+                .ok()
+                .filter(|_| !cfg!(target_os = "macos"))
+        })
+        .filter(|name| !name.is_empty());
+    let native = if cfg!(target_os = "macos") {
+        let path = PathBuf::from(named.ok_or(invalid(
+            "pass --credential-store KEYCHAIN-FILE: the keychain that holds the Sendspin identity",
+        ))?);
+        if !path.is_absolute() {
+            return Err(invalid(
+                "--credential-lock and a keychain file must be absolute paths",
+            ));
+        }
+        NativeConfig::Keychain { path }
+    } else {
+        NativeConfig::SecretService { address: named.ok_or(invalid("pass --credential-store D-BUS-ADDRESS: the bus of the keyring that holds the Sendspin identity. DBUS_SESSION_BUS_ADDRESS is unset"))? }
+    };
+    let lock_path = lock.map_or_else(|| runtime.join("sendspin-credentials.lock"), PathBuf::from);
+    if !lock_path.is_absolute() {
+        return Err(invalid(
+            "--credential-lock and a keychain file must be absolute paths",
+        ));
+    }
+    Ok(StoreConfiguration {
+        helper,
+        native,
+        lock_path,
+        operation_timeout: Duration::from_secs(10),
+    })
+}

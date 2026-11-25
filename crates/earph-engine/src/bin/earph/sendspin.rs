@@ -1,5 +1,6 @@
 // ABOUTME: Runs one `earph sendspin`: host an Engine for one Sendspin server and play what that server sends.
 // ABOUTME: Checks the server address and key before it starts anything, and labels the timing unqualified.
+use crate::sendspin_launch;
 use crate::{
     Arguments, clock, decibel_text,
     link::{Failure, Link, Outcome, Target, text},
@@ -7,18 +8,15 @@ use crate::{
     play::{INTERRUPTED, announce_output, keeps_output, prepare_output, stop_own},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use earph_credentials::NativeConfig;
 use earph_engine::{
     SendspinConfiguration,
     sendspin_credentials::StoreConfiguration,
     sendspin_schedule::{REQUIRED_LEAD_TIME_MS, unbounded_buffer_limit_frames},
 };
-use earph_network::sendspin::SendspinConnectPermit;
 use serde_json::{Value, json};
 use std::{
     io::{IsTerminal, Write},
     net::IpAddr,
-    path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -27,42 +25,15 @@ use std::{
 const USAGE: &str = "usage: earph sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB] [--correct-drift] [--controller]\n       earph sendspin init | token | pair --server ws://IP:PORT/PATH";
 /// This player offers one format: 48 kHz, stereo, 16-bit.
 const RATE: u64 = 48000;
-/// Each credential store operation gets this long before it counts as failed.
-const STORE_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Reads the server's numeric address, then checks the URL against the Engine's connection rules.
-pub fn address(server: &str) -> Outcome<IpAddr> {
-    if server.starts_with("wss://") {
-        return Err(Failure::usage(
-            "a wss:// server is refused: this player has no TLS. Use ws://IP:PORT/PATH",
-        ));
+fn launch_error(error: earph_core::EngineError) -> Failure {
+    if error.code == earph_core::ErrorCode::InternalFault {
+        Failure::engine(error.message)
+    } else {
+        Failure::usage(error.message)
     }
-    // The URL may hold a password, so no message repeats it.
-    let shape = || {
-        Failure::usage(
-            "--server must look like ws://IP:PORT/PATH, with a numeric IP address and a port",
-        )
-    };
-    let (authority, _) = server
-        .strip_prefix("ws://")
-        .and_then(|rest| rest.split_once('/'))
-        .ok_or_else(shape)?;
-    let (host, _) = authority.rsplit_once(':').ok_or_else(shape)?;
-    let ip: IpAddr = host.trim_matches(['[', ']']).parse().map_err(|_| shape())?;
-    let owner = earph_core::ids::OwnerId::new("earph-cli")
-        .map_err(|_| Failure::engine("cannot check the server address"))?;
-    // The Engine applies this same check when it connects.
-    let expires = Instant::now() + Duration::from_secs(60);
-    SendspinConnectPermit::new(owner, 1, 1, expires, server, vec![ip]).map_err(|_| {
-        Failure::usage(format!(
-            "the Engine refuses the server address {ip}. It refuses loopback, link-local, 100.64.0.0/10, and other special-purpose addresses. Use the server's local network address as ws://IP:PORT/PATH"
-        ))
-    })?;
-    Ok(ip)
 }
-/// Decodes a 32-byte key from 43 characters of unpadded URL-safe base64, the form of a Sendspin server ID.
-pub fn decode_key(encoded: &str) -> Option<[u8; 32]> {
-    URL_SAFE_NO_PAD.decode(encoded).ok()?.try_into().ok()
+pub fn address(server: &str) -> Outcome<IpAddr> {
+    sendspin_launch::address(server).map_err(launch_error)
 }
 /// Encodes a public key in the form that `--server-key` accepts.
 pub fn encode_key(key: &[u8; 32]) -> String {
@@ -70,52 +41,13 @@ pub fn encode_key(key: &[u8; 32]) -> String {
 }
 /// Names the credential helper, the native store, and the store's lock file.
 pub fn store(arguments: &Arguments) -> Outcome<StoreConfiguration> {
-    let helper = match &arguments.credential_helper {
-        Some(path) => PathBuf::from(path),
-        // Cargo builds the helper beside this executable.
-        None => std::env::current_exe()
-            .map_err(|error| Failure::engine(format!("cannot locate this executable: {error}")))?
-            .with_file_name("earph-credential-helper"),
-    };
-    let helper = std::fs::canonicalize(&helper).map_err(|_| {
-        Failure::usage(format!(
-            "cannot find the credential helper at {}; pass --credential-helper PATH",
-            helper.display()
-        ))
-    })?;
-    let mac = cfg!(target_os = "macos");
-    // Linux keeps the identity in the keyring on the session bus. A Mac has no default keychain here.
-    let named = arguments.credential_store.clone().or_else(|| {
-        std::env::var("DBUS_SESSION_BUS_ADDRESS")
-            .ok()
-            .filter(|_| !mac)
-    });
-    let named = named.filter(|name| !name.is_empty()).ok_or_else(|| {
-        Failure::usage(if mac {
-            "pass --credential-store KEYCHAIN-FILE: the keychain that holds the Sendspin identity"
-        } else {
-            "pass --credential-store D-BUS-ADDRESS: the bus of the keyring that holds the Sendspin identity. DBUS_SESSION_BUS_ADDRESS is unset"
-        })
-    })?;
-    let lock_path = match &arguments.credential_lock {
-        Some(path) => PathBuf::from(path),
-        None => arguments.runtime.join("sendspin-credentials.lock"),
-    };
-    if !lock_path.is_absolute() || mac && !PathBuf::from(&named).is_absolute() {
-        return Err(Failure::usage(
-            "--credential-lock and a keychain file must be absolute paths",
-        ));
-    }
-    Ok(StoreConfiguration {
-        helper,
-        native: if mac {
-            NativeConfig::Keychain { path: named.into() }
-        } else {
-            NativeConfig::SecretService { address: named }
-        },
-        lock_path,
-        operation_timeout: STORE_TIMEOUT,
-    })
+    sendspin_launch::store(
+        &arguments.runtime,
+        arguments.credential_helper.as_deref(),
+        arguments.credential_store.as_deref(),
+        arguments.credential_lock.as_deref(),
+    )
+    .map_err(launch_error)
 }
 
 pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
@@ -132,11 +64,7 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
     let pinned_address = address(server)?;
     let server_public_key = match arguments.server_key.as_deref() {
         // No message repeats the key.
-        Some(encoded) => decode_key(encoded).ok_or_else(|| {
-            Failure::usage(
-                "--server-key must be the server's public key: 43 characters of URL-safe base64",
-            )
-        })?,
+        Some(encoded) => sendspin_launch::public_key(encoded).map_err(launch_error)?,
         None => pairing::only_server(arguments)?,
     };
     let credentials = store(arguments)?;

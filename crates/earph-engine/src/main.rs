@@ -1,12 +1,13 @@
 // ABOUTME: Runs the local owner or forwards one shared JSON command.
 // ABOUTME: Emits machine-readable replies and stable command failure statuses.
 #![forbid(unsafe_code)]
+mod sendspin_launch;
 use earph_core::{
     EngineError, ErrorCode,
     control::{Command, CommandEnvelope},
     ids::{RequestId, ZoneId},
 };
-use earph_engine::{EngineOwner, RendererListen, request};
+use earph_engine::{EngineOwner, RendererListen, SendspinConfiguration, request};
 use std::{
     io::{self, BufRead, Read},
     path::PathBuf,
@@ -16,39 +17,62 @@ use std::{
 
 const MAX_BYTES: u64 = 1_048_576;
 const USAGE: &str = "\
-usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-listen IPV4:PORT [--renderer-discovery]]
+usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-listen IPV4:PORT [--renderer-discovery]] [--sendspin-server URL --server-key KEY [CREDENTIAL_OPTIONS]]
        earph-engine request --runtime ABSOLUTE_PRIVATE_DIRECTORY
        earph-engine import-fir --runtime ABSOLUTE_PRIVATE_DIRECTORY FILE
        earph-engine render-graph --help
 
   --renderer-listen IPV4:PORT
-        Start the UPnP renderer on one interface address. Without it, the owner opens no network socket.
+        Start the UPnP renderer on one interface address. Without it, the owner starts no UPnP listener.
         Name the address of one interface; 0.0.0.0 and host names are refused. Port 0 picks a free port.
         A controller acts only after a local renderer.grants.replace command names its address.
   --renderer-discovery
-        Also announce the renderer by SSDP multicast on that interface. Linux only.";
+        Also announce the renderer by SSDP multicast on that interface. Linux only.
+  --sendspin-server ws://IP:PORT/PATH --server-key KEY
+        Enable Sendspin for one paired server. A controller must explicitly start playback.
+        KEY is the 43-character unpadded URL-safe base64 server public key.
+        Credential options: --credential-helper PATH, --credential-store STORE, --credential-lock PATH.";
 
-/// The renderer choices on an owner command line, before validation.
+/// Opt-in network sources supplied by the launching operator.
+#[derive(Default)]
 struct OwnerOptions {
     listen: Option<String>,
     discovery: bool,
+    server: Option<String>,
+    key: Option<String>,
+    helper: Option<String>,
+    store: Option<String>,
+    lock: Option<String>,
 }
 
 /// Reads the options after `owner --runtime DIRECTORY`. `None` means a malformed command line.
 fn owner_options(options: &[std::ffi::OsString]) -> Option<OwnerOptions> {
-    let mut parsed = OwnerOptions {
-        listen: None,
-        discovery: false,
-    };
+    let mut parsed = OwnerOptions::default();
     let mut options = options.iter();
     while let Some(option) = options.next() {
-        match option.to_str()? {
-            "--renderer-listen" if parsed.listen.is_none() => {
-                parsed.listen = Some(options.next()?.to_str()?.to_owned());
+        let field = match option.to_str()? {
+            "--renderer-discovery" if !parsed.discovery => {
+                parsed.discovery = true;
+                continue;
             }
-            "--renderer-discovery" if !parsed.discovery => parsed.discovery = true,
+            "--renderer-listen" => &mut parsed.listen,
+            "--sendspin-server" => &mut parsed.server,
+            "--server-key" => &mut parsed.key,
+            "--credential-helper" => &mut parsed.helper,
+            "--credential-store" => &mut parsed.store,
+            "--credential-lock" => &mut parsed.lock,
             _ => return None,
+        };
+        if field.is_some() {
+            return None;
         }
+        *field = Some(options.next()?.to_str()?.to_owned());
+    }
+    if parsed.server.is_some() != parsed.key.is_some()
+        || (parsed.server.is_none()
+            && (parsed.helper.is_some() || parsed.store.is_some() || parsed.lock.is_some()))
+    {
+        return None;
     }
     Some(parsed)
 }
@@ -118,6 +142,20 @@ fn execute() -> Result<u8, EngineError> {
         (None, false) => None,
     };
     let runtime = PathBuf::from(&args[2]);
+    let sendspin = match (options.server, options.key) {
+        (Some(server_url), Some(key)) => Some(SendspinConfiguration {
+            pinned_address: sendspin_launch::address(&server_url)?,
+            server_public_key: sendspin_launch::public_key(&key)?,
+            credentials: sendspin_launch::store(
+                &runtime,
+                options.helper.as_deref(),
+                options.store.as_deref(),
+                options.lock.as_deref(),
+            )?,
+            server_url,
+        }),
+        _ => None,
+    };
     let bytes = if args[0] == "owner" {
         match EngineOwner::bind(&runtime) {
             Ok(owner) => {
@@ -130,6 +168,10 @@ fn execute() -> Result<u8, EngineError> {
                 let owner = owner.with_device_discovery(
                     earph_engine::DeviceDiscoveryHelper::from_executable(&executable)?,
                 );
+                let owner = match sendspin {
+                    Some(configuration) => owner.with_sendspin(configuration)?,
+                    None => owner,
+                };
                 // A requested renderer that cannot start fails the owner start.
                 let owner = match renderer {
                     Some(listen) => owner.with_renderer_listen(listen)?,
@@ -146,6 +188,12 @@ fn execute() -> Result<u8, EngineError> {
                 )?;
                 owner.serve()?;
                 return Ok(0);
+            }
+            Err(error) if error.code == ErrorCode::SourceBusy && sendspin.is_some() => {
+                return Err(EngineError::new(
+                    ErrorCode::SourceBusy,
+                    "an owner already runs at this runtime; a running owner cannot adopt Sendspin options",
+                ));
             }
             Err(error) if error.code == ErrorCode::SourceBusy && renderer.is_some() => {
                 return Err(EngineError::new(

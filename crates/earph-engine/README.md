@@ -34,6 +34,28 @@ If another Earph owner holds that output, playback reports `SOURCE_BUSY` and sta
 Use a distinct endpoint, attach to the first runtime, or stop its playback before retrying.
 Approve the output again after a failed preparation. Stop or explicitly replace the failed session before starting again.
 
+### Run both network sources in one resident owner
+
+Pair the player with the intended Sendspin server first. Use the same credential store and lock as the pairing command.
+Pass the server's public key from `earph sendspin pair`. The owner reads credentials only when a controller starts Sendspin.
+
+```sh
+earph-engine owner --runtime "$runtime" \
+  --renderer-listen "$listen_address" \
+  --sendspin-server "$server_url" --server-key "$server_public_key" \
+  --credential-helper "$credential_helper" --credential-store "$credential_store" \
+  --credential-lock "$credential_lock"
+```
+
+Set `listen_address` to the local interface and port. Set `server_url` to the paired peer's numeric `ws://IP:PORT/PATH` address.
+The helper defaults to `earph-credential-helper` beside the owner executable. Supply its path if it lives elsewhere.
+Linux defaults to the session D-Bus address. macOS requires the absolute path of the paired keychain.
+The lock defaults to `sendspin-credentials.lock` in the selected runtime.
+
+The owner starts idle. Configure renderer grants and select and approve an output through local IPC.
+Use `sources.sendspin.start` to start the configured player. A source change still requires explicit takeover.
+If the runtime already has an owner, a launch with new network options fails with `SOURCE_BUSY`.
+
 Use `earph-engine import-fir --runtime PRIVATE_DIRECTORY correction.wav` to store a qualified correction WAV.
 The command returns the immutable asset reference used by a convolution graph node.
 It preserves source files and rejects conflicting existing objects.

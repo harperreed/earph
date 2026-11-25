@@ -757,6 +757,91 @@ mod owner_process {
     }
 
     #[test]
+    fn resident_owner_rejects_incomplete_or_untrusted_sendspin_options_before_binding() {
+        let url = "ws://192.168.20.2:4537/sendspin";
+        let key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
+        for (options, code) in [
+            (&["--sendspin-server", url][..], 2),
+            (&["--server-key", key][..], 2),
+            (&["--credential-store", "unused"][..], 2),
+            (
+                &[
+                    "--sendspin-server",
+                    url,
+                    "--sendspin-server",
+                    url,
+                    "--server-key",
+                    key,
+                ][..],
+                2,
+            ),
+            (
+                &[
+                    "--sendspin-server",
+                    url,
+                    "--server-key",
+                    "invalid-private-value",
+                ][..],
+                3,
+            ),
+            (
+                &[
+                    "--sendspin-server",
+                    "ws://127.0.0.1:4537/sendspin",
+                    "--server-key",
+                    key,
+                ][..],
+                3,
+            ),
+        ] {
+            let runtime = runtime();
+            let output = refused(&runtime, options);
+            assert_eq!(output.status.code(), Some(code), "{}", failure(&output));
+            assert!(!runtime.exists());
+            assert!(!failure(&output).contains(key));
+            assert!(!failure(&output).contains("invalid-private-value"));
+        }
+    }
+
+    #[test]
+    fn resident_owner_enables_both_network_sources_without_starting_either() {
+        let options = &[
+            "--renderer-listen",
+            "127.0.0.1:0",
+            "--sendspin-server",
+            "ws://192.168.20.2:4537/sendspin",
+            "--server-key",
+            "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+            "--credential-store",
+            "unix:path=/nonexistent-earph-fixture/bus",
+            // The helper must stay idle. This executable exists even when the helper binary was not built.
+            "--credential-helper",
+            env!("CARGO_BIN_EXE_earph-engine"),
+        ];
+        let owner = OwnerProcess::start(options);
+        assert!(owner.renderer("renderer")["enabled"].as_bool().unwrap());
+        let caps = command(
+            &owner.runtime,
+            "sources",
+            json!({"method":"capabilities.get"}),
+        );
+        let sources = caps["result"]["value"]["sources"].as_array().unwrap();
+        for source in ["local_file", "http_flac", "sendspin"] {
+            assert!(sources.contains(&json!(source)), "{caps}");
+        }
+        let state = command(&owner.runtime, "idle", json!({"method":"state.get"}));
+        assert_eq!(state["result"]["value"]["transport"], "idle");
+        assert_eq!(state["result"]["value"]["muted"], true);
+        assert!(state["result"]["value"]["output"].is_null());
+        assert_eq!(owner.network_sockets().len(), 1);
+        let second = refused(&owner.runtime, options);
+        assert!(error_message(&second).contains("cannot adopt Sendspin options"));
+        let after = command(&owner.runtime, "after", json!({"method":"state.get"}));
+        assert_eq!(after["result"]["value"], state["result"]["value"]);
+        owner.shutdown();
+    }
+
+    #[test]
     fn owner_process_renderer_option_serves_soap_and_closes_its_listener() {
         let owner = OwnerProcess::start(&["--renderer-listen", "127.0.0.1:0"]);
         let address = owner.renderer_address();
