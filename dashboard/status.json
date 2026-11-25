@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T04:46:18.359Z",
-  "headline": "A second runtime now gets SOURCE_BUSY when it requests the same output name.",
-  "focus": "Finish combined Linux verification before merging the output reservation into local main.",
-  "summary": "On the evidence branch, 23 of 59 requirements pass and 36 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. ARCH-03 passes for the same user and exact endpoint name. The local main merge is pending.",
+  "updated_at": "2026-11-25T05:17:44.079Z",
+  "headline": "Local main now includes verified output ownership and CLI controls on Linux and macOS.",
+  "focus": "Qualify network handoffs, physical output and installer recovery. The Bluetooth headphone skip count remains unknown.",
+  "summary": "Twenty-four of 59 requirements pass and 35 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. Local main reached 7148d06 after the scoped Linux suite passed. Installer use on existing installations remains on hold.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -27,26 +27,34 @@
   "milestone_states": {
     "M0": {
       "state": "active",
-      "detail": "The first combined startup/Pause canonical run fails with exit 101 in gui_transport cleanup: an observation-only relay rejects reconciliation of the retained original Start. The test body printed success, but the cleanup failure remains failed. Root independently verifies all 2,107 source hashes unchanged afterward; the wrapper stopped before its usual after-source check. A two-test-file fixture correction allows only exact pinned original Start bytes and keeps the default guard unchanged. Its focused two-case run and independent review pass, but that run observes zero Start replay frames. The second combined canonical run is active, and explicit real receipt-replay coverage remains pending after its source freeze. No combined-green or final-checkpoint claim is made. The whole first release remains OPEN. Calibrated physical timing, qualified Sendspin payload/port timing, wider interoperability, DSD endpoint carriage, signing and the complete release matrix remain open. Quit and background playback remain explicitly deferred. The final pause checkpoint waits for headphone help, terminal combined results and the required coverage followup."
+      "detail": "Four of five requirements and two of three scenarios pass. Rust ownership, the fault harness, v1 schema compatibility and dependency pins are verified. License review and filter trials for the alternative DSP adapters remain open."
     },
     "M1": {
       "state": "active",
-      "detail": "Engine549f is now installed with the existing attach-only GUI2ad. Verified silent recovery preserves twelve queue entries, their order and selection, user settings, output configuration and effective/local caps. Earlier GUI identities, the prior bundle and checkpoint backups are preserved. All 27 installed and 27 preserved prior files verify. Recovery starts no playback and retains distinct component provenance. This installation proof does not qualify every output route. Doctor Biz cannot play through headphones. Root’s read-only diagnosis confirms a selected Bluetooth headphone route and two CoreAudio System progress-clock faults from the installed Engine549f, after substantial submission. The reported whole-frame clock coordinate moves backwards by one, with OSStatus 0, flags 7 and no discontinuity flag. The previous raw value is floored in diagnostics, so the possible raw rollback lies in [1,2) frames; it is not an exact measured one-frame rollback. The cause and correct handling remain under investigation. The app fails muted with output consent revoked. The user’s current volume is preserved; no value is published. A separate headphone-clock investigation has regression tests and a no-op guard prepared. The pure Mac diagnostic operator awaits review. No headphone correction, new build or installation exists yet. The earlier first-origin correction does not establish that this post-origin headphone route works. Headphone help now precedes the requested pause checkpoint."
+      "detail": "Six of 20 requirements and three of seven scenarios pass. Queue recovery, exact-name output ownership and uninstalled package CLI controls passed. Core Audio and physical output still need qualification. The Bluetooth headphone skip count remains unknown."
     },
     "M2": {
       "state": "active",
-      "detail": "After Doctor Biz’s earlier playback attempt, two read-only observations are already Idle with no error and confirmed closure. They retain 461,952 submitted and native-accepted frames at the recorded client boundary. They do not show ongoing progress, acoustic output or a new hearing confirmation. Doctor Biz’s “seems like it works” feedback belongs to that earlier observation boundary and does not qualify headphone playback. Doctor Biz cannot play through headphones. Root’s read-only diagnosis confirms a selected Bluetooth headphone route and two CoreAudio System progress-clock faults from the installed Engine549f, after substantial submission. The reported whole-frame clock coordinate moves backwards by one, with OSStatus 0, flags 7 and no discontinuity flag. The previous raw value is floored in diagnostics, so the possible raw rollback lies in [1,2) frames; it is not an exact measured one-frame rollback. The cause and correct handling remain under investigation. The app fails muted with output consent revoked. The user’s current volume is preserved; no value is published. Earlier playback evidence does not establish all-output operation."
+      "detail": "Eleven of 16 requirements and eight of 11 scenarios pass. The DSP suite covers equalization, convolution, resampling and graph changes. Core Audio joins, measured hardware latency and profile selection across devices remain open."
     },
     "M3": {
       "state": "active",
-      "detail": "The second full Linux run passed all five steady-drift scenarios, the clear-after-anchor case and all 13 Sendspin owner cases. Sendspin measures drift by default. Independent-clock qualification and real-server controller checks remain open."
+      "detail": "All eight requirements and eight scenarios have partial evidence. Local source replacement preserved all 997 replacement frames. Live UPnP and Sendspin handoffs, independent-clock drift and DSD endpoint carriage still need qualification."
     },
     "M4": {
-      "state": "planned",
-      "detail": "Release qualification requires the full published evidence matrix."
+      "state": "active",
+      "detail": "Three of ten requirements and two of 12 scenarios pass. Profile transfer, controller event recovery and offline privacy are verified. Signing, native packaging, hardware coverage and broader resource checks remain open. Installer use on existing installations stays on hold."
     }
   },
   "checks": [
+    {
+      "title": "The combined Linux checks passed",
+      "detail": "On c4e22be, the Rust summaries recorded 2,203 passing results and 23 ignored. The run excluded two installer interruption sweeps. Formatting, strict Clippy and the engine build passed. The catalog, evidence index, dependency inventory and software bill of materials passed. The index checked 439 links across 180 records."
+    },
+    {
+      "title": "The uninstalled package CLI passed on both systems",
+      "detail": "On Linux and macOS, the package CLI handled controls and reported the deadline when the owner held its reply. CTL-04 passes. Four Linux format changes also kept a rival out throughout the reopen gap and preserved both PCM captures."
+    },
     {
       "title": "The second engine received a busy refusal and stayed alive",
       "detail": "Two Linux engines requested the same named ALSA test output. Two observations 75 ms apart found one writer in the first engine and none in the second. Both stayed muted and emitted zero bytes. The second opened the output only after the first exited, consent was renewed and the failed session was explicitly replaced."
@@ -1415,6 +1423,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The output reservation and package controls reached local main",
+      "detail": "Commit 7148d06 records the passing integrated checks. Remaining release blockers overlap across 30 software requirements, 16 physical, one signing and one legal."
+    },
     {
       "title": "The output reservation passed its release audit",
       "detail": "The release audit lists overlapping blockers for 31 requirements involving software, 16 involving physical tests, one involving signing and one involving legal review. Combined Linux verification remains in progress."
