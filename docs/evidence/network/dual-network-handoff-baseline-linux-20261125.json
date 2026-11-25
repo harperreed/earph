@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dual-network-handoff-baseline-linux-20261125",
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "partial",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "scope": "Bidirectional handoff between UPnP HTTP FLAC and authenticated Sendspin through one resident owner. Each direction used a fresh runtime.",
+  "provenance": {
+    "source_basis": "377ef6ba65893622ff6da157bea2298068f13f88",
+    "owner_build": "Uninstalled candidate with the combined resident launcher patch. This binary preceded its source commit.",
+    "sha256": {
+      "engine": "59ff65dd6d29b88b078bf27a67cb0725a814d4a170b3345d5bf1f1500518712c",
+      "qualification_driver": "6d991cc17d42eb75d46440b57fb95b9739f6983b988c06e8f6deb76b3bd4bcb9",
+      "flac": "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+      "decoded_pcm": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+    }
+  },
+  "operator": "scripts/qualify-network-handoff ENGINE SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "setup": {
+    "network": "Each invocation used a Docker internal bridge with isolated gateway mode. No ports were published. The unprivileged container had no host mounts or devices.",
+    "output": "Private ALSA file plugin over null, captured through a FIFO.",
+    "peers": "Local SOAP controller, generated FLAC over HTTP and WebSocket/Noise Sendspin peer with the existing synthetic prepaired helper.",
+    "renderer": "Explicitly pinned origin, transport and takeover grants, Float64 identity graph, local output consent. Discovery disabled."
+  },
+  "http_to_sendspin": {
+    "staging_changed_ownership": false,
+    "source": "http_flac",
+    "http_submitted_frames": 4576,
+    "active_graph_epoch": 1,
+    "active_graph_hash": "90eecd206fb3150692d92dcc5e6db466f4c4fdcaf02a7e794c54b22ebb29661f",
+    "implicit_start": "SOURCE_BUSY",
+    "explicit_takeover": {
+      "status": "rejected",
+      "revision": 12,
+      "error": {
+        "code": "FIDELITY_POLICY_CONFLICT",
+        "message": "Sendspin cannot run with a PCM pipeline"
+      }
+    },
+    "fresh_sendspin_capture": false
+  },
+  "sendspin_to_http": {
+    "staging_changed_ownership": false,
+    "session_epochs": [
+      1,
+      2
+    ],
+    "same_owner": true,
+    "stale_stop": "STALE_SESSION",
+    "late_sendspin": {
+      "goodbye": {
+        "reason": "user_request"
+      },
+      "retired_frames_attempted_after_takeover": 1200,
+      "retired_frames_scheduled_before_takeover": 1200,
+      "retired_transport_accepted_write": true
+    },
+    "renderer_owns_new_session": true,
+    "completion_deadline_seconds": 15,
+    "http_source_format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "http_total_frames": 196608,
+    "http_submitted_frames": 0,
+    "transport": "buffering",
+    "muted": true,
+    "source_lifecycle": "ready",
+    "processing": null,
+    "graph": {
+      "active": null,
+      "configured": null,
+      "graph_epoch": 0,
+      "pending_request_id": null,
+      "pending_stage": null,
+      "prepared": null,
+      "recovery_required": false,
+      "service": {
+        "pending_retirements": 0,
+        "preparing_or_candidate": false,
+        "resident_bytes": 0
+      }
+    }
+  },
+  "limits": [
+    "Neither direction completed the fresh-source PCM comparison. A successful socket write only confirms that the sender handed bytes to the retired connection.",
+    "The reverse direction exposed no public terminal receipt for the renderer graph attempt. These observations do not establish why the graph remained inactive.",
+    "No physical device, shared media server, installed application, macOS owner or desktop GUI took part."
+  ],
+  "private_artifact_sha256": {
+    "sendspin-takeover": "3bae14ce05a35bd99cb74893b6f85eff72e16d8a2502fe188131cff153f999c4",
+    "outgoing-state": "d621cb33b9f6e3c7d2ad51ea45403058fbdf9567dbb3961b30e284b7209343b3",
+    "outgoing-graph": "f13f95003d637ff617b532ae0ada4df3d040ce637a4cb05c45293b6857819499",
+    "handoff": "60863d0ed7a6b07a333d9d94e7fc3d678e470a1c99f35cbb8cfd2b533b96a448",
+    "state.get": "dc138f850d62f264ddf00f837caca1c3b6ee09bdf0c4b7af483c02c2af1b6f3b",
+    "graph.inspect": "051bbb311d30fbe3d8fb09c6383221dc832ec5fdc46a341ff8ac52c749bb3156",
+    "renderer.get": "f28a16af3d311ad8766e4d2d77754cc2f8cfffd772a6c3a4aa2272bf5d56aa04"
+  }
+}

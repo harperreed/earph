@@ -272,13 +272,17 @@ impl PlayerPeer {
         );
     }
     pub fn send_chunk(&mut self, timestamp_us: i64, pcm: &[u8]) {
+        self.try_send_chunk(timestamp_us, pcm).unwrap();
+    }
+    /// Reports whether the transport still accepts bytes of a retiring connection.
+    pub fn try_send_chunk(&mut self, timestamp_us: i64, pcm: &[u8]) -> Result<(), Error> {
         let body = [
             timestamp_us.to_be_bytes().as_slice(),
             &0u32.to_be_bytes(),
             pcm,
         ]
         .concat();
-        self.send(4, body);
+        self.try_send(4, body)
     }
     /// Clears the player's buffer. A timestamp clears only the audio from that server time on.
     pub fn clear_stream(&mut self, from_timestamp_us: Option<i64>) {
@@ -324,11 +328,15 @@ impl PlayerPeer {
         );
     }
     fn send(&mut self, id: u8, body: Vec<u8>) {
+        self.try_send(id, body).unwrap();
+    }
+    fn try_send(&mut self, id: u8, body: Vec<u8>) -> Result<(), Error> {
         let mut outgoing = Outgoing::new(id, body, MessageLimits::default()).unwrap();
         while let Some(plain) = outgoing.next_record() {
             let record = self.channel.encrypt(&plain);
-            self.socket.send(Message::Binary(record.into())).unwrap();
+            self.socket.send(Message::Binary(record.into()))?;
         }
+        Ok(())
     }
     /// Returns one complete decrypted message when the socket holds one.
     fn poll(&mut self) -> Option<Complete> {

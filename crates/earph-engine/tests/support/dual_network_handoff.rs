@@ -1,0 +1,316 @@
+// ABOUTME: Qualifies both real network adapters using the standalone owner, SOAP, authenticated Sendspin, and captured PCM.
+// ABOUTME: Run the explicit qualification mode on an isolated private network using generated FLAC and file-over-null output.
+use super::*;
+use earph_network::upnp::Service;
+use std::{
+    io::Write,
+    net::{Ipv4Addr, SocketAddrV4, TcpStream},
+    path::Path,
+    sync::mpsc,
+};
+
+const HTTP_FRAMES: usize = 196608;
+
+fn http_samples() -> Vec<u8> {
+    let mut bits = 239_u32;
+    (0..HTTP_FRAMES)
+        .flat_map(|_| {
+            bits = bits.wrapping_mul(1664525).wrapping_add(1013904223);
+            let sample = (1000 + ((bits >> 12) % 20000) as u16).to_le_bytes();
+            [sample[0], sample[1], sample[0], sample[1]]
+        })
+        .collect()
+}
+
+pub(super) fn media(arguments: &[String]) {
+    let [output] = arguments else {
+        panic!("handoff-media RAW_PCM_PATH");
+    };
+    fs::write(output, http_samples()).unwrap();
+}
+
+fn soap(address: SocketAddrV4, service: Service, method: &str, arguments: &str) {
+    let ns = service.namespace();
+    let body = format!(
+        r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:{method} xmlns:u="{ns}"><InstanceID>0</InstanceID>{arguments}</u:{method}></s:Body></s:Envelope>"#
+    );
+    let mut socket = TcpStream::connect_timeout(&address.into(), DEADLINE).unwrap();
+    socket.set_read_timeout(Some(DEADLINE)).unwrap();
+    write!(socket, "POST /upnp/{}/control HTTP/1.1\r\nHost: {address}\r\nContent-Type: text/xml; charset=utf-8\r\nSOAPACTION: \"{ns}#{method}\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",service.slug(),body.len()).unwrap();
+    let mut response = String::new();
+    socket.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 200"), "{method}: {response}");
+}
+
+/// Keeps the final part of an actual HTTP response available for delivery after a takeover.
+struct Media {
+    uri: String,
+    tail: mpsc::Receiver<(TcpStream, Vec<u8>)>,
+    thread: JoinHandle<()>,
+}
+impl Media {
+    fn start(ip: Ipv4Addr, body: Vec<u8>, hold: bool) -> Self {
+        let listener = TcpListener::bind((ip, 0)).unwrap();
+        let uri = format!("http://{}/tagged.flac", listener.local_addr().unwrap());
+        let (send, tail) = mpsc::sync_channel(1);
+        let thread = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(DEADLINE)).unwrap();
+            stream.set_write_timeout(Some(DEADLINE)).unwrap();
+            let mut header = Vec::new();
+            while !header.ends_with(b"\r\n\r\n") {
+                assert!(header.len() < 8192);
+                let mut byte = [0];
+                stream.read_exact(&mut byte).unwrap();
+                header.push(byte[0]);
+            }
+            assert!(header.starts_with(b"GET /tagged.flac "));
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",body.len()).unwrap();
+            let split = if hold { body.len() / 2 } else { body.len() };
+            stream.write_all(&body[..split]).unwrap();
+            send.send((stream, body[split..].to_vec())).unwrap();
+        });
+        Self { uri, tail, thread }
+    }
+    fn finish(self) -> (usize, bool) {
+        let (mut stream, bytes) = self.tail.recv_timeout(DEADLINE).unwrap();
+        self.thread.join().unwrap();
+        match stream.write_all(&bytes) {
+            Ok(()) => (bytes.len(), true),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset
+                ) =>
+            {
+                (bytes.len(), false)
+            }
+            Err(error) => panic!("failed to deliver HTTP tail: {error}"),
+        }
+    }
+}
+
+fn authorize(bench: &Bench, ip: Ipv4Addr, media: &Media) -> SocketAddrV4 {
+    let origin = media.uri.strip_suffix("/tagged.flac").unwrap();
+    bench.apply(json!({"method":"sources.grants.replace","expected_generation":0,"lifetime_ms":60000,"grants":{"origins":[{"origin":origin,"pins":[ip],"roots_der":[]}]}}));
+    let state = bench.state();
+    let format = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo","precision":"float64","max_quantum_frames":512});
+    let graph = json!({"schema_version":1,"output":"out","nodes":[{"id":"in","kind":{"kind":"input"},"format":format},{"id":"out","kind":{"kind":"output"},"format":format}],"edges":[{"from":"in","to":"out","from_port":0,"to_port":0}]});
+    bench.apply(json!({"method":"renderer.grants.replace","expected_generation":0,"lifetime_ms":60000,"grants":{"controllers":[{"id":"private-controller","peers":[ip],"rights":["stage","transport","rendering_control","takeover"],"playback":{"intent":{"graph":graph,"processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}},"output":state["output"],"expected_device_epoch":state["device_epoch"]}}]}}));
+    let renderer = bench.query("renderer.get");
+    assert_eq!(renderer["enabled"], true);
+    renderer["listener"]["address"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+fn stage(bench: &Bench, renderer: SocketAddrV4, uri: &str) {
+    let before = bench.state();
+    let body =
+        format!("<CurrentURI>{uri}</CurrentURI><CurrentURIMetaData>handoff</CurrentURIMetaData>");
+    soap(renderer, Service::AvTransport, "SetAVTransportURI", &body);
+    let after = bench.state();
+    for key in ["owner_id", "session_id", "source", "epochs"] {
+        assert_eq!(before[key], after[key], "metadata changed {key}");
+    }
+}
+
+fn play_http(bench: &Bench, renderer: SocketAddrV4) -> Value {
+    soap(renderer, Service::AvTransport, "Play", "<Speed>1</Speed>");
+    bench.wait("SOAP Play owns the HTTP session", |b| {
+        b.state()["source"] == "http_flac"
+    });
+    bench.state()
+}
+
+fn unmute_http(bench: &Bench, renderer: SocketAddrV4, dir: &Path) {
+    let deadline = Instant::now() + DEADLINE;
+    while !bench.state()["network_playback"]["processing"].is_object() {
+        if Instant::now() >= deadline {
+            for method in [
+                "state.get",
+                "graph.inspect",
+                "renderer.get",
+                "sources.get",
+                "sources.sendspin.get",
+            ] {
+                write_json(dir, method, &bench.query(method));
+            }
+            write_json(
+                dir,
+                "events",
+                &bench.query_with(json!({"method":"events.get","cursor":null})),
+            );
+            panic!("renderer processing never became ready; see the recorded owner replies");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    soap(
+        renderer,
+        Service::RenderingControl,
+        "SetMute",
+        "<Channel>Master</Channel><DesiredMute>0</DesiredMute>",
+    );
+}
+
+fn write_json(dir: &Path, name: &str, value: &Value) {
+    fs::write(
+        dir.join(format!("{name}.json")),
+        serde_json::to_vec_pretty(value).unwrap(),
+    )
+    .unwrap();
+}
+
+fn check_fence(bench: &Bench, old: &Value, new: &Value) {
+    assert_eq!(old["owner_id"], new["owner_id"]);
+    assert_ne!(old["session_id"], new["session_id"]);
+    assert!(
+        new["epochs"]["session"].as_u64().unwrap() > old["epochs"]["session"].as_u64().unwrap()
+    );
+    let result = bench.command(
+        json!({"method":"sessions.stop"}),
+        Some(old["session_id"].as_str().unwrap()),
+    );
+    assert_eq!(result["error"]["code"], "STALE_SESSION", "{result}");
+    assert_eq!(bench.state()["session_id"], new["session_id"]);
+}
+
+fn compare(capture: &[u8], http_first: bool) -> Value {
+    let kinds = classify(capture);
+    let http = frames_of(capture, &kinds, Frame::Local);
+    let stream = frames_of(capture, &kinds, Frame::Stream);
+    let original = http_samples();
+    assert!(!http.is_empty());
+    if http_first {
+        assert!(
+            http.len() < original.len() && original.starts_with(&http),
+            "HTTP prefix mismatch: {} bytes",
+            http.len()
+        );
+    } else {
+        assert!(
+            http == original,
+            "HTTP output mismatch: {} bytes",
+            http.len()
+        );
+    }
+    assert!(
+        stream == pattern(),
+        "Sendspin output mismatch: {} bytes",
+        stream.len()
+    );
+    assert!(!kinds.contains(&Frame::Retired));
+    let (old, new) = if http_first {
+        (Frame::Local, Frame::Stream)
+    } else {
+        (Frame::Stream, Frame::Local)
+    };
+    let first_new = kinds.iter().position(|kind| *kind == new).unwrap();
+    assert!(!kinds[first_new..].contains(&old));
+    json!({"captured_frames":kinds.len(),"http_frames":http.len()/4,"sendspin_frames":stream.len()/4,"first_replacement_frame":first_new,"retired_tags":0,"old_frames_after_fresh":0,"different_samples_in_compared_frames":0})
+}
+
+pub(super) fn run(arguments: &[String]) {
+    let [owner, ip, flac, direction, output] = arguments else {
+        panic!("dual-handoff OWNER PRIVATE_IPV4 FLAC (http-first|sendspin-first) RESULT_DIRECTORY");
+    };
+    let ip: Ipv4Addr = ip.parse().unwrap();
+    assert!(ip.is_private(), "select the isolated fixture address");
+    let http_first = match direction.as_str() {
+        "http-first" => true,
+        "sendspin-first" => false,
+        _ => panic!("unknown direction"),
+    };
+    let media = Media::start(ip, fs::read(flac).unwrap(), http_first);
+    let bench = Bench::spawn(
+        server_public(),
+        Some(true),
+        ip.into(),
+        Some(Path::new(owner)),
+    );
+    let renderer = authorize(&bench, ip, &media);
+    let dir = Path::new(output);
+    fs::create_dir(dir).unwrap();
+    let preview = bench.query("diagnostics.preview");
+    let bundle: Value = serde_json::from_str(preview["report"]["bytes"].as_str().unwrap()).unwrap();
+    let old;
+    let new;
+    let late;
+    if http_first {
+        stage(&bench, renderer, &media.uri);
+        play_http(&bench, renderer);
+        unmute_http(&bench, renderer, dir);
+        bench.wait("HTTP frames reached the output", |b| {
+            b.state()["network_playback"]["source_position_frames"]
+                .as_u64()
+                .unwrap_or(0)
+                >= 4096
+        });
+        old = bench.state();
+        let failed = bench.start("replacement-player");
+        assert_eq!(failed["error"]["code"], "SOURCE_BUSY", "{failed}");
+        let explicit = bench.takeover("replacement-player");
+        write_json(dir, "sendspin-takeover", &explicit);
+        write_json(dir, "outgoing-state", &old);
+        write_json(dir, "outgoing-graph", &bench.query("graph.inspect"));
+        assert_eq!(explicit["status"], "accepted", "{explicit}");
+        new = bench.state();
+        assert_eq!(new["source"], "sendspin");
+        check_fence(&bench, &old, &new);
+        let (bytes, accepted) = media.finish();
+        assert!(bytes > 0);
+        late = json!({"http_tail_bytes_attempted_after_takeover":bytes,"retired_transport_accepted_write":accepted});
+        let mut peer = bench.attach();
+        bench.stream(&mut peer);
+        bench.end("sessions.stop");
+    } else {
+        let mut peer = bench.connect("outgoing-player");
+        bench.stream(&mut peer);
+        old = bench.state();
+        stage(&bench, renderer, &media.uri);
+        let tag = retired_pattern(CHUNK_FRAMES as u16);
+        let due = peer.server_now_us() + 1_000_000;
+        peer.send_chunk(due, &tag);
+        new = play_http(&bench, renderer);
+        check_fence(&bench, &old, &new);
+        use tokio_tungstenite::tungstenite::{Error as PeerError, error::ProtocolError};
+        let accepted = match peer.try_send_chunk(due + 25_000, &tag) {
+            Ok(()) => true,
+            Err(
+                PeerError::ConnectionClosed
+                | PeerError::AlreadyClosed
+                | PeerError::Protocol(ProtocolError::SendAfterClosing),
+            ) => false,
+            Err(PeerError::Io(error))
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::BrokenPipe
+                        | std::io::ErrorKind::ConnectionReset
+                        | std::io::ErrorKind::NotConnected
+                ) =>
+            {
+                false
+            }
+            Err(error) => panic!("unexpected retired Sendspin write error: {error}"),
+        };
+        let goodbye = peer.serve_to_close("retired source closes after SOAP Play");
+        assert_eq!(goodbye, Some(json!({"reason":"user_request"})));
+        late = json!({"retired_frames_scheduled_before_takeover":CHUNK_FRAMES,"retired_frames_attempted_after_takeover":CHUNK_FRAMES,"retired_transport_accepted_write":accepted,"goodbye":goodbye});
+        write_json(dir, "handoff", &json!({"old":old,"new":new,"late":late}));
+        media.finish();
+        unmute_http(&bench, renderer, dir);
+        bench.wait("HTTP ran to EOF", |b| b.state()["transport"] == "idle");
+    }
+    let capture = bench.capture();
+    fs::write(dir.join("capture.pcm"), &capture).unwrap();
+    let compared = compare(&capture, http_first);
+    let result = json!({"direction":direction,"build":bundle["running_build"],"outgoing":{"source":old["source"],"epochs":old["epochs"]},"incoming":{"source":new["source"],"epochs":new["epochs"]},"same_owner":true,"metadata_only_preserved_owner_and_epochs":true,"retired_stop":"STALE_SESSION","late_delivery":late,"comparison":compared});
+    fs::write(
+        dir.join("result.json"),
+        serde_json::to_vec_pretty(&result).unwrap(),
+    )
+    .unwrap();
+    println!("{result}");
+}

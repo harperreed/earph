@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs both network handoffs against a supplied Linux owner in a private software-only container.
+# ABOUTME: Packages local binaries and generated audio. It pulls no images and publishes no host ports.
+set -euo pipefail
+if [[ $# -lt 3 || $# -gt 4 || ! -x $1 || ! -x $2 || $3 != /* || -e $3 ]]; then
+    echo 'Usage: scripts/qualify-network-handoff ENGINE_BINARY SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY [http-first|sendspin-first]' >&2
+    exit 2
+fi
+engine=$(realpath "$1")
+driver=$(realpath "$2")
+result=$3
+directions=(http-first sendspin-first)
+if [[ $# == 4 ]]; then
+    case $4 in http-first|sendspin-first) directions=("$4") ;; *) echo "Unknown handoff direction" >&2; exit 2 ;; esac
+fi
+umask 077
+mkdir "$result"
+scratch=$(mktemp -d "$result/build.XXXXXXXX")
+name="earph-handoff-$(date +%s)-$$"
+image=''
+network=''
+containers=()
+cleanup() {
+    for container in "${containers[@]}"; do docker container rm -f "$container" >/dev/null; done
+    if [[ -n $network ]]; then docker network rm "$network" >/dev/null; fi
+    if [[ -n $image ]]; then docker image rm "$name" >/dev/null; fi
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+root="$scratch/root"
+mkdir -p "$root/bin" "$root/lib" "$root/tmp" "$root/fixture" "$root/results"
+chmod 1777 "$root/tmp" "$root/results"
+install -m 755 "$engine" "$root/bin/earph-engine"
+install -m 755 "$driver" "$root/bin/driver"
+install -m 755 /usr/bin/busybox "$root/bin/busybox"
+for binary in "$root"/bin/*; do
+    if file "$binary" | rg -q "statically linked"; then continue; fi
+    ldd "$binary" > "$scratch/dependencies.txt"
+    if rg -q 'not found' "$scratch/dependencies.txt"; then
+        cat "$scratch/dependencies.txt" >&2
+        exit 1
+    fi
+    while read -r lib; do
+        install -Dm 755 "$lib" "$root$lib"
+    done < <(awk '/=> \// {print $3} /^[[:space:]]*\// {print $1}' "$scratch/dependencies.txt")
+done
+"$driver" handoff-media "$scratch/tagged.pcm"
+ffmpeg -nostdin -v error -f s16le -ar 48000 -ac 2 -i "$scratch/tagged.pcm" -c:a flac -frame_size 4096 "$root/fixture/tagged.flac"
+chmod 644 "$root/fixture/tagged.flac"
+sha256sum "$engine" "$driver" "$root/fixture/tagged.flac" "$scratch/tagged.pcm" > "$result/inputs.sha256"
+# Only the result and temporary directories accept writes by the unprivileged container user.
+find "$root" -type d ! -path "$root/tmp" ! -path "$root/results" -exec chmod 755 {} +
+image=$(tar -C "$root" --owner=0 --group=0 -cf - . | docker image import - "$name")
+network=$(docker network create --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated "$name")
+docker network inspect "$network" > "$result/network.json"
+jq -e '.[0].Internal and (.[0].Options["com.docker.network.bridge.gateway_mode_ipv4"] == "isolated")' "$result/network.json" >/dev/null
+status=0
+for direction in "${directions[@]}"; do
+    container=$(docker create --network "$network" --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --name "$name-$direction" "$image" /bin/busybox sh -ec 'exec /bin/driver dual-handoff /bin/earph-engine "$(/bin/busybox hostname -i)" /fixture/tagged.flac "$1" "/results/$1"' sh "$direction")
+    containers+=("$container")
+    docker container inspect "$container" > "$result/$direction-container.json"
+    jq -e '.[0].HostConfig | ( (.PortBindings // {}) == {} and (.Devices // []) == [] and (.Binds // []) == [] and .Privileged == false )' "$result/$direction-container.json" >/dev/null
+    docker start "$container" >/dev/null
+    code=$(timeout 90 docker wait "$container") || code=124
+    docker logs "$container" >"$result/$direction.log" 2>&1
+    if [[ $code != 0 ]]; then
+        docker cp "$container:/results" "$result/$direction-partial"
+        echo "$direction failed (exit $code). See $result/$direction.log" >&2
+        status=1
+        continue
+    fi
+    docker cp "$container:/results/$direction" "$result/$direction"
+    jq '.comparison' "$result/$direction/result.json"
+done
+exit "$status"

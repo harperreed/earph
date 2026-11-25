@@ -59,6 +59,10 @@ mod linux {
         time::{Duration, Instant, SystemTime, UNIX_EPOCH},
     };
 
+    mod dual_handoff {
+        include!("support/dual_network_handoff.rs");
+    }
+
     const CHUNK_FRAMES: usize = 1200;
     const PREAMBLE_FRAMES: usize = 4800;
     const PATTERN_FRAMES: usize = 43200;
@@ -76,6 +80,8 @@ mod linux {
         match arguments.first().map(String::as_str) {
             Some("credential-helper") => helper::run(),
             Some("owner") => owner(&arguments[1..]),
+            Some("handoff-media") => dual_handoff::media(&arguments[1..]),
+            Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
                 let cases: [(&str, fn()); 13] = [
@@ -359,6 +365,14 @@ mod linux {
             bench
         }
         fn launch_with(server_key: [u8; 32], gate: Option<bool>) -> Self {
+            Self::spawn(server_key, gate, interface(), None)
+        }
+        fn spawn(
+            server_key: [u8; 32],
+            gate: Option<bool>,
+            ip: IpAddr,
+            resident: Option<&std::path::Path>,
+        ) -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             // The Engine needs a short absolute runtime path below a private directory.
             let directory = PathBuf::from("/tmp").join(format!(
@@ -383,15 +397,49 @@ mod linux {
             )
             .unwrap();
             let gate = gate.map(|open| Gate::new(&directory.join("capture.pcm"), open));
-            let listener = TcpListener::bind((interface(), 0)).unwrap();
+            let listener = TcpListener::bind((ip, 0)).unwrap();
             let address = listener.local_addr().unwrap();
-            let mut owner = Command::new(std::env::current_exe().unwrap())
-                .arg("owner")
-                .arg(directory.join("rt"))
-                .arg(format!("ws://{}:{}/sendspin", address.ip(), address.port()))
-                .arg(address.ip().to_string())
-                .arg(server_key.map(|byte| format!("{byte:02x}")).concat())
-                .arg(directory.join("store"))
+            let server = format!("ws://{address}/sendspin");
+            let helper = std::env::current_exe().unwrap();
+            let mut command = if let Some(executable) = resident {
+                use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+                let mut command = Command::new(executable);
+                command
+                    .arg("owner")
+                    .arg("--runtime")
+                    .arg(directory.join("rt"))
+                    .args([
+                        "--renderer-listen",
+                        &format!("{ip}:0"),
+                        "--sendspin-server",
+                        &server,
+                    ])
+                    .args([
+                        "--server-key",
+                        &URL_SAFE_NO_PAD.encode(server_key),
+                        "--credential-helper",
+                    ])
+                    .arg(&helper)
+                    .arg("--credential-store")
+                    .arg(format!(
+                        "fixture:owner:{}",
+                        directory.join("store").display()
+                    ))
+                    .arg("--credential-lock")
+                    .arg(directory.join("store/owner.lock"));
+                command
+            } else {
+                let mut command = Command::new(&helper);
+                command
+                    .arg("owner")
+                    .arg(directory.join("rt"))
+                    .arg(server)
+                    .arg(ip.to_string())
+                    .arg(server_key.map(|byte| format!("{byte:02x}")).concat())
+                    .arg(directory.join("store"));
+                command
+            };
+            let mut owner = command
                 .env("ALSA_CONFIG_PATH", directory.join("alsa.conf"))
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
@@ -402,7 +450,18 @@ mod linux {
             BufReader::new(owner.stdout.take().unwrap())
                 .read_line(&mut line)
                 .unwrap();
-            assert_eq!(line.trim(), json!({"status":"owner"}).to_string());
+            let announcement: Value = serde_json::from_str(&line).unwrap_or_else(|error| {
+                panic!(
+                    "owner did not announce: {error}: {}",
+                    fs::read_to_string(directory.join("owner.log")).unwrap()
+                )
+            });
+            if resident.is_some() {
+                assert_eq!(announcement["status"], "owner");
+                assert_eq!(announcement["renderer"]["discovery"], false);
+            } else {
+                assert_eq!(announcement, json!({"status":"owner"}));
+            }
             let bench = Self {
                 directory,
                 listener,
