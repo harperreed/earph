@@ -187,7 +187,9 @@ fn supported_with_rendering_control(rendering_control: bool) -> Session {
     supported_with_mode(rendering_control, "software")
 }
 fn supported_with_mode(rendering_control: bool, mode: &str) -> Session {
-    let mut s = owner();
+    configure_renderer(owner(), rendering_control, mode)
+}
+fn configure_renderer(mut s: Session, rendering_control: bool, mode: &str) -> Session {
     s.enable_local_playback();
     s.enable_network_playback();
     s.enable_renderer_control();
@@ -2323,6 +2325,96 @@ fn renderer_preview(s: &Session) -> std::sync::Arc<earph_core::graph_control::Gr
         transition: GraphTransition::MutedRebuffer,
     })
 }
+#[test]
+fn renderer_graph_preserves_local_intent_and_refuses_conflicting_sendspin_takeover() {
+    for quantum in [64, 128] {
+        let base = owner();
+        let mut selected = playback_authorization(&base)["intent"].clone();
+        for node in selected["graph"]["nodes"].as_array_mut().unwrap() {
+            node["format"]["max_quantum_frames"] = json!(quantum);
+        }
+        let intent = serde_json::from_value(selected).unwrap();
+        let mut checkpoint = base.checkpoint();
+        checkpoint.graph_intent = Some(std::sync::Arc::clone(&intent));
+        let restored = Session::restore_owner(
+            ZoneId::new("main").unwrap(),
+            OwnerId::new("renderer-owner").unwrap(),
+            ControlLimits::default(),
+            checkpoint,
+        )
+        .unwrap();
+        let mut s = configure_renderer(restored, false, "software");
+        s.enable_sendspin();
+        media_grants(&mut s);
+        renderer_request(
+            &mut s,
+            "stage",
+            "controller-a",
+            stage(0, "http://private.example/a", ""),
+            0,
+        );
+        assert_eq!(
+            play(&mut s, "controller-a", "play", 1).status,
+            ReceiptStatus::Accepted
+        );
+        measured_renderer_ready(&mut s, 10);
+        let binding = s.renderer_graph_continuation().unwrap();
+        assert_eq!(binding.authorization.intent == intent, quantum == 64);
+        let prepare = renderer_prepare(&s, "prepare");
+        assert_eq!(
+            s.submit_renderer_graph_with_effects(prepare, binding.clone(), 11, |_| Ok(()))
+                .status,
+            ReceiptStatus::Accepted
+        );
+        let job = s.graph_job().unwrap();
+        let preview = renderer_preview(&s);
+        s.complete_graph_preparation(&job.request_id, &job.binding, 12, Ok(preview))
+            .unwrap();
+        let ready = s.graph_inspection().prepared.unwrap();
+        let commit = command(
+            &s,
+            "commit",
+            json!({"method":"graph.commit","token":ready.token,"graph_hash":ready.preview.graph_hash}),
+        );
+        assert_eq!(
+            s.submit_renderer_graph_with_effects(commit.clone(), binding, 13, |_| Ok(()))
+                .status,
+            ReceiptStatus::Accepted
+        );
+        let state = s.snapshot();
+        let mut observation = state.observation.network().unwrap().clone();
+        observation.output_epochs = state.epochs;
+        observation.graph_epoch = state.graph_epoch + 1;
+        s.complete_network_graph_activation(
+            earph_core::network_source::NetworkGraphActivationAck {
+                request_id: commit.request_id,
+                epochs: state.epochs,
+                graph_hash: ready.preview.graph_hash.clone(),
+                activation_frame: 0,
+                observation,
+            },
+            14,
+            |_| Ok(()),
+        )
+        .unwrap();
+        let before = s.snapshot();
+        let mut takeover = command(
+            &s,
+            "takeover",
+            json!({"method":"sources.sendspin.start","device_id":"dac","takeover":true}),
+        );
+        takeover.session_id = Some(SessionId::new("replacement").unwrap());
+        let receipt = s.submit_graph(takeover, 15);
+        assert_eq!(
+            receipt.error.unwrap().code,
+            earph_core::ErrorCode::FidelityPolicyConflict
+        );
+        assert_eq!(s.snapshot(), before);
+        assert_eq!(s.checkpoint().graph_intent.as_ref(), Some(&intent));
+        assert!(s.graph_inspection().active.is_some());
+    }
+}
+
 #[test]
 fn u4_measured_readiness_prepares_only_the_pinned_intent_and_commits_its_fresh_token() {
     let mut s = supported();
