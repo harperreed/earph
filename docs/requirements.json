@@ -74,8 +74,8 @@
       "depends_on": [
         "ARCH-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-engine/tests/owner.rs",
         "crates/earph-engine/tests/cli.rs",
@@ -84,7 +84,8 @@
         "evidence/desktop/native-connect-queue-linux-20261119.json",
         "evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json",
         "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
-        "evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json"
+        "evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json",
+        "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json"
       ]
     },
     {
@@ -671,7 +672,8 @@
         "crates/earph-core/tests/local_control.rs",
         "crates/earph-engine/PLAYBACK.md",
         "evidence/alsa/hardware-ownership.json",
-        "evidence/local-playback/linux-canonical-20261118.json"
+        "evidence/local-playback/linux-canonical-20261118.json",
+        "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json"
       ]
     },
     {
@@ -1277,7 +1279,8 @@
         "evidence/packaging/candidate-linux-20261121.json",
         "evidence/local-playback/ac09-linux-20261124/transport-timeline.json",
         "evidence/local-playback/hosted-stop-replay-linux-20261124.json",
-        "evidence/control/packaged-cli-controls-20261124.json"
+        "evidence/control/packaged-cli-controls-20261124.json",
+        "evidence/control/packaged-cli-handshake-linux-20261124.json"
       ]
     },
     {
@@ -1753,7 +1756,8 @@
         "evidence/local-playback/hosted-stop-replay-linux-20261124.json",
         "evidence/ffi/in-flight-cancellation-20261124.json",
         "evidence/control/owner-control-contract-20261124.json",
-        "evidence/control/packaged-cli-controls-20261124.json"
+        "evidence/control/packaged-cli-controls-20261124.json",
+        "evidence/control/packaged-cli-handshake-linux-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-02",

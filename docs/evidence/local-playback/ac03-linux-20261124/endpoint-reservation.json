@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "date_local": "2026-11-24",
+  "evidence_id": "same-user-output-reservation-20261124",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-03",
+    "OUT-05"
+  ],
+  "requirements": {
+    "ARCH-03": "pass",
+    "OUT-05": "partial"
+  },
+  "acceptance_ids": [],
+  "scope": "One Earph owner per backend and exact endpoint name for one OS user. The existing GUI attachment and local standalone tests cover hosting. The retry trace covers the busy-output case of OUT-05.",
+  "source_commit": "e5338d2c6b4519a0360a2b3b507d567aa0e1ac52",
+  "linux_engine_sha256": "65927f7d9e645da0419559fb57b8b1c67ab66a83abecd59f89ce11e71638a98d",
+  "before_fix": "docs/evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json",
+  "shared_runtime_evidence": "docs/evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
+  "cross_runtime": {
+    "setup": "Two real standalone engines, separate private runtimes, one private ALSA file-over-null FIFO, muted and armed on the same endpoint. The probe compared writable descriptors by device and inode.",
+    "sample_separation_ms": 75,
+    "outcomes": [
+      {
+        "event": "contended",
+        "first_transport": "buffering",
+        "rival_transport": "failed",
+        "rival_error": "SOURCE_BUSY",
+        "first_fifo_writers": 1,
+        "rival_fifo_writers": 0,
+        "first_muted": true,
+        "rival_muted": true
+      },
+      {
+        "event": "contended",
+        "first_transport": "buffering",
+        "rival_transport": "failed",
+        "rival_error": "SOURCE_BUSY",
+        "first_fifo_writers": 1,
+        "rival_fifo_writers": 0,
+        "first_muted": true,
+        "rival_muted": true
+      },
+      {
+        "event": "first-exited",
+        "status": "applied",
+        "exit_code": 0
+      },
+      {
+        "event": "before-retry",
+        "transport": "failed",
+        "source": "local_file",
+        "output_consented": false,
+        "session_id_present": true
+      },
+      {
+        "event": "restart-without-consent",
+        "error": "SAFETY_POLICY_BLOCKED",
+        "fifo_writers": 0
+      },
+      {
+        "event": "restart-without-takeover",
+        "error": "SOURCE_BUSY",
+        "reason": "explicit takeover required",
+        "fifo_writers": 0
+      },
+      {
+        "event": "same-rival-retry",
+        "transport": "buffering",
+        "muted": true,
+        "same_owner": true,
+        "fifo_writers": 1
+      },
+      {
+        "event": "shutdown",
+        "owner": "B",
+        "status": "applied"
+      },
+      {
+        "event": "exit",
+        "owners": [
+          {
+            "owner": "A",
+            "exit": 0,
+            "signal": null
+          },
+          {
+            "owner": "B",
+            "exit": 0,
+            "signal": null
+          }
+        ],
+        "discarded_bytes": 0
+      }
+    ],
+    "native_open_trace": {
+      "successful_fifo_write_opens": 2,
+      "sequence": "First owner during preparation, then the same rival after the first exited and the rival received fresh consent and explicit takeover.",
+      "physical_sound_node_attempts": 0
+    },
+    "events_sha256": "63eb9ea9b47602b8c3732ead0930b1790e0143cfe7791389cba3e22f0da32013",
+    "probe_sha256": "5ee9d7e4a1c6044dc338d9e38242129084f2b2c928ac8ca749cc8ff602b8c506",
+    "trace_sha256": "a6e25deccb56fe67582a2cdba4cca4916b5c02e021183bcf3accd3c5af1f784c"
+  },
+  "linux_regressions": {
+    "tests": [
+      "separate_runtimes_reserve_the_exact_output_before_open",
+      "pcm_reopen_and_dop_share_one_endpoint_reservation",
+      "process_exit_releases_an_endpoint_without_running_destructors"
+    ],
+    "integration": "Same name in distinct configurations refused before the rival capture file existed. A distinct name opened concurrently, and a later owner acquired the released name. All captures remained empty.",
+    "typed_streams": "A stopped PCM owner transferred its reservation during reopen. DoP on a different profile then refused while the replacement held it. PCM also refused while DoP held it.",
+    "crash": "A child called process::exit with a live reservation. Its parent observed contention before exit and reacquired the endpoint after exit.",
+    "logs_sha256": {
+      "service.log": "03774cf813682344676aece15202aeefb56ea44e4c3bfbe0483a166f66f63a60",
+      "output.log": "77a6d5ab7c46eabcbf967fc7b169dac947347249d0062d1852fbd317a4ceab27"
+    }
+  },
+  "macos_arm64": {
+    "native_code_commit": "fe70636860dd3598e835c9343038787c770bfabc",
+    "engine_sha256": "bb7ff4298f113d3318eee02c836df3f907635224114342ed55b4f581de44ac77",
+    "native_engine_build": "pass",
+    "strict_all_targets_clippy": [
+      "earph-engine",
+      "earph-coreaudio"
+    ],
+    "focused_tests": [
+      "hal_reservation_survives_uncertain_teardown_and_releases_after_confirmed_teardown",
+      "queue_reservation_survives_uncertain_disposal_and_releases_after_confirmed_disposal",
+      "rejected_request_releases_reservation_before_native_registration"
+    ],
+    "native_device_opened": false
+  },
+  "limits": [
+    "Endpoint aliases, other users and non-Earph applications fall outside the lock identity. Separate configurations using the exact same name contend by design.",
+    "The Mac tests exercised retained callback contexts without physical playback. They did not run a two-device or physical disconnect test.",
+    "Each distinct attempted endpoint retains an empty lock file so future callers lock the same inode."
+  ]
+}

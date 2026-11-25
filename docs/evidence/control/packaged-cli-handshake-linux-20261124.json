@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "date_local": "2026-11-24",
+  "evidence_id": "packaged-cli-handshake-linux-20261124",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-04"
+  ],
+  "requirements": {
+    "CTL-04": "partial"
+  },
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "acceptance": {
+    "AC-02": "partial"
+  },
+  "scope": "The Linux player reports the original service deadline when a live owner has already applied its state query. Both CLIs ran from a freshly verified, unsigned, uninstalled 27-file distribution.",
+  "source_commit": "e5338d2c6b4519a0360a2b3b507d567aa0e1ac52",
+  "package_manifest_sha256": "a08604806facabc65a4e86238b0b304a28555a786cc3b9739d4e95d99a84d39e",
+  "cli_binaries": [
+    {
+      "path": "bin/earph",
+      "byte_length": 88084760,
+      "sha256": "07b078983c8af96f93275b81d05041bdc16494b7efd602387f0e2efcca4647be",
+      "mode": 493,
+      "kind": "player"
+    },
+    {
+      "path": "bin/earph-engine",
+      "byte_length": 89900944,
+      "sha256": "65927f7d9e645da0419559fb57b8b1c67ab66a83abecd59f89ce11e71638a98d",
+      "mode": 493,
+      "kind": "engine"
+    }
+  ],
+  "product_provenance_state": "declared-unverified",
+  "cases": [
+    {
+      "case": "player-status",
+      "exit": 0,
+      "json_equals_service_state": true,
+      "transport": "idle"
+    },
+    {
+      "label": "player-volume",
+      "exit": 0,
+      "elapsed_ms": 7.899932,
+      "stdout": "volume -37.0 dB",
+      "stderr": ""
+    },
+    {
+      "label": "player-idle-pause",
+      "exit": 1,
+      "elapsed_ms": 4.764526,
+      "stdout": "",
+      "stderr": "earph: nothing is playing"
+    },
+    {
+      "label": "player-usage",
+      "exit": 2,
+      "elapsed_ms": 2.526214,
+      "stdout": "",
+      "stderr": "earph: volume must be a number of dB, not `not-a-number`"
+    },
+    {
+      "label": "player-refused-unmute",
+      "exit": 3,
+      "elapsed_ms": 8.498574,
+      "stdout": "",
+      "stderr": "earph: mute.set was rejected: select and approve the current output before unmuting (SAFETY_POLICY_BLOCKED)"
+    },
+    {
+      "case": "engine-append",
+      "exit": 0,
+      "receipt": "applied",
+      "revision": 2
+    },
+    {
+      "case": "engine-exact-replay",
+      "exit": 0,
+      "reply_sha256": "8909fcbf5ad1ecc41f067f7c57518d7197454ec85ae78a112e5984eab1c1cb46"
+    },
+    {
+      "case": "engine-stale",
+      "exit": 1,
+      "status": "rejected",
+      "error": "STALE_REVISION"
+    },
+    {
+      "case": "engine-unsupported",
+      "exit": 1,
+      "status": null,
+      "error": "CAPABILITY_UNSUPPORTED"
+    },
+    {
+      "case": "engine-usage",
+      "exit": 2
+    }
+  ],
+  "deadline_checks": [
+    {
+      "cli": "held-engine",
+      "exit_code": 3,
+      "elapsed_ms": 1003.574321,
+      "reports_error_code": "DEVICE_UNAVAILABLE",
+      "reports_deadline": true,
+      "owner_receipt": "applied",
+      "client_closed_before_reply": true
+    },
+    {
+      "cli": "held-player",
+      "exit_code": 3,
+      "elapsed_ms": 1003.43114,
+      "reports_error_code": "DEVICE_UNAVAILABLE",
+      "reports_deadline": true,
+      "owner_receipt": "applied",
+      "client_closed_before_reply": true
+    }
+  ],
+  "final_state": {
+    "muted": true,
+    "source": null,
+    "output": null,
+    "output_consented": false,
+    "revision": 2,
+    "transport": "idle",
+    "playback": null
+  },
+  "observations_sha256": "4384b859d92c299f21d4ec629e164299cbd2d12cfddb86c00ea88ea2d52b9cf3",
+  "earlier_result": "docs/evidence/control/packaged-cli-controls-20261124.json",
+  "limits": [
+    "The candidate included the existing desktop binary. The two CLI binaries contain the stated source revision.",
+    "The relay used private local IPC. The owner stayed muted with no selected output. No installation, signing or hardware operation ran."
+  ]
+}

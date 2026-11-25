@@ -4,9 +4,6 @@
     "ARCH-02": [
       "software_record"
     ],
-    "ARCH-03": [
-      "software_record"
-    ],
     "ARCH-04": [
       "physical_setup"
     ],
@@ -203,6 +200,10 @@
       {
         "record": "docs/evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
+        "scope": "complete"
       }
     ],
     "ARCH-04": [
@@ -783,6 +784,10 @@
       {
         "record": "docs/evidence/local-playback/linux-canonical-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
+        "scope": "scoped"
       }
     ],
     "OUT-06": [
@@ -1339,6 +1344,10 @@
       {
         "record": "docs/evidence/control/packaged-cli-controls-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-handshake-linux-20261124.json",
+        "scope": "scoped"
       }
     ],
     "CTL-05": [
@@ -1788,6 +1797,10 @@
       },
       {
         "record": "docs/evidence/control/packaged-cli-controls-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-handshake-linux-20261124.json",
         "scope": "scoped"
       }
     ],

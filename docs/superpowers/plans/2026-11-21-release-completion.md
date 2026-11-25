@@ -24,7 +24,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The Linux Signal Path screen shows separate source, stream and output formats for HTTP and Sendspin. One live upstream-transcode comparison remains open.
 - [Rust ownership](../../evidence/foundation/graph-ownership-20261124.json) and [v1 schema compatibility](../../evidence/foundation/schema-compatibility-20261124/schema-tests.json) passed. AC-01 still lacks filter trial records for the declined DSP candidates.
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
-- The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. Two [separate runtimes](../../evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json) opened the same silent endpoint. ARCH-03 remains partial.
+- The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. The [cross-runtime regression](../../evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json) now passes. One owner kept the private output and its rival reported `SOURCE_BUSY`. ARCH-03 passed.
 - [Queue recovery](../../evidence/local-playback/ac09-linux-20261124/recovery-authorization.json) passed. A restored owner required matching consent and a separate Start before opening output.
 - [Swift and Kotlin](../../evidence/ffi/in-flight-cancellation-20261124.json) both cancelled a wait after the real owner applied the command. Exact replay recovered the receipt.
 - [Signal-path reporting](../../evidence/diagnostics/native-signal-path-20261124.json) passed OBS-01. Mixed-rate plans expose stage timing, but the inspector lacks their per-node details.
@@ -46,13 +46,15 @@ All four catalog, evidence, dependency and SBOM checks passed. The release gate 
 
 ### Same-user output reservation
 
-ADR 0004 locks one runtime. Two same-user runtimes can still open the same named software output.
+The [baseline trace](../../evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json) captured two owners writing to the same endpoint before the fix.
 Doctor Biz delegated the same-user choice on November 24. We selected the exact backend and endpoint. Acquire the reservation before native open, including muted PCM and DoP preparation.
 Refuse a second Earph opener with `SOURCE_BUSY`.
 ALSA configuration aliases can name one physical device differently. Separate configurations can also reuse a name for different sinks.
 The decision affects applications and tests that deliberately share a mixable output.
-Verify same-name contention, distinct endpoints, shutdown and crash release, and uncertain native teardown.
+Linux passed same-name contention, distinct endpoints, clean shutdown, process exit, PCM reopen and DoP exclusion. Both Core Audio teardown paths passed native lifetime tests without opening a device.
 Keep cross-user and physical-device exclusivity outside this evidence until separately qualified.
+
+The [packaged Linux controls](../../evidence/control/packaged-cli-handshake-linux-20261124.json) also retained the real IPC deadline when an owner withheld an applied response. Both CLIs exited 3 after about one second.
 
 ## Completion rule
 
