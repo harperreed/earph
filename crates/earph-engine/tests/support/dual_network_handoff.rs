@@ -30,6 +30,11 @@ pub(super) fn media(arguments: &[String]) {
 }
 
 fn soap(address: SocketAddrV4, service: Service, method: &str, arguments: &str) {
+    let response = soap_reply(address, service, method, arguments);
+    assert!(response.starts_with("HTTP/1.1 200"), "{method}: {response}");
+}
+
+fn soap_reply(address: SocketAddrV4, service: Service, method: &str, arguments: &str) -> String {
     let ns = service.namespace();
     let body = format!(
         r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:{method} xmlns:u="{ns}"><InstanceID>0</InstanceID>{arguments}</u:{method}></s:Body></s:Envelope>"#
@@ -39,7 +44,7 @@ fn soap(address: SocketAddrV4, service: Service, method: &str, arguments: &str) 
     write!(socket, "POST /upnp/{}/control HTTP/1.1\r\nHost: {address}\r\nContent-Type: text/xml; charset=utf-8\r\nSOAPACTION: \"{ns}#{method}\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",service.slug(),body.len()).unwrap();
     let mut response = String::new();
     socket.read_to_string(&mut response).unwrap();
-    assert!(response.starts_with("HTTP/1.1 200"), "{method}: {response}");
+    response
 }
 
 /// Keeps the final part of an actual HTTP response available for delivery after a takeover.
@@ -177,7 +182,7 @@ fn check_fence(bench: &Bench, old: &Value, new: &Value) {
     assert_eq!(bench.state()["session_id"], new["session_id"]);
 }
 
-fn compare(capture: &[u8], http_first: bool) -> Value {
+fn compare(capture: &[u8], http_first: bool, local: bool) -> Value {
     let kinds = classify(capture);
     let http = frames_of(capture, &kinds, Frame::Local);
     let stream = frames_of(capture, &kinds, Frame::Stream);
@@ -196,11 +201,19 @@ fn compare(capture: &[u8], http_first: bool) -> Value {
             http.len()
         );
     }
-    assert!(
-        stream == pattern(),
-        "Sendspin output mismatch: {} bytes",
-        stream.len()
-    );
+    let wave = pattern();
+    if local && !http_first {
+        assert!(
+            !stream.is_empty() && stream.len() < wave.len() && wave.starts_with(&stream),
+            "outgoing WAV prefix mismatch"
+        );
+    } else {
+        assert!(
+            stream == wave,
+            "tagged output mismatch: {} bytes",
+            stream.len()
+        );
+    }
     assert!(!kinds.contains(&Frame::Retired));
     let (old, new) = if http_first {
         (Frame::Local, Frame::Stream)
@@ -209,24 +222,111 @@ fn compare(capture: &[u8], http_first: bool) -> Value {
     };
     let first_new = kinds.iter().position(|kind| *kind == new).unwrap();
     assert!(!kinds[first_new..].contains(&old));
-    json!({"captured_frames":kinds.len(),"http_frames":http.len()/4,"sendspin_frames":stream.len()/4,"first_replacement_frame":first_new,"retired_tags":0,"old_frames_after_fresh":0,"different_samples_in_compared_frames":0})
+    json!({"captured_frames":kinds.len(),"http_frames":http.len()/4,(if local {"local_frames"} else {"sendspin_frames"}):stream.len()/4,"first_replacement_frame":first_new,"retired_tags":0,"old_frames_after_fresh":0,"different_samples_in_compared_frames":0})
+}
+
+fn start_http_output(bench: &Bench, renderer: SocketAddrV4, uri: &str, dir: &Path) {
+    stage(bench, renderer, uri);
+    play_http(bench, renderer);
+    unmute_http(bench, renderer, dir);
+    bench.wait("HTTP frames reached the output", |b| {
+        b.state()["network_playback"]["source_position_frames"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 4096
+    });
+}
+
+fn local_handoff(
+    bench: &Bench,
+    renderer: SocketAddrV4,
+    media: Media,
+    http_first: bool,
+    dir: &Path,
+) -> (Value, Value, Value) {
+    let path = bench.queue_wave(&pattern());
+    let old;
+    let new;
+    let late;
+    if http_first {
+        start_http_output(bench, renderer, &media.uri, dir);
+        old = bench.state();
+        let refused = bench.start_local("replacement-file", false);
+        assert_eq!(refused["error"]["code"], "SOURCE_BUSY", "{refused}");
+        assert_eq!(bench.state()["session_id"], old["session_id"]);
+        let started = bench.start_local("replacement-file", true);
+        assert_eq!(started["status"], "accepted", "{started}");
+        new = bench.state();
+        assert_eq!(new["source"], "local_file");
+        check_fence(bench, &old, &new);
+        let (bytes, accepted) = media.finish();
+        assert!(bytes > 0);
+        let pause = soap_reply(renderer, Service::AvTransport, "Pause", "");
+        assert!(
+            pause.starts_with("HTTP/1.1 500") && pause.contains("<errorCode>701</errorCode>"),
+            "{pause}"
+        );
+        assert_eq!(bench.state()["session_id"], new["session_id"]);
+        late = json!({"http_tail_bytes_attempted_after_takeover":bytes,"retired_transport_accepted_write":accepted,"retired_soap_pause_fault":701});
+        write_json(dir, "handoff", &json!({"old":old,"new":new,"late":late}));
+        bench.play_local();
+    } else {
+        assert_eq!(
+            bench.start_local("outgoing-file", false)["status"],
+            "accepted"
+        );
+        bench.play_local();
+        let gate = bench.gate.as_ref().unwrap();
+        bench.wait("local frames fill the held output", |_| {
+            gate.held_bytes() >= 32768
+        });
+        old = bench.state();
+        assert_eq!(old["transport"], "playing");
+        stage(bench, renderer, &media.uri);
+        new = play_http(bench, renderer);
+        check_fence(bench, &old, &new);
+        // Replace the far tail on the same inode while the outgoing native write is still held.
+        // The WAV header and file length stay exact. The tag cannot match either source.
+        use std::os::unix::fs::FileExt;
+        const TAG_START_FRAME: usize = 36000;
+        let tag = retired_pattern((PATTERN_FRAMES - TAG_START_FRAME) as u16);
+        let held = gate.held_bytes();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .write_all_at(&tag, (44 + 4 * TAG_START_FRAME) as u64)
+            .unwrap();
+        late = json!({"old_output_bytes_held_at_takeover":held,"retired_file_tail_start_frame":TAG_START_FRAME,"retired_file_frames_written_after_takeover":tag.len()/4});
+        write_json(dir, "handoff", &json!({"old":old,"new":new,"late":late}));
+        gate.open();
+        media.finish();
+        unmute_http(bench, renderer, dir);
+    }
+    bench.wait("replacement reached EOF", |b| {
+        b.state()["transport"] == "idle"
+    });
+    (old, new, late)
 }
 
 pub(super) fn run(arguments: &[String]) {
     let [owner, ip, flac, direction, output] = arguments else {
-        panic!("dual-handoff OWNER PRIVATE_IPV4 FLAC (http-first|sendspin-first) RESULT_DIRECTORY");
+        panic!(
+            "dual-handoff OWNER PRIVATE_IPV4 FLAC (http-first|sendspin-first|local-to-http|http-to-local) RESULT_DIRECTORY"
+        );
     };
     let ip: Ipv4Addr = ip.parse().unwrap();
     assert!(ip.is_private(), "select the isolated fixture address");
+    let local = matches!(direction.as_str(), "http-to-local" | "local-to-http");
     let http_first = match direction.as_str() {
-        "http-first" => true,
-        "sendspin-first" => false,
+        "http-first" | "http-to-local" => true,
+        "sendspin-first" | "local-to-http" => false,
         _ => panic!("unknown direction"),
     };
     let media = Media::start(ip, fs::read(flac).unwrap(), http_first);
     let bench = Bench::spawn(
         server_public(),
-        Some(true),
+        Some(direction != "local-to-http"),
         ip.into(),
         Some(Path::new(owner)),
     );
@@ -238,16 +338,10 @@ pub(super) fn run(arguments: &[String]) {
     let old;
     let new;
     let late;
-    if http_first {
-        stage(&bench, renderer, &media.uri);
-        play_http(&bench, renderer);
-        unmute_http(&bench, renderer, dir);
-        bench.wait("HTTP frames reached the output", |b| {
-            b.state()["network_playback"]["source_position_frames"]
-                .as_u64()
-                .unwrap_or(0)
-                >= 4096
-        });
+    if local {
+        (old, new, late) = local_handoff(&bench, renderer, media, http_first, dir);
+    } else if http_first {
+        start_http_output(&bench, renderer, &media.uri, dir);
         old = bench.state();
         let failed = bench.start("replacement-player");
         assert_eq!(failed["error"]["code"], "SOURCE_BUSY", "{failed}");
@@ -311,7 +405,7 @@ pub(super) fn run(arguments: &[String]) {
     }
     let capture = bench.capture();
     fs::write(dir.join("capture.pcm"), &capture).unwrap();
-    let compared = compare(&capture, http_first);
+    let compared = compare(&capture, http_first, local);
     let result = json!({"direction":direction,"build":bundle["running_build"],"outgoing":{"source":old["source"],"epochs":old["epochs"]},"incoming":{"source":new["source"],"epochs":new["epochs"]},"same_owner":true,"metadata_only_preserved_owner_and_epochs":true,"retired_stop":"STALE_SESSION","late_delivery":late,"comparison":compared});
     fs::write(
         dir.join("result.json"),

@@ -344,7 +344,10 @@ mod linux {
         /// Launches an owner whose capture is a FIFO, and queues the local file.
         fn gated(open: bool) -> Self {
             let bench = Self::launch_with(server_public(), Some(open));
-            let samples = local_pattern();
+            bench.queue_wave(&local_pattern());
+            bench
+        }
+        fn queue_wave(&self, samples: &[u8]) -> PathBuf {
             let mut wave = Vec::new();
             wave.extend(b"RIFF");
             wave.extend((36 + samples.len() as u32).to_le_bytes());
@@ -358,11 +361,11 @@ mod linux {
             wave.extend(16_u16.to_le_bytes());
             wave.extend(b"data");
             wave.extend((samples.len() as u32).to_le_bytes());
-            wave.extend(&samples);
-            let path = bench.directory.join("local.wav");
+            wave.extend_from_slice(samples);
+            let path = self.directory.join("local.wav");
             fs::write(&path, wave).unwrap();
-            bench.apply(json!({"method":"queue.append","path":path}));
-            bench
+            self.apply(json!({"method":"queue.append","path":path}));
+            path
         }
         fn launch_with(server_key: [u8; 32], gate: Option<bool>) -> Self {
             Self::spawn(server_key, gate, interface(), None)
