@@ -1133,6 +1133,14 @@
       {
         "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-06": [
@@ -1508,6 +1516,14 @@
       },
       {
         "record": "docs/evidence/desktop/native-diagnostics-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "scope": "scoped"
       }
     ],
@@ -2083,6 +2099,14 @@
       {
         "record": "docs/evidence/local-playback/offline-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
+        "scope": "complete"
       }
     ],
     "AC-35": [

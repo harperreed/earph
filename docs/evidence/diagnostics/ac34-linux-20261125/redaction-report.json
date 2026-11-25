@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "source_commit": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63",
+  "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "engine_sha256": "29e59ef4c63d63e6e68c5e6a8cb72aa359f7615cbf57ca42ed95dd6e7534e578",
+  "requirement_ids": [
+    "SAFE-05",
+    "OBS-04"
+  ],
+  "acceptance_ids": [
+    "AC-34"
+  ],
+  "requirements": {
+    "SAFE-05": "partial",
+    "OBS-04": "partial"
+  },
+  "evidence_id": "redacted-export-linux-20261125",
+  "status": "partial",
+  "acceptance": {
+    "AC-34": "partial"
+  },
+  "scope": "Default reviewed export with synthetic private queue path and secret marker, in an offline disposable runtime.",
+  "command": "node scripts/qualify-private-ipc.mjs ENGINE_BINARY",
+  "runner_sha256": "550749c0ae91607d75dd6c0c9b13b8e2ac82297fca4ae05b67bd99ac0a2d5ca5",
+  "expected": "The real queue contains the fixture path. Neither the export manifest nor the report includes the marker or the path. The installed report matches the reviewed bytes.",
+  "observed": {
+    "export_matches_preview": true,
+    "fixture_markers_in_export": 0,
+    "report_sha256": "d140a21eb6ea9915f4119f1ad8e6fba63fa8164f8f7ffbc39459997e35e359a7",
+    "manifest_sha256": "f2adee04ec5098f20a1e6e26eb6604468e5b369d7afd12f75e3cc18952ba495d"
+  },
+  "limits": [
+    "The named markers exercise redaction of private source data. This run uses synthetic content only."
+  ]
+}

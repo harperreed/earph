@@ -1053,7 +1053,9 @@
         "crates/earph-engine/README.md",
         "crates/earph-engine/PLAYBACK.md",
         "evidence/diagnostics/preview-linux-20261119.json",
-        "evidence/sendspin/pairing-linux-20261120.json"
+        "evidence/sendspin/pairing-linux-20261120.json",
+        "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+        "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json"
       ]
     },
     {
@@ -1438,7 +1440,9 @@
       "evidence": [
         "evidence/diagnostics/preview-linux-20261119.json",
         "evidence/diagnostics/artifacts-linux-software-20261119.json",
-        "evidence/desktop/native-diagnostics-linux-20261120.json"
+        "evidence/desktop/native-diagnostics-linux-20261120.json",
+        "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+        "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json"
       ]
     },
     {
@@ -2440,11 +2444,13 @@
         "privacy-tests.json",
         "redaction-report.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/diagnostics/preview-linux-20261119.json",
         "evidence/diagnostics/artifacts-linux-software-20261119.json",
-        "evidence/local-playback/offline-linux-20261124.json"
+        "evidence/local-playback/offline-linux-20261124.json",
+        "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+        "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json"
       ],
       "requirement_ids": [
         "SAFE-05",

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "source_commit": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63",
+  "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "engine_sha256": "29e59ef4c63d63e6e68c5e6a8cb72aa359f7615cbf57ca42ed95dd6e7534e578",
+  "requirement_ids": [
+    "SAFE-05",
+    "OBS-04"
+  ],
+  "acceptance_ids": [
+    "AC-34"
+  ],
+  "requirements": {
+    "SAFE-05": "partial",
+    "OBS-04": "partial"
+  },
+  "evidence_id": "offline-and-local-authorization-linux-20261125",
+  "status": "pass",
+  "acceptance": {
+    "AC-34": "pass"
+  },
+  "scope": "Account-free local PCM playback, system-call trace, default diagnostics export and local IPC ownership on the same clean Linux executable.",
+  "expected": "No outbound network attempt during local playback. Reviewed diagnostics redact private data. Only the owning OS user can change the queue.",
+  "offline_playback": {
+    "command": "Run scripts/qualify-local-queue.mjs ENGINE_BINARY under systemd RestrictAddressFamilies=AF_UNIX with a fresh HOME and strace -f -e trace=network.",
+    "runner_sha256": "e9bc163f4e81c750665959eed92fc912654c6a8cc18630c054b707cc1227c78b",
+    "positive_control": "AF_UNIX socket pair succeeded. Both IPv4 and IPv6 stream socket creation returned EAFNOSUPPORT.",
+    "ip_or_packet_socket_attempts": 0,
+    "unix_connect_attempts": 52,
+    "trace_sha256": "ce3989390cf6623e435231b64759bfc9c5437f4bfc9d650b714b6c002e969d2f",
+    "capture_bytes": 26112,
+    "capture_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "expected_pcm_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "source_files_unchanged": true
+  },
+  "local_ipc": {
+    "command": "node scripts/qualify-private-ipc.mjs ENGINE_BINARY",
+    "runner_sha256": "550749c0ae91607d75dd6c0c9b13b8e2ac82297fca4ae05b67bd99ac0a2d5ca5",
+    "network": "none",
+    "owner_uid": 1000,
+    "other_uid": 1001,
+    "other_client_exit": 3,
+    "other_client_error": "AUTH_DENIED",
+    "runtime_mode": "700:1000",
+    "socket_mode": "600:1000",
+    "other_uid_has_socket_write_access": false,
+    "same_command_applied_as_owner": true,
+    "queue_preserved_after_refusal": true
+  },
+  "redacted_export": {
+    "record": "docs/evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
+    "sha256": "1ef0883dd803a5928a8fe5170f31b90a5a7ad56490905a5ad52c5d2403f723c4"
+  },
+  "limits": [
+    "The Linux capture uses ALSA file-over-null. The account test uses two unprivileged container UIDs.",
+    "Remote administration and broader diagnostic reproducibility have further requirements under SAFE-05 and OBS-04."
+  ]
+}
