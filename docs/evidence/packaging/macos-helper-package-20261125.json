@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-25",
+  "status": "pass",
+  "scope": "Build and verify both unsigned schema 2 candidates on arm64 macOS. Check helper discovery and install, upgrade and rollback in one disposable prefix.",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "source": {
+    "commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+    "clean_checkout": true,
+    "restricted_git_pack_sha256": "f6b7d423dfeb8626cc06d08db4531a6f9d389f2c4c3222a368d4b2581d61355a",
+    "build_command": "scripts/build-macos-desktop --output NEW_ABSOLUTE_DIRECTORY",
+    "harness": {
+      "commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "profile": "debug",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "schema_version": 1,
+      "source_dirty": false,
+      "source_inputs_sha256": "81840b852b35de561f727ce0525d18316622b75e6cd45b5ca51ed7d6eaf55931",
+      "target": "aarch64-apple-darwin"
+    },
+    "harness_sha256": "2086baf971b21285b11fc0be628e6d718eb903153bba9fba00b0d66a1ba2b0b8",
+    "swift": "Apple Swift 6.4.2",
+    "swift_target": "arm64-apple-macosx26.0",
+    "host_macos": "27.2.1",
+    "mpl_index_sha256": "f3104df6c7ce1faabc881105ca6b65f3edbb79e7d41b37c094604fd8c28d74db"
+  },
+  "candidates": {
+    "schema_version": 2,
+    "signing": "unsigned",
+    "manifest_product_provenance": "declared-unverified",
+    "products": {
+      "credential-helper": {
+        "byte_length": 1919080,
+        "mode": "0o700",
+        "path": "Earph.app/Contents/MacOS/earph-credential-helper",
+        "sha256": "5d2131d754aecf530f4acc685b17ed42e1a628d4a4be413b056b72a55bbe17af"
+      },
+      "desktop": {
+        "byte_length": 179525872,
+        "mode": "0o700",
+        "path": "Earph.app/Contents/MacOS/earph-desktop",
+        "sha256": "3d5c06ef930735055843df99f6d60d6685eef3214a3144499502c2e9e71be4ab"
+      },
+      "engine": {
+        "byte_length": 57766160,
+        "mode": "0o700",
+        "path": "Earph.app/Contents/MacOS/earph-engine",
+        "sha256": "84a7c52526d3468797a83894d706c1720ec998bab2b5cd36cfcfbe440b0580d3"
+      },
+      "player": {
+        "byte_length": 55324776,
+        "mode": "0o700",
+        "path": "Earph.app/Contents/MacOS/earph",
+        "sha256": "75b5f234ad678ae5e83f0337af28fbead2742ec11660f92cbf601ea171665e58"
+      }
+    },
+    "architecture": "file identified all four products as Mach-O 64-bit executable arm64.",
+    "command_results": {
+      "package-build": [
+        "pass",
+        "pass"
+      ],
+      "package-verify": [
+        "pass",
+        "pass"
+      ],
+      "plutil -lint": "pass"
+    },
+    "checked_files_per_candidate": 29,
+    "first_manifest_sha256": "ee763ca5fb5b417b03cb59133fec0e0a6e4cceddb159e3511d50693ede8c3205",
+    "second_manifest_sha256": "3bc45940cfdf5943336ebb7a112c6949d84f781edfda8679b9761f3bc62b1ce4",
+    "difference": "Both candidates contain the same native binaries. The first omits the optional compiler version. The second supplies the observed compiler version."
+  },
+  "helper_discovery": {
+    "method": "Start the packaged engine with Sendspin arguments and no credential store. Compare the default helper path with an explicit missing helper.",
+    "default_sibling": {
+      "error": {
+        "code": "ASSET_INVALID",
+        "message": "pass --credential-store KEYCHAIN-FILE: the keychain that holds the Sendspin identity"
+      },
+      "exit": 3
+    },
+    "explicit_missing_helper": {
+      "error": {
+        "code": "ASSET_INVALID",
+        "message": "cannot find the credential helper; pass --credential-helper PATH"
+      },
+      "exit": 3
+    },
+    "empty_helper_input": {
+      "exit": 1,
+      "stderr_bytes": 0,
+      "stdout_bytes": 0
+    },
+    "observations": "Both arguments failed validation before owner startup. The runtime directory stayed absent. The directly launched helper rejected EOF before native store dispatch.",
+    "producer_paths": [
+      "crates/earph-engine/src/main.rs",
+      "crates/earph-engine/src/sendspin_launch.rs",
+      "crates/earph-credentials/src/lib.rs"
+    ]
+  },
+  "same_user_prefix": {
+    "operations": [
+      {
+        "active_manifest_sha256": "ee763ca5fb5b417b03cb59133fec0e0a6e4cceddb159e3511d50693ede8c3205",
+        "all_files_verified": 29,
+        "operation": "install",
+        "status": "pass"
+      },
+      {
+        "active_manifest_sha256": "3bc45940cfdf5943336ebb7a112c6949d84f781edfda8679b9761f3bc62b1ce4",
+        "all_files_verified": 29,
+        "operation": "upgrade",
+        "status": "pass"
+      },
+      {
+        "active_manifest_sha256": "ee763ca5fb5b417b03cb59133fec0e0a6e4cceddb159e3511d50693ede8c3205",
+        "all_files_verified": 29,
+        "operation": "rollback",
+        "status": "pass"
+      }
+    ],
+    "check": "After each command, compare the active manifest with its candidate. Independently hash every listed file and compare its length and mode.",
+    "fresh_readback": "A second SSH session verified the build product hashes, the restored manifest bytes and the restored helper bytes."
+  },
+  "retained_evidence": {
+    "private_run_report_sha256": "732dc9b79a2a156e3fd671869c896570b745a7a307bd17c10e9ce9d88ebbd715",
+    "qualification_script_sha256": "79ea7a39ce5d4a45ac70f424098548129c84b54909fa9b22e01b9ecb1df9c7fb",
+    "build_log_sha256": {
+      "products.log": "08baa4980c7fc2bf4deeba11ca4da42541babff01d3021701a4341c1a4fc8cd4",
+      "architecture.log": "db827ac59ba59105c1f785d4c9716b5e342ef108d3fc8903b39943bb95d1466f",
+      "swift-compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "command_stdout_sha256": {
+      "verify-a": "51e8af15b7a1291c41b076d076948a96047fbf820f26fae52709c4dd4a770d4f",
+      "verify-b": "c1eb1ae634711e6dc5138f02e07a188caa27e843b12e33271e7ec678aa252394",
+      "install": "31dfe4e0bea447ace3a8e31d93bce40c4a6b842b659841eedf4a99b6ab16d1c4",
+      "upgrade": "ab246b0f618d002f4d52af3eea28f575f195f86443124bfc39d5087027c1c758",
+      "rollback": "dd073968f8cc827a793d058e274ac4c6536e1295af92c40aa8f904afc1357ef9"
+    },
+    "discovery_stderr_sha256": {
+      "default_sibling": "82e01b35b416d642d0903c96c3fc98e540e23b0f499f10ebd9f1e5336456f0d6",
+      "explicit_missing_helper": "3c9191280cdfc81776a230bedae5d7ed697faced6b0002197c61a5563e420349"
+    }
+  },
+  "limits": [
+    "One arm64 machine and one user. Compatibility with the declared minimum macOS version requires a separate run.",
+    "The rollback distinguished manifest and build-record bytes. Both candidates carried identical helper bytes.",
+    "The native GUI was compiled. This run did not open a window, use Core Audio, connect to a Sendspin peer, or invoke a Keychain operation.",
+    "Both candidates remain unsigned development artifacts. Existing installations and user settings stayed untouched. Full release acceptance remains separate."
+  ]
+}
