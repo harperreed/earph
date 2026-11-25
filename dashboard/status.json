@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T04:28:14.757Z",
-  "headline": "The replacement source supplied all 997 captured frames. The old source supplied none.",
-  "focus": "Qualify UPnP and Sendspin handoffs and resolve output ownership across separate runtimes.",
-  "summary": "At integration commit 37bb3d7, 23 of 59 requirements pass and 36 have partial evidence. Sixteen of 41 scenarios pass and 25 have partial evidence. The takeover result covers one local source replacing another.",
+  "updated_at": "2026-11-25T04:29:16.649Z",
+  "headline": "The local PCM handoff matched all 997 frames. Network handoffs still need testing.",
+  "focus": "Implement a busy refusal when two runtimes for one user request the same exact output name.",
+  "summary": "Twenty-two of 59 release requirements pass and 37 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. PLAY-05 and AC-12 remain partial. The corrected release catalog is 6b4b0b3.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "The replacement source supplied every captured frame",
-      "detail": "The capture contained all 997 replacement frames, zero retired frames and zero unexpected frames. The engine rejected both commands from the retired session. PLAY-05 and AC-12 pass for the local source replacement. Real UPnP and Sendspin handoffs still need testing."
+      "detail": "The local PCM capture contained all 997 replacement frames, zero retired frames and zero unexpected frames. The engine rejected both commands from the retired session. This comparison covers local PCM only. UPnP and Sendspin handoffs still need testing."
     },
     {
       "title": "Owner command receipts survived replay",
@@ -1404,8 +1404,8 @@
   ],
   "activity": [
     {
-      "title": "Local source handoff and terminal receipts passed",
-      "detail": "The control receipt at 8e31675 moved the release gate to 22 requirements and 15 scenarios passing. The local handoff evidence at 37bb3d7 lifted those counts to 23 and 16. The separate-runtime ownership decision remains pending."
+      "title": "Terminal receipts passed and local handoff evidence remains partial",
+      "detail": "CTL-01 passed at 8e31675. The corrected evidence at 6b4b0b3 records partial verdicts for PLAY-05 and AC-12. Implementation has begun on a busy refusal for another same-user runtime claiming the exact output name. Qualification is pending."
     },
     {
       "title": "Native cancellation and playback state reporting passed",
