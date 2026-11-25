@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T21:07:03.595Z",
-  "headline": "Playback switched between UPnP and Sendspin in both directions on the Linux candidate.",
-  "focus": "Finish integrated Linux verification. Local-file and UPnP SOAP handoffs still need qualification in both directions.",
-  "summary": "The private Linux output capture matched the expected samples in both network handoffs. After the new source began, the capture contained zero late tags or old frames. The release gate remains at 24 of 59 requirements and 15 of 41 scenarios passing.",
+  "updated_at": "2026-11-25T21:32:48.167Z",
+  "headline": "Local main now includes verified handoffs between UPnP and Sendspin.",
+  "focus": "Qualify handoffs from a local file to UPnP SOAP and from UPnP SOAP to a local file.",
+  "summary": "On a clean Linux build, captured audio matched the expected samples in both network handoffs. The first-release gate still shows 24 of 59 requirements and 15 of 41 scenarios passing. Local-file handoffs with UPnP SOAP and physical output still need qualification.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -39,7 +39,7 @@
     },
     "M3": {
       "state": "active",
-      "detail": "All eight requirements and eight scenarios have partial evidence. UPnP and Sendspin handed playback to each other on the candidate’s Linux software output. Local-file and UPnP SOAP handoffs, independent-clock drift and DSD endpoint carriage still need qualification."
+      "detail": "All eight requirements and eight scenarios have partial evidence. UPnP and Sendspin switched in both directions on the clean Linux software output. Each direction captured 43,200 Sendspin frames. Local-file and UPnP SOAP handoffs, independent-clock drift and DSD endpoint carriage remain open."
     },
     "M4": {
       "state": "active",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Both clean network handoffs matched their expected audio",
+      "detail": "The capture contained 43,200 Sendspin frames in each direction and 196,608 incoming HTTP frames when switching from Sendspin. In both tests, zero compared samples differed and zero retired frames appeared after the replacement began."
+    },
+    {
+      "title": "The clean Linux workspace passed",
+      "detail": "On source c5e9628, formatting, strict all-target Clippy, the build and the scoped workspace suite passed. Rust summaries recorded 2,206 passing results and 23 ignored. Two installer interruption sweeps were excluded."
+    },
     {
       "title": "Both network handoffs passed on the candidate",
       "detail": "The private Linux file-over-null capture showed zero mismatched samples in either direction. The retired source contributed no frames after the new source began. An independent regression test confirmed the local graph selection survived renderer playback and checkpointing."
@@ -501,6 +509,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Bidirectional network handoffs on Linux software output",
+      "detail": "The standalone owner switched from UPnP HTTP/FLAC to Sendspin and back in separate tests. The release receipt at 8f1ceb0 records both captures."
+    },
     {
       "title": "Same-user ownership across separate runtimes",
       "detail": "Evidence 9f4eefe qualifies ARCH-03 on source e5338d2. The reservation covers the exact endpoint name used by Earph. Aliases, other users and other applications remain outside the tested scope."
@@ -1435,6 +1447,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Verified network handoff fixes reached local main",
+      "detail": "Local main fast-forwarded to 8f1ceb0. The verified software source was c5e9628. The remaining local-file and UPnP SOAP cases keep PLAY-05 and AC-12 partial."
+    },
     {
       "title": "Network handoff candidate entered integrated verification",
       "detail": "UPnP to Sendspin and Sendspin to UPnP passed on software output. Both local-file and UPnP SOAP directions remain partial. The local main merge is pending."
