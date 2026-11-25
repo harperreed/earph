@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "partial",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "source_reference": "72959824b73e33933ac0722b940164ed1aafc79f",
+  "evidence_id": "dual-network-tagged-output-linux-20261125",
+  "scope": "Little-endian signed 16-bit stereo capture at 48 kHz. One FIFO covered both sources and native reopen within each direction.",
+  "input": {
+    "http_flac_sha256": "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+    "http_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e",
+    "http_frames": 196608,
+    "sendspin_tagged_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+    "sendspin_tagged_frames": 43200
+  },
+  "method": "The driver compared every tagged stereo frame with the generated inputs. A separate reader checked both saved captures by channel value, source order, frame count and SHA-256. Captured frame counts include silence. The first replacement frame is zero-indexed.",
+  "results": [
+    {
+      "direction": "http-first",
+      "captured_frames": 80111,
+      "different_samples_in_compared_frames": 0,
+      "first_replacement_frame": 36911,
+      "http_frames": 20224,
+      "old_frames_after_fresh": 0,
+      "retired_tags": 0,
+      "sendspin_frames": 43200,
+      "capture_pcm_sha256": "fe1b8c89de719cd5f67202428b63aa83979414a46fd4e8ad0db1928299b5a6b1",
+      "captured_http_sha256": "773d6b2d9337a4cbe586f397804b55d53a85c724d07fafa3856c260e2ed4d649",
+      "captured_sendspin_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e"
+    },
+    {
+      "direction": "sendspin-first",
+      "captured_frames": 256203,
+      "different_samples_in_compared_frames": 0,
+      "first_replacement_frame": 59595,
+      "http_frames": 196608,
+      "old_frames_after_fresh": 0,
+      "retired_tags": 0,
+      "sendspin_frames": 43200,
+      "capture_pcm_sha256": "3ce33441fcfd214321c5cbcddd31b2346873ee862c69c4af61baa6d41d309536",
+      "captured_http_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e",
+      "captured_sendspin_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e"
+    }
+  ],
+  "source_boundaries": "HTTP → Sendspin preserves the old HTTP prefix and the full Sendspin pattern. Sendspin → HTTP preserves both the full Sendspin pattern and the full HTTP payload.",
+  "limits": [
+    "The private native client capture ends at ALSA file-over-null. It measures neither physical-device output nor acoustic timing.",
+    "The two local-file ↔ SOAP directions carry separate evidence limits. See handoff-events.json."
+  ]
+}

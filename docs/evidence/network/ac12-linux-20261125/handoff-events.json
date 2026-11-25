@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "partial",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "source_reference": "72959824b73e33933ac0722b940164ed1aafc79f",
+  "evidence_id": "dual-network-handoff-events-linux-20261125",
+  "scope": "Both handoff directions between the resident UPnP renderer and authenticated Sendspin player.",
+  "baseline": {
+    "path": "docs/evidence/network/dual-network-handoff-baseline-linux-20261125.json",
+    "sha256": "a2fc333eb7e3e561c637d12807609b2fe52348e6a32c5c4f4d19b1172e4f69da",
+    "ordering_reproduction": {
+      "input": "The diagnostic owner held asynchronous graph completion until the retiring Sendspin workers joined. It retained the original preparation envelope for readback on a session clone.",
+      "initial": {
+        "operation": "g1-prepare",
+        "revision": 12,
+        "status": "accepted"
+      },
+      "terminal": {
+        "operation": "g1-prepare",
+        "revision": 13,
+        "status": "failed",
+        "error": "STALE_REVISION",
+        "message": "graph preparation revision changed"
+      },
+      "owner_log_sha256": "88a4f8a46c09a2a20f254684d212af9a002852e680b804576e57297d133d11ae",
+      "diagnostic_engine_sha256": "382bc24c3ca543b434c418585692315c570330f1397e5aff6070034b79346ba5"
+    }
+  },
+  "regression": {
+    "case": "host::renderer_ownership::measured_renderer_graph_bridge_uses_fresh_preparation_and_exact_fences / sendspin-retirement",
+    "before": "Failed the assertion that Prepare must wait for retirement. The incoming HTTP source was already ready.",
+    "after": "Passed the same readiness and retirement sequence, prepared and committed the renderer graph, exercised explicit unmute and retired the actual worker.",
+    "before_log_sha256": "1d9f1513caa45a6227e526c292e13e1139c21852c77bc233ea6013e3e4b848a5",
+    "after_log_sha256": "199442b4da3018cd42d26ad99157b03ff5e15633a97ddf273b69a83e4e57332a"
+  },
+  "candidate": {
+    "build": {
+      "cargo_profile_class": {
+        "unavailable_reason": null,
+        "value": "debug"
+      },
+      "commit": {
+        "unavailable_reason": null,
+        "value": "f50cbd4e3e07fd2d6ba14849c3b29bef872de8ee"
+      },
+      "compiler": {
+        "unavailable_reason": null,
+        "value": {
+          "channel": "stable",
+          "commit": {
+            "unavailable_reason": null,
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+          },
+          "major": 1,
+          "minor": 98,
+          "patch": 1
+        }
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "input_set_version": 1,
+      "producer": "engine_package",
+      "source_dirty": {
+        "unavailable_reason": null,
+        "value": true
+      },
+      "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555",
+      "target": {
+        "unavailable_reason": null,
+        "value": "x86_64-unknown-linux-gnu"
+      }
+    },
+    "engine_sha256": "c2cb94119019d09fa47817b6dc5b97aae08b1312a11161d1e4ac1ee3fcfb9521",
+    "driver_sha256": "e6fef41e77f861ee5cfa06c74040adb1a24c0d3fddc2b797ce14035fabbff927",
+    "source": "The debug owner reported the parent commit and a dirty tree. The two source files from that build were then committed unchanged at source_reference.",
+    "launcher_original_commit": "de50961",
+    "forward_fix_original_commit": "ffeae56"
+  },
+  "operator": "scripts/qualify-network-handoff ENGINE SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "isolation": "One internal Docker bridge in isolated gateway mode. Each direction ran in its own unprivileged container with zero host ports, volumes or devices. The named endpoint used ALSA file-over-null.",
+  "events": [
+    {
+      "direction": "http-first",
+      "outgoing": {
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "source": "http_flac"
+      },
+      "incoming": {
+        "epochs": {
+          "session": 2,
+          "stream": 0
+        },
+        "source": "sendspin"
+      },
+      "same_owner": true,
+      "metadata_preserved_owner_and_epochs": true,
+      "retired_session_stop": "STALE_SESSION",
+      "late_write": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_transport_accepted_write": true
+      },
+      "raw_result_sha256": "06f6d3e15f9cb5e4e2ce4d87aeec4a9ff13aa9aa325651e5c76b1918f984dfaa"
+    },
+    {
+      "direction": "sendspin-first",
+      "outgoing": {
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "source": "sendspin"
+      },
+      "incoming": {
+        "epochs": {
+          "session": 2,
+          "stream": 0
+        },
+        "source": "http_flac"
+      },
+      "same_owner": true,
+      "metadata_preserved_owner_and_epochs": true,
+      "retired_session_stop": "STALE_SESSION",
+      "late_write": {
+        "goodbye": {
+          "reason": "user_request"
+        },
+        "retired_frames_attempted_after_takeover": 1200,
+        "retired_frames_scheduled_before_takeover": 1200,
+        "retired_transport_accepted_write": true
+      },
+      "raw_result_sha256": "07b4a8ef3347f88252ab75e0366465715dfe44eb201914d2e967a43f484a3a17"
+    }
+  ],
+  "limits": [
+    "The late writes reached the sender socket. Tagged capture checked whether the old data reached the output.",
+    "The two local-file ↔ SOAP directions still need combined SOAP-started sessions and captured audio across the switch. Earlier shared HTTP-worker takeover tests used local IPC and muted output.",
+    "This qualification used a generated HTTP FLAC and a scripted authenticated Sendspin peer. It covers neither physical output nor a third-party server."
+  ],
+  "capture": "tagged-output-analysis.json"
+}
