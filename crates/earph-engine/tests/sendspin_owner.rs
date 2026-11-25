@@ -1,5 +1,8 @@
 // ABOUTME: Runs a real owner with a Sendspin launch configuration against the real test peer.
 // ABOUTME: Drives it over IPC and checks the ALSA capture, stop and reuse, denial, takeover, and shutdown.
+#[cfg(target_os = "linux")]
+#[path = "support/alsa_fixture.rs"]
+mod alsa_fixture;
 #[cfg(not(target_os = "linux"))]
 fn main() {}
 #[cfg(target_os = "linux")]
@@ -370,10 +373,11 @@ mod linux {
             let private = |path: &PathBuf| fs::DirBuilder::new().mode(0o700).create(path).unwrap();
             private(&directory);
             private(&directory.join("store"));
+            let endpoint = crate::alsa_fixture::endpoint(&directory, "earph_capture");
             fs::write(
                 directory.join("alsa.conf"),
                 format!(
-                    "pcm.null {{ type null }}\npcm.earph_capture {{ type file slave.pcm null file \"{}\" format raw }}\n",
+                    "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n",
                     directory.join("capture.pcm").display()
                 ),
             )
@@ -465,7 +469,7 @@ mod linux {
         }
         fn select_output(&self) {
             self.apply(json!({"method":"output.select","output":{
-                "backend":"alsa","route":"system","endpoint":"earph_capture","device_id":"capture",
+                "backend":"alsa","route":"system","endpoint":crate::alsa_fixture::endpoint(&self.directory, "earph_capture"),"device_id":"capture",
                 "profile_id":"profile","period_frames":480,"buffer_frames":1920,
                 "volume_mode":"software","fidelity":"compatible_conversion"}}));
             self.apply(

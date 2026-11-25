@@ -1,6 +1,8 @@
 // ABOUTME: Exercises local playback through the real owner and client executables.
 // ABOUTME: Captures ALSA file-to-null output without opening physical audio devices.
 #![cfg(target_os = "linux")]
+#[path = "support/alsa_fixture.rs"]
+mod alsa_fixture;
 #[path = "support/graphs.rs"]
 mod graph_fixtures;
 mod support;
@@ -16,9 +18,12 @@ use std::{
 
 #[path = "support/network_playback.rs"]
 mod network_playback;
+#[path = "support/output_reservation.rs"]
+mod output_reservation;
 
 struct Controller {
     runtime: PathBuf,
+    endpoint: String,
     next: Cell<u64>,
 }
 impl Controller {
@@ -137,6 +142,7 @@ impl Host {
             stderr_log: None,
             controller: Controller {
                 runtime,
+                endpoint: capture_endpoint(config.parent().unwrap()),
                 next: Cell::new(0),
             },
         }
@@ -189,15 +195,24 @@ fn wave(path: &Path, start: usize, frames: usize) -> Vec<u8> {
     fs::write(path, bytes).unwrap();
     samples
 }
-fn configuration(directory: &Path) -> (PathBuf, PathBuf) {
-    let capture = directory.join("capture.pcm");
+fn capture_endpoint(directory: &Path) -> String {
+    alsa_fixture::endpoint(directory, "earph_capture")
+}
+
+fn write_capture_config(config: &Path, capture: &Path) {
+    let endpoint = capture_endpoint(config.parent().unwrap());
     let escaped = capture
         .to_str()
         .unwrap()
         .replace('\\', "\\\\")
         .replace('"', "\\\"");
+    fs::write(config, format!("pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{escaped}\" format raw }}\n")).unwrap();
+}
+
+fn configuration(directory: &Path) -> (PathBuf, PathBuf) {
+    let capture = directory.join("capture.pcm");
     let config = directory.join("alsa.conf");
-    fs::write(&config, format!("pcm.null {{ type null }}\npcm.earph_capture {{ type file slave.pcm null file \"{escaped}\" format raw }}\n")).unwrap();
+    write_capture_config(&config, &capture);
     (config, capture)
 }
 
@@ -290,8 +305,12 @@ impl Drop for CaptureGate {
     }
 }
 fn select_output(controller: &Controller, mode: &str, fidelity: &str) {
+    select_named_output(controller, &controller.endpoint, mode, fidelity);
+}
+
+fn select_named_output(controller: &Controller, endpoint: &str, mode: &str, fidelity: &str) {
     controller.apply(json!({"method":"output.select","output":{
-        "backend":"alsa","route":"system","endpoint":"earph_capture",
+        "backend":"alsa","route":"system","endpoint":endpoint,
         "device_id":"acceptance-output","profile_id":"acceptance-profile",
         "period_frames":64,"buffer_frames":256,
         "volume_mode":mode,"fidelity":fidelity
@@ -1218,7 +1237,7 @@ fn executable_streaming_native_write_fault_keeps_actual_progress_and_revokes_con
     let source = directory.join("fault.wav");
     wave(&source, 0, 65537);
     let config = directory.join("alsa-full.conf");
-    fs::write(&config,"pcm.null { type null }\npcm.earph_capture { type file slave.pcm null file \"/dev/full\" format raw }\n").unwrap();
+    write_capture_config(&config, Path::new("/dev/full"));
     let host = Host::start(&config);
     let controller = &host.controller;
     select_output(controller, "software", "compatible_conversion");
@@ -1991,7 +2010,7 @@ fn executable_backend_failure_retains_the_native_diagnostic_after_safe_stop() {
     let source = directory.join("owned.wav");
     wave(&source, 0, 4096);
     let config = directory.join("alsa.conf");
-    fs::write(&config, "pcm.null { type null }\npcm.earph_capture { type file slave.pcm null file \"/dev/full\" format raw }\n").unwrap();
+    write_capture_config(&config, Path::new("/dev/full"));
     let mut host = Host::start(&config);
     let controller = &host.controller;
     select_output(controller, "software", "compatible_conversion");

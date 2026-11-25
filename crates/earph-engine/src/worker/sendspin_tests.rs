@@ -53,10 +53,11 @@ fn isolate(name: &str) -> Option<PathBuf> {
         ));
     fs::create_dir_all(&directory).unwrap();
     let config = directory.join("alsa.conf");
+    let endpoint = crate::alsa_fixture::endpoint(&directory, "capture");
     fs::write(
         &config,
         format!(
-            "pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\n",
+            "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n",
             directory.join("capture.pcm").display()
         ),
     )
@@ -159,7 +160,10 @@ fn settings(endpoint: &str) -> Settings {
     snapshot.output = Some(OutputConfiguration {
         backend: OutputBackend::Alsa,
         route: OutputRoute::System,
-        endpoint: endpoint.into(),
+        endpoint: crate::alsa_fixture::endpoint(
+            &PathBuf::from(std::env::var_os("EARPH_SENDSPIN_WORKER_ARTIFACTS").unwrap()),
+            endpoint,
+        ),
         device_id: DeviceId::new("capture").unwrap(),
         profile_id: ProfileId::new("profile").unwrap(),
         period_frames: 480,

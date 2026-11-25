@@ -138,7 +138,8 @@ fn scenario(mode: &str, test: &str) {
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
         let config = directory.join("alsa.conf");
-        fs::write(&config, format!("pcm.null {{ type null }}\npcm.earph_capture {{ type file slave.pcm null file \"{escaped}\" format raw }}\n")).unwrap();
+        let endpoint = crate::alsa_fixture::endpoint(&directory, "earph_capture");
+        fs::write(&config, format!("pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{escaped}\" format raw }}\n")).unwrap();
         let result = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", test, "--nocapture"])
             .env(CHILD, case)
@@ -822,7 +823,7 @@ fn fixture(directory: &Path, case: &str) -> Fixture {
     for (id, payload) in [
         (
             "output",
-            json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"earph_capture","device_id":"fixture","profile_id":"fixture","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}}),
+            json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":crate::alsa_fixture::endpoint(directory, "earph_capture"),"device_id":"fixture","profile_id":"fixture","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}}),
         ),
         (
             "cap",
@@ -1026,7 +1027,7 @@ fn run_bridge_case(case: &str, directory: &Path) {
                     json!({"method":"graph.prepare","graph":pin.authorization.intent.graph,"processing":pin.authorization.intent.processing})
                 }
                 _ => {
-                    json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"earph_capture","device_id":"other","profile_id":"fixture","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})
+                    json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":crate::alsa_fixture::endpoint(directory, "earph_capture"),"device_id":"other","profile_id":"fixture","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})
                 }
             };
             let command = f.command("fence-ready", payload);
@@ -1350,7 +1351,7 @@ fn run_owner_case(directory: &Path, case: &str) {
     for (id, payload) in [
         (
             "output",
-            json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"earph_capture","device_id":"fixture","profile_id":"fixture","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}}),
+            json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":crate::alsa_fixture::endpoint(directory, "earph_capture"),"device_id":"fixture","profile_id":"fixture","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}}),
         ),
         (
             "caps",

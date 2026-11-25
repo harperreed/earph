@@ -1,6 +1,8 @@
 // ABOUTME: Tests reservation, fault, and pause behavior through real private IPC.
 // ABOUTME: Uses isolated child processes with generated media and ALSA file-to-null routes.
 #![cfg(target_os = "linux")]
+#[path = "support/alsa_fixture.rs"]
+mod alsa_fixture;
 #[allow(dead_code)]
 #[path = "../../earph-media/tests/support/dsd.rs"]
 mod dsd_containers;
@@ -34,9 +36,13 @@ fn isolated(name: &str, diagnostic: Option<&str>) -> bool {
     fs::create_dir_all(&directory).unwrap();
     let config = directory.join("alsa.conf");
     let capture = directory.join("capture.pcm");
+    let capture_name = alsa_fixture::endpoint(&directory, "capture");
+    let reopen_name = alsa_fixture::endpoint(&directory, "reopen");
+    let held_name = alsa_fixture::endpoint(&directory, "held");
+    let full_name = alsa_fixture::endpoint(&directory, "full");
     // The file device truncates on each open. Without truncation each later open of `reopen`
     // writes its own numbered file, so a test reads the audio of every output open apart.
-    fs::write(&config, format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\npcm.reopen {{ type file slave.pcm null file \"{}\" format raw truncate false }}\npcm.held {{ type file slave.pcm null file \"{}\" format raw }}\npcm.full {{ type file slave.pcm null file \"/dev/full\" format raw }}\n", capture.display(), directory.join("open.pcm").display(), directory.join("held.pcm").display())).unwrap();
+    fs::write(&config, format!("pcm.null {{ type null }}\npcm.{capture_name} {{ type file slave.pcm null file \"{}\" format raw }}\npcm.{reopen_name} {{ type file slave.pcm null file \"{}\" format raw truncate false }}\npcm.{held_name} {{ type file slave.pcm null file \"{}\" format raw }}\npcm.{full_name} {{ type file slave.pcm null file \"/dev/full\" format raw }}\n", capture.display(), directory.join("open.pcm").display(), directory.join("held.pcm").display())).unwrap();
     let output = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
         .env("EARPH_WORKER_TEST_CHILD", name)
@@ -188,7 +194,7 @@ fn host(
         runtime,
         next: Cell::new(0),
     };
-    controller.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":endpoint,"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"fixed","fidelity":"strict_preservation"}})).unwrap());
+    controller.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":alsa_fixture::endpoint(&artifacts(), endpoint),"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"fixed","fidelity":"strict_preservation"}})).unwrap());
     controller.apply(Command::VolumeSet {
         millidecibels: 0,
         ramp_frames: 0,
@@ -299,7 +305,7 @@ fn exact_software_zero_is_distinct_from_finite_minus_120_db_in_real_signed24_cap
     wave(&source, 48000, 4096, 0);
     for zero in [false, true] {
         let (c, join) = host("capture");
-        c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"capture","device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
+        c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":alsa_fixture::endpoint(&directory, "capture"),"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
         c.apply(Command::OutputConsent {
             device_id: DeviceId::new("native").unwrap(),
             profile_id: ProfileId::new("native-profile").unwrap(),
@@ -349,7 +355,7 @@ fn factory_defaults_reaches_the_live_worker_before_finite_playback_resumes() {
     let source = directory.join("factory-source.wav");
     let original = wave(&source, 48000, 300000, 0);
     let (c, join) = host("capture");
-    c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"capture","device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
+    c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":alsa_fixture::endpoint(&directory, "capture"),"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
     c.apply(Command::OutputConsent {
         device_id: DeviceId::new("native").unwrap(),
         profile_id: ProfileId::new("native-profile").unwrap(),
@@ -630,7 +636,7 @@ fn the_software_level_survives_an_output_reconfiguration() {
     let (first, other) = (directory.join("first.wav"), directory.join("other.wav"));
     let original = [wave(&first, 44100, 500, 0), wave(&other, 48000, 500, 500)].concat();
     let (c, join) = host("reopen");
-    c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":"reopen","device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
+    c.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":alsa_fixture::endpoint(&directory, "reopen"),"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"compatible_conversion"}})).unwrap());
     c.apply(Command::OutputConsent {
         device_id: DeviceId::new("native").unwrap(),
         profile_id: ProfileId::new("native-profile").unwrap(),

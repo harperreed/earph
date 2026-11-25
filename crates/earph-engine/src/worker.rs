@@ -3440,7 +3440,9 @@ pub(crate) mod tests {
             session::TransportState,
         };
         let mut queue = LocalQueue::default();
-        for source in owned_silence_waves(tracks) {
+        let sources = owned_silence_waves(tracks);
+        let capture = sources[0].with_file_name("output.pcm");
+        for source in sources {
             queue.append(source.to_str().unwrap()).unwrap();
         }
         let entry = queue.snapshot().entries[0].id.clone();
@@ -3455,7 +3457,7 @@ pub(crate) mod tests {
         settings.snapshot.output = Some(OutputConfiguration {
             backend: OutputBackend::Alsa,
             route: OutputRoute::System,
-            endpoint: "null".into(),
+            endpoint: format!("file:{},raw", capture.display()),
             device_id: DeviceId::new("null").unwrap(),
             profile_id: ProfileId::new("profile").unwrap(),
             period_frames: 64,

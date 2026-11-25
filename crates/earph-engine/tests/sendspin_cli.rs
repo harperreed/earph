@@ -1,5 +1,8 @@
 // ABOUTME: Runs the real `earph sendspin` command against the test Sendspin server and a private ALSA capture.
 // ABOUTME: Checks the exact capture, status, refusals, a wrong key, interruption, reconnects, and control from a second process.
+#[cfg(target_os = "linux")]
+#[path = "support/alsa_fixture.rs"]
+mod alsa_fixture;
 #[cfg(not(target_os = "linux"))]
 fn main() {}
 #[cfg(target_os = "linux")]
@@ -230,6 +233,7 @@ mod linux {
 
     /// One private ALSA capture device, one credential fixture, and the listener of the test server.
     pub(super) struct Bench {
+        endpoint: String,
         pub(super) directory: PathBuf,
         pub(super) listener: TcpListener,
         pub(super) key: String,
@@ -250,10 +254,11 @@ mod linux {
             let private = |path: &PathBuf| fs::DirBuilder::new().mode(0o700).create(path).unwrap();
             private(&directory);
             private(&directory.join("store"));
+            let endpoint = crate::alsa_fixture::endpoint(&directory, "earph_capture");
             fs::write(
                 directory.join("alsa.conf"),
                 format!(
-                    "pcm.null {{ type null }}\npcm.earph_capture {{ type file slave.pcm null file \"{}\" format raw }}\n",
+                    "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n",
                     directory.join("capture.pcm").display()
                 ),
             )
@@ -266,6 +271,7 @@ mod linux {
             println!("Sendspin command artifacts: {}", directory.display());
             let public = earph_sendspin::noise::static_public_key(&peer::SERVER_PRIVATE).unwrap();
             Self {
+                endpoint,
                 directory,
                 listener: TcpListener::bind((interface, 0)).unwrap(),
                 key: URL_SAFE_NO_PAD.encode(public),
@@ -308,7 +314,7 @@ mod linux {
             let lock = store.join(format!("{case}.lock"));
             let fixed = [
                 "--output",
-                "earph_capture",
+                &self.endpoint,
                 "--volume",
                 "0",
                 "--period",
@@ -564,7 +570,10 @@ mod linux {
         let output = player.finish();
         assert_eq!(output.status.code(), Some(0));
         let stdout = text(&output.stdout);
-        assert!(stdout.contains("output   earph_capture"), "{stdout}");
+        assert!(
+            stdout.contains(&format!("output   {}", bench.endpoint)),
+            "{stdout}"
+        );
         assert!(stdout.contains("sync unqualified"), "{stdout}");
         assert!(!stdout.contains("audible"), "{stdout}");
         let last = stdout.lines().last().unwrap();

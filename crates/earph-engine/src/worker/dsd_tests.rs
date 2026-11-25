@@ -32,7 +32,11 @@ fn isolate(name: &str) -> Option<PathBuf> {
         ));
     fs::create_dir_all(&directory).unwrap();
     let config = directory.join("alsa.conf");
-    fs::write(&config,format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\npcm.full {{ type file slave.pcm null file \"/dev/full\" format raw }}\npcm.capture_a {{ type file slave.pcm null file \"{}\" format raw }}\npcm.capture_b {{ type file slave.pcm null file \"{}\" format raw }}\n",directory.join("capture.dop").display(),directory.join("capture-a.dop").display(),directory.join("capture-b.dop").display())).unwrap();
+    let capture = crate::alsa_fixture::endpoint(&directory, "capture");
+    let full = crate::alsa_fixture::endpoint(&directory, "full");
+    let capture_a = crate::alsa_fixture::endpoint(&directory, "capture_a");
+    let capture_b = crate::alsa_fixture::endpoint(&directory, "capture_b");
+    fs::write(&config,format!("pcm.null {{ type null }}\npcm.{capture} {{ type file slave.pcm null file \"{}\" format raw }}\npcm.{full} {{ type file slave.pcm null file \"/dev/full\" format raw }}\npcm.{capture_a} {{ type file slave.pcm null file \"{}\" format raw }}\npcm.{capture_b} {{ type file slave.pcm null file \"{}\" format raw }}\n",directory.join("capture.dop").display(),directory.join("capture-a.dop").display(),directory.join("capture-b.dop").display())).unwrap();
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
         .env("EARPH_DSD_WORKER_CHILD", name)
@@ -74,7 +78,7 @@ fn fixture(paths: &[PathBuf], endpoint: &str) -> (Settings, Vec<QueueEntry>, Arc
     snapshot.output = Some(OutputConfiguration {
         backend: OutputBackend::Alsa,
         route: OutputRoute::System,
-        endpoint: endpoint.into(),
+        endpoint: crate::alsa_fixture::endpoint(paths[0].parent().unwrap(), endpoint),
         device_id: DeviceId::new("capture").unwrap(),
         profile_id: ProfileId::new("profile").unwrap(),
         period_frames: 31,

@@ -1682,7 +1682,16 @@ pub(crate) mod tests {
         let output = OutputConfiguration {
             backend: OutputBackend::Alsa,
             route: OutputRoute::System,
-            endpoint: "null".into(),
+            endpoint: if observe_backend {
+                format!(
+                    "file:{},raw",
+                    std::path::Path::new(path)
+                        .with_file_name("output.pcm")
+                        .display()
+                )
+            } else {
+                "null".into()
+            },
             device_id: DeviceId::new("null").unwrap(),
             profile_id: ProfileId::new("profile").unwrap(),
             period_frames: 64,
