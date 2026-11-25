@@ -30,5 +30,11 @@
   },
   "limits": [
     "This is a local-to-local session replacement. The first session was prepared and muted. No network payload or physical output was involved."
-  ]
+  ],
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  }
 }

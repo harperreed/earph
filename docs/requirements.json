@@ -298,7 +298,7 @@
         "ARCH-03"
       ],
       "implementation_status": "in_progress",
-      "verification_status": "pass",
+      "verification_status": "partial",
       "evidence": [
         "crates/earph-core/tests/session_contracts.rs",
         "crates/earph-core/tests/sendspin_control.rs",
@@ -1957,7 +1957,7 @@
         "handoff-events.json",
         "tagged-output-analysis.json"
       ],
-      "status": "pass",
+      "status": "partial",
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac12-linux-20261124/handoff-events.json",

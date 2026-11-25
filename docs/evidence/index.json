@@ -121,6 +121,9 @@
     "REL-04": [
       "software_record",
       "physical_setup"
+    ],
+    "PLAY-05": [
+      "software_record"
     ]
   },
   "links": {
@@ -417,7 +420,7 @@
       },
       {
         "record": "docs/evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
-        "scope": "complete"
+        "scope": "scoped"
       }
     ],
     "PLAY-06": [
@@ -1825,7 +1828,7 @@
       },
       {
         "record": "docs/evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
-        "scope": "complete"
+        "scope": "scoped"
       }
     ],
     "AC-15": [
