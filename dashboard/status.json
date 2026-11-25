@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T04:29:16.649Z",
-  "headline": "The local PCM handoff matched all 997 frames. Network handoffs still need testing.",
-  "focus": "Implement a busy refusal when two runtimes for one user request the same exact output name.",
-  "summary": "Twenty-two of 59 release requirements pass and 37 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. PLAY-05 and AC-12 remain partial. The corrected release catalog is 6b4b0b3.",
+  "updated_at": "2026-11-25T04:46:18.359Z",
+  "headline": "A second runtime now gets SOURCE_BUSY when it requests the same output name.",
+  "focus": "Finish combined Linux verification before merging the output reservation into local main.",
+  "summary": "On the evidence branch, 23 of 59 requirements pass and 36 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. ARCH-03 passes for the same user and exact endpoint name. The local main merge is pending.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The second engine received a busy refusal and stayed alive",
+      "detail": "Two Linux engines requested the same named ALSA test output. Two observations 75 ms apart found one writer in the first engine and none in the second. Both stayed muted and emitted zero bytes. The second opened the output only after the first exited, consent was renewed and the failed session was explicitly replaced."
+    },
+    {
+      "title": "Output ownership and packaged CLI checks passed",
+      "detail": "Focused checks covered separate configurations, PCM and DoP, release after a crash, macOS teardown and strict Clippy, and the packaged Linux CLI deadline. The macOS checks used no physical playback."
+    },
     {
       "title": "The replacement source supplied every captured frame",
       "detail": "The local PCM capture contained all 997 replacement frames, zero retired frames and zero unexpected frames. The engine rejected both commands from the retired session. This comparison covers local PCM only. UPnP and Sendspin handoffs still need testing."
@@ -473,6 +481,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "Same-user ownership across separate runtimes",
+      "detail": "Evidence 9f4eefe qualifies ARCH-03 on source e5338d2. The reservation covers the exact endpoint name used by Earph. Aliases, other users and other applications remain outside the tested scope."
+    },
     {
       "title": "Control and decoder fixes on local main",
       "detail": "The verified source includes terminal Stop confirmation, detection of DoP markers across packet boundaries, and typed refusal of malformed commands."
@@ -1403,6 +1415,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The output reservation passed its release audit",
+      "detail": "The release audit lists overlapping blockers for 31 requirements involving software, 16 involving physical tests, one involving signing and one involving legal review. Combined Linux verification remains in progress."
+    },
     {
       "title": "Terminal receipts passed and local handoff evidence remains partial",
       "detail": "CTL-01 passed at 8e31675. The corrected evidence at 6b4b0b3 records partial verdicts for PLAY-05 and AC-12. Implementation has begun on a busy refusal for another same-user runtime claiming the exact output name. Qualification is pending."
