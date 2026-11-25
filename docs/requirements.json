@@ -489,15 +489,16 @@
         "SRC-02",
         "OBS-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/network/music-assistant-track-linux-20261121.json",
         "evidence/diagnostics/reads-linux-20261119.json",
         "evidence/desktop/signal-path-linux-20261119.json",
         "docs/diagnostics.md",
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json"
+        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json"
       ]
     },
     {
@@ -1374,7 +1375,8 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/diagnostics/signal-path-comparison-20261124.json",
         "evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
-        "evidence/diagnostics/native-signal-path-20261124.json"
+        "evidence/diagnostics/native-signal-path-20261124.json",
+        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json"
       ]
     },
     {
@@ -2114,10 +2116,11 @@
       "evidence_required": [
         "fidelity-snapshots.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json"
+        "evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json"
       ],
       "requirement_ids": [
         "SRC-04",

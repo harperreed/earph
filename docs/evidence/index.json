@@ -34,9 +34,6 @@
       "software_record",
       "physical_setup"
     ],
-    "SRC-04": [
-      "software_record"
-    ],
     "SRC-05": [
       "software_record"
     ],
@@ -623,6 +620,10 @@
       {
         "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "scope": "complete"
       }
     ],
     "SRC-05": [
@@ -1483,6 +1484,10 @@
       {
         "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "scope": "complete"
       }
     ],
     "OBS-02": [
@@ -1975,6 +1980,10 @@
       {
         "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "scope": "complete"
       }
     ],
     "AC-19": [
