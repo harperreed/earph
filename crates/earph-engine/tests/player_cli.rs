@@ -517,3 +517,17 @@ fn play_warns_when_the_volume_is_too_low_to_hear_on_speakers() {
         text(&loud.stdout)
     );
 }
+
+#[test]
+fn status_preserves_the_deadline_when_a_bound_owner_does_not_reply() {
+    let (bench, _) = Bench::new(false);
+    let _owner = earph_engine::EngineOwner::bind(&bench.directory.join("rt")).unwrap();
+    let result = bench.run(&["status", "--json"]);
+    assert_eq!(result.status.code(), Some(3));
+    let error = text(&result.stderr);
+    assert!(
+        error.contains("local IPC disconnected or exceeded its deadline"),
+        "{error}"
+    );
+    assert!(error.contains("DEVICE_UNAVAILABLE"), "{error}");
+}

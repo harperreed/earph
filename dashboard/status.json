@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-25T04:24:05.904Z",
-  "headline": "Swift and Kotlin each cancelled a live wait and recovered the original queue receipt.",
-  "focus": "Complete the combined Linux verification and document the remaining gaps in signal-path reporting.",
-  "summary": "Twenty-one of 59 requirements pass and 38 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. The native GUI and API checks qualified reporting of requested, resolved and observed playback state.",
+  "updated_at": "2026-11-25T04:29:16.649Z",
+  "headline": "The local PCM handoff matched all 997 frames. Network handoffs still need testing.",
+  "focus": "Implement a busy refusal when two runtimes for one user request the same exact output name.",
+  "summary": "Twenty-two of 59 release requirements pass and 37 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. PLAY-05 and AC-12 remain partial. The corrected release catalog is 6b4b0b3.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The replacement source supplied every captured frame",
+      "detail": "The local PCM capture contained all 997 replacement frames, zero retired frames and zero unexpected frames. The engine rejected both commands from the retired session. This comparison covers local PCM only. UPnP and Sendspin handoffs still need testing."
+    },
+    {
+      "title": "Owner command receipts survived replay",
+      "detail": "The owner accepted and applied a create request. It accepted an inspect request for a missing package, then reported failure. Both retries returned the exact terminal receipt. Event cursors recovered after gaps. CTL-01 passes."
+    },
     {
       "title": "Both native clients recovered the original receipt after cancellation",
       "detail": "Swift on macOS and Kotlin on Linux each cancelled a live wait after the engine applied a queue edit. An identical retry returned the original receipt. Each run added one entry and advanced revision 12 to 13. Both passed 96 frames and 53 exact CLI comparisons, opened no native output and exited the owner normally."
@@ -1395,6 +1403,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Terminal receipts passed and local handoff evidence remains partial",
+      "detail": "CTL-01 passed at 8e31675. The corrected evidence at 6b4b0b3 records partial verdicts for PLAY-05 and AC-12. Implementation has begun on a busy refusal for another same-user runtime claiming the exact output name. Qualification is pending."
+    },
     {
       "title": "Native cancellation and playback state reporting passed",
       "detail": "Commit edaa499 records the two native binding results. The requirement catalog now marks OBS-01 as passing. Combined Linux verification remains in progress."
