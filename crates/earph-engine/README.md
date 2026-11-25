@@ -29,6 +29,11 @@ A second invocation queries the existing owner and exits.
 It does not start a competing owner for that runtime.
 All controllers for one engine must use the same runtime directory.
 
+Independent runtimes for the same OS user reserve outputs by backend and exact endpoint name.
+If another Earph owner holds that output, playback reports `SOURCE_BUSY` and stays muted.
+Use a distinct endpoint, attach to the first runtime, or stop its playback before retrying.
+Approve the output again after a failed preparation. Stop or explicitly replace the failed session before starting again.
+
 Use `earph-engine import-fir --runtime PRIVATE_DIRECTORY correction.wav` to store a qualified correction WAV.
 The command returns the immutable asset reference used by a convolution graph node.
 It preserves source files and rejects conflicting existing objects.

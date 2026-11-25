@@ -422,6 +422,10 @@
       {
         "record": "docs/evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/dual-network-owner-launcher-20261124.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-06": [
@@ -1849,6 +1853,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac12-linux-20261124/tagged-output-analysis.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/dual-network-owner-launcher-20261124.json",
         "scope": "scoped"
       }
     ],

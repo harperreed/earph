@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dual-network-owner-launcher-linux-20261125",
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "partial",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "scope": "Public launcher behavior for a running UPnP renderer and an attempted Sendspin start. This run reached neither a joint playback session nor an audio handoff.",
+  "source_reference": "e5338d2c6b4519a0360a2b3b507d567aa0e1ac52",
+  "provenance": {
+    "evidence_kind": "frozen uninstalled debug executables",
+    "owner_build": "b5eafb438ab79c6b50ce1c052b0f6669cb4b06bba87d8eae248cec95190f3ea8",
+    "source_dirty": false,
+    "target": "x86_64-unknown-linux-gnu",
+    "sha256": {
+      "earph": "676274f8bb954b59b28da4a1be343a523cdd57eb2f1fdf84cb81e29ef1f95346",
+      "earph-engine": "1e36a4dab473badee9e5536b61ad77d2f27f2240f5c17675d8a32de7422fb5d2",
+      "earph-credential-helper": "a2190d109707dd036e44e3f69fa40bd692ce59c62e77ffc2ecbc88d05867ea61"
+    }
+  },
+  "observations": {
+    "setup": "One private Linux network namespace containing only 127.0.0.1 and ::1 on lo, with an empty IPv4 main routing table. A private temporary filesystem held the runtime. No output was selected.",
+    "renderer": {
+      "command": "earph-engine owner --runtime <private> --renderer-listen 127.0.0.1:0",
+      "enabled": true,
+      "discovery": false,
+      "device_description_get": "Successful HTTP fetch of /upnp/device.xml advertised MediaRenderer:1.",
+      "advertised_sources": [
+        "local_file",
+        "http_flac"
+      ]
+    },
+    "owner_request": {
+      "method": "sources.sendspin.start",
+      "explicit_takeover": true,
+      "exit": 1,
+      "status": "rejected",
+      "code": "CAPABILITY_UNSUPPORTED",
+      "message": "this owner has no Sendspin server configuration"
+    },
+    "player_launch": {
+      "command": "earph --runtime <same-private-runtime> sendspin",
+      "inputs": "Syntactically valid server address and public fixture key, with a private unused credential-store address.",
+      "exit": 2,
+      "message": "a running Engine cannot take a Sendspin server"
+    },
+    "after": {
+      "snapshot_unchanged": true,
+      "read_request_ids_differ": true,
+      "muted": true,
+      "transport": "idle",
+      "output": null,
+      "session": null,
+      "revision": 0,
+      "owner_shutdown_exit": 0
+    }
+  },
+  "source_review": {
+    "standalone": "crates/earph-engine/src/main.rs:38 accepts renderer launch options. Line 135 applies the renderer constructor. The owner CLI provides no Sendspin launch option.",
+    "player": "crates/earph-engine/src/bin/earph/link.rs:81 binds a new owner before applying with_sendspin. It refuses concurrent adoption by an already running owner.",
+    "desktop": "crates/earph-desktop/src/gui/host.rs:188 starts the supplied executable as owner --runtime DIRECTORY. macos/Sources/Earph/ControllerStore.swift:41 selects attach or forwards that launch request. Neither desktop entry point supplies both configurations.",
+    "embeddable": "crates/earph-engine/src/lib.rs:79 and :98 expose separate composable constructors before serve. No combined library owner ran here.",
+    "peer_admission": "crates/earph-network/src/policy.rs:354 excludes ordinary loopback peers. crates/earph-network/src/sendspin/policy.rs:69 applies the same check to the pinned peer. A probe inside the disposable private network namespace received EPERM when adding a fixture-only private address."
+  },
+  "prior_evidence": "docs/evidence/local-playback/ac12-linux-20261124/handoff-events.json",
+  "limits": [
+    "No SOAP-initiated playback handoff in either direction, authenticated media peer, late payload, or fresh PCM was observed. The launch refusal cannot qualify network ownership or fencing.",
+    "The shipped desktop launch path was inspected in source. No GUI, installed service, real keyring, audio device, package installer, or Cargo build was used."
+  ],
+  "private_receipt_sha256": {
+    "initial-state.json": "d17c1afe035293611e62b1a36124e4d4b10a37464474072bf8c9f2708ae7100b",
+    "final-state.json": "64f04b896ea054cc0fe23b5b5d44bb7fecbdb5d8b22921a73b9de64f92bc08f1",
+    "renderer.json": "10f86ed0a6344385e7faf3c72a65f72b0546a6d0e48ffe9e4a1b746d888be40e",
+    "capabilities.json": "f484fc398f4fa6fd0133740ee133a879cda8df1b6c718785ff20300b5cc68c01",
+    "start-reply.json": "e22f8c7333da5a7ae301086706e467e1344a3dbe007ac0d3e7c64335ddf15fdf",
+    "diagnostic-preview.json": "7e0029fea7f5b51d904c2cb602d216f79e9ad3b5b427e27717f7b93e9701b181",
+    "start-request.json": "d9a1bffdde560f290c97ae355d73da2560863f1bdb3869dde95dbc7a995f8272",
+    "announcement.json": "00ee1cf47ac3f62ea79ca9dfc8b968988990f30077fc5382388072b053b7967f",
+    "device.xml": "3b7c798c3f70b75675316a82cdf040eb14a7e0fc248a4715cd4dc2fcfc7868ff",
+    "join-stderr.txt": "4d5a294f60859cfe3a32a9049d8bbca9673195c2fa1f067427cc4d226b752f2d",
+    "join-exit.txt": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+    "start-exit.txt": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "owner-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "shutdown.txt": "314e3cf65317b5ad23650cb981dc66f45ca7752096106362e89ba6df6e4575b8",
+    "interfaces.json": "c8179206892ab0a0500b9ec92ce95be7735a24ced53dad215018c1482f18157b",
+    "routes.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "probe.sh": "898095c6bd6b3f293fc10ec5e22bcdaedd37694f11ba49b8491687a8cc47fabc",
+    "summarize.mjs": "fc96611910a6e7129634206c47185d210e9922035a03892a290801e3df020f16"
+  }
+}

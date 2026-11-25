@@ -56,6 +56,10 @@ Keep cross-user and physical-device exclusivity outside this evidence until sepa
 
 The [packaged Linux controls](../../evidence/control/packaged-cli-handshake-linux-20261124.json) also retained the real IPC deadline when an owner withheld an applied response. Both CLIs exited 3 after about one second.
 
+The [network launcher check](../../evidence/network/dual-network-owner-launcher-20261124.json) found a separate source handoff gap.
+The running UPnP owner cannot accept a Sendspin server from the player. The library can configure both before serving.
+Verify a combined launch path, both handoff directions and late-frame rejection before closing PLAY-05 or AC-12.
+
 ## Completion rule
 
 A passing unit, review, commit, or package is a checkpoint.
