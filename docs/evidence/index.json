@@ -107,9 +107,6 @@
     "CTL-05": [
       "software_record"
     ],
-    "OBS-01": [
-      "software_record"
-    ],
     "OBS-02": [
       "software_record"
     ],
@@ -1407,6 +1404,10 @@
       {
         "record": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+        "scope": "complete"
       }
     ],
     "OBS-02": [
@@ -1420,6 +1421,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
         "scope": "scoped"
       }
     ],
@@ -1992,6 +1997,10 @@
     "AC-38": [
       {
         "record": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
         "scope": "scoped"
       }
     ],

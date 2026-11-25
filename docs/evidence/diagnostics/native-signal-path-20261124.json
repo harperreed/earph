@@ -1,0 +1,379 @@
+{
+  "schema_version": 1,
+  "evidence_id": "signal-path-native-and-api-linux-20261124",
+  "date_utc": "2026-11-24",
+  "status": "pass",
+  "source_reference": "5c4f6036621e0da20d9309f356b022260de1ca73",
+  "requirement_ids": [
+    "OBS-01",
+    "OBS-02"
+  ],
+  "requirements": {
+    "OBS-01": "pass",
+    "OBS-02": "partial"
+  },
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "acceptance": {
+    "AC-38": "partial"
+  },
+  "platform": "Linux x86_64. Frozen earph-engine and earph-desktop; real evdev-independent X11 GUI on private software-rendered Xvfb and D-Bus. ALSA system route, private file sink over null. No physical output.",
+  "executable_sha256": {
+    "earph-engine": "25edb5efedfc0813969d19ef5a3403a7f0897562872d6617535525708078e885",
+    "earph-desktop": "39296568c3eb5bc9174a579c4aebcb1d433093d6986e96e8fe8d77f0a7ac2f32"
+  },
+  "source_paths": [
+    "crates/earph-engine/src/graph.rs",
+    "crates/earph-core/src/session_diagnostics.rs",
+    "crates/earph-desktop/src/gui/diagnostics.rs"
+  ],
+  "cases": [
+    {
+      "graph": "fixed_rate_eq",
+      "graph_sha256": "a45d0bdcd7eafbd4a9055c01dc6cf256803c816a67bb1e00c2967d5e597ebb8d",
+      "requested": {
+        "software_gain_db": -18,
+        "shared_system_route": "system",
+        "hardware_cap_db": null
+      },
+      "resolved": {
+        "preservation": "process_float64",
+        "transformations": [
+          "integer_to_float64",
+          "peq",
+          "delay",
+          "gain",
+          "bounded_iir_truncation",
+          "software_volume",
+          "quantization"
+        ],
+        "conversions": [
+          {
+            "dither": null,
+            "kind": "sample_format",
+            "reason": "float64_graph_processing"
+          },
+          {
+            "dither": "none_by_quantization_policy",
+            "kind": "sample_format",
+            "reason": "integer_native_output"
+          }
+        ],
+        "compiled_nodes": [
+          {
+            "alias": 1,
+            "bypass": false,
+            "format": {
+              "channels": "stereo",
+              "representation": "float64",
+              "sample_rate_hz": 48000
+            },
+            "gain_linear": null,
+            "implementation_unavailable_reason": null,
+            "implementation_version": "earph-structural-f64-v1",
+            "kind": "input",
+            "path_latency_frames": 0
+          },
+          {
+            "alias": 2,
+            "bypass": true,
+            "format": {
+              "channels": "stereo",
+              "representation": "float64",
+              "sample_rate_hz": 48000
+            },
+            "gain_linear": null,
+            "implementation_unavailable_reason": null,
+            "implementation_version": "earph-structural-f64-v1",
+            "kind": "bypass",
+            "path_latency_frames": 0
+          },
+          {
+            "alias": 3,
+            "bypass": false,
+            "format": {
+              "channels": "stereo",
+              "representation": "float64",
+              "sample_rate_hz": 48000
+            },
+            "gain_linear": null,
+            "implementation_unavailable_reason": null,
+            "implementation_version": "earph-peq-rbj-tdf2-modal-interval-v1",
+            "kind": "peq",
+            "path_latency_frames": 0
+          },
+          {
+            "alias": 4,
+            "bypass": false,
+            "format": {
+              "channels": "stereo",
+              "representation": "float64",
+              "sample_rate_hz": 48000
+            },
+            "gain_linear": null,
+            "implementation_unavailable_reason": null,
+            "implementation_version": "earph-structural-f64-v1",
+            "kind": "delay",
+            "path_latency_frames": 3
+          },
+          {
+            "alias": 5,
+            "bypass": false,
+            "format": {
+              "channels": "stereo",
+              "representation": "float64",
+              "sample_rate_hz": 48000
+            },
+            "gain_linear": 0.5,
+            "implementation_unavailable_reason": null,
+            "implementation_version": "earph-structural-f64-v1",
+            "kind": "gain",
+            "path_latency_frames": 3
+          },
+          {
+            "alias": 6,
+            "bypass": false,
+            "format": {
+              "channels": "stereo",
+              "representation": "float64",
+              "sample_rate_hz": 48000
+            },
+            "gain_linear": null,
+            "implementation_unavailable_reason": null,
+            "implementation_version": "earph-structural-f64-v1",
+            "kind": "output",
+            "path_latency_frames": 3
+          }
+        ],
+        "nodes_unavailable_reason": null,
+        "timing": {
+          "kind": "same_rate",
+          "latency_frames": 3,
+          "sample_rate_hz": 48000,
+          "tail_frames": 272
+        }
+      },
+      "observed_backend": {
+        "backend": "alsa",
+        "client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "device_format": null,
+        "measurement_boundary": "alsa_client_negotiation",
+        "preservation": "unverified"
+      },
+      "observed_after_playback": {
+        "modified": true,
+        "frames_submitted": 1591,
+        "captured_bytes": 6364,
+        "capture_sha256": "c90c4f14e47e53335a7778a81b815078993d8534cc2dcce9d257dddcf1f69ed0"
+      },
+      "unknown_segments": [
+        "upstream_processing",
+        "output_route_internals",
+        "dac_internals"
+      ],
+      "checks": "Expanded native GUI compiler JSON equals signal_path.get. Versions, transforms, input and output formats, headroom and scope were compared to the admitted graph and owner observations where available. Each GUI/owner trace opened its private capture exactly once. Neither opened a physical ALSA node.",
+      "private_evidence": {
+        "logs/api-fixed.json": "1d90e86dc0751605a1c7bdfa58b59570e9299a91c23dfe1232aa4aa5e17c8b38",
+        "logs/preview-fixed.json": "6b6f439d054574415fc721167ee8223fc7f74083aad980daad927bf8e7b1e81a",
+        "logs/graph-fixed.json": "e9f9645969cc2245035eb445e4f418264f05010f7b07a7f47ca24ec947b53dd0",
+        "logs/state-fixed.json": "0afcd441554eb1d3541dbc1eff45506f26679a9500cbb61dbae39f2926698e0e",
+        "logs/state-finished.json": "7b907836477d483c9486610e570891c84122a3a44dd0cc2c77a0a746cbe47716",
+        "logs/api-finished.json": "3090dfe14422879fa9904bce2ca91fd370840293ced52f4ab7fc735ac2366d94",
+        "logs/gui-fixed-full.json": "35e02ce40f9e13ea793fdb5301d7829241c4039c31c4a7533e3b693a9574a507",
+        "gui-exit.json": "124fd50cb6d223cdd18fedc166d00af7254199b6e6dedf9be82f71db87af6d01",
+        "trace_tree_sha256": "27ec4adc49f7a3762ad1f55438af0cf5928d6e7209aeb1634691b6089c73aead"
+      }
+    },
+    {
+      "graph": "resampling_and_eq",
+      "graph_sha256": "cf791fb79a7e69c9465338b10201e7398d134b9ca5a3742d219c8a6b4fb11220",
+      "requested": {
+        "software_gain_db": -72,
+        "shared_system_route": "system",
+        "hardware_cap_db": null
+      },
+      "resolved": {
+        "preservation": "process_float64",
+        "transformations": [
+          "integer_to_float64",
+          "src",
+          "src",
+          "peq",
+          "delay",
+          "gain",
+          "bounded_iir_truncation",
+          "software_volume",
+          "quantization"
+        ],
+        "conversions": [
+          {
+            "dither": null,
+            "kind": "sample_format",
+            "reason": "float64_graph_processing"
+          },
+          {
+            "dither": null,
+            "kind": "sample_rate",
+            "reason": "authored_graph_node"
+          },
+          {
+            "dither": null,
+            "kind": "sample_rate",
+            "reason": "authored_graph_node"
+          },
+          {
+            "dither": "none_by_quantization_policy",
+            "kind": "sample_format",
+            "reason": "integer_native_output"
+          }
+        ],
+        "compiled_nodes": null,
+        "nodes_unavailable_reason": "not_observed",
+        "timing": {
+          "kind": "streaming",
+          "stages": [
+            {
+              "alias": 1,
+              "input_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "kind": "same_rate_island",
+              "latency_frames": 0,
+              "output_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "tail_frames": 0,
+              "truncated_library_output_delay_frames": null
+            },
+            {
+              "alias": 2,
+              "input_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "kind": "src",
+              "latency_frames": null,
+              "output_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 44100
+              },
+              "tail_frames": null,
+              "truncated_library_output_delay_frames": 117
+            },
+            {
+              "alias": 3,
+              "input_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 44100
+              },
+              "kind": "src",
+              "latency_frames": null,
+              "output_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "tail_frames": null,
+              "truncated_library_output_delay_frames": 139
+            },
+            {
+              "alias": 4,
+              "input_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "kind": "same_rate_island",
+              "latency_frames": 3,
+              "output_format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "tail_frames": 293,
+              "truncated_library_output_delay_frames": null
+            }
+          ]
+        }
+      },
+      "observed_backend": {
+        "backend": "alsa",
+        "client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "device_format": null,
+        "measurement_boundary": "alsa_client_negotiation",
+        "preservation": "unverified"
+      },
+      "observed_after_playback": {
+        "modified": true,
+        "frames_submitted": 2868,
+        "captured_bytes": 11472,
+        "capture_sha256": "59bf27f1eb81ea69f8f23739346ddd4d7e1a16e2530403fa80dc4aed1220eee0"
+      },
+      "unknown_segments": [
+        "upstream_processing",
+        "output_route_internals",
+        "dac_internals"
+      ],
+      "checks": "Expanded native GUI compiler JSON equals signal_path.get. Versions, transforms, input and output formats, headroom and scope were compared to the admitted graph and owner observations where available. Each GUI/owner trace opened its private capture exactly once. Neither opened a physical ALSA node.",
+      "private_evidence": {
+        "logs/api-mixed.json": "f58510155146b7d592eee164ab8e07013da5b08664032d5b93f382dcfcba7193",
+        "logs/preview-mixed.json": "0a541b29fdca130804b9bd4ead13f69b04f9fc4e12960c44b33e6090292f2364",
+        "logs/graph-mixed.json": "8b4ec9c15a382b7ffc3ed44d4b7bf70ef5905bdabc25a6bcf55e89bd30f3d69d",
+        "logs/state-mixed.json": "bed4e8e8c640e496229fd80796ae1b81b3c4468ea3132698f12abcca20801fa7",
+        "logs/state-finished.json": "e0fb0b8d21ebd410037ef8ae5a29ef4a892363ef5db2db2097d64be6634afa6f",
+        "logs/api-finished.json": "0f23cbcc587019643093bcee3dac811c8040c6a819db7c0f8d101db41d6d76b7",
+        "logs/gui-mixed-full.json": "c23663c2c88c1bf4e22123c1565cafc06af0b4d5110e62f02f19889283cb646e",
+        "gui-exit.json": "124fd50cb6d223cdd18fedc166d00af7254199b6e6dedf9be82f71db87af6d01",
+        "trace_tree_sha256": "fe259144c5eed59877d08b01fcd345b0b43c7b5c490e3210a724b810e5234549"
+      }
+    }
+  ],
+  "initial_bypass": {
+    "requested_graph_configured": false,
+    "resolved": null,
+    "observed_modified_before_submission": false,
+    "gui_reported_unavailable_compilation": true,
+    "api_sha256": "b8b8c82a93502e98c9c21d1f0286f69a674b80ed655b6bb05264ccfe56e264e7",
+    "native_tree_sha256": "84001cc65c86fe4b5775a75c5151dfd392a9e925361c34fd340c89460c3c21aa"
+  },
+  "classification": {
+    "OBS-01": "Pass for the reporting contract. Requested output and gain, compiled processing and transformations, and observed client format and preservation occupy distinct fields. Unknown downstream segments remain explicit. The linked source-format record separately verifies declared 192 kHz and received 48 kHz on a real HTTP owner and separates Sendspin received/output facts. AC-18 retains its own same-session scenario limits.",
+    "OBS-02": "Partial. The fixed-rate inspector reports six node aliases, algorithm versions, formats, gain, cumulative latency, bypass and conversion reasons. The mixed-rate inspector reports both authored rate changes and stage timing, but loses all authored node detail. Streaming preview construction sets diagnostic_nodes to None; the GUI displays the same null as the API.",
+    "AC-38": "Partial. The native GUI and API agreed for explicit bypass, EQ, resampling, software gain and a shared system route. Actual hardware gain set/readback was unavailable in this fixture. The two streaming stage delays are truncated library output delays and are not end-to-end latency. Physical output and downstream processing remain unverified."
+  },
+  "linked_records": [
+    {
+      "path": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+      "sha256": "6158655b750f5c95c8c4273e56ba487f6ec53b0dbba6dd3c0faa16ab844ddb3b"
+    },
+    {
+      "path": "docs/evidence/diagnostics/signal-path-comparison-20261124.json",
+      "sha256": "76a57c06693926eaacc42ccf15460676ee934a49f3306cc5bffa974012e0cff9"
+    }
+  ],
+  "limits": [
+    "The source reference identifies inspected producer paths. The frozen executable digests identify the tests.",
+    "A first mixed-graph attempt at -18 dB was refused for insufficient headroom. The admitted mixed case ran at -72 dB. Neither run changed device controls."
+  ],
+  "scope": "OBS-01 reporting contract. The native comparisons also provide partial evidence for the inspector detail and hardware-gain criteria."
+}
