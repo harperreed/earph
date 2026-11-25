@@ -121,6 +121,11 @@ The core is an embeddable Rust library. A desktop application may host it direct
 
 Use a per-user owner lock and local IPC endpoint. Desktop closure behavior must be explicit: quitting the owner stops playback; closing a window may keep the host alive according to the application's visible preference. Do not accidentally start two engines when the CLI discovers an existing desktop host.
 
+Before opening an output, reserve its backend and exact endpoint name for the current OS user.
+A second Earph runtime selecting that pair receives `SOURCE_BUSY`, even across separate ALSA configurations.
+The owner keeps its reservation through a same-endpoint format change. Closing the output releases it after native teardown.
+Distinct endpoint names may be aliases for the same hardware. This rule does not resolve aliases.
+
 The local host is not a requirement to introduce remote/distributed processing in v0.1. Later deployment changes where this service runs, not the meaning of its commands.
 
 ### 3.4 UniFFI boundary

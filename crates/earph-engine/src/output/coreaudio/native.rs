@@ -171,6 +171,10 @@ impl NativeOutput {
     }
 }
 impl Output for NativeOutput {
+    fn reservation_for(&self, config: &OutputConfiguration) -> Option<Arc<OwnerLock>> {
+        (config.backend == OutputBackend::CoreAudio && config.endpoint == self.request.device_uid)
+            .then(|| self.reservation.clone())
+    }
     fn activity(&self) -> Option<earph_core::session::OutputActivity> {
         Some(self.activity.snapshot())
     }

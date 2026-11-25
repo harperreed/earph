@@ -1,5 +1,6 @@
 // ABOUTME: Gives the playback worker one bounded output interface.
 // ABOUTME: Preserves backend timing uncertainty instead of inventing DAC positions.
+use crate::runtime::OwnerLock;
 use earph_core::{
     EngineError, ErrorCode,
     audio::{PcmBlock, PcmFormat},
@@ -7,8 +8,10 @@ use earph_core::{
     ids::Epochs,
     session::{BackendObservation, ObservedStreamFormat, PreservationState},
 };
+use std::sync::Arc;
 #[cfg(any(target_os = "macos", test))]
 mod coreaudio;
+mod reservation;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Counters {
@@ -31,6 +34,10 @@ pub(crate) struct DeviceLatency {
     pub basis: &'static str,
 }
 pub(crate) trait Output {
+    /// Keeps the same endpoint reserved while the worker replaces its stopped native stream.
+    fn reservation_for(&self, _config: &OutputConfiguration) -> Option<Arc<OwnerLock>> {
+        None
+    }
     /// Actual Rust-owned adapter audio capacity; excludes metadata and opaque native storage.
     fn audio_storage_bytes(&self) -> Result<u64, EngineError>;
     fn is_running(&self) -> bool;
@@ -84,6 +91,8 @@ pub(crate) trait Output {
 pub(crate) struct DsdOutput {
     #[cfg(target_os = "linux")]
     native: earph_alsa::DopOutput,
+    #[cfg(target_os = "linux")]
+    _reservation: Arc<OwnerLock>,
 }
 impl DsdOutput {
     pub fn open(
@@ -100,6 +109,7 @@ impl DsdOutput {
                 stream.channels,
                 earph_core::audio::PcmRepresentation::Signed24,
             )?;
+            let reservation = reservation::acquire(config)?;
             let native = earph_alsa::DopOutput::open(
                 earph_alsa::OpenRequest {
                     schema_version: 1,
@@ -119,7 +129,10 @@ impl DsdOutput {
             if native.report().observed.format != format {
                 return Err(DSD_UNSUPPORTED);
             }
-            Ok(Self { native })
+            Ok(Self {
+                native,
+                _reservation: reservation,
+            })
         }
         #[cfg(not(target_os = "linux"))]
         {
@@ -223,6 +236,20 @@ pub(crate) fn open(
     format: PcmFormat,
     epochs: Epochs,
 ) -> Result<Box<dyn Output>, EngineError> {
+    open_replacing(config, format, epochs, None)
+}
+
+pub(crate) fn open_replacing(
+    config: &OutputConfiguration,
+    format: PcmFormat,
+    epochs: Epochs,
+    previous: Option<&dyn Output>,
+) -> Result<Box<dyn Output>, EngineError> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let reserve = || match previous.and_then(|output| output.reservation_for(config)) {
+        Some(reservation) => Ok(reservation),
+        None => reservation::acquire(config),
+    };
     #[cfg(target_os = "linux")]
     {
         if config.backend != OutputBackend::Alsa {
@@ -231,7 +258,8 @@ pub(crate) fn open(
                 "selected output backend is unavailable on this host",
             ));
         }
-        let output = earph_alsa::AlsaOutput::open(
+        let reservation = reserve()?;
+        let native = earph_alsa::AlsaOutput::open(
             earph_alsa::OpenRequest {
                 schema_version: 1,
                 device: config.endpoint.clone(),
@@ -246,7 +274,10 @@ pub(crate) fn open(
             epochs,
         )
         .map_err(error)?;
-        verified_output(output)
+        verified_output(ReservedAlsa {
+            native,
+            reservation,
+        })
     }
     #[cfg(target_os = "macos")]
     {
@@ -256,11 +287,16 @@ pub(crate) fn open(
                 "selected output backend is unavailable on this host",
             ));
         }
-        verified_output(coreaudio::NativeOutput::open(config, format, epochs)?)
+        verified_output(coreaudio::NativeOutput::open(
+            config,
+            format,
+            epochs,
+            reserve()?,
+        )?)
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
-        let _ = (config, format, epochs);
+        let _ = (config, format, epochs, previous);
         Err(EngineError::new(
             ErrorCode::CapabilityUnsupported,
             "local playback output is not implemented on this host",
@@ -300,20 +336,30 @@ fn counters(progress: earph_alsa::OutputProgress) -> Counters {
     }
 }
 #[cfg(target_os = "linux")]
-impl Output for earph_alsa::AlsaOutput {
+struct ReservedAlsa {
+    native: earph_alsa::AlsaOutput,
+    reservation: Arc<OwnerLock>,
+}
+#[cfg(target_os = "linux")]
+impl Output for ReservedAlsa {
+    fn reservation_for(&self, config: &OutputConfiguration) -> Option<Arc<OwnerLock>> {
+        (config.backend == OutputBackend::Alsa
+            && config.endpoint == self.native.report().requested.device)
+            .then(|| self.reservation.clone())
+    }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError> {
-        earph_alsa::AlsaOutput::audio_storage_bytes(self).map_err(error)
+        self.native.audio_storage_bytes().map_err(error)
     }
     fn is_running(&self) -> bool {
-        self.state() == earph_alsa::OutputState::Running
+        self.native.state() == earph_alsa::OutputState::Running
     }
     fn observation(&self) -> Result<BackendObservation, EngineError> {
-        let report = self.report();
+        let report = self.native.report();
         let format = ObservedStreamFormat::from(report.observed.format);
         Ok(BackendObservation {
             backend: OutputBackend::Alsa,
             device_identity_sha256: None,
-            audio_storage_bytes: self.audio_storage_bytes().map_err(error)?,
+            audio_storage_bytes: self.audio_storage_bytes()?,
             client_format: format.clone(),
             device_format: (report.requested.route == earph_alsa::Route::DirectHardware)
                 .then_some(format),
@@ -327,7 +373,8 @@ impl Output for earph_alsa::AlsaOutput {
         offset: usize,
         frames: usize,
     ) -> Result<Option<usize>, EngineError> {
-        self.write(block, offset, frames, earph_alsa::SignalPermission::Granted)
+        self.native
+            .write(block, offset, frames, earph_alsa::SignalPermission::Granted)
             .map(|progress| match progress {
                 earph_alsa::WriteProgress::Accepted { frames } => Some(frames),
                 earph_alsa::WriteProgress::WouldBlock => None,
@@ -335,26 +382,27 @@ impl Output for earph_alsa::AlsaOutput {
             .map_err(error)
     }
     fn progress(&mut self) -> Result<Counters, EngineError> {
-        self.progress().map(counters).map_err(error)
+        self.native.progress().map(counters).map_err(error)
     }
     fn suspend(&mut self, epochs: Epochs) -> Result<Counters, EngineError> {
-        self.suspend(epochs).map(counters).map_err(error)
+        self.native.suspend(epochs).map(counters).map_err(error)
     }
     fn underruns(&self) -> Option<u64> {
-        Some(earph_alsa::AlsaOutput::underruns(self))
+        Some(self.native.underruns())
     }
     fn recover(&mut self, epochs: Epochs) -> Result<bool, EngineError> {
-        self.recover_underrun(epochs).map_err(error)
+        self.native.recover_underrun(epochs).map_err(error)
     }
     fn finish(&mut self) -> Result<Option<Counters>, EngineError> {
         match self
+            .native
             .finish(earph_alsa::SignalPermission::Granted)
             .map_err(error)?
         {
             earph_alsa::DrainProgress::Complete => Ok(Some(Counters {
-                submitted: self.submitted_frames(),
-                consumed: Some(self.submitted_frames()),
-                restart_cursor: Some(self.submitted_frames()),
+                submitted: self.native.submitted_frames(),
+                consumed: Some(self.native.submitted_frames()),
+                restart_cursor: Some(self.native.submitted_frames()),
                 delay: Some(0),
                 basis: "alsa_client_estimate",
                 starved: None,
@@ -363,40 +411,124 @@ impl Output for earph_alsa::AlsaOutput {
         }
     }
     fn wait(&mut self) -> Result<(), EngineError> {
-        self.wait_ready(2).map(|_| ()).map_err(error)
+        self.native.wait_ready(2).map(|_| ()).map_err(error)
     }
     fn stop(&mut self) -> Result<(), EngineError> {
-        self.stop().map_err(error)
+        self.native.stop().map_err(error)
     }
 }
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
-    #[test]
-    fn output_trait_reports_actual_alsa_scratch_after_stop() {
+    fn config(endpoint: String) -> OutputConfiguration {
         use earph_core::{
-            audio::{ChannelLayout, PcmRepresentation},
             ids::{DeviceId, ProfileId},
             safety::{FidelityPolicy, VolumeMode},
         };
-        let config = OutputConfiguration {
+        OutputConfiguration {
             backend: OutputBackend::Alsa,
             route: OutputRoute::System,
-            endpoint: "null".into(),
+            endpoint,
             device_id: DeviceId::new("null").unwrap(),
             profile_id: ProfileId::new("owned-null").unwrap(),
             period_frames: 64,
             buffer_frames: 256,
             volume_mode: VolumeMode::Software,
             fidelity: FidelityPolicy::CompatibleConversion,
-        };
+        }
+    }
+    #[test]
+    fn output_trait_reports_actual_alsa_scratch_after_stop() {
+        use earph_core::audio::{ChannelLayout, PcmRepresentation};
+        let config = config("null".into());
         let format =
             PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
         let mut output = open(&config, format, Epochs::default()).unwrap();
         assert_eq!(output.audio_storage_bytes().unwrap(), 384);
         output.stop().unwrap();
         assert_eq!(output.audio_storage_bytes().unwrap(), 384);
+    }
+    #[test]
+    fn process_exit_releases_an_endpoint_without_running_destructors() {
+        use std::{
+            io::{BufRead, BufReader, Read},
+            process::{Command, Stdio},
+        };
+        const CHILD: &str = "EARPH_TEST_EXIT_WITH_OUTPUT_RESERVATION";
+        if let Ok(endpoint) = std::env::var(CHILD) {
+            let _reservation = reservation::acquire(&config(endpoint)).unwrap();
+            eprintln!("reserved");
+            std::io::stdin().read_exact(&mut [0]).unwrap();
+            std::process::exit(0);
+        }
+        let config = config(format!("crash-release-{}", std::process::id()));
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "output::tests::process_exit_releases_an_endpoint_without_running_destructors",
+                "--nocapture",
+            ])
+            .env(CHILD, &config.endpoint)
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut ready = String::new();
+        BufReader::new(child.stderr.take().unwrap())
+            .read_line(&mut ready)
+            .unwrap();
+        assert_eq!(ready.trim(), "reserved");
+        assert!(matches!(reservation::acquire(&config), Err(e) if e.code == ErrorCode::SourceBusy));
+        std::io::Write::write_all(&mut child.stdin.take().unwrap(), &[1]).unwrap();
+        assert!(child.wait().unwrap().success());
+        reservation::acquire(&config).unwrap();
+    }
+    #[test]
+    fn pcm_reopen_and_dop_share_one_endpoint_reservation() {
+        use earph_core::audio::{ChannelLayout, PcmRepresentation};
+        use std::os::unix::fs::DirBuilderExt;
+        let directory = std::env::temp_dir().join(format!(
+            "earph-reservation-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .unwrap();
+        let capture = directory.join("capture.pcm");
+        let config = config(format!("file:{},raw", capture.display()));
+        let epochs = Epochs::default();
+        let format =
+            PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
+        let stream = earph_core::dop::DopStream {
+            bit_rate_hz: 2_822_400,
+            channels: ChannelLayout::Stereo,
+            epochs,
+            source_sample_position: 0,
+        };
+        let mut pcm = open(&config, format, epochs).unwrap();
+        pcm.stop().unwrap();
+        let replacement = open_replacing(&config, format, epochs, Some(pcm.as_ref())).unwrap();
+        drop(pcm);
+        let mut other_profile = config.clone();
+        other_profile.profile_id = earph_core::ids::ProfileId::new("headphones").unwrap();
+        assert!(
+            matches!(DsdOutput::open(&other_profile, stream), Err(e) if e.code == ErrorCode::SourceBusy)
+        );
+        drop(replacement);
+        let dop = DsdOutput::open(&other_profile, stream).unwrap();
+        assert!(matches!(open(&config, format, epochs), Err(e) if e.code == ErrorCode::SourceBusy));
+        drop(dop);
+        drop(open(&config, format, epochs).unwrap());
+        assert_eq!(std::fs::metadata(&capture).unwrap().len(), 0);
+        std::fs::remove_file(capture).unwrap();
+        std::fs::remove_dir(directory).unwrap();
     }
     #[test]
     fn unwritable_diagnostics_preserve_original_backend_error() {
