@@ -1273,7 +1273,7 @@
         "CTL-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-engine/tests/cli.rs",
         "crates/earph-engine/tests/player_cli.rs",
@@ -1283,7 +1283,8 @@
         "evidence/local-playback/ac09-linux-20261124/transport-timeline.json",
         "evidence/local-playback/hosted-stop-replay-linux-20261124.json",
         "evidence/control/packaged-cli-controls-20261124.json",
-        "evidence/control/packaged-cli-handshake-linux-20261124.json"
+        "evidence/control/packaged-cli-handshake-linux-20261124.json",
+        "evidence/control/packaged-cli-handshake-macos-20261124.json"
       ]
     },
     {
@@ -1760,7 +1761,8 @@
         "evidence/ffi/in-flight-cancellation-20261124.json",
         "evidence/control/owner-control-contract-20261124.json",
         "evidence/control/packaged-cli-controls-20261124.json",
-        "evidence/control/packaged-cli-handshake-linux-20261124.json"
+        "evidence/control/packaged-cli-handshake-linux-20261124.json",
+        "evidence/control/packaged-cli-handshake-macos-20261124.json"
       ],
       "requirement_ids": [
         "ARCH-02",

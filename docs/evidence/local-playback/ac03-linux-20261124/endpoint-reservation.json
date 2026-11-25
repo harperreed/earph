@@ -129,7 +129,8 @@
       "queue_reservation_survives_uncertain_disposal_and_releases_after_confirmed_disposal",
       "rejected_request_releases_reservation_before_native_registration"
     ],
-    "native_device_opened": false
+    "native_device_opened": false,
+    "build_test_and_lint_hashes": "docs/evidence/control/packaged-cli-handshake-macos-20261124.json#native_qualification_logs"
   },
   "limits": [
     "Endpoint aliases, other users and non-Earph applications fall outside the lock identity. Separate configurations using the exact same name contend by design.",

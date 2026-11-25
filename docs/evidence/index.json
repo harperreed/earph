@@ -92,9 +92,6 @@
       "software_record",
       "physical_setup"
     ],
-    "CTL-04": [
-      "software_record"
-    ],
     "CTL-05": [
       "software_record"
     ],
@@ -1360,6 +1357,10 @@
       {
         "record": "docs/evidence/control/packaged-cli-handshake-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-handshake-macos-20261124.json",
+        "scope": "complete"
       }
     ],
     "CTL-05": [
@@ -1813,6 +1814,10 @@
       },
       {
         "record": "docs/evidence/control/packaged-cli-handshake-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-handshake-macos-20261124.json",
         "scope": "scoped"
       }
     ],

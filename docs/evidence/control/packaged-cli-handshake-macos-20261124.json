@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "scope": "Uninstalled arm64 macOS packaged CLI controls and bounded waits against a real private owner. The candidate remained muted with no selected source or output.",
+  "requirement_ids": [
+    "CTL-04"
+  ],
+  "classification": {
+    "CTL-04": "macOS packaged controls pass; pair with the Linux packaged CLI record",
+    "AC-02": "scoped CLI support only; this run covers neither every control surface nor equivalence of playback operations."
+  },
+  "platform": {
+    "os": "macOS 27.2.1",
+    "arch": "arm64",
+    "rust": "1.98.1"
+  },
+  "source": {
+    "engine_base_commit": "01208d892fcdabb15b62b40a773ac64a2232eb08",
+    "coreaudio_reservation_commit": "fe70636860dd3598e835c9343038787c770bfabc",
+    "engine_staged_file_sha256": {
+      "crates/earph-coreaudio/src/playback.rs": "7ef17250a5e8ac0ffa9371a758ab7a8b30aef0171cf2fabff2aec40eca7e0d31",
+      "crates/earph-coreaudio/src/playback/native/tests.rs": "b6958f69fea834fd447e9ca27d24bfd6fa745bb4fd9e591e7f0f8bd8c48bef2a",
+      "crates/earph-coreaudio/src/playback/system/native.rs": "dd901d6732092043781f6cb63c82a1116992274f9d5c6f7dcc48b65787d2cbce",
+      "crates/earph-coreaudio/src/playback/tests.rs": "4fb228d9fa5429f29bb08c164b168409f3878494317f057bb82d82e839d01353",
+      "crates/earph-engine/src/output.rs": "634d08e4af188381c948ad239a58d6989e3e1d13772990d129ee9d72503a9c06",
+      "crates/earph-engine/src/output/coreaudio/native.rs": "7462253f7ed322a1a47100403da22636e189e6cac73fb332d2b82a57c34dde70",
+      "crates/earph-engine/src/output/reservation.rs": "5e3226582f58707c3373c1cea89a35646abed222aa97385f7c9da03368d8ec8d",
+      "crates/earph-engine/src/runtime.rs": "e2f38fd243393db7e36c2bbd61f0aa68f2387541d4ee620b4ac54e4ced782b3b",
+      "crates/earph-engine/src/worker.rs": "0ab365b25aaada5f9a0f581983d6f7cbca1031f2eae3e9d842016e190ad64b14"
+    },
+    "player_additional_change": {
+      "commit": "c5e9514ccdf6380635f475ab429b88a1b0426ead",
+      "path": "crates/earph-engine/src/bin/earph/link.rs",
+      "sha256": "f6b0ecb96af72748d3ae8e5033b94c54b10b057e9b9436fc9c38ac97e93cea5e"
+    }
+  },
+  "native_qualification_logs": {
+    "coreaudio-clippy.log": {
+      "sha256": "b74724a1e67559d340ba6df838cd03a13f21cb3d5c9fa4284b03a42bebe04533",
+      "lines": 10
+    },
+    "integrated-engine-build-retry.log": {
+      "sha256": "0a508591e59bc3ba9fca9bf716cf9934bdde631e13f59c558ae616b35d91145d",
+      "lines": 4
+    },
+    "integrated-engine-clippy.log": {
+      "sha256": "14437383cc09b49310fe7b0369b2a73525cedc22325fcfb029719075dde7fd80",
+      "lines": 19
+    },
+    "integrated-focused.log": {
+      "sha256": "0c2b26d2e6b88747c8e973b59080e0790bea86ebf3b1b04cd42712f990d0b301",
+      "lines": 14
+    },
+    "player-handshake-build.log": {
+      "sha256": "831fb288b2993ee9f9b600c881da51d4ac6eef39368a91a924590385af17df67",
+      "lines": 4
+    },
+    "red-behavior.log": {
+      "sha256": "0a231a682b08c5d3b184147ce00de4bf9284a810bd7985a0264b6f541075778d",
+      "lines": 30
+    }
+  },
+  "native_gate_commands": {
+    "integrated-engine-build-retry.log": "cargo +1.98.1 build --locked -p earph-engine --bin earph-engine",
+    "integrated-engine-clippy.log": "cargo +1.98.1 clippy --locked -p earph-engine --all-targets -- -D warnings",
+    "coreaudio-clippy.log": "cargo +1.98.1 clippy --locked -p earph-coreaudio --all-targets -- -D warnings",
+    "integrated-focused.log": "cargo +1.98.1 test --locked -p earph-coreaudio --lib reservation (3 passed)",
+    "red-behavior.log": "Pre-fix HAL and AudioQueue ownership regressions both failed the retained-reservation assertion.",
+    "player-handshake-build.log": "cargo +1.98.1 build --locked -p earph-engine --bin earph"
+  },
+  "package": {
+    "platform": "aarch64-apple-darwin",
+    "package_build_exit": 0,
+    "package_verify_exit": 0,
+    "package_tool": {
+      "commit": "cf8ad383843048c09ca476565190cc6bd790ad8c",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "profile": "debug",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "schema_version": 1,
+      "source_dirty": false,
+      "source_inputs_sha256": "14de75bc33aaea006b34121f6e0b935cb7ed21a31ef11de60d456bef57ef3004",
+      "target": "x86_64-unknown-linux-gnu"
+    },
+    "manifest_file_entries": 28,
+    "macos_plutil_exit": 0,
+    "binary_source_state": "declared-unverified",
+    "release": "unreleased-development-candidate",
+    "signing": "unsigned",
+    "signatures": "not-inspected",
+    "products": {
+      "engine": {
+        "sha256": "bb7ff4298f113d3318eee02c836df3f907635224114342ed55b4f581de44ac77",
+        "bytes": 57648336,
+        "embedded_commit": "01208d892fcdabb15b62b40a773ac64a2232eb08",
+        "embedded_dirty": true,
+        "source_inputs_sha256": "b0a2c0acd493d25b49cb82f8b50a226dae31684a5fdd11a7b3931c1962236f6f"
+      },
+      "player": {
+        "sha256": "ab6f688747455f42a05b54ed282e9eada0ac6539a18e5b0bc9b8f31d89461ac9",
+        "bytes": 55230952,
+        "embedded_commit": "01208d892fcdabb15b62b40a773ac64a2232eb08",
+        "embedded_dirty": true,
+        "source_inputs_sha256": "219cb95816a472c8782d2b8cdce9f76d83ea6a8232afa7e65c44ac9c5062e818"
+      },
+      "desktop": {
+        "sha256": "5e8be8e3898be06cae0f65eeb3d68e616c8a960b1e1c54cfb482b7f4a1c239cc",
+        "bytes": 174022592,
+        "embedded_commit": null,
+        "embedded_dirty": null,
+        "source_inputs_sha256": "d22ab4f11c620b7de3b863244fd0ba8417f40fa138c8cf3bb8f5f4891e300d55"
+      }
+    },
+    "native_validation_scope": "Package verification and Mac bundle byte, mode and plist checks."
+  },
+  "previous_player": {
+    "product": {
+      "sha256": "8635b216ee64fc313e440bf5b286769aa7432b1a0d581ef9a0a20de665a7d4cf",
+      "bytes": 55150216,
+      "embedded_commit": "5a9d79f1e9b061a4bae050a8a6e7c4134116f77d",
+      "embedded_dirty": true,
+      "source_inputs_sha256": "c3d9e3077af8b739a1e9f826c9b96422081d08685f94a3301ce8e8eda87dc23a"
+    },
+    "bundle_manifest_sha256": "b180bc88d33cb43aed25d4dc378d266faed17e14776c1fb5d051c10a36c22179",
+    "held_real_owner_reply": {
+      "command": "held-player",
+      "exit": 3,
+      "elapsed_ms": 1016.33,
+      "real_owner_receipt": "applied",
+      "diagnostic": "earph: no Engine is running at <private-runtime>; start one with `earph play`"
+    }
+  },
+  "qualified_candidate": {
+    "bundle_manifest_sha256": "4e67ca770e1f6f83777017e4c1f3c147ce3fb7db341a2582e66a924779279b7f",
+    "all_files_match_before": {
+      "same_candidate_files": 29,
+      "sha256_lengths_modes_match": true
+    },
+    "all_files_match_after": {
+      "same_candidate_files": 29,
+      "sha256_lengths_modes_match": true
+    },
+    "bounded_waits": [
+      {
+        "command": "held-engine",
+        "exit": 3,
+        "elapsed_ms": 1009.69,
+        "real_owner_receipt": "applied",
+        "diagnostic": "{\"error\":{\"code\":\"DEVICE_UNAVAILABLE\",\"message\":\"local IPC disconnected or exceeded its deadline\"}}"
+      },
+      {
+        "command": "held-player",
+        "exit": 3,
+        "elapsed_ms": 1017.26,
+        "real_owner_receipt": "applied",
+        "diagnostic": "earph: could not read Engine state at <private-runtime>: DEVICE_UNAVAILABLE: local IPC disconnected or exceeded its deadline. If no Engine is running, start one with `earph play`"
+      }
+    ],
+    "explicit_deadline_test_window_ms": [
+      800,
+      4000
+    ],
+    "real_owner_id_matched": true,
+    "player_structured_state_matched_service_before_and_after": true,
+    "initial_revision": 0,
+    "final_state": {
+      "muted": true,
+      "source": null,
+      "output": null,
+      "output_consented": false,
+      "revision": 2,
+      "transport": "idle",
+      "playback": null
+    },
+    "software_gain_db_readback": -37.0,
+    "software_gain_readback_revision": 1,
+    "cases": [
+      {
+        "operation": "player-status",
+        "exit": 0
+      },
+      {
+        "operation": "player-volume",
+        "exit": 0
+      },
+      {
+        "operation": "player-idle-pause",
+        "exit": 1
+      },
+      {
+        "operation": "player-usage",
+        "exit": 2
+      },
+      {
+        "operation": "player-refused-unmute",
+        "exit": 3
+      },
+      {
+        "operation": "engine-append",
+        "exit": 0,
+        "status": "applied"
+      },
+      {
+        "operation": "engine-exact-replay",
+        "exit": 0
+      },
+      {
+        "operation": "engine-stale",
+        "exit": 1,
+        "status": "rejected",
+        "error": "STALE_REVISION"
+      },
+      {
+        "operation": "engine-unsupported",
+        "exit": 1,
+        "error": "CAPABILITY_UNSUPPORTED"
+      },
+      {
+        "operation": "engine-usage",
+        "exit": 2
+      }
+    ],
+    "exact_replay_reply_identical": true,
+    "unmute_refusal_code": "SAFETY_POLICY_BLOCKED",
+    "shutdown_receipt": "applied",
+    "shutdown_exit": 0,
+    "raw_observations_sha256": "bac7ee38d78ac4b87f8d5988ee97dea766a1e06068eb5c154351a463ab83ff10"
+  },
+  "control_probe": "The player and raw Engine CLI sent requests over private Unix sockets. Each bounded wait forwarded state.get to the live owner, checked its applied reply, and withheld it until disconnect. Queue append never started playback. The owner applied a guarded shutdown and exited normally.",
+  "limits": [
+    "The Linux packaging tool staged and verified the Mac candidate from exact prebuilt arm64 products. All 29 transferred files matched before and after the Mac run.",
+    "The retained native Mac packager rejected the current dependency-source set. Its partial package was preserved. No signing, install, GUI launch, physical device or audio output was exercised.",
+    "The products include development builds. Embedded dirty flags, documentable source file hashes and unavailable desktop commit prevent a single clean source attribution.",
+    "The first attempt with the older player stopped at a five-second owner startup deadline. Its stderr later recorded a closed output pipe. The completed runs used a sixty-second readiness bound with a child cleanup guard.",
+    "The reservation build and strict lint logs precede the player-only diagnostic patch. Its own build and both command-line behaviors were verified separately."
+  ],
+  "prior_attempt_on_corrected_candidate": {
+    "operation": "queue.append",
+    "stdout_bytes": 0,
+    "client_error": {
+      "code": "DEVICE_UNAVAILABLE",
+      "message": "local IPC disconnected or exceeded its deadline"
+    },
+    "revision_before_request": 1,
+    "next_state_revision": 2,
+    "shutdown_status": "applied",
+    "shutdown_revision": 3,
+    "client_stderr_sha256": "77d703002f5bc86bae744693ccf9f6a8be2bf2a20214d781706f3238f74bc9a5",
+    "result": "The native CLI emitted a timeout without a mutation receipt. The next state read advanced one revision. Cause and exact application status for that request remain unverified. The same package completed all cases with a fresh owner."
+  },
+  "date_local": "2026-11-24",
+  "evidence_id": "packaged-cli-handshake-macos-20261124",
+  "status": "pass",
+  "requirements": {
+    "CTL-04": "pass"
+  },
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "acceptance": {
+    "AC-02": "partial"
+  },
+  "linux_companion": "docs/evidence/control/packaged-cli-handshake-linux-20261124.json",
+  "raw_qualification_record_sha256": "b5bfacd2380ed9c31488dc5377d153d48f9b519944dfe1e596ad4a103915b094"
+}

@@ -54,7 +54,7 @@ The decision affects applications and tests that deliberately share a mixable ou
 Linux passed same-name contention, distinct endpoints, clean shutdown, process exit, PCM reopen and DoP exclusion. Both Core Audio teardown paths passed native lifetime tests without opening a device.
 Keep cross-user and physical-device exclusivity outside this evidence until separately qualified.
 
-The [packaged Linux controls](../../evidence/control/packaged-cli-handshake-linux-20261124.json) also retained the real IPC deadline when an owner withheld an applied response. Both CLIs exited 3 after about one second.
+The [packaged Linux controls](../../evidence/control/packaged-cli-handshake-linux-20261124.json) also retained the real IPC deadline when an owner withheld an applied response. Both CLIs exited 3 after about one second. The [native Mac package](../../evidence/control/packaged-cli-handshake-macos-20261124.json) passed the same controls and deadlines. CTL-04 passed. AC-02 still needs the full cross-surface comparison.
 
 The [network launcher check](../../evidence/network/dual-network-owner-launcher-20261124.json) found a separate source handoff gap.
 The running UPnP owner cannot accept a Sendspin server from the player. The library can configure both before serving.
