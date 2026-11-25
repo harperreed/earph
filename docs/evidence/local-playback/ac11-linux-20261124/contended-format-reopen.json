@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "date_local": "2026-11-24",
+  "evidence_id": "output-contention-during-reconfiguration-linux-20261124",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-04",
+    "ARCH-03"
+  ],
+  "requirements": {
+    "PLAY-04": "partial",
+    "ARCH-03": "pass"
+  },
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "acceptance": {
+    "AC-11": "partial"
+  },
+  "source_commit": "e5338d2c6b4519a0360a2b3b507d567aa0e1ac52",
+  "engine_sha256": "65927f7d9e645da0419559fb57b8b1c67ab66a83abecd59f89ce11e71638a98d",
+  "scope": "A real engine played two generated WAV tracks. Reopening its private ALSA file-to-null route blocked on a FIFO reader. A second real engine tried the identical name from a separate runtime and separate ALSA configuration during that interval.",
+  "cases": [
+    {
+      "case": "layout",
+      "policy": "compatible_conversion",
+      "rival_during_reopen": {
+        "error": "SOURCE_BUSY",
+        "muted": true,
+        "capture_created": false
+      },
+      "controller_ms_until_fifo_open_returned": 485.760988,
+      "first_output": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_output": {
+        "expected": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "actual": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "bytes": 622
+      },
+      "final_transport": "idle",
+      "private_record_sha256": "a755e095ecff4cc823eb7c899c9bc5419b868ac31cf222a61dd57b950c0daabd"
+    },
+    {
+      "case": "rate",
+      "policy": "compatible_conversion",
+      "rival_during_reopen": {
+        "error": "SOURCE_BUSY",
+        "muted": true,
+        "capture_created": false
+      },
+      "controller_ms_until_fifo_open_returned": 495.911805,
+      "first_output": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_output": {
+        "expected": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "actual": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "bytes": 1244
+      },
+      "final_transport": "idle",
+      "private_record_sha256": "ecfa416b43b404e4043b88296e92c5c39546cfd1773c918e4b7f82e3ebfcf574"
+    },
+    {
+      "case": "layout",
+      "policy": "strict_preservation",
+      "rival_during_reopen": {
+        "error": "SOURCE_BUSY",
+        "muted": true,
+        "capture_created": false
+      },
+      "controller_ms_until_fifo_open_returned": 489.706532,
+      "first_output": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_output": {
+        "expected": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "actual": "4ae4f40a1a629001b2f5cb39cf51ae308a4b8c801a41200f06f2a794e3c61646",
+        "bytes": 622
+      },
+      "final_transport": "idle",
+      "private_record_sha256": "cbb33392e743755339179e8461747fe5c3bfc1e5ee7984edd2774c1cd595f263"
+    },
+    {
+      "case": "rate",
+      "policy": "strict_preservation",
+      "rival_during_reopen": {
+        "error": "SOURCE_BUSY",
+        "muted": true,
+        "capture_created": false
+      },
+      "controller_ms_until_fifo_open_returned": 488.931834,
+      "first_output": {
+        "expected": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "actual": "6cb7b849e61cba2892333e142033c0d5122347bb1a13cc5550c8bf23b8d016ff",
+        "bytes": 2308
+      },
+      "second_output": {
+        "expected": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "actual": "ec44eb5cc00cda8ebdca48c67366c79863fbc6fe7276604d22757bb4fde874fd",
+        "bytes": 1244
+      },
+      "final_transport": "idle",
+      "private_record_sha256": "95965be2ebe8b22dc5982447ca94ce8fe869468dfdbb00c0321cbddb1dd55ce1"
+    }
+  ],
+  "outcome": "Every rival returned SOURCE_BUSY before creating its capture. The original owner still reported reconfiguring without a playback observation. Opening the FIFO reader let it finish. Both captures matched their respective inputs byte-for-byte.",
+  "probe_sha256": "796e0e75b404eea7314a882a66569a308dff25d2e96c6639ea79b0b4edf19163",
+  "limits": [
+    "The hold time includes a private IPC round trip and the rival launch. It measures a controlled blocked reopen.",
+    "These PCM cases do not measure a physical relock, hardware mute, DSD transition, or audible latency."
+  ]
+}

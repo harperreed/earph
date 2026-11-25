@@ -85,7 +85,8 @@
         "evidence/dsp/macos-owner-lock-precommit-root-verification-20261118.json",
         "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
         "evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json",
-        "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json"
+        "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
+        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json"
       ]
     },
     {
@@ -282,7 +283,8 @@
         "evidence/dsp/linux-src-native-release-verification-20261118.json",
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac11-linux-20261124/transition-events.json",
-        "evidence/local-playback/ac11-linux-20261124/output-format-trace.json"
+        "evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
+        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json"
       ]
     },
     {
@@ -1947,7 +1949,8 @@
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac11-linux-20261124/transition-events.json",
-        "evidence/local-playback/ac11-linux-20261124/output-format-trace.json"
+        "evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
+        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json"
       ],
       "requirement_ids": [
         "PLAY-04"
