@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "partial",
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "source_reference": "66d30cfaf1c202b670315f8cd694971096f732ec",
+  "owner_commit": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63",
+  "owner_package_sha256": "29e59ef4c63d63e6e68c5e6a8cb72aa359f7615cbf57ca42ed95dd6e7534e578",
+  "evidence_id": "local-soap-handoff-events-linux-20261125",
+  "scope": "Both directions between a regular local WAV and the resident UPnP renderer serving generated HTTP FLAC.",
+  "owner_build": {
+    "cargo_profile_class": {
+      "unavailable_reason": null,
+      "value": "debug"
+    },
+    "commit": {
+      "unavailable_reason": null,
+      "value": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63"
+    },
+    "compiler": {
+      "unavailable_reason": null,
+      "value": {
+        "channel": "stable",
+        "commit": {
+          "unavailable_reason": null,
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+        },
+        "major": 1,
+        "minor": 98,
+        "patch": 1
+      }
+    },
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "input_set_version": 1,
+    "producer": "engine_package",
+    "source_dirty": {
+      "unavailable_reason": null,
+      "value": false
+    },
+    "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555",
+    "target": {
+      "unavailable_reason": null,
+      "value": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "qualification_driver_sha256": "336bf5c04940420d2bb3b3f6d98e0f8c139c07e32539f35e956b1edf847bacef",
+  "operator": "scripts/qualify-network-handoff ENGINE SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY {local-to-http|http-to-local}",
+  "environment": "Each direction used its own unprivileged container, isolated private bridge, local runtime and ALSA file-over-null capture. No host devices, mounts or published ports.",
+  "cases": [
+    {
+      "direction": "local-to-http",
+      "outgoing": {
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "source": "local_file"
+      },
+      "incoming": {
+        "epochs": {
+          "session": 2,
+          "stream": 0
+        },
+        "source": "http_flac"
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_ownership_and_epochs": true,
+      "stale_session_stop": "STALE_SESSION",
+      "incoming_muted_at_selection": true,
+      "late_data": {
+        "old_output_bytes_held_at_takeover": 52224,
+        "retired_file_frames_written_after_takeover": 7200,
+        "retired_file_tail_start_frame": 36000
+      },
+      "raw_handoff_sha256": "89d3898981a5a328da3476de2eff7b69c6f4e7af06d928fc2eaf4338e754e3eb",
+      "raw_result_sha256": "25ee9a6906666785d7a9b34b39e0f7dc85187cbf2083f56ea6e0956f202ea368"
+    },
+    {
+      "direction": "http-to-local",
+      "outgoing": {
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "source": "http_flac"
+      },
+      "incoming": {
+        "epochs": {
+          "session": 2,
+          "stream": 0
+        },
+        "source": "local_file"
+      },
+      "same_owner": true,
+      "metadata_staging_preserved_ownership_and_epochs": true,
+      "stale_session_stop": "STALE_SESSION",
+      "incoming_muted_at_selection": true,
+      "late_data": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_soap_pause_fault": 701,
+        "retired_transport_accepted_write": true
+      },
+      "raw_handoff_sha256": "37c3a8123cfee9bf01ee9694263793208661baa1c8322637b2fbbf58ce76e0ce",
+      "raw_result_sha256": "a28b06f7e50728f7edbe7513ed770018eea230554bb23177925ceb93b6fd4c7a"
+    }
+  ],
+  "interpretation": [
+    "The local-source fixture held its native FIFO through SOAP Play and the stale Stop. It rewrote the far 7,200-frame tail of the same WAV inode before releasing output. The old decoder had no obligation to read the newly written tail.",
+    "The HTTP source fixture held its final FLAC bytes until the replacement local session existed. The retired controller also issued SOAP Pause and received UPnP fault 701.",
+    "A separate case already qualified late writes between both network sources. Older local ↔ Sendspin cases pinned fresh PCM and queued old data. Those cases did not send a session-bound stale Stop or new old-source data after switching."
+  ],
+  "related_records": [
+    "../../network/ac12-linux-20261125/clean-owner.json",
+    "../ac12-linux-20261124/handoff-events.json"
+  ],
+  "limits": [
+    "No physical device, real media server, macOS application or multi-zone owner participated."
+  ]
+}

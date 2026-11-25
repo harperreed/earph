@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-25",
+  "platform": "Linux x86_64",
+  "status": "partial",
+  "requirements": {
+    "PLAY-05": "partial"
+  },
+  "acceptance": {
+    "AC-12": "partial"
+  },
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "source_reference": "66d30cfaf1c202b670315f8cd694971096f732ec",
+  "owner_commit": "c5e9628fb265d1a3a1f2ad5fe0ed95270082cf63",
+  "owner_package_sha256": "29e59ef4c63d63e6e68c5e6a8cb72aa359f7615cbf57ca42ed95dd6e7534e578",
+  "evidence_id": "local-soap-tagged-output-linux-20261125",
+  "scope": "Interleaved signed 16-bit stereo at 48 kHz, captured continuously from a private FIFO through native reopen.",
+  "original": {
+    "http_flac_sha256": "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+    "http_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e",
+    "http_frames": 196608,
+    "local_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+    "local_frames": 43200
+  },
+  "analysis": "An independent reader compared each non-silent captured frame with the next expected source frame. It checked source order, output length, the complete replacement payload, retired tag count and capture digest. Frame indexes start at zero.",
+  "cases": [
+    {
+      "direction": "local-to-http",
+      "captured_frames": 212064,
+      "different_samples_in_compared_frames": 0,
+      "first_replacement_frame": 15456,
+      "http_frames": 196608,
+      "local_frames": 15456,
+      "old_frames_after_fresh": 0,
+      "retired_tags": 0,
+      "silence_frames": 0,
+      "captured_pcm_sha256": "a59a3aa5e4a0698dfb7529b5753161d4992d647604b4103b1d955d8ee9f736a7",
+      "captured_wav_pcm_sha256": "d42b6b9a055af1640cdeae267d8d41ef0eaf7c53a631c843f33c7aefc10ca8e4",
+      "captured_http_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+    },
+    {
+      "direction": "http-to-local",
+      "captured_frames": 68736,
+      "different_samples_in_compared_frames": 0,
+      "first_replacement_frame": 25536,
+      "http_frames": 25536,
+      "local_frames": 43200,
+      "old_frames_after_fresh": 0,
+      "retired_tags": 0,
+      "silence_frames": 0,
+      "captured_pcm_sha256": "430ee0956c7a81c099d1a22a2f32ca395df94a2b95b7590efd879cfc7c481c14",
+      "captured_wav_pcm_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+      "captured_http_pcm_sha256": "9b07f26698c3723b9f21c8e8663a1832452fcd2bf4753c2eabf4aaf420a18e93"
+    }
+  ],
+  "limits": [
+    "Output observations end at the ALSA client boundary. The case does not measure acoustic or hardware timing."
+  ]
+}
