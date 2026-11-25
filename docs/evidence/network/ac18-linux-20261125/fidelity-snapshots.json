@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "evidence_id": "live-upstream-transcode-fidelity-linux-20261125",
+  "date_utc": "2026-11-25",
+  "status": "pass",
+  "acceptance_ids": [
+    "AC-18"
+  ],
+  "requirement_ids": [
+    "SRC-04",
+    "OBS-01"
+  ],
+  "scope": "One real UPnP HTTP FLAC session on the Linux owner, observed in an attached uninstalled desktop and through local service requests. The prior record supplies the local integer-bypass and DSP cases.",
+  "source": {
+    "base_commit": "9fcb90da06481b9eeda5e7065939a50d60e8bab6",
+    "engine": {
+      "sha256": "c2cb94119019d09fa47817b6dc5b97aae08b1312a11161d1e4ac1ee3fcfb9521",
+      "embedded_commit": "f50cbd4e3e07fd2d6ba14849c3b29bef872de8ee",
+      "embedded_dirty": true,
+      "source_inputs_sha256": "6ca57c69f0c8ccc5ea07404934a10ba85cb909875da9824b400c4bb4235f5555"
+    },
+    "desktop": {
+      "sha256": "aa7bde31e784f38b55098937978c4c248203e194f484bf7ba4d3a3ab1a80a7a8",
+      "embedded_commit": null,
+      "embedded_dirty": null,
+      "source_inputs_sha256": null
+    }
+  },
+  "software_output": {
+    "type": "ALSA file over null, stereo signed16 little endian",
+    "frames": 1920000,
+    "sha256": "e4e561cceee67fc6d8cf1f50f66aae6d5e88cf13158e250d65ed3f9d2dd00bb7",
+    "physical_output": false
+  },
+  "fixture": {
+    "creation": "FFmpeg generated 40 seconds of deterministic noise at 192000 Hz with seed 234 and amplitude 0.09. Stereo right is the inverse of left. FLAC stored 24-bit samples. A separate FFmpeg invocation decoded the original and transcoded it to 48000 Hz, stereo 16-bit FLAC.",
+    "tools": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+    "ffprobe_original": {
+      "sample_rate": "192000",
+      "channels": 2,
+      "duration_ts": 7680000,
+      "bits_per_raw_sample": "24"
+    },
+    "original_flac_sha256": "b64c71bab9871b3990de6b1a03b2b915629bc6dfbd94f75e42c12b3693d66e29",
+    "ffprobe_received": {
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration_ts": 1920000,
+      "bits_per_raw_sample": "16"
+    },
+    "served_flac_sha256": "a5bbd24bed51ef27cadce1dafe9bef27d500ee2842f12db23c80794050973d80",
+    "decoded_received_pcm_sha256": "35fbe524c141b131a7bfbf2cc9a18b0055f3016bd07322cad48fa72955d7e95d",
+    "didl_resource_attributes": {
+      "protocolInfo": "http-get:*:audio/flac:*",
+      "sampleFrequency": "192000",
+      "bitsPerSample": "24",
+      "nrAudioChannels": "2"
+    }
+  },
+  "actions": [
+    "Stage the DIDL and received FLAC URI using SetAVTransportURI, then Play over the isolated bridge. Authorize the named origin, peer, output and graph locally.",
+    "Wait for the actual HTTP worker and authorized float64 graph. Unmute the software output. Read state.get and signal_path.get. Open the same owner in a private Xvfb display and read its native accessibility labels.",
+    "Change software gain from -16 dB to -24 dB with a zero-frame ramp. Repeat both service reads and the native inspector read. Compare each capture window with the decoded received FLAC multiplied by its requested linear gain."
+  ],
+  "same_owner_session_and_epochs_across_gain_change": true,
+  "gui_technology": "Linux eframe accessibility over private Xvfb and D-Bus. Both UI snapshots contained the service owner, session and corresponding revision.",
+  "phases": [
+    {
+      "phase": "before",
+      "revision": 12,
+      "transport": "playing",
+      "muted": false,
+      "state_get": {
+        "original_format": {
+          "format": {
+            "bits_per_sample": 24,
+            "channels": 2,
+            "sample_rate_hz": 192000
+          },
+          "unknown_reason": null
+        },
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "output_format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "source_epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "output_epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "graph_epoch": 1,
+        "device_epoch": 1,
+        "submitted_frames": 9216,
+        "consumed_frames": 9216,
+        "modified": true
+      },
+      "signal_path_get": {
+        "requested_gain_db": -16.0,
+        "resolved_preservation": "process_float64",
+        "transformations": [
+          "integer_to_float64",
+          "software_volume",
+          "quantization"
+        ],
+        "conversion_reasons": [
+          {
+            "dither": null,
+            "kind": "sample_format",
+            "reason": "float64_graph_processing"
+          },
+          {
+            "dither": "none_by_quantization_policy",
+            "kind": "sample_format",
+            "reason": "integer_native_output"
+          }
+        ],
+        "backend": {
+          "backend": "alsa",
+          "client_format": {
+            "bytes_per_frame": 4,
+            "channels": 2,
+            "interleaved": true,
+            "representation": "signed16",
+            "sample_rate_hz": 48000.0
+          },
+          "device_format": null,
+          "measurement_boundary": "alsa_client_negotiation",
+          "preservation": "unverified"
+        },
+        "unknown_segments": [
+          "upstream_processing",
+          "output_route_internals",
+          "dac_internals"
+        ]
+      },
+      "native_widget_labels": [
+        "Original source format: 192000 Hz, 2 ch, 24 bits per sample",
+        "Received FLAC format: PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed16 }",
+        "Output format: PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed16 }",
+        "Backend measurement boundary: alsa_client_negotiation; preservation: Unverified",
+        "Upstream processing: unknown",
+        "Output route internals: unknown",
+        "DAC internals: unknown",
+        "Requested source: Some(HttpFlac); configured graph false; mute false; exact zero false; finite software gain -16 dB; ramp 0 frames",
+        "Resolved transformations: [IntegerToFloat64, SoftwareVolume, Quantization]; required headroom 0 dB; preservation ProcessFloat64"
+      ],
+      "capture_check": {
+        "first_frame": 180000,
+        "frames": 32768,
+        "sample_count": 65536,
+        "gain_db": -16,
+        "largest_absolute_error_in_signed16_counts": 0.49995551222647805,
+        "absolute_error_limit_counts": 0.500001
+      },
+      "raw_input_digests": {
+        "state.json": "3b0439cbdf4f39bec17f34354349a4886e7251a301872869de9433941405551c",
+        "api.json": "996f75f5a3bf5e25ffcd7d542e952be94e8d6da25e0b972dc1b52df168e9c8e9",
+        "graph.json": "b07dbd16232934e02b561f2eac2eccd6f4e2a449aadf5667a21053777a94aa84",
+        "widget_tree.json": "a9f0b3b3f9d3b46d518e1d44bd46a991c334d4778cc2aa004660779b1d3eacd2"
+      }
+    },
+    {
+      "phase": "after",
+      "revision": 13,
+      "transport": "playing",
+      "muted": false,
+      "state_get": {
+        "original_format": {
+          "format": {
+            "bits_per_sample": 24,
+            "channels": 2,
+            "sample_rate_hz": 192000
+          },
+          "unknown_reason": null
+        },
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "output_format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "source_epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "output_epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "graph_epoch": 1,
+        "device_epoch": 1,
+        "submitted_frames": 1179648,
+        "consumed_frames": 1179648,
+        "modified": true
+      },
+      "signal_path_get": {
+        "requested_gain_db": -24.0,
+        "resolved_preservation": "process_float64",
+        "transformations": [
+          "integer_to_float64",
+          "software_volume",
+          "quantization"
+        ],
+        "conversion_reasons": [
+          {
+            "dither": null,
+            "kind": "sample_format",
+            "reason": "float64_graph_processing"
+          },
+          {
+            "dither": "none_by_quantization_policy",
+            "kind": "sample_format",
+            "reason": "integer_native_output"
+          }
+        ],
+        "backend": {
+          "backend": "alsa",
+          "client_format": {
+            "bytes_per_frame": 4,
+            "channels": 2,
+            "interleaved": true,
+            "representation": "signed16",
+            "sample_rate_hz": 48000.0
+          },
+          "device_format": null,
+          "measurement_boundary": "alsa_client_negotiation",
+          "preservation": "unverified"
+        },
+        "unknown_segments": [
+          "upstream_processing",
+          "output_route_internals",
+          "dac_internals"
+        ]
+      },
+      "native_widget_labels": [
+        "Original source format: 192000 Hz, 2 ch, 24 bits per sample",
+        "Received FLAC format: PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed16 }",
+        "Output format: PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed16 }",
+        "Backend measurement boundary: alsa_client_negotiation; preservation: Unverified",
+        "Upstream processing: unknown",
+        "Output route internals: unknown",
+        "DAC internals: unknown",
+        "Requested source: Some(HttpFlac); configured graph false; mute false; exact zero false; finite software gain -24 dB; ramp 0 frames",
+        "Resolved transformations: [IntegerToFloat64, SoftwareVolume, Quantization]; required headroom 0 dB; preservation ProcessFloat64"
+      ],
+      "capture_check": {
+        "first_frame": 1350000,
+        "frames": 32768,
+        "sample_count": 65536,
+        "gain_db": -24,
+        "largest_absolute_error_in_signed16_counts": 0.49979153183188174,
+        "absolute_error_limit_counts": 0.500001
+      },
+      "raw_input_digests": {
+        "state.json": "be96951b758a9b7fb408657a540ea08a3ce57390c18cb91e4b428456216fd835",
+        "api.json": "ce3df1f3e65dc7618bbcc8507b46f83b1de1e6d976d5d6c0c925f129f2a4dc1a",
+        "graph.json": "b07dbd16232934e02b561f2eac2eccd6f4e2a449aadf5667a21053777a94aa84",
+        "widget_tree.json": "730bfb0c2fefc075f9f309ef1566e91282f0a6c5c552c7a429ad29184dd6b7b6"
+      }
+    }
+  ],
+  "prior_local_case": {
+    "path": "docs/evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
+    "sha256": "6158655b750f5c95c8c4273e56ba487f6ec53b0dbba6dd3c0faa16ab844ddb3b"
+  },
+  "limits": [
+    "The scenario verifies source declarations, decoded wire PCM and the negotiated software-output boundary. The Engine has no direct upstream-processing telemetry or physical DAC evidence.",
+    "The after-phase GUI and API captured the active session at revision 13. The later exit read had already reached natural EOF.",
+    "The uninstalled desktop is identified by its binary digest. Its source revision was unavailable. Neither this run nor the prior local cases qualify another physical route."
+  ],
+  "isolation": {
+    "internal_bridge": true,
+    "gateway_mode_ipv4": "isolated",
+    "published_ports": 0,
+    "passed_through_devices": 0,
+    "dropped_capabilities": "ALL",
+    "gui_display": "private Xvfb with TCP disabled"
+  }
+}
