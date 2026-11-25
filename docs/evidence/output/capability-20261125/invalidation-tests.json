@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-25",
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "status": "partial",
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "evidence_id": "pinned-discovery-invalidation-20261125",
+  "provenance": "capability-provenance.json",
+  "steps": [
+    "Owner A queried devices.evidence compare on an empty private runtime, then recorded the hint and compared it again.",
+    "After an applied owner.shutdown, owner B loaded the same runtime using the same kernel, ALSA library, endpoint and hint configuration. The owner executable supplying pinned discovery changed.",
+    "Owner B compared the saved advertisement. The fixture verified that the capture file did not exist.",
+    "A separate earph-alsa process opened the same endpoint. The fixture checked the file was empty after open and after the refused exercise.",
+    "An explicitly approved exercise submitted the fixture. The captured bytes matched the source. Owner B compared the advertisement again and shut down."
+  ],
+  "owner_observations": [
+    {
+      "request_id": "initial",
+      "revision": 0,
+      "freshness": "unknown",
+      "reason": "no_record",
+      "level": null,
+      "receipt_sha256": "3e7629962841828d383241eb393dfa41d40232e0c626838a8bb4e836204f2a43"
+    },
+    {
+      "request_id": "baseline",
+      "revision": 0,
+      "freshness": "current",
+      "reason": "advertisement_matches",
+      "level": "advertised",
+      "receipt_sha256": "5cccc1f8ce10912bc211a20253ee0c97f8f93e0ed9ed9f53e77fcbc3b748fc78"
+    },
+    {
+      "request_id": "current",
+      "revision": 0,
+      "freshness": "current",
+      "reason": "advertisement_matches",
+      "level": "advertised",
+      "receipt_sha256": "0feeb0abe0e32a5659b63b2119308d9d4b25dc6b318dafc3dc1851cb077e2d41"
+    },
+    {
+      "request_id": "changed",
+      "revision": 1,
+      "freshness": "stale",
+      "reason": "environment_changed",
+      "level": "advertised",
+      "receipt_sha256": "ba8b539c872d233179d56116f474bb09f993a9e2108533206b620a8a9d73b1d4"
+    },
+    {
+      "request_id": "post_exercise",
+      "revision": 1,
+      "freshness": "stale",
+      "reason": "environment_changed",
+      "level": "advertised",
+      "receipt_sha256": "3613472085cb85c45a54b3a22925bd16bc365e50b8e93e79deca3074fc2139ae"
+    }
+  ],
+  "owner_state_before_external_open": {
+    "output": null,
+    "output_consented": false,
+    "session_id": null,
+    "muted": true,
+    "transport": "paused"
+  },
+  "ledger_after_record_sha256": "6b49196c1d3403f127dae8aaec879f7ab3ae93135125126af67507bf11740f3d",
+  "ledger_after_final_shutdown_sha256": "6b49196c1d3403f127dae8aaec879f7ab3ae93135125126af67507bf11740f3d",
+  "ledger_bytes": 402,
+  "limits": [
+    "This comparison changed the pinned discovery executable. The OS, backend and device stayed constant.",
+    "The owner stored a single advertised record. It did not ingest the external native open or exercise.",
+    "The run reloaded the owner ledger. Profile reload against saved opened or exercised evidence, physical changes and independent measurement remain unqualified."
+  ]
+}

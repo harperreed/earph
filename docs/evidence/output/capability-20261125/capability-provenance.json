@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-25",
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "status": "partial",
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "evidence_id": "alsa-capability-producers-20261125",
+  "previous_record": "../capability-20261124/capability-provenance.json",
+  "environment": {
+    "alsa_version": "1.2.15.3",
+    "architecture": "x86_64",
+    "kernel": "7.0.0-44-generic",
+    "os": "linux"
+  },
+  "isolation": "An unprivileged, disposable container ran offline with all capabilities dropped, no host mounts and no /dev/snd. Its private ALSA configuration defined only a file sink and its null slave.",
+  "fixture": {
+    "endpoint": "earph_evidence",
+    "alsa_config_sha256": "2a0ecd30fb9a7f9c983d0dde88b9c174018b641eb3b4e04f538b43504719ae79",
+    "open_request": {
+      "buffer_frames": 256,
+      "device": "earph_evidence",
+      "format": {
+        "channels": "mono",
+        "representation": "signed16",
+        "sample_rate_hz": 44100
+      },
+      "period_frames": 64,
+      "route": "system",
+      "schema_version": 1
+    },
+    "request_sha256": "34f197ac4fe3da1374021482ff9cd71667a2676130f617e56c4032865483d272",
+    "manifest": "docs/evidence/alsa/fixtures/signed16-mono-44100-impulse.json"
+  },
+  "producers": {
+    "advertisement_before_restart": {
+      "executable_sha256": "59ff65dd6d29b88b078bf27a67cb0725a814d4a170b3345d5bf1f1500518712c",
+      "source_commit": "377ef6ba65893622ff6da157bea2298068f13f88",
+      "source_dirty": true,
+      "source_inputs_sha256": "303312205c75c95d48135c4fa2bfe79da3209fb25d37ce29b9408aabe1fe9863",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "target": "x86_64-unknown-linux-gnu"
+    },
+    "advertisement_after_restart": {
+      "executable_sha256": "6c59473cf45bc867592a78fd6427b5accdf8289cf1b27927a0a173998d6d1450",
+      "source_commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+      "source_dirty": false,
+      "source_inputs_sha256": "3ac627dba64baac8a675ad4a9a3e8da34de0e9c1ca80eee70d88b1bada5e4082",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "target": "x86_64-unknown-linux-gnu"
+    },
+    "native_alsa": {
+      "executable_sha256": "1758c322633f3ec1e0235d3e5ab4410a387daca7bb35d0ada1b9734079144b23",
+      "commit": "c4e22be6cb6bc5632c59c31e9969f3a0ad2694a3",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "profile": "debug",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "schema_version": 1,
+      "source_dirty": false,
+      "source_inputs_sha256": "726a2dc73b35dcb4d86cb6ddf2908e9dbf0f8af1971aa330732a8e970a43fb6a",
+      "target": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "advertised": {
+    "schema_version": 1,
+    "records": [
+      {
+        "level": "advertised",
+        "backend": "alsa",
+        "read_boundary": "alsa_pcm_hints",
+        "endpoint_sha256": "19fbad58baba7508e1cd1dceb5923d7cdc71f06350ae0e7c7f5ca64e5bfc7469",
+        "observation_sha256": "15afd5843b8a5541cf707e33db52906e94ffdfec9e206a621ea32d1fc326144c",
+        "environment_sha256": "b0ed497fbe44fe00f113491e76a55e6d919160e946dac6cf24e2e293c1578ec0",
+        "observed_at_unix_ms": 1795650552569
+      }
+    ]
+  },
+  "opened": {
+    "producer": "earph-alsa open --request REQUEST",
+    "observed": {
+      "access": "RW_INTERLEAVED",
+      "alsa_format": "S16_LE",
+      "buffer_frames": 256,
+      "format": {
+        "channels": "mono",
+        "representation": "signed16",
+        "sample_rate_hz": 44100
+      },
+      "period_frames": 64,
+      "rate_denominator": 1,
+      "rate_numerator": 44100,
+      "significant_bits": 16
+    },
+    "pcm_type": "FILE",
+    "native_identity": null,
+    "evidence_level": "opened",
+    "signals_submitted": 0,
+    "closed": true,
+    "file_sink_bytes_after_open": 0,
+    "receipt_sha256": "fa9d8e73fe465cfce55fbcbb051abb66f7d70b060a636a0f623c8def362cb718"
+  },
+  "exercise_without_allow_signal": {
+    "producer": "earph-alsa exercise --request REQUEST --fixture MANIFEST",
+    "error_code": "SAFETY_POLICY_BLOCKED",
+    "file_sink_bytes": 0,
+    "receipt_sha256": "aac43483fb95cdd06fd63dae1bfd60b1e20e56cdb6af14cd3fa6ba68e875b938"
+  },
+  "exercise_with_allow_signal": {
+    "producer": "earph-alsa exercise --request REQUEST --fixture MANIFEST --allow-signal",
+    "backend_delay_frames": 0,
+    "completion": "submitted_and_backend_delay_zero",
+    "estimated_consumed_frames": 1031,
+    "evidence_level": "exercised",
+    "fixture_payload_sha256": "2d6cfca67b7ce2e6fb168c212b28ef1c374540976961a8d795a1941570191f81",
+    "measurement_boundary": "alsa_client_estimate",
+    "physical_output": "unverified",
+    "submitted_frames": 1031,
+    "closed": true,
+    "receipt_sha256": "e7fde5c61a7247a73447f465c143681db4bc8970df8a524bc44c82b2bda49d76",
+    "file_capture": {
+      "compared_byte_for_byte": true,
+      "boundary": "ALSA file plugin before null slave",
+      "bytes": 2062,
+      "sha256": "2d6cfca67b7ce2e6fb168c212b28ef1c374540976961a8d795a1941570191f81"
+    }
+  },
+  "limits": [
+    "The owner persisted the advertised ALSA hint. The separate ALSA process produced the opened and exercised receipts.",
+    "The file capture checks the software path. Physical identity, firmware, downstream transformations and independent physical output remain unknown."
+  ]
+}
