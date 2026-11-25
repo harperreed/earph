@@ -60,6 +60,10 @@ The [network launcher check](../../evidence/network/dual-network-owner-launcher-
 The running UPnP owner cannot accept a Sendspin server from the player. The library can configure both before serving.
 Verify a combined launch path, both handoff directions and late-frame rejection before closing PLAY-05 or AC-12.
 
+The [combined Linux verification](../../evidence/release/integrated-output-ownership-linux-20261124.json) passed with both installer interruption sweeps excluded.
+All three corrected Engine fixtures passed in isolation and in the workspace run.
+The gate records 24 of 59 requirements and 15 of 41 scenarios passing.
+
 ## Completion rule
 
 A passing unit, review, commit, or package is a checkpoint.

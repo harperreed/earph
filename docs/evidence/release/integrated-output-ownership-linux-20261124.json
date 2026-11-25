@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "source_commit": "c4e22be6cb6bc5632c59c31e9969f3a0ad2694a3",
+  "scope": "Linux workspace verification with serialized Cargo and tests. The shared-host rule excludes two installer interruption sweeps.",
+  "status": "pass",
+  "format": "pass",
+  "strict_clippy": "pass",
+  "engine_build": "pass",
+  "workspace_test": "pass",
+  "test_summaries": 208,
+  "passed_test_results": 2203,
+  "ignored_test_results": 23,
+  "count_note": "Rust summary totals may include child test processes.",
+  "feature_cases": [
+    "library_version_matches_the_binding_package_without_an_owner",
+    "cancelled_wait_preserves_an_applied_owner_receipt_and_independent_requests",
+    "cancellation_releases_a_blocked_unix_frame_writer_before_the_deadline",
+    "sendspin_owner_projects_unknown_and_streaming_formats_independently",
+    "sendspin_projection_keeps_omitted_facts_and_rejects_contradictory_observations",
+    "sendspin_widgets_show_each_format_and_count_submitted_frames",
+    "split_dop_is_refused_before_either_reader_publishes_a_marker",
+    "unconfirmed_packet_and_eof_markers_preserve_all_samples_and_positions",
+    "seek_discards_pending_markers_and_checks_the_run_at_the_target",
+    "an_entire_short_marker_file_is_released_once_after_verified_eof",
+    "one_flac_packet_can_publish_two_blocks_without_counting_eof_as_a_packet",
+    "a_pending_marker_suffix_does_not_enlarge_a_maximum_pcm_block",
+    "diagnostic_parent_permissions_and_symlink_walk_fail_before_staging",
+    "another_terminal_can_watch_pause_and_stop_a_running_play",
+    "shutdown_preserves_the_exact_uncollected_stop_receipt",
+    "parameterless_methods_refuse_extra_fields_and_preserve_valid_envelopes",
+    "executable_reports_usage_and_remote_protocol_failures",
+    "closing_owner_replays_both_superseded_native_stops_as_cancelled",
+    "an_uncertain_socket_response_does_not_confirm_a_stop_receipt",
+    "a_native_stop_fault_settles_stop_after_its_graph_acknowledgement_is_cancelled",
+    "separate_runtimes_reserve_the_exact_output_before_open",
+    "pcm_reopen_and_dop_share_one_endpoint_reservation",
+    "process_exit_releases_an_endpoint_without_running_destructors",
+    "status_preserves_the_deadline_when_a_bound_owner_does_not_reply",
+    "backend_observation_after_suspend_cancel_keeps_source_origin_and_newer_reservation",
+    "retired_resumed_graph_tail_cannot_release_a_newer_source_reservation",
+    "stop_preserves_an_unacknowledged_native_fault_for_the_same_source",
+    "a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly",
+    "a_sample_width_change_reconfigures_the_output_and_plays_both_tracks_exactly"
+  ],
+  "excluded_cases": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "hashes": {
+    "workspace.log": "73d9798113392ec0c30b78f1d8a6c25559b712b82664f777b4775bf39f89cde0",
+    "clippy.log": "4772061584b320fd400f51d5bb1e7776edbb983797304d47febf78d5ba0a9bb2",
+    "build.log": "591c063be41bde9c572855d63966e094cba79a2084503a6389f57732f10c6c25"
+  },
+  "checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence-index": {
+      "links": 439,
+      "records": 180,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "previous_run": {
+    "source_commit": "e5338d2c6b4519a0360a2b3b507d567aa0e1ac52",
+    "failed_target": "earph-engine --lib",
+    "failed_fixture_count": 3,
+    "cause": "Two queue-lifetime tests created overlapping native owners of the same endpoint. The native-fault fixture omitted the file PCM definition for its preparation output.",
+    "fix": "The queue-lifetime tests keep the shared queue while selecting distinct private outputs. The fault fixture declares its private file-to-null PCM."
+  }
+}
