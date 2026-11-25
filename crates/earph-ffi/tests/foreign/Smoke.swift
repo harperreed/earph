@@ -25,7 +25,21 @@ func failure(_ body: () throws -> Void) throws -> String {
 }
 @main struct Smoke {
     static func main() throws {
-        guard CommandLine.arguments.count == 3 else { throw SmokeFailure.invalidFixture }
+        let args = CommandLine.arguments
+        if args.count == 5, args[3] == "--cancel-after-apply" {
+            let command = try Data(contentsOf: URL(fileURLWithPath: args[2]))
+            let waiting = try LocalClient(runtimeDirectory: args[4])
+            let token = RequestCancellation()
+            DispatchQueue.global().async {
+                if readLine() == "cancel" { token.cancel() }
+            }
+            let code = try failure { _ = try waiting.requestCancellable(command: command, cancellation: token) }
+            print("cancelled_wait\t!" + code)
+            let client = try LocalClient(runtimeDirectory: args[1])
+            print("replay\t" + encodeHex(try client.request(command: command)))
+            return
+        }
+        guard args.count == 3 else { throw SmokeFailure.invalidFixture }
         let runtime = CommandLine.arguments[1]
         let text = try String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
         let commands = text.split(separator: "\n").map { $0.split(separator: "\t", maxSplits: 1).map(String.init) }

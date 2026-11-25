@@ -5,8 +5,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
+import { once } from 'node:events';
+import { promisify } from 'node:util';
 import os from 'node:os';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { readOwnerAnnouncement } from './ffi-owner-readiness.mjs';
 
 const options = Object.fromEntries(process.argv.slice(2).reduce((pairs, value, index, all) => {
@@ -42,13 +45,7 @@ function cli(bytes, label) {
   return reply.subarray(0, reply.length - 1);
 }
 const queryState = label => JSON.parse(cli(Buffer.from(JSON.stringify(envelope({ method: 'state.get' }))), label)).receipt.result.value;
-function foreign(cases, label) {
-  const directory = path.join(output, `foreign-${label}`);
-  fs.mkdirSync(directory, { mode: 0o700 });
-  const write = (name, bytes) => fs.writeFileSync(path.join(directory, name), bytes, { flag: 'wx', mode: 0o600 });
-  const save = (name, value) => write(name, JSON.stringify(value, null, 2) + '\n');
-  const commands = path.join(directory, 'commands-private.tsv');
-  write('commands-private.tsv', cases.map(c => `${c.name}\t${c.bytes.toString('hex')}\n`).join(''));
+function consumerCommand(directory, commands) {
   let program, args, env = { ...process.env };
   if (options.language === 'kotlin') {
     for (const name of ['java', 'jar', 'jna', 'jna-native']) assert(options[name], `missing --${name}`);
@@ -63,11 +60,21 @@ function foreign(cases, label) {
       `-Djna.boot.library.path=${path.dirname(dispatcher)}`, `-Djna.tmpdir=${javaTemp}`, `-Djava.io.tmpdir=${javaTemp}`,
       `-Djna.library.path=${path.dirname(path.resolve(options.library))}`,
       '-cp', `${options.jar}${path.delimiter}${options.jna}`, 'SmokeKt', runtime, commands, dispatcher];
-    save('dispatcher-private.json', { ...native, loaded_path_assertion: dispatcher });
+    fs.writeFileSync(path.join(directory, 'dispatcher-private.json'), JSON.stringify({ ...native, loaded_path_assertion: dispatcher }) + '\n', { flag: 'wx', mode: 0o600 });
   } else {
     assert(options.program, 'missing --program'); program = options.program; args = [runtime, commands];
     env.DYLD_LIBRARY_PATH = [path.dirname(path.resolve(options.library)), env.DYLD_LIBRARY_PATH].filter(Boolean).join(':');
   }
+  return { program, args, env };
+}
+function foreign(cases, label) {
+  const directory = path.join(output, `foreign-${label}`);
+  fs.mkdirSync(directory, { mode: 0o700 });
+  const write = (name, bytes) => fs.writeFileSync(path.join(directory, name), bytes, { flag: 'wx', mode: 0o600 });
+  const save = (name, value) => write(name, JSON.stringify(value, null, 2) + '\n');
+  const commands = path.join(directory, 'commands-private.tsv');
+  write('commands-private.tsv', cases.map(c => `${c.name}\t${c.bytes.toString('hex')}\n`).join(''));
+  const { program, args, env } = consumerCommand(directory, commands);
   const consumer = spawnSync(program, args, { env, timeout: 30000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
   save('consumer-command-private.json', { program, args, pid: consumer.pid });
   write('consumer.stdout.log', consumer.stdout ?? ''); write('consumer.stderr.log', consumer.stderr ?? '');
@@ -93,6 +100,67 @@ function replyBytes(rows, name) {
   const hex = rows.get(name);
   assert(hex && /^(?:[a-f0-9]{2})+$/.test(hex), `missing reply: ${name}`);
   return Buffer.from(hex, 'hex');
+}
+// Hold a real owner's applied reply until the generated client cancels its pending wait.
+async function checkInFlightCancellation(state) {
+  const directory = path.join(output, 'foreign-in-flight');
+  fs.mkdirSync(directory, { mode: 0o700 });
+  const commandPath = path.join(directory, 'command.json');
+  const commandPathInQueue = 'ffi-cancelled.wav';
+  const command = Buffer.from(JSON.stringify(envelope({ method: 'queue.append', path: commandPathInQueue }, state)));
+  fs.writeFileSync(commandPath, command, { flag: 'wx', mode: 0o600 });
+  const header = Buffer.alloc(4);
+  header.writeUInt32BE(command.length);
+  const expected = Buffer.concat([header, command]);
+  let consumer, heldReply, peer, failure;
+  const server = net.createServer(socket => {
+    if (peer) { failure = new Error('unexpected second cancellation connection'); socket.destroy(); return; }
+    peer = socket;
+    let received = 0;
+    socket.on('error', error => { failure ??= error; });
+    socket.on('data', chunk => {
+      try {
+        assert(chunk.equals(expected.subarray(received, received + chunk.length)), 'foreign frame differs from the command');
+        received += chunk.length;
+        if (received === expected.length) {
+          heldReply = cli(command, 'in-flight-applied');
+          assert.equal(JSON.parse(heldReply).receipt.status, 'applied');
+          consumer.stdin.end('cancel\n');
+        }
+      } catch (error) { failure = error; socket.destroy(); consumer.stdin.end(); }
+    });
+  });
+  const relay = fs.mkdtempSync(path.join(runtime, 'held-'));
+  try {
+    const socketPath = path.join(relay, 'o-held.sock');
+    fs.writeFileSync(path.join(relay, 'endpoint.json'), JSON.stringify({ schema_version: 1, socket: 'o-held.sock' }),
+      { flag: 'wx', mode: 0o600 });
+    server.listen(socketPath);
+    await once(server, 'listening');
+    fs.chmodSync(socketPath, 0o600);
+    const { program, args, env } = consumerCommand(directory, commandPath);
+    const result = promisify(execFile)(program, [...args, '--cancel-after-apply', relay], { env, timeout: 30000 });
+    consumer = result.child;
+    consumer.stdin.on('error', error => { failure ??= error; });
+    const { stdout, stderr } = await result;
+    assert.ifError(failure);
+    assert.equal(stderr, '');
+    const rows = new Map(stdout.trim().split('\n').map(line => line.split('\t')));
+    assert.equal(rows.get('cancelled_wait'), '!OPERATION_CANCELLED');
+    assert(heldReply && replyBytes(rows, 'replay').equals(heldReply), 'exact replay must recover the applied receipt');
+    const after = queryState('after-in-flight-replay');
+    assert.equal(after.revision, state.revision + 1);
+    assert.equal(after.output_consented, false);
+    assert.equal(after.muted, true);
+    const queue = JSON.parse(cli(Buffer.from(JSON.stringify(envelope({ method: 'queue.get', offset: 0, limit: 16 }))), 'in-flight-queue'));
+    assert.equal(queue.receipt.result.value.entries.filter(entry => entry.path === commandPathInQueue).length, 1);
+    save('in-flight-cancellation-private.json', { owner_revision_before: state.revision,
+      owner_revision_after_replay: after.revision, receipt_sha256: crypto.createHash('sha256').update(heldReply).digest('hex') });
+  } finally {
+    peer?.destroy();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    fs.rmSync(relay, { recursive: true });
+  }
 }
 const ownerFiles = ['owner.stdout.log', 'owner.stderr.log'].map(name => fs.openSync(path.join(output, name), 'wx', 0o600));
 const owner = spawn(options.engine, ['owner', '--runtime', runtime], { stdio: ['ignore', ...ownerFiles] });
@@ -362,9 +430,10 @@ try {
     zero_preserves_mute: true, finite_exit: true, exact_zero_replay: true, cap_refusal_atomic: true,
     diagnostic_zero_shared: true, factory_defaults: true, output_consented: false, source_started: false });
   save('integrated-phases-private.json', phases);
+  await checkInFlightCancellation(preset);
   summary = { schema_version: 1, status: 'pass', language: options.language, binding_version: options['binding-version'],
-    baseline_foreign_commands: cases.length, actual_foreign_commands: cases.length + phases.length * 4 + 2 + (networkCommands + rendererCommands + volumeCommands) * 2,
-    exact_cli_comparisons: cases.length + phases.length * 2 + 1 + networkCommands + rendererCommands + volumeCommands, typed_local_failures: 5, owner_survives_handle_release: true,
+    baseline_foreign_commands: cases.length, actual_foreign_commands: 2 + cases.length + phases.length * 4 + 2 + (networkCommands + rendererCommands + volumeCommands) * 2,
+    exact_cli_comparisons: 1 + cases.length + phases.length * 2 + 1 + networkCommands + rendererCommands + volumeCommands, typed_local_failures: 5, owner_survives_handle_release: true,
     integrated_profile_commands: phases.length, exact_terminal_replay_comparisons: phases.length,
     integrated_foreign_frames: phases.length * 4 + 2, accepted_initial_profile_receipts: phases.filter(p => p.first_status === 'accepted').length,
     generated_package_object_hashes_verified: inspected.manifest.objects.length,
@@ -378,7 +447,7 @@ try {
     missing_export_review_refused: true, successful_foreign_package_import_qualified: false,
     generated_volume_commands: volumeCommands, generated_volume_foreign_frames: volumeCommands * 2,
     generated_volume_exact_cli_comparisons: volumeCommands, profile_and_network_safety_unchanged: true,
-    gain_fixture_output_consented: false, native_output_opened: false, signal_exercises: 0, pre_cancelled_wait_qualified: true, foreign_in_flight_cancellation_qualified: false,
+    gain_fixture_output_consented: false, native_output_opened: false, signal_exercises: 0, pre_cancelled_wait_qualified: true, foreign_in_flight_cancellation_qualified: true,
     subscriptions_qualified: false, private_jna_dispatcher_verified: options.language === 'kotlin',
     engine_sha256: engineHash, library_sha256: libraryHash };
 } catch (error) { failure = error; }

@@ -18,11 +18,25 @@ fun failure(body: () -> Unit): String {
     error("expected a typed Core failure")
 }
 fun main(args: Array<String>) {
-    check(args.size == 3)
-    val commands = Files.readAllLines(Path.of(args[1])).map { it.split('\t', limit = 2) }
-    check(commands.size > 1)
+    check(args.size == 3 || (args.size == 5 && args[3] == "--cancel-after-apply"))
     check(Native.POINTER_SIZE > 0)
     check(Path.of(System.getProperty("jnidispatch.path")).toRealPath() == Path.of(args[2]).toRealPath())
+    if (args.size == 5) {
+        val command = Files.readAllBytes(Path.of(args[1]))
+        LocalClient(args[4]).use { waiting ->
+            RequestCancellation().use { token ->
+                val signal = kotlin.concurrent.thread(isDaemon = true) {
+                    if (readlnOrNull() == "cancel") token.cancel()
+                }
+                println("cancelled_wait\t!" + failure { waiting.requestCancellable(command, token) })
+                signal.join()
+            }
+        }
+        LocalClient(args[0]).use { client -> println("replay\t" + encodeHex(client.request(command))) }
+        return
+    }
+    val commands = Files.readAllLines(Path.of(args[1])).map { it.split('\t', limit = 2) }
+    check(commands.size > 1)
     println("private_dispatcher\tverified")
     println("binding_version\t" + bindingVersion())
     LocalClient(args[0]).use { client ->
