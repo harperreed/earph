@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-24T19:17:02.322Z",
-  "headline": "Local main now includes the verified player Stop, decoder and command compatibility fixes.",
-  "focus": "Resolve output ownership across separate runtimes and continue physical qualification.",
-  "summary": "Local main advanced to d5ea09a after the scoped Linux suite and native binding checks passed. Nineteen of 59 requirements pass and 40 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. The release remains open.",
+  "updated_at": "2026-11-25T04:19:19.346Z",
+  "headline": "After a crash, the engine restored the queue in order, paused and muted.",
+  "focus": "Verify in-flight requests through the Swift binding. Physical output recovery remains partially qualified.",
+  "summary": "On integration commit 450b833, 20 of 59 first-release requirements pass and 39 have partial evidence. Fifteen of 41 scenarios pass and 26 have partial evidence. Restarting playback required fresh consent for the matching output and an explicit Start.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Queue recovery and fresh output consent passed",
+      "detail": "A recorded crash and a checkpoint recovery test verified the saved queue order, paused transport and muted output. Playback resumed only after fresh consent matched the output and the caller requested Start. PLAY-06 passes. The physical recovery scenario AC-14 remains partial."
+    },
+    {
+      "title": "The revised Kotlin client passed the in-flight request check",
+      "detail": "The prior Kotlin client failed this new check. The revised client passed with 96 frames and 53 CLI comparisons. Swift verification for this check is pending."
+    },
     {
       "title": "The combined Linux workspace and native binding checks passed",
       "detail": "On source 383a00b, Rust test summaries reported 2,198 passing results and 23 ignored. The scoped run excluded both installer interruption sweeps. Formatting, strict all-target Clippy and the engine build passed. Kotlin on Linux and Swift on macOS passed their binding checks."
@@ -1379,6 +1387,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Queue recovery advanced to pass",
+      "detail": "Integration commit 450b833 records the recovery and output authorization evidence. The cross-runtime ownership decision and the hold on existing installations remain open."
+    },
     {
       "title": "The verified software changes reached local main",
       "detail": "Commit d5ea09a records the integrated verification. The same-user output collision still needs an ownership decision. Physical qualification remains pending. The installer stays on hold for existing installations."
