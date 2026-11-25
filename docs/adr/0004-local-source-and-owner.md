@@ -80,6 +80,13 @@ Expose a fresh owner identity after restart and reject old-owner mutations.
 Keep the same command envelope for Rust, IPC, and CLI callers.
 Do not open a TCP listener.
 
+Earph also reserves each backend and exact endpoint name across the current user's runtimes.
+It hashes the endpoint name into a private lock directory shared across runtime and ALSA configurations.
+Keep the lock through format replacement and until native teardown releases the output.
+If Core Audio cannot confirm callback teardown, keep the reservation until process exit.
+Stopping the process releases its OS locks. Keep the zero-byte lock files so later callers use the same inode.
+Each distinct attempted endpoint leaves one such file. Aliases and different users have separate locks.
+
 Preserve old sockets and interrupted temporary files under Doctor Biz's no-deletion instruction.
 Their presence does not select an active owner; `endpoint.json` identifies the current socket.
 Cleanup requires a separate explicit approval.

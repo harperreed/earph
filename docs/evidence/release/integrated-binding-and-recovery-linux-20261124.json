@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-24",
+  "source_commit": "cf8ad383843048c09ca476565190cc6bd790ad8c",
+  "scope": "Linux workspace verification with serialized Cargo and tests. The shared-host rule excludes two installer interruption sweeps.",
+  "status": "pass",
+  "format": "pass",
+  "strict_clippy": "pass",
+  "engine_build": "pass",
+  "workspace_test": "pass",
+  "test_summaries": 208,
+  "passed_test_results": 2198,
+  "ignored_test_results": 23,
+  "count_note": "Rust summary totals may include child test processes.",
+  "feature_cases": [
+    "library_version_matches_the_binding_package_without_an_owner",
+    "cancelled_wait_preserves_an_applied_owner_receipt_and_independent_requests",
+    "cancellation_releases_a_blocked_unix_frame_writer_before_the_deadline",
+    "sendspin_owner_projects_unknown_and_streaming_formats_independently",
+    "sendspin_projection_keeps_omitted_facts_and_rejects_contradictory_observations",
+    "sendspin_widgets_show_each_format_and_count_submitted_frames",
+    "split_dop_is_refused_before_either_reader_publishes_a_marker",
+    "unconfirmed_packet_and_eof_markers_preserve_all_samples_and_positions",
+    "seek_discards_pending_markers_and_checks_the_run_at_the_target",
+    "an_entire_short_marker_file_is_released_once_after_verified_eof",
+    "one_flac_packet_can_publish_two_blocks_without_counting_eof_as_a_packet",
+    "a_pending_marker_suffix_does_not_enlarge_a_maximum_pcm_block",
+    "diagnostic_parent_permissions_and_symlink_walk_fail_before_staging",
+    "another_terminal_can_watch_pause_and_stop_a_running_play",
+    "shutdown_preserves_the_exact_uncollected_stop_receipt",
+    "parameterless_methods_refuse_extra_fields_and_preserve_valid_envelopes",
+    "executable_reports_usage_and_remote_protocol_failures",
+    "closing_owner_replays_both_superseded_native_stops_as_cancelled",
+    "an_uncertain_socket_response_does_not_confirm_a_stop_receipt",
+    "a_native_stop_fault_settles_stop_after_its_graph_acknowledgement_is_cancelled"
+  ],
+  "excluded_cases": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "hashes": {
+    "workspace.log": "c9ecfac808bfe9cfb649dc4dd5c1d83691d4b67a4615ff83cb5c09fa63bcb701",
+    "clippy.log": "4aebaf0477e7f244de47af5546ccce8078464f3359b3744dfd502f5e725c93d1",
+    "build.log": "2781bb2e6c5de3a0547c93e95bf299bdb1a5e5f8f9c4870671157e32db5a9c05"
+  },
+  "checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence-index": {
+      "links": 416,
+      "records": 170,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  }
+}
