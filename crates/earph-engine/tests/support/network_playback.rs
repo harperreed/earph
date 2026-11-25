@@ -322,14 +322,7 @@ fn network_owner_keeps_the_declared_received_and_output_formats_apart() {
 }
 
 fn network_host() -> (Host, PathBuf, PathBuf) {
-    network_host_using(None)
-}
-fn network_host_using(override_config: Option<&str>) -> (Host, PathBuf, PathBuf) {
-    network_host_configure(|config, _capture| {
-        if let Some(text) = override_config {
-            fs::write(config, text).unwrap();
-        }
-    })
+    network_host_configure(|_, _| {})
 }
 fn network_host_configure(configure: impl FnOnce(&Path, &Path)) -> (Host, PathBuf, PathBuf) {
     let directory = directory();
@@ -609,9 +602,9 @@ fn network_owner_nonseekable_pause_mute_resume_preserves_pcm_and_src_tail_once()
 
 #[test]
 fn network_owner_native_fault_retires_source_and_revokes_output_consent() {
-    let (host, directory, _capture) = network_host_using(Some(
-        "pcm.null { type null }\npcm.earph_capture { type file slave.pcm null file \"/dev/full\" format raw }\n",
-    ));
+    let (host, directory, _capture) = network_host_configure(|config, _| {
+        write_capture_config(config, Path::new("/dev/full"));
+    });
     let controller = &host.controller;
     let (body, _) = flac(&directory, 65537);
     let server = MediaServer::new(body);
@@ -947,7 +940,8 @@ fn network_owner_graph_replacement_discloses_real_held_client_output_discard() {
             .unwrap()
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
-        fs::write(config,format!("pcm.null {{ type null }}\npcm.rate_null {{ type rate slave.pcm null slave.rate 44100 converter \"linear\" }}\npcm.delay_plug {{ type plug slave.pcm rate_null slave.format S32_LE }}\npcm.earph_capture {{ type file slave.pcm delay_plug file \"{capture}\" format raw }}\n")).unwrap();
+        let endpoint = capture_endpoint(config.parent().unwrap());
+        fs::write(config,format!("pcm.null {{ type null }}\npcm.rate_null {{ type rate slave.pcm null slave.rate 44100 converter \"linear\" }}\npcm.delay_plug {{ type plug slave.pcm rate_null slave.format S32_LE }}\npcm.{endpoint} {{ type file slave.pcm delay_plug file \"{capture}\" format raw }}\n")).unwrap();
     });
     let controller = &host.controller;
     let mut gate = CaptureGate::new(&capture);

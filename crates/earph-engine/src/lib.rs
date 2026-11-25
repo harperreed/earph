@@ -1,6 +1,9 @@
 // ABOUTME: Hosts one authoritative engine behind private local IPC.
 // ABOUTME: Persists validated queue state before publishing command success.
 #![forbid(unsafe_code)]
+#[cfg(all(test, target_os = "linux"))]
+#[path = "../tests/support/alsa_fixture.rs"]
+mod alsa_fixture;
 pub mod assets;
 mod build_provenance;
 pub use build_provenance::build_provenance;

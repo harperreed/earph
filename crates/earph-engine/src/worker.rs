@@ -632,6 +632,7 @@ impl Playback {
         settings: &Settings,
         format: PcmFormat,
         base: u64,
+        previous: Option<&dyn Output>,
     ) -> Result<OpenedOutput, EngineError> {
         let profile_budget = EngineError::new(
             ErrorCode::ResourceBudgetExceeded,
@@ -639,7 +640,7 @@ impl Playback {
         );
         let epochs = settings.snapshot.epochs;
         let config = settings.snapshot.output.as_ref().ok_or(FAILED)?;
-        let mut output = output::open(config, format, epochs)?;
+        let mut output = output::open_replacing(config, format, epochs, previous)?;
         let backend = output.observation()?;
         let retained = base
             .checked_add(output.audio_storage_bytes()?)
@@ -684,7 +685,7 @@ impl Playback {
             backend,
             counters: last_counters,
             period,
-        } = Self::open_output(&settings, format, base)?;
+        } = Self::open_output(&settings, format, base, None)?;
         let gain = GainRamp::new(format)?;
         let declared_format = SourceFormatFact::from_option(
             match &current.as_ref().ok_or(FAILED)?.file {
@@ -1102,7 +1103,12 @@ impl Playback {
                 next: reserved,
             },
         )?;
-        let opened = match Self::open_output(&self.settings, self.format(), self.admitted_bytes) {
+        let opened = match Self::open_output(
+            &self.settings,
+            self.format(),
+            self.admitted_bytes,
+            Some(self.output.as_ref()),
+        ) {
             Ok(opened) => opened,
             Err(error) => {
                 let status = PreparationStatus::Failed { code: error.code };
@@ -3440,7 +3446,9 @@ pub(crate) mod tests {
             session::TransportState,
         };
         let mut queue = LocalQueue::default();
-        for source in owned_silence_waves(tracks) {
+        let sources = owned_silence_waves(tracks);
+        let capture = sources[0].with_file_name("output.pcm");
+        for source in sources {
             queue.append(source.to_str().unwrap()).unwrap();
         }
         let entry = queue.snapshot().entries[0].id.clone();
@@ -3455,7 +3463,7 @@ pub(crate) mod tests {
         settings.snapshot.output = Some(OutputConfiguration {
             backend: OutputBackend::Alsa,
             route: OutputRoute::System,
-            endpoint: "null".into(),
+            endpoint: format!("file:{},raw", capture.display()),
             device_id: DeviceId::new("null").unwrap(),
             profile_id: ProfileId::new("profile").unwrap(),
             period_frames: 64,

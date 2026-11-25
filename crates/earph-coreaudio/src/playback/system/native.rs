@@ -980,3 +980,47 @@ fn stream_format(asbd: &AudioStreamBasicDescription) -> crate::StreamFormat {
         bits_per_channel: asbd.mBitsPerChannel,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queue_reservation_survives_uncertain_disposal_and_releases_after_confirmed_disposal() {
+        for closed in [true, false] {
+            let (producer, reservation) =
+                crate::playback::tests::reserved_producer(PlaybackRoute::Float32Compatibility);
+            let device = crate::playback::tests::device();
+            let slots = Slots::new(4, 2, producer.ring.fault);
+            // Disposal was already attempted. Drop must never call the SDK again.
+            let registration = Registration {
+                queue: ptr::null_mut(),
+                timeline: ptr::null_mut(),
+                context: Some(Box::new(Context {
+                    ring: producer.ring.clone(),
+                    slots,
+                    buffers: Box::default(),
+                    drain: Drain::new(),
+                })),
+                client: device.output_streams[0].virtual_format.clone(),
+                uid: device.uid,
+                schedule: RefCell::new(Schedule::new(4, Epochs::default())),
+                clock: Clock::new(),
+                readiness: Readiness::new(),
+                requested_at: None,
+                started: false,
+                paused: false,
+                closed,
+                cancel_result: None,
+                dispose_attempted: true,
+                terminal: Cell::new(None),
+                listeners: Vec::new(),
+                _owner: PhantomData,
+            };
+            drop(producer);
+            assert!(reservation.upgrade().is_some());
+            drop(registration);
+            assert_eq!(reservation.upgrade().is_some(), !closed);
+        }
+    }
+}

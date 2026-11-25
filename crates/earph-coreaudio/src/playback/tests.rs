@@ -92,7 +92,7 @@ pub(super) fn device() -> DeviceSnapshot {
     }
 }
 pub(super) fn producer(route: PlaybackRoute) -> Producer {
-    Producer::new(request(route), Epochs::default()).unwrap()
+    Producer::new(request(route), Epochs::default(), None).unwrap()
 }
 pub(super) fn block(position: u64, values: &[i64]) -> PcmBlock {
     let mut block = PcmBlock::prepare(
@@ -190,7 +190,7 @@ fn starved_real_ring_retains_its_first_cause_and_actual_submission_frontier() {
     let mut request = request(PlaybackRoute::Float32Compatibility);
     request.buffer_frames = 512;
     request.ring_frames = 4096;
-    let mut output = Producer::new(request.clone(), Epochs::default()).unwrap();
+    let mut output = Producer::new(request.clone(), Epochs::default(), None).unwrap();
     let mut input = PcmBlock::prepare(
         request.format,
         3132,
@@ -524,7 +524,7 @@ fn strict_byte_delivery_covers_all_integer_widths_and_mono() {
     ] {
         let mut input = request(PlaybackRoute::StrictInteger);
         input.format = PcmFormat::new(48000, ChannelLayout::Mono, representation).unwrap();
-        let mut output = Producer::new(input.clone(), Epochs::default()).unwrap();
+        let mut output = Producer::new(input.clone(), Epochs::default(), None).unwrap();
         let mut block =
             PcmBlock::prepare(input.format, 2, Epochs::default(), MemoryBudget::default()).unwrap();
         for (i, value) in values.iter().enumerate() {
@@ -613,4 +613,25 @@ fn system_detects_device_changes_even_before_listener_delivery() {
     current = opened.clone();
     current.object_id += 1;
     assert!(!system::same_device_configuration(&opened, &current));
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn reserved_producer(route: PlaybackRoute) -> (Producer, std::sync::Weak<()>) {
+    let guard = Arc::new(());
+    let reservation = Arc::downgrade(&guard);
+    let producer = Producer::new(request(route), Epochs::default(), Some(guard)).unwrap();
+    (producer, reservation)
+}
+
+#[test]
+fn rejected_request_releases_reservation_before_native_registration() {
+    let guard = Arc::new(());
+    let reservation = Arc::downgrade(&guard);
+    let mut invalid = request(PlaybackRoute::StrictInteger);
+    invalid.ring_frames = 0;
+    let failure = CoreAudioOutput::open_reserved(invalid, Epochs::default(), guard)
+        .err()
+        .expect("an empty ring must fail validation before any SDK call");
+    assert_eq!(failure.code, ErrorCode::ResourceBudgetExceeded);
+    assert!(reservation.upgrade().is_none());
 }

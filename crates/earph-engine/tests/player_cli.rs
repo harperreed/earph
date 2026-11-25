@@ -1,6 +1,8 @@
 // ABOUTME: Runs the real `earph` player binary against a private ALSA capture device.
 // ABOUTME: Checks finished, refused, failed, stopped, and interrupted playback by exit status and output.
 #![cfg(target_os = "linux")]
+#[path = "support/alsa_fixture.rs"]
+mod alsa_fixture;
 use std::{
     fs,
     io::Read,
@@ -17,6 +19,7 @@ use std::{
 
 struct Bench {
     directory: PathBuf,
+    endpoint: String,
     capture: PathBuf,
 }
 impl Bench {
@@ -37,25 +40,34 @@ impl Bench {
             .mode(0o700)
             .create(&directory)
             .unwrap();
+        let endpoint = alsa_fixture::endpoint(&directory, "earph_capture");
         let capture = directory.join("capture.pcm");
         let pacer = paced.then(|| Pacer::start(&capture));
         fs::write(
             directory.join("alsa.conf"),
             format!(
-                "pcm.null {{ type null }}\npcm.earph_capture {{ type file slave.pcm null file \"{}\" format raw }}\n",
+                "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n",
                 capture.display()
             ),
         )
         .unwrap();
         println!("Player bench artifacts: {}", directory.display());
-        (Self { directory, capture }, pacer)
+        (
+            Self {
+                directory,
+                endpoint,
+                capture,
+            },
+            pacer,
+        )
     }
     /// Makes ALSA list exactly these outputs. Each one writes the capture file.
     fn list_outputs(&self, names: &[&str]) {
         let mut config = "pcm.null { type null }\n".to_owned();
         for name in names {
+            let endpoint = alsa_fixture::endpoint(&self.directory, name);
             config.push_str(&format!(
-                "pcm.{name} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"Desk {name}\" }} }}\n",
+                "pcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"Desk {name}\" }} }}\n",
                 self.capture.display()
             ));
         }
@@ -214,7 +226,7 @@ fn play_sends_every_frame_in_order_then_stops_its_engine() {
         first.to_str().unwrap(),
         second.to_str().unwrap(),
         "--output",
-        "earph_capture",
+        &bench.endpoint,
     ]);
     assert_eq!(
         output.status.code(),
@@ -243,7 +255,7 @@ fn play_sends_every_frame_in_order_then_stops_its_engine() {
     assert_eq!(status.status.code(), Some(3));
     assert!(text(&status.stderr).contains("no Engine is running"));
     // The command removed its own entries, so the next run needs no flag.
-    let again = bench.run(&["play", first.to_str().unwrap(), "-o", "earph_capture"]);
+    let again = bench.run(&["play", first.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(again.status.code(), Some(0), "{}", text(&again.stderr));
 }
 
@@ -267,7 +279,10 @@ fn play_without_a_named_output_uses_the_only_listed_output() {
     let printed = text(&output.stdout);
     // The line names the output as the device list does, not by its identifier alone.
     assert!(
-        printed.contains("output   Desk only_output  [only_output]"),
+        printed.contains(&format!(
+            "output   Desk only_output  [{}]",
+            alsa_fixture::endpoint(&bench.directory, "only_output")
+        )),
         "{printed}"
     );
     assert!(
@@ -296,17 +311,17 @@ fn play_without_a_named_output_refuses_to_pick_between_several() {
 #[test]
 fn unreadable_and_invalid_files_fail_with_distinct_statuses() {
     let (bench, _) = Bench::new(false);
-    let missing = bench.run(&["play", "/nonexistent/earph.wav", "-o", "earph_capture"]);
+    let missing = bench.run(&["play", "/nonexistent/earph.wav", "-o", &bench.endpoint]);
     assert_eq!(missing.status.code(), Some(2));
     let garbage = bench.directory.join("garbage.wav");
     fs::write(&garbage, b"this is not audio").unwrap();
-    let invalid = bench.run(&["play", garbage.to_str().unwrap(), "-o", "earph_capture"]);
+    let invalid = bench.run(&["play", garbage.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(invalid.status.code(), Some(1), "{}", text(&invalid.stderr));
     assert!(text(&invalid.stderr).contains("cannot play"));
     assert!(!bench.capture.exists());
     // A rejected file leaves nothing behind that blocks the next play.
     let tone = bench.tone("tone.wav", 4800);
-    let next = bench.run(&["play", tone.to_str().unwrap(), "-o", "earph_capture"]);
+    let next = bench.run(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(next.status.code(), Some(0), "{}", text(&next.stderr));
     let empty = bench.run(&["play", tone.to_str().unwrap(), "--output", ""]);
     assert_eq!(empty.status.code(), Some(2));
@@ -320,7 +335,7 @@ fn another_terminal_can_watch_pause_and_stop_a_running_play() {
         "play",
         tone.to_str().unwrap(),
         "-o",
-        "earph_capture",
+        &bench.endpoint,
         "-v",
         "-50",
     ]);
@@ -344,7 +359,7 @@ fn another_terminal_can_watch_pause_and_stop_a_running_play() {
 fn interrupting_play_stops_audio_and_the_engine() {
     let (bench, _pacer) = Bench::new(true);
     let tone = bench.tone("long.wav", 48000 * 60);
-    let play = bench.spawn(&["play", tone.to_str().unwrap(), "-o", "earph_capture"]);
+    let play = bench.spawn(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
     rustix::process::kill_process(
         rustix::process::Pid::from_child(play.0.as_ref().unwrap()),
@@ -370,9 +385,9 @@ fn a_second_play_never_disturbs_running_playback_without_the_replace_flag() {
     let (bench, _pacer) = Bench::new(true);
     let long = bench.tone("long.wav", 48000 * 60);
     let short = bench.tone_at("short.wav", 4800, 2000);
-    let first = bench.spawn(&["play", long.to_str().unwrap(), "-o", "earph_capture"]);
+    let first = bench.spawn(&["play", long.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
-    let refused = bench.run(&["play", short.to_str().unwrap(), "-o", "earph_capture"]);
+    let refused = bench.run(&["play", short.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(refused.status.code(), Some(2));
     assert!(text(&refused.stderr).contains("--replace-queue"));
     let status = text(&bench.run(&["status"]).stdout);
@@ -385,7 +400,7 @@ fn a_second_play_never_disturbs_running_playback_without_the_replace_flag() {
     assert_eq!(output.status.code(), Some(0));
     assert!(text(&output.stdout).contains("result   stopped"));
     // The first play stopped its own Engine, so the same command now plays.
-    let next = bench.run(&["play", short.to_str().unwrap(), "-o", "earph_capture"]);
+    let next = bench.run(&["play", short.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(next.status.code(), Some(0), "{}", text(&next.stderr));
 }
 
@@ -393,7 +408,7 @@ fn a_second_play_never_disturbs_running_playback_without_the_replace_flag() {
 fn transport_commands_without_playback_say_so() {
     let (bench, _pacer) = Bench::new(true);
     let long = bench.tone("long.wav", 48000 * 60);
-    let play = bench.spawn(&["play", long.to_str().unwrap(), "-o", "earph_capture"]);
+    let play = bench.spawn(&["play", long.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
     bench.succeed("stop");
     // The hosting play may still be shutting its Engine down; either answer is a refusal.
@@ -426,13 +441,13 @@ fn play_uses_a_running_engine_and_replaces_its_playback_only_on_request() {
         assert!(Instant::now() < deadline, "the Engine never answered");
         thread::sleep(Duration::from_millis(20));
     }
-    let first = bench.spawn(&["play", long.to_str().unwrap(), "-o", "earph_capture"]);
+    let first = bench.spawn(&["play", long.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
     let replaced = bench.run(&[
         "play",
         short.to_str().unwrap(),
         "-o",
-        "earph_capture",
+        &bench.endpoint,
         "--replace-queue",
     ]);
     assert_eq!(
@@ -462,7 +477,7 @@ fn seek_moves_running_playback_and_rejects_bad_positions() {
     let (bench, _pacer) = Bench::new(true);
     assert_eq!(bench.run(&["seek", "soon"]).status.code(), Some(2));
     let tone = bench.tone("long.wav", 48000 * 120);
-    let play = bench.spawn(&["play", tone.to_str().unwrap(), "-o", "earph_capture"]);
+    let play = bench.spawn(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
     let seek = bench.run(&["seek", "1:30"]);
     assert_eq!(seek.status.code(), Some(0), "{}", text(&seek.stderr));
@@ -480,7 +495,7 @@ fn seek_moves_running_playback_and_rejects_bad_positions() {
 fn play_warns_when_the_volume_is_too_low_to_hear_on_speakers() {
     let (bench, _) = Bench::new(false);
     let tone = bench.tone("tone.wav", 4800);
-    let quiet = bench.run(&["play", tone.to_str().unwrap(), "-o", "earph_capture"]);
+    let quiet = bench.run(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(quiet.status.code(), Some(0), "{}", text(&quiet.stderr));
     assert!(
         text(&quiet.stdout).contains("--volume"),
@@ -491,7 +506,7 @@ fn play_warns_when_the_volume_is_too_low_to_hear_on_speakers() {
         "play",
         tone.to_str().unwrap(),
         "-o",
-        "earph_capture",
+        &bench.endpoint,
         "-v",
         "-20",
     ]);
