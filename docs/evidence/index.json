@@ -372,6 +372,10 @@
       {
         "record": "docs/evidence/foundation/dsd-track-switch-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1544,6 +1548,10 @@
       {
         "record": "docs/evidence/desktop/macos-selected-profile-activation-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-04": [
@@ -1681,6 +1689,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1982,6 +1994,10 @@
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2223,6 +2239,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/macos-kernel-release-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2514,6 +2534,10 @@
       {
         "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2736,6 +2760,10 @@
       {
         "record": "docs/evidence/foundation/dsd-track-switch-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -2906,6 +2934,10 @@
       {
         "record": "docs/evidence/desktop/macos-selected-profile-activation-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-37": [
@@ -3064,6 +3096,10 @@
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -3157,6 +3193,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/macos-kernel-release-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3826,6 +3866,10 @@
       {
         "record": "docs/evidence/diagnostics/macos-kernel-release-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-35": [
@@ -3855,6 +3899,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "scope": "scoped"
       }
     ],
