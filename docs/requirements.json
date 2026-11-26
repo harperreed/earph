@@ -1683,7 +1683,8 @@
         "evidence/packaging/macos-player-delivery-20261122.json",
         "evidence/packaging/macos-attach-only-delivery-20261122.json",
         "evidence/packaging/installer-recovery-linux-20261124.json",
-        "evidence/packaging/macos-helper-package-20261125.json"
+        "evidence/packaging/macos-helper-package-20261125.json",
+        "evidence/packaging/linux-helper-package-20261125.json"
       ]
     },
     {
@@ -2773,7 +2774,8 @@
         "evidence/packaging/simple-player-candidates-20261122.json",
         "evidence/packaging/macos-player-delivery-20261122.json",
         "evidence/packaging/installer-recovery-linux-20261124.json",
-        "evidence/packaging/macos-helper-package-20261125.json"
+        "evidence/packaging/macos-helper-package-20261125.json",
+        "evidence/packaging/linux-helper-package-20261125.json"
       ],
       "requirement_ids": [
         "REL-03",

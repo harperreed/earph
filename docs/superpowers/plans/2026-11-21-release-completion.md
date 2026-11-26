@@ -44,7 +44,7 @@ The [earlier integrated Linux check](../../evidence/release/integrated-software-
 It includes the desktop capability compatibility check and the loopback renderer discovery regression.
 All four catalog, evidence, dependency and SBOM checks passed. The release gate still reports outstanding requirements.
 
-Doctor Biz confirmed on November 25 that native packages are greenfield. Use one package manifest with the credential helper required. Upgrade and rollback qualify between candidates of that format. Existing installed copies stay on hold.
+Doctor Biz confirmed on November 25 that native packages are greenfield. Use one package manifest with the credential helper required. Upgrade and rollback qualify between candidates of that format. The [Linux run](../../evidence/packaging/linux-helper-package-20261125.json) restored an earlier helper digest. The [Mac run](../../evidence/packaging/macos-helper-package-20261125.json) checked 29 files through each lifecycle step. Existing installed copies stay on hold.
 
 ### Same-user output reservation
 

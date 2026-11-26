@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "source_commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+  "products": {
+    "earph": "c9f793437fc19bee999c75a4542f47230389b66010e03cdec67e5e339b3baae4",
+    "earph-desktop": "7e73a4b5143b3736c2a94abcbe832060f44fa5751760b013e2587379795a802b",
+    "earph-engine": "26eb3896e4cacde5d2a4dd27edd1e8ab28df279200f6ca74f943a6b70eb44336",
+    "earph-credential-helper": "5619f4e81fd1635f27f585b8884d79047cf41435a794c6939a21800045fdc4a2",
+    "earph-harness": "9830a8eca8f989581b15415a2f22f29d1bf42ae5826c9bdd593cfa68d784dab0"
+  },
+  "packaged_products": {
+    "earph-credential-helper": "f735326f17338a636f8cc8d8d097ab5861362326be20539775ae56c932bf57b1",
+    "earph-desktop": "a832730066c2413817161b15604a8f72df55be0fd86fdfe0a87a7819ae667199",
+    "earph-engine": "2901b2b7b2d74f9d86a0be23653f04ec9eb1e9956ff7f5a07f448f146d58fb08",
+    "earph": "5453952b1df0091dc9803f877f8d0b5fdd75c753b35fc1a2b09a981e96a6fbb7"
+  },
+  "strip_modes": [
+    "--strip-debug",
+    "--strip-all (helper only)"
+  ],
+  "helper_hashes": {
+    "one": "f735326f17338a636f8cc8d8d097ab5861362326be20539775ae56c932bf57b1",
+    "two": "3bfe0253c7a7e53259cdadb679a616b236f824d77ac1a6c4c48b9b7958855cce"
+  },
+  "manifests": {
+    "one": "b67ddca62af9d9738e8529b3a29138b9dad93fe3518c16d42cc84e3e9f69a03c",
+    "two": "53b6cc1983f1122c48c759fdff3b62a6ef10002e2750a9a2911aeed002c44095"
+  },
+  "schema": 2,
+  "helper_upgrade_refusal_during_read": true,
+  "rollback_restored_first_helper": true,
+  "cli_launched_default_helper": true,
+  "credential_store": "missing private socket",
+  "uninstall_preserved_user_file": true,
+  "evidence_id": "native-helper-package-linux-20261125",
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "requirements": {
+    "REL-03": "partial"
+  },
+  "acceptance": {
+    "AC-50": "partial"
+  },
+  "scope": "Native x86_64 Linux, same-user, new disposable prefix. Both unsigned manifest v2 candidates contain actual Desktop, Engine, CLI and credential helper executables.",
+  "verification": [
+    "Build and verify both candidates. Install the first. The installed helper waited for a request on an anonymous pipe. Upgrade refused and identified its PID. Closing the pipe exited the helper before any secret store call.",
+    "Upgrade to the second helper digest and roll back to the first. The CLI launched its default sibling helper. strace observed the attempted connection to the deliberately absent private D-Bus socket. The command returned exit 1 and printed no token.",
+    "Uninstall only the owned files. The operator-owned file kept its original content."
+  ],
+  "limits": [
+    "The two helper variants differ by symbol stripping of the same compiled source.",
+    "The two broad installer interruption sweeps still require an isolated Linux host. Signing, existing user installations and native credential access were outside this run."
+  ],
+  "listed_files": {
+    "one": 29,
+    "two": 29
+  }
+}
