@@ -1,0 +1,26 @@
+#!/bin/bash
+# ABOUTME: Builds a tiny native Mac program to check live archive attribution.
+# ABOUTME: Exercises dead stripping, mismatched products, and a reference with different object bytes.
+set -eu
+reader=$(cd "$(dirname "$0")" && pwd)/read-link-map.mjs
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+cd "$fixture"
+fixture=$(pwd -P)
+printf '%s\n' 'extern int kept(void); int main(void) { return kept(); }' >main.c
+printf '%s\n' 'int kept(void) { return 42; }' >kept.c
+printf '%s\n' 'int omitted(void) { return 11; }' >omitted.c
+xcrun clang -c kept.c omitted.c
+xcrun ar -rcs libfixture.a kept.o omitted.o
+xcrun clang main.c -Wl,-force_load,"$fixture/libfixture.a" -Wl,-dead_strip,-map,"$fixture/test.map" -o "$fixture/test-program"
+grep -F 'libfixture.a(omitted.o)' test.map >/dev/null
+node "$reader" test.map test-program libfixture.a >result.json
+node -e 'require("node:assert/strict").deepEqual(require("./result.json").verified_native_members.map(m => m.name), ["kept.o"])'
+if node "$reader" test.map kept.o libfixture.a >wrong-product.log 2>&1; then exit 1; fi
+grep -F 'map names a different linked file' wrong-product.log >/dev/null
+printf '%s\n' 'int kept(void) { return 24; }' >kept.c
+xcrun clang -c kept.c
+xcrun ar -rcs different.a kept.o
+if node "$reader" test.map test-program different.a >wrong-reference.log 2>&1; then exit 1; fi
+grep -F 'no matching reference for kept.o' wrong-reference.log >/dev/null
+printf '%s\n' 'Live object, dead stripping, product mismatch and reference mismatch checks passed.'
