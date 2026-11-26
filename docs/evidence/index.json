@@ -1420,7 +1420,7 @@
         "scope": "scoped"
       },
       {
-        "record": "docs/evidence/safety/generated-correction-roundtrips-linux-20261126.json",
+        "record": "docs/evidence/safety/generated-correction-roundtrips-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2982,7 +2982,7 @@
         "scope": "complete"
       },
       {
-        "record": "docs/evidence/safety/generated-correction-roundtrips-linux-20261126.json",
+        "record": "docs/evidence/safety/generated-correction-roundtrips-20261126.json",
         "scope": "scoped"
       }
     ],
