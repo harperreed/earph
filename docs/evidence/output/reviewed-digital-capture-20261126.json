@@ -52,12 +52,48 @@
   "observed": [
     "The reference required a stable direct Core Audio identity and matching observed integer PCM formats. A logical ALSA opening could not issue a reference.",
     "The operator reviewed a specific capture point and a particular file revision. Changed bytes, an identical replacement file and a rewritten original required a fresh review.",
-    "The owner stored the reviewed result and digests. It kept the raw capture, path and capture-point description outside the ledger. Repeating a successful record returned the same receipt.",
+    "The offline command stored the reviewed result and digests. It kept the raw capture, path and capture-point description outside the ledger. Repeating a successful record returned the same receipt.",
     "The typed desktop received the idle owner\u2019s measured-evidence reply. A closed output reports unknown freshness for a previously measured native route."
   ],
   "limits": [
     "The synthetic capture exercises the software comparison only. No named physical DAC, digital return, firmware or analog path has been measured by this run.",
     "The operator attests the external wiring and recording provenance. Matching reference bytes alone cannot establish either.",
     "This method requires a stable native identity and a packed, interleaved mono or stereo integer PCM format."
-  ]
+  ],
+  "native_desktop": {
+    "source_commit": "b572919c7c69d698c69d53d8a7bcc6307c66afc3",
+    "command": "scripts/check-macos-desktop --output NEW_PRIVATE_DIRECTORY",
+    "exit": 0,
+    "passed_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "product_sha256": {
+      "earph-engine": "ddcfb09716b5bc601d7159be9f02318339c73ade6c598bfed279e95b86daeb96",
+      "earph-desktop": "7df438218ce871f97e731136bba9e7d4eca8d6f6948579810895209cb2f4b122"
+    },
+    "log_sha256": "f34c6d2b685fec0a0e6b437b47e8d61989ec6d136014e33bd54a2ab23c90cfb5",
+    "boundary": "Uninstalled products, regenerated bindings and a private owner. No audio device was opened."
+  }
 }
