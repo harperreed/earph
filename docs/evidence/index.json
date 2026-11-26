@@ -1754,6 +1754,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/active-playback.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-compiled-signal-path-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -1931,6 +1935,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-compiled-signal-path-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2551,6 +2559,10 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/active-playback.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-compiled-signal-path-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3251,6 +3263,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-compiled-signal-path-20261126.json",
         "scope": "scoped"
       }
     ],

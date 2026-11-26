@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "The native Mac inspector rendered compiler facts and missing-node reasons from two captured owner reports. A live idle Mac owner supplied the unresolved case.",
+  "source_commit": "f000b6f8b3b22cc6d0fd33e8e60897b1d2d0585b",
+  "requirement_ids": ["CTL-03", "OBS-02"],
+  "requirements": {"CTL-03": "partial", "OBS-02": "partial"},
+  "acceptance_ids": ["AC-37", "AC-38"],
+  "acceptance": {"AC-37": "partial", "AC-38": "partial"},
+  "native_check": {
+    "command": "scripts/check-macos-desktop --output NEW_PRIVATE_DIRECTORY",
+    "platform": "arm64 macOS 27.2.1, Xcode 27.2, Apple Swift 6.4.2",
+    "passed_stages": 23,
+    "exit": 0,
+    "desktop_sha256": "b6559cd5ff39c80d340b61311e49dc9afa47d014ba45aa15d10cbd478b747eb7",
+    "engine_sha256": "861e2ea42de432ef7c959a9c40e87b36502926686b248ea882e044243f88f49a",
+    "presentation_test_sha256": "491a009142d8d548d8cb8557558ca1239cff20e52de271dd4198c643a5a67cf8",
+    "view_test_sha256": "faf79db8f8667bc05272e65c94d124fea95fbf3a5bcb7c54a1c1e05777c0402d",
+    "view_log_sha256": "1c6eb57e51630dc554337e8c2e13662dffcb2c5d5f79e31b40a7fb44c38b8a25",
+    "owner_regression_test_sha256": "ce293ae1353e9136dddce007c34c9dc0f619942a14eff300beef3d284d5b3fe8",
+    "idle_owner_report_sha256": "96dfffee0f6c2aed761f20483e0cc39b0bbfeca36fe5238c549abfb70dd0adb5"
+  },
+  "recorded_input": {
+    "path": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+    "sha256": "9c67ba5671d040625b5f59147aa7184b1f6546d0b4d30c3a82ce222b8cca1564",
+    "scope": "The test passed the fixed-rate and streaming resolved subtrees from the real Linux owner to the same SwiftUI view the Mac Diagnostics screen uses."
+  },
+  "observations": [
+    "Vision read the fixed-rate node heading, linear gain 0.5, bypass on, three-frame path latency and integer-output conversion reason from the test window.",
+    "Vision read Not observed for missing streaming node details, alongside the authored conversion reason and the explicit no-dither policy.",
+    "The presentation test compared exact node aliases, version, format, gain, bypass, path latency, conversion and unavailable reason.",
+    "The live Mac owner held an inactive saved profile. The inspector presenter returned Unknown for node and conversion details."
+  ],
+  "limits": [
+    "The active reports came from the recorded Linux software route. The Mac owner remained idle. No physical output or independently measured timing was involved.",
+    "The streaming report includes conversion reasons. Its schema does not provide compiled per-node details. This remains open for mixed-rate paths."
+  ]
+}

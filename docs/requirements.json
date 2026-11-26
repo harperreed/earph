@@ -1371,7 +1371,8 @@
         "evidence/desktop/native-diagnostics-macos-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
-        "evidence/desktop/linux-queue-visibility/active-playback.json"
+        "evidence/desktop/linux-queue-visibility/active-playback.json",
+        "evidence/desktop/macos-compiled-signal-path-20261126.json"
       ]
     },
     {
@@ -1512,7 +1513,8 @@
         "evidence/desktop/signal-path-linux-20261119.json",
         "evidence/diagnostics/signal-path-comparison-20261124.json",
         "evidence/diagnostics/native-signal-path-20261124.json",
-        "evidence/desktop/macos-signal-path-formats-20261126.json"
+        "evidence/desktop/macos-signal-path-formats-20261126.json",
+        "evidence/desktop/macos-compiled-signal-path-20261126.json"
       ]
     },
     {
@@ -2776,7 +2778,8 @@
         "evidence/desktop/native-diagnostics-macos-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
-        "evidence/desktop/linux-queue-visibility/active-playback.json"
+        "evidence/desktop/linux-queue-visibility/active-playback.json",
+        "evidence/desktop/macos-compiled-signal-path-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2796,7 +2799,8 @@
       "evidence": [
         "evidence/diagnostics/signal-path-comparison-20261124.json",
         "evidence/diagnostics/native-signal-path-20261124.json",
-        "evidence/desktop/macos-signal-path-formats-20261126.json"
+        "evidence/desktop/macos-signal-path-formats-20261126.json",
+        "evidence/desktop/macos-compiled-signal-path-20261126.json"
       ],
       "requirement_ids": [
         "OBS-01",

@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Mac inspector showed a recorded fixed-rate graph’s gain, bypass and latency. A streaming report showed its conversion reasons and missing node details. All 23 native desktop stages passed. [Mac signal-path inspector](../../evidence/desktop/macos-compiled-signal-path-20261126.json)
+
 - On the Linux i7-8809G, all ten prepared DSP workloads met the 70% CPU margin over one million measured blocks. The highest p99.9 used 30.12% of the block period. No block exceeded its deadline. [Linux prepared DSP timing](../../evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json)
 - Whole local PCM worker steps delivered all 98,305 source frames byte-for-byte. All 1,365 writes from a retained packet had zero Rust heap operations. The 85 refills allocated, 86 writes freed their packet, and 14 source reads ran on the worker thread. Local file decoding remains open under ARCH-05. [Complete PCM worker measurement](../../evidence/foundation/ordinary-pcm-render-step-20261126.json)
 - During active private PCM playback, all 24 Linux queue edits applied. The CLI took 66.3 ms p95 and the painted queue took 244.7 ms p95. Accessibility observed the queue in 606.1 ms p95. [Active queue measurements](../../evidence/desktop/linux-queue-visibility/active-playback.json)
