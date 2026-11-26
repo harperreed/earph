@@ -3,7 +3,14 @@
 `earph_network::sendspin` owns one explicitly started, roleless outbound connection.
 It drives the existing `ClientSession` through an unsplit WebSocket.
 It creates one current-thread Tokio runtime and one operating-system thread.
-It adds no application startup path, listener, discovery, source, or output owner.
+The CLI requests discovery separately from the transport.
+
+To find a server, run `earph sendspin discover --interface INDEX` with a positive OS interface index.
+The command asks the native service for `_sendspin-server._tcp.local.` on that interface.
+It prints up to 16 permitted numeric WebSocket URLs, one per line.
+A browse lasts up to five seconds. Empty output means it found no usable candidate.
+On Linux the system bus and an existing Avahi daemon must be available.
+Use a selected URL with `earph sendspin pair --server URL`. Start playback separately.
 
 Call `SendspinConnectPermit::new` with an opaque owner, nonzero connection and grant generations, expiry, endpoint, and pins.
 The endpoint must use explicit `ws`, a nonzero port, and an absolute path.
@@ -380,7 +387,7 @@ The pinned server's own check of a player state did not run, because `aiosendspi
 A Sendspin server owns its queue. Earph keeps no copy of that queue and sends the server transport commands only.
 The local queue stays apart. No upstream command reads or changes it, and no local-queue command goes upstream.
 
-The controller role is off by default, because no real server has run it yet.
+The controller role is off by default. Music Assistant 2.10.12 accepted upstream Next and Seek from Earph. [Queue authority record](evidence/network/ac19-linux-20261126/queue-authority-events.json)
 `sources.sendspin.start { ..., controller: true }` declares it, and `earph sendspin --controller` sends that.
 An absent field declares the player role alone. A reconnect keeps the choice of the session.
 Without the option:

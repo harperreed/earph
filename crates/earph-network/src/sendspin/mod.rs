@@ -3,7 +3,9 @@
 #[cfg(target_os = "macos")]
 pub mod bonjour;
 mod clock;
+mod discovery;
 pub use clock::{ClockConfiguration, ClockObservation, MonotonicDomain};
+pub use discovery::discovery_path;
 mod player;
 mod policy;
 pub use player::PlayerObservation;

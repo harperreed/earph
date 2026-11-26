@@ -1,6 +1,7 @@
 // ABOUTME: Plays local files through the Engine from one command and reports what happened.
 // ABOUTME: Gives people and test scripts a small, direct way to exercise real playback.
 #![forbid(unsafe_code)]
+mod discovery;
 mod link;
 mod pairing;
 mod play;
@@ -34,9 +35,11 @@ usage: earph [--runtime DIRECTORY] COMMAND
                  --correct-drift lets it drop and repeat single frames to follow that clock.
                  No capture has qualified that correction, and a strict output refuses it.
                  --controller declares the controller role, so pause, resume, next, previous,
-                 and seek can go to the server. No real server has qualified it, so it is off.
+                 and seek can go to the server when offered. The role is off by default.
                  The address must be numeric. Loopback, 100.64.0.0/10, and wss are refused.
                  Exit status: 0 ended, 1 failed, 130 interrupted.
+  sendspin discover --interface INDEX
+                 List candidate server URLs on one interface. Pair with a chosen URL separately.
   sendspin init  Create this player's Sendspin identity in an empty credential store.
   sendspin token Print the pairing token. It is a permanent secret for the server's player setup.
   sendspin pair --server ws://IP:PORT/PATH [--timeout SECONDS]
@@ -77,6 +80,7 @@ pub struct Arguments {
     pub controller: bool,
     pub json: bool,
     pub server: Option<String>,
+    pub browse_interface: Option<i32>,
     pub server_key: Option<String>,
     pub credential_helper: Option<String>,
     pub credential_store: Option<String>,
@@ -124,6 +128,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
         controller: false,
         json: false,
         server: None,
+        browse_interface: None,
         server_key: None,
         credential_helper: None,
         credential_store: None,
@@ -151,6 +156,18 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
             }
             "--period" => arguments.period = Some(frames("--period", value("--period")?)?),
             "--buffer" => arguments.buffer = Some(frames("--buffer", value("--buffer")?)?),
+            "--interface" => {
+                let index = raw
+                    .next()
+                    .and_then(|v| v.parse::<i32>().ok())
+                    .filter(|v| *v > 0);
+                if index.is_none() || arguments.browse_interface.is_some() {
+                    return Err(Failure::usage(
+                        "--interface needs one positive interface index",
+                    ));
+                }
+                arguments.browse_interface = index;
+            }
             "--server" => arguments.server = Some(value("--server")?),
             "--server-key" => arguments.server_key = Some(value("--server-key")?),
             "--credential-helper" => {
@@ -177,6 +194,13 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
             _ if arguments.command.is_empty() => arguments.command = argument,
             _ => arguments.positional.push(argument),
         }
+    }
+    if arguments.browse_interface.is_some()
+        && !(arguments.command == "sendspin" && arguments.positional.as_slice() == ["discover"])
+    {
+        return Err(Failure::usage(
+            "--interface applies only to sendspin discover",
+        ));
     }
     if !arguments.runtime.is_absolute() {
         arguments.runtime = std::env::current_dir()

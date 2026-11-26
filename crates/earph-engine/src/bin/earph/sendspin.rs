@@ -53,6 +53,9 @@ pub fn store(arguments: &Arguments) -> Outcome<StoreConfiguration> {
 pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
     match arguments.positional.as_slice() {
         [] => {}
+        [step] if step == "discover" => {
+            return crate::discovery::run(arguments.browse_interface, interrupted);
+        }
         [step] if step == "init" => return pairing::init(arguments),
         [step] if step == "token" => return pairing::token(arguments),
         [step] if step == "pair" => return pairing::pair(arguments, interrupted),

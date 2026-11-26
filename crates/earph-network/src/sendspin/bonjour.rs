@@ -18,19 +18,21 @@ type Services = BTreeMap<CString, Option<Service>>;
 const MAX_RECORDS: usize = 16;
 
 fn txt_path(mut data: &[u8]) -> Option<&[u8]> {
-    let mut path = None;
-    while let Some((&size, rest)) = data.split_first() {
-        let (item, remaining) = rest.split_at_checked(size as usize)?;
-        let equal = item.iter().position(|v| *v == b'=');
-        if item[..equal.unwrap_or(item.len())].eq_ignore_ascii_case(b"path") {
-            if path.is_some() {
-                return None;
+    let fields = std::iter::from_fn(|| {
+        let (&size, rest) = data.split_first()?;
+        let parts = rest.split_at_checked(usize::from(size));
+        match parts {
+            Some((field, remaining)) => {
+                data = remaining;
+                Some(Some(field))
             }
-            path = Some(&item[equal? + 1..]);
+            None => {
+                data = &[];
+                Some(None)
+            }
         }
-        data = remaining;
-    }
-    path.filter(|p| !p.is_empty())
+    });
+    super::discovery_path(fields)
 }
 
 unsafe extern "C" fn browsed(
