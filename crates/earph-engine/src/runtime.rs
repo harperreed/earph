@@ -177,14 +177,32 @@ pub(crate) fn write_checkpoint(
     token: &str,
     bytes: &[u8],
 ) -> Result<(), EngineError> {
-    checkpoint_transaction(directory, token, bytes, || Ok(())).map_err(CheckpointError::error)
+    checkpoint_transaction(directory, token, bytes, || Ok(()))
+        .map(drop)
+        .map_err(CheckpointError::error)
 }
+/// Restore the exact settled bytes, including the logical absence of an initial checkpoint.
+pub(crate) fn withdraw_checkpoint(
+    directory: &Path,
+    token: &str,
+    previous: Option<&str>,
+) -> Result<(), EngineError> {
+    if let Some(previous) = previous {
+        return write_checkpoint(directory, token, previous.as_bytes());
+    }
+    let absent = encode_record(&RecoveryRecord::Pending {
+        schema_version: 1,
+        previous: None,
+    })?;
+    write_atomic(directory, RECOVERY_FILE, token, &absent)
+}
+/// Return the prior settled checkpoint when later execution can still decline a committed command.
 pub(crate) fn checkpoint_transaction(
     directory: &Path,
     token: &str,
     bytes: &[u8],
     validate: impl FnOnce() -> Result<(), EngineError>,
-) -> Result<(), CheckpointError> {
+) -> Result<Option<String>, CheckpointError> {
     checkpoint_transaction_with_sync(directory, token, bytes, validate, &mut sync_directory)
 }
 fn checkpoint_transaction_with_sync(
@@ -193,7 +211,7 @@ fn checkpoint_transaction_with_sync(
     bytes: &[u8],
     validate: impl FnOnce() -> Result<(), EngineError>,
     sync: &mut impl FnMut(&Path) -> std::io::Result<()>,
-) -> Result<(), CheckpointError> {
+) -> Result<Option<String>, CheckpointError> {
     let storage = CheckpointError::Storage;
     if bytes.len() > MAX_CHECKPOINT_BYTES {
         return Err(storage(INVALID));
@@ -240,7 +258,8 @@ fn checkpoint_transaction_with_sync(
         return Err(CheckpointError::Rejected(error));
     }
     settle_checkpoint(directory, &format!("{token}-settled"), bytes, sync)
-        .map_err(|_| storage(UNCERTAIN))
+        .map_err(|_| storage(UNCERTAIN))?;
+    Ok(previous)
 }
 
 pub(crate) fn directory(path: &Path, create: bool) -> Result<PathBuf, EngineError> {
@@ -764,6 +783,19 @@ mod tests {
         checkpoint_transaction_with_sync(&path, "new", b"new", || Ok(()), &mut fail_syncs(2, 1))
             .unwrap();
         assert_eq!(read_checkpoint(&path, "restart").unwrap().unwrap(), b"new");
+    }
+    #[test]
+    fn friendly_entry_seek_withdrawal_can_restore_logical_absence() {
+        let path = fixture();
+        let prior = checkpoint_transaction(&path, "staged", b"candidate", || Ok(())).unwrap();
+        assert!(prior.is_none());
+        withdraw_checkpoint(&path, "withdraw", prior.as_deref()).unwrap();
+        assert!(read_checkpoint(&path, "restore").unwrap().is_none());
+        write_checkpoint(&path, "next", b"next").unwrap();
+        assert_eq!(
+            read_checkpoint(&path, "restore-next").unwrap().unwrap(),
+            b"next"
+        );
     }
     #[test]
     fn first_uncertain_checkpoint_preserves_logical_absence_until_a_successful_write() {

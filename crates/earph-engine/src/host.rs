@@ -324,6 +324,7 @@ pub(crate) fn serve(
                             &bytes,
                             || Ok(()),
                         )
+                        .map(drop)
                         .map_err(|error| {
                             if let runtime::CheckpointError::Storage(error) = error {
                                 persistence_error = Some(error);
@@ -437,8 +438,6 @@ impl OwnerControl<'_> {
             );
         let capacity =
             !needs_worker || worker.has_capacity_for(safety, 1 + usize::from(replacing_network));
-        let prior_checkpoint =
-            matches!(command.payload, Command::SeekEntry { .. }).then(|| session.checkpoint());
         let view = worker.view.clone();
         let mut persistence_error = None;
         let mut dispatched_early = false;
@@ -532,7 +531,7 @@ impl OwnerControl<'_> {
                 &bytes,
                 || {
                     // A guarded seek edits no queue. Its native cursor check follows durable publication.
-                    if prior_checkpoint.is_some() {
+                    if matches!(command.payload, Command::SeekEntry { .. }) {
                         return Ok(());
                     }
                     let acquired = view.lock().map_err(|_| IO)?;
@@ -541,12 +540,12 @@ impl OwnerControl<'_> {
                     Ok(())
                 },
             );
-            if let Err(error) = persisted {
+            let prior = persisted.map_err(|error| {
                 if let runtime::CheckpointError::Storage(error) = error {
                     persistence_error = Some(error);
                 }
-                return Err(error.error());
-            }
+                error.error()
+            })?;
             if let Command::SeekEntry { entry_id, position } = &command.payload {
                 let settings = Settings {
                     pcm_processing: staged.has_pcm_processing(),
@@ -555,12 +554,10 @@ impl OwnerControl<'_> {
                 };
                 if let Err(error) = worker.seek_entry(settings, entry_id.clone(), *position) {
                     // The worker declined before moving a cursor. Restore the durable revision as well.
-                    let bytes =
-                        serde_json::to_vec(prior_checkpoint.as_ref().ok_or(IO)?).map_err(|_| IO)?;
-                    if let Err(storage) = runtime::write_checkpoint(
+                    if let Err(storage) = runtime::withdraw_checkpoint(
                         directory,
                         &format!("{token}-seek-withdrawn"),
-                        &bytes,
+                        prior.as_deref(),
                     ) {
                         persistence_error = Some(storage);
                         return Err(storage);
@@ -2029,7 +2026,8 @@ pub(crate) mod tests {
             },
         );
         let before = session.snapshot();
-        let prior = serde_json::to_vec(&session.checkpoint()).unwrap();
+        // Keep the exact settled encoding. The live session only knows its semantic values.
+        let prior = serde_json::to_vec_pretty(&session.checkpoint()).unwrap();
         let mut candidate = session.clone();
         assert_eq!(
             candidate.submit_graph(seek.clone(), 8).status,
