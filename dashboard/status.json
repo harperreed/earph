@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T18:07:04.177Z",
-  "headline": "Pause, resume and seeking passed the Linux playback tests.",
+  "updated_at": "2026-11-26T18:15:52.315Z",
+  "headline": "Earph now tracks which audio formats an output has actually used.",
   "focus": "Normal PCM playback works in software tests. The next listening check is to change tracks on Bluetooth headphones. Earph still cannot play DSD to a real DAC.",
-  "summary": "If the next song can’t play, Earph finishes the current song and marks the one that needs attention. Add a moved file from its new location, or try a fresh copy if it is damaged. Seeking during playback still needs a check on a named Mac audio output. First-time Music Assistant pairing from the desktop is planned.",
+  "summary": "Earph records the formats a device reports, the format it opened, and whether playback sent audio through that output. It keeps recordings reviewed by a tester separate. The team still needs an independent digital recording from a named physical DAC to verify what reached it.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -1791,6 +1791,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Software checks for tracking device formats are complete",
+      "detail": "A changed environment or USB port can invalidate a previous result. Physical DAC verification remains open. Local main passes 34 of 59 requirements and 24 of 41 scenarios. Sixteen requirements still need software checks."
+    },
     {
       "title": "The listening guide explains why the queue can stop",
       "detail": "It gives recovery steps for missing, damaged and unsupported files and a disconnected output. A desktop Join can use an already-configured Music Assistant server. First-time setup still uses the CLI."
