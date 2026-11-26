@@ -1737,6 +1737,10 @@
       {
         "record": "docs/evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-server-queue-and-track-join-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -1888,6 +1892,10 @@
       },
       {
         "record": "docs/evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-server-queue-and-track-join-linux-20261126.json",
         "scope": "scoped"
       }
     ],

@@ -1727,7 +1727,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/release/gate-linux-20261123.json",
-        "evidence/release/integrated-shared-output-and-controls-linux-20261126.json"
+        "evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
+        "evidence/release/integrated-server-queue-and-track-join-linux-20261126.json"
       ]
     },
     {
@@ -2612,7 +2613,8 @@
       "status": "partial",
       "evidence": [
         "evidence/release/gate-linux-20261123.json",
-        "evidence/release/integrated-shared-output-and-controls-linux-20261126.json"
+        "evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
+        "evidence/release/integrated-server-queue-and-track-join-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "source_commit": "2a1aa0bde75a75fc5766c8c726329e127f192164",
+  "scope": "Serial Linux verification of the integrated Sendspin desktop controls and compatible PCM queue join.",
+  "verification": {
+    "format": "pass",
+    "strict_workspace_clippy": "pass",
+    "engine_build": "pass",
+    "test_summaries": 208,
+    "passed_test_results": 2218,
+    "failed_test_results": 0,
+    "ignored_test_results": 23,
+    "count_note": "Rust summaries include child test processes.",
+    "cases": [
+      "desktop_preserves_the_active_server_offer_and_its_seek_units",
+      "desktop_routes_only_offered_server_actions_and_rejects_a_replaced_owner",
+      "compatible_playback_uses_its_reserved_track_while_the_queue_is_locked"
+    ],
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 509,
+        "records": 213,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "hashes": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "a8bb287fc3723adcdc391e757d3c9cdf032c220b81236aa0a14429fec114fdbb",
+      "build.log": "4e87ab19b1b2958befc23ccec3ba1e97d3b9ebe5ebf77444b88562e968067ee3",
+      "workspace.log": "7bc455e25a739328badcb6f9da369e0378ab44df620b937d41068a16fcd9ed3b"
+    }
+  },
+  "omitted_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": "Both process-kill sweeps remain excluded on the shared Linux desktop. The Music Assistant and native Mac qualifications have separate source and binary identities."
+}
