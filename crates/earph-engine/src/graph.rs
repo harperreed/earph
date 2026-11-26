@@ -841,14 +841,22 @@ fn prepare(
         if streaming { 0 } else { PREPARATION_SCRATCH },
         asset_scratch,
     ])?;
+    let engine_limit = crate::local_decode_budget::graph_allowance(
+        LIMIT,
+        snapshot.source == Some(earph_core::control::SourceKind::LocalFile),
+    );
     let preparation_limit = request
         .profile_application
         .as_ref()
-        .map_or(LIMIT, |a| LIMIT.min(a.latency.max_preparation_bytes));
+        .map_or(engine_limit, |a| {
+            engine_limit.min(a.latency.max_preparation_bytes)
+        });
     let resident_limit = request
         .profile_application
         .as_ref()
-        .map_or(LIMIT, |a| LIMIT.min(a.latency.max_resident_bytes));
+        .map_or(engine_limit, |a| {
+            engine_limit.min(a.latency.max_resident_bytes)
+        });
     let steady_fixed = sum(&[
         backend_audio_bytes,
         existing_route_bytes,

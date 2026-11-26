@@ -29,6 +29,7 @@ pub use sendspin_runtime::SendspinConfiguration;
 pub mod sendspin_schedule;
 mod sendspin_volume;
 pub use renderer::{RendererConfiguration, RendererListen};
+mod local_decode_budget;
 mod runtime;
 pub mod stream_render;
 mod transport;

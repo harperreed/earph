@@ -3,6 +3,12 @@
 use earph_engine::{assets, stream_render};
 #[path = "support/graphs.rs"]
 mod graph_fixtures;
+#[path = "../src/local_decode_budget.rs"]
+#[allow(
+    dead_code,
+    reason = "This target exercises graph admission without spawning local decoders."
+)]
+mod local_decode_budget;
 mod support;
 mod graph {
     include!("../src/graph.rs");
@@ -2088,4 +2094,26 @@ fn diagnostic_review_core_decoder_preserves_actual_compiler_outer_format_contrac
             "decoder accepted {field}.{parameter}"
         );
     }
+}
+
+#[test]
+fn local_decoder_storage_reduces_the_remaining_engine_graph_budget() {
+    let mut state = snapshot();
+    state
+        .observation
+        .pcm_mut()
+        .unwrap()
+        .backend
+        .as_mut()
+        .unwrap()
+        .audio_storage_bytes = 247 << 20;
+    let mut job = request(&state, serde_json::json!({"kind":"bypass"}));
+    job.validate_only = true;
+    let mut service = GraphService::spawn(None).unwrap();
+    service.submit(job, state, active_source()).unwrap();
+    let result = completion(&mut service).result;
+    assert_eq!(
+        result.err().map(|error| error.code),
+        Some(ErrorCode::ResourceBudgetExceeded)
+    );
 }
