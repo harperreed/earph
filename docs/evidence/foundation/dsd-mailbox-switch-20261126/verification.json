@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-reader-mailbox-switch-linux-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "prior_receipt": {
+    "path": "docs/evidence/foundation/dsd-track-switch-20261126/verification.json",
+    "sha256": "cf289b681a3a7e325bfe3a9e2b153c254803d56106424b91c20b933f3a928e8f",
+    "product_source": "587475280d1bf012bb03a35f68a491a599704423",
+    "matched_summary_sha256": "d8f63ff89b25377ba63e634c0cc68ebb2ec23fd9b3a6717465a67b00ff3cfd76"
+  },
+  "product_source": "18405331e7b63a9cbc95d192a611274b9f7bd341",
+  "operator_source": "fb65a62fcae827aa7b4bb136302b6eb77201cf02",
+  "outcome": "The complete warmed renderer performed zero Rust heap allocations or frees through a late live compatible DSD track switch and all measured ordinary writes. The prior matched trace allocated four times on reservation and freed four times on switching tracks.",
+  "method": "A private Linux ALSA file/null endpoint received stereo DoP at 176400 Hz. The owner started with track A. At 310 submitted frames the fixture added B to the live queue. B inverted the DSD data of A. The original byte oracle checked every marker and payload. The thread-local counter enclosed each complete step_authorized call. Queue edits, sampling output and formatting occurred outside that interval.",
+  "geometry": {
+    "frames": 4102,
+    "bytes": 24612,
+    "transition_frame": 2051,
+    "period_frames": 31,
+    "dsd_rate_hz": 2822400,
+    "source_sha256": [
+      "359b974b1e463e9d33aab60e88ee60cc166f7fff4d53ba5f2655c5d651516ae2",
+      "c4fad207827f301b472efeefb4cb4203dea473a83400b571bdb7e880f72eb839"
+    ],
+    "capture_sha256": "9f0d12fad77a8d7e9103d250cc8a90b86a388ccf47a1c0f60df1bf02c8aa4300",
+    "original_equal_content_sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5",
+    "retained_spans_capacity": 256,
+    "warmed_renderer_read_syscalls": 0
+  },
+  "phase_columns": [
+    "calls",
+    "submitted_frames",
+    "renderer_allocations",
+    "renderer_frees"
+  ],
+  "baseline": {
+    "first-a": [
+      1,
+      31,
+      64,
+      50
+    ],
+    "write": [
+      131,
+      4009,
+      0,
+      0
+    ],
+    "pending": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "reserve": [
+      1,
+      0,
+      4,
+      0
+    ],
+    "ready": [
+      1,
+      31,
+      0,
+      0
+    ],
+    "switch": [
+      1,
+      0,
+      0,
+      4
+    ],
+    "first-b": [
+      1,
+      31,
+      0,
+      0
+    ],
+    "terminal": [
+      1,
+      0,
+      0,
+      11
+    ]
+  },
+  "candidate": {
+    "first-a": [
+      1,
+      31,
+      64,
+      50
+    ],
+    "write": [
+      131,
+      4009,
+      0,
+      0
+    ],
+    "pending": [
+      4,
+      0,
+      0,
+      0
+    ],
+    "reserve": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "ready": [
+      1,
+      31,
+      0,
+      0
+    ],
+    "switch": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "first-b": [
+      1,
+      31,
+      0,
+      0
+    ],
+    "terminal": [
+      1,
+      0,
+      0,
+      8
+    ]
+  },
+  "candidate_sections": {
+    "lookup": {
+      "calls": 82,
+      "allocations": 0,
+      "frees": 0
+    },
+    "createOpening": {
+      "calls": 1,
+      "allocations": 0,
+      "frees": 0
+    },
+    "pollOpening": {
+      "calls": 2,
+      "allocations": 0,
+      "frees": 0
+    },
+    "dropOpening": {
+      "calls": 1,
+      "allocations": 0,
+      "frees": 0
+    },
+    "appendSpan": {
+      "calls": 1,
+      "allocations": 0,
+      "frees": 0
+    },
+    "replaceTrack": {
+      "calls": 1,
+      "allocations": 0,
+      "frees": 0
+    },
+    "acceptEntry": {
+      "calls": 1,
+      "allocations": 0,
+      "frees": 0
+    }
+  },
+  "capture_verification": {
+    "summary_sha256": "ffd69fa5ffd2461c356f17daf39da83bb5b808154b14ff7a9e0707ef7b3c935a",
+    "stdout_sha256": "4a14236a2871651db6217bad0b2c569c565cf5256cb19ec630b6ca90c2b6a6f4",
+    "build_and_test_log_sha256": "7b792d43bc4e2935beec3abc199f61a1774ba60579b86d2e2628181a166fd890",
+    "annotated_source_sha256": "54af6cc3f0159beb72bc7193fbbbd2dc298b4b3c02dd3b097afe3c3c3983bc7b"
+  },
+  "focused_tests": {
+    "worker": {
+      "passed": 30,
+      "log_sha256": "1b1a8dccf05379d173040e49502923693f669f6be8ef7d43b483b46deb8f73d9"
+    },
+    "pool": {
+      "passed": 6,
+      "log_sha256": "443192006974a72153723ddcabaad8cd43edf32e05e73af59024784e4ebd3d9d"
+    },
+    "output": {
+      "passed": 2,
+      "log_sha256": "992dbe118ffdcb353c890f0d3a2324ba3bbbbb109827d7b4b9254572cbadb1d8"
+    },
+    "owner": {
+      "passed": 3,
+      "log_sha256": "76c1c0d25e517d6ed01b200f6e51222caa3f3aa4a1a41fc743017009de458ff5"
+    },
+    "mac/green": {
+      "passed": 2,
+      "log_sha256": "9aeb0eab06ed3baa1884be3ba54fb8260b7009e77e1bfbab97c3678e3bdfaa62"
+    }
+  },
+  "recovery": "A stalled reader with a full two-reply FIFO can retire without blocking the renderer. Linux tests cancelled a real DFF decoder with unread frames and reused its exact mailbox for distinct B samples. Three borrowed packets retained their decoder credits through cancellation and EOF. Linux tests compared decoder read counts across cancellation. The portable tests covered nonblocking contention, repeated retirement and producer disconnection after queued replies.",
+  "negative_cases": {
+    "matched_linux_baseline": {
+      "allocations": 4,
+      "frees": 4,
+      "log_sha256": "92cbd2784261c34ae6e075da04c3910bd7a902df4498c00fadc9378a0ba75f62"
+    },
+    "lost_producer_arm64": {
+      "result": "The test failed when an empty disconnected mailbox returned Pending. The submitted producer guard restored the typed failure after delivery of earlier replies.",
+      "log_sha256": "e703bc14849c789a34e9a7cbe778f343eaff6e5feeff13ae40c073f5fa695a81"
+    }
+  },
+  "fmt": "pass",
+  "strict_engine_all_targets_clippy": {
+    "result": "pass",
+    "log_sha256": "1f215bd0f99da489da47661fc3e36cd7bdab2fa5a84a81fcfd5cc0c6de8b9fca"
+  },
+  "reproduce": [
+    "Run docs/evidence/foundation/dsd-mailbox-switch-20261126/qualify PRODUCT_SOURCE NEW_OUTPUT_DIRECTORY with a private offline Linux Cargo runner.",
+    "Run the prior receipt operator at its recorded source and check its summary using check-transition.mjs to reproduce the four allocations and four frees."
+  ],
+  "limits": [
+    "The first native write and terminal cleanup have separate measured heap counts. Startup, shutdown, unrelated formats and control commands remain outside this warmed interval.",
+    "The allocator measured the invoking Rust renderer thread. Decoder and native-library heap activity, hardware, hard scheduling bounds and acoustic output remain outside the test. The OS read count covers the warmed renderer only."
+  ],
+  "independent_check": "A separate reader parsed the two captured DSDIFF files and verified all 8,204 B payload bytes invert A. All 24,612 output bytes matched the DSD payload order and alternating DoP markers. The reviewer recounted 141 complete calls. The 139 interior calls each measured zero Rust allocations and frees. The first native write measured 64 allocations and 50 frees. Terminal cleanup measured eight frees."
+}
