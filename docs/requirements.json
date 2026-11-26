@@ -1104,7 +1104,8 @@
         "evidence/safety/usb-mixer-topology-20261126/verification.json",
         "evidence/safety/open-pcm-mixer-20261126/verification.json",
         "evidence/safety/alsa-driver-gain-20261126/verification.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/safety/owner-driver-gain-20261126/verification.json"
       ]
     },
     {
@@ -2715,7 +2716,8 @@
         "evidence/safety/usb-mixer-topology-20261126/verification.json",
         "evidence/safety/open-pcm-mixer-20261126/verification.json",
         "evidence/safety/alsa-driver-gain-20261126/verification.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/safety/owner-driver-gain-20261126/verification.json"
       ],
       "requirement_ids": [
         "SAFE-01",

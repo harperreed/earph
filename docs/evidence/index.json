@@ -1468,6 +1468,10 @@
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/owner-driver-gain-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-04": [
@@ -2669,6 +2673,10 @@
       },
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/owner-driver-gain-20261126/verification.json",
         "scope": "scoped"
       }
     ],

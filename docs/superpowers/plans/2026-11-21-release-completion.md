@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The muted owner read −0.50 dB on both channels of its selected virtual USB output. Stop and reopen made a pending result stale, helper timeout returned device unavailable, and unplug returned unknown. The peer output stayed closed. [Owner gain and isolation checks](../../evidence/safety/owner-driver-gain-20261126/verification.json)
+
 - The packaged Mac app and CLI reached the same owner with `EARPH_RUNTIME`. A second private trial verified startup at the existing Mac default. Both owners stayed muted and quit cleanly. [Packaged runtime selection](../../evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json)
 
 - The integrated desktop startup, DSD source handoff and ALSA driver read passed 2,310 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed ten native Mac Rust tests and all 23 desktop stages. [Integrated software checks](../../evidence/release/desktop-startup-dsd-handoff-linux-20261126.json)
@@ -223,7 +225,7 @@ These choices affect public behavior or local data retention. Independent releas
 - **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
 - **Installer shutdown.** The five-second wait starts after the installed quit helper exits. Decide whether the installer may terminate only its own hung helper. The current policy forbids signaling any process.
 
-During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. The ALSA adapter now reads the same two driver values on its open PCM. It returned unknown after unplug and submitted zero audio frames during the read. The owner still needs a device-epoch-bound query. [Adapter and guest tests](../../evidence/safety/alsa-driver-gain-20261126/verification.json) [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
+During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. The ALSA adapter now reads the same two driver values on its open PCM. It returned unknown after unplug and submitted zero audio frames during the read. [Adapter and guest tests](../../evidence/safety/alsa-driver-gain-20261126/verification.json) [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
 
 ## Gates that implementation cannot manufacture
 
