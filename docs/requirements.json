@@ -157,7 +157,8 @@
         "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
-        "evidence/release/sendspin-pcm-reuse-linux-20261126.json"
+        "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
+        "evidence/foundation/ordinary-pcm-render-step-20261126.json"
       ]
     },
     {
@@ -2006,7 +2007,8 @@
         "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
-        "evidence/release/sendspin-pcm-reuse-linux-20261126.json"
+        "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
+        "evidence/foundation/ordinary-pcm-render-step-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
