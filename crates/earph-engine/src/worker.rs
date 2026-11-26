@@ -23,6 +23,7 @@ use earph_core::{
 };
 use earph_media::LocalFile;
 mod dsd;
+mod dsd_reader;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/dsd_tests.rs"]
 mod dsd_tests;
@@ -3282,13 +3283,14 @@ fn run(
                         continue;
                     }
                     if matches!(dsd, Ok(Some(true))) {
-                        match dsd::DsdPlayback::prepare(
+                        match dsd::DsdPlayback::prepare_with_decoders(
                             settings,
                             entries,
                             cancel,
                             view.clone(),
                             progress.clone(),
                             &events,
+                            &mut local_decoders,
                         ) {
                             Ok(value) => playback = Some(ActiveSource::Dsd(Box::new(value))),
                             Err(error) => {

@@ -1,16 +1,16 @@
 // ABOUTME: Owns one admitted DSD reader, packer, pending carrier block, and native output.
 // ABOUTME: Tracks accepted source bits and closes each native instance without PCM gain or drain.
+use super::dsd_reader::{Opening, Packet, Reader};
 use super::*;
 use earph_core::dop::*;
-use earph_media::dsd::DsdFile;
 
 const INVALID: EngineError =
     EngineError::new(ErrorCode::AssetInvalid, "invalid DSD source frontier");
-const INCOMPATIBLE: EngineError = EngineError::new(
+pub(super) const INCOMPATIBLE: EngineError = EngineError::new(
     ErrorCode::FormatUnsupported,
     "DSD queue requires one supported source format",
 );
-const CANCELLED: EngineError =
+pub(super) const CANCELLED: EngineError =
     EngineError::new(ErrorCode::OperationCancelled, "DSD source cancelled");
 const UNQUALIFIED: EngineError = EngineError::new(
     ErrorCode::SafetyPolicyBlocked,
@@ -27,64 +27,77 @@ fn public_submission_authority(_: &SessionSnapshot) -> Result<SubmissionAuthorit
 }
 struct Track {
     entry: QueueEntry,
-    file: DsdFile,
+    file: Reader,
     format: DsdSourceFormat,
     total: u64,
     decoded: u64,
     sequence: u64,
 }
 impl Track {
-    fn open(
-        entry: QueueEntry,
+    fn poll(
+        opening: &mut Opening,
+        source: &SourceFiles,
         epochs: Epochs,
-        cancel: &AtomicBool,
+        position: u64,
         events: &SyncSender<Event>,
-    ) -> Result<Self, EngineError> {
-        if cancel.load(Ordering::Acquire) {
-            return Err(CANCELLED);
-        }
-        let admitted = (|| {
-            if !earph_media::is_dsd(Path::new(&entry.path))? {
-                return Err(INCOMPATIBLE);
-            }
-            let file = DsdFile::open(Path::new(&entry.path), epochs, MemoryBudget::default())?;
-            let format =
-                DsdSourceFormat::new(file.bit_rate_hz(), earph_core::audio::ChannelLayout::Stereo)?;
-            let total = file.total_samples();
-            Ok(Self {
-                entry: entry.clone(),
-                file,
-                format,
-                total,
-                decoded: 0,
-                sequence: 0,
-            })
-        })();
-        match admitted {
-            Ok(track) => {
-                if cancel.load(Ordering::Acquire) {
-                    return Err(CANCELLED);
-                }
+    ) -> Result<Option<Self>, EngineError> {
+        match opening.poll(&source.pool, &source.cancel) {
+            Ok(Some((file, format, total))) => {
                 item(
                     events,
                     epochs,
-                    &entry.id,
+                    &opening.entry.id,
                     PreparationStatus::DsdReady {
-                        format: track.format,
-                        total_source_bits: track.total,
+                        format,
+                        total_source_bits: total,
                     },
                 )?;
-                Ok(track)
+                Ok(Some(Self {
+                    entry: opening.entry.clone(),
+                    file,
+                    format,
+                    total,
+                    decoded: position,
+                    sequence: 0,
+                }))
             }
+            Ok(None) => Ok(None),
             Err(error) => {
                 item(
                     events,
                     epochs,
-                    &entry.id,
+                    &opening.entry.id,
                     PreparationStatus::Failed { code: error.code },
                 )?;
                 Err(error)
             }
+        }
+    }
+}
+struct SourceFiles {
+    pool: Arc<local_decode::Decoders>,
+    cancel: Arc<AtomicBool>,
+    limit: usize,
+}
+impl SourceFiles {
+    fn opening(&self, entry: QueueEntry, epochs: Epochs, position: Option<u64>) -> Opening {
+        Opening::new(entry, epochs, self.cancel.clone(), self.limit, position)
+    }
+    fn open(
+        &self,
+        entry: QueueEntry,
+        epochs: Epochs,
+        position: Option<u64>,
+        events: &SyncSender<Event>,
+    ) -> Result<Track, EngineError> {
+        let mut opening = self.opening(entry, epochs, position);
+        loop {
+            if let Some(track) =
+                Track::poll(&mut opening, self, epochs, position.unwrap_or(0), events)?
+            {
+                return Ok(track);
+            }
+            thread::sleep(Duration::from_millis(1));
         }
     }
 }
@@ -171,6 +184,8 @@ pub(super) struct DsdPlayback {
     output: Option<output::DsdOutput>,
     current: Track,
     next: Option<Track>,
+    files: SourceFiles,
+    opening: Option<Opening>,
     packer: Option<DopPacker>,
     pending: Option<Pending>,
     pub(super) settings: Settings,
@@ -194,6 +209,7 @@ impl Drop for DsdPlayback {
     }
 }
 impl DsdPlayback {
+    #[cfg(all(test, target_os = "linux"))]
     pub(super) fn prepare(
         settings: Settings,
         entries: Vec<QueueEntry>,
@@ -201,6 +217,17 @@ impl DsdPlayback {
         view: Arc<Mutex<PlanView>>,
         progress: Arc<LocalProgress>,
         events: &SyncSender<Event>,
+    ) -> Result<Self, EngineError> {
+        Self::prepare_with_decoders(settings, entries, cancel, view, progress, events, &mut None)
+    }
+    pub(super) fn prepare_with_decoders(
+        settings: Settings,
+        entries: Vec<QueueEntry>,
+        cancel: Arc<AtomicBool>,
+        view: Arc<Mutex<PlanView>>,
+        progress: Arc<LocalProgress>,
+        events: &SyncSender<Event>,
+        decoders: &mut Option<Arc<local_decode::Decoders>>,
     ) -> Result<Self, EngineError> {
         if cancel.load(Ordering::Acquire) {
             return Err(CANCELLED);
@@ -233,9 +260,30 @@ impl DsdPlayback {
         let metadata = PlanView::storage_bytes(&entries, entries.capacity())
             .and_then(|n| n.checked_add(size_of::<Self>()))
             .ok_or(INVALID)? as u64;
+        let spans = Vec::with_capacity(256);
+        let budget = settings
+            .snapshot
+            .profile_storage_bytes
+            .checked_add(metadata)
+            .and_then(|n| n.checked_add(DSD_WORKING_BYTES as u64))
+            .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
+            .and_then(|n| n.checked_add((spans.capacity() * size_of::<EntrySpan>()) as u64))
+            .ok_or(INVALID)?;
+        MemoryBudget::default().admit(usize::try_from(budget).map_err(|_| INVALID)?)?;
+        let period = settings
+            .snapshot
+            .output
+            .as_ref()
+            .ok_or(FAILED)?
+            .period_frames as usize;
+        let files = SourceFiles {
+            pool: local_decode::Decoders::for_worker(decoders)?.clone(),
+            cancel: cancel.clone(),
+            limit: 4096.min(period.checked_mul(2).ok_or(INVALID)?),
+        };
         let mut expected = None;
         for entry in &entries[index..] {
-            let track = Track::open(entry.clone(), epochs, &cancel, events)?;
+            let track = files.open(entry.clone(), epochs, None, events)?;
             if expected.is_some_and(|format| format != track.format) {
                 item(
                     events,
@@ -249,26 +297,19 @@ impl DsdPlayback {
             }
             expected = Some(track.format);
         }
-        let current = Track::open(entries[index].clone(), epochs, &cancel, events)?;
+        let current = files.open(entries[index].clone(), epochs, Some(0), events)?;
         let format = current.format;
         let accepted = SourceCursor {
             entry: current.entry.clone(),
             total: current.total,
             position: 0,
         };
-        let spans = Vec::with_capacity(256);
-        let budget = settings
-            .snapshot
-            .profile_storage_bytes
-            .checked_add(metadata)
-            .and_then(|n| n.checked_add(DSD_WORKING_BYTES as u64))
-            .and_then(|n| n.checked_add((spans.capacity() * size_of::<EntrySpan>()) as u64))
-            .ok_or(INVALID)?;
-        MemoryBudget::default().admit(usize::try_from(budget).map_err(|_| INVALID)?)?;
         let mut source = Self {
             output: None,
             current,
             next: None,
+            files,
+            opening: None,
             packer: None,
             pending: None,
             settings,
@@ -286,7 +327,7 @@ impl DsdPlayback {
             progress,
             reservation: QueueReservation { view, epochs },
         };
-        source.reset_source(events)?;
+        source.reset_stream(events)?;
         let observation = LocalPlaybackObservation::from(source.observe()?);
         emit(
             events,
@@ -349,6 +390,7 @@ impl DsdPlayback {
             .snapshot
             .profile_storage_bytes
             .checked_add(DSD_WORKING_BYTES as u64)
+            .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
             .and_then(|n| n.checked_add(adapter_bytes))
             .and_then(|n| n.checked_add(metadata as u64))
             .ok_or(INVALID)?;
@@ -358,18 +400,19 @@ impl DsdPlayback {
         if self.cancel.load(Ordering::Acquire) {
             return Err(CANCELLED);
         }
-        let mut current = Track::open(
+        let current = self.files.open(
             self.accepted.entry.clone(),
             self.epochs(),
-            &self.cancel,
+            Some(self.accepted.position),
             events,
         )?;
         if current.format != self.format || current.total != self.accepted.total {
             return Err(INCOMPATIBLE);
         }
-        current.file.seek(self.accepted.position, self.epochs())?;
-        current.decoded = self.accepted.position;
         self.current = current;
+        self.reset_stream(events)
+    }
+    fn reset_stream(&mut self, events: &SyncSender<Event>) -> Result<(), EngineError> {
         self.source_epochs = self.epochs();
         self.output_epochs = self.epochs();
         self.packer = Some(DopPacker::new(self.stream(), MemoryBudget::default())?);
@@ -397,6 +440,9 @@ impl DsdPlayback {
     ) -> Result<bool, EngineError> {
         if self.next.is_some() || self.finished {
             return Ok(true);
+        }
+        if self.opening.is_some() {
+            return self.poll_opening(events);
         }
         let (next, changed) = {
             let mut view = match access {
@@ -435,19 +481,15 @@ impl DsdPlayback {
             )?;
         }
         if let Some(entry) = next {
-            let track = Track::open(entry.clone(), self.source_epochs, &self.cancel, events)?;
-            if track.format != self.format {
-                item(
-                    events,
-                    self.epochs(),
-                    &entry.id,
-                    PreparationStatus::Failed {
-                        code: INCOMPATIBLE.code,
-                    },
-                )?;
-                return Err(INCOMPATIBLE);
+            if matches!(access, QueueAccess::Prepare) {
+                let track = self
+                    .files
+                    .open(entry, self.source_epochs, Some(0), events)?;
+                self.accept_next(track, events)?;
+            } else {
+                self.opening = Some(self.files.opening(entry, self.source_epochs, Some(0)));
+                return self.poll_opening(events);
             }
-            self.next = Some(track);
         }
         self.admit_memory(
             self.backend
@@ -455,6 +497,32 @@ impl DsdPlayback {
                 .map_or(0, |backend| backend.audio_storage_bytes),
         )?;
         Ok(true)
+    }
+    fn poll_opening(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        let epochs = self.epochs();
+        let opening = self.opening.as_mut().ok_or(FAILED)?;
+        let Some(track) = Track::poll(opening, &self.files, epochs, 0, events)? else {
+            return Ok(false);
+        };
+        self.opening = None;
+        self.accept_next(track, events)?;
+        self.admit_memory(self.backend.as_ref().map_or(0, |b| b.audio_storage_bytes))?;
+        Ok(true)
+    }
+    fn accept_next(&mut self, track: Track, events: &SyncSender<Event>) -> Result<(), EngineError> {
+        if track.format != self.format {
+            item(
+                events,
+                self.epochs(),
+                &track.entry.id,
+                PreparationStatus::Failed {
+                    code: INCOMPATIBLE.code,
+                },
+            )?;
+            return Err(INCOMPATIBLE);
+        }
+        self.next = Some(track);
+        Ok(())
     }
     fn prefetch_at_end(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
         let observed = self.prefetch(events, QueueAccess::Render)?;
@@ -563,6 +631,7 @@ impl DsdPlayback {
         if let Some(packer) = &mut self.packer {
             packer.cancel();
         }
+        self.opening = None;
         self.next = None;
         self.packer = None;
         self.pending = None;
@@ -693,6 +762,11 @@ impl DsdPlayback {
             ));
         }
         self.prefetch(events, QueueAccess::Render)?;
+        if self.opening.is_some() {
+            // Preserve the accepted prefix until a newly reserved source passes format admission.
+            thread::sleep(Duration::from_millis(1));
+            return Ok(false);
+        }
         if self.fill_pending(events)? {
             return Ok(true);
         }
@@ -749,19 +823,14 @@ impl DsdPlayback {
     }
     pub(super) fn fill_pending(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
         if self.pending.is_none() {
-            let period = self
-                .settings
-                .snapshot
-                .output
-                .as_ref()
-                .ok_or(FAILED)?
-                .period_frames as usize;
-            let limit = 4096.min(period.checked_mul(2).ok_or(INVALID)?);
             if self.cancel.load(Ordering::Acquire) {
                 return Err(CANCELLED);
             }
-            match self.current.file.next_block(limit)? {
-                Some(frame) => {
+            match self.current.file.next()? {
+                Packet::Pending => {
+                    thread::sleep(Duration::from_millis(1));
+                }
+                Packet::Frame(frame) => {
                     if frame.sequence != self.current.sequence
                         || frame.source_sample_position != self.current.decoded
                     {
@@ -784,7 +853,7 @@ impl DsdPlayback {
                         .push(&frame.block)?
                         .map(|block| Pending { block, offset: 0 });
                 }
-                None => {
+                Packet::End => {
                     if !self.prefetch_at_end(events)? {
                         return Ok(false);
                     }
@@ -832,8 +901,13 @@ impl DsdPlayback {
         if self.next.is_some() {
             return Ok(None);
         }
-        if self.current.file.next_block(2)?.is_some() {
-            return Err(INVALID);
+        match self.current.file.next()? {
+            Packet::Pending => {
+                thread::sleep(Duration::from_millis(1));
+                return Ok(Some(false));
+            }
+            Packet::Frame(_) => return Err(INVALID),
+            Packet::End => {}
         }
         self.packer.as_mut().ok_or(INVALID)?.finish()?;
         self.close(DsdCloseReason::SourceSubmitted)?;
@@ -846,6 +920,81 @@ impl DsdPlayback {
 mod tests {
     use super::*;
     use crate::worker::dsd_tests::{containers, fixture, isolate};
+
+    #[test]
+    fn cancel_retires_a_pending_dsd_header_while_its_source_read_is_held() {
+        let Some(directory) = isolate(
+            "worker::dsd::tests::cancel_retires_a_pending_dsd_header_while_its_source_read_is_held",
+        ) else {
+            return;
+        };
+        let paths = [directory.join("first.dff"), directory.join("held.dff")];
+        for path in &paths {
+            std::fs::write(path, containers::dff(&[0x69; 1024], 2_822_400)).unwrap();
+        }
+        let (settings, entries, view) = fixture(&paths, "capture");
+        let first = vec![entries[0].clone()];
+        view.lock().unwrap().replace_entries(first.clone());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (events, _receiver) = mpsc::sync_channel(64);
+        let mut current = DsdPlayback::prepare(
+            settings,
+            first,
+            cancel.clone(),
+            view.clone(),
+            Arc::default(),
+            &events,
+        )
+        .unwrap();
+        current.settings.snapshot.muted = false;
+        current
+            .step_authorized(&events, &SubmissionAuthority::SoftwareCapture)
+            .unwrap();
+        let held = entries[1].clone();
+        view.lock().unwrap().replace_entries(entries);
+        let mut opening = current.files.opening(held, current.epochs(), Some(0));
+        let (entered, release, exited) = opening.hold_open();
+        current.opening = Some(opening);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            assert!(Instant::now() < deadline);
+            assert!(
+                !current
+                    .step_authorized(&events, &SubmissionAuthority::SoftwareCapture)
+                    .unwrap()
+            );
+            if entered.try_recv().is_ok() {
+                break;
+            }
+        }
+        assert_eq!(
+            current
+                .observe()
+                .unwrap()
+                .output
+                .unwrap()
+                .submitted_carrier_frames,
+            31
+        );
+        cancel.store(true, Ordering::Release);
+        assert!(current.step(&events).unwrap());
+        let observation = current.observe().unwrap();
+        assert!(observation.output.is_none());
+        assert_eq!(
+            observation.last_boundary.unwrap().reason,
+            DsdCloseReason::Cancelled
+        );
+        drop(current);
+        assert!(matches!(exited.try_recv(), Err(mpsc::TryRecvError::Empty)));
+        assert_eq!(
+            std::fs::metadata(directory.join("capture.dop"))
+                .unwrap()
+                .len(),
+            31 * 6
+        );
+        release.send(()).unwrap();
+        exited.recv_timeout(Duration::from_secs(2)).unwrap();
+    }
 
     #[test]
     fn unmapped_cursor_with_a_successful_stop_reports_the_cursor_error() {

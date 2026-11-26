@@ -116,6 +116,93 @@ fn consume(bytes: &[u8]) -> Vec<u8> {
     }
     payload
 }
+/// Count read syscalls on this test's renderer thread only. Each probe performs one pread.
+fn renderer_reads(counter: &fs::File) -> u64 {
+    use std::os::unix::fs::FileExt;
+
+    let mut bytes = [0; 512];
+    let count = counter.read_at(&mut bytes, 0).unwrap();
+    let line = std::str::from_utf8(&bytes[..count])
+        .unwrap()
+        .lines()
+        .find_map(|line| line.strip_prefix("syscr: "))
+        .unwrap();
+    line.parse().unwrap()
+}
+
+#[test]
+fn carrier_refills_and_late_source_admission_do_not_read_on_the_renderer() {
+    let Some(directory) = isolate(
+        "worker::dsd_tests::carrier_refills_and_late_source_admission_do_not_read_on_the_renderer",
+    ) else {
+        return;
+    };
+    let payloads = [vec![0x69; 4096], vec![0x96; 4096]];
+    let paths = payloads.each_ref().map(|payload| {
+        let path = directory.join(format!("track-{}.dff", payload[0]));
+        fs::write(&path, containers::dff(payload, 2_822_400)).unwrap();
+        path
+    });
+    let (settings, all_entries, view) = fixture(&paths, "capture");
+    let initial = vec![all_entries[0].clone()];
+    view.lock().unwrap().replace_entries(initial.clone());
+    let (events, _receiver) = mpsc::sync_channel(256);
+    let mut playback = dsd::DsdPlayback::prepare(
+        settings,
+        initial,
+        Arc::default(),
+        view.clone(),
+        Arc::default(),
+        &events,
+    )
+    .unwrap();
+    playback.settings.snapshot.muted = false;
+    let authority = dsd::SubmissionAuthority::SoftwareCapture;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while playback.observe().unwrap().output.is_none() {
+        assert!(Instant::now() < deadline);
+        assert!(!playback.step_authorized(&events, &authority).unwrap());
+        thread::yield_now();
+    }
+
+    let counter = fs::File::open("/proc/thread-self/io").unwrap();
+    let first = renderer_reads(&counter);
+    let idle = renderer_reads(&counter);
+    assert_eq!(idle - first, 1, "I/O accounting probe changed");
+    let mut completed = false;
+    while playback
+        .observe()
+        .unwrap()
+        .output
+        .unwrap()
+        .submitted_carrier_frames
+        < 5 * 31
+    {
+        assert!(Instant::now() < deadline);
+        assert!(!playback.step_authorized(&events, &authority).unwrap());
+    }
+    let before_append = renderer_reads(&counter);
+    view.lock().unwrap().replace_entries(all_entries);
+    while Instant::now() < deadline {
+        if playback.step_authorized(&events, &authority).unwrap() {
+            completed = true;
+            break;
+        }
+        thread::yield_now();
+    }
+    let at_end = renderer_reads(&counter);
+    assert!(completed);
+    assert_eq!(
+        consume(&fs::read(directory.join("capture.dop")).unwrap()),
+        payloads.concat(),
+    );
+    assert_eq!(
+        (before_append - idle - 1, at_end - before_append - 1),
+        (0, 0),
+        "renderer read syscalls during current refills and the late compatible join",
+    );
+}
+
 #[test]
 fn steady_dsd_prefetch_keeps_the_published_active_identifier() {
     let Some(directory) =
@@ -619,9 +706,14 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
         let first_id = appended.append(first.to_str().unwrap()).unwrap();
         let next_id = appended.append(successor.to_str().unwrap()).unwrap();
         view.lock().unwrap().publish(appended.snapshot());
-        let error = playback
-            .step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture)
-            .unwrap_err();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let error = loop {
+            match playback.step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture) {
+                Err(error) => break error,
+                Ok(false) => assert!(Instant::now() < deadline),
+                Ok(true) => panic!("an incompatible append completed the source"),
+            }
+        };
         assert_eq!(error.code, ErrorCode::FormatUnsupported);
 
         let mut active = Some(ActiveSource::Dsd(Box::new(playback)));
@@ -1412,6 +1504,34 @@ fn cancelled_dsd_close_failure_survives_before_the_queued_start_is_read() {
 }
 
 #[test]
+fn dsd_handoff_budget_precedes_source_admission() {
+    let Some(directory) =
+        isolate("worker::dsd_tests::dsd_handoff_budget_precedes_source_admission")
+    else {
+        return;
+    };
+    let (mut settings, entries, view) = fixture(&[directory.join("never-opened.dff")], "capture");
+    settings.snapshot.profile_storage_bytes = (256 << 20) - local_decode::STORAGE_BYTES + 1;
+    let (events, receiver) = mpsc::sync_channel(16);
+    let mut pool = None;
+    let result = dsd::DsdPlayback::prepare_with_decoders(
+        settings,
+        entries,
+        Arc::default(),
+        view,
+        Arc::default(),
+        &events,
+        &mut pool,
+    );
+    assert_eq!(
+        result.err().unwrap().code,
+        ErrorCode::ResourceBudgetExceeded
+    );
+    assert!(pool.is_none());
+    assert!(receiver.try_iter().next().is_none());
+}
+
+#[test]
 fn shared_queue_storage_must_fit_before_dsd_source_preparation_succeeds() {
     let Some(directory) = isolate(
         "worker::dsd_tests::shared_queue_storage_must_fit_before_dsd_source_preparation_succeeds",
@@ -1429,6 +1549,7 @@ fn shared_queue_storage_must_fit_before_dsd_source_preparation_succeeds() {
     let bare_budget = bare_queue
         + size_of::<dsd::DsdPlayback>()
         + DSD_WORKING_BYTES
+        + local_decode::STORAGE_BYTES as usize
         + 256 * size_of::<dsd::EntrySpan>();
     // Leave room for every path and ID byte, but none for their shared ownership.
     settings.snapshot.profile_storage_bytes = ((256 << 20) - bare_budget) as u64;

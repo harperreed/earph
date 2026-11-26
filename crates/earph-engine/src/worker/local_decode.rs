@@ -6,8 +6,8 @@ use std::sync::mpsc::TrySendError;
 pub(super) use crate::local_decode_budget::STORAGE_BYTES;
 use crate::local_decode_budget::{LaneBudget, PACKET_BYTES, PACKETS, STACK_BYTES};
 
-const LANE_WAIT: Duration = Duration::from_secs(1);
-const OCCUPIED: EngineError = EngineError::new(
+pub(super) const LANE_WAIT: Duration = Duration::from_secs(1);
+pub(super) const OCCUPIED: EngineError = EngineError::new(
     ErrorCode::SourceBusy,
     "local decoder lane is still occupied",
 );
@@ -159,6 +159,7 @@ fn packet(
 
 enum Work {
     Decode(Job),
+    Dsd(Box<dsd_reader::Job>),
     Classify(String, SyncSender<Result<bool, EngineError>>),
 }
 
@@ -192,6 +193,7 @@ impl Lane {
                 let mut held = Vec::with_capacity(PACKETS);
                 for work in receive {
                     match work {
+                        Work::Dsd(job) => job.run(),
                         Work::Classify(path, result) => {
                             let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
                         }
@@ -253,6 +255,22 @@ pub(super) struct Decoders([Lane; 2]);
 impl Decoders {
     pub fn new() -> Result<Arc<Self>, EngineError> {
         Ok(Arc::new(Self([Lane::new()?, Lane::new()?])))
+    }
+
+    pub(super) fn try_dsd(
+        &self,
+        job: &mut Option<Box<dsd_reader::Job>>,
+    ) -> Result<bool, EngineError> {
+        let mut work = job.take().map(Work::Dsd);
+        for lane in &self.0 {
+            if lane.submit(&mut work)? {
+                return Ok(true);
+            }
+        }
+        if let Some(Work::Dsd(pending)) = work {
+            *job = Some(pending);
+        }
+        Ok(false)
     }
 
     pub fn available(&self, cancel: &AtomicBool) -> Result<usize, EngineError> {
@@ -453,14 +471,29 @@ impl LocalReader {
 }
 
 #[cfg(test)]
-struct ReadGate {
+pub(super) type HeldRead = (Receiver<()>, SyncSender<()>, Receiver<()>);
+#[cfg(test)]
+pub(super) struct ReadGate {
     entered: SyncSender<()>,
     release: Receiver<()>,
     exited: SyncSender<()>,
 }
 #[cfg(test)]
 impl ReadGate {
-    fn enter(&self) {
+    pub(super) fn pair() -> (Self, HeldRead) {
+        let (entered, arrived) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        let (exited, gone) = mpsc::sync_channel(1);
+        (
+            Self {
+                entered,
+                release: wait,
+                exited,
+            },
+            (arrived, release, gone),
+        )
+    }
+    pub(super) fn enter(&self) {
         let _ = self.entered.send(());
         let _ = self.release.recv();
     }
@@ -473,18 +506,12 @@ impl Drop for ReadGate {
 }
 #[cfg(test)]
 impl LocalReader {
-    pub fn hold_open(&mut self) -> (Receiver<()>, SyncSender<()>, Receiver<()>) {
-        let (entered, arrived) = mpsc::sync_channel(1);
-        let (release, wait) = mpsc::sync_channel(1);
-        let (exited, gone) = mpsc::sync_channel(1);
+    pub fn hold_open(&mut self) -> HeldRead {
+        let (gate, endpoints) = ReadGate::pair();
         let Some(Work::Decode(job)) = &mut self.job else {
             panic!("expected a pending local decoder")
         };
-        job.gate = Some(ReadGate {
-            entered,
-            release: wait,
-            exited,
-        });
-        (arrived, release, gone)
+        job.gate = Some(gate);
+        endpoints
     }
 }
