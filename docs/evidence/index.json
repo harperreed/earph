@@ -2467,6 +2467,10 @@
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -3376,6 +3380,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
         "scope": "scoped"
       }
     ],
