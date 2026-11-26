@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "Complete font payloads from the locked epaint_default_fonts crate in eight packaged executables.",
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "method": "Read each TTF and its notice from the archive matching Cargo.lock. Compare their digests with the asset inventory and their notice text with the packaged notice section. Scan the verified bytes of each executable for each complete TTF. Offsets are zero-based. A null offset means the complete byte sequence was absent.",
+  "registry_archive_sha256": "cfc1cc505827f4c23eedc297975a0fd038268d41293f389dd8ff3b574aefab19",
+  "notices_sha256": "2bcc67f56c1ef104af4e690a4d8f69a05f4009781e7964c1429abf685dcaccf7",
+  "fonts": {
+    "fonts/Hack-Regular.ttf": {
+      "sha256": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+      "bytes": 309408,
+      "notice_sources_sha256": {
+        "fonts/Hack-Regular.txt": "47c0cccbeec7e8614548cc485588b28149e7874188df5f41b36efebcee285c87"
+      },
+      "default_feature": true
+    },
+    "fonts/Ubuntu-Light.ttf": {
+      "sha256": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+      "bytes": 361676,
+      "notice_sources_sha256": {
+        "fonts/UFL.txt": "2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002"
+      },
+      "default_feature": true
+    },
+    "fonts/egui-icons.ttf": {
+      "sha256": "122806555c73df7cef55aa1d945289ae27fbc4dbbd31abbb4204ee0cda829cc8",
+      "bytes": 3484,
+      "notice_sources_sha256": {
+        "fonts/emoji-icon-font-mit-license.txt": "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1",
+        "fonts/egui-icons.txt": "36dbbfd79d73974f864116879c17dd11559e1340277385f1ac52d8d29a5f5c79"
+      },
+      "default_feature": true
+    },
+    "fonts/NotoEmoji-Regular.ttf": {
+      "sha256": "415dc6290378574135b64c808dc640c1df7531973290c4970c51fdeb849cb0c5",
+      "bytes": 418804,
+      "notice_sources_sha256": {
+        "fonts/OFL.txt": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+      },
+      "default_feature": false
+    },
+    "fonts/emoji-icon-font.ttf": {
+      "sha256": "f426bec371f484646d002717e2c555a95cd5145e635d83a48bbef83f3abf18ca",
+      "bytes": 324132,
+      "notice_sources_sha256": {
+        "fonts/emoji-icon-font-mit-license.txt": "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1"
+      },
+      "default_feature": false
+    }
+  },
+  "packages": [
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "package_manifest_sha256": "bfd8aeff6c840baa5348ff84bf08d1ce67bdcdadf3da724c28e92666c7f7d9b4",
+      "products": {
+        "earph-desktop": {
+          "sha256": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": 4636670,
+            "fonts/Ubuntu-Light.ttf": 4946078,
+            "fonts/egui-icons.ttf": 5307754,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        },
+        "earph": {
+          "sha256": "2229bd8c5b356a79f7da53eaa4d3b0296fb57301b6ad787e949699a71e0d2044",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": null,
+            "fonts/Ubuntu-Light.ttf": null,
+            "fonts/egui-icons.ttf": null,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        },
+        "earph-engine": {
+          "sha256": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": null,
+            "fonts/Ubuntu-Light.ttf": null,
+            "fonts/egui-icons.ttf": null,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        },
+        "earph-credential-helper": {
+          "sha256": "27f5c24a36b83e7827366d771e7f45d42af62047df201b6acaa499a9982e3a6f",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": null,
+            "fonts/Ubuntu-Light.ttf": null,
+            "fonts/egui-icons.ttf": null,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        }
+      }
+    },
+    {
+      "target": "aarch64-apple-darwin",
+      "package_manifest_sha256": "0b4459304a6a2b11562784f6c742c8b0c148a914addd1edbdaf41c3757ee8912",
+      "products": {
+        "earph-desktop": {
+          "sha256": "95397135f301983af730f6e6c56812c7dcb653e705e093baaf10e2442c56825a",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": 50406823,
+            "fonts/Ubuntu-Light.ttf": 50716231,
+            "fonts/egui-icons.ttf": 51077907,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        },
+        "earph": {
+          "sha256": "02aa06d38c76e4773b5182e80805a132dc61d43178e6a32c8485bbae94fd6c77",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": null,
+            "fonts/Ubuntu-Light.ttf": null,
+            "fonts/egui-icons.ttf": null,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        },
+        "earph-engine": {
+          "sha256": "6bded22a2e6300726f0af96a1e377d042539aab94c4ab239de7dcee9953cc079",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": null,
+            "fonts/Ubuntu-Light.ttf": null,
+            "fonts/egui-icons.ttf": null,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        },
+        "earph-credential-helper": {
+          "sha256": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+          "first_full_asset_offset": {
+            "fonts/Hack-Regular.ttf": null,
+            "fonts/Ubuntu-Light.ttf": null,
+            "fonts/egui-icons.ttf": null,
+            "fonts/NotoEmoji-Regular.ttf": null,
+            "fonts/emoji-icon-font.ttf": null
+          }
+        }
+      }
+    }
+  ],
+  "limits": [
+    "The scan does not detect transformed or partial fonts or establish the provenance of other embedded assets.",
+    "Distribution terms and signing remain open. Both inspected candidates are unsigned."
+  ]
+}

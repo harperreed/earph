@@ -1892,6 +1892,10 @@
       {
         "record": "docs/evidence/packaging/compiled-features-linux-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/embedded-font-assets-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -2351,6 +2355,10 @@
       },
       {
         "record": "docs/evidence/packaging/compiled-features-linux-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/embedded-font-assets-20261126.json",
         "scope": "scoped"
       }
     ],

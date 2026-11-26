@@ -1709,7 +1709,8 @@
         "evidence/release/gate-linux-20261123.json",
         "evidence/packaging/license-audit.json",
         "evidence/packaging/compiled-features-macos-20261126/verification.json",
-        "evidence/packaging/compiled-features-linux-20261126/verification.json"
+        "evidence/packaging/compiled-features-linux-20261126/verification.json",
+        "evidence/packaging/embedded-font-assets-20261126.json"
       ]
     },
     {
@@ -2922,7 +2923,8 @@
         "evidence/release/gate-linux-20261123.json",
         "evidence/packaging/license-audit.json",
         "evidence/packaging/compiled-features-macos-20261126/verification.json",
-        "evidence/packaging/compiled-features-linux-20261126/verification.json"
+        "evidence/packaging/compiled-features-linux-20261126/verification.json",
+        "evidence/packaging/embedded-font-assets-20261126.json"
       ],
       "requirement_ids": [
         "REL-01",
