@@ -185,7 +185,8 @@
         "evidence/release/listener-and-sendspin-release-20261126.json",
         "evidence/release/listener-formats-20261126.json",
         "evidence/release/music-table-and-sendspin-state-20261126.json",
-        "evidence/foundation/sendspin-stream-start-reader-20261126.json"
+        "evidence/foundation/sendspin-stream-start-reader-20261126.json",
+        "evidence/foundation/dsd-output-lifetime-20261126/verification.json"
       ]
     },
     {
@@ -2166,7 +2167,8 @@
         "evidence/release/listener-and-sendspin-release-20261126.json",
         "evidence/release/listener-formats-20261126.json",
         "evidence/release/music-table-and-sendspin-state-20261126.json",
-        "evidence/foundation/sendspin-stream-start-reader-20261126.json"
+        "evidence/foundation/sendspin-stream-start-reader-20261126.json",
+        "evidence/foundation/dsd-output-lifetime-20261126/verification.json"
       ],
       "requirement_ids": [
         "ARCH-05",

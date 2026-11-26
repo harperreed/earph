@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "scoped",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "tested_scope": "Rust heap use on the renderer thread from the first output reservation through the end of a two-track DSD capture on Linux.",
+  "baseline_source": "1b49d85640193bd175f673e329c3f14450e1fece",
+  "baseline_operator_source": "13b25cd2993969de0095e85fa8743e1041b80226",
+  "candidate_source": "fe13c70f2052460f8e88a913cc28918b0adc4890",
+  "fixture": {
+    "tracks": 2,
+    "source_format": "stereo DFF, 2822400 Hz",
+    "carrier_rate_hz": 176400,
+    "period_frames": 31,
+    "switch_at_frame": 2051,
+    "frames": 4102,
+    "capture_bytes": 24612,
+    "capture_sha256": "9f0d12fad77a8d7e9103d250cc8a90b86a388ccf47a1c0f60df1bf02c8aa4300",
+    "source_sha256": [
+      "359b974b1e463e9d33aab60e88ee60cc166f7fff4d53ba5f2655c5d651516ae2",
+      "c4fad207827f301b472efeefb4cb4203dea473a83400b571bdb7e880f72eb839"
+    ]
+  },
+  "baseline": {
+    "renderer_steps": 138,
+    "sections": {
+      "reserveOutput": {
+        "calls": 1,
+        "allocations": 49,
+        "frees": 48
+      },
+      "prepareFaultReporter": {
+        "calls": 1,
+        "allocations": 7,
+        "frees": 1
+      },
+      "openAlsaDop": {
+        "calls": 1,
+        "allocations": 7,
+        "frees": 1
+      },
+      "initialObservation": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      },
+      "memoryAdmission": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      },
+      "nativeWrite": {
+        "calls": 134,
+        "allocations": 0,
+        "frees": 0
+      },
+      "nativeStop": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      },
+      "dropOutput": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 7
+      },
+      "dropPacker": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      }
+    },
+    "edges": [
+      {
+        "phase": "first-a",
+        "allocations": 64,
+        "frees": 50,
+        "unattributed_allocations": 1,
+        "unattributed_frees": 0
+      },
+      {
+        "phase": "terminal",
+        "allocations": 0,
+        "frees": 8,
+        "unattributed_allocations": 0,
+        "unattributed_frees": 1
+      }
+    ],
+    "warmed_reads": 0,
+    "summary_sha256": "2dabb62bbeaefa0a74c469ae37eb1eb6a273b18848d4e80887ac13fba468ea74",
+    "stdout_sha256": "0c2332e0d9446cbdb26489e61ac11a45382d61ba66fc2690dae08a8a41ce0423"
+  },
+  "candidate": {
+    "renderer_steps": 140,
+    "sections": {
+      "reserveOutput": {
+        "calls": 1,
+        "allocations": 15,
+        "frees": 14
+      },
+      "prepareFaultReporter": {
+        "calls": 1,
+        "allocations": 7,
+        "frees": 1
+      },
+      "openAlsaDop": {
+        "calls": 1,
+        "allocations": 7,
+        "frees": 1
+      },
+      "initialObservation": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      },
+      "memoryAdmission": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      },
+      "nativeWrite": {
+        "calls": 134,
+        "allocations": 0,
+        "frees": 0
+      },
+      "nativeStop": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      },
+      "dropOutput": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 7
+      },
+      "dropPacker": {
+        "calls": 1,
+        "allocations": 0,
+        "frees": 0
+      }
+    },
+    "edges": [
+      {
+        "phase": "first-a",
+        "allocations": 30,
+        "frees": 16,
+        "unattributed_allocations": 1,
+        "unattributed_frees": 0
+      },
+      {
+        "phase": "terminal",
+        "allocations": 0,
+        "frees": 8,
+        "unattributed_allocations": 0,
+        "unattributed_frees": 1
+      }
+    ],
+    "warmed_reads": 0,
+    "summary_sha256": "09d5dd14d631d7d16c6b20af3ef6c37a918e7bbf58baee40eaaac14db0813c4c",
+    "stdout_sha256": "e8dd954575c347f78bc3c53badf4d6183f2936f2780bc3273cd8c91aeae9326b"
+  },
+  "default_switch_mode": {
+    "warmed_steps": 142,
+    "allocations": 0,
+    "frees": 0,
+    "summary_sha256": "2415b4c1f4557d808dee914284b01a1207654979ca28dac5c6d784813f5c4955"
+  },
+  "compatibility": {
+    "digest_vectors": "An endpoint name and a binary checkpoint input matched independently calculated SHA-256 values in lowercase hexadecimal.",
+    "runtime_tests_log_sha256": "f4f7445d128d612fecee8041bf76f97d71efa9b4d11ed71b943844cdc7b5ef61",
+    "two_runtime_output_test": "separate_runtimes_reserve_the_exact_output_before_open",
+    "two_runtime_output_log_sha256": "5962f0dc9d872441bde7490372b519e31b85ab0bc684381faa4b881fdfe272a4"
+  },
+  "method": [
+    "Run docs/evidence/foundation/dsd-track-switch-20261126/qualify COMMIT NEW_DIRECTORY --output-lifetime with the private Linux runner for each product revision. Use the same probe for both snapshots.",
+    "Run node check-reservation.mjs BASELINE_SUMMARY CANDIDATE_SUMMARY. Passing the baseline twice must fail the comparison.",
+    "Run docs/evidence/foundation/dsd-mailbox-switch-20261126/qualify CANDIDATE NEW_DIRECTORY for the original switch regions. The previously retained, unlabelled run also regenerated its original summary byte for byte."
+  ],
+  "result": "Formatting the endpoint digest in one buffer removed 34 allocations and 34 frees from reservation. All 134 write calls in each run had zero measured allocations or frees.",
+  "limits": [
+    "The counter covers the invoking Rust thread. Native-library heap use and wall-clock timing were outside this measurement.",
+    "The named regions leave one first-step allocation and one terminal free unattributed in each run.",
+    "The private file/null route exercised software. Physical DSD output and other AC-05 operations need separate qualification."
+  ]
+}

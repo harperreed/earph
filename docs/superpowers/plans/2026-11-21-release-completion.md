@@ -42,7 +42,9 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 
 - Output adapter qualification (OUT-01) now awaits the named hardware matrix. Direct ALSA reported the format and geometry independently observed in the guest kernel. Core Audio reported its distinct client and device formats on a live route. Discovery, busy, reopen and strict refusal have software records. AC-21 remains partial pending the specified machines and DACs. [Negotiation and refusal](../../evidence/output/backend-20261124/backend-negotiation.json) [Core Audio formats](../../evidence/output/backend-20261124/hardware-matrix.json) [ALSA kernel comparison](../../evidence/local-playback/ac14-linux-20261126/device-trace.json)
 
-- All 139 warmed renderer calls across a two-track DSD join used zero Rust allocations or frees. The 4,102-frame capture matched both distinct source tracks and preserved every marker. The first native write used 64 allocations and 50 frees. Terminal cleanup used eight frees. [Matched carrier and per-call heap counts](../../evidence/foundation/dsd-mailbox-switch-20261126/verification.json)
+- Formatting the output name digest in one buffer reduced DSD startup allocations from 64 to 30. All 134 carrier writes used zero measured Rust allocations or frees. The two-track capture matched every payload byte and marker. [Output lifetime measurements](../../evidence/foundation/dsd-output-lifetime-20261126/verification.json)
+
+- All 139 warmed renderer calls across a two-track DSD join used zero Rust allocations or frees. The 4,102-frame capture matched both distinct source tracks and preserved every marker. That revision used 64 allocations and 50 frees in the complete first renderer step. Terminal cleanup used eight frees. [Matched carrier and per-call heap counts](../../evidence/foundation/dsd-mailbox-switch-20261126/verification.json)
 
 - The Linux Signal Path inspector displayed the selected USB mixer at −0.50 dB on both channels. It labeled the sample separately from the earlier signal-path report. Reopening the output made the sample stale. Unplugging the virtual DAC during a fresh read returned unknown. [Inspector and two-device guest](../../evidence/desktop/inspector-driver-gain-20261126.json)
 
@@ -50,7 +52,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 
 - Normal AppKit Quit closed both the extracted Mac application and its private engine. A cold relaunch in the same runtime produced a different owner, paused and muted with no selected output. A second Quit closed both processes. [Packaged Mac application Quit](../../evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json)
 
-- Sharing DSD queue entries eliminated the allocation on the first write of the next track. The two different tracks yielded identical 24,612-byte captures before and after the change. Opening the next source still allocates four times, and retiring the previous source frees four times. [Track-switch measurements](../../evidence/foundation/dsd-track-switch-20261126/verification.json)
+- Sharing DSD queue entries eliminated the allocation on the first write of the next track. The two different tracks yielded identical 24,612-byte captures before and after the change. At that revision, opening the next source allocated four times and retiring the previous source freed four times. [Track-switch measurements](../../evidence/foundation/dsd-track-switch-20261126/verification.json)
 
 - The packaged Ubuntu window applied two saved profiles. Their displayed IDs, revisions and digests matched the owner. The cap moved from −20 to −30 dB while the same session stayed muted at −40 dB. Both changes revoked consent and produced zero capture bytes. [Owner results](../../evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json) [Window captures](../../evidence/desktop/packaged-profile-switch-20261126/screenshots-manifest.json)
 

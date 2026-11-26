@@ -410,6 +410,10 @@
       {
         "record": "docs/evidence/foundation/sendspin-stream-start-reader-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-output-lifetime-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2973,6 +2977,10 @@
       },
       {
         "record": "docs/evidence/foundation/sendspin-stream-start-reader-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-output-lifetime-20261126/verification.json",
         "scope": "scoped"
       }
     ],
