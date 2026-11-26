@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "2fab25981494f426d7207df1a4710160cd6d7b17",
+  "scope": "Native macOS selection and preparation in the saved profile editor.",
+  "requirement_ids": [
+    "CTL-03",
+    "SAFE-03",
+    "PROF-02"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-35",
+    "AC-33"
+  ],
+  "before": {
+    "apply": "A native click with phones prepared and speakers selected emitted an Apply command for phones.",
+    "discard": "When the discard action was refused, the previous table binding still changed both the selected row and the loaded draft.",
+    "apply_log_sha256": "1c8767014498cd595e9a204dab3d68f73f9671607efd23478c465aac9c591a60",
+    "discard_log_sha256": "7378b323e4cf4954ec9b54ab3f5e51563b6a744d0002a0bec84cc3683bc1b456"
+  },
+  "native_view": {
+    "apply": "Owned AppKit clicks emitted exactly one command for a matching ID, revision and digest. A changed ID, revision, digest and an empty selection each emitted zero commands.",
+    "admission": "The table binding preserved its prior row and draft on refused admission. An admitted row change discarded once. Selecting the same row did nothing. Returning to the earlier row discarded again.",
+    "log_sha256": "bccd7ebf2f7ee34513e1c62028f1927ba421c473ff6be44477686a2acb64a9a7"
+  },
+  "real_owner": {
+    "scope": "A private idle owner listed revision 1, saved revision 2, and refreshed its catalog. The old row could no longer authorize the updated record. The refreshed row matched the saved revision and digest.",
+    "saved_profile": {
+      "export_sha256": "4020b820b25323432e0011a57003f4a06fbc59c791efcb231106ff78c30903b7",
+      "id": "native-reload",
+      "revision": 2,
+      "name": "Renamed native target"
+    },
+    "focused_log_sha256": "30d20c77d15b5b79e21647cceb989b687e4565c3797710910761787d10d65ac7"
+  },
+  "checks": {
+    "native_stages": 24,
+    "log_sha256": "ddb1c4a8e373c63eb7dff96edb82f5c23ef5a103ffbd1c5be824ad1542a6e70f",
+    "results_sha256": "126d40af65a194645916f29f69fa1a207dbedabfa218090ddbb9bf29e2a836be"
+  },
+  "limits": [
+    "The native button test observed its emitted command fields. The separate live owner test read and updated a saved profile while idle and muted. It did not activate a profile on an open device."
+  ]
+}
