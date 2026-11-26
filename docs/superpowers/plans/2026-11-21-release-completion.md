@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Linux candidate’s desktop imports `atan2f@GLIBC_2.43`. It failed to load on Ubuntu 24.04 and Debian 13.6. With the runtime libraries present on Ubuntu 26.04, the candidate displayed its window. The Linux CI build uses Ubuntu 24.04. [Packaged startup matrix](../../evidence/packaging/linux-package-runtime-abi-20261126.json)
+
 - A disposable Linux VM reset halfway through activating an upgrade on ext4. After reboot, recovery restored 34 files and nine directories. The operator’s separate music file retained its digest. [Installer restart and recovery](../../evidence/packaging/guest-restart-20261126/verification.json)
 
 - Event pressure during Linux playback stopped a 4,096-frame source after 64 submitted frames. The host recovered all five transitions in order, including the source failure and its matching Stop receipt. [Captured output and event order](../../evidence/foundation/active-pcm-event-pressure-linux-20261126.json)
