@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "scope": "The native macOS installer handles a stalled quit helper while preserving the disposable installation and its running fixture owner.",
+  "source_commit": "50499c5acc67321ce4e12f2ccb82168f9592393d",
+  "source_dirty": false,
+  "macos": "27.2.1",
+  "darwin": "27.2.0",
+  "architecture": "arm64",
+  "setup": [
+    "The clean frozen source built the real earph-harness with Rust 1.98.1 for aarch64-apple-darwin.",
+    "A small native fixture filled all four executable roles in an unsigned v2 package. The engine fixture waited for its private quit marker. The player fixture recorded its PID and waited up to twelve seconds before marking its own expiry.",
+    "An initial package build rejected a prior revision’s source index. The repeat built a fresh index from the frozen dependency inventory and Cargo.lock. All 15 covered archive digests matched the lock before packaging."
+  ],
+  "observations": [
+    "Package verification passed and the operator matched all 29 installed manifest entries by mode, length and SHA-256. The four fixture product roles matched the compiled executable.",
+    "Plain uninstall refused and reported exactly the private owner PID. A CLI uninstall dry-run with --stop-owner and the private runtime returned planned without launching the helper.",
+    "The real uninstall CLI reported its five-second helper timeout after 5.061 seconds. Darwin ps no longer listed the child. Its self-expiry marker and the owner-stop marker remained absent.",
+    "The same owner PID and absolute executable remained live. All 33 files and six directories under the prefix kept their inodes and modes. Every file kept its SHA-256 digest.",
+    "The responsive player then requested normal shutdown of that same owner. It exited with status zero. CLI uninstall passed and preserved the operator note’s inode, mode and bytes."
+  ],
+  "timing": {
+    "timeout_cli_wall_seconds": 5.061,
+    "includes": "CLI invocation, running-process checks, helper deadline and response"
+  },
+  "digests_sha256": {
+    "harness": "af93aed66968fd27d09d13dcfea324cb8681c1a248ecede456117b2a0ad4ea89",
+    "fixture_executable": "c479c76497dc0ffdd494c003b5e0e48a2916ef3b4ab79cc2d48ac786d80f6d93",
+    "package_manifest": "4b12b299b53d679197c8eba46ae0922a0e81b23cd08026a91f663ff61780f16a",
+    "operator": "28d089887cbd9d1bcdb513388f3270bc8fa5be1743e78af86d697f2cad523c39",
+    "fixture_source": "1df859066b120d4544c5f032401dbed9addd82f51e766ab1bb80554aa5a2f2a5",
+    "qualified_json": "6dda48d436dcce9ac4890aa68c9c5bab418f18e27268966f11f41b29a756f54d",
+    "outputs": {
+      "build-info.json": "a1cb86835a6761360b7ae3aad4e226872316ccf5f04246559c0c2f6b605fcfc0",
+      "build.json": "4e1d15cb005a965cf5809dda39ebb0d397a89f0159494fff8067840779fa22ea",
+      "dry-run.json": "fa298c5958de83526639608d1a5bf347414afd8d67afa2e0389bf76f3fbe7937",
+      "install.json": "eabc7e2563821b27b88f659dc7f3346ffc1a10c3151cf43f4220c8229123d58c",
+      "live-refusal.json": "8c2b1297eb9ed70ab08c80528b354adb6c7e7ca5d2c6f8af43102729c7ef278f",
+      "responsive.json": "1604def0d461a18c42e587908d77bba6c88b01c23b649243fe83ea81474daaa5",
+      "timeout.json": "4306b568d8f7337cc12ea428ae9b4d3a109001d759abffc70a04f48f8417fa50",
+      "verify.json": "894db3522b1fec3a8f9358c2575b94a445317818ac21a38dde7cba6f13e2d892"
+    }
+  },
+  "limits": [
+    "This was a fresh private prefix with native fixture executables. The normal desktop, audio and credentials remained outside the run.",
+    "macOS ps checked process absence after CLI exit. The separate Linux in-process regression checked the helper PID after the installer returned while the parent remained alive.",
+    "Existing installations, signing, and physical storage power loss need separate qualification."
+  ]
+}
