@@ -223,3 +223,42 @@ fn protocol_pins_follow_the_implementing_sources() {
         ]
     );
 }
+
+#[test]
+fn nested_crypto_notices_reach_the_recipient_with_their_source_paths() {
+    let (inventory, notices) = inventory::snapshot().unwrap();
+    // Exact lengths from the two locked source archives.
+    for (package, path, length) in [
+        ("aws-lc-sys", "aws-lc/third_party/fiat/LICENSE", 1161),
+        ("ring", "src/polyfill/once_cell/LICENSE-APACHE", 10847),
+        ("ring", "src/polyfill/once_cell/LICENSE-MIT", 1022),
+        ("ring", "third_party/fiat/LICENSE", 638),
+    ] {
+        let entry = inventory["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == package)
+            .unwrap();
+        let file = entry["license_files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|file| file["name"] == path)
+            .unwrap_or_else(|| panic!("missing {package}/{path}"));
+        let header = format!("=== {} {} (", entry["name"], entry["version"]);
+        let section = notices
+            .split_once(&header)
+            .unwrap()
+            .1
+            .split("\n=== ")
+            .next()
+            .unwrap();
+        let label = format!("--- {path} ---\n");
+        let body = section.split_once(&label).unwrap().1;
+        assert_eq!(
+            file["sha256"],
+            earph_harness::sha256(&body.as_bytes()[..length])
+        );
+    }
+}
