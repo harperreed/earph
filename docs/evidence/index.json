@@ -544,6 +544,10 @@
       {
         "record": "docs/evidence/network/music-assistant-controls-linux-20261125.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/music-assistant-event-teardown-linux-20261125.json",
+        "scope": "scoped"
       }
     ],
     "SRC-02": [
@@ -2043,6 +2047,10 @@
       },
       {
         "record": "docs/evidence/network/music-assistant-controls-linux-20261125.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/music-assistant-event-teardown-linux-20261125.json",
         "scope": "scoped"
       }
     ],
