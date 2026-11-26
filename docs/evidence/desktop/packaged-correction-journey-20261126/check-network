@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the pinned Music Assistant Join and Leave fixture with the Ubuntu package.
+# ABOUTME: Places the packaged window in its own offline display container attached to the test owner.
+set -euo pipefail
+umask 077
+if [[ $# != 4 ]]; then
+    echo 'Usage: check-network DISPLAY_IMAGE PACKAGE_DIRECTORY RETAINED_GUI_JOIN_FIXTURE NEW_RESULT_DIRECTORY' >&2
+    exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+display=$1
+package=$(realpath "$2")
+fixture=$(realpath "$3")
+receipt=$here/../configured-sendspin-join-linux-20261126.json
+expected_display=$(jq -r '.runtime.image' "$here/../packaged-profile-switch-20261126/gui-acceptance.json")
+[[ "$(docker image inspect --format '{{.Id}}' "$display")" == "$expected_display" ]]
+jq -r '.linux.products_sha256 | to_entries[] | "\(.value)  bin/\(if .key=="player" then "earph" else "earph-"+.key end)"' "$here/../packaged-owner-startup-20261126/verification.json" |
+    (cd "$package" && sha256sum -c -)
+echo "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df  $package/package.json" | sha256sum -c -
+(cd "$fixture" && {
+    jq -r '.retained_sha256.operator+"  fixture.py",.retained_sha256.server_operator+"  case/ma_queue.py",.fixture.generated_flac_sha256+"  case/generated.flac"' "$receipt"
+    echo '622f99837a9b124a2a3690289a75f8f7dbaf52ca816b11ab03bddd9c1906943d  case/dbus.conf'
+} | sha256sum -c -)
+mkdir -m 700 "$4"
+result=$(realpath "$4")
+mkdir -m 700 "$result/case" "$result/gui" "$result/modules"
+# Keep the private socket directory on the same filesystem as this run.
+# The host's /tmp allocation can run out of quota while still accepting empty files.
+sed "s/TemporaryDirectory(prefix='sq-',dir='\/tmp')/TemporaryDirectory(prefix='sq-',dir=base)/" \
+    "$fixture/fixture.py" > "$result/fixture.py"
+cp "$fixture/case/"{ma_queue.py,generated.flac,dbus.conf} "$result/case/"
+jq -r '.fixture.client_image_id' "$receipt" > "$result/image-id"
+ln -s "$package/bin" "$result/products"
+ln -s "$package/bin/earph-desktop" "$result/desktop"
+cp "$here/network-display" "$result/gui/setup-local.sh"
+cp "$here/../packaged-local-playback-20261126/window.py" "$result/modules/playback_window.py"
+cp "$here/../linux-queue-visibility/observe.py" "$result/modules/"
+cp "$here/network_window.py" "$result/modules/__main__.py"
+python3 -m zipapp "$result/modules" -o "$result/window.py"
+export AC37_PACKAGE="$package" AC37_DISPLAY_IMAGE="$display" AC37_WINDOW="$result/window.py"
+python3 -B "$result/fixture.py" > "$result/operator.log" 2>&1

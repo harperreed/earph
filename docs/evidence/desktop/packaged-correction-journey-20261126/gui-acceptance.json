@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "package_source": "b5fed78bd0a545d9be9aa0787dc75a399c1a2343",
+  "manifest_sha256": "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df",
+  "products_sha256": {
+    "player": "272a36d778c05f21de2849daa4e5c3cd2b3f3d634c8ae312fe1900e6c1e97dcb",
+    "credential-helper": "1c951d87321fcf3b7e659c1f036532b523671c1a4b609cbd49144946d20b6942",
+    "desktop": "75780bba8134398dce3e059604e9ff4c114317a12068f8ca1491c659bf2ab40a",
+    "engine": "8f3ce63f1d203349ac35f32a7d87d3f04286e9eebf308e4a67b48144c08c664b"
+  },
+  "runtime": {
+    "os": "Ubuntu 24.04.5, x86_64, glibc 2.39",
+    "image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "display": "Private Xvfb at 1350x2000 using llvmpipe",
+    "permissions": "Unprivileged process, all container capabilities dropped, read-only package and root, private RAM-backed home. No host display, network, sound or graphics devices."
+  },
+  "scope": "First-run local correction and profile use, and playback through a separately preconfigured network owner, in two private packaged Linux windows.",
+  "local": {
+    "actions": "The operator added and selected a generated WAV, selected and approved the ALSA file output, and started muted. Through Profiles / DSP it created a plain profile, previewed AutoEq text and imported a second profile. It applied the plain profile first. It read the exact saved correction, reviewed it, and separately prepared and applied the corrected profile. It inspected the graph and diagnostic signal path before approving and unmuting. Playback reached EOF. Quit retired the locally launched owner.",
+    "observations": {
+      "first_launch": {
+        "revision": 0,
+        "transport": "idle",
+        "graph_epoch": 0,
+        "muted": true,
+        "consent": false,
+        "submitted_frames": null
+      },
+      "muted_open": {
+        "revision": 6,
+        "transport": "buffering",
+        "graph_epoch": 0,
+        "muted": true,
+        "consent": true,
+        "submitted_frames": 0
+      },
+      "correction_imported": {
+        "revision": 8,
+        "transport": "buffering",
+        "graph_epoch": 0,
+        "muted": true,
+        "consent": true,
+        "submitted_frames": 0
+      },
+      "prepared_listening-a": {
+        "revision": 8,
+        "transport": "buffering",
+        "graph_epoch": 0,
+        "muted": true,
+        "consent": true,
+        "submitted_frames": 0
+      },
+      "applied_listening-a": {
+        "revision": 10,
+        "transport": "buffering",
+        "graph_epoch": 1,
+        "muted": true,
+        "consent": false,
+        "submitted_frames": 0
+      },
+      "prepared_corrected-b": {
+        "revision": 11,
+        "transport": "buffering",
+        "graph_epoch": 1,
+        "muted": true,
+        "consent": true,
+        "submitted_frames": 0
+      },
+      "applied_corrected-b": {
+        "revision": 13,
+        "transport": "buffering",
+        "graph_epoch": 2,
+        "muted": true,
+        "consent": false,
+        "submitted_frames": 0
+      },
+      "playing": {
+        "revision": 16,
+        "transport": "playing",
+        "graph_epoch": 2,
+        "muted": false,
+        "consent": true,
+        "submitted_frames": 14336
+      },
+      "completed": {
+        "revision": 18,
+        "transport": "idle",
+        "graph_epoch": 2,
+        "muted": true,
+        "consent": true,
+        "submitted_frames": 384310
+      }
+    },
+    "result": {
+      "profiles": [
+        {
+          "id": "listening-a",
+          "revision": 1,
+          "profile_sha256": "78bb65393e07c38fc50484fbf2ce58e87ce912b7f6eb62db1ba098cb92120873"
+        },
+        {
+          "id": "corrected-b",
+          "revision": 1,
+          "profile_sha256": "3575c71733db40d030700a376c0882f43ba5981119ae1065ddb1a32729f457c0"
+        }
+      ],
+      "source_sha256": "b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+      "displayed_transformations": "Preservation decision: ProcessFloat64; transformations [IntegerToFloat64, Kernel { transformation: Gain { node: NodeId(\"preamp\") } }, Kernel { transformation: Peq { node: NodeId(\"filter-0\") } }, Kernel { transformation: BoundedIirTruncation { node: NodeId(\"filter-0\"), frames: 310 } }, SoftwareVolume, Quantization { policy: RoundTiesAwaySaturateNoDither }]",
+      "displayed_caps": "Requested caps: software -30 dB; hardware unavailable",
+      "client_pcm_bytes": 2305860,
+      "client_pcm_sha256": "4cf3ad39805b93c5ce8eb7a18811120f9da896774efe71f76c777f2cd89d4eb4",
+      "gui_exit": 0
+    },
+    "pcm": "384,000 generated silent stereo frames at 48 kHz signed 24-bit plus 310 filter-tail frames. The captured 2,305,860 zero bytes agree with both final backend counters. Silence cannot establish the filter's frequency response.",
+    "same_owner_session_entry_during_switch": true,
+    "raw_sha256": {
+      "observation.json": "38d67ffd1760b1de203a03817ba40fac2a24ac6d5f2dec98bd2baf4c64c4ddfb",
+      "operator.log": "937bb86aabf7ac1256e891ea02cc80e38976938bad067bd71b6ef937839e2230",
+      "desktop.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "network": {
+    "display": "The packaged GUI in its own network-disabled Ubuntu Xvfb container attached to the existing private owner over Unix IPC. The owner and Music Assistant shared an isolated internal bridge with no published ports.",
+    "server": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "music_assistant_version": "2.10.12",
+    "client_image": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+    "generated_flac_sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+    "setup": "The packaged CLI initialized a fresh private Secret Service and paired a generated player. The fixture launched the packaged owner, selected its paced ALSA file output, and granted consent before opening the GUI.",
+    "clicks": [
+      "Output / Safety",
+      "Join configured Sendspin server",
+      "Stop",
+      "Join configured Sendspin server",
+      "Stop",
+      "Quit"
+    ],
+    "owner": [
+      {
+        "stage": "configured-idle",
+        "transport": "idle",
+        "server_phase": null,
+        "muted": true,
+        "software_gain_db": -40.0,
+        "local_entries": 0,
+        "submitted": null,
+        "received": null
+      },
+      {
+        "stage": "join",
+        "transport": "playing",
+        "server_phase": "streaming",
+        "muted": true,
+        "software_gain_db": -40.0,
+        "local_entries": 0,
+        "submitted": 10180,
+        "received": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      {
+        "stage": "leave",
+        "transport": "idle",
+        "server_phase": "closed",
+        "muted": true,
+        "software_gain_db": -40.0,
+        "local_entries": 0,
+        "submitted": 80082,
+        "received": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      {
+        "stage": "rejoin",
+        "transport": "playing",
+        "server_phase": "streaming",
+        "muted": true,
+        "software_gain_db": -40.0,
+        "local_entries": 0,
+        "submitted": 30272,
+        "received": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      {
+        "stage": "leave-again",
+        "transport": "idle",
+        "server_phase": "closed",
+        "muted": true,
+        "software_gain_db": -40.0,
+        "local_entries": 0,
+        "submitted": 101792,
+        "received": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      }
+    ],
+    "server_queue": "Music Assistant retained the same three-item queue, selected track and queue ID across both distinct local sessions. Each Stop closed its local stream. This run did not request upstream Stop.",
+    "gui_exit": 0,
+    "raw_sha256": {
+      "events": "0ec4fa17a943b7e5fe7abc95eac39eb5f19f0cadee10ae5006255e2099683612",
+      "server-events.json": "21d9aaa04ef98db167cd243fdb873019482b218ca90adae2503657e8790b9573",
+      "gui/window-observation.json": "c27976381690405e54b4b554d5dfa531bcc50b4245dc342a0d714108b07bd669",
+      "gui/logs/operator": "4c8bf7ab9f91aa9e44c4c7b5a3516726f2625b6502b82514c163f80cce047c84"
+    },
+    "executed_fixture_sha256": "404a3a2b6598909a2af230e7d5c68de64edf46f86372164e8c91b8b5605e33dc",
+    "archived_fixture_sha256": "b0434a8fe7415fa5fa14035862c0056d7a1ee1a6c06f655880b415eece6ada5c"
+  },
+  "recovery": {
+    "existing_same_archive": "../packaged-local-playback-20261126/gui-acceptance.json",
+    "scope": "Its separate first-launch trial failed on an unavailable output. The operator pressed Stop, selected and approved a private file output, started muted, and played the expected patterned PCM."
+  },
+  "operator_sha256": {
+    "check-window": "38c2e2f231af72fb552c5d5ef4589157ae6687686d2f3adc622f4be014266397",
+    "journey.py": "b316cd3ec240fff4e27bf4d263aeecca68cbf46c2450c45bc53df433d4561305",
+    "check-network": "a8de7f4efe591bb57e4ec44f03e726a7858450d4fdf223bd473bf77ba152e953",
+    "network-display": "9ec36845c366f62c6b5a3dc9db9943b012849b899f8d08ab38fed27a74bbe81e",
+    "network_window.py": "a842a9e5a8e43469a09f367f6b65ddd581d61deea9f50565ecfb008d75344548"
+  },
+  "prior_inputs_sha256": {
+    "packaged-local-playback-20261126/gui-acceptance.json": "e3181010f2378064eca6fb5d75ace49ccb839d9501997911716e8229ff61e23d",
+    "packaged-local-playback-20261126/screenshots-manifest.json": "766997c997d238eaf3a53c33d60caf406d23ddece918bcb2c358ffbe25d3e10c",
+    "packaged-local-playback-20261126/check-window": "89cbe61627182f45e1a84f0c179983a9ad484701a8e7fa9b6c62b953bbd2f3cc",
+    "packaged-local-playback-20261126/window.py": "6dc86088eda0b448b0859b817dc75765658421143c5bc4f9d095434dc1652118",
+    "packaged-profile-switch-20261126/profile_switch.py": "fa1c34eb71f11608c8482fb8e5216e612a28e4cf32bc75d701af36c485fc464d",
+    "linux-queue-visibility/observe.py": "7e1367549f73a074e1be2ac80977f203297ed43a80128ae7fa3e82e528e697ac",
+    "configured-sendspin-join-linux-20261126.json": "fb0acf445e400a3d0a7303d48f8357b86ba079ec798cceb9d73025ce079b9bad"
+  },
+  "screenshot_manifest": {
+    "file": "screenshots-manifest.json",
+    "sha256": "cb03e16aaae61ddcf6fa3ac48e7a62d1ed5452917efff5d4336e07b6838099f3"
+  },
+  "limits": [
+    "The first-launch local case used GUI controls throughout. The network case started with a configured owner, paired identity and approved output. End-to-end first-time pairing through this package's GUI remains outside the demonstrated action.",
+    "These results cover an unsigned Ubuntu package with software outputs and a synthetic server identity. Packaged macOS parity, named hardware and site qualification require separate evidence."
+  ]
+}

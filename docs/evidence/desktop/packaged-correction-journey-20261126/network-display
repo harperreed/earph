@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# ABOUTME: Starts the offline packaged GUI inside a private X server and session bus.
+# ABOUTME: Shares only the synthetic owner socket and the fixture action/output directory.
+set -euo pipefail
+umask 077
+socket=$(cat "$AC19_RUN/runtime-dir")
+test -f "$socket/endpoint.json"
+name="earph-ac37-window-$(cat /proc/sys/kernel/random/uuid)"
+container=''
+cleanup() {
+    if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null; fi
+}
+trap cleanup EXIT
+container=$(docker create --name "$name" --pull=never --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --user "$(id -u):$(id -g)" --cpus 1 --memory 768m --pids-limit 128 \
+    --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=160m \
+    --mount "type=bind,src=$socket,dst=/owner,readonly" \
+    --mount "type=bind,src=$AC37_PACKAGE,dst=/binset,readonly" \
+    --mount "type=bind,src=$AC37_WINDOW,dst=/operator.py,readonly" \
+    --mount "type=bind,src=$AC19_RUN,dst=/results" --entrypoint /bin/sh "$AC37_DISPLAY_IMAGE" -ec '
+        umask 077
+        export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/xdg XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache XDG_DATA_HOME=/tmp/data
+        export DISPLAY=:82 WINIT_UNIX_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+        export GTK_A11Y=1 QT_ACCESSIBILITY=1 ACCESSKIT_BACKEND=unix LC_ALL=C.UTF-8
+        export EARPH_RUNTIME=/owner GSETTINGS_SCHEMA_DIR=/tmp/schemas
+        unset WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK
+        test ! -e /dev/snd && test ! -e /dev/dri
+        mkdir -m 700 /tmp/home /tmp/xdg /tmp/schemas /tmp/fb /tmp/.X11-unix
+        /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas --targetdir=/tmp/schemas /usr/share/glib-2.0/schemas
+        Xvfb "$DISPLAY" -screen 0 1350x2000x24 -nolisten tcp -fbdir /tmp/fb > /results/gui/xvfb.log 2>&1 &
+        xvfb=$!
+        trap "kill $xvfb 2>/dev/null || true" EXIT
+        i=0
+        until xdpyinfo >/dev/null 2>&1; do i=$((i+1)); test $i -lt 80; sleep .1; done
+        dbus-run-session -- /usr/bin/python3 -B /operator.py
+    ')
+docker start -a "$container"
+test "$(docker inspect -f '{{.State.ExitCode}}' "$container")" = 0

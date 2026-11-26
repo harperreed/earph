@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the packaged correction and signal-path journey in the isolated Ubuntu display.
+# ABOUTME: Reuses the verified file-output fixture and records the exact executable identities.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+  echo 'Usage: check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY' >&2
+  exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+shared=$here/../packaged-local-playback-20261126
+profile=$here/../packaged-profile-switch-20261126
+previous=$here/../packaged-owner-startup-20261126/verification.json
+candidate=$(realpath "$2")
+display=$(jq -r '.runtime.image' "$profile/gui-acceptance.json")
+[[ "$(docker image inspect --format '{{.Id}}' "$1")" == "$display" ]]
+jq -r '.linux.products_sha256 | to_entries[] | "\(.value)  bin/\(if .key=="player" then "earph" else "earph-"+.key end)"' "$previous" |
+  (cd "$candidate" && sha256sum -c -)
+staging=$(mktemp -d)
+trap 'rm -rf -- "$staging"' EXIT
+mkdir "$staging/case" "$staging/modules"
+ln -s "$(realpath "$here/../linux-queue-visibility")" "$staging/linux-queue-visibility"
+cp "$shared/check-window" "$staging/case/"
+cp "$shared/window.py" "$staging/modules/playback_window.py"
+# Import the archived operator's helpers without executing its standalone scenario.
+expected=$(jq -r '.operator_sha256["profile_switch.py"]' "$profile/gui-acceptance.json")
+echo "$expected  $profile/profile_switch.py" | sha256sum -c -
+sed -e '$d' -e 's/^def main():$/def main(run_case=run, make_fixture=fixture):/' \
+    -e 's/^    fixture()$/    make_fixture()/' -e 's/= run(gui)$/= run_case(gui)/' \
+    -e "s/^def activate(profile, row, reference, old, live):$/def activate(profile, row, reference, old, live, review=None):/" \
+    -e '/^    assert loaded/a\    if review is not None: review()' \
+    "$profile/profile_switch.py" > "$staging/modules/profile_switch.py"
+cp "$here/../linux-queue-visibility/observe.py" "$staging/modules/"
+cp "$here/journey.py" "$staging/modules/__main__.py"
+python3 -m zipapp "$staging/modules" -o "$staging/case/window.py"
+"$staging/case/check-window" "$@"

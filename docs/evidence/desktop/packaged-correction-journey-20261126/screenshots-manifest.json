@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "scope": "Four uncropped 1350×2000 private Xvfb frames converted to PNG. Each widget has its measured accessibility bounds.",
+  "screens": {
+    "review": {
+      "file": "review.png",
+      "sha256": "d9064147e0f978cfc8c908d65fadbb2a44fdc458ead700ca8f1049d9f925bc59",
+      "widgets": [
+        {
+          "text": "Captured source byte SHA256: b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+          "bounds": [
+            8,
+            1124,
+            641,
+            15
+          ]
+        }
+      ],
+      "xwd_sha256": "bcaf9111c25439953edaf7f59ab0628f28123e369a1f018ce9e41c98cb5b3529"
+    },
+    "compiled-correction": {
+      "file": "compiled-correction.png",
+      "sha256": "df701da3107b74b12cbbaf275d6b14c2221a435ab4c1b8d3ba94f679ff27f89e",
+      "widgets": [
+        {
+          "text": "Resolved compilation",
+          "bounds": [
+            8,
+            1354,
+            171,
+            21
+          ]
+        },
+        {
+          "text": "Resolved preparation: revision 11; epochs Epochs { session: 1, stream: 1 }; source PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed24 }; processing input PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Float64 }; processing output PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Float64 }; intended native output PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed24 }",
+          "bounds": [
+            8,
+            1378,
+            1257,
+            45
+          ]
+        }
+      ],
+      "xwd_sha256": "038e096d9e634346f1ccbf89a2319bbee98bd81345a986bcdc67abec179a4672"
+    },
+    "join": {
+      "file": "join.png",
+      "sha256": "721e2bef3b9c5228c28b4b14cfed254ad5e1ca5de8dbed5a01de6c577c65400b",
+      "widgets": [
+        {
+          "text": "Join configured Sendspin server",
+          "bounds": [
+            8,
+            1202,
+            201,
+            20
+          ]
+        },
+        {
+          "text": "Transport: Idle · Source: None · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            8,
+            86,
+            581,
+            15
+          ]
+        }
+      ],
+      "xwd_sha256": "1ba6181dc7959330eeee01cb731e52c85c495f864e45a8727ec878ba8366b81c"
+    },
+    "leave": {
+      "file": "leave.png",
+      "sha256": "900636423e110e725273d5e78a7fc5676149e5f82e4996a64decd5655e936059",
+      "widgets": [
+        {
+          "text": "Stop",
+          "bounds": [
+            62,
+            163,
+            42,
+            20
+          ]
+        },
+        {
+          "text": "Transport: Playing · Source: Some(Sendspin) · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            8,
+            86,
+            663,
+            15
+          ]
+        }
+      ],
+      "xwd_sha256": "de89c0adab963787516faefd785170076591e6d4cbb9c91327db5a6dd9cd2836"
+    }
+  }
+}
