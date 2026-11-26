@@ -10,6 +10,7 @@ default-run = "earph-media"
 
 [dependencies]
 earph-core = { path = "../earph-core" }
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
