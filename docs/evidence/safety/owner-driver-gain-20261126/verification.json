@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SAFE-03"
+  ],
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "scope": "An explicit local owner query reads the driver-reported stereo gain and master playback switch of one selected virtual direct ALSA PCM while Earph stays muted.",
+  "source": {
+    "commit": "1ae337386b21927d3234b484ce42f627cda705cb",
+    "build_base_commit": "9f9c8075909dddf3019e6e5894492a89e81b871f",
+    "target": "x86_64-unknown-linux-gnu",
+    "rustc": "1.98.1 (48a229cea 2026-09-01)",
+    "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+    "engine_source_inputs_sha256": "87120c6f5632fd0b489b0a86ad3ca94d12f7f0a944407fc53c7d6e58105e7211",
+    "provenance": "The two guest executables were built before the commit. The engine embeds its base commit and dirty source fingerprint. A subsequent test-only assertion covers generation stability during PCM telemetry."
+  },
+  "fixture": {
+    "prior_fixture": "docs/evidence/safety/open-pcm-mixer-20261126/verification.json",
+    "prior_adapter": "docs/evidence/safety/alsa-driver-gain-20261126/verification.json",
+    "kernel": "7.0.0-44-generic",
+    "qemu": "10.2.1",
+    "architecture": "x86_64",
+    "vcpus": 1,
+    "memory_mib": 1536,
+    "uid": 1000,
+    "audio_backend": "none",
+    "ioctl_policy": "An inherited seccomp filter refused mixer mutation ioctls. Two guest-only UAC1 devices used synthetic serials.",
+    "owner": "The integration executable ran EngineOwner::bind().with_device_discovery(...).serve(). Its pinned fixture wrapper held a helper before exec. The real earph-engine helper performed the read. Ordinary earph-engine request clients drove the owner.",
+    "controller": "The packaged starting image supplied the sparse 48 kHz S16 stereo silent WAV, guest driver, device watcher and owner setup. The workload stopped at muted preparation and never armed or unmuted."
+  },
+  "observed": {
+    "positive": "Applied gain at session epoch 1, stream 0, device epoch 1 was [-50,-50] centidB. The master playback switch was enabled. A new observation after restart had session epoch 2 and a distinct binding.",
+    "occupied": "While an accepted query held the helper, devices.list returned SOURCE_BUSY. The helper wrapper checked its own open descriptors before forwarding the bounded frame.",
+    "unrelated_parent": "The same helper frame given to a process outside the PCM owner's thread group returned null.",
+    "stop_and_reuse": "The kernel reported the selected PCM closed while the earlier helper was held. Its result failed STALE_SESSION after the same endpoint reopened. Replaying the original completed request returned its original receipt.",
+    "timeout": "The held helper exceeded the ordinary device-query timeout and the owner reported DEVICE_UNAVAILABLE. A fresh request entered the slot.",
+    "removal": "QMP removed A during that fresh read. The owner applied a null gain. The peer stayed enumerated and closed. Kernel watcher opens were A=2, B=0. At readback the session was buffering, muted and consented. Owner shutdown applied; native close reported OUTPUT_FAULT with errno 19 after removal. Guest exited zero.",
+    "previous_native_interface": "A second cold guest used the prior adapter's unchanged operator. The standalone open returned the same gain with zero frames submitted. Its native USB test passed across reprepare and unplug."
+  },
+  "verification": {
+    "baseline": "The original Linux owner rejected the new wire action at decode with ASSET_INVALID. The original arm64 desktop/Core decoder rejected observe_driver_gain as an unknown variant.",
+    "linux": "The private Linux owner refused the system route and stale stream without changing volume (1). Desktop request and reply checks passed (2), including another endpoint and stream. Core device tests passed (8), engine device IPC tests (4), supervisor tests (5), and existing local PCM publication tests (3). ALSA passed 40 software tests and two doctests, with three hardware/guest cases explicitly ignored on the host.",
+    "mac": "An arm64 private owner/desktop test passed after the model change. Library Clippy for Core, Engine and Desktop passed on the staged implementation. The final added Linux-specific worker checks ran separately.",
+    "lint": "Linux rustfmt and strict all-targets Clippy passed for earph-engine, earph-core, earph-alsa and earph-desktop.",
+    "earlier_operator": "The first guest run stopped before sending a valid request. The fixture wrote formatted multiline JSON; earph-engine request reads one line. The successful run used one compact JSON line per request."
+  },
+  "limits": [
+    "One emulated single-feature USB Audio Class 1 stereo playback route qualifies at 48 kHz S16. The readings are sequential ALSA driver observations. They do not measure physical attenuation or certify a real DAC.",
+    "A replay is historical. The API grants no hardware-volume writes, unmute authority, arming, cap enforcement, or restart persistence. These SAFE-03 and AC-33 behaviors remain open.",
+    "This scenario covers a prepared, muted PCM and explicit query lifecycle. It makes no assertion about signal amplitude, continuous physical playback, disconnect recovery timing, or other operating systems and topologies."
+  ],
+  "reproduce": [
+    "Build earph-engine and its usb_gain_owner test executable using Cargo --locked. Supply the earlier hash-checked guest image and kernel.",
+    "Run ./prepare OPEN_PCM_MIXER_INITRAMFS VMLINUZ EARPH_ENGINE GUEST_OWNER_TEST NEW_DIRECTORY. Run ruby NEW_DIRECTORY/controlled-unplug.rb run. Inspect guest serial and QMP results.",
+    "For the prior native interface, build earph-alsa and its usb_mixer test. Use the prepare and controlled-unplug.rb procedure in the prior adapter receipt."
+  ],
+  "inputs_sha256": {
+    "prior_initramfs": "88a69f3a0716ef07c4b16de6a66f32850593b50c7b0330a69644c865d31e2966",
+    "kernel": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "owner_run_initramfs": "c81eed3c96e41342f24070c20d46e009d9faa4ebe3ff76df4f90a32b61e43ef2",
+    "owner_test": "7b0c1dc9318bb82726b9a2acbcfe6f5819ea6885376e5896b27d8a57f6fa51e6",
+    "engine": "d482498e54f0439b37c509f5b03ebbb4ba8e4d3827a0a382053f9931e7587145",
+    "launcher": "7de1c780c3377a693a77462815a752825b3dd22be5084b6a59b88e98c60012de",
+    "direct_adapter": "80ec7a61e5371c30e1ca9953d808a8167e58b9c7600296314eae0c1456a042e8",
+    "direct_adapter_test": "748f42ce418b7c8916e77bd90a6e0c579aa52f55f5e15cc7a51a50eb33d0e36d"
+  },
+  "files_sha256": {
+    "prepare": "c800d5003023e49c267325e14057337136543a8d5024297d0d157edc04a872cb",
+    "read-owner": "5eadcccbf1ff60771ea28f73cdaaef36adb18e678fb0999ec3e643d4327e8295",
+    "gain-helper": "a80360ba512c8611d800320e8efb473cbd4cbc903d9f37ebf9888fff42105b2e",
+    "guest.txt": "c2dc76448aa64a5a26da21f60f4d54c4f8082ac7d1b4d22d35ea885c8188c529",
+    "unplug.json": "20a24491f42631c3b09f77e091238f1befea974642fe7d004de394431796bb7c"
+  },
+  "retained_logs_sha256": {
+    "owner-red-private.log": "aa9e265eb442a5f788108bf89dab9879653d521eaaac62c54281277e3987c7de",
+    "owner-green.log": "d074e112f69a9e9514f1f72a0ee098b6e95a0a1b69f4889d4b570db466970a44",
+    "mac-red.log": "a329ea45eea3c8426519eca86a0bf16074170fdba40ad9565a4ede1bb9ff624c",
+    "mac-full.log": "d80a0c10e6f791e159f109ee71fbb65d22b39284dc2240eec802eb07f3044081",
+    "desktop.log": "fe118f7493df1698dba0046e132a5080ee120cddf54506eac3aa5e1be1cfc2c7",
+    "core.log": "adbffb674152448e2f682bf7c02f7040e6b487c83423227bf8cad0ee4aec10b1",
+    "devices.log": "02a6e74d52012d09d95a422f4f5feb6ecd638bd1bb7d8cd29d580f07cab350c6",
+    "supervisor.log": "47c245133332c4a0c6daf5254c78a415bae6e3a8e1555fff3d0cf12ff8b10806",
+    "progress.log": "334c7a3f9dcae07c4f9dce6c7bb88e53d1f8fc1bbbfee6b6576c85950fca1106",
+    "alsa.log": "21fda91903b1ecff83d3c4b9c6e6c55a842ce2f5ed41426564862db84a9bac3d",
+    "clippy-final.log": "0881ed63d8fc8a96b8a42f925eadfe45ca7c02c18b42ee794712aa45244bf72d",
+    "g1/run/guest.serial": "7a3b87879b7b92a28f35bfc97881c6420c9dc5301b6769d5548df58b4330185c",
+    "g2/run/guest.serial": "1dc2ba63280f0ff2c26edcdef2048b91bc1159d903b546757702f9b61d9ef25f",
+    "g3/run/guest.serial": "03b531ad0a0a87fc6abe743882a09dcd469c92c3e2d5af0d4977fed62b45a660"
+  }
+}

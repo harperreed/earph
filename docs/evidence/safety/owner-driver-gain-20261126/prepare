@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# ABOUTME: Starts an embedded Earph owner with a bounded helper gate inside the muted USB guest.
+# ABOUTME: Preserves the isolated two-DAC fixture, unprivileged identity and mixer mutation guard.
+set -euo pipefail
+if [[ $# != 5 ]]; then
+  echo 'Usage: prepare OPEN_PCM_MIXER_INITRAMFS VMLINUZ EARPH_ENGINE GUEST_OWNER_TEST NEW_DIRECTORY' >&2
+  exit 2
+fi
+umask 077
+operator=$(realpath "$(dirname "$0")")
+initrd=$(realpath "$1")
+kernel=$(realpath "$2")
+adapter=$(realpath "$3")
+native_test=$(realpath "$4")
+echo "88a69f3a0716ef07c4b16de6a66f32850593b50c7b0330a69644c865d31e2966  $initrd" | sha256sum -c -
+echo "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7  $kernel" | sha256sum -c -
+mkdir -m 0700 "$5"
+cd "$5"
+cp "$kernel" vmlinuz
+cp "$operator/../usb-mixer-topology-20261126/controlled-unplug.rb" .
+sed -i "s/'-m','640M'/'-m','1536M'/" controlled-unplug.rb
+mkdir image
+(cd image && gzip -dc "$initrd" | cpio -idm --quiet --no-absolute-filenames)
+install -m 0555 "$adapter" image/bin/earph-engine
+install -m 0555 "$native_test" image/bin/usb-gain-owner
+install -m 0555 "$operator/read-owner" image/read-owner
+install -m 0555 "$operator/gain-helper" image/gain-helper
+chmod 0755 image
+chmod u+w image/stream
+sed -i '/^earph-engine owner --runtime /c\/bin/usb-gain-owner --ignored --exact serve_virtual_usb_gain_fixture --nocapture >owner.stdout 2>owner.stderr &' image/stream
+sed -i '/^jq .*prepared:.transport/,$d' image/stream
+grep -Fq 'serve_virtual_usb_gain_fixture' image/stream
+echo '. /read-owner' >>image/stream
+(cd image && find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner=0:0 --quiet) | gzip -1n > initramfs.cpio.gz
+sha256sum vmlinuz initramfs.cpio.gz controlled-unplug.rb image/bin/earph-engine image/bin/usb-gain-owner

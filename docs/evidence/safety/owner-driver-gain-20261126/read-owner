@@ -1,0 +1,89 @@
+#!/bin/sh
+# ABOUTME: Exercises the resident owner's driver gain read while its selected virtual output is muted.
+# ABOUTME: Covers private helper lifetime, same-endpoint restart, timeout, replay and hardware removal.
+set -eu
+# Sourced by the guest's existing controller after its first muted direct open.
+gain_request() {
+    read_state
+    jq -cn --arg id "$1" --slurpfile state state.json '$state[0] as $s |
+       {schema_version:1,request_id:$id,zone_id:"main",owner_id:$s.owner_id,session_id:$s.session_id,
+        expected_revision:$s.revision,payload:{method:"devices.evidence",backend:"alsa",endpoint:$s.output.endpoint,
+        action:{observe_driver_gain:{expected_epochs:$s.epochs,expected_device_epoch:$s.device_epoch}}}}' >"$1.json"
+}
+replay() {
+    earph-engine request --runtime "$runtime" <"$1.json" >"$1.reply" || { jq -e '.receipt' "$1.reply" >/dev/null || { cat "$1.reply" >&2; return 1; }; }
+}
+settle() {
+    n=0
+    while :; do
+        replay "$1"
+        if jq -e '.receipt.status!="accepted"' "$1.reply" >/dev/null; then break; fi
+        n=$((n+1)); test "$n" -lt 500; sleep 0.02
+    done
+}
+read_gain() {
+    gain_request "$1"; settle "$1"
+    cat "$1.reply"
+    jq -c -e '.receipt | select(.status=="applied" and .result.kind=="device_driver_gain")
+        | .result.value | select(.gain.channel_centidb==[-50,-50] and .gain.playback_enabled)' "$1.reply"
+}
+hold_query() {
+    busybox rm -f entered
+    touch hold
+    gain_request "$1"; replay "$1"
+    jq -e '.receipt.status=="accepted"' "$1.reply" >/dev/null
+    n=0
+    until test -f entered; do n=$((n+1)); test "$n" -lt 100; sleep 0.02; done
+}
+await_open() {
+    n=0
+    while :; do
+        read_state
+        if jq -e '.muted and .playback.backend.client_format.sample_rate_hz==48000' state.json >/dev/null; then break; fi
+        n=$((n+1)); test "$n" -lt 100; sleep 0.02
+    done
+}
+read_gain first
+busybox cp first.reply original.reply
+/bin/earph-engine device-query-helper <gain-frame >wrong-parent-frame
+busybox dd if=wrong-parent-frame bs=1 skip=4 2>/dev/null | jq -c -e 'select(has("gain") and .gain==null)'
+echo UNRELATED_PARENT_RETURNED_UNKNOWN
+hold_query replaced
+call '{"method":"devices.list","backend":"alsa"}' ''
+jq -e '.receipt.error.code=="SOURCE_BUSY"' receipt.json >/dev/null
+change '{"method":"sessions.stop"}' apply
+n=0
+while ! grep -q '^closed' "/proc/asound/card$card/pcm${device}p/sub0/status"; do
+    n=$((n+1)); test "$n" -lt 100; sleep 0.02
+done
+echo STOP_CLOSED_WHILE_HELPER_HELD
+change '{"method":"output.consent","device_id":"synthetic-a","profile_id":"silent"}' apply
+change '{"method":"sessions.start","source":"local_file","device_id":"synthetic-a","takeover":false,"seekable":true}' start
+await_open
+busybox rm hold
+settle replaced
+jq -c -e '.receipt | select(.status=="failed" and .error.code=="STALE_SESSION")|{status,error}' replaced.reply
+read_gain reopened
+replay first
+jq -e --slurpfile original original.reply '.receipt==$original[0].receipt' first.reply >/dev/null
+echo OLD_RECEIPT_REPLAY_MATCHES
+hold_query timed
+settle timed
+jq -c -e '.receipt|select(.status=="failed" and .error.code=="DEVICE_UNAVAILABLE")|{status,error}' timed.reply
+busybox rm hold
+hold_query unplug
+echo OBSERVE_UNPLUG_NOW
+n=0
+while test -e "/sys/class/sound/pcmC${card}D${device}p"; do n=$((n+1)); test "$n" -lt 150; sleep 0.02; done
+busybox rm hold
+settle unplug
+jq -c -e '.receipt|select((.status=="applied" and .result.value.gain==null) or (.status=="failed" and (.error.code=="STALE_SESSION" or .error.code=="DEVICE_UNAVAILABLE")))|{status,error,result}' unplug.reply
+grep -q '^closed' "/proc/asound/card$other/pcm${other_dev}p/sub0/status"
+read_state
+jq -c -e 'select(.muted)|{transport,muted,output_consented,epochs,device_epoch}' state.json
+change '{"method":"owner.shutdown"}' apply
+wait "$owner"
+touch done
+wait "$watcher"
+grep -E '^PCM_OPENS A=[1-9][0-9]* B=0$' pcm-watch.log
+echo MIXER_READBACK_EXIT=0

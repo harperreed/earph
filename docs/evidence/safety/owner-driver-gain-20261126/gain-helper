@@ -1,0 +1,14 @@
+#!/bin/sh
+# ABOUTME: Delays one verified exec before the real helper reads the virtual playback controls.
+# ABOUTME: Checks which native descriptors crossed exec and keeps fixture controls inside the guest.
+set -eu
+test "$#" = 1 && test "$1" = device-query-helper
+for fd in /proc/self/fd/*; do
+    case "$(readlink "$fd" || :)" in /dev/snd/*|*/owner.lock|*.sock) exit 1;; esac
+done
+cat >/tmp/private/gain-frame
+if test -e /tmp/private/hold; then
+    touch /tmp/private/entered
+    while test -e /tmp/private/hold; do sleep 0.02; done
+fi
+exec /bin/earph-engine "$1" </tmp/private/gain-frame
