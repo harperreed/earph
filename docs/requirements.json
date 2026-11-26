@@ -1576,7 +1576,8 @@
         "evidence/desktop/macos-signal-path-formats-20261126.json",
         "evidence/desktop/macos-compiled-signal-path-20261126.json",
         "evidence/desktop/rust-compiled-node-details-20261126.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/desktop/inspector-driver-gain-20261126.json"
       ]
     },
     {
@@ -2948,7 +2949,8 @@
         "evidence/desktop/macos-signal-path-formats-20261126.json",
         "evidence/desktop/macos-compiled-signal-path-20261126.json",
         "evidence/desktop/rust-compiled-node-details-20261126.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/desktop/inspector-driver-gain-20261126.json"
       ],
       "requirement_ids": [
         "OBS-01",

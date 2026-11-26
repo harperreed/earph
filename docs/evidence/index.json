@@ -2188,6 +2188,10 @@
       {
         "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/inspector-driver-gain-20261126.json",
+        "scope": "scoped"
       }
     ],
     "OBS-03": [
@@ -3943,6 +3947,10 @@
       },
       {
         "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/inspector-driver-gain-20261126.json",
         "scope": "scoped"
       }
     ],
