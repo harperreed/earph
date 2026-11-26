@@ -11,6 +11,7 @@ struct ViewPresentationTests {
         let path = CommandLine.arguments[1]
         guard path.hasPrefix("/"), !FileManager.default.fileExists(atPath: path) else { throw ViewCheckFailure.message("Use a new absolute PNG path") }
         _ = NSApplication.shared
+        try pressServerQueueControls()
         let store = ControllerStore()
         let deadline = Date().addingTimeInterval(5)
         while store.snapshot == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
@@ -38,6 +39,53 @@ struct ViewPresentationTests {
         window.orderOut(nil)
         print("PASS owned ContentView construction and controller cleanup; diagnostic PNG: \(path)")
     }
+    @MainActor
+    static func pressServerQueueControls() throws {
+        let snapshot = try NativeSnapshot(json: """
+        {"version":1,"flags":{"control_edit_available":true},"basis_token":"visible-owner",
+         "state":{"source":"sendspin","session_id":"current","sendspin_playback":{
+         "upstream":{"controller":true,"commands":["next","seek"],"seek_max_ms":1000}}}}
+        """)
+        var sent = [JSONValue]()
+        let view = ServerQueueControls(snapshot: snapshot) { sent.append($0) }
+        let hosting = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 140),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        hosting.layoutSubtreeIfNeeded()
+
+        func positionField(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap { positionField(in: $0) }.first
+        }
+        guard let field = positionField(in: hosting) else {
+            throw ViewCheckFailure.message("The server position field did not render")
+        }
+        let fieldRect = field.convert(field.bounds, to: nil)
+        let row = hosting.convert(hosting.bounds, to: nil)
+        for x in [(row.minX + fieldRect.minX) / 2, (fieldRect.maxX + row.maxX) / 2] {
+            let point = NSPoint(x: x, y: fieldRect.midY)
+            let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
+                NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+            }
+            guard events.count == 2 else { throw ViewCheckFailure.message("Cannot create the owned click") }
+            NSApplication.shared.postEvent(events[1], atStart: true)
+            window.sendEvent(events[0])
+            if let release = NSApplication.shared.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true),
+               release.windowNumber == window.windowNumber { window.sendEvent(release) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        guard sent == [
+            .object(["method": .string("sources.sendspin.command"), "command": .string("next")]),
+            .object(["method": .string("sources.sendspin.command"), "command": .string("seek"), "position_ms": .uint(0)])
+        ] else { throw ViewCheckFailure.message("The server queue buttons sent unexpected commands: \(sent)") }
+        print("PASS owned SwiftUI Next and Seek clicks submit only server controls")
+    }
+
 }
 
 enum ViewCheckFailure: Error { case message(String) }

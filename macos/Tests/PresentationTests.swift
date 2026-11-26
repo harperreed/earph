@@ -5,6 +5,7 @@ import Foundation
 @main
 struct PresentationTests {
     static func main() throws {
+        try serverQueueControls()
         let snapshot = try NativeSnapshot(json: """
         {"version":1,"generation":9007199254740993,"basis_token":"captured-a","queue_basis_token":"captured-q","flags":{"connected":true,"control_edit_available":false},"state":{"revision":18446744073709551615},"receipts":[]}
         """)
@@ -144,5 +145,35 @@ struct PresentationTests {
             preconditionFailure("Invalid geometry must fail before constructing an action")
         } catch {}
         print("PASS exact counters, captured actions, output geometry, availability, and malformed snapshots")
+    }
+
+    static func serverQueueControls() throws {
+        func snapshot(source: String = "sendspin", controller: Bool = true,
+                      commands: String = #"["next","seek"]"#, maximum: String = "12000",
+                      editable: Bool = true) throws -> NativeSnapshot {
+            try NativeSnapshot(json: """
+            {"version":1,"flags":{"control_edit_available":\(editable)},"basis_token":"current-session",
+             "queue":{"selected":"local-2","entries":[{"id":"local-1"},{"id":"local-2"}]},
+             "state":{"source":"\(source)","session_id":"owned-session","sendspin_playback":{
+             "upstream":{"controller":\(controller),"commands":\(commands),"seek_max_ms":\(maximum)}}}}
+            """)
+        }
+        let active = try snapshot()
+        let next = active.serverQueueCommand(.next)
+        precondition(next == .object(["method": .string("sources.sendspin.command"), "command": .string("next")]))
+        let seek = active.serverQueueCommand(.seek(12000))
+        precondition(seek == .object(["method": .string("sources.sendspin.command"), "command": .string("seek"), "position_ms": .uint(12000)]))
+        precondition(active.action("control_edit", fields: ["command": seek!])["basis_token"] == .string("current-session"))
+        precondition(active.serverQueueCommand(.seek(12001)) == nil)
+        let withoutRange = try snapshot(maximum: "null")
+        precondition(withoutRange.serverQueueCommand(.seek(0)) == nil)
+        precondition(withoutRange.serverQueueCommand(.next) != nil)
+        let nextOnly = try snapshot(commands: #"["next"]"#)
+        precondition(nextOnly.serverQueueCommand(.seek(0)) == nil)
+        for revoked in [try snapshot(commands: "[]"), try snapshot(controller: false),
+                        try snapshot(source: "local_file"), try snapshot(editable: false)] {
+            precondition(revoked.serverQueueCommand(.next) == nil && revoked.serverQueueCommand(.seek(0)) == nil)
+        }
+        print("PASS server queue Next and bounded millisecond Seek use the offered connection and captured basis")
     }
 }

@@ -54,6 +54,12 @@ struct QueueView: View {
     }
     var body: some View {
         VStack(alignment: .leading) {
+            if let snapshot = actions.snapshot, snapshot.state["source"].string == "sendspin" {
+                ServerQueueControls(snapshot: snapshot) { command in
+                    actions.send("control_edit", fields: ["command": command])
+                }
+                Text("Local queue").font(.headline)
+            }
             HStack {
                 Button("Add Folder…") { store.chooseFolder() }.disabled(!actions.flag("queue_edit_available"))
                 Spacer()
@@ -92,16 +98,18 @@ struct QueueView: View {
                     Text("Prepare uses the retained Engine selection shown below and leaves audio muted. Use Play for the highlighted track.")
                     LabeledContent("Engine selection", value: rows.first { $0.id == actions.value("queue")["selected"].string }?.name ?? "None")
                     Toggle("Allow takeover of the retained session", isOn: $takeover)
-                    HStack {
-                        TextField("Source frame", text: $seek)
-                        Button("Seek") {
-                            store.perform {
-                                let frame = try wholeNumber(seek, name: "Source frame")
-                                actions.command("control_edit", method: "sessions.seek", fields: ["position_frames": .uint(frame)])
-                            }
-                        }.disabled(!actions.flag("control_edit_available") || actions.value("flags")["seek_bounds"] == .null)
+                    if actions.snapshot?.state["source"].string != "sendspin" {
+                        HStack {
+                            TextField("Source frame", text: $seek)
+                            Button("Seek") {
+                                store.perform {
+                                    let frame = try wholeNumber(seek, name: "Source frame")
+                                    actions.command("control_edit", method: "sessions.seek", fields: ["position_frames": .uint(frame)])
+                                }
+                            }.disabled(!actions.flag("control_edit_available") || actions.value("flags")["seek_bounds"] == .null)
+                        }
+                        ExactObservation("Seek bounds", value: actions.value("flags")["seek_bounds"])
                     }
-                    ExactObservation("Seek bounds", value: actions.value("flags")["seek_bounds"])
                     ExactObservation("Playback observations", value: actions.snapshot?.state ?? .null)
                     ExactObservation("Queue details", value: actions.value("queue"))
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -124,6 +132,27 @@ struct QueueView: View {
     private func move(_ delta: Int) {
         guard let selected, let index = rows.firstIndex(where: { $0.id == selected }), canMove(delta) else { return }
         actions.command("queue_edit", method: "queue.reorder", fields: ["id": .string(selected), "new_index": .uint(UInt64(index + delta))])
+    }
+}
+
+struct ServerQueueControls: View {
+    let snapshot: NativeSnapshot
+    let submit: (JSONValue) -> Void
+    @State private var position = "0"
+
+    var body: some View {
+        let next = snapshot.serverQueueCommand(.next)
+        let seek = UInt64(position).flatMap { snapshot.serverQueueCommand(.seek($0)) }
+        GroupBox("Server queue") {
+            HStack {
+                Button("Next") { if let next { submit(next) } }
+                    .disabled(next == nil)
+                TextField("Position (ms)", text: $position)
+                    .disabled(snapshot.serverQueueCommand(.seek(0)) == nil)
+                Button("Seek") { if let seek { submit(seek) } }
+                    .disabled(seek == nil)
+            }
+        }
     }
 }
 

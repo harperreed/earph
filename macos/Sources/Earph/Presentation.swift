@@ -56,6 +56,10 @@ enum JSONValue: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+enum ServerQueueCommand {
+    case next, seek(UInt64)
+}
+
 struct NativeSnapshot: Sendable {
     let root: JSONValue
     init(json: String) throws {
@@ -75,6 +79,22 @@ struct NativeSnapshot: Sendable {
         guard state["transport"].string == "playing", !state["muted"].bool else { return false }
         guard selectedEntry != .null else { return true }
         return selectionOwner == state["owner_id"] && selectedEntry == state["active_entry_id"]
+    }
+    func serverQueueCommand(_ command: ServerQueueCommand) -> JSONValue? {
+        let offer = state["sendspin_playback"]["upstream"]
+        guard flag("control_edit_available"), state["source"].string == "sendspin",
+              state["session_id"].string != nil, offer["controller"].bool else { return nil }
+        var payload = ["method": JSONValue.string("sources.sendspin.command")]
+        switch command {
+        case .next:
+            payload["command"] = .string("next")
+        case .seek(let position):
+            guard let maximum = offer["seek_max_ms"].uint, position <= maximum else { return nil }
+            payload["command"] = .string("seek")
+            payload["position_ms"] = .uint(position)
+        }
+        guard let name = payload["command"], offer["commands"].array.contains(name) else { return nil }
+        return .object(payload)
     }
     func action(_ kind: String, fields: [String: JSONValue] = [:]) -> JSONValue {
         var fields = fields
