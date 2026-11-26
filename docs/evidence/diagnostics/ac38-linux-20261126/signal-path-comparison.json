@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "OBS-01",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "scope": "One frozen Linux Engine and desktop. Two new private X11 inspector sessions used a system-route ALSA file-to-null sink. The same Engine served a separate direct USB driver read in a disposable guest.",
+  "source_commit": "b4e9c076dbe63a6674edcb51256326fcf993f765",
+  "executable_sha256": {
+    "earph-engine": "75d86ac74cc82ab1662c0dd641ff9250f460fef98da5002878efbd7d053995a5",
+    "earph-desktop": "2e7a872fe0a531e2a72867a6a1815a1f2703a4264f49645f473c56d2dc6bd933"
+  },
+  "fixture": {
+    "format": "stereo 48000 Hz signed 16-bit",
+    "frames": 1319,
+    "wav_sha256": "a594908340a639b88ec7b1ff38f86577e612dbb9c17eb357b509b72d2627b80c"
+  },
+  "window_comparison": [
+    "Start the private owner from Connect. Select Signal Path / Recovery and read the diagnostic report before graph preparation. The requested graph is off, the compiled plan is absent and the ALSA client format is available.",
+    "Prepare and commit a graph through the owner. Read the report in the GUI and expand its resolved compiler facts. In both windows, the rendered JSON equals the resolved object from signal_path.get.",
+    "The prepared preview equals the active graph.inspect response. Its formats, headroom, preservation and ordered transformations match the diagnostics. The gain setting and mute are requested values.",
+    "Unmute and drain the track. The observed graph hash equals the prepared hash. The file matches the submitted length and the earlier capture byte for byte. The backend estimates consumption.",
+    "The shared-route inspector reports a stereo signed16 48 kHz client, unknown device format, and unverified preservation. It labels upstream, route and DAC internals unknown."
+  ],
+  "cases": [
+    {
+      "case": "fixed",
+      "requested_software_gain_db": -18.0,
+      "transformations_in_compiler_and_display_order": [
+        "integer_to_float64",
+        "peq",
+        "delay",
+        "gain",
+        "bounded_iir_truncation",
+        "software_volume",
+        "quantization"
+      ],
+      "conversions": [
+        "float64_graph_processing",
+        "integer_native_output"
+      ],
+      "graph_hash": "12a2395aa459237c9f9c87e6510efd7bf04f5b7f2b844481c62034a734c5bbc3",
+      "node_columns": [
+        "alias",
+        "kind",
+        "implementation",
+        "bypass",
+        "linear_gain",
+        "path_latency_frames"
+      ],
+      "nodes": [
+        [
+          1,
+          "input",
+          "earph-structural-f64-v1",
+          false,
+          null,
+          0
+        ],
+        [
+          2,
+          "bypass",
+          "earph-structural-f64-v1",
+          true,
+          null,
+          0
+        ],
+        [
+          3,
+          "peq",
+          "earph-peq-rbj-tdf2-modal-interval-v1",
+          false,
+          null,
+          0
+        ],
+        [
+          4,
+          "delay",
+          "earph-structural-f64-v1",
+          false,
+          null,
+          3
+        ],
+        [
+          5,
+          "gain",
+          "earph-structural-f64-v1",
+          false,
+          0.5,
+          3
+        ],
+        [
+          6,
+          "output",
+          "earph-structural-f64-v1",
+          false,
+          null,
+          3
+        ]
+      ],
+      "timing": {
+        "kind": "same_rate",
+        "latency_frames": 3,
+        "sample_rate_hz": 48000,
+        "tail_frames": 272
+      },
+      "file_sink": {
+        "submitted_and_consumed_frames": 1591,
+        "consumption_basis": "alsa_client_estimate",
+        "bytes": 6364,
+        "capture_sha256": "c90c4f14e47e53335a7778a81b815078993d8534cc2dcce9d257dddcf1f69ed0",
+        "equals_earlier_capture": true
+      },
+      "raw_sha256": {
+        "intent-fixed.json": "8578f0b816a5ab72d1fdb0752f99efa78ea811e653f9f5dd4746b15111313e55",
+        "preview-fixed.json": "0bd84d185649ecdffc0abec155f9e12b423ed97245f82fc16da37f7599d510ad",
+        "graph-fixed.json": "eee265ce69053b7e8cd6b08a48782c58780cd9178796a8a0ee4cb1d428d46ff2",
+        "api-fixed.json": "1caeace3809a5e9a288a790b61de5461654a2e63f65e366bb50e108c09fc8222",
+        "gui-fixed-full.json": "8678dfa303e52631e3c38206f0ea6ab3100d4ccb03abd0e7f32cf98856e4723b",
+        "state-finished.json": "7980c61c3fc95c924790f8b068ef45ab33db6032c934132ec94ee7a8b8fa328e"
+      }
+    },
+    {
+      "case": "mixed",
+      "requested_software_gain_db": -72.0,
+      "transformations_in_compiler_and_display_order": [
+        "integer_to_float64",
+        "src",
+        "src",
+        "peq",
+        "delay",
+        "gain",
+        "bounded_iir_truncation",
+        "software_volume",
+        "quantization"
+      ],
+      "conversions": [
+        "float64_graph_processing",
+        "authored_graph_node",
+        "authored_graph_node",
+        "integer_native_output"
+      ],
+      "graph_hash": "e15b2cb02b7fd0059941578b44cb3e8ed04326fef00370af3b2669f158496661",
+      "stage_columns": [
+        "compiler_nodes",
+        "inspector_alias",
+        "kind",
+        "input_Hz",
+        "output_Hz",
+        "latency_frames",
+        "tail_frames",
+        "truncated_library_output_delay_frames"
+      ],
+      "stages": [
+        [
+          [
+            "input",
+            "skip"
+          ],
+          1,
+          "same_rate_island",
+          48000,
+          48000,
+          0,
+          0,
+          null
+        ],
+        [
+          [
+            "down"
+          ],
+          2,
+          "src",
+          48000,
+          44100,
+          null,
+          null,
+          117
+        ],
+        [
+          [
+            "up"
+          ],
+          3,
+          "src",
+          44100,
+          48000,
+          null,
+          null,
+          139
+        ],
+        [
+          [
+            "eq",
+            "delay",
+            "gain",
+            "output"
+          ],
+          4,
+          "same_rate_island",
+          48000,
+          48000,
+          3,
+          293,
+          null
+        ]
+      ],
+      "file_sink": {
+        "submitted_and_consumed_frames": 2868,
+        "consumption_basis": "alsa_client_estimate",
+        "bytes": 11472,
+        "capture_sha256": "59bf27f1eb81ea69f8f23739346ddd4d7e1a16e2530403fa80dc4aed1220eee0",
+        "equals_earlier_capture": true
+      },
+      "raw_sha256": {
+        "intent-mixed.json": "796eb3860c1bf1a69170a1a344c54b3627a513a85b247a0cab2e1b3164d67159",
+        "preview-mixed.json": "cebc0a245a164d10e3389788a454f4ee38a531b2b47a53fd9862ad541d24c92f",
+        "graph-mixed.json": "4659bac6dba70f163e48ad742d36fa64854305a9dc94e5da55f693955f7e6c88",
+        "api-mixed.json": "7e858f3d8cef8794a7afd4d94df38714a87263487f6c987aaee16d997ee77427",
+        "gui-mixed-full.json": "45b3d7c2d22195fb05704cffa5b435b7088139e6f3662284271390a3e1a80d05",
+        "state-finished.json": "c52fbf598b3b6b80335acbe9975c6daf17bf764a2cd06edb3bf7be5e717ec980"
+      }
+    }
+  ],
+  "separate_driver_comparison": {
+    "action": "Read signal_path.get while direct output A is muted and prepared. Request observe_driver_gain for its open endpoint and epochs. Independently read its ALSA controls.",
+    "signal_path_monotonic_ns": 82237784,
+    "driver_monotonic_ns": 719676004,
+    "device_epoch": 1,
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "pcm_submitted_frames": 0,
+    "boundary": "alsa_usb_mixer",
+    "observed_gain": {
+      "channel_centidb": [
+        -50,
+        -50
+      ],
+      "playback_enabled": true
+    },
+    "independent_driver": "Kernel control 3 read 240 on both channels, or -50 centidB each. Boolean control 2 read 1. Playback opened A once and B zero times.",
+    "signal_path_backend": {
+      "backend": "alsa",
+      "client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "device_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "measurement_boundary": "alsa_client_negotiation",
+      "preservation": "unverified"
+    },
+    "limits": "Two QEMU USB outputs used a null audio backend. The query sampled the selected virtual driver separately from the diagnostic report. It establishes neither acoustic attenuation nor physical device performance.",
+    "guest_serial_sha256": "9a13b239cf4c8f2fd724686aeccbcc2c8bfaeb8f28eed0a2c52b9f0b18750a1b",
+    "guest_initramfs_sha256": "a8bea191f5d57d150529952e1525b85e7a77282acfcfb5864a65de61131529fc",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "reader_sha256": "3ab0406a39d5667a1a11c37fd05c3a300576cd85bbe72259721357cc706ebc4e"
+  },
+  "earlier_gui_driver_sample": {
+    "record": "docs/evidence/desktop/inspector-driver-gain-20261126.json",
+    "sha256": "daf7400e61b881ab1e752ba30cf631f1a3ae7b8767e298b68c102f7e48b5e9cd",
+    "desktop_source": "001bcdcd40101f620e404613dcbfeabf92b611d1",
+    "observed": "The earlier Signal Path / Recovery window displayed the later driver timestamp, both channel readings and the switch. It showed stale after Stop. The frozen candidate here exercised that value through its owner API."
+  },
+  "prior_capture_reference": {
+    "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+    "sha256": "9c67ba5671d040625b5f59147aa7184b1f6546d0b4d30c3a82ce222b8cca1564"
+  },
+  "remaining": "The mixed-rate inspector reports every transformation kind and stage rate. Its per-node list is null. It cannot show the bypass identity or the per-node version, gain and path latency inside a same-rate island. The compiler retains island membership. The public mixed-rate representation remains pending.",
+  "other_limits": "The system-route sink is an isolated ALSA file plugin. The window and direct hardware query ran separately. The captures check output reproducibility at that software boundary."
+}
