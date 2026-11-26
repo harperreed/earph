@@ -1,0 +1,187 @@
+#!/usr/bin/env ruby
+# ABOUTME: Checks Linux PCM progress while a generated Kotlin client retains an event page.
+# ABOUTME: Uses a fresh private owner and an ALSA file-to-null route. Retains the exact capture.
+require 'base64'
+require 'digest'
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'timeout'
+require 'tmpdir'
+
+abort 'usage: check-foreign-observer ENGINE UNPACKED_SDK KOTLINC JNA_JAR NEW_OUTPUT_DIRECTORY' unless ARGV.size == 5
+engine, sdk, compiler, jna = ARGV.first(4).map { |path| File.realpath(path) }
+out = File.expand_path(ARGV.last)
+Dir.mkdir(out, 0700)
+File.umask(0077)
+root = File.realpath('..', __dir__)
+sdk_manifest = JSON.parse(File.read(File.join(sdk, 'sdk.json')))
+library = File.join(sdk, 'lib/libearph_ffi.so')
+sha = ->(path) { Digest::SHA256.file(path).hexdigest }
+raise 'Wrong SDK library' unless sha.call(library) == sdk_manifest.fetch('qualified_library_sha256')
+def run(*command, stdin: '')
+  output, error, status = Open3.capture3(*command, stdin_data: stdin)
+  raise "#{File.basename(command.first)} failed (#{status.exitstatus}): #{error} #{output}" unless status.success?
+  output
+end
+
+native = File.join(out, 'jna-native')
+dispatcher = JSON.parse(run('node', File.join(sdk, 'tools/prepare-jna.mjs'), jna, native))
+tmp = File.join(out, 'jvm-tmp')
+Dir.mkdir(tmp)
+flags = ['-Djna.nounpack=true', '-Djna.noclasspath=true', '-Djna.nosys=true',
+         "-Djna.boot.library.path=#{native}", "-Djna.tmpdir=#{tmp}", "-Djava.io.tmpdir=#{tmp}"]
+jar = File.join(out, 'observer.jar')
+generated = File.join(sdk, 'kotlin/uniffi/earph_ffi/earph_ffi.kt')
+consumer = File.join(root, 'crates/earph-ffi/tests/foreign/HeldObservation.kt')
+run(compiler, *flags.map { |flag| "-J#{flag}" }, '-Werror', '-classpath', jna, generated, consumer, '-include-runtime', '-d', jar)
+
+def until_ready
+  Timeout.timeout(12) do
+    loop do
+      value = yield
+      return value if value
+      sleep 0.01
+    end
+  end
+end
+
+def line(stream)
+  Timeout.timeout(15) { stream.readline.chomp }
+end
+
+Dir.mktmpdir('ep-obs-', '/tmp') do |private_dir|
+  runtime = File.join(private_dir, 'rt')
+  Dir.mkdir(runtime)
+  fifo = File.join(private_dir, 'audio')
+  File.mkfifo(fifo, 0600)
+  reader = File.open(fifo, File::RDWR | File::NONBLOCK)
+  endpoint = "observer-#{File.basename(private_dir)}"
+  config = File.join(private_dir, 'alsa.conf')
+  File.write(config, "pcm.null { type null }\npcm.#{endpoint} { type file slave.pcm null file \"#{fifo}\" format raw }\n")
+  samples = (1..1024).flat_map { |value| [value, -value] }.pack('s<*') * 192
+  source = File.join(out, 'reference.wav')
+  File.binwrite(source, 'RIFF' + [samples.bytesize + 36].pack('V') + 'WAVEfmt ' +
+      [16, 1, 2, 48_000, 192_000, 4, 16].pack('VvvVVvv') + 'data' + [samples.bytesize].pack('V') + samples)
+  captured = ''.b
+  read_to = lambda do |target|
+    Timeout.timeout(12) do
+      while captured.bytesize < target
+        count = [target - captured.bytesize, 8192].min
+        bytes = reader.read_nonblock(count, exception: false)
+        bytes == :wait_readable ? IO.select([reader], nil, nil, 1) : captured << bytes
+      end
+    end
+  end
+  owner_log = File.join(out, 'owner.log')
+  pid = Process.spawn({'ALSA_CONFIG_PATH' => config}, engine, 'owner', '--runtime', runtime,
+                      out: owner_log, err: File.join(out, 'owner.err'))
+  owner = nil
+  stop_owner = nil
+  begin
+    until_ready { File.size?(owner_log) && File.read(owner_log).include?("\n") }
+    owner = JSON.parse(File.foreach(owner_log).first).fetch('owner_id')
+    sequence = 0
+    envelope = lambda do |method, fields = {}, revision = nil, session = nil|
+      sequence += 1
+      {schema_version: 1, request_id: "observer-#{sequence}", zone_id: 'main', owner_id: owner,
+       session_id: session, expected_revision: revision, payload: {method: method}.merge(fields)}
+    end
+    query = ->(request) { JSON.parse(run(engine, 'request', '--runtime', runtime, stdin: JSON.generate(request))).fetch('receipt') }
+    state = -> { query.call(envelope.call('state.get')).fetch('result').fetch('value') }
+    apply = lambda do |method, fields = {}|
+      current = state.call
+      result = query.call(envelope.call(method, fields, current.fetch('revision'), current['session_id']))
+      raise "#{method} did not apply: #{result}" unless result['status'] == 'applied'
+    end
+    stop_owner = -> { apply.call('owner.shutdown') }
+    local_owner = state.call
+    raise 'Unexpected owner or active session' unless local_owner['owner_id'] == owner && local_owner['session_id'].nil?
+    initial_cut = local_owner.fetch('event_sequence')
+    apply.call('queue.append', path: source)
+    apply.call('output.select', output: {backend:'alsa', route:'system', endpoint:endpoint,
+      device_id:'owned-output', profile_id:'owned-profile', period_frames:64, buffer_frames:256,
+      volume_mode:'fixed', fidelity:'strict_preservation'})
+    apply.call('volume.set', millidecibels:0, ramp_frames:0)
+    apply.call('output.consent', device_id:'owned-output', profile_id:'owned-profile')
+    apply.call('volume.arm_fixed', device_id:'owned-output', profile_id:'owned-profile')
+
+    args = ['java', *flags, "-Duniffi.component.earph_ffi.libraryOverride=#{library}",
+            '-cp', [jar, jna].join(File::PATH_SEPARATOR), 'HeldObservationKt', runtime,
+            File.join(native, dispatcher.fetch('filename'))]
+    outcome = {}
+    IO.popen(args, 'r+', err: File.join(out, 'kotlin.err')) do |kotlin|
+      kotlin.sync = true
+      version = line(kotlin)
+      raise "Unexpected SDK version: #{version}" unless version == "ready #{sdk_manifest.fetch('version')}"
+      start = envelope.call('sessions.start', {source:'local_file', device_id:'owned-output',
+                            takeover:false, seekable:true}, state.call.fetch('revision'), 'observer-session')
+      raise 'Start was not accepted' unless query.call(start)['status'] == 'accepted'
+      until_ready { state.call['transport'] == 'buffering' }
+      apply.call('mute.set', muted:false)
+      read_to.call(32_768)
+      raise 'Start did not finish' unless query.call(start)['status'] == 'applied'
+      request = envelope.call('events.get', {cursor: {owner_id:owner, after_sequence:initial_cut}})
+      kotlin.puts(JSON.generate(request))
+      held = line(kotlin)
+      raise 'Kotlin did not retain an owner reply' unless held.match?(/\Aheld [a-f0-9]{64}\z/)
+      before = state.call
+      raise 'Held reply arrived outside playback' unless before['transport'] == 'playing'
+      capture_start = captured.bytesize
+      read_to.call(163_840)
+      first_count = before.fetch('playback').fetch('submitted_frames')
+      during = until_ready do
+        fresh = state.call
+        fresh if fresh['transport'] == 'playing' && fresh.dig('playback','submitted_frames') > first_count
+      end
+      raise 'Session changed during observer hold' unless during['session_id'] == before['session_id']
+      kotlin.puts('release')
+      reply_line = line(kotlin)
+      raise 'Missing retained reply' unless reply_line.start_with?('reply ')
+      bytes = Base64.strict_decode64(reply_line.delete_prefix('reply '))
+      raise 'Held reply changed' unless held == "held #{Digest::SHA256.hexdigest(bytes)}"
+      receipt = JSON.parse(bytes).fetch('receipt')
+      report = receipt.fetch('result').fetch('value').fetch('report')
+      raise 'Wrong event receipt' unless receipt['request_id'] == request[:request_id] && receipt['status'] == 'applied'
+      raise 'Reply did not contain playing history' unless report.dig('snapshot','transport') == 'playing' && !report.fetch('events').empty?
+      raise 'Binding did not release handle' unless line(kotlin) == 'released'
+      File.binwrite(File.join(out, 'held-reply.json'), bytes)
+      outcome = {sdk_version:version.delete_prefix('ready '), page_events:report['events'].size,
+                 page_after:initial_cut, held_reply_sha256:Digest::SHA256.hexdigest(bytes),
+                 submitted_before:first_count, submitted_while_held:during.dig('playback','submitted_frames'),
+                 pcm_bytes_while_held:captured.bytesize - capture_start}
+    end
+    raise 'Foreign process failed' unless $?.success?
+    read_to.call(samples.bytesize)
+    done = until_ready { sample = state.call; sample if sample['transport'] == 'idle' }
+    raise 'Owner did not finish the original source' unless done['owner_id'] == owner && done.dig('playback','submitted_frames') == samples.bytesize / 4
+    raise 'PCM comparison failed' unless samples == captured
+    File.binwrite(File.join(out, 'capture.pcm'), captured)
+    outcome.merge!(submitted_final:done.dig('playback','submitted_frames'), pcm_bytes:captured.bytesize,
+                   differing_bytes:0, pcm_sha256:Digest::SHA256.hexdigest(captured),
+                   owner_sha256:sha.call(engine), sdk_manifest_sha256:sha.call(File.join(sdk,'sdk.json')),
+                   binding_sha256:sha.call(library), generated_kotlin_sha256:sha.call(generated))
+    stop_owner.call
+    _, status = Timeout.timeout(12) { Process.wait2(pid) }
+    pid = nil
+    raise 'Owner failed on shutdown' unless status.success?
+    File.write(File.join(out, 'result.json'), JSON.pretty_generate(outcome) + "\n")
+    puts "PASS exact PCM during and after Kotlin pull observer hold: #{File.join(out, 'result.json')}"
+  ensure
+    if pid
+      # Keep the fixture draining while the owned Engine closes its ALSA output.
+      drain = Thread.new { loop { reader.readpartial(8192) } }
+      begin
+        stop_owner&.call
+        Timeout.timeout(5) { Process.wait(pid) }
+      rescue StandardError => error
+        warn "Private owner cleanup: #{error.message}"
+        Process.kill('TERM', pid) rescue nil
+        Process.wait(pid) rescue nil
+      ensure
+        drain.kill.join
+      end
+    end
+    reader.close
+  end
+end
