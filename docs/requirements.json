@@ -1425,7 +1425,8 @@
         "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/macos-selected-profile-activation-20261126.json"
+        "evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json"
       ]
     },
     {
@@ -2907,7 +2908,8 @@
         "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/macos-selected-profile-activation-20261126.json"
+        "evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json"
       ],
       "requirement_ids": [
         "CTL-03"

@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The packaged Ubuntu window applied two saved profiles. Their displayed IDs, revisions and digests matched the owner. The cap moved from −20 to −30 dB while the same session stayed muted at −40 dB. Both changes revoked consent and produced zero capture bytes. [Owner results](../../evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json) [Window captures](../../evidence/desktop/packaged-profile-switch-20261126/screenshots-manifest.json)
+
 - During packaged Mac startup, the loader listed 1,165 image paths for the desktop and 549 each for the owner and CLI. Each list contained one packaged executable and otherwise only system images. [Private archive startup and loader traces](../../evidence/packaging/macos-startup-dynamic-images-20261126.json)
 
 - The Mac AudioQueue buffer-return callback counted 48 frames across 32 calls with zero Rust allocations or frees. A different buffer claiming the same slot raised a fault. It added no frames and left the slot reserved. [Native buffer callback](../../evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json)
