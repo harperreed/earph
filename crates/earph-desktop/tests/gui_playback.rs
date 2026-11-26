@@ -1379,7 +1379,11 @@ fn friendly_cli_mute_preserves_the_cap_during_a_live_gui_volume_gesture() {
         boundary * 4,
         "capture and muted ALSA position differ"
     );
-    assert!(pcm.iter().any(|byte| *byte != 0));
+    for (index, frame) in pcm.chunks_exact(4).enumerate() {
+        let left = i16::from_le_bytes([frame[0], frame[1]]);
+        let right = i16::from_le_bytes([frame[2], frame[3]]);
+        assert_eq!((left, right), (10, -10), "unexpected gain at frame {index}");
+    }
     println!(
         "CLI mute held the GUI gain at {} dB and the cap at -20 dB; {boundary} frames, {} capture bytes after FIFO drain.",
         basis.software_gain_db,
