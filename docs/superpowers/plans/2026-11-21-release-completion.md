@@ -25,6 +25,8 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 
 - After a mixed-format track failed, the desktop guided the operator through Stop, compatible track selection and fresh output approval. The same output reopened and the replacement stayed muted. [Desktop recovery](../../evidence/desktop/mixed-format-recovery-20261126.json)
 
+- Linux passed 2,342 top-level Rust tests, two nested cases and 39 Sendspin process checks for the private owner and installer updates. macOS passed 98 targeted Rust tests and 24 desktop stages. The real packaged Mac player also quit cleanly during a private uninstall. [Combined checks](../../evidence/release/private-owner-and-quit-helper-20261126.json) · [Mac uninstall](../../evidence/packaging/installer-quit-helper-deadline-macos-20261126.json)
+
 - In a private Linux guest, root connected to another user’s control socket and received EOF before sending a command. The owner’s user then read state and quit normally. On macOS the kernel identified a matching client, and a missing identity failed closed. [Local peer tests](../../evidence/diagnostics/private-owner-peer-user-20261126.json)
 
 - Graph retirement released both admitted pipelines without allocating or freeing memory on the renderer, including after the graph service stopped. The private Linux owner completed replacement and seek. [Graph retirement measurements](../../evidence/foundation/prepared-graph-retirement-20261126.json)

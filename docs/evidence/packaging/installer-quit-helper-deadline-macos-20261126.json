@@ -50,8 +50,32 @@
     }
   },
   "limits": [
-    "This was a fresh private prefix with native fixture executables. The normal desktop, audio and credentials remained outside the run.",
+    "The timeout test used a deliberately hung fixture in a separate prefix. The packaged-owner run tested responsive quit. Neither run played audio.",
     "macOS ps checked process absence after CLI exit. The separate Linux in-process regression checked the helper PID after the installer returned while the parent remained alive.",
     "Existing installations, signing, and physical storage power loss need separate qualification."
-  ]
+  ],
+  "packaged_owner": {
+    "scope": "In a separate private prefix, the real packaged player and engine completed a cooperative uninstall. The ordinary live refusal named the owner. Dry-run kept that owner available. Uninstall removed the app and kept a separate operator file with its inode, permissions and contents.",
+    "package": {
+      "manifest_sha256": "6faf42ef393bacd1959de638f4ad3846ac0633ab002511cbf157706739dd3829",
+      "source_index_sha256": "2dcdc54a68c1fe91d36b0d2aa94e58f98f55ac9f31eaa8716834ba5f083eda83",
+      "notices_sha256": "b8c62a2a163158a296a217dc0897b8bf7f50445ef87f35391d0e5f86d92489b7",
+      "inventory_sha256": "318f855a1505b493a95f288c6f23466a6b2b87265d19aa632e136c6aedaef427",
+      "declared_products_source": "50499c5acc67321ce4e12f2ccb82168f9592393d",
+      "packager_sha256": "03443e02807a685c14b99d94b05168a0fd98eb9c9c49fe5744fb751cb4c44d46",
+      "product_hashes": {
+        "desktop": "a734a8924a45256f72e4e9859f3dab2687706792c3dadd1f96edb83ae96320a4",
+        "engine": "5b2b21d1492d07d40cdde52cf0e29e5ef332ec9d53260e0687a1b9d4ee2fd8dd",
+        "player": "3909f1f4ee5a12334ed19fe95a5846a25561b1d2a9f571950d2bf2cbafb5568b",
+        "credential_helper": "48c90755ac32c7702eb87b715684ffdace37ef16ef96dc268540004bfb0fcdf1"
+      },
+      "file_count": 29,
+      "source_archives": 15
+    },
+    "live_uninstall_refused": true,
+    "dry_run_preserved_owner": true,
+    "cooperative_owner_exit": 0,
+    "app_removed": true,
+    "operator_file_preserved": true
+  }
 }
