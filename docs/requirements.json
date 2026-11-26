@@ -138,7 +138,8 @@
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
-        "evidence/coreaudio/ac05-macos-20261126/allocation-report.json"
+        "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
+        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
       ]
     },
     {
@@ -1356,7 +1357,8 @@
         "evidence/ffi/in-flight-cancellation-20261124.json",
         "evidence/control/ac02-linux-20261125/control-transcripts.json",
         "evidence/control/ac02-linux-20261125/ffi-test-results.json",
-        "evidence/ffi/versioned-consumer-sdk-20261125.json"
+        "evidence/ffi/versioned-consumer-sdk-20261125.json",
+        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
       ]
     },
     {
@@ -1886,7 +1888,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
-        "evidence/coreaudio/ac05-macos-20261126/allocation-report.json"
+        "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
+        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",

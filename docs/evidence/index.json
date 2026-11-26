@@ -236,6 +236,10 @@
       {
         "record": "docs/evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1550,6 +1554,10 @@
       {
         "record": "docs/evidence/ffi/versioned-consumer-sdk-20261125.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-06": [
@@ -1867,6 +1875,10 @@
       },
       {
         "record": "docs/evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "scope": "scoped"
       }
     ],
