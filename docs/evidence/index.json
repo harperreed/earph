@@ -320,6 +320,10 @@
       {
         "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2399,6 +2403,10 @@
       },
       {
         "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "scope": "scoped"
       }
     ],

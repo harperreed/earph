@@ -10,11 +10,13 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- A two-track join preserved all 98,305 stereo frames. The renderer allocated 11 times to reserve the next track. It allocated six times and freed five during the switch. Eight waits for the decoder had zero heap operations. [Compatible PCM join trace](../../evidence/foundation/compatible-pcm-render-steps-20261126/verification.json)
+
 - The decoder handoff build passed 2,295 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed both native Mac decoder tests and 23 desktop stages. [Combined software qualification](../../evidence/release/local-decoder-handoff-linux-20261126.json)
 
 - The Linux candidate’s desktop imports `atan2f@GLIBC_2.43`. It failed to load on Ubuntu 24.04 and Debian 13.6. With the runtime libraries present on Ubuntu 26.04, the candidate displayed its window. The Linux CI build uses Ubuntu 24.04. [Packaged startup matrix](../../evidence/packaging/linux-package-runtime-abi-20261126.json)
 
-- The local PCM decoder handed 98,305 frames to the renderer. Across 1,540 measured steps the renderer made zero Rust allocations, frees or source-file reads. All 393,220 captured bytes matched. Waiting for a decoder and joining two tracks still need separate allocation measurements. [Decoder handoff and full-step trace](../../evidence/foundation/local-pcm-decoder-handoff-20261126.json)
+- The local PCM decoder handed 98,305 frames to the renderer. Across 1,540 measured steps the renderer made zero Rust allocations, frees or source-file reads. All 393,220 captured bytes matched. [Decoder handoff and full-step trace](../../evidence/foundation/local-pcm-decoder-handoff-20261126.json)
 
 - A disposable Linux VM reset halfway through activating an upgrade on ext4. After reboot, recovery restored 34 files and nine directories. The operator’s separate music file retained its digest. [Installer restart and recovery](../../evidence/packaging/guest-restart-20261126/verification.json)
 
