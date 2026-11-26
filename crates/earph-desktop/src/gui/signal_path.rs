@@ -257,7 +257,7 @@ fn original_format(ui: &mut egui::Ui, fact: Option<SourceFormatFact<DeclaredSour
     ui.label("Upstream processing: unknown");
 }
 
-fn pcm_format(format: PcmFormat) -> String {
+pub(super) fn pcm_format(format: PcmFormat) -> String {
     let encoding = match format.representation() {
         PcmRepresentation::Signed16 => "16-bit PCM",
         PcmRepresentation::Signed24 => "24-bit PCM",

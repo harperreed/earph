@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "OBS-02",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-38",
+    "AC-37"
+  ],
+  "source_commit": "554d9ea72b36db6f7342eb6012ffe69c1a68c688",
+  "scope": "Compiled node details in the Rust desktop inspector. A headless AccessKit rendering ran on arm64 macOS using two previously recorded native Linux owner reports.",
+  "recorded_input": {
+    "path": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+    "sha256": "9c67ba5671d040625b5f59147aa7184b1f6546d0b4d30c3a82ce222b8cca1564"
+  },
+  "fixed_rate": {
+    "case": "fixed_rate_eq",
+    "nodes": 6,
+    "observations": [
+      "48,000 Hz stereo float64 PCM",
+      "linear gain 0.5",
+      "enabled bypass",
+      "three-frame path latency"
+    ]
+  },
+  "streaming": {
+    "case": "resampling_and_eq",
+    "compiler_details": "not_observed"
+  },
+  "red": "The fixed-rate compiler rows reported identities and algorithm versions. The expected format label was missing.",
+  "verification": {
+    "test": "compiled_node_widgets_show_recorded_format_gain_bypass_latency_and_missing_details",
+    "passed": 1,
+    "rust_test_log_sha256": "4154614a769d46ea519cc91ec6314a0d336528585d1932d905ef63b883a4a416",
+    "desktop_strict_all_targets_clippy_sha256": "6350f4d7460d8b68c57706ecd4a471f04e90d4e8d7a4c510c9a6f6bdb4ff3d0d"
+  },
+  "limits": [
+    "The two recorded paths came from private native ALSA file outputs. The inspector shows compiler facts. The streaming report supplied no node details. This observation measures neither actual per-node execution nor physical playback."
+  ]
+}

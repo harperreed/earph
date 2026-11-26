@@ -446,6 +446,35 @@ fn origin(ui: &mut egui::Ui, id: &RequestId, binding: &DiagnosticBinding) {
     ));
     cut(ui, "Observation cut", binding.cut());
 }
+fn compiled_nodes(ui: &mut egui::Ui, nodes: Option<&[DiagnosticNode]>) {
+    let Some(nodes) = nodes else {
+        ui.label("Per-node compiler details were not observed.");
+        return;
+    };
+    for node in nodes {
+        ui.group(|ui| {
+            ui.strong(format!("Node {} · {:?}", node.alias, node.kind));
+            ui.horizontal_wrapped(|ui| {
+                ui.label(super::signal_path::pcm_format(node.format));
+                ui.label(format!("Path latency {} frames", node.path_latency_frames));
+                ui.label(if node.bypass {
+                    "Bypass on"
+                } else {
+                    "Bypass off"
+                });
+                if let Some(gain) = node.gain_linear {
+                    ui.label(format!("Linear gain {gain}"));
+                }
+            });
+            if let Some(version) = &node.implementation_version {
+                ui.label(format!("Algorithm version {version}"));
+            } else {
+                ui.label("Algorithm version was not observed.");
+            }
+        });
+    }
+}
+
 fn signal_path(ui: &mut egui::Ui, report: &SignalPathReport) {
     ui.heading("Requested configuration");
     ui.label(format!(
@@ -486,16 +515,7 @@ fn signal_path(ui: &mut egui::Ui, report: &SignalPathReport) {
                 }
             ));
         }
-        for node in resolved.compiled_nodes.iter().flatten() {
-            ui.label(format!(
-                "Node {}: {:?}; algorithm version {}",
-                node.alias,
-                node.kind,
-                node.implementation_version
-                    .as_deref()
-                    .unwrap_or("unavailable")
-            ));
-        }
+        compiled_nodes(ui, resolved.compiled_nodes.as_deref());
         ui.label("Compiler schedule facts do not establish per-node execution.");
         ui.collapsing("Exact resolved compiler facts", |ui| {
             ui.label(serde_json::to_string_pretty(resolved).expect("typed resolved report"));
@@ -814,6 +834,49 @@ mod tests {
             .iter()
             .filter_map(|(_, node)| node.label().or_else(|| node.value()))
             .collect()
+    }
+
+    #[test]
+    fn compiled_node_widgets_show_recorded_format_gain_bypass_latency_and_missing_details() {
+        let recording: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../docs/evidence/diagnostics/native-signal-path-20261124.json"
+        ))
+        .unwrap();
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        for (graph, expected) in [
+            (
+                "fixed_rate_eq",
+                &[
+                    "48000 Hz, 2 ch, 64-bit float PCM",
+                    "Linear gain 0.5",
+                    "Bypass on",
+                    "Path latency 3 frames",
+                ][..],
+            ),
+            (
+                "resampling_and_eq",
+                &["Per-node compiler details were not observed."][..],
+            ),
+        ] {
+            let observed = recording["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|case| case["graph"] == graph)
+                .unwrap();
+            let nodes: Option<Vec<DiagnosticNode>> =
+                serde_json::from_value(observed["resolved"]["compiled_nodes"].clone()).unwrap();
+            let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+                compiled_nodes(ui, nodes.as_deref())
+            });
+            output.textures_delta.clear();
+            let tree = output.platform_output.accesskit_update.unwrap();
+            let actual = labels(&tree);
+            for label in expected {
+                assert!(actual.contains(label), "{graph} lacks {label}: {actual:?}");
+            }
+        }
     }
 
     #[test]
