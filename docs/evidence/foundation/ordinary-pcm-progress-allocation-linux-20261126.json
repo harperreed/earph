@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "baseline": "b25207c8fd4a68479e49830c9f2d54f63b7961a4",
+  "candidate": "bc31a3f3af3adcc227c9426e6608cc6e3a2cdf71",
+  "candidate_source_sha256": {
+    "crates/earph-engine/src/worker.rs": "dba101a84460f461f63b1252b650eecc30ea3b5f7cc35970d2bdf18e5e91896f",
+    "crates/earph-engine/src/worker/local_progress.rs": "5dd57e1c449eaefd639ba422c95fae1bb846eec020f046f2ba7e49cf3c8bc444",
+    "crates/earph-engine/tests/local_pcm_progress.rs": "13efabfe2eebdf9fec6fc8151de8246ef75ec865162eac320e800d6a8167a6ec"
+  },
+  "toolchain": "Rust 1.98.1, x86_64-unknown-linux-gnu",
+  "boundary": "Current-thread Rust GlobalAlloc around Playback::publish_local_progress on a prepared 48 kHz stereo signed16 local file. No active DSP graph. Includes the real ALSA progress call, source/audible span projection, slot publication and unread replacement.",
+  "fixture": "Named private ALSA file output over null, 64-frame period and 256-frame buffer. The worker submitted a real period before the accounting interval. Source and audible IDs matched. Host take occurred outside allocation counting.",
+  "method": "Two ignored test binaries used the production source from each listed revision, one injected test in worker.rs, and the same out-of-crate tests/support/allocations.rs as their global allocator. The product crate forbids unsafe code. The source counter counts realloc as one allocation and one free. No compiler instrumentation or global allocator was added to the product.",
+  "interval_order": [
+    "available",
+    "overwrite_unread",
+    "after_host_take"
+  ],
+  "counts_order": [
+    "allocations",
+    "frees"
+  ],
+  "actual_worker": {
+    "baseline": [
+      [
+        4,
+        1
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        4,
+        1
+      ]
+    ],
+    "candidate": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "replacement_regression": {
+    "former_candidate_case": [
+      "invalidate_retired_source",
+      "clear_last_audible_span",
+      "invalidate_boxed_observation"
+    ],
+    "former_candidate_frees": [
+      3,
+      3,
+      3
+    ],
+    "candidate_allocations": [
+      0,
+      0,
+      0
+    ],
+    "candidate_frees": [
+      0,
+      0,
+      0
+    ]
+  },
+  "owner_projection": "Real file output consumed two compatible 65-frame tracks. Native snapshots matched owned observations. Controlled consumed counter 23 while B was current selected A/frame 23 from actual submitted span history.",
+  "persistent_qualification": [
+    "cargo test --locked -p earph-engine --test local_pcm_progress (2 passed)",
+    "cargo test --locked -p earph-engine --lib progress (8 passed)",
+    "cargo test --locked -p earph-engine --lib held_reader_skips_pcm_projection (1 passed, exercises fixed and streaming)",
+    "cargo clippy --locked -p earph-engine --all-targets -- -D warnings (passed)",
+    "cargo fmt --all -- --check (passed)"
+  ],
+  "limits": [
+    "Excludes host-side reconstruction and ownership allocation, the actual native write, decoder work, whole-period or callback allocation totals, graph and DSD projections, macOS, hardware and timing claims.",
+    "The repeatable software endpoint reports a consumed cursor. Unknown audible position and a lagging older span are checked separately."
+  ],
+  "private_run_artifacts_sha256": {
+    "actual-red.log": "787b8ddf891d1949c690e342e56c5045255393d9f1317b3c9df3a94c0e7d864e",
+    "actual-green.log": "b22f19d5f7e85ff01045101bc0c99e46e570ab235b03e69fcd4f00f821fb7eaa",
+    "actual-red/worker-test": "a6b3cd422e72c445bdb7f856e7fe3e3d5733e61a07f9c79c57c0c5c45c0fa814",
+    "actual-green/worker-test": "100c1b2227751c48929bfaa6892854a809d2d7e321967e200be0f44e56ce89de",
+    "actual.py": "caf25cfc191d09a6da2af0b7564643c90047e778c0dd01823a0fd8da2cc5b792",
+    "retirement-red.log": "ee739f67bdeed399c54bb667bcf0b572d17f9c9619cd7f3daefa152a011001ff",
+    "allocator-red.log": "3d6d63f807053e479efe6d34b9fee4ad3c22a030623a6d1cacb5d64b52047345",
+    "allocator-green.log": "d60f91f146eab066b7f31499ca2125407c9179772b6482a06549d4183d11b313",
+    "native-green.log": "62e21699a2b43fbd16c7852b0e498487b19f144ee7c59899c70006d9934ac043",
+    "native-held-reader.log": "2a50535ad2c0d78ffe3cd6c53173e1ee077a981ec36ae266b338dca62327ddad",
+    "clippy.log": "bcbbfd6791dd1704b91159a981f91d078dc547fba67e5d6e0947561990012b15",
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}
