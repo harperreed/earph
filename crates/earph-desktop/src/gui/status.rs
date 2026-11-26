@@ -25,9 +25,15 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
                 || (local_failure
                     && matches!(code, ErrorCode::DeviceUnavailable | ErrorCode::SourceBusy)) =>
         {
-            Some(
-                "Check the connection or wait until the device is available. Retry this output or select another output, then approve it if prompted and start playback.",
-            )
+            if local_failure && state.session_id.is_some() {
+                Some(
+                    "Click Stop to end the failed session. Check the connection or select another output, then approve the output and start the selected track.",
+                )
+            } else {
+                Some(
+                    "Check the connection or wait until the device is available. Retry this output or select another output, then approve it if prompted and start playback.",
+                )
+            }
         }
         (
             TransportView::Failed,
@@ -166,6 +172,20 @@ mod tests {
         read.error = Some(ErrorCode::DeviceUnavailable);
         read.output_consented = true;
         assert!(recovery_message(&read).is_none());
+    }
+
+    #[test]
+    fn failed_local_output_names_stop_before_restarting_its_retained_session() {
+        let mut read = state();
+        read.source = Some(SourceKind::LocalFile);
+        read.session_id = Some(earph_core::ids::SessionId::new("failed-local").unwrap());
+        read.transport = TransportView::Failed;
+        read.error = Some(ErrorCode::DeviceUnavailable);
+        let message = recovery_message(&read).unwrap();
+        assert!(message.contains("Stop"), "{message}");
+        assert!(message.contains("approve"), "{message}");
+        read.session_id = None;
+        assert!(!recovery_message(&read).unwrap().contains("Stop"));
     }
 
     #[test]
