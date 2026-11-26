@@ -1320,11 +1320,7 @@ fn observation(
                         clock,
                     );
                 }
-                session.advance(EngineEvent {
-                    epochs,
-                    monotonic_ns: monotonic(clock),
-                    kind: EngineEventKind::LocalFailed { code: error.code },
-                })?;
+                session.fail_local_playback(epochs, monotonic(clock), error)?;
                 return Ok(token);
             }
         }
@@ -1355,11 +1351,7 @@ fn observation(
                     clock,
                 );
             }
-            session.advance(EngineEvent {
-                epochs: snapshot.epochs,
-                monotonic_ns: monotonic(clock),
-                kind: EngineEventKind::LocalFailed { code: error.code },
-            })?;
+            session.fail_local_playback(snapshot.epochs, monotonic(clock), error)?;
             return Ok(Some(token));
         }
     }
