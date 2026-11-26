@@ -207,7 +207,7 @@ These choices affect public behavior or local data retention. Independent releas
 - **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
 - **Installer shutdown.** The five-second wait starts after the installed quit helper exits. Decide whether the installer may terminate only its own hung helper. The current policy forbids signaling any process.
 
-Two emulated USB mixers each reported −0.50 dB on both channels through read-only control handles. Each playback interface led to its own volume control through its USB descriptors. Unplugging the selected device invalidated its handle and left the second device readable. Earph still needs to bind hardware gain to the open PCM and its current device epoch. [Kernel descriptors and selected route](../../evidence/local-playback/ac14-linux-20261126/device-trace.json) · [Mixer readback and unplug](../../evidence/safety/usb-mixer-topology-20261126/verification.json)
+During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. Earph still needs its own readback bound to the current device epoch. [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
 
 ## Gates that implementation cannot manufacture
 
