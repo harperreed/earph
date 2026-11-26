@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "OUT-05"
+  ],
+  "acceptance_ids": [
+    "AC-14"
+  ],
+  "source_commit": "c9685e9e0d334ab72752ff0f24062db5e71f2a1a",
+  "baseline_commit": "b4e9c076dbe63a6674edcb51256326fcf993f765",
+  "scenario": "Recover a retained local PCM session after its next DFF entry is refused.",
+  "linux": {
+    "qualification": "Real owner, shared GUI controller and rendered egui guidance, private ALSA file/null output. The queue contained a first PCM entry, then DFF, then a separate entry for the original PCM file.",
+    "observations": {
+      "failed_error": "FORMAT_UNSUPPORTED",
+      "failed_revision": 10,
+      "failed_session_epoch": 1,
+      "first_pcm_bytes": 192000,
+      "muted": true,
+      "output_consented": true,
+      "replacement_submitted_frames": 0,
+      "restarted_revision": 16,
+      "restarted_session_epoch": 2,
+      "selected_entry": "local-3",
+      "same_configured_output": true
+    },
+    "procedure": [
+      "Play the first PCM. Wait for the owner to drain it and refuse the DFF. Verify mute, revoked consent and the retained session.",
+      "Read the visible guidance, press Stop and observe idle with no session. Select the third entry.",
+      "Approve the original output. Send ordinary Start with takeover false. Verify the selected entry, new session, same output configuration, mute and zero submitted frames."
+    ],
+    "command": "cargo test --locked --offline -p earph-desktop --test gui_playback mixed_format_recovery_restarts_the_selected_pcm_muted_on_the_same_output -- --exact --nocapture",
+    "failure_before_fix": "The rendered format guidance omitted Stop. The otherwise identical private owner reached the expected format refusal."
+  },
+  "portable": {
+    "command": "cargo test --locked --offline -p earph-desktop --lib gui::status::tests::",
+    "linux_status_tests": 4,
+    "arm64_macos_status_tests": 4,
+    "baseline_failure": "The retained session hint omitted Stop. The fresh-session branch continues to offer format and profile guidance.",
+    "linux_and_macos_lint": "cargo clippy --locked --offline -p earph-desktop --all-targets -- -D warnings"
+  },
+  "limits": [
+    "This software case uses the controller action behind each control. It does not qualify a physical device, unplug/replug, DSD transmission or an installed desktop.",
+    "The replacement stayed at the prepared, muted boundary."
+  ],
+  "raw_log_sha256": {
+    "linux-red.log": "9596e2d9aa05017812737c3e9da62c9a9d9e69ee2b61a575dfece56f43fe0293",
+    "linux-green.log": "1058b3f341f18b9f5fcedba2378a9e7708cfe2b4d519a1e72ec28443e91bf645",
+    "linux-status.log": "8901294ad0a6923bcca57d67c7d273f4b10e4bf10f3da2d9d7833b5ee8395534",
+    "linux-lint.log": "d1d2199f4f532ad6730d0ae9eb7a51a0f7191274e71493a1ca3a3f47b03f73ca",
+    "red.log": "e775816faa250983999b3432a35ef94ca24b04904acbe4849a5c76a2d1d58b33",
+    "green.log": "101dd74862a0a5a7b916b85f5f8bba5fdc9835a313ebaea96a1e19b1a2cbb4d0"
+  }
+}
