@@ -1702,7 +1702,8 @@
         "evidence/packaging/installer-recovery-linux-20261124.json",
         "evidence/packaging/macos-helper-package-20261125.json",
         "evidence/packaging/linux-helper-package-20261125.json",
-        "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json"
+        "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
+        "evidence/packaging/native-v2-20261126/installation-matrix.json"
       ]
     },
     {
@@ -2809,7 +2810,8 @@
         "evidence/packaging/installer-recovery-linux-20261124.json",
         "evidence/packaging/macos-helper-package-20261125.json",
         "evidence/packaging/linux-helper-package-20261125.json",
-        "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json"
+        "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
+        "evidence/packaging/native-v2-20261126/installation-matrix.json"
       ],
       "requirement_ids": [
         "REL-03",

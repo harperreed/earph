@@ -284,6 +284,7 @@ The state directory, its lock file, and `retained` stay. Remove `PREFIX/.earph-i
 - Profiles, queues, and credentials live outside the prefix. These commands migrate and restore none of them.
 
 REL-03 and AC-50 remain partial.
+The [installation matrix](evidence/packaging/native-v2-20261126/installation-matrix.json) identifies the verified cases and the exact receipts for both platforms.
 Signing, artifact authentication and the remaining platform checks still gate release.
 The Linux test also verified that uninstall preserves an operator-owned file. [Linux package verification](evidence/packaging/linux-helper-package-20261125.json)
 

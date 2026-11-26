@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "package_manifest_schema": 2,
+  "scope": "First-release package lifecycle in new same-user prefixes. An earlier candidate with manifest schema 2 supplies the installed version for upgrade and rollback.",
+  "targets": [
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "cases": [
+        {
+          "verified": [
+            "new install",
+            "refuse replacement of the running packaged helper",
+            "upgrade after helper exit",
+            "restore the first helper on rollback",
+            "uninstall while preserving an operator-owned file"
+          ],
+          "candidate_difference": "The two builds used different stripping modes for the same credential helper.",
+          "source_commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+          "receipt": {
+            "path": "docs/evidence/packaging/linux-helper-package-20261125.json",
+            "sha256": "04e1ca9767002622086a858a0c4f9329fc6b5d339aef07ba4ccb5d5e1ef8632d"
+          }
+        }
+      ]
+    },
+    {
+      "target": "aarch64-apple-darwin",
+      "cases": [
+        {
+          "verified": [
+            "new install",
+            "upgrade",
+            "rollback to the first manifest"
+          ],
+          "candidate_difference": "The manifests differed. Both candidates carried the same helper bytes. Each stage verified 29 active files.",
+          "source_commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+          "receipt": {
+            "path": "docs/evidence/packaging/macos-helper-package-20261125.json",
+            "sha256": "1124362d2e3612fe5f40cd6e1f3196dd0348d61b9613660a49f2c5648e2d74a9"
+          }
+        },
+        {
+          "verified": [
+            "new install",
+            "refuse replacement of the running packaged helper",
+            "upgrade after helper exit",
+            "uninstall while preserving an operator-owned file and all 29 retained rollback payloads"
+          ],
+          "candidate_difference": "The compiled products matched. The build record distinguished the candidates.",
+          "source_commit": "7853cdb78852bdf85394cf511c20046e29c81aae",
+          "receipt": {
+            "path": "docs/evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
+            "sha256": "2fc98cd9b9688fba8f34538923cc4c39009b50a9e242353492f10cc31ab08b61"
+          }
+        }
+      ]
+    }
+  ],
+  "remaining": [
+    "The candidates are unsigned. Their manifest and product hashes establish byte identity only.",
+    "Minimum supported OS coverage and isolated interruption and recovery qualification remain open."
+  ]
+}
