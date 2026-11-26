@@ -1,0 +1,147 @@
+GUEST_BOOT id=61c86b4f-c9d8-4e3b-865d-872a16dd5596 disk_serial=EARPHRESTARTLAB sectors=262144
+/dev/vda /disk ext4 rw,nosuid,nodev,relatime 0 0
+journal stage
+stage package.json
+stage bin/earph
+stage bin/earph-credential-helper
+stage bin/earph-desktop
+stage bin/earph-engine
+stage share/applications/earph.desktop
+stage share/earph/Cargo.lock
+stage share/earph/Cargo.toml
+stage share/earph/LICENSE
+stage share/earph/SENDSPIN-SPEC-LICENSE.md
+stage share/earph/SOURCE-INSTRUCTIONS.txt
+stage share/earph/THIRD_PARTY_NOTICES.txt
+stage share/earph/declared-build.json
+stage share/earph/dependency-lock.json
+stage share/earph/mpl-sources/index.json
+stage share/earph/mpl-sources/symphonia-0.6.1.crate
+stage share/earph/mpl-sources/symphonia-bundle-flac-0.6.1.crate
+stage share/earph/mpl-sources/symphonia-codec-pcm-0.6.1.crate
+stage share/earph/mpl-sources/symphonia-common-0.6.1.crate
+stage share/earph/mpl-sources/symphonia-core-0.6.1.crate
+stage share/earph/mpl-sources/symphonia-format-riff-0.6.1.crate
+stage share/earph/mpl-sources/symphonia-metadata-0.6.1.crate
+stage share/earph/mpl-sources/uniffi-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_bindgen-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_core-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_internal_macros-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_macros-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_meta-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_pipeline-0.32.2.crate
+stage share/earph/mpl-sources/uniffi_udl-0.32.2.crate
+journal activate
+activate bin/earph
+activate bin/earph-credential-helper
+activate bin/earph-desktop
+activate bin/earph-engine
+activate share/applications/earph.desktop
+activate share/earph/Cargo.lock
+activate share/earph/Cargo.toml
+activate share/earph/LICENSE
+activate share/earph/SENDSPIN-SPEC-LICENSE.md
+activate share/earph/SOURCE-INSTRUCTIONS.txt
+activate share/earph/THIRD_PARTY_NOTICES.txt
+activate share/earph/declared-build.json
+activate share/earph/dependency-lock.json
+activate share/earph/mpl-sources/index.json
+activate share/earph/mpl-sources/symphonia-0.6.1.crate
+activate share/earph/mpl-sources/symphonia-bundle-flac-0.6.1.crate
+activate share/earph/mpl-sources/symphonia-codec-pcm-0.6.1.crate
+activate share/earph/mpl-sources/symphonia-common-0.6.1.crate
+activate share/earph/mpl-sources/symphonia-core-0.6.1.crate
+activate share/earph/mpl-sources/symphonia-format-riff-0.6.1.crate
+activate share/earph/mpl-sources/symphonia-metadata-0.6.1.crate
+activate share/earph/mpl-sources/uniffi-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_bindgen-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_core-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_internal_macros-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_macros-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_meta-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_pipeline-0.32.2.crate
+activate share/earph/mpl-sources/uniffi_udl-0.32.2.crate
+verify
+journal commit
+record directories
+record current.json
+clear incoming directory
+close journal
+{"action":"install","notes":["60 processes of other users were not inspected"],"prefix":"/disk/operator/prefix","retained":null,"status":"pass","steps":["verify every file of /packages/v1","copy it to /disk/operator/prefix/.earph-install/stage and verify","move 29 files into /disk/operator/prefix and verify them"]}
+{"action":"upgrade","phase":"activate","incoming":"stage","incoming_sha256":"5a0d9eeb53ae6795b62bf177bb9bf0f9d9c6d5738f9642cae7265d047346f065","retained":"0001-f893bae7de39","prior_sha256":"f893bae7de3975e0eb4d035d70737a957f0f1a403c180636440dde9e9b5597a7","created":[]}
+RESET_READY phase=activate hold=67 live_v2=3 fourth_unpublished=yes boot=61c86b4f-c9d8-4e3b-865d-872a16dd5596
+GUEST_BOOT id=68bbeee6-5b52-4338-acbe-08dc59cca378 disk_serial=EARPHRESTARTLAB sectors=262144
+/dev/vda /disk ext4 rw,nosuid,nodev,relatime 0 0
+{"action":"upgrade","phase":"activate","incoming":"stage","incoming_sha256":"5a0d9eeb53ae6795b62bf177bb9bf0f9d9c6d5738f9642cae7265d047346f065","retained":"0001-f893bae7de39","prior_sha256":"f893bae7de3975e0eb4d035d70737a957f0f1a403c180636440dde9e9b5597a7","created":[]}
+POST_RESET_JOURNAL phase=activate boot=68bbeee6-5b52-4338-acbe-08dc59cca378
+journal retain
+restore bin/earph
+restore bin/earph-credential-helper
+restore bin/earph-desktop
+restore bin/earph-engine
+restore share/applications/earph.desktop
+restore share/earph/Cargo.lock
+restore share/earph/Cargo.toml
+restore share/earph/LICENSE
+restore share/earph/SENDSPIN-SPEC-LICENSE.md
+restore share/earph/SOURCE-INSTRUCTIONS.txt
+restore share/earph/THIRD_PARTY_NOTICES.txt
+restore share/earph/declared-build.json
+restore share/earph/dependency-lock.json
+restore share/earph/mpl-sources/index.json
+restore share/earph/mpl-sources/symphonia-0.6.1.crate
+restore share/earph/mpl-sources/symphonia-bundle-flac-0.6.1.crate
+restore share/earph/mpl-sources/symphonia-codec-pcm-0.6.1.crate
+restore share/earph/mpl-sources/symphonia-common-0.6.1.crate
+restore share/earph/mpl-sources/symphonia-core-0.6.1.crate
+restore share/earph/mpl-sources/symphonia-format-riff-0.6.1.crate
+restore share/earph/mpl-sources/symphonia-metadata-0.6.1.crate
+restore share/earph/mpl-sources/uniffi-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_bindgen-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_core-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_internal_macros-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_macros-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_meta-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_pipeline-0.32.2.crate
+restore share/earph/mpl-sources/uniffi_udl-0.32.2.crate
+clear retained directory
+journal stage
+journal discard
+discard bin/earph
+discard bin/earph-credential-helper
+discard bin/earph-desktop
+discard bin/earph-engine
+discard share/applications/earph.desktop
+discard share/earph/Cargo.lock
+discard share/earph/Cargo.toml
+discard share/earph/LICENSE
+discard share/earph/SENDSPIN-SPEC-LICENSE.md
+discard share/earph/SOURCE-INSTRUCTIONS.txt
+discard share/earph/THIRD_PARTY_NOTICES.txt
+discard share/earph/declared-build.json
+discard share/earph/dependency-lock.json
+discard share/earph/mpl-sources/index.json
+discard share/earph/mpl-sources/symphonia-0.6.1.crate
+discard share/earph/mpl-sources/symphonia-bundle-flac-0.6.1.crate
+discard share/earph/mpl-sources/symphonia-codec-pcm-0.6.1.crate
+discard share/earph/mpl-sources/symphonia-common-0.6.1.crate
+discard share/earph/mpl-sources/symphonia-core-0.6.1.crate
+discard share/earph/mpl-sources/symphonia-format-riff-0.6.1.crate
+discard share/earph/mpl-sources/symphonia-metadata-0.6.1.crate
+discard share/earph/mpl-sources/uniffi-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_bindgen-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_core-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_internal_macros-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_macros-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_meta-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_pipeline-0.32.2.crate
+discard share/earph/mpl-sources/uniffi_udl-0.32.2.crate
+discard package.json
+close journal
+{"action":"recover","left":[],"modified":[],"notes":["60 processes of other users were not inspected"],"status":"pass","undone":"upgrade"}
+BYTE_COMPARE files=34 dirs=9 outside_music=1
+1d15425bd3b35e1962446a9a5c0ec993eb3fec73a222cf49143a5b68eab9355c  prior.entries
+1d15425bd3b35e1962446a9a5c0ec993eb3fec73a222cf49143a5b68eab9355c  restored.entries
+RECOVERY_VERIFIED=1
+RESTART_GUEST_EXIT=0
+[    1.151543] reboot: Power down

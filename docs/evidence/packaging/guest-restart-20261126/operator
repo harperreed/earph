@@ -1,0 +1,66 @@
+#!/bin/sh
+# ABOUTME: Hold one upgrade during real activation and compare the complete recovered prefix.
+# ABOUTME: Preserve the prior file bytes, paths, file modes, ownership and operator content.
+set -eu
+umask 077
+cd /disk/operator
+test "$(id -u)" = 1000
+test "$(awk '/^CapEff/{print $2}' /proc/self/status)" = 0000000000000000
+test "$(awk '/^NoNewPrivs/{print $2}' /proc/self/status)" = 1
+prefix=$PWD/prefix
+journal=$prefix/.earph-install/transaction.json
+inventory() {
+  (cd "$1" && find . -print | sort | while IFS= read -r path; do
+    printf '%s ' "$path"
+    stat -c '%F %a %u %g' "$path" | tr '\n' ' '
+    if [ -f "$path" ]; then sha256sum "$path" | cut -d' ' -f1; else echo '-'; fi
+  done)
+}
+if [ ! -e "$PWD/baseline-complete" ]; then
+  test ! -e "$prefix"
+  mkdir "$prefix" "$prefix/operator-notes" "$prefix/empty-user-dir" "$PWD/hold"
+  printf 'operator note before either installation\n' > "$prefix/operator-notes/note.txt"
+  chmod 0640 "$prefix/operator-notes/note.txt"
+  earph-harness package-install --package /packages/v1 --prefix "$prefix"
+  printf 'operator data after install\n' > "$prefix/bin/keep-me.txt"
+  mkdir "$PWD/music"
+  printf 'private synthetic music library\n' > "$PWD/music/track.txt"
+  cp -a "$prefix" "$PWD/reference"
+  cp -a "$PWD/music" "$PWD/reference-music"
+  inventory "$prefix" > "$PWD/prior.entries"
+  boot=$(cat /proc/sys/kernel/random/boot_id)
+  echo "$boot" > "$PWD/baseline-complete"
+  sync
+  files=$(cat /file-count)
+  export EARPH_TEST_ACTION=upgrade EARPH_TEST_PACKAGE=/packages/v2 EARPH_TEST_PREFIX="$prefix"
+  export EARPH_TEST_STEP=$((2 * files + 9)) EARPH_TEST_HOLD="$PWD/hold"
+  /bin/package_install --exact child_runs_one_action --nocapture > /tmp/step.log 2>&1 &
+  n=0
+  while [ ! -e "$PWD/hold/reached" ] && [ "$n" -lt 300 ]; do sleep 0.05; n=$((n+1)); done
+  [ -e "$PWD/hold/reached" ] || { cat /tmp/step.log; exit 3; }
+  grep -F '"phase":"activate"' "$journal"
+  for f in earph earph-credential-helper earph-desktop; do cmp "$prefix/bin/$f" "/packages/v2/bin/$f"; done
+  test ! -e "$prefix/bin/earph-engine"
+  echo "RESET_READY phase=activate hold=$EARPH_TEST_STEP live_v2=3 fourth_unpublished=yes boot=$boot"
+  # The driver resets this particular guest here. Do not sync or release the package child.
+  while :; do sleep 1; done
+fi
+boot=$(cat /proc/sys/kernel/random/boot_id)
+test "$boot" != "$(cat baseline-complete)"
+grep -F '"phase":"activate"' "$journal"
+echo "POST_RESET_JOURNAL phase=activate boot=$boot"
+earph-harness package-recover --prefix "$prefix"
+test ! -e "$journal"
+inventory "$prefix" > "$PWD/restored.entries"
+diff -u prior.entries restored.entries
+diff -qr reference prefix
+diff -qr reference-music music
+while IFS= read -r path; do cmp "reference/$path" "prefix/$path"; done <<FILES
+$(cd reference && find . -type f | sort)
+FILES
+cmp reference-music/track.txt music/track.txt
+count=$(cd prefix && find . -type f | wc -l)
+dirs=$(cd prefix && find . -type d | wc -l)
+echo "BYTE_COMPARE files=$count dirs=$dirs outside_music=1"
+sha256sum prior.entries restored.entries
+echo 'RECOVERY_VERIFIED=1'

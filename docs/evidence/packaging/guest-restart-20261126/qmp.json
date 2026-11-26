@@ -1,0 +1,44 @@
+[
+  {
+    "QMP": {
+      "version": {
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "package": "Debian 1:10.2.1+ds-1ubuntu3.3"
+      },
+      "capabilities": [
+        "oob"
+      ]
+    }
+  },
+  {
+    "execute": "qmp_capabilities",
+    "id": "handshake"
+  },
+  {
+    "return": {},
+    "id": "handshake"
+  },
+  {
+    "execute": "system_reset",
+    "id": "reset-held-upgrade"
+  },
+  {
+    "timestamp": {
+      "seconds": 1795686594,
+      "microseconds": 653453
+    },
+    "event": "RESET",
+    "data": {
+      "guest": false,
+      "reason": "host-qmp-system-reset"
+    }
+  },
+  {
+    "return": {},
+    "id": "reset-held-upgrade"
+  }
+]

@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "evidence_id": "linux-guest-installer-reset-during-activation-20261126",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "requirements": {
+    "REL-03": "partial"
+  },
+  "acceptance": {
+    "AC-50": "partial"
+  },
+  "scope": "Recover one interrupted Linux upgrade after a virtual system reset on a persistent ext4 disk. Compare the whole previous prefix and an outside operator file.",
+  "assessment_revision": "3a390fc49095ab112056fcf7ad7b8e2174d6d84e",
+  "source": {
+    "fixture": "crates/earph-harness/tests/support/package_fixture.rs",
+    "fixture_git_archive_sha256": "a1c70480bd46ff9b09dec4644294f6169f9cb511c533987a98037c9a15a50b9d",
+    "test": "crates/earph-harness/tests/package_install.rs::child_runs_one_action",
+    "implementation": "crates/earph-harness/src/package/install.rs",
+    "reference_build": "66d130d166c57766bd006e50dace32e2e29e96d4",
+    "reference_workspace_log_sha256": "9a84d52d3217a2975b02ea179b96abdc474c08550ed0afccd08f4c2322b08684",
+    "relationship": "The workspace run names package_install-5e0954752b7c8c88 in its writable target directory. The package implementation, installer test and package fixture match the assessment revision. Guest input hashes identify the exact two executed tools; the older run did not hash them."
+  },
+  "guest": {
+    "qemu": "10.2.1",
+    "machine": "x86_64 Q35 KVM",
+    "vcpu": 1,
+    "pinned_logical_cpu": 7,
+    "memory_mib": 640,
+    "nic": "none",
+    "kernel": "7.0.0-44-generic",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs_sha256": "22742a227b866418af2b88d84d7d92093534bfca17e5ee0900ffb6688c114c1f",
+    "executed_initramfs_files_sha256": {
+      "bin/busybox": "df12634c17fcdca839ae5dc47d7627b7558511f7645de7c99ccf097a0f28ed5b",
+      "bin/earph-harness": "a37cbac1e49c84fec7e327bf526c0176124dbe3b2ec36c89b2c1f8fbe609e02e",
+      "bin/package_install": "ad084875f5b6bdb06d697075c4725d9fb4d2dd985ea6291a4402908d4e1381b6",
+      "bin/mkfs.ext4": "e42e49656dfc308efeed86f9bfad7746fc22ad1d4a3b0d508b5dba7a4b9a904f",
+      "init": "43782167b6a5fd3aed90f6d0b63936383aab0da3e4f91fa269f670de9ec1f714",
+      "operator": "ab6d23861fd07ff6c96bbfba25cfc1f397d582848a6117d85e69b62815f098bd"
+    },
+    "storage": {
+      "backend": "exclusive raw file, cache=none, aio=threads",
+      "interface": "virtio-blk-pci",
+      "serial": "EARPHRESTARTLAB",
+      "logical_sectors": 262144,
+      "capacity_mib": 128,
+      "filesystem": "ext4",
+      "mount_options": "rw,nosuid,nodev,relatime"
+    },
+    "isolation": "Only the fresh disk backed guest storage. The launcher attached no shared filesystem, host block devices, sound hardware or network interface. The operator ran as uid 1000 with zero effective capabilities and NoNewPrivs=1."
+  },
+  "packages": {
+    "schema_version": 2,
+    "manifests": {
+      "v1": {
+        "sha256": "f893bae7de3975e0eb4d035d70737a957f0f1a403c180636440dde9e9b5597a7",
+        "listed_files": 29
+      },
+      "v2": {
+        "sha256": "5a0d9eeb53ae6795b62bf177bb9bf0f9d9c6d5738f9642cae7265d047346f065",
+        "listed_files": 29
+      }
+    },
+    "product_behavior": "Four distinct minimal ELF headers and version-specific payloads satisfied package validation. The fixture never executed these payloads. Both package builds and verifications passed. Repeating input assembly reproduced both manifests byte for byte."
+  },
+  "reset": {
+    "count": 1,
+    "interface": "private QMP system_reset",
+    "reason": "host-qmp-system-reset",
+    "boots": [
+      "61c86b4f-c9d8-4e3b-865d-872a16dd5596",
+      "68bbeee6-5b52-4338-acbe-08dc59cca378"
+    ],
+    "step": "2 × 29 listed files + 9 = 67",
+    "journal_before_and_after_reset": {
+      "action": "upgrade",
+      "phase": "activate",
+      "incoming": "stage",
+      "incoming_sha256": "5a0d9eeb53ae6795b62bf177bb9bf0f9d9c6d5738f9642cae7265d047346f065",
+      "retained": "0001-f893bae7de39",
+      "prior_sha256": "f893bae7de3975e0eb4d035d70737a957f0f1a403c180636440dde9e9b5597a7",
+      "created": []
+    },
+    "live_incoming_files": [
+      "bin/earph",
+      "bin/earph-credential-helper",
+      "bin/earph-desktop"
+    ],
+    "unpublished": "bin/earph-engine",
+    "durability": "The fixture synchronized the reference and initial state before launching the upgrade. It issued no guest sync between the activation witness and reset. The new kernel remounted the same disk and read the same pending journal before recovery."
+  },
+  "recovery": {
+    "tool_result": {
+      "action": "recover",
+      "left": [],
+      "modified": [],
+      "notes": [
+        "60 processes of other users were not inspected"
+      ],
+      "status": "pass",
+      "undone": "upgrade"
+    },
+    "journal_after_recovery": "absent",
+    "prefix_files_compared_byte_for_byte": 34,
+    "prefix_directories_including_root": 9,
+    "operator_objects": [
+      "operator-notes/note.txt (0640)",
+      "empty-user-dir/",
+      "bin/keep-me.txt",
+      "../music/track.txt"
+    ],
+    "outside_files_compared_byte_for_byte": 1,
+    "inventory": "Relative paths, file type, POSIX mode, uid, gid, and SHA-256 for every regular file. The operator also compared each original file directly, including the empty lock file.",
+    "prior_inventory_sha256": "1d15425bd3b35e1962446a9a5c0ec993eb3fec73a222cf49143a5b68eab9355c",
+    "recovered_inventory_sha256": "1d15425bd3b35e1962446a9a5c0ec993eb3fec73a222cf49143a5b68eab9355c"
+  },
+  "witness_files": {
+    "serial": {
+      "path": "serial.txt",
+      "sha256": "a032e667a83a482e5ac7afee4b174472634462e03cea47683802d9435b6ec131",
+      "original_crlf_sha256": "85472b60f10b1b00f203bb5cd1cc695e74f33429c2f93ed188e48318f92ced47"
+    },
+    "qmp": {
+      "path": "qmp.json",
+      "sha256": "cea1e52c87fc82c5f72b41bf80008ada66ffba59622c67ed7de931146ec23073"
+    }
+  },
+  "earlier_attempts": [
+    "Guest initialization first refused a relative BusyBox applet installer path. The guest powered down before package activation.",
+    "A second fixture widened archive mode 0600, causing ASSET_INVALID during initial package verification. Its private monitor also exceeded the UNIX socket pathname limit. The final stage preserved exact package modes, changed ownership inside the guest, and connected relative to the private directory. Neither failed attempt reset the guest."
+  ],
+  "limits": [
+    "One guest, one intermediate activation step, one virtual reboot and a live host storage subsystem. A physical storage power loss, controller caches, torn media sectors and real hardware failure remain untested.",
+    "The comparison covers ordinary file bytes and listed path attributes. It did not collect timestamps, extended attributes or ACLs. The seeded fixtures had no symlinks.",
+    "The synthetic binaries establish installer recovery only. Actual application launches, default-prefix installation, macOS and other release gates require separate evidence."
+  ],
+  "reproduction": "README.md",
+  "reproduction_note": "The retained guest-init and launcher add early guards for guest PID 1 and enabled driver assertions. The recorded initramfs hash identifies the executed guest. Both guard refusals were checked separately without starting a VM."
+}
