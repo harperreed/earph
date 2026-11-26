@@ -186,7 +186,7 @@ fn run(args: &[String]) -> Result<Value, Failure> {
         .as_slice()
     {
         ["--help"] => Ok(
-            json!({"status":"pass","usage":"earph-alsa devices | open --request PATH | exercise --request PATH --fixture PATH --allow-signal | matrix-check --record PATH","safety":"open submits no samples; exercise requires approval for the selected route"}),
+            json!({"status":"pass","usage":"earph-alsa devices | open --request PATH [--read-driver-gain] | exercise --request PATH --fixture PATH --allow-signal | matrix-check --record PATH","safety":"open submits no samples; exercise requires approval for the selected route"}),
         ),
         ["matrix-check", "--record", path] => {
             earph_alsa::validate_matrix(Path::new(path)).map_err(|detail| Failure {
@@ -202,15 +202,19 @@ fn run(args: &[String]) -> Result<Value, Failure> {
             result["signals_submitted"] = 0.into();
             Ok(result)
         }
-        ["open", "--request", path] => {
+        ["open", "--request", path] | ["open", "--request", path, "--read-driver-gain"] => {
             let mut output = AlsaOutput::open(request(path)?, Epochs::default())?;
+            let mut result = envelope("open");
+            if args.len() == 4 {
+                result["driver_gain"] = serde_json::to_value(output.read_driver_gain())
+                    .expect("serializable driver gain");
+            }
             let progress = output
                 .progress()
                 .map_err(|error| failed_output(error, &mut output))?;
             output
                 .stop()
                 .map_err(|error| failed_output(error, &mut output))?;
-            let mut result = envelope("open");
             result["report"] =
                 serde_json::to_value(output.report()).expect("serializable open report");
             result["progress"] =

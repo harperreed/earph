@@ -155,6 +155,19 @@ pub struct DeviceIdentity {
     pub pcm_name: String,
 }
 
+/// One synchronous driver read for an open PCM. Its boot-local card identity expires on close or removal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DriverGainReadback {
+    pub epochs: earph_core::ids::Epochs,
+    pub card_index: i32,
+    pub device_index: u32,
+    pub subdevice_index: u32,
+    /// Front left and front right, in hundredths of a decibel reported by the driver.
+    pub channel_centidb: [i32; 2],
+    /// The kernel's master playback switch for this same feature unit.
+    pub playback_enabled: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct OpenReport {
     pub schema_version: u32,

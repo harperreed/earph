@@ -30,6 +30,13 @@ Set `route` to `direct_hardware` for a qualified `hw:` path, or `system` for a c
 The request must name one endpoint and the exact format and buffer settings.
 The adapter never falls back or terminates another audio service.
 
+Append `--read-driver-gain` to the open command to sample the selected driver's controls before closing.
+The optional `driver_gain` field is null when the adapter cannot verify the PCM, control node and channel map.
+The supported USB Audio Class 1 layout has one stereo S16 playback stream at 48 kHz.
+Both channels use one feature unit that feeds a speaker terminal.
+A matching result reports left and right gain in hundredths of a decibel and the master playback switch.
+These values describe the driver at the reported stream epoch. Physical attenuation requires separate measurement.
+
 To exercise a fixture, obtain approval for signal emission on the selected route first.
 The following example uses the discard route and sends nothing to speakers:
 

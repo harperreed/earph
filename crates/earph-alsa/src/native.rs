@@ -69,6 +69,8 @@ macro_rules! parameters {
         }
     };
 }
+mod gain;
+
 parameters!(
     Hardware,
     sys::snd_pcm_hw_params_t,

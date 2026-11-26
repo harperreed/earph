@@ -422,3 +422,24 @@ fn matrix_captures_all_fixture_formats_with_real_alsa_plugins() {
     .unwrap();
     println!("ALSA matrix artifacts retained at {}", directory.display());
 }
+
+#[test]
+fn optional_driver_gain_query_keeps_an_unbound_plugin_unknown_and_silent() {
+    let (directory, config, request) = setup();
+    let path = directory.join("request.json");
+    std::fs::write(&path, request.to_string()).unwrap();
+    let request_path = path.to_str().unwrap();
+    let ordinary = run(&config, &["open", "--request", request_path]);
+    assert!(ordinary.status.success());
+    assert!(document(&ordinary).get("driver_gain").is_none());
+
+    let observed = run(
+        &config,
+        &["open", "--request", request_path, "--read-driver-gain"],
+    );
+    let value = document(&observed);
+    assert!(observed.status.success(), "{value}");
+    assert_eq!(value.get("driver_gain"), Some(&Value::Null));
+    assert_eq!(value["signals_submitted"], 0);
+    assert_eq!(value["closed"], true);
+}

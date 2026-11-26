@@ -168,6 +168,20 @@ impl AlsaOutput {
     pub fn state(&self) -> OutputState {
         self.state
     }
+    /// Synchronously samples the selected USB driver controls without changing the output or its permissions.
+    pub fn read_driver_gain(&self) -> Option<DriverGainReadback> {
+        let format = self.report.observed.format;
+        if self.report.requested.route != Route::DirectHardware
+            || format.sample_rate_hz() != 48_000
+            || format.channels() != ChannelLayout::Stereo
+            || format.representation() != PcmRepresentation::Signed16
+        {
+            return None;
+        }
+        self.pcm
+            .as_ref()?
+            .read_driver_gain(self.report.identity.as_ref()?, self.epochs)
+    }
     pub fn submitted_frames(&self) -> u64 {
         self.submitted_frames
     }
