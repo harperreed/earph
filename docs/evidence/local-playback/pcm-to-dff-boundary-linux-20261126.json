@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "source_commit": "47709dba04d5d3d903c5bc3071386bcaad471dcc",
+  "engine_sha256": "86e3574949d9f1c41007149dbef60749a89aae72bc55866d9674b76cfb626f0b",
+  "requirement_ids": [
+    "PLAY-04",
+    "SAFE-04"
+  ],
+  "acceptance_ids": [
+    "AC-11",
+    "AC-13"
+  ],
+  "scope": "A real Linux owner played a deterministic stereo WAV before a DFF entry on a private ALSA file/null route with fixed unity output.",
+  "fixture_sha256": {
+    "pcm_fixture_sha256": "f9b77544c9a96b41c401c09c247a7f2aef82583ca7fd32bfe322876dea0d957a",
+    "dff_fixture_sha256": "359b974b1e463e9d33aab60e88ee60cc166f7fff4d53ba5f2655c5d651516ae2"
+  },
+  "pcm_frames": 8192,
+  "expected_pcm_sha256": "fcc71f2a8ac89a879c121a8f1a9b04a1b215b6d368c9d8fe31ea61902b56be64",
+  "results": [
+    {
+      "policy": "strict_preservation",
+      "first": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "state": "ready",
+        "total_frames": 8192
+      },
+      "second": {
+        "code": "FORMAT_UNSUPPORTED",
+        "state": "failed"
+      },
+      "bytes": 32768,
+      "output_sha256": "fcc71f2a8ac89a879c121a8f1a9b04a1b215b6d368c9d8fe31ea61902b56be64",
+      "terminal_transport": "failed",
+      "muted": true,
+      "output_consented": false,
+      "error": "FORMAT_UNSUPPORTED",
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "terminal_state_sha256": "5840f5e026f768c2c4d2e25ccef324a82dd273478fcf871e374fe51dc2487039",
+      "queue_sha256": "226eccc829474e972463d0298c610378e503233a5d0ee764917a45c5f3e7696f"
+    },
+    {
+      "policy": "compatible_conversion",
+      "first": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "state": "ready",
+        "total_frames": 8192
+      },
+      "second": {
+        "code": "FORMAT_UNSUPPORTED",
+        "state": "failed"
+      },
+      "bytes": 32768,
+      "output_sha256": "fcc71f2a8ac89a879c121a8f1a9b04a1b215b6d368c9d8fe31ea61902b56be64",
+      "terminal_transport": "failed",
+      "muted": true,
+      "output_consented": false,
+      "error": "FORMAT_UNSUPPORTED",
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "terminal_state_sha256": "18730d5fddb54b489413aecba01c2d1c8373c9f3d60c240beb709ff8b5d2fad6",
+      "queue_sha256": "e20519c4dea374da17de619149dfd724b3798c10a80aaa2919e8d8fefb221535"
+    }
+  ],
+  "dsd_control": {
+    "dff_sha256": "359b974b1e463e9d33aab60e88ee60cc166f7fff4d53ba5f2655c5d651516ae2",
+    "muted": true,
+    "entry": "local-1",
+    "total_source_bits_per_channel": 32816,
+    "format": {
+      "bit_rate_hz": 2822400,
+      "channels": "stereo"
+    },
+    "position_bits": 0,
+    "output": null,
+    "physical_output": false
+  },
+  "verification": "Both complete captures equal every generated PCM byte. Both owners retained the DFF entry failure, muted the output and revoked consent without submitting any extra bytes. The same DFF prepared as typed DSD in a fresh muted session on the same binary.",
+  "limits": [
+    "This records safe refusal at a PCM-to-DSD boundary on a software sink. It does not qualify an automatic DSD mode switch, a physical DAC relock, the opposite transition, or audible continuity.",
+    "Two attempts at the positive-control recorder failed on shutdown receipt handling and then on its final print. The final control accepted asynchronous shutdown and exited successfully after the owner exited."
+  ]
+}

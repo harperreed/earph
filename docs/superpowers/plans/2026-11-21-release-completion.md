@@ -10,6 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- A held queue reader allowed a prepared DSD track to finish and a late third track to join. The private capture preserved all 744 source bytes. Two real owners played 8,192 exact PCM frames before refusing the following DFF and muting. [DSD queue](../../evidence/foundation/dsd-queue-reader-linux-20261126.json) · [PCM to DFF](../../evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json)
 - Both desktops seek the displayed local entry. PCM uses source frames. DSD uses source bits per channel. The Linux owner reached both requested positions, and the native Mac form passed its unit checks. [Desktop seek](../../evidence/desktop/entry-bound-seek-controls-20261126.json)
 - Concurrent local volume and mute requests both took effect. Importing a fixed profile preserved the receiving owner’s caps, mute and consent. Hardware gain set and readback remain open. [Volume policy](../../evidence/safety/ac33-linux-20261126/volume-policy-tests.json) · [Gain stages](../../evidence/safety/ac33-linux-20261126/gain-ledger.json)
 - The combined Linux check passed 2,266 top-level Rust cases and all 39 Sendspin command-line and owner cases. Two nested cases also passed. The shared desktop skipped both installer interruption sweeps. [Scoped release check](../../evidence/release/entry-seek-and-sendspin-linux-20261126.json)

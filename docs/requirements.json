@@ -144,7 +144,8 @@
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
         "evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "evidence/foundation/sendspin-progress-reader-linux-20261126.json",
-        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
+        "evidence/foundation/dsd-queue-reader-linux-20261126.json"
       ]
     },
     {
@@ -301,7 +302,8 @@
         "evidence/local-playback/ac11-linux-20261124/transition-events.json",
         "evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
         "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
-        "evidence/local-playback/active-graph-queue-transition-20261126.json"
+        "evidence/local-playback/active-graph-queue-transition-20261126.json",
+        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json"
       ]
     },
     {
@@ -1077,7 +1079,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/dsd/software-linux-20261120.json",
-        "evidence/dsd/engine-software-linux-20261121.json"
+        "evidence/dsd/engine-software-linux-20261121.json",
+        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json"
       ]
     },
     {
@@ -1933,7 +1936,8 @@
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
         "evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "evidence/foundation/sendspin-progress-reader-linux-20261126.json",
-        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
+        "evidence/foundation/dsd-queue-reader-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2066,7 +2070,8 @@
         "evidence/local-playback/ac11-linux-20261124/transition-events.json",
         "evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
         "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
-        "evidence/local-playback/active-graph-queue-transition-20261126.json"
+        "evidence/local-playback/active-graph-queue-transition-20261126.json",
+        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-04"
@@ -2119,7 +2124,8 @@
       "evidence": [
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
-        "evidence/dsd/pcm-packet-boundary-20261124.json"
+        "evidence/dsd/pcm-packet-boundary-20261124.json",
+        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-04",

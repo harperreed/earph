@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "scope": "Prepared DSD rendering and EOF classification during queue-view contention on a software-only Linux output.",
+  "source_commit": "c1e6226e0ef04244f265f026304b1f3543356fd4",
+  "baseline_commit": "47709dba04d5d3d903c5bc3071386bcaad471dcc",
+  "checks": {
+    "held_queue_red": {
+      "failed": 2,
+      "failure": "DSD render waited for the queue view",
+      "baseline_test_patch_sha256": "5e6ad18f2c1ee05ec3ab2b9d9bc00a47b4f779a1350be4107784fbf1df83233c"
+    },
+    "steady_identifier_red": {
+      "failed": 1,
+      "failure": "steady prefetch replaced the published entry ID",
+      "baseline_source_and_test_patch_sha256": "8b1f26b3e0adf47c1b9b76c60fa47d7809af58a5058e6bd53086796fa69a9dd2"
+    },
+    "private_worker_cases": 15,
+    "real_owner_muted_dsd_cases": 3,
+    "checks_passed": [
+      "cargo fmt --all -- --check",
+      "cargo clippy --locked -p earph-engine --all-targets -- -D warnings"
+    ]
+  },
+  "test_commands": [
+    "cargo test --locked -p earph-engine --lib held_queue_view_ -- --test-threads=1",
+    "cargo test --locked -p earph-engine --lib steady_dsd_prefetch -- --test-threads=1",
+    "cargo test --locked -p earph-engine --lib worker::dsd_tests:: -- --test-threads=1",
+    "cargo test --locked -p earph-engine --test worker_playback dsd -- --test-threads=1"
+  ],
+  "outcomes": [
+    "A began submitting. The host held the committed queue view while the DSD worker finished reserved B. At B's end the output stayed open and completion remained unknown. The holder then published C; the worker submitted it and reported source completion.",
+    "An ordinary muted DSD seek at exact EOF did not finish while the queue view was held. It finished after the unchanged empty successor lookup succeeded. No native output opened.",
+    "One unchanged muted prefetch preserved the published DSD active queue entry's String storage address."
+  ],
+  "capture": {
+    "boundary": "private ALSA file over null, explicit test-only SoftwareCapture authority",
+    "carrier_frames": 186,
+    "bytes": 1116,
+    "sha256": "7465aa18b900b7b19262cf8a52ba0c40bfbf941971ef05957343eaa0242d9519",
+    "source_payload_bytes": 744,
+    "source_payload_sha256": "89a332d136094d101ada655d354ff53e974db1268735344d39efa1aa03bd7e3b",
+    "checked": "Independent readback verified both channel markers and de-framed all bytes, in A/B/C order."
+  },
+  "limits": [
+    "No physical or audible continuity was measured. Hardware authorization remains untouched.",
+    "Source preparation and reservation cleanup after native teardown can wait for the queue view. The render fix addresses prepared playback and unknown successors at EOF.",
+    "The storage check covers only unchanged active/reserved identity publication. The broader execution path and allocator are outside its claim."
+  ],
+  "logs_sha256": {
+    "red.log": "a7aa6dff01ee26a240bc7b0ab192a5536bbe41aaf6f931f73d72eb8880357c49",
+    "allocation-red.log": "873f2022e4e33390d4037a97bc52cbae2f0ff7af58f5cf2b7d8d751daf88ee70",
+    "green-final.log": "3493c64f38a5c9566155ec9e5168c88fbbb38bf4ce8cc9a1794d59008a35b98f",
+    "owner-final.log": "502c2c5673e77088c5a3a1a0596ae23f3ead60b8ae31ffaad1a11a5a1323af40",
+    "clippy-final.log": "d357dc09b91133995e73baaeaf608f5bc0006d5743cc645dfd256a66e6f2b53e",
+    "fmt-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}
