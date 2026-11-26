@@ -91,7 +91,13 @@
     },
     "method": "The packaged application launched its adjacent engine. The native process image and locked runtime file both matched that child. The packaged CLI read the owner ID from its launch announcement and confirmed idle state. CLI Quit retired the child. The test then terminated only its own idle GUI process.",
     "private_home": "The independent Foundation probe required the private home to match before the GUI could launch. The child received HOME and CFFIXED_USER_HOME.",
-    "foundation_reference": "https://github.com/apple-oss-distributions/CF/blob/main/CFPlatform.c"
+    "foundation_reference": "https://github.com/apple-oss-distributions/CF/blob/main/CFPlatform.c",
+    "repeat_observation": {
+      "source_commit": "b5fed78bd0a545d9be9aa0787dc75a399c1a2343",
+      "observation_sha256": "05ecb64cb26fb48245b19c67512061f2d7baec85b83d0354f5aacf14fb59ca69",
+      "operator_sha256": "23230158e7aa8c139e6f01965d10eb158abac86f1dabc94bfc8fc135d50a5ea8",
+      "result": "A fresh private home produced the same idle, muted startup and clean owner shutdown. The report records the build commit and playback source separately."
+    }
   },
   "regressions": {
     "baseline": [

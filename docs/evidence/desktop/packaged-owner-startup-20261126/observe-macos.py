@@ -17,6 +17,7 @@ def cli(*args):
     return run([exe/'earph','--runtime',runtime,*args])
 assert run([root/'probe',home]).stdout.strip()==b'private home matched'
 report=json.loads((root/'product-proof.json').read_bytes())
+report['source_commit'] = report.pop('source')
 with (root/'gui2.log').open('xb') as log:
     gui=subprocess.Popen([exe/plist['CFBundleExecutable']],stdin=subprocess.DEVNULL,stdout=log,stderr=log,env=env)
     approved=None
