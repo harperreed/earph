@@ -1619,6 +1619,10 @@
       {
         "record": "docs/evidence/network/ac20-linux-20261126/network-security-tests.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/private-owner-peer-user-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-06": [
@@ -3948,6 +3952,10 @@
       },
       {
         "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/private-owner-peer-user-20261126.json",
         "scope": "scoped"
       }
     ],

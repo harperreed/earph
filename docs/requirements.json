@@ -1182,7 +1182,8 @@
         "evidence/sendspin/pairing-linux-20261120.json",
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
-        "evidence/network/ac20-linux-20261126/network-security-tests.json"
+        "evidence/network/ac20-linux-20261126/network-security-tests.json",
+        "evidence/diagnostics/private-owner-peer-user-20261126.json"
       ]
     },
     {
@@ -2828,7 +2829,8 @@
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "evidence/diagnostics/macos-kernel-release-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/diagnostics/private-owner-peer-user-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-05",
