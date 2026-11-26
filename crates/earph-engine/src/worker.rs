@@ -113,7 +113,7 @@ impl StopRequest {
 }
 pub(crate) enum Action {
     #[cfg(target_os = "linux")]
-    ReadDriverGain(crate::devices::GainClaim),
+    InspectAlsaPcm(crate::devices::PcmClaim),
     StartNetwork {
         settings: Settings,
         context: Arc<earph_core::network_source::NetworkSourceContext>,
@@ -3011,7 +3011,7 @@ fn run(
             };
             let result = match action {
                 #[cfg(target_os = "linux")]
-                Action::ReadDriverGain(claim) => {
+                Action::InspectAlsaPcm(claim) => {
                     let lease = playback
                         .as_mut()
                         .and_then(ActiveSource::pcm_mut)

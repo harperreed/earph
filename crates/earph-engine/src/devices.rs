@@ -21,7 +21,7 @@ mod evidence;
 #[cfg(target_os = "linux")]
 mod gain;
 #[cfg(target_os = "linux")]
-pub(crate) use gain::GainClaim;
+pub(crate) use gain::PcmClaim;
 pub(crate) mod measured;
 mod native;
 mod opened;
@@ -203,7 +203,7 @@ fn write_frame(output: &mut impl Write, bytes: &[u8]) -> Result<(), EngineError>
 
 struct Work {
     #[cfg(target_os = "linux")]
-    gain: Option<gain::GainRequest>,
+    pcm: Option<gain::PcmRequest>,
     job: DeviceQueryJob,
     exercise: Option<AlsaExercise>,
     cancel: Arc<AtomicBool>,
@@ -225,9 +225,28 @@ impl Work {
         directory: &Path,
     ) -> Result<DeviceRead, DeviceQueryError> {
         #[cfg(target_os = "linux")]
-        if let Some(gain) = &self.gain {
-            return gain.read(self, helper);
+        if let Some(request) = &self.pcm {
+            let lease = request.acquire(self)?;
+            if matches!(
+                self.job.evidence_action,
+                Some(DeviceEvidenceAction::ObserveDriverGain { .. })
+            ) {
+                return request.read_gain(self, helper, lease);
+            }
+            let result = self.read_evidence(helper, directory)?;
+            if !lease.is_current() {
+                return Err(gain::STALE_PCM.into());
+            }
+            return Ok(result);
         }
+        self.read_evidence(helper, directory)
+    }
+
+    fn read_evidence(
+        &self,
+        helper: &DeviceDiscoveryHelper,
+        directory: &Path,
+    ) -> Result<DeviceRead, DeviceQueryError> {
         if let Some(DeviceEvidenceAction::CompareMeasured {
             route,
             review_sha256,
@@ -347,11 +366,15 @@ impl DeviceJobs {
         #[cfg(not(target_os = "linux"))]
         let _ = worker;
         #[cfg(target_os = "linux")]
-        let gain = if matches!(
+        let pcm = if matches!(
             job.evidence_action,
             Some(DeviceEvidenceAction::ObserveDriverGain { .. })
-        ) {
-            Some(gain::GainRequest::submit(&job, session, worker)?)
+        ) || job
+            .opened
+            .as_ref()
+            .is_some_and(|open| open.negotiation.device_identity_sha256.is_some())
+        {
+            Some(gain::PcmRequest::submit(&job, session, worker)?)
         } else {
             None
         };
@@ -361,7 +384,7 @@ impl DeviceJobs {
             .ok_or(IO)?
             .try_send(Work {
                 #[cfg(target_os = "linux")]
-                gain,
+                pcm,
                 exercise: session.device_query_exercise(&job),
                 job: job.clone(),
                 cancel: cancel.clone(),

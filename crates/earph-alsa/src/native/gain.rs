@@ -35,7 +35,7 @@ parameters!(
     snd_ctl_elem_value_free
 );
 
-fn bounded_read(path: &Path, limit: u64) -> Option<Vec<u8>> {
+pub(super) fn bounded_read(path: &Path, limit: u64) -> Option<Vec<u8>> {
     let mut data = Vec::new();
     File::open(path)
         .ok()?
@@ -45,7 +45,7 @@ fn bounded_read(path: &Path, limit: u64) -> Option<Vec<u8>> {
     (data.len() as u64 <= limit).then_some(data)
 }
 
-fn matches_node(fd: i32, name: &str) -> bool {
+pub(super) fn matches_node(fd: i32, name: &str) -> bool {
     let Ok(held) = fs::metadata(format!("/proc/self/fd/{fd}")) else {
         return false;
     };
@@ -202,25 +202,14 @@ pub struct DriverGainNode {
 
 impl Pcm {
     pub(crate) fn gain_node(&self, identity: &DeviceIdentity) -> Option<DriverGainNode> {
-        if identity.card_index < 0
-            || identity.device_index != 0
-            || identity.subdevice_index != 0
-            || self.kind() != sys::SND_PCM_TYPE_HW
-        {
+        if identity.card_index < 0 || identity.device_index != 0 || identity.subdevice_index != 0 {
             return None;
         }
-        let mut descriptor = libc::pollfd {
-            fd: -1,
-            events: 0,
-            revents: 0,
-        };
+        let fd = self.single_hw_descriptor()?;
         let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
-        // SAFETY: The native handle is live; ALSA and fstat write into correctly sized local objects.
+        // SAFETY: The descriptor belongs to the borrowed PCM and fstat initializes stat on success.
         let stat = unsafe {
-            if sys::snd_pcm_poll_descriptors_count(self.pointer) != 1
-                || sys::snd_pcm_poll_descriptors(self.pointer, &mut descriptor, 1) != 1
-                || libc::fstat(descriptor.fd, stat.as_mut_ptr()) != 0
-            {
+            if libc::fstat(fd, stat.as_mut_ptr()) != 0 {
                 return None;
             }
             stat.assume_init()

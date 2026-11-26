@@ -179,9 +179,17 @@ The method describes the ALSA client boundary. Physical delivery and payload pre
 ## Review an independent digital capture
 
 Use this procedure to compare one short interval of captured PCM with a device-bound reference.
-It currently supports an explicitly selected Core Audio direct route with an observed native UID.
+Select a direct Core Audio output with an observed native UID, or a direct ALSA USB playback PCM with a verified port binding.
 The opened client and device formats must agree on packed, interleaved signed 16-, 24- or 32-bit mono or stereo PCM.
-ALSA client negotiations and file/null plugins lack the required native identity.
+On Linux, Earph checks the selected open hardware descriptor against its playback node.
+The USB identity includes the kernel controller and port path, vendor, product, serial, configuration, control and playback interfaces, PCM and subdevice.
+Earph retains only their digest.
+An absent serial, ambiguous playback interface, software route or file/null plugin cannot establish this identity.
+Moving a DAC to another port requires a fresh review. Two same-serial DACs on different ports also require separate reviews.
+A changed controller or kernel USB topology can also require a fresh review.
+Two units with identical descriptors and serials sharing one port at different times cannot be distinguished by these fields.
+For a live USB evidence read, the owner asks the worker to check its held PCM, including while muted.
+A disconnected PCM cannot confirm a current result.
 
 1. Save the native opening with `record_opened`. Retain its `binding_sha256` and `format_sha256`.
 2. Identify the independent digital recorder, return port and transport. Include the firmware revision when known.
