@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "scope": "The Music screen on macOS offers an explicit Join for an existing approved output. This run exercised an unconfigured private owner.",
+  "source_commit": "297e7b0973a865ebc7f33f63c8bdc9409362967a",
+  "build": {
+    "base_commit": "cb78ccbc660f602f572ccc1083c4d5904cb7523f",
+    "shared_rust_files_sha256": {
+      "crates/earph-desktop/src/client.rs": "9527a93e6a177da32da1eaaeb39bd7132799b71f1978253498533731343ddcc4",
+      "crates/earph-desktop/src/gui/workflow.rs": "2787cbfa4e122e04f38d331d416493077cd4d1b1c53e752620de14a337ebeb15",
+      "crates/earph-desktop/src/gui/transport.rs": "927a5685cecf8b95bca07a024b0c086010c4e0173f112d5dffc3388b225256d2",
+      "crates/earph-desktop/src/gui/native/actions.rs": "25db058714f0599d9fa0bbb066f08c0d697d0b23f746463ee9f2040521bb37a5",
+      "crates/earph-desktop/src/gui/native/snapshot.rs": "ee00d4584c475db2172c51433b110462d79cb0a15508f32568493e1585135c50",
+      "crates/earph-desktop/tests/native_bridge.rs": "e5bac0dd4b53ba7552ebc7aa6391363c4535bf615227cff12edafe4180155ef6"
+    },
+    "platform": "arm64 macOS 27.2.1 (26B131)",
+    "swift": "Apple Swift 6.4.2",
+    "swift_target": "arm64-apple-macosx26.0",
+    "link": "The uninstalled Swift executable and AppKit tests linked the candidate static Rust bridge with compiler warnings treated as errors.",
+    "products_sha256": {
+      "earph-desktop": "b1aa6247e9a509f171797a5c6be4ab4832ef984f5b88bbffbd9ca185a61a8b34",
+      "view-check": "e5f52184f9cefbbbbd479ded071b694d4538e8e44890caf7c1a34b8ac49e3e1a",
+      "batch-check": "52ac78d72e038d8d5271b2311bed8fee9dc2ce7187c74131e8b74d43c2c16f22",
+      "lib/libearph_desktop.a": "4de27a5a5c412194ad8077188dca6026c9db517d7b68eb090d827c798894241d",
+      "earph-engine": "fe37f77fff86db93320d0333b21a989b208f70acc4791aec1313418bb1a826da"
+    },
+    "presentation_test_sha256": "13fe95eecea904c88851173dd254780932b9198b78bfb71a1806633a3050b95f"
+  },
+  "reproduce": [
+    "On a private native Mac checkout with both platform implementations integrated, run scripts/check-macos-desktop --output NEW_ABSOLUTE_DIRECTORY.",
+    "The view test clicks the Join control with the availability flag both true and false.",
+    "The server-join check runs the native integration harness in join mode with a fresh owner runtime and artifact directory.",
+    "Run cargo test --locked -p earph-desktop --test native_bridge native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal -- --exact."
+  ],
+  "baseline": {
+    "swift": "The original Swift action omitted the displayed owner basis and failed the exact action comparison.",
+    "native_bridge": "The original bridge omitted the join availability flag. The real-owner test observed null and expected false."
+  },
+  "observed": {
+    "user_action": "A mouse click in the test-owned SwiftUI window submitted one request through NativeActions and the real ControllerStore.",
+    "local_fixture": "The harness selected a fictitious Core Audio endpoint, consented to that endpoint, and set software gain to -23 dB before the click.",
+    "owner_methods_in_order": [
+      "output.select",
+      "output.consent",
+      "volume.set_guarded",
+      "sources.sendspin.start"
+    ],
+    "join_payload": {
+      "controller": false,
+      "device_id": "join-test-device",
+      "drift_correction": false,
+      "method": "sources.sendspin.start",
+      "takeover": false
+    },
+    "expected_revision": 3,
+    "join_outcome": {
+      "presentation": "rejected",
+      "error": {
+        "code": "CAPABILITY_UNSUPPORTED",
+        "message": "this owner has no Sendspin server configuration"
+      }
+    },
+    "visible_status": "Join rejected: this owner has no Sendspin server configuration",
+    "after": {
+      "transport": "idle",
+      "session_id": null,
+      "source": null,
+      "muted": true,
+      "software_gain_db": -23,
+      "output_consented": true
+    },
+    "other_checks": "The shared native bridge rejected a stale displayed revision before dispatch. The existing local batch and profile cases passed.",
+    "pending": "Swift snapshot checks covered accepted, uncertain, failed, applied, replaced-owner and disconnected presentations."
+  },
+  "raw_sha256": {
+    "swift_red": "9a5ae47d904f0c72a2552bc7f22b0e573df307c293102af6727d8151b89fca58",
+    "bridge_red": "928c4db87f3b792ac24fcaf6a156efff85c1bb1e833abf4b22348cde42d2fd62",
+    "swift_presentation_green": "37c8ffc94f4837cbce4b710927cfff617f47c90c77f64c5d6b290cf7e88b35a0",
+    "bridge_green_and_rust_build": "562a54a883cd4f6f4e8d1a4380005ffb668854793c7236409bb1c910e1018fe0",
+    "swiftui_and_owner_green": "8d29d54a0efa4dddaf234653518337ce53ebbc6fd8e4eaa55a3f5115eab52f5f",
+    "owner_snapshot": "7e724a6e736a382dd119aedb7640b2eda385a20034253211a4da70d6d5a66ddb",
+    "existing_batch_and_profile": "37415f28073b988f41a826072fea4007c50f18304499b93bc6cc860f97cf9333"
+  },
+  "limits": [
+    "The Mac fixture used a private unconfigured owner. A successful server connection, live audio, leave after a live join, and reconnect remain outside this run.",
+    "Swift classified pending states from receipt fixtures. The real owner produced a terminal rejection.",
+    "This run used an uninstalled native build. It does not qualify packaged first-run setup, discovery, pairing, or hardware.",
+    "The AppKit tests clicked native buttons within their own windows. They did not exercise VoiceOver or system accessibility permissions."
+  ]
+}
