@@ -1,0 +1,46 @@
+{
+  "receipt": {
+    "activation_frame": null,
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "error": null,
+    "request_id": "captured-display",
+    "result": {
+      "kind": "queue_display",
+      "value": {
+        "labels": {
+          "local-1": {
+            "artist": "Harbor Trio",
+            "title": "Night Ferry"
+          }
+        },
+        "queue": {
+          "entries": [
+            {
+              "id": "local-1",
+              "path": "/fixture/track01.wav",
+              "status": {
+                "format": {
+                  "channels": "stereo",
+                  "representation": "signed24",
+                  "sample_rate_hz": 48000
+                },
+                "state": "ready",
+                "total_frames": 1025
+              }
+            }
+          ],
+          "offset": 0,
+          "selected": "local-1",
+          "total": 1
+        }
+      }
+    },
+    "revision": 8,
+    "session_id": "acceptance-session",
+    "status": "applied",
+    "zone_id": "main"
+  }
+}

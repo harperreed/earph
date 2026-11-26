@@ -531,7 +531,38 @@ struct BatchIntegrationTests {
     }
 
     @MainActor
+    static func recordedTrackLabels(_ store: ControllerStore, directory: URL) throws {
+        let receiptURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("fixtures/local-track-display.json")
+        let recorded = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: receiptURL))
+        let display = recorded["receipt"]["result"]["value"]
+        let snapshot = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "flags": .object([:]), "queue": display["queue"],
+            "queue_track_labels": display["labels"]
+        ]).encoded())
+        let music = QueueView(store: store, actions: NativeActions(store: store, snapshot: snapshot))
+        try require(music.rows.contains { $0.name == "Night Ferry" && $0.artist == "Harbor Trio" },
+                    "The native Track and Artist columns must show the recorded tags")
+        let hosting = NSHostingView(rootView: music.padding())
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 840, height: 560),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.orderFront(nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        defer { window.orderOut(nil) }
+        guard let bitmap = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+            throw RegressionFailure.message("Cannot capture the native music table")
+        }
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            throw RegressionFailure.message("Cannot encode the native music table")
+        }
+        try png.write(to: directory.appendingPathComponent("tagged-queue.png"), options: .withoutOverwriting)
+    }
+
+    @MainActor
     static func batchRegression(_ store: ControllerStore, runtime: String, directory: URL) throws {
+        try recordedTrackLabels(store, directory: directory)
         let first = directory.appendingPathComponent("first.wav")
         let second = directory.appendingPathComponent("second.wav")
         let external = directory.appendingPathComponent("external.wav")
