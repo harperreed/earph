@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "8fad23c5a563e74eb1ed3a7ef403d6aebc0d4575",
+  "requirement_ids": [
+    "REL-04",
+    "PLAY-02"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-09"
+  ],
+  "scope": "Linux workspace release checks and two complete test-target reruns on a private software output.",
+  "build_sha256": {
+    "engine": "62ebb706526f274eb3870f537e302023941a4e7b3c69a766ad16defd2df20f72",
+    "cli": "a40372bfa01b230fcd862640ebbff31ed1ec573514dc4b274bbd0af9ec372a18",
+    "lockfile": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "workspace": {
+    "source": "f4c036869a5bbd5f6ccf01908146c52bfd16e27e",
+    "engine_sha256": "65b4c89bf5adb32dc842b0ad7ff7b4f5cba42f2320145afbf4cc83c78655a394",
+    "cli_sha256": "c7c9259d001189bfbcc99571efdf4f3ec95d7b33d13759ba19b81565cf76a1d2",
+    "initial_exit": 101,
+    "workspace_log_sha256": "d15c1f7f1ac7ec8a3027af21c1c62e86046f7bc28b55e4a984f158f66898eac9",
+    "failed_targets": [
+      "-p earph-coreaudio --test remote_runner",
+      "-p earph-engine --test player_cli"
+    ],
+    "passing_groups_before_reruns": {
+      "groups": 208,
+      "passed": 2239,
+      "failed": 0,
+      "ignored": 23
+    },
+    "cases": [
+      "network_owner_reserves_retirement_and_start_before_accepting_a_backpressured_takeover",
+      "operator_can_find_a_profile_for_the_output_after_choosing_a_manual_profile",
+      "lifecycle_pressure_stops_prepared_pcm_and_binds_its_failure_to_stop",
+      "lifecycle_pressure_bounds_admission_and_drains_before_shutdown",
+      "held_lifecycle_reader_closes_sendspin_before_it_resumes",
+      "real_owner_soap_playback_uses_pinned_graph_and_shared_worker",
+      "generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint"
+    ]
+  },
+  "reruns": {
+    "source": "8fad23c5a563e74eb1ed3a7ef403d6aebc0d4575",
+    "changed_test": "crates/earph-engine/tests/player_cli.rs",
+    "ssh": {
+      "result": {
+        "groups": 1,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      "sha256": "70be0318bf85b32a0d3f6037836fa1e9949518159e3bc08ceb9eba6d988645e9",
+      "reason": "OpenSSH rejected the mapped owner of its system configuration in the private mount namespace. The offline configuration test ran with the host file owners."
+    },
+    "cli": {
+      "result": {
+        "groups": 1,
+        "passed": 16,
+        "failed": 0,
+        "ignored": 0
+      },
+      "sha256": "229ba902c3e690549ba515801626a4478b8e015654c4962e7f0e9672682b11d9",
+      "reason": "The seek completed at the requested time. The old assertion looked for a clock without the new audible estimate label. Both seek checks now require the playing state, clock label and target minute."
+    }
+  },
+  "verification": {
+    "consolidated": {
+      "groups": 210,
+      "passed": 2257,
+      "failed": 0,
+      "ignored": 23
+    },
+    "count_note": "Counts use successful Rust summaries. Both originally failed target summaries are excluded and their complete reruns included. Nested processes can emit additional summaries.",
+    "engine_source_inputs_sha256": "9b70a696ef8011e2a67c13b3c8803b62b214ef06ee1d12d96557332bdc6d564d",
+    "build_identity": "Both compiled engines carry the same source-input digest, toolchain, build profile and lockfile. Their Git revision fields and binary hashes differ. The workspace and target reruns identify their own products.",
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 596,
+        "records": 248,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "logs_sha256": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "6ede1ae439870ef6b67105c6fdac68566347e07949498a17fe63dd32a24461b3",
+      "build.log": "137eea6e54ffebedf1571178a569cf171dd660302b33dfecc67b5823b4ec8b64"
+    }
+  },
+  "earlier_attempt": {
+    "source": "c216dfcb97b1ccbaf5139b25e195cd1aea85b0b4",
+    "exit": 101,
+    "workspace_log_sha256": "c163c450a15c23aa05aa23dbaaa6ced0edb614613738ea604121a7c660d12eb0",
+    "cause": "The shared temporary filesystem reached its user quota. Later trials used private disk-backed temporary storage."
+  },
+  "omitted_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": "These software trials used private outputs. The shared desktop excludes both installer kill sweeps. Physical and endurance qualification remain open."
+}

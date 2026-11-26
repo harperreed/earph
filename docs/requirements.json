@@ -237,7 +237,8 @@
         "evidence/desktop/native-output-transport-linux-20261119.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "evidence/output/exact-pcm-seek-linux-20261126.json",
-        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json"
       ]
     },
     {
@@ -1770,7 +1771,8 @@
         "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
         "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
         "evidence/release/integrated-low-latency-activation-linux-20261126.json",
-        "evidence/release/integrated-reviewed-capture-linux-20261126.json"
+        "evidence/release/integrated-reviewed-capture-linux-20261126.json",
+        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json"
       ]
     },
     {
@@ -2003,7 +2005,8 @@
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
         "evidence/output/exact-pcm-seek-linux-20261126.json",
-        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-02",
@@ -2697,7 +2700,8 @@
         "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
         "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
         "evidence/release/integrated-low-latency-activation-linux-20261126.json",
-        "evidence/release/integrated-reviewed-capture-linux-20261126.json"
+        "evidence/release/integrated-reviewed-capture-linux-20261126.json",
+        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
