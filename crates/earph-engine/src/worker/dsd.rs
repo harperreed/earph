@@ -116,47 +116,6 @@ impl Pending {
     }
 }
 
-#[cfg(test)]
-mod pending_tests {
-    use super::*;
-    #[test]
-    fn partial_acceptance_keeps_bytes_and_refuses_impossible_retry_counts() {
-        let stream = DopStream {
-            bit_rate_hz: 2_822_400,
-            channels: earph_core::audio::ChannelLayout::Stereo,
-            epochs: Epochs::default(),
-            source_sample_position: 0,
-        };
-        let mut packer = DopPacker::new(stream, MemoryBudget::default()).unwrap();
-        let source = earph_core::audio::DsdBlock::new(
-            (1..=12).collect(),
-            2_822_400,
-            stream.channels,
-            stream.epochs,
-        )
-        .unwrap();
-        let mut pending = Pending {
-            block: packer.push(&source).unwrap().unwrap(),
-            offset: 0,
-        };
-        let bytes = pending.block.payload().to_vec();
-        assert!(!pending.accept(1).unwrap());
-        assert_eq!(pending.offset, 1);
-        assert_eq!(pending.block.payload(), bytes);
-        assert_eq!(
-            (pending.block.sequence(), pending.block.frame_position()),
-            (0, 0)
-        );
-        for impossible in [0, 3] {
-            assert!(pending.accept(impossible).is_err());
-            assert_eq!(pending.offset, 1);
-            assert_eq!(pending.block.payload(), bytes);
-        }
-        assert!(pending.accept(2).unwrap());
-        assert_eq!(pending.offset, 3);
-        assert!(pending.accept(1).is_err());
-    }
-}
 enum QueueAccess {
     Prepare,
     Render,
@@ -1050,5 +1009,47 @@ mod tests {
                 .len(),
             31 * 6
         );
+    }
+}
+
+#[cfg(test)]
+mod pending_tests {
+    use super::*;
+    #[test]
+    fn partial_acceptance_keeps_bytes_and_refuses_impossible_retry_counts() {
+        let stream = DopStream {
+            bit_rate_hz: 2_822_400,
+            channels: earph_core::audio::ChannelLayout::Stereo,
+            epochs: Epochs::default(),
+            source_sample_position: 0,
+        };
+        let mut packer = DopPacker::new(stream, MemoryBudget::default()).unwrap();
+        let source = earph_core::audio::DsdBlock::new(
+            (1..=12).collect(),
+            2_822_400,
+            stream.channels,
+            stream.epochs,
+        )
+        .unwrap();
+        let mut pending = Pending {
+            block: packer.push(&source).unwrap().unwrap(),
+            offset: 0,
+        };
+        let bytes = pending.block.payload().to_vec();
+        assert!(!pending.accept(1).unwrap());
+        assert_eq!(pending.offset, 1);
+        assert_eq!(pending.block.payload(), bytes);
+        assert_eq!(
+            (pending.block.sequence(), pending.block.frame_position()),
+            (0, 0)
+        );
+        for impossible in [0, 3] {
+            assert!(pending.accept(impossible).is_err());
+            assert_eq!(pending.offset, 1);
+            assert_eq!(pending.block.payload(), bytes);
+        }
+        assert!(pending.accept(2).unwrap());
+        assert_eq!(pending.offset, 3);
+        assert!(pending.accept(1).is_err());
     }
 }
