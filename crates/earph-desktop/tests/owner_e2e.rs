@@ -499,7 +499,7 @@ fn standalone_owner_packages_roundtrip_through_the_actual_desktop_consumer() {
         earph_desktop::ProfilePackageStageView::Previewed
     );
     assert_eq!(preview.review_sources.len(), preview.manifest.objects.len());
-    let destination = source.artifacts.join("exported");
+    let destination = source.artifacts.canonicalize().unwrap().join("exported");
     let exported = mutation(
         &mut client,
         Command::ProfilesExport {
