@@ -10,9 +10,9 @@ use std::{
 };
 #[allow(dead_code)]
 #[path = "../../../earph-media/tests/support/dsd.rs"]
-mod containers;
+pub(super) mod containers;
 
-fn isolate(name: &str) -> Option<PathBuf> {
+pub(super) fn isolate(name: &str) -> Option<PathBuf> {
     if std::env::var("EARPH_DSD_WORKER_CHILD").as_deref() == Ok(name) {
         return Some(
             std::env::var_os("EARPH_DSD_WORKER_ARTIFACTS")
@@ -54,7 +54,10 @@ fn isolate(name: &str) -> Option<PathBuf> {
     );
     None
 }
-fn fixture(paths: &[PathBuf], endpoint: &str) -> (Settings, Vec<QueueEntry>, Arc<Mutex<PlanView>>) {
+pub(super) fn fixture(
+    paths: &[PathBuf],
+    endpoint: &str,
+) -> (Settings, Vec<QueueEntry>, Arc<Mutex<PlanView>>) {
     let mut queue = LocalQueue::default();
     for path in paths {
         queue.append(path.to_str().unwrap()).unwrap();
@@ -623,6 +626,7 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
 
         let mut active = Some(ActiveSource::Dsd(Box::new(playback)));
         let mut terminal = None;
+        let mut retirement = DsdRetirement::default();
         action_failure(
             &mut active,
             &mut None,
@@ -630,7 +634,7 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
             None,
             error,
             FailureContext {
-                retirement: Some(&mut DsdRetirement::default()),
+                retirement: Some(&mut retirement),
                 ..FailureContext::default()
             },
             &events,
@@ -658,6 +662,10 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
         assert_eq!(boundary.submitted_carrier_frames, 31);
         let captured = fs::read(directory.join(capture)).unwrap();
         assert_eq!(consume(&captured), known[..124]);
+        assert!(
+            retirement.failure.is_none(),
+            "a source format refusal with a successful close cannot report a failed output close"
+        );
     }
 }
 

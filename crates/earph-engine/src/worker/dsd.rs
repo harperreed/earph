@@ -162,6 +162,10 @@ struct SourceCursor {
     total: u64,
     position: u64,
 }
+pub(super) struct CloseOutcome {
+    pub(super) result: Result<(), EngineError>,
+    pub(super) native_stop_failed: bool,
+}
 pub(super) struct DsdPlayback {
     // Native output and all source resources retire before the reservation's final field.
     output: Option<output::DsdOutput>,
@@ -520,6 +524,15 @@ impl DsdPlayback {
         Ok(observation)
     }
     pub(super) fn close(&mut self, reason: DsdCloseReason) -> Result<(), EngineError> {
+        self.close_outcome(reason).result
+    }
+    pub(super) fn close_outcome(&mut self, reason: DsdCloseReason) -> CloseOutcome {
+        // A queued control may already have closed the output and returned its failure.
+        let mut native_stop_failed = self.output.is_none()
+            && self
+                .last_boundary
+                .as_ref()
+                .is_some_and(|boundary| boundary.reason == DsdCloseReason::Failed);
         let mut result = Ok(());
         if let Some(mut output) = self.output.take() {
             let submitted = output.submitted();
@@ -536,6 +549,7 @@ impl DsdPlayback {
                 reason,
             });
             if let Err(error) = output.stop() {
+                native_stop_failed = true;
                 if let Some(boundary) = &mut self.last_boundary {
                     boundary.reason = DsdCloseReason::Failed;
                 }
@@ -553,7 +567,10 @@ impl DsdPlayback {
         self.packer = None;
         self.pending = None;
         self.backend = None;
-        result
+        CloseOutcome {
+            result,
+            native_stop_failed,
+        }
     }
     pub(super) fn matches_settings(&self, settings: &Settings) -> bool {
         let before = &self.settings.snapshot;
@@ -822,5 +839,69 @@ impl DsdPlayback {
         self.close(DsdCloseReason::SourceSubmitted)?;
         self.finished = true;
         Ok(Some(true))
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use crate::worker::dsd_tests::{containers, fixture, isolate};
+
+    #[test]
+    fn unmapped_cursor_with_a_successful_stop_reports_the_cursor_error() {
+        let Some(directory) = isolate(
+            "worker::dsd::tests::unmapped_cursor_with_a_successful_stop_reports_the_cursor_error",
+        ) else {
+            return;
+        };
+        let file = directory.join("source.dff");
+        std::fs::write(&file, containers::dff(&[0x69; 256], 2_822_400)).unwrap();
+        let (settings, entries, view) = fixture(&[file], "capture");
+        let (events, _receiver) = mpsc::sync_channel(32);
+        let mut current = DsdPlayback::prepare(
+            settings,
+            entries,
+            Arc::default(),
+            view,
+            Arc::default(),
+            &events,
+        )
+        .unwrap();
+        current.settings.snapshot.muted = false;
+        current
+            .step_authorized(&events, &SubmissionAuthority::SoftwareCapture)
+            .unwrap();
+        assert_eq!(current.output.as_ref().unwrap().submitted(), 31);
+
+        // Lose the source position mapping while the real file output is still open.
+        current.spans.clear();
+        let mut retirement = DsdRetirement::default();
+        let mut terminal = None;
+        action_failure(
+            &mut Some(ActiveSource::Dsd(Box::new(current))),
+            &mut None,
+            &mut terminal,
+            None,
+            INCOMPATIBLE,
+            FailureContext {
+                retirement: Some(&mut retirement),
+                ..FailureContext::default()
+            },
+            &events,
+        );
+        assert!(matches!(
+            terminal.unwrap().outcome,
+            SourceTerminalOutcome::Failed { error: INVALID, .. }
+        ));
+        assert!(
+            retirement.failure.is_none(),
+            "cursor failure misreported as a failed native stop"
+        );
+        assert_eq!(
+            std::fs::metadata(directory.join("capture.dop"))
+                .unwrap()
+                .len(),
+            31 * 6
+        );
     }
 }

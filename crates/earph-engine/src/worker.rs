@@ -2576,20 +2576,18 @@ fn action_failure(
             } else {
                 earph_core::dop::DsdCloseReason::Failed
             };
-            let close_error = current.close(reason).err();
-            let source_observation = current.failure_observation();
-            let failed_boundary = source_observation
-                .last_boundary
-                .as_ref()
-                .is_some_and(|boundary| boundary.reason == earph_core::dop::DsdCloseReason::Failed);
-            let observation = LocalPlaybackObservation::from(source_observation);
+            let close = current.close_outcome(reason);
+            let close_error = close.result.err();
+            let observation = LocalPlaybackObservation::from(current.failure_observation());
             let context = settings.unwrap_or_else(|| current.settings.clone());
             if cancelled && close_error.is_none() {
                 *stopped = Some((context, observation, None));
                 return;
             }
             let error = close_error.unwrap_or(error);
-            if failed_boundary && let Some(retirement) = retirement {
+            if close.native_stop_failed
+                && let Some(retirement) = retirement
+            {
                 // Admission may cancel this source before the queued takeover is read.
                 // Retain its first close failure outside ordinary current terminal state.
                 let _ = retirement.capture(&current, error, events);
