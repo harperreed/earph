@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The same revision passed 2,328 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. Mac passed 22 targeted Rust tests and all 24 native desktop stages. Two installer interruption cases retain separate guest evidence. [Combined software qualification](../../evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json)
+
 - The unsigned Mac ZIP passed verification after extraction under `Écoute Room`. The GUI and CLI reached one private owner. It remained idle and muted and quit cleanly. A second reader checked all 29 manifest members in the archived copy. [Archive digest and packaged startup](../../evidence/packaging/relocated-macos-zip-20261126.json)
 
 - Returning decoded DSD payloads to their decoder removed the last renderer free from all 32 warmed packet fills. The 32 native writes also allocated and freed nothing. Source cancellation and reader retirement each stopped further reads. Six two-entry captures matched the original payloads. Track-switch allocation and startup costs remain open. [Allocator counts and exact captures](../../evidence/foundation/dsd-packet-return-20261126/verification.json)

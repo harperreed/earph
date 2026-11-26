@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+  "requirement_ids": [
+    "REL-04",
+    "ARCH-05",
+    "CTL-03",
+    "SAFE-01",
+    "SAFE-03",
+    "OBS-02",
+    "PLAY-04"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05",
+    "AC-37",
+    "AC-14",
+    "AC-33",
+    "AC-38",
+    "AC-11"
+  ],
+  "scope": "Combined Linux workspace and native Mac desktop qualification for explicit fixed-output arming, the sampled gain form, compiled node details, queue recovery and warmed DSD packet reclamation.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "2811d6531c34d5f8b9e62d2e2f156ae773086aee37d17b385190c30b389f4e01",
+    "earph": "020df4d99ba761c7409fb0b7a5715afe0d1bf9e9ae3d0086a81a44bf85d9cdd2",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "aec736256fc5c433e7239c3c126a601e7d2f61a0a4d145a01858cbc94902ff3e",
+  "workspace": {
+    "rust_result_summaries": 213,
+    "passed": 2330,
+    "failed": 0,
+    "ignored": 26,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2328,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 858,
+      "records": 334,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "The two installer interruption cases ran separately on an isolated guest using a retained binary. See the guest receipt for its exact binary provenance. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "Native GUI timing and installer eligibility are reported in their own records. This software check covers neither physical display timing nor release signing."
+  ],
+  "macos": {
+    "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "toolchain": "Rust 1.98.1 and Xcode 27.2 (27B52)",
+    "rust_tests_passed": 22,
+    "rust_tests_ignored": 0,
+    "checks": "Eight safety tests, the owner arming query, the fixed-arming widget, the compiled node inspector, four progress mailbox cases, two driver gain cases, the hardware volume label, three recovery messages and one portable DoP test passed. Strict Core, engine and desktop Clippy passed. All native desktop stages passed.",
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join",
+      "fixed-arming"
+    ],
+    "products_sha256": {
+      "earph": "a444562b49e283ec131daef578032890ec5ba4a3516d8667244d8e7851d0075b",
+      "earph-credential-helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766",
+      "earph-desktop": "f89f199d65ab35316b3eabb33d0a3339a08f20a52654be5cd40db357f43fb291",
+      "earph-engine": "82f4048a19e46052b59cd52472b14b7f20fd69a55802e99e4ffcfcd1e0ed5516",
+      "earph-harness": "378176cb64a4fbe91894f2e492236b348bebcb6fd1eb226989432c88ff9ddaed"
+    },
+    "logs_sha256": {
+      "platform.log": "efa7c76838eeecbae802b4d565b315c815c22b06a23e27e9721c58856021c33c",
+      "safety.log": "cbc007c377d9ea94d08a23e1dab34739fbde039e078fa3366069c3fcfe0c75fe",
+      "arming.log": "8f12cf06096ad2c3f3203eda76c0adf0145c97e1420ad4138fc2dd1dd6cdae43",
+      "widget.log": "6b62e868ce9e1a00e1cfa7e8ae94d7f69e0cb44a133e14d72cb90e96d0c15a72",
+      "volume.log": "58ad454a0d9d73755c9cc90b0e2e9192c186b770973dc9ce3774a3294f003527",
+      "recovery.log": "e8ef8bdd10d56f8503ecc46eb5805f7608c46dc8ed9d088410dd248ded0fc0ea",
+      "inspector.log": "bc1710f9f958bb0ec483e07fb9df6ea3901a0d6ee3b6c7aad018dceef4291c0a",
+      "progress.log": "c469e59d104e801eacddff517d0b245bb3fdf95897dc8d9c837b5aa89c855ef9",
+      "gain.log": "37d896d05ff1cd393ca03a1428d25d8369340f446da95619b101aaa7242339e8",
+      "pending.log": "4a33296945c36a5e13299c299e0f258a568a90044e432bce658fc71feec1e181",
+      "clippy.log": "786f3a97401d0009fa7398e89a7b3bf15e74015f1f62ce0ceeb0213765e161a6",
+      "desktop.log": "c1df6d5826236dd38c8af6ba55a3e8fada1c9b66327abc3a38ce6f1e4b7ad0ce"
+    },
+    "limits": "Native desktop and owner checks used private runtimes. Both operating systems used the same source revision. Physical playback and signing remain open.",
+    "inspector_test": {
+      "original_failure": "The view cache retained black text on transparent pixels. The original OCR returned no labels on three repeated trials using the original test executable.",
+      "original_revision": "7b14222af723bd28e8d4ee0298c239eb016dd557",
+      "original_log_sha256": "2856a4959dc456dffa95f0b22f796b59ac15f31413866f40344e36b1dc90a3be",
+      "reproduction_log_sha256": "abf67e0a40e23f24e80e2fc4f3f66bbb92dbe401ae8249294c666ea8938d28e0",
+      "owned_view_bitmap_sha256": "571fef579b0737e2aeffb6c4852f633b2904032d4bfbcd9e18c1c520e01c08ba",
+      "corrected_view_log_sha256": "c68318a39616b8a9bb78a266239f172b1402fa3fc3d95c5ebba90f6fddae37a2",
+      "correction": "Composite cached pixels onto the actual window background before OCR. Both recorded paths passed the unchanged text expectations."
+    }
+  },
+  "desktop_gain_regression": {
+    "initial_linux_revision": "c43bfbf9ab702180f9515fde6853786c40d0341a",
+    "failed_run_sha256": "e7276452c74a40cbd49724dc1df0034b2f459e5a8670038c2750811611fad224",
+    "original_failure": "The Output / Safety form replaced a combined hardware-control and readback label with the sampled gain readout. The previous check required the old combined label.",
+    "red_log_sha256": "d694eb0e35f60fd673f98be1c73bea7ad4b3d6f765fe17f5055f63f7bb81edc8",
+    "green_log_sha256": "69e8385730c03a4ef2c04f3bd5c4bf2e74c5fe762088690ec4d27acbde6a834b",
+    "corrected_behavior": "The form reports hardware volume control availability separately from the sampled driver gain. The original output widget test checks both facts."
+  },
+  "linux_build_directory": {
+    "previous_log_sha256": "5c64c1c9fd758d2d970d69628462cf5714bb1b1c6e2adc24c8f515fe15843778",
+    "previous_attempt": "Clippy resolved earph-core metadata without DriverGainLevels from a reused target. The locked source exports that type. The corrected candidate used a fresh target directory for the entire Linux check."
+  }
+}

@@ -360,6 +360,10 @@
       {
         "record": "docs/evidence/foundation/dsd-packet-return-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -563,6 +567,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1440,6 +1448,10 @@
       {
         "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-02": [
@@ -1515,6 +1527,10 @@
       },
       {
         "record": "docs/evidence/desktop/driver-gain-form-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1934,6 +1950,10 @@
       {
         "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2119,6 +2139,10 @@
       },
       {
         "record": "docs/evidence/desktop/rust-compiled-node-details-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2442,6 +2466,10 @@
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2652,6 +2680,10 @@
       {
         "record": "docs/evidence/foundation/dsd-packet-return-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -2729,6 +2761,10 @@
       },
       {
         "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2809,6 +2845,10 @@
       },
       {
         "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2952,6 +2992,10 @@
       {
         "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -3037,6 +3081,10 @@
       },
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3295,6 +3343,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3747,6 +3799,10 @@
       },
       {
         "record": "docs/evidence/desktop/rust-compiled-node-details-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
