@@ -217,3 +217,86 @@ fn quit_stops_the_engine_this_controller_launched() {
         HostStatus::Exited { success: true, .. }
     ));
 }
+
+#[test]
+fn quit_during_startup_retires_the_owner_before_the_window_closes() {
+    let directory = PathBuf::from("/tmp").join(unique());
+    fs::create_dir(&directory).unwrap();
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
+    let runtime = directory.join("owner");
+    let launcher = directory.join("start");
+    std::os::unix::fs::symlink(binary(), directory.join("earph-engine")).unwrap();
+    // The owner can announce after the five-second Quit interval but before the launch limit.
+    fs::write(
+        &launcher,
+        "#!/bin/sh\nsleep 6\nexec \"$(dirname \"$0\")/earph-engine\" \"$@\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&launcher, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut gui = GuiController::new();
+    gui.handle(UiIntent::Launch {
+        runtime: runtime.to_str().unwrap().into(),
+        executable: launcher,
+    });
+    gui.handle(UiIntent::Quit);
+    until(&mut gui, |g| g.ready_to_close());
+    let exited = matches!(gui.host_status(), HostStatus::Exited { success: true, .. });
+
+    // Retire only the fixture owner if the regression leaves it behind.
+    if !exited && stop_fixture_owner(&runtime).is_some() {
+        until(&mut gui, |g| {
+            matches!(g.host_status(), HostStatus::Exited { .. })
+        });
+    }
+    assert!(exited, "Quit completed while the startup owner still ran");
+}
+
+fn stop_fixture_owner(runtime: &std::path::Path) -> Option<earph_desktop::StateView> {
+    let observer = earph_desktop::OwnerClient::attach(runtime.to_str().unwrap().into()).unwrap();
+    let earph_desktop::Reply::Receipt(receipt) = observer
+        .request(&query(earph_core::control::Command::State))
+        .ok()?
+    else {
+        panic!("expected a state receipt");
+    };
+    let state = receipt.state().unwrap().clone();
+    observer
+        .request(
+            &earph_desktop::Request::mutation(
+                earph_core::ids::RequestId::new(unique()).unwrap(),
+                &state,
+                earph_core::control::Command::OwnerShutdown,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    Some(state)
+}
+
+#[test]
+fn quit_keeps_a_replacement_owner_at_the_same_runtime_running() {
+    let mut original = Owner::start();
+    let mut gui = GuiController::new();
+    gui.handle(UiIntent::Launch {
+        runtime: original.runtime.to_str().unwrap().into(),
+        executable: binary(),
+    });
+    until(&mut gui, |g| g.connected() && !g.busy());
+    let original_id = gui.state().unwrap().owner_id.clone();
+    original.stop();
+    let replacement = earph_engine::EngineOwner::bind(&original.runtime).unwrap();
+    let server = thread::spawn(move || replacement.serve());
+    let replacement_id = original.state().owner_id;
+    assert_ne!(original_id, replacement_id);
+
+    // No GUI refresh precedes Quit. The next State reply comes from the replacement.
+    gui.handle(UiIntent::Quit);
+    until(&mut gui, |g| g.ready_to_close());
+    let survived = stop_fixture_owner(&original.runtime);
+    server.join().unwrap().unwrap();
+    assert_eq!(
+        survived.and_then(|state| state.owner_id),
+        replacement_id,
+        "Quit shut down the owner that replaced its observed target"
+    );
+}

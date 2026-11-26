@@ -109,12 +109,9 @@ fn seconds(value: &str) -> Outcome<u64> {
     }
 }
 fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut runtime = earph_engine::default_player_runtime();
     let mut arguments = Arguments {
-        runtime: std::env::var_os("EARPH_RUNTIME")
-            .map(PathBuf::from)
-            .or_else(|| home.map(|home| home.join(".earph-cli")))
-            .ok_or_else(|| Failure::usage("set EARPH_RUNTIME or pass --runtime"))?,
+        runtime: PathBuf::new(),
         command: String::new(),
         positional: Vec::new(),
         output: std::env::var("EARPH_OUTPUT")
@@ -149,7 +146,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
         match argument.as_str() {
             _ if options_ended => arguments.positional.push(argument),
             "--" => options_ended = true,
-            "--runtime" => arguments.runtime = PathBuf::from(value("--runtime")?),
+            "--runtime" => runtime = Some(PathBuf::from(value("--runtime")?)),
             "--output" | "-o" => arguments.output = Some(value("--output")?),
             "--volume" | "-v" => {
                 arguments.volume_millidecibels = Some(decibels(&value("--volume")?)?)
@@ -202,6 +199,8 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
             "--interface applies only to sendspin discover",
         ));
     }
+    arguments.runtime =
+        runtime.ok_or_else(|| Failure::usage("set EARPH_RUNTIME or pass --runtime"))?;
     if !arguments.runtime.is_absolute() {
         arguments.runtime = std::env::current_dir()
             .map_err(|error| Failure::usage(format!("cannot resolve the runtime: {error}")))?

@@ -37,6 +37,16 @@ pub enum HostStatus {
         detail: String,
     },
 }
+impl HostStatus {
+    pub(super) fn owner_id(&self) -> Option<&OwnerId> {
+        match self {
+            Self::AttachedExisting { owner_id } | Self::OwnedRunning { owner_id, .. } => {
+                Some(owner_id)
+            }
+            _ => None,
+        }
+    }
+}
 struct LaunchReport {
     runtime: String,
     child: Option<Child>,

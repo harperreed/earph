@@ -33,11 +33,22 @@ pub struct GuiApp {
     pub(super) confirm_shutdown: bool,
 }
 impl GuiApp {
-    fn for_window(context: &egui::Context) -> Self {
+    fn for_window(context: &egui::Context, runtime: Option<PathBuf>) -> Self {
         let context = context.clone();
         let mut controller = GuiController::new();
         controller.wake_on_reply = Some(std::sync::Arc::new(move || context.request_repaint()));
-        Self::new(controller)
+        let mut app = Self::new(controller);
+        if let Some(runtime) = runtime.and_then(|path| path.into_os_string().into_string().ok()) {
+            app.runtime.clone_from(&runtime);
+            app.controller.handle(UiIntent::Launch {
+                runtime,
+                executable: executable(&app.executable),
+            });
+            if app.controller.error().is_none() {
+                app.view = View::Queue;
+            }
+        }
+        app
     }
     pub fn new(controller: GuiController) -> Self {
         let executable = std::env::current_exe()
@@ -144,7 +155,12 @@ pub fn run() -> eframe::Result {
                 .with_min_inner_size([760.0, 580.0]),
             ..Default::default()
         },
-        Box::new(|cc| Ok(Box::new(GuiApp::for_window(&cc.egui_ctx)))),
+        Box::new(|cc| {
+            Ok(Box::new(GuiApp::for_window(
+                &cc.egui_ctx,
+                earph_engine::default_player_runtime().and_then(|p| std::path::absolute(p).ok()),
+            )))
+        }),
     )
 }
 pub(super) fn field(ui: &mut egui::Ui, label: &str, id: &str, text: &mut String, limit: usize) {
@@ -169,6 +185,30 @@ mod repaint_tests {
     use std::time::Duration;
 
     #[test]
+    fn window_startup_observes_the_existing_idle_owner_without_a_connect_gesture() {
+        let owner = Owner::start();
+        let expected = owner.state();
+        let mut app = GuiApp::for_window(&egui::Context::default(), Some(owner.runtime.clone()));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while app.controller.state().is_none() {
+            app.controller.tick(Instant::now());
+            assert!(
+                Instant::now() < deadline,
+                "window did not attach to the existing owner"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let state = app.controller.state().unwrap();
+        assert_eq!(state.owner_id, expected.owner_id);
+        assert_eq!(state.revision, expected.revision);
+        assert!(state.muted && state.source.is_none() && state.output.is_none());
+        assert!(matches!(
+            app.controller.host_status(),
+            super::super::HostStatus::AttachedExisting { .. }
+        ));
+    }
+
+    #[test]
     fn completed_owner_read_wakes_the_window_without_another_timer_tick() {
         let owner = Owner::start();
         let context = egui::Context::default();
@@ -178,7 +218,7 @@ mod repaint_tests {
                 let _ = send.send(());
             }
         });
-        let mut app = GuiApp::for_window(&context);
+        let mut app = GuiApp::for_window(&context, None);
         app.controller.handle(UiIntent::Attach {
             runtime: owner.runtime.to_str().unwrap().into(),
         });

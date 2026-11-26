@@ -29,11 +29,13 @@ See [native packaging](../../docs/native-packaging.md) for candidate constructio
 
 The Mac runtime defaults to `~/.earph`; its executable defaults to the adjacent engine.
 Use Advanced to change those local drafts.
-On Linux, enter an absolute private runtime path with at most 60 UTF-8 bytes.
+On Linux, the window attaches to the CLI runtime or starts its sibling engine there.
+It uses `EARPH_RUNTIME` when set and otherwise uses `~/.earph-cli`.
+Startup leaves playback idle on a fresh runtime. Use Connect to choose another private runtime.
+Enter an absolute runtime path with at most 60 UTF-8 bytes.
 Its parent must already exist and satisfy the owner's private-directory checks.
 Use Attach for an existing owner or Start local engine for the displayed absolute executable path.
 The initial executable path names the controller's sibling `earph-engine`.
-The controller does not launch an owner merely because its window opens.
 Launch logs remain in a new private directory beside the selected runtime.
 Startup error details identify those logs when launch fails.
 The UI reads bounded startup prefixes; it does not impose a disk quota on owner logs.
@@ -57,7 +59,9 @@ No appearance choice changes OS settings.
 Quit stops playback and shuts down the attached engine, then closes the controller.
 Closing the window is Quit. See [the quit decision](../../docs/adr/0007-quit-stops-playback.md).
 Quit reads current State first, so a changed revision does not block the shutdown.
-Quit retries a stale shutdown twice and closes within five seconds if the engine never confirms.
+Quit waits for an in-flight launch to finish its bounded handshake.
+It binds shutdown to that owner or to the owner already observed when Quit began.
+Quit retries a stale shutdown twice. It allows five seconds for shutdown confirmation.
 If no engine is attached, Quit only closes the controller.
 Disconnect retires client workers without cancelling commands already sent.
 The separate Stop engine and quit control requires an explicit confirmation and sends the existing owner command.

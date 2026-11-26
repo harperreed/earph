@@ -297,6 +297,8 @@ impl Task {
 const QUIT_LIMIT: Duration = Duration::from_secs(5);
 /// Tracks one Quit: a fresh State read, then the fenced Engine shutdown.
 struct Quit {
+    awaiting_launch: bool,
+    owner_id: Option<OwnerId>,
     read: Option<RequestId>,
     retries: u8,
     deadline: Instant,
@@ -1436,6 +1438,18 @@ impl GuiController {
                 self.pending = None;
                 self.refresh = false;
                 self.quit = Some(Quit {
+                    awaiting_launch: self.host.launching(),
+                    owner_id: if self.connected() {
+                        self.state().and_then(|state| state.owner_id.clone())
+                    } else if self.attached() {
+                        self.host
+                            .status
+                            .owner_id()
+                            .cloned()
+                            .or_else(|| self.state().and_then(|state| state.owner_id.clone()))
+                    } else {
+                        None
+                    },
                     read: None,
                     retries: 2,
                     deadline: Instant::now() + QUIT_LIMIT,
@@ -2254,10 +2268,25 @@ impl GuiController {
     /// The read also probes reachability. With no observed Engine, the controller only closes.
     /// A refused admission leaves the read unset; the next tick tries again until the deadline.
     fn read_before_quit(&mut self) {
-        let Some(state) = self.state_basis().filter(|_| self.client.is_some()) else {
+        let Some(quit) = self.quit.as_ref() else {
+            return;
+        };
+        if quit.awaiting_launch {
+            return;
+        }
+        let Some(owner_id) = quit.owner_id.as_ref().filter(|_| self.attached()) else {
             self.disconnect(true);
             return;
         };
+        let Some(state) = self.state_basis() else {
+            return;
+        };
+        if state.owner_id.as_ref() != Some(owner_id) {
+            if self.connected() {
+                self.disconnect(true);
+            }
+            return;
+        }
         let read = request_id()
             .ok()
             .and_then(|id| Request::safety_state(id, &state).ok())
@@ -2270,6 +2299,14 @@ impl GuiController {
         let Some(quit) = self.quit.as_mut() else {
             return;
         };
+        if quit.awaiting_launch {
+            if self.host.launching() {
+                return;
+            }
+            quit.owner_id = self.host.status.owner_id().cloned();
+            quit.awaiting_launch = false;
+            quit.deadline = now + QUIT_LIMIT;
+        }
         if now >= quit.deadline {
             // Quit must finish. An Engine that never confirms cannot hold the application open.
             self.wait_for_child = false;
@@ -2284,11 +2321,12 @@ impl GuiController {
             }
             return;
         };
+        let expected_owner = quit.owner_id.clone();
         let shutdown = match self.outcome(&id) {
             None | Some((Presentation::Queued | Presentation::Accepted, _)) => return,
             Some((Presentation::Applied, Some(Ok(Reply::Receipt(receipt))))) => {
                 match &receipt.result {
-                    Some(ResultView::State(state)) => request_id().ok().and_then(|id| {
+                    Some(ResultView::State(state)) if state.owner_id == expected_owner => request_id().ok().and_then(|id| {
                         let owned = matches!(&self.host.status, HostStatus::OwnedRunning { owner_id, .. } if state.owner_id.as_ref() == Some(owner_id));
                         Request::mutation(id, state, Command::OwnerShutdown)
                             .ok()

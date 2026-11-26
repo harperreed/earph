@@ -64,6 +64,13 @@ struct Endpoint {
     socket: String,
 }
 
+/// Returns the local player runtime shared by the CLI and the Linux desktop.
+pub fn default_player_runtime() -> Option<PathBuf> {
+    std::env::var_os("EARPH_RUNTIME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".earph-cli")))
+}
+
 pub struct EngineOwner {
     _lock: runtime::OwnerLock,
     listener: UnixListener,

@@ -28,7 +28,9 @@ Quit stops the active source, closes the output, and shuts down the Engine owner
 The application then exits.
 Quit follows the existing safe stop path; it adds no new audible policy.
 
-Quit reads current Engine state, then sends the fenced owner shutdown.
+Quit binds to the observed owner and reads its current state before sending shutdown.
+If launch is in progress, Quit waits for its bounded handshake and binds to the confirmed owner.
+If another owner answers the state read, Quit closes the controller and leaves that owner running.
 It retries a stale shutdown twice.
 If the Engine refuses or never confirms within five seconds, the application still exits.
 In that case the Engine can outlive the application; the application never kills a process.

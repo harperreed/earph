@@ -1,5 +1,5 @@
-// ABOUTME: Launches the native Earph controller without creating an engine implicitly.
-// ABOUTME: Leaves owner attachment and explicit launch to the visible Connect workflow.
+// ABOUTME: Opens the native Earph controller on the same runtime as the local CLI.
+// ABOUTME: Connects the window to one owner without starting playback.
 fn main() -> eframe::Result {
     earph_desktop::gui::run()
 }

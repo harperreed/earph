@@ -235,6 +235,24 @@ fn finish(mut player: Player) -> Output {
 }
 
 #[test]
+fn explicit_runtime_works_without_a_home_or_default_runtime() {
+    let (bench, _) = Bench::new(false);
+    let engine = bench.owner();
+    let output = bench
+        .earph()
+        .env_remove("HOME")
+        .env_remove("EARPH_RUNTIME")
+        .arg("--runtime")
+        .arg(bench.directory.join("rt"))
+        .arg("status")
+        .output()
+        .unwrap();
+    bench.succeed("quit");
+    assert!(finish(engine).status.success());
+    assert!(output.status.success(), "{}", text(&output.stderr));
+}
+
+#[test]
 fn play_sends_every_frame_in_order_then_stops_its_engine() {
     let (bench, _) = Bench::new(false);
     let first = bench.tone("first.wav", 24000);
