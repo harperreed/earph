@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-native-submit-progress-linux-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "9aea7260dc07d82440eae12b8d040238b20ae36c",
+  "product_source": "0dc8da67921c549a5ce727279fdf2ce28418891e",
+  "outcome": "The real DSD owner went from four Rust allocations and four frees per warmed native submission to zero of either. All 999 submitted carrier frames matched the original capture, including both alternating markers.",
+  "setup": "Linux x86_64, Rust 1.98.1. A generated stereo 2,822,400-bit/s DFF file fed a private ALSA file/null output at 176,400 carrier frames/s. The owner processed 32 full 31-frame writes and one final seven-frame write.",
+  "baseline_evidence": {
+    "path": "docs/evidence/foundation/dsd-carrier-storage-20261126/verification.json",
+    "sha256": "3048024df6260551fa270c66325f830623e975a3921d0f83b62f004b62801a00"
+  },
+  "measured_baseline": {
+    "intervals": [
+      {
+        "kind": "first",
+        "carrier_frames": 31,
+        "fill_alloc": 1,
+        "fill_free": 1,
+        "submit_alloc": 67,
+        "submit_free": 53,
+        "calls": 1
+      },
+      {
+        "kind": "short",
+        "carrier_frames": 7,
+        "fill_alloc": 0,
+        "fill_free": 1,
+        "submit_alloc": 4,
+        "submit_free": 4,
+        "calls": 1
+      },
+      {
+        "kind": "steady",
+        "carrier_frames": 31,
+        "fill_alloc": 0,
+        "fill_free": 1,
+        "submit_alloc": 4,
+        "submit_free": 4,
+        "calls": 31
+      }
+    ],
+    "stdout_sha256": "a6b1b41d87e0fc4fd81b1a5e7e938f3d5429297f61bb4c058cffa69fd530451c",
+    "run_log_sha256": "575b374a74cd54b0c676f0c04860ac752b42be93ad900e96ca2d646182eb699a",
+    "capture_sha256": "5a14fb11eb0674aea65865ac87ca536a4ae95cace7543e89c0b21ab5b6c3c1ee",
+    "source_dff_sha256": "313d426e75213a5a4a46cc1277ce8c9f59569b246ba3e472c9cebd9933801879",
+    "unpacked_payload_sha256": "82bc4f0922ed61adc3b13be693b6a06810c93d0b0a8e1c8333394068d9ffdbfe"
+  },
+  "measured_candidate": {
+    "intervals": [
+      {
+        "kind": "first",
+        "carrier_frames": 31,
+        "fill_alloc": 1,
+        "fill_free": 1,
+        "submit_alloc": 63,
+        "submit_free": 50,
+        "calls": 1
+      },
+      {
+        "kind": "short",
+        "carrier_frames": 7,
+        "fill_alloc": 0,
+        "fill_free": 1,
+        "submit_alloc": 0,
+        "submit_free": 0,
+        "calls": 1
+      },
+      {
+        "kind": "steady",
+        "carrier_frames": 31,
+        "fill_alloc": 0,
+        "fill_free": 1,
+        "submit_alloc": 0,
+        "submit_free": 0,
+        "calls": 31
+      }
+    ],
+    "stdout_sha256": "890078d9e01b70397e4da68f55c1a82d9ad07d80c78d04718f6c07376f471895",
+    "run_log_sha256": "e7a06cc0441057aac19e54951a30a332cc1c13f5dff95f76ae609e1f3b4d17ca",
+    "capture_sha256": "5a14fb11eb0674aea65865ac87ca536a4ae95cace7543e89c0b21ab5b6c3c1ee",
+    "source_dff_sha256": "313d426e75213a5a4a46cc1277ce8c9f59569b246ba3e472c9cebd9933801879",
+    "unpacked_payload_sha256": "82bc4f0922ed61adc3b13be693b6a06810c93d0b0a8e1c8333394068d9ffdbfe"
+  },
+  "reader": "A separate real owner submitted through frame 124 while the host held its progress slot. After release, the host received frame 186 with the matching entry and epochs. The earlier 31-frame snapshot retained its original position. The complete 256-frame capture matched the generated source and marker pattern.",
+  "checks": {
+    "safety": {
+      "passed": 8,
+      "log_sha256": "b6d8ef09b629e0e042a545b586d0f7dd3b4fa6228cf8e043ae4536e9436d06a9"
+    },
+    "dop": {
+      "passed": 7,
+      "log_sha256": "2f11771c6edc493b127567381265cbc506b3bdc17b6cba4c18b7b16e34873ee0"
+    },
+    "slot": {
+      "passed": 4,
+      "log_sha256": "96e84b1e9d21ee9668ccabea25c2c1b55ca2d768b1cf1487e9d3b256e54e649c"
+    },
+    "pcm_reader": {
+      "passed": 1,
+      "log_sha256": "850f78af2fd1a972f30e4e198756699fc5984efacaa92581bb9f9d6feff91b1d"
+    },
+    "worker": {
+      "passed": 22,
+      "log_sha256": "04dfa27aedd22b96c6b319da761138e9702e39a409853a4f5e7f70e4731f5ae8"
+    },
+    "dop_output": {
+      "passed": 2,
+      "log_sha256": "594586729ecdeafad0a7cd772dce06716ac2a00ea5a02282245de4c5cb26c032"
+    },
+    "owner": {
+      "passed": 3,
+      "log_sha256": "f54395118fab60bf3dfd25a78b134422ecceea4ecbffe72d4266c2af024245ae"
+    }
+  },
+  "fmt": "pass",
+  "strict_core_and_engine_all_targets_clippy": {
+    "result": "pass",
+    "log_sha256": "53bfda4d36dd459770775f9838fd9a53cc00d6da0b555e320016937f459f26de"
+  },
+  "reproduce": [
+    "Configure the serialized offline Linux Cargo runner. Run docs/evidence/foundation/dsd-carrier-storage-20261126/qualify PRODUCT_COMMIT NEW_DIRECTORY.",
+    "Run node docs/evidence/foundation/dsd-submit-progress-20261126/check-periods.mjs NEW_DIRECTORY/source/target/dsd-worker/*/stdout.log. The same checker rejects the recorded baseline."
+  ],
+  "probe_sha256": "f8d502eb7c978fa9c71fe3f5877523ea77ff1493be6592c35dee3cf5ee7c61c1",
+  "remaining": [
+    "The separate fill_pending interval still freed one decoded payload per packet. The source decoder transfers ownership of its Vec to the renderer.",
+    "The first native submission allocates. Source-pending polls, track changes, terminal cleanup and delivery of owned snapshots to the host fall outside the warmed submit count.",
+    "The counter measures Rust heap operations on the renderer. It does not measure native-library allocations or scheduling. This private output makes no physical-device claim."
+  ]
+}
