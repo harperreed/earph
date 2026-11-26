@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "acceptance": "AC-15",
+  "requirement": "SRC-01",
+  "result": "pass",
+  "controller_record": "controller-results.json",
+  "controller_record_sha256": "6911cc7c59a91aae9118c2dd0db3f77714ecb184709b71132f851bec1714ad97",
+  "device": "UPnP MediaRenderer:1",
+  "advertised_services": [
+    "urn:schemas-upnp-org:service:AVTransport:1",
+    "urn:schemas-upnp-org:service:ConnectionManager:1",
+    "urn:schemas-upnp-org:service:RenderingControl:1"
+  ],
+  "connection_capabilities": {
+    "Sink": "http-get:*:audio/flac:*"
+  },
+  "avtransport_advertised_actions": [
+    "SetAVTransportURI",
+    "GetMediaInfo",
+    "GetTransportInfo",
+    "GetPositionInfo",
+    "GetDeviceCapabilities",
+    "GetTransportSettings",
+    "Stop",
+    "Play",
+    "Pause",
+    "Seek",
+    "Next",
+    "Previous",
+    "GetCurrentTransportActions"
+  ],
+  "next_uri": {
+    "set_next_avtransport_uri_advertised": false,
+    "GetMediaInfo": {
+      "NextURI": "NOT_IMPLEMENTED",
+      "NextURIMetaData": "NOT_IMPLEMENTED"
+    },
+    "Next_fault": 711
+  },
+  "seek": {
+    "music_assistant_advertised_seek": false,
+    "REL_TIME_fault": 710
+  },
+  "events": {
+    "initial_and_changed_values_in_delivery_order": [
+      {
+        "seq": 0,
+        "changes": [
+          [
+            "TransportState",
+            "NO_MEDIA_PRESENT"
+          ]
+        ]
+      },
+      {
+        "seq": 0,
+        "changes": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "seq": 0,
+        "changes": []
+      },
+      {
+        "seq": 1,
+        "changes": [
+          [
+            "TransportState",
+            "STOPPED"
+          ]
+        ]
+      },
+      {
+        "seq": 1,
+        "changes": []
+      },
+      {
+        "seq": 1,
+        "changes": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "seq": 2,
+        "changes": [
+          [
+            "TransportState",
+            "TRANSITIONING"
+          ]
+        ]
+      },
+      {
+        "seq": 2,
+        "changes": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "seq": 3,
+        "changes": [
+          [
+            "TransportState",
+            "PLAYING"
+          ]
+        ]
+      },
+      {
+        "seq": 3,
+        "changes": [
+          [
+            "Mute",
+            "0"
+          ],
+          [
+            "Volume",
+            "19034"
+          ]
+        ]
+      },
+      {
+        "seq": 2,
+        "changes": []
+      }
+    ],
+    "scope": "Sequence counts belong to separate AVTransport, RenderingControl and ConnectionManager subscriptions. Empty lists carry no observed transport, volume or mute fields. The controller observed initial values plus PLAYING, mute off and the new volume."
+  },
+  "media_fault": {
+    "topology": "A forwarding HTTP proxy fetched the generated FLAC from a private origin. It preserved Content-Length and closed the response after a fixed prefix.",
+    "declared": 3788542,
+    "relayed": 131072,
+    "forced_close": true,
+    "owner_transitions": [
+      {
+        "transport": "playing",
+        "error": null,
+        "lifecycle": "playing",
+        "muted": false
+      },
+      {
+        "transport": "failed",
+        "error": "ASSET_INVALID",
+        "lifecycle": "failed",
+        "muted": true
+      }
+    ],
+    "upnp_status": {
+      "CurrentTransportState": "STOPPED",
+      "CurrentTransportStatus": "ERROR_OCCURRED"
+    },
+    "Stop": "GUPnP Stop returned success after the fault."
+  },
+  "renderer_restart": {
+    "shutdown": "The first owner acknowledged owner.shutdown and exited. GUPnP reported its device unavailable before the second owner started.",
+    "runtime": "The second process reopened the same runtime and listener. Its owner identity changed.",
+    "same_discovered_udn": true,
+    "second_owner_muted": true,
+    "second_owner_active_session": null,
+    "second_owner_network_playback": null,
+    "previous_controller_grant_fault": 606,
+    "after_fresh_transport_grant": {
+      "CurrentTransportState": "NO_MEDIA_PRESENT",
+      "CurrentTransportStatus": "OK"
+    }
+  },
+  "certification_claim": false
+}

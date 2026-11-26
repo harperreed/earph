@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "acceptance": "AC-15",
+  "requirement": "SRC-01",
+  "result": "pass",
+  "platform": "Linux x86_64",
+  "conformance_record": "upnp-conformance.json",
+  "engine": {
+    "source_commit": "1c14d43e2bec437f2922476c45f29e4a641d7ef3",
+    "source_dirty": false,
+    "source_inputs_sha256": "c50a81ee59ae7206fb7c1ea5f146442af01fbd1a4ccd5e53d06d50c70b469bed",
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "binary_sha256": "89c616711e6c73d41aa9032daa039a3b62d95af778c00a55f98e6844beaa80da",
+    "profile": "debug"
+  },
+  "fixture": {
+    "media": "Generated 44-second 48 kHz stereo S24 FLAC.",
+    "media_sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+    "output": "Paced ALSA file backed by a null PCM. Both runs used a software-only endpoint."
+  },
+  "music_assistant": {
+    "version": "2.10.12",
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "discovery": "The real DLNA provider used its ordinary discovery callback. One invocation found Earph and its three services. No manual player, address injection or source-bound fallback.",
+    "network": "Fresh Docker internal bridge, separate renderer and Music Assistant. A temporary helper added 239.255.255.250/32 to eth0 inside the controller namespace. The namespace had no default route. Neither container published ports.",
+    "services": [
+      "urn:schemas-upnp-org:service:AVTransport:1",
+      "urn:schemas-upnp-org:service:ConnectionManager:1",
+      "urn:schemas-upnp-org:service:RenderingControl:1"
+    ],
+    "subscription_active": true,
+    "force_poll": false,
+    "owner_after_action": {
+      "play": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": 0.0,
+        "submitted_frames": 68448,
+        "source_position_frames": 68448,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      },
+      "paused": {
+        "transport": "paused",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "submitted_frames": 0,
+        "source_position_frames": 116160,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      },
+      "resumed": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "submitted_frames": 72096,
+        "source_position_frames": 188256,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      },
+      "stopped": {
+        "transport": "idle",
+        "muted": true,
+        "software_gain_db": -45.602,
+        "submitted_frames": 120480,
+        "source_position_frames": 236640,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      }
+    },
+    "software_capture_bytes": 1419840,
+    "controls_returning_http_200": {
+      "GetProtocolInfo": 1,
+      "GetMediaInfo": 1,
+      "GetDeviceCapabilities": 1,
+      "GetTransportSettings": 1,
+      "GetCurrentTransportActions": 1,
+      "GetMute": 3,
+      "GetVolume": 3,
+      "Stop": 2,
+      "SetAVTransportURI": 1,
+      "Play": 2,
+      "SetMute": 1,
+      "SetVolume": 1,
+      "Pause": 1,
+      "GetTransportInfo": 2,
+      "GetPositionInfo": 1
+    },
+    "seek_advertised": false,
+    "event_requests": {
+      "SUBSCRIBE": {
+        "/upnp/avt/events": 200,
+        "/upnp/rcs/events": 200,
+        "/upnp/cm/events": 200
+      },
+      "UNSUBSCRIBE": {
+        "/upnp/avt/events": 200,
+        "/upnp/rcs/events": 200,
+        "/upnp/cm/events": 200
+      }
+    },
+    "notify_callbacks": 11,
+    "subscription_active_after_unsubscribe": false
+  },
+  "independent_controller": {
+    "client": "Native GUPnP 1.6.9-4 and GSSDP 1.6.4-5 via PyGObject 3.56.2-1 and libsoup 3.6.6-1ubuntu0.3.",
+    "library_sha256": {
+      "libgupnp-1.6.so.0": "4a2d450023d2ecc0c209c16dc3513bdacf4e6d8d1df8bc455952bcd6831e18d1",
+      "libgssdp-1.6.so.0": "2dd72bc5422ac02a5dbda52e94d5d9517d86b40d1ed7ec84571fa27f67808a50"
+    },
+    "topology": "Second private internal bridge. GSSDP bound the software interface. GUPnP issued SOAP controls using service proxies created from its discovered device.",
+    "actions": [
+      {
+        "name": "action",
+        "action": "GetProtocolInfo",
+        "result": {
+          "Sink": "http-get:*:audio/flac:*"
+        }
+      },
+      {
+        "name": "action",
+        "action": "GetMediaInfo",
+        "result": {
+          "NextURI": "NOT_IMPLEMENTED",
+          "NextURIMetaData": "NOT_IMPLEMENTED"
+        }
+      },
+      {
+        "name": "action",
+        "action": "SetAVTransportURI",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "Play",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "SetMute",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "SetVolume",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "GetVolume",
+        "result": {
+          "CurrentVolume": 61
+        }
+      },
+      {
+        "name": "action",
+        "action": "GetMute",
+        "result": {
+          "CurrentMute": false
+        }
+      },
+      {
+        "name": "action",
+        "action": "Pause",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "GetTransportInfo",
+        "result": {
+          "CurrentTransportState": "PAUSED_PLAYBACK",
+          "CurrentTransportStatus": "OK"
+        }
+      },
+      {
+        "name": "action",
+        "action": "Play",
+        "result": {}
+      },
+      {
+        "name": "fault",
+        "action": "Seek",
+        "domain": "gupnp-control-error",
+        "code": 710
+      },
+      {
+        "name": "fault",
+        "action": "Next",
+        "domain": "gupnp-control-error",
+        "code": 711
+      },
+      {
+        "name": "action",
+        "action": "Stop",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "SetAVTransportURI",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "Play",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "SetMute",
+        "result": {}
+      },
+      {
+        "name": "action",
+        "action": "GetTransportInfo",
+        "result": {
+          "CurrentTransportState": "STOPPED",
+          "CurrentTransportStatus": "ERROR_OCCURRED"
+        }
+      },
+      {
+        "name": "action",
+        "action": "Stop",
+        "result": {}
+      },
+      {
+        "name": "fault",
+        "action": "GetTransportInfo",
+        "domain": "gupnp-control-error",
+        "code": 606
+      },
+      {
+        "name": "action",
+        "action": "GetTransportInfo",
+        "result": {
+          "CurrentTransportState": "NO_MEDIA_PRESENT",
+          "CurrentTransportStatus": "OK"
+        }
+      }
+    ],
+    "software_capture_bytes": 210816,
+    "volume_units": "GUPnP wrote 61 raw UPnP units and read back 61. Music Assistant sent 62% using the advertised range."
+  },
+  "run_hashes": {
+    "music_assistant": {
+      "steps.jsonl": "1e7df077a257f9f8e9591760d278febda08a6320efb3345c93ecb1b0bb6a0a43",
+      "ma-events.json": "3f3d4cc39eeafb5fa66879e5006dbe5814da42e06fe50b24108a0d34271a42ef",
+      "actual-play.json": "4d51e6df7e6651089759671e103a9644ec9f344e58ca4818fff90f1988919baf",
+      "actual-paused.json": "91c1e37b058776f21781d9114b47386dcc138813d3b9d52e55e8ed3f98840f8f",
+      "actual-resumed.json": "6a35b12754676bba70c35a5c48ebf1522a8944e02a29ec124b3ab09e8d65c779",
+      "actual-stopped.json": "30f9711fad72c1e7bcc80ec35cdae39f065360705d01442921af679bef3047ee",
+      "retirement.json": "7d0f848b9546d836b7bf8c74875be3794d0b423e3bebdc88f2d137fc1fb84838"
+    },
+    "gupnp": {
+      "steps.jsonl": "60ddd2ab5d8075e2f15a4a5f5e96fb950bf1e6d3a34af55c932a8651bfa893ee",
+      "client-events.json": "ad627b1129f138ad576bae020fb90af79c59f8c06f7567242f48c4f4a36bcad5",
+      "paused.json": "1b32fa59c23955635173e426d2a61ddf507a7687cd21fc0551feff008bd7e98b",
+      "stopped.json": "68c4ae91f08afc6aad5f38fc9c8d68523617c6ddd42892b3b6a9f9bb905b5103",
+      "fault.json": "4f2fede6a314bac641de488e90906959e91417734dadf912790d1460fb42f3a0",
+      "restarted.json": "511155c91553c7f63d1da77436d57853dc16bd0d802eb57b9a5c49b1c875350f",
+      "retirement.json": "933707c97de1596fa328b6c7fa0f098ab91ee1857917f09d17cc4442e82c6508"
+    }
+  },
+  "operator_hashes": {
+    "music_assistant": {
+      "outer.py": "854fd8a53776e460b4b1dca319bf6ed7037608e6202767d6c8557a8b428bcd13",
+      "controller.py": "af92fef5cf3bb3018fee39671a77086a5651bd29b68c8f52ea8c6d181d7f8dac"
+    },
+    "gupnp": {
+      "outer.py": "3bc8273bc9571c11b0aa8d866576882925ba9cb6c6655b4b1bb2c8db5b4c2c0d",
+      "gupnp_controller.py": "1f74350729f8cc778e9723bd95ddc32c4e9274a6c1567c84055c647728c006c8",
+      "restart-owner": "9e9d45e02b20e26bff46b7c6487c0a7db5158f8c09c7d6324325cc8b59b871b7",
+      "build-image.py": "d3c5236bf96722394ca0920962b84b918bb575b1d650985309c453aac67df96d"
+    }
+  },
+  "retirement": {
+    "music_assistant": {
+      "peers": 0,
+      "renderer_running": false,
+      "ma_running": false
+    },
+    "gupnp": {
+      "peers": 0,
+      "renderer_running": false,
+      "client_running": false
+    }
+  },
+  "limits": [
+    "The controllers used real software audio outputs. No acoustic or physical measurement applies.",
+    "Music Assistant supplied the observed GENA events. The independent SDK qualified SOAP and SSDP.",
+    "The media fault proxy truncated one valid response. Other network failures were outside this run.",
+    "This is project interoperability evidence. The project claims no third-party certification."
+  ]
+}
