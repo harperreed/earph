@@ -1618,6 +1618,10 @@
       {
         "record": "docs/diagnostics.md",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/macos-pcm-worker-load-20261126.json",
+        "scope": "scoped"
       }
     ],
     "OBS-04": [

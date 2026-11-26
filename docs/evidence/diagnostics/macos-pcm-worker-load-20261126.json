@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "OBS-03"
+  ],
+  "acceptance_ids": [],
+  "platform": "arm64 macOS",
+  "source_commit": "d18976f14b51d8218d26d0a30d991280ccc114a0",
+  "source_file_sha256": "86dd21a37f386e46796b071ab3fe74c82dc232929c0ae3452daa8e01b0f9f295",
+  "scope": "Native PCM worker accounting and a fresh idle owner. No audio device was opened.",
+  "test": "worker::load::mac_pcm_periods_report_worker_load_without_claiming_device_consumption",
+  "baseline": {
+    "commit": "fb8fa05138f6b80a263d62de28820ab51d32bf36",
+    "observed": "The prepared meter reported an unsupported deadline count before its first period."
+  },
+  "fixed": {
+    "initial_deadline_misses": 0,
+    "initial_cpu_load": "not_observed",
+    "late_period_deadline_misses": 1,
+    "thread_cpu_load": "Finite and nonnegative after the first closed window on the native thread clock.",
+    "core_audio_depth": "unsupported",
+    "core_audio_underruns": "unsupported",
+    "input": "The test accounts for two milliseconds of work in a one-millisecond period. Its counters supply a restart cursor without a consumed-frame count."
+  },
+  "owner": {
+    "engine_sha256": "4fa9e21b80804e5cef44952fe742bc6bb60d9bf988629a273f9558158b5d4569",
+    "fresh_owner": true,
+    "output": null,
+    "session_id": null,
+    "idle_worker_metrics": {
+      "deadline_misses": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": "not_observed",
+        "value": null
+      },
+      "cpu_load": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": "not_observed",
+        "value": null
+      },
+      "queue_depth_frames": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": "not_observed",
+        "value": null
+      },
+      "underruns": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": "not_observed",
+        "value": null
+      }
+    },
+    "exact_replay": true,
+    "owner_state_unchanged": true,
+    "shutdown_exit": 0
+  },
+  "verification": {
+    "strict_engine_clippy": "pass",
+    "log_sha256": {
+      "red.log": "14064dd5c0259df4adf66ad4be8be6787bead1bc44b3263bc23efb338585acff",
+      "green.log": "c34a9aea386a6a7d9bb2074455f32b7c9dfd70d80f1cf2887bf87431d67b5da4",
+      "owner-metrics.json": "eb66a900cc4139c8d4becdbe2323f5d4b3973a6d45ce461f03f8c503d7694088"
+    }
+  },
+  "limits": "Active metrics were exercised at the worker boundary. The public owner was queried while idle. Endurance, observer pressure and physical playback remain open."
+}

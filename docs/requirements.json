@@ -1451,7 +1451,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/diagnostics/reads-linux-20261119.json",
-        "docs/diagnostics.md"
+        "docs/diagnostics.md",
+        "evidence/diagnostics/macos-pcm-worker-load-20261126.json"
       ]
     },
     {
