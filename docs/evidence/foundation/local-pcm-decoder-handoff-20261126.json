@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "product_source": "d45f8b1ee6539c3fdf58768a0b757bcf0a17686c",
+  "baseline": {
+    "source": "ae40fc953ba0f6615eb68e09c8aca510f078dd5e",
+    "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
+    "record_sha256": "cdec803173b2bb9070b4878857bd9a9a51c8443191fc644f548889cbd7c98bcf",
+    "render_source_reads": 14,
+    "render_source_bytes": 386096,
+    "rust_allocations": 258,
+    "rust_frees": 259
+  },
+  "environment": "Linux x86_64, private ALSA file output over null. Separate native arm64 macOS source-handoff tests used only a private checkout and a WAV file.",
+  "fixture": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "signed_bits": 16,
+    "frames": 98305,
+    "period_frames": 64,
+    "buffer_frames": 256,
+    "sample_value": 8192,
+    "gain_db": 0,
+    "gain_ramp_frames": 0,
+    "active_graph": false,
+    "sha256_wav": "5293a353cf00bf293d36d45863e11b756d9211e243ce2bfe96431c9d8663e9cc",
+    "sha256_capture": "677b6aecdaed2488abae7c7c57f04063a718d806ce2c8b8884780ce0747634a3",
+    "sample_bytes": 393220,
+    "capture_equals_input_payload": true
+  },
+  "operator": {
+    "source": "62bf64952aa345c5e0426eb9cccf899b08dabfc5",
+    "inputs": {
+      "docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify": "fdb272cd7c2c78f80a7775d88a6557b754f9f84c427d3ff2a4e432a7f5881407",
+      "docs/evidence/foundation/ordinary-pcm-render-step-20261126/summarize.py": "d0fb38e47adcd0ba7c414d4b17d821366cf752d1243bff935a784c1cfa04e0cc",
+      "docs/evidence/foundation/ordinary-pcm-render-step-20261126/whole_step.rs": "96fe70333a81fb184b0a643a673ba52ea9e4acc3e486c882d2cde8f90352d034"
+    },
+    "reproduction": "Use docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify with the product commit, a fresh output directory and the existing private Linux test runner."
+  },
+  "measurement": {
+    "steps": 1540,
+    "submitted_frames": 98305,
+    "rust_allocations": 0,
+    "rust_frees": 0,
+    "render_source_read_calls": 0,
+    "source_read_calls_on_other_threads": 13,
+    "other_threads_reading_source": 1,
+    "render_futex_wait_entries": 0,
+    "render_futex_wake_entries": 86,
+    "groups": [
+      {
+        "class": "backend_drain",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "cached_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1365,
+        "submitted_frames": 87360
+      },
+      {
+        "class": "cached_write_and_release",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 86,
+        "submitted_frames": 5441
+      },
+      {
+        "class": "eof",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "first_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "graph_tail",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "refill_and_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 85,
+        "submitted_frames": 5440
+      }
+    ],
+    "syscalls_by_class": [
+      {
+        "step": "backend_drain",
+        "syscall_group": "capture_write",
+        "calls": 2,
+        "bytes": 1024
+      },
+      {
+        "step": "cached_write",
+        "syscall_group": "capture_write",
+        "calls": 1348,
+        "bytes": 345088
+      },
+      {
+        "step": "cached_write_and_release",
+        "syscall_group": "capture_write",
+        "calls": 86,
+        "bytes": 21764
+      },
+      {
+        "step": "eof",
+        "syscall_group": "futex",
+        "calls": 1,
+        "bytes": 0
+      },
+      {
+        "step": "refill_and_write",
+        "syscall_group": "capture_write",
+        "calls": 73,
+        "bytes": 18688
+      },
+      {
+        "step": "refill_and_write",
+        "syscall_group": "futex",
+        "calls": 85,
+        "bytes": 0
+      }
+    ]
+  },
+  "behavior": [
+    "A real stereo WAV returned its signed samples and exact seek suffix under a new stream epoch. A cancelled pending successor never supplied the replacement reader.",
+    "The private renderer submitted all 65 first-track frames while its successor lane was held. After release it joined both entries into a byte-exact 130-frame capture.",
+    "With the old lane still held at EOF, the owner drained the first track and reported SourceBusy against the reserved successor. A submitted file read has no artificial I/O deadline.",
+    "The owner selected the available lane for a fresh local Start. A real Stop acknowledged zero submitted frames on muted output. Shutdown returned while the other lane remained held. The outstanding lane finished after release.",
+    "The graph service refused a 247 MiB captured backend that left insufficient room for both decoder lanes. The previous graph service accepted that same request.",
+    "Five private owner tests passed for compatible append, ordinary pause/seek/resume, streaming graph join and tail, exact streaming seek suffix, and Stop with an accepted native prefix."
+  ],
+  "checks": {
+    "worker-verified.log": [
+      "test result: ok. 89 passed; 0 failed; 0 ignored; 0 measured; 274 filtered out; finished in 8.01s"
+    ],
+    "graph-green.log": [
+      "test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s"
+    ],
+    "real-owner.log": [
+      "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 13.09s"
+    ],
+    "mac-final.log": [
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 206 filtered out; finished in 1.01s"
+    ]
+  },
+  "strict_clippy_targets": [
+    "Linux x86_64 earph-engine --all-targets",
+    "macOS arm64 earph-engine --all-targets"
+  ],
+  "private_artifact_sha256": {
+    "red.log": "07f9c4215d39584214ad5d56186d88c6f213de773bf24953b297905f50ead37b",
+    "graph-red.log": "37ae6369dc4b46ee28dad162f02ee260a01d2e1021b5e384691bf79e0d2587a8",
+    "occupied-eof-red.log": "c6ee2d5eb9ac3954189bc283d2331548ad669a42302a95bc76dc24278d6faa25",
+    "graph-green.log": "8fb406ac2af5ccffa4af2500c70d10c0e3229f69b88fe626122e76501962f4fc",
+    "worker-verified.log": "97075d46306b8dc430150530aee8cd1ec7975354a1b6bdc5ae889ec836c8f554",
+    "real-owner.log": "4ee6b7d1b8904d2d1ae2c48c1f23978d0fc1edc7e703ddbcc9f97ef8912c0626",
+    "mac-final.log": "271b3c0f88e6c99b841cda3ac5d26663c5aa62ceb795e1d2ab9a95027ef21249",
+    "linux-clippy.log": "55731832d19f713bc0d4fbb075c621d6a1f4247131d7d49dbc67191869aded03",
+    "worker-test": "813dc3baaca0f25143a005c401c2c65550f063c740197122113fb2f758c7b02c",
+    "measured.log": "0df9209b46c3f6cb3f9350bba9a030f9dd2ec832e5e0c27ed1da963fd0a6a9dd",
+    "syscalls.log": "475c72e802b0b9fd6842a385f5907c8fbded3c42d49babdd0c26f1bafe9f8a09",
+    "summary.json": "37c421f9b97dbf08112c87f74ec2843c921037223f741ccde146b45c4c372e16",
+    "build.log": "063a67253b0b2927288684994cef29c36e0fe5541364f6acd4c932652f64642e"
+  },
+  "limits": [
+    "The whole-step counter measures Rust allocations and frees on the rendering thread. The syscall trace identifies file I/O by descriptor path and thread; the source and output use distinct files.",
+    "The allocation interval covers one established local WAV through the full native drain. It excludes track-change metadata, successor admission, event construction, native C allocator traffic, and graph or network sources.",
+    "The held-source regression uses a deterministic barrier before a regular-file open. A stalled filesystem call retains its memory reservation until it returns. Actual physical-media stalls were outside this run.",
+    "This virtual output qualifies software boundaries. Physical devices, operating-system cache misses, worst-case latency and real-time scheduling remain unmeasured."
+  ]
+}
