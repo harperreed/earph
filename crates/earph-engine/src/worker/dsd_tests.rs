@@ -114,6 +114,168 @@ fn consume(bytes: &[u8]) -> Vec<u8> {
     payload
 }
 #[test]
+fn steady_dsd_prefetch_keeps_the_published_active_identifier() {
+    let Some(directory) =
+        isolate("worker::dsd_tests::steady_dsd_prefetch_keeps_the_published_active_identifier")
+    else {
+        return;
+    };
+    let path = directory.join("only.dff");
+    fs::write(&path, containers::dff(&[0x69; 248], 2_822_400)).unwrap();
+    let (settings, entries, view) = fixture(&[path], "capture");
+    let (events, _receiver) = mpsc::sync_channel(64);
+    let mut playback = dsd::DsdPlayback::prepare(
+        settings,
+        entries,
+        Arc::new(AtomicBool::new(false)),
+        view.clone(),
+        Arc::new(Mutex::new(None)),
+        &events,
+    )
+    .unwrap();
+    let active_address = || {
+        view.lock()
+            .unwrap()
+            .active
+            .as_ref()
+            .unwrap()
+            .as_str()
+            .as_ptr()
+    };
+    let published = active_address();
+    assert!(!playback.step(&events).unwrap());
+    assert_eq!(
+        active_address(),
+        published,
+        "steady prefetch replaced the published entry ID"
+    );
+}
+
+fn while_queue_view_is_held(
+    view: Arc<Mutex<PlanView>>,
+    append: Option<QueueEntry>,
+    render: impl FnOnce(),
+) {
+    let (locked, ready) = mpsc::sync_channel(0);
+    let (release, resume) = mpsc::channel();
+    let holder = thread::spawn(move || {
+        let mut view = view.lock().unwrap();
+        locked.send(()).unwrap();
+        let rendered = resume.recv_timeout(Duration::from_secs(2)).is_ok();
+        if let Some(entry) = append {
+            view.entries.push(entry);
+        }
+        rendered
+    });
+    ready.recv().unwrap();
+    render();
+    let _ = release.send(());
+    assert!(
+        holder.join().unwrap(),
+        "DSD render waited for the queue view"
+    );
+}
+
+#[test]
+fn held_queue_view_keeps_reserved_dsd_playing_and_adopts_a_late_append() {
+    let Some(directory) = isolate(
+        "worker::dsd_tests::held_queue_view_keeps_reserved_dsd_playing_and_adopts_a_late_append",
+    ) else {
+        return;
+    };
+    let payloads = [vec![0x69; 248], vec![0x96; 248], vec![0xa5; 248]];
+    let paths: Vec<_> = payloads
+        .iter()
+        .enumerate()
+        .map(|(index, payload)| {
+            let path = directory.join(format!("track-{index}.dff"));
+            fs::write(&path, containers::dff(payload, 2_822_400)).unwrap();
+            path
+        })
+        .collect();
+    let (settings, mut entries, view) = fixture(&paths, "capture");
+    let late = entries.pop().unwrap();
+    let middle = entries[1].id.clone();
+    view.lock().unwrap().entries = entries.clone();
+    let (events, _receiver) = mpsc::sync_channel(128);
+    let mut playback = dsd::DsdPlayback::prepare(
+        settings,
+        entries,
+        Arc::new(AtomicBool::new(false)),
+        view.clone(),
+        Arc::new(Mutex::new(None)),
+        &events,
+    )
+    .unwrap();
+    playback.settings.snapshot.muted = false;
+    let authority = dsd::SubmissionAuthority::SoftwareCapture;
+    assert!(!playback.step_authorized(&events, &authority).unwrap());
+    let last = late.id.clone();
+    while_queue_view_is_held(view, Some(late), || {
+        for _ in 0..32 {
+            if playback.step_authorized(&events, &authority).unwrap() {
+                break;
+            }
+        }
+    });
+    let at_boundary = playback.observe().unwrap();
+    assert_eq!(at_boundary.source_entry_id, middle);
+    assert_eq!(
+        at_boundary.source_position_bits,
+        at_boundary.total_source_bits
+    );
+    assert!(at_boundary.output.is_some());
+    assert!(at_boundary.completion_basis.is_none());
+    for _ in 0..32 {
+        if playback.step_authorized(&events, &authority).unwrap() {
+            break;
+        }
+    }
+    let finished = playback.observe().unwrap();
+    assert_eq!(finished.source_entry_id, last);
+    assert_eq!(
+        finished.completion_basis,
+        Some(DsdCompletionBasis::SourceSubmitted)
+    );
+    assert_eq!(
+        consume(&fs::read(directory.join("capture.dop")).unwrap()),
+        payloads.concat()
+    );
+}
+
+#[test]
+fn held_queue_view_defers_muted_dsd_completion_until_the_empty_queue_is_confirmed() {
+    let Some(directory) = isolate(
+        "worker::dsd_tests::held_queue_view_defers_muted_dsd_completion_until_the_empty_queue_is_confirmed",
+    ) else {
+        return;
+    };
+    let path = directory.join("only.dff");
+    fs::write(&path, containers::dff(&[0x69; 248], 2_822_400)).unwrap();
+    let (settings, entries, view) = fixture(&[path], "capture");
+    let (events, _receiver) = mpsc::sync_channel(64);
+    let mut playback = dsd::DsdPlayback::prepare(
+        settings.clone(),
+        entries,
+        Arc::new(AtomicBool::new(false)),
+        view.clone(),
+        Arc::new(Mutex::new(None)),
+        &events,
+    )
+    .unwrap();
+    let total = playback.observe().unwrap().total_source_bits;
+    playback.reposition(settings, Some(total), &events).unwrap();
+    let mut finished = false;
+    while_queue_view_is_held(view, None, || {
+        finished = playback.step(&events).unwrap();
+    });
+    assert!(!finished);
+    assert!(playback.step(&events).unwrap());
+    assert!(playback.observe().unwrap().output.is_none());
+    assert!(!directory.join("capture.dop").exists());
+}
+
+#[test]
 fn friendly_entry_seek_cannot_reposition_the_next_dsd_track() {
     let Some(directory) =
         isolate("worker::dsd_tests::friendly_entry_seek_cannot_reposition_the_next_dsd_track")

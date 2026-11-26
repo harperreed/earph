@@ -144,6 +144,11 @@ mod pending_tests {
         assert!(pending.accept(1).is_err());
     }
 }
+enum QueueAccess {
+    Prepare,
+    Render,
+}
+
 struct EntrySpan {
     entry: QueueEntry,
     total: u64,
@@ -391,24 +396,42 @@ impl DsdPlayback {
             source_start: self.accepted.position,
             end_frame: (self.current.total - self.accepted.position) / 16,
         });
-        self.prefetch(events)
+        self.prefetch(events, QueueAccess::Prepare)?;
+        Ok(())
     }
-    fn prefetch(&mut self, events: &SyncSender<Event>) -> Result<(), EngineError> {
+    /// Returns false when the current successor is unknown because the host holds the queue view.
+    fn prefetch(
+        &mut self,
+        events: &SyncSender<Event>,
+        access: QueueAccess,
+    ) -> Result<bool, EngineError> {
         if self.next.is_some() || self.finished {
-            return Ok(());
+            return Ok(true);
         }
         let (next, changed) = {
-            let mut view = self.view.lock().map_err(|_| FAILED)?;
+            let mut view = match access {
+                QueueAccess::Prepare => self.view.lock().map_err(|_| FAILED)?,
+                QueueAccess::Render => match self.view.try_lock() {
+                    Ok(view) => view,
+                    Err(std::sync::TryLockError::WouldBlock) => return Ok(false),
+                    Err(std::sync::TryLockError::Poisoned(_)) => return Err(FAILED),
+                },
+            };
             let next = view.following(&self.current.entry.id);
-            let reserved = next.as_ref().map(|e| e.id.clone());
-            let active = Some(self.current.entry.id.clone());
-            let changed = view.active != active
-                || view.reserved != reserved
-                || view.epochs != Some(self.epochs());
-            view.active = active;
-            view.epochs = Some(self.epochs());
-            self.reservation.epochs = self.epochs();
-            view.reserved = reserved;
+            let active = &self.current.entry.id;
+            let reserved = next.as_ref().map(|entry| &entry.id);
+            let active_changed = view.active.as_ref() != Some(active);
+            let reserved_changed = view.reserved.as_ref() != reserved;
+            let epochs = self.epochs();
+            let changed = active_changed || reserved_changed || view.epochs != Some(epochs);
+            if active_changed {
+                view.active = Some(active.clone());
+            }
+            if reserved_changed {
+                view.reserved = reserved.cloned();
+            }
+            view.epochs = Some(epochs);
+            self.reservation.epochs = epochs;
             (next, changed)
         };
         if changed {
@@ -440,7 +463,16 @@ impl DsdPlayback {
             self.backend
                 .as_ref()
                 .map_or(0, |backend| backend.audio_storage_bytes),
-        )
+        )?;
+        Ok(true)
+    }
+    fn prefetch_at_end(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        let observed = self.prefetch(events, QueueAccess::Render)?;
+        if !observed && self.settings.playing && !self.settings.snapshot.muted {
+            // No carrier block is ready. Retry after one bounded interval so Stop can still run.
+            thread::sleep(Duration::from_millis(1));
+        }
+        Ok(observed)
     }
     fn cursor(&self, frames: u64) -> Result<SourceCursor, EngineError> {
         let span = self
@@ -622,11 +654,11 @@ impl DsdPlayback {
         if self.finished {
             return Ok(true);
         }
-        if self.finish_at_end(events)? {
-            return Ok(true);
+        if let Some(finished) = self.finish_at_end(events)? {
+            return Ok(finished);
         }
         if !self.settings.playing || self.settings.snapshot.muted {
-            self.prefetch(events)?;
+            self.prefetch(events, QueueAccess::Render)?;
             return Ok(false);
         }
         let authority = public_submission_authority(&self.settings.snapshot)?;
@@ -644,8 +676,8 @@ impl DsdPlayback {
         if self.finished {
             return Ok(true);
         }
-        if self.finish_at_end(events)? {
-            return Ok(true);
+        if let Some(finished) = self.finish_at_end(events)? {
+            return Ok(finished);
         }
         if !self.settings.playing || self.settings.snapshot.muted {
             return Ok(false);
@@ -657,7 +689,7 @@ impl DsdPlayback {
                 "DSD cannot activate PCM processing",
             ));
         }
-        self.prefetch(events)?;
+        self.prefetch(events, QueueAccess::Render)?;
         if self.fill_pending(events)? {
             return Ok(true);
         }
@@ -751,6 +783,9 @@ impl DsdPlayback {
                         .map(|block| Pending { block, offset: 0 });
                 }
                 None => {
+                    if !self.prefetch_at_end(events)? {
+                        return Ok(false);
+                    }
                     if let Some(next) = self.next.take() {
                         let start = self.spans.last().ok_or(INVALID)?.end_frame;
                         let end = start.checked_add(next.total / 16).ok_or(INVALID)?;
@@ -768,7 +803,7 @@ impl DsdPlayback {
                             end_frame: end,
                         });
                         self.current = next;
-                        self.prefetch(events)?;
+                        self.prefetch(events, QueueAccess::Render)?;
                         return Ok(false);
                     }
                     self.packer.as_mut().ok_or(INVALID)?.finish()?;
@@ -780,16 +815,20 @@ impl DsdPlayback {
         }
         Ok(false)
     }
-    fn finish_at_end(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+    /// At EOF, finish or yield this step until the host publishes its queue edit.
+    /// None lets a current or already reserved track continue rendering.
+    fn finish_at_end(&mut self, events: &SyncSender<Event>) -> Result<Option<bool>, EngineError> {
         if self.accepted.position != self.accepted.total
             || self.current.entry.id != self.accepted.entry.id
             || self.pending.is_some()
         {
-            return Ok(false);
+            return Ok(None);
         }
-        self.prefetch(events)?;
+        if !self.prefetch_at_end(events)? {
+            return Ok(Some(false));
+        }
         if self.next.is_some() {
-            return Ok(false);
+            return Ok(None);
         }
         if self.current.file.next_block(2)?.is_some() {
             return Err(INVALID);
@@ -797,6 +836,6 @@ impl DsdPlayback {
         self.packer.as_mut().ok_or(INVALID)?.finish()?;
         self.close(DsdCloseReason::SourceSubmitted)?;
         self.finished = true;
-        Ok(true)
+        Ok(Some(true))
     }
 }
