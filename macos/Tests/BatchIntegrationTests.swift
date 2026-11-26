@@ -260,6 +260,47 @@ struct BatchIntegrationTests {
                     "Renaming the loaded native profile must preserve its exact Float64 target")
         try silent(store)
         try write(updated, to: directory.appendingPathComponent("renamed-profile.json"))
+        guard let savedRevision = store.value("receipts").array.last(where: {
+            $0["method"].string == "profiles.update" && $0["presentation"].string == "applied"
+        })?["outcome"]["revision"].uint else { throw RegressionFailure.message("Missing owner revision for the saved profile") }
+        _ = store.send("refresh")
+        try waitStore(store) { store.snapshot?.state["revision"].uint == savedRevision && store.flag("control_edit_available") }
+        let savedGraph = store.value("profiles")["record"]["graph"]
+        try require(savedGraph["processing"].object?["output_representation"] == nil,
+                    "Saving a profile target must leave the graph destination absent")
+        var editedGraph = savedGraph.object ?? [:]
+        let processing = JSONValue.object(["kind": .string("float64"),
+                                           "quantization": .string("round_ties_away_saturate_no_dither"),
+                                           "output_representation": .string("signed24")])
+        var topology = savedGraph["graph"].object ?? [:]
+        topology["nodes"] = .array(savedGraph["graph"]["nodes"].array.map { node in
+            var fields = node.object ?? [:]
+            var format = node["format"].object ?? [:]
+            format["precision"] = .string("float64")
+            fields["format"] = .object(format)
+            return .object(fields)
+        })
+        editedGraph["graph"] = .object(topology)
+        editedGraph["processing"] = processing
+        try require(store.send("graph_accept_json", fields: ["text": .string(JSONValue.object(editedGraph).encoded())]),
+                    "The native graph editor must accept the explicit quantizer destination for review")
+        try waitStore(store) {
+            store.value("local_draft")["graph"]["processing"] == processing || store.value("local_draft")["graph_error"] != .null
+        }
+        try require(store.value("local_draft")["graph"]["processing"] == processing,
+                    "The native graph editor must retain the explicitly authored output_representation")
+        store.command("profile_action", method: "profiles.update", fields: [
+            "id": reference["id"], "expected_profile_revision": updated["revision"],
+            "draft": renamed, "graph": store.value("local_draft")["graph"]
+        ])
+        try waitStore(store) {
+            store.flag("control_edit_available") && store.value("profiles")["record"]["profile"]["revision"].uint == 3
+        }
+        let withGraph = store.value("profiles")["record"]
+        try require(withGraph["profile"]["output"] == output && withGraph["graph"]["processing"] == processing,
+                    "The owner must preserve profile target and graph quantization as independent choices")
+        try silent(store)
+        try write(withGraph, to: directory.appendingPathComponent("independent-graph.json"))
     }
 
     @MainActor

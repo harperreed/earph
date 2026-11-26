@@ -433,26 +433,55 @@ fn scalar(ui: &mut egui::Ui, label: &str, value: &mut FiniteGraphScalar) {
     }
 }
 fn processing(ui: &mut egui::Ui, value: &mut GraphProcessingRequest) {
+    let float = match *value {
+        GraphProcessingRequest::Float64 { .. } => *value,
+        GraphProcessingRequest::IntegerBypass => GraphProcessingRequest::Float64 {
+            quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
+            output_representation: None,
+        },
+    };
     choose(
         ui,
         "Requested processing precision",
         value,
         &[
             (GraphProcessingRequest::IntegerBypass, "IntegerBypass"),
-            (
-                GraphProcessingRequest::Float64 {
-                    quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
-                },
-                "Float64",
-            ),
+            (float, "Float64"),
         ],
     );
-    ui.label(match value {
-        GraphProcessingRequest::IntegerBypass => "Quantization: none requested (IntegerBypass)",
-        GraphProcessingRequest::Float64 { .. } => {
-            "Quantization policy: RoundTiesAwaySaturateNoDither"
+    match value {
+        GraphProcessingRequest::IntegerBypass => {
+            ui.label("Quantization: none requested (IntegerBypass)");
         }
-    });
+        GraphProcessingRequest::Float64 {
+            output_representation,
+            ..
+        } => {
+            ui.label("Quantization policy: RoundTiesAwaySaturateNoDither");
+            let choices = [
+                (None, "Keep source representation"),
+                (Some(PcmRepresentation::Signed16), "16-bit PCM"),
+                (Some(PcmRepresentation::Signed24), "24-bit PCM"),
+                (Some(PcmRepresentation::Signed32), "32-bit PCM"),
+                (
+                    Some(PcmRepresentation::Float64),
+                    "64-bit floating PCM (unsupported)",
+                ),
+            ];
+            // Preserve an imported float destination until the operator changes it.
+            let destinations = if *output_representation == Some(PcmRepresentation::Float64) {
+                &choices[..]
+            } else {
+                &choices[..choices.len() - 1]
+            };
+            choose(
+                ui,
+                "Graph quantization destination",
+                output_representation,
+                destinations,
+            );
+        }
+    }
 }
 fn channels(ui: &mut egui::Ui, label: &str, value: &mut ChannelLayout) {
     choose(
@@ -1126,6 +1155,7 @@ mod tests {
     #[test]
     fn no_edit_frame_preserves_arbitrary_storage_order_and_large_delay_integer() {
         let mut value = serde_json::to_value(fixture()).unwrap();
+        value["processing"] = json!({"kind":"float64","quantization":"round_ties_away_saturate_no_dither","output_representation":"float64"});
         value["graph"]["nodes"].as_array_mut().unwrap().insert(0,json!({"id":"delay","kind":{"kind":"delay","delay_frames":9007199254740993_u64},"format":format()}));
         value["graph"]["edges"] = json!([
             {"from":"delay","to":"out","from_port":0,"to_port":0},
@@ -1136,7 +1166,13 @@ mod tests {
         editor.load(intent.clone());
         let context = egui::Context::default();
         context.enable_accesskit();
-        frame(&context, &mut editor, vec![]);
+        let tree = frame(&context, &mut editor, vec![]);
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.label().or_else(|| node.value())
+                    == Some("64-bit floating PCM (unsupported)"))
+        );
         assert_eq!(editor.intent(), &intent);
         assert_eq!(
             serde_json::from_str::<GraphIntent>(&editor.raw).unwrap(),
@@ -1160,6 +1196,7 @@ mod tests {
         );
         for (label, option) in [
             ("Requested processing precision", "Float64"),
+            ("Graph quantization destination", "24-bit PCM"),
             ("in: Sample domain", "DSD"),
             ("in: Output channels", "Mono"),
             ("in: Port precision", "Signed32"),
@@ -1184,8 +1221,19 @@ mod tests {
                 )],
             );
             tree = frame(&context, &mut editor, vec![]);
+            if label == "Graph quantization destination" {
+                assert!(!tree.nodes.iter().any(|(_, node)| {
+                    node.label()
+                        .or_else(|| node.value())
+                        .is_some_and(|text| text.contains("64-bit floating PCM"))
+                }));
+            }
             click(&context, &mut editor, &tree, option);
             tree = frame(&context, &mut editor, vec![]);
+            if label == "Requested processing precision" {
+                let value = serde_json::to_value(editor.intent()).unwrap();
+                assert!(value["processing"].get("output_representation").is_none());
+            }
         }
         let decoded: GraphIntent = serde_json::from_str(&editor.raw).unwrap();
         assert_eq!(
@@ -1201,7 +1249,8 @@ mod tests {
         assert_eq!(
             decoded.processing,
             GraphProcessingRequest::Float64 {
-                quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither
+                quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
+                output_representation: Some(PcmRepresentation::Signed24),
             }
         );
         assert_eq!(editor.intent(), &decoded);

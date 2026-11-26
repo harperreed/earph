@@ -3371,6 +3371,7 @@ fn imported_matches_input(
         || record.graph.processing
             != (earph_core::graph::GraphProcessingRequest::Float64 {
                 quantization: earph_core::graph::QuantizationPolicy::RoundTiesAwaySaturateNoDither,
+                output_representation: None,
             })
     {
         return false;

@@ -192,6 +192,10 @@ struct GraphView: View {
         GroupBox("DSP Graph") {
             VStack(alignment: .leading) {
                 Text("Edit GraphIntent JSON. Accept edits before saving or preparing a graph.")
+                Text("For float64 processing, set output_representation to signed16, signed24, or signed32. Omit it to keep the source representation.")
+                if graph["processing"]["output_representation"].string == "float64" {
+                    Text("The graph requests a 64-bit floating PCM destination. The current quantizer supports signed integers only.")
+                }
                 NativeTextEditor(text: $store.graphText, label: "GraphIntent JSON").frame(minHeight: 250)
                     .onChange(of: store.graphText) { _, _ in
                         if dirty && prepared != .null { actions.send("discard_prepared_graph") }
