@@ -1,0 +1,13 @@
+#!/bin/sh
+# ABOUTME: Reads the selected virtual driver controls without submitting PCM samples.
+# ABOUTME: Verifies unplug and stream epochs against the original open stream.
+set -eu
+cd /tmp
+cat > direct.json <<'REQUEST'
+{"schema_version":1,"device":"hw:0,0,0","route":"direct_hardware","format":{"sample_rate_hz":48000,"representation":"signed16","channels":"stereo"},"period_frames":2048,"buffer_frames":32768}
+REQUEST
+/bin/earph-alsa open --request direct.json --read-driver-gain > opened.json || { cat opened.json; exit 1; }
+cat opened.json
+jq -e '.signals_submitted==0 and .closed and .driver_gain.channel_centidb==[-50,-50] and .driver_gain.playback_enabled and .driver_gain.card_index==0 and .driver_gain.device_index==0 and .driver_gain.subdevice_index==0' opened.json >/dev/null
+/bin/usb-mixer-test --ignored --exact open_pcm_reads_only_its_supported_mixer_and_loses_readback_after_unplug --nocapture
+echo MIXER_READBACK_EXIT=0
