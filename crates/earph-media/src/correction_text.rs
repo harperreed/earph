@@ -463,8 +463,7 @@ fn build_graph(imported: &CorrectionImport) -> Result<GraphDocument, ImportError
         if let Some(description) = &step.description {
             validate_string(description, 1024)?;
         }
-        if step.names.len() > MAX_CORRECTION_FILTERS
-            || step.channels.len() > channels.len()
+        if step.channels.len() > channels.len()
             || step.channels.iter().any(|c| *c >= channels.len())
             || step.channels.iter().collect::<BTreeSet<_>>().len() != step.channels.len()
         {

@@ -100,6 +100,63 @@ fn real_cli_exports_and_reimports_graph_and_metadata_without_touching_the_source
 }
 
 #[test]
+fn camilla_reference_limit_is_independent_of_pipeline_grouping() {
+    use earph_core::graph::NodeKind;
+    use earph_media::correction_text::{MAX_CORRECTION_FILTERS, read_correction_report};
+
+    let dir = directory();
+    let source = dir.join("attenuation.yml");
+    let import = |groups: &[usize]| {
+        let mut yaml = String::from(
+            "filters: {quiet: {type: Gain, parameters: {gain: 0.99, scale: linear}}}\npipeline:\n",
+        );
+        for &count in groups {
+            let names = vec!["quiet"; count].join(", ");
+            yaml.push_str(&format!(
+                "  - {{type: Filter, channels: [0], names: [{names}]}}\n"
+            ));
+        }
+        fs::write(&source, yaml).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_earph-correction-import"))
+            .args([
+                "--format",
+                "camilladsp",
+                "--rate",
+                "48000",
+                "--channels",
+                "mono",
+                "--quantum",
+                "64",
+            ])
+            .arg(&source)
+            .output()
+            .unwrap()
+    };
+
+    let limit = MAX_CORRECTION_FILTERS;
+    let accepted = import(&[limit]);
+    assert!(
+        accepted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&accepted.stderr)
+    );
+    let report = read_correction_report(&accepted.stdout).unwrap();
+    let attenuations = report.graph.nodes.iter().filter(
+        |node| matches!(node.kind, NodeKind::Gain { gain_linear } if gain_linear.get() == 0.99),
+    );
+    assert_eq!(attenuations.count(), limit);
+
+    for groups in [&[limit, 1][..], &[limit + 1]] {
+        let refused = import(groups);
+        assert_eq!(refused.status.code(), Some(2));
+        assert!(refused.stdout.is_empty());
+        let error: Value = serde_json::from_slice(&refused.stderr).unwrap();
+        assert_eq!(error["error"]["code"], "RESOURCE_LIMIT", "{groups:?}");
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn real_cli_rejects_unsupported_shelf_slopes_and_never_reports_an_applied_graph() {
     let dir = directory();
     let source = dir.join("unsupported.txt");
