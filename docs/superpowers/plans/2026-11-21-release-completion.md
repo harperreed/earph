@@ -11,6 +11,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
 - The combined desktop, PCM reader and correction importer build passed 2,273 top-level Linux Rust tests and 39 Sendspin cases. The native Mac passed 92 targeted Rust tests and its desktop checks. [Combined software check](../../evidence/release/desktop-control-and-pcm-reader-linux-20261126.json)
+- The Mac Diagnostics screen exported the exact 3,373-byte reviewed preview. Inspection showed Matching for its digest and Conflicting for a wrong digest. [Mac diagnostics workflow](../../evidence/desktop/native-diagnostics-macos-20261126.json)
 - A fresh queue read now retries once after a concurrent edit. Across 24 Linux edits, the command took 82 ms p95 and the visible queue took 232 ms p95. The accessibility read took 581 ms p95. [Matched display trial](../../evidence/desktop/linux-queue-visibility/queue-read-retry.json)
 - Waking the Linux desktop on each owner reply passed its regression. On the private display, seven of 24 fresh queue paints still exceeded 250 ms. The p95 was 743 ms. [Repaint trial](../../evidence/desktop/linux-queue-visibility/repaint-on-reply.json)
 - Linux painted the fresh queue at 262.2 ms p95 across 24 idle edits on a private software-rendered display. Four edits exceeded 250 ms. The CLI reply took 93.2 ms p95. [Visible queue timing](../../evidence/desktop/linux-queue-visibility/verification.json)
