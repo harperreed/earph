@@ -160,7 +160,8 @@
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "evidence/foundation/ordinary-pcm-render-step-20261126.json",
         "evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
-        "evidence/foundation/local-pcm-decoder-handoff-20261126.json"
+        "evidence/foundation/local-pcm-decoder-handoff-20261126.json",
+        "evidence/release/local-decoder-handoff-linux-20261126.json"
       ]
     },
     {
@@ -1851,7 +1852,8 @@
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/release/plain-pcm-progress-linux-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
-        "evidence/release/sendspin-pcm-reuse-linux-20261126.json"
+        "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
+        "evidence/release/local-decoder-handoff-linux-20261126.json"
       ]
     },
     {
@@ -2018,7 +2020,8 @@
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "evidence/foundation/ordinary-pcm-render-step-20261126.json",
         "evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
-        "evidence/foundation/local-pcm-decoder-handoff-20261126.json"
+        "evidence/foundation/local-pcm-decoder-handoff-20261126.json",
+        "evidence/release/local-decoder-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2843,7 +2846,8 @@
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/release/plain-pcm-progress-linux-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
-        "evidence/release/sendspin-pcm-reuse-linux-20261126.json"
+        "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
+        "evidence/release/local-decoder-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

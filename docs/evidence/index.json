@@ -316,6 +316,10 @@
       {
         "record": "docs/evidence/foundation/local-pcm-decoder-handoff-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2222,6 +2226,10 @@
       {
         "record": "docs/evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2387,6 +2395,10 @@
       },
       {
         "record": "docs/evidence/foundation/local-pcm-decoder-handoff-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2661,6 +2673,10 @@
       },
       {
         "record": "docs/evidence/release/sendspin-pcm-reuse-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
         "scope": "scoped"
       }
     ],
