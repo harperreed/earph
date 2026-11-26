@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The PCM progress change passed 2,283 top-level Linux Rust tests and 39 Sendspin cases. On Mac, the first update still allocated until the owner prepared its progress mutex before spawning the worker. The corrected Mac source passed 17 targeted Rust tests and all 23 desktop stages. [PCM progress qualification](../../evidence/release/plain-pcm-progress-linux-20261126.json)
+- The Mac queue trial measured controller adoption. An AppKit probe found no readable pixels in the natural draw. Measuring painted-window latency remains open. [Mac draw observation](../../evidence/desktop/window-surface-feasibility-macos-20261126.json)
 - The queue retry, source retirement and native fault writer passed 2,280 top-level Linux Rust tests and 39 Sendspin cases. The exact native Mac source passed 76 targeted Rust tests and all 23 desktop stages. [Combined qualification](../../evidence/release/queue-fence-and-fault-writer-linux-20261126.json)
 - On Apple M4 Max, ten prepared DSP cases completed one million measured 48 kHz blocks with zero processing deadline misses. The worst p99.9 used 10.78% of its block period. [Optimized Mac DSP measurement](../../evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json)
 - The combined desktop, PCM reader and correction importer build passed 2,273 top-level Linux Rust tests and 39 Sendspin cases. The native Mac passed 92 targeted Rust tests and its desktop checks. [Combined software check](../../evidence/release/desktop-control-and-pcm-reader-linux-20261126.json)

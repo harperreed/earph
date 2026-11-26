@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "ea25b56bb70e8d9c25bf54a13e51d27227788b5c",
+  "requirement_ids": [
+    "REL-04",
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05"
+  ],
+  "scope": "Plain PCM progress extraction and allocation checks in the Linux workspace, with separate native Mac qualification after mutex preparation.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "5cf203e7c59374bf43e8df1affeea2a40d1aef1a85265ba7d8aa792090c786ea",
+    "earph": "7069da5c4dc3f9007d5e00d5cd7f0cd19cd6060f7d8581c96d2f6ac4732eda30",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "3bde00852a109b427a9b2d86b4e15bfaf2c0c78e153e4368a176a77b73b14085",
+  "workspace": {
+    "rust_result_summaries": 211,
+    "passed": 2285,
+    "failed": 0,
+    "ignored": 23,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2283,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 687,
+      "records": 279,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "The two installer interruption cases ran separately on an isolated guest using a retained binary. See the guest receipt for its exact binary provenance. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "Native GUI timing and installer eligibility are reported in their own records. This software check covers neither physical display timing nor release signing."
+  ],
+  "macos": {
+    "source_commit": "fa929d9eeb05762a97be431a95291df4766215c3",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "toolchain": "Rust 1.98.1 and Xcode 27.2 (27B52)",
+    "rust_tests_passed": 17,
+    "rust_tests_ignored": 2,
+    "checks": "Two progress allocation tests, 14 Core Audio tests and one retirement test passed. Strict engine and desktop Clippy passed. The earlier native Mac run on the Linux source observed one cold mutex allocation during first publication. Preparing the mutex before spawning the worker removed it. The unchanged allocation test passed.",
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "products_sha256": {
+      "earph": "25a16c6b9f8e770aac2c0ac1aaff5a6835664b0281d3a7c1012df9b76e64f6e0",
+      "earph-credential-helper": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+      "earph-desktop": "b6b8b8a22c1a85e9b5d31428fc7d5676ced040825814b30eee9a76c5e4a4a476",
+      "earph-engine": "65c2112dde3af3174bd1663c059bf94397f522c9f106b2c869f908a7c39469af",
+      "earph-harness": "42f37b39dd166ee7272c948f08a3cf664ce369cb8630476d1a308663924e4496"
+    },
+    "logs_sha256": {
+      "platform.log": "c73808e0fa2cfdeedd07efcfc1b152f3a0dd0db89eed0533b450e80da4c3b727",
+      "pcm-allocation.log": "454d2add4847a85b7354ea6fe8d439ee23bfaba4bc35da6d0b8ca24e85088819",
+      "native-faults.log": "9b3fd4263fe8565affed5bcfcd10ccbeffdcd1fc8371589836721486a664a928",
+      "source-retirement.log": "33034abf8a4e6de1bdb171eeff7e8c85c71bf0f2985443c73b330b199050c034",
+      "clippy.log": "3f364790d773f134af86b96aa64397aacf8994e33c5c345f7cce58e8ed2ed288",
+      "desktop.log": "ce47cebe1ee955ead112ae6fd62b9641d3b4525cb9a07c5ff583f1890557a0b1"
+    },
+    "limits": "Native desktop and owner checks used private runtimes. These tests cover progress publication and the native desktop controls. The first-allocation correction was tested at the separately identified Mac revision."
+  }
+}

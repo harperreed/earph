@@ -284,6 +284,10 @@
       {
         "record": "docs/evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1678,6 +1682,10 @@
       {
         "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2090,6 +2098,10 @@
       {
         "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2223,6 +2235,10 @@
       },
       {
         "record": "docs/evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2404,6 +2420,10 @@
       {
         "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2457,6 +2477,10 @@
       },
       {
         "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2979,6 +3003,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "scope": "scoped"
       }
     ],

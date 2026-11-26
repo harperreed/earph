@@ -4,6 +4,7 @@
   "status": "partial",
   "scope": "Untimed feasibility probe for reading an already rendered test-owned AppKit window on arm64 macOS 27.2.1. This probe did not run queue edits.",
   "source_commit": "81da18a4438459cd74e09c76ba2025f5f6749d0c",
+  "requirement_ids": ["CTL-03"],
   "acceptance_ids": ["AC-32", "AC-37"],
   "acceptance": {"AC-32": "partial", "AC-37": "partial"},
   "probe": {
