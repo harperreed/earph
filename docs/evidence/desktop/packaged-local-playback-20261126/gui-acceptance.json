@@ -1,0 +1,573 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "scope": "The packaged Ubuntu GUI adds and selects a local WAV. After an unavailable output fails, the operator uses Stop, selects and approves a private ALSA file output, starts muted, inspects the signal path, unmutes, plays through EOF and quits.",
+  "package_source": "b5fed78bd0a545d9be9aa0787dc75a399c1a2343",
+  "manifest_sha256": "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df",
+  "products_sha256": {
+    "player": "272a36d778c05f21de2849daa4e5c3cd2b3f3d634c8ae312fe1900e6c1e97dcb",
+    "credential-helper": "1c951d87321fcf3b7e659c1f036532b523671c1a4b609cbd49144946d20b6942",
+    "desktop": "75780bba8134398dce3e059604e9ff4c114317a12068f8ca1491c659bf2ab40a",
+    "engine": "8f3ce63f1d203349ac35f32a7d87d3f04286e9eebf308e4a67b48144c08c664b"
+  },
+  "runtime": {
+    "os": "Ubuntu 24.04.5, x86_64, glibc 2.39",
+    "image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "display": "Private Xvfb at 1350x2000 using llvmpipe",
+    "permissions": "Unprivileged process, all container capabilities dropped, read-only package and root, private RAM-backed home. No host display, network, sound or graphics devices."
+  },
+  "evidence": {
+    "actions": [
+      {
+        "click": "File path",
+        "role": "entry",
+        "bounds": [
+          8,
+          290,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "/tmp/Local release proof.wav",
+        "field": "File path"
+      },
+      {
+        "click": "Add file",
+        "role": "push button",
+        "bounds": [
+          8,
+          313,
+          60,
+          20
+        ]
+      },
+      {
+        "click": "Select",
+        "role": "push button",
+        "bounds": [
+          15,
+          461,
+          51,
+          20
+        ]
+      },
+      {
+        "click": "Output / Safety",
+        "role": "toggle button",
+        "bounds": [
+          143,
+          198,
+          105,
+          20
+        ]
+      },
+      {
+        "click": "ALSA",
+        "role": "toggle button",
+        "bounds": [
+          8,
+          376,
+          46,
+          20
+        ]
+      },
+      {
+        "click": "Endpoint",
+        "role": "entry",
+        "bounds": [
+          8,
+          458,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "missing_gui_sink",
+        "field": "Endpoint"
+      },
+      {
+        "click": "Configured device ID",
+        "role": "entry",
+        "bounds": [
+          8,
+          499,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "private-file",
+        "field": "Configured device ID"
+      },
+      {
+        "click": "Configured profile ID",
+        "role": "entry",
+        "bounds": [
+          8,
+          540,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "local",
+        "field": "Configured profile ID"
+      },
+      {
+        "click": "Period frames",
+        "role": "entry",
+        "bounds": [
+          8,
+          599,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "512",
+        "field": "Period frames"
+      },
+      {
+        "click": "Buffer frames",
+        "role": "entry",
+        "bounds": [
+          8,
+          640,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "4096",
+        "field": "Buffer frames"
+      },
+      {
+        "click": "Select output",
+        "role": "push button",
+        "bounds": [
+          8,
+          745,
+          94,
+          20
+        ]
+      },
+      {
+        "click": "Approve current output",
+        "role": "push button",
+        "bounds": [
+          8,
+          918,
+          153,
+          20
+        ]
+      },
+      {
+        "click": "Start selected local queue",
+        "role": "push button",
+        "bounds": [
+          8,
+          1266,
+          165,
+          20
+        ]
+      },
+      {
+        "click": "Stop",
+        "role": "push button",
+        "bounds": [
+          62,
+          181,
+          42,
+          20
+        ]
+      },
+      {
+        "click": "Endpoint",
+        "role": "entry",
+        "bounds": [
+          8,
+          458,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "gui_sink",
+        "field": "Endpoint"
+      },
+      {
+        "click": "Select output",
+        "role": "push button",
+        "bounds": [
+          8,
+          745,
+          94,
+          20
+        ]
+      },
+      {
+        "click": "Software level (millidecibels)",
+        "role": "entry",
+        "bounds": [
+          8,
+          977,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "0",
+        "field": "Software level (millidecibels)"
+      },
+      {
+        "click": "Ramp frames",
+        "role": "entry",
+        "bounds": [
+          8,
+          1018,
+          1264,
+          20
+        ]
+      },
+      {
+        "typed": "0",
+        "field": "Ramp frames"
+      },
+      {
+        "click": "Set software level",
+        "role": "push button",
+        "bounds": [
+          8,
+          1041,
+          119,
+          20
+        ]
+      },
+      {
+        "click": "Approve current output",
+        "role": "push button",
+        "bounds": [
+          8,
+          918,
+          153,
+          20
+        ]
+      },
+      {
+        "click": "Start selected local queue",
+        "role": "push button",
+        "bounds": [
+          8,
+          1266,
+          165,
+          20
+        ]
+      },
+      {
+        "click": "Signal Path / Recovery",
+        "role": "toggle button",
+        "bounds": [
+          359,
+          198,
+          144,
+          20
+        ]
+      },
+      {
+        "click": "Read diagnostic signal path",
+        "role": "push button",
+        "bounds": [
+          8,
+          690,
+          173,
+          20
+        ]
+      },
+      {
+        "click": "Output / Safety",
+        "role": "toggle button",
+        "bounds": [
+          143,
+          198,
+          105,
+          20
+        ]
+      },
+      {
+        "click": "Unmute current output",
+        "role": "push button",
+        "bounds": [
+          338,
+          954,
+          151,
+          20
+        ]
+      },
+      {
+        "click": "Quit",
+        "role": "push button",
+        "bounds": [
+          167,
+          8,
+          41,
+          20
+        ]
+      }
+    ],
+    "read_only_observations": {
+      "first_launch": {
+        "revision": 0,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": false,
+        "endpoint": null,
+        "error": null,
+        "device_epoch": 0,
+        "session_epochs": {
+          "session": 0,
+          "stream": 0
+        },
+        "frames": null
+      },
+      "unavailable_selected": {
+        "revision": 3,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": false,
+        "endpoint": "missing_gui_sink",
+        "error": null,
+        "device_epoch": 1,
+        "session_epochs": {
+          "session": 0,
+          "stream": 0
+        },
+        "frames": null
+      },
+      "first_consent": {
+        "revision": 4,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": true,
+        "endpoint": "missing_gui_sink",
+        "error": null,
+        "device_epoch": 1,
+        "session_epochs": {
+          "session": 0,
+          "stream": 0
+        },
+        "frames": null
+      },
+      "safe_failure": {
+        "revision": 6,
+        "same_owner": true,
+        "transport": "failed",
+        "source": "local_file",
+        "muted": true,
+        "consent": false,
+        "endpoint": "missing_gui_sink",
+        "error": "DEVICE_UNAVAILABLE",
+        "device_epoch": 2,
+        "session_epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "frames": null
+      },
+      "retired_failure": {
+        "revision": 8,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": false,
+        "endpoint": "missing_gui_sink",
+        "error": "DEVICE_UNAVAILABLE",
+        "device_epoch": 2,
+        "session_epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "frames": null
+      },
+      "replacement_selected": {
+        "revision": 9,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": false,
+        "endpoint": "gui_sink",
+        "error": "DEVICE_UNAVAILABLE",
+        "device_epoch": 3,
+        "session_epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "frames": null
+      },
+      "unity": {
+        "revision": 10,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": false,
+        "endpoint": "gui_sink",
+        "error": "DEVICE_UNAVAILABLE",
+        "device_epoch": 3,
+        "session_epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "frames": null
+      },
+      "second_consent": {
+        "revision": 11,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": true,
+        "endpoint": "gui_sink",
+        "error": "DEVICE_UNAVAILABLE",
+        "device_epoch": 3,
+        "session_epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "frames": null
+      },
+      "prepared": {
+        "revision": 13,
+        "same_owner": true,
+        "transport": "buffering",
+        "source": "local_file",
+        "muted": true,
+        "consent": true,
+        "endpoint": "gui_sink",
+        "error": null,
+        "device_epoch": 3,
+        "session_epochs": {
+          "session": 2,
+          "stream": 0
+        },
+        "frames": {
+          "source_position_frames": 1152,
+          "submitted_frames": 0,
+          "consumed_frames": 0,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate"
+        }
+      },
+      "playing": {
+        "revision": 15,
+        "same_owner": true,
+        "transport": "playing",
+        "source": "local_file",
+        "muted": false,
+        "consent": true,
+        "endpoint": "gui_sink",
+        "error": null,
+        "device_epoch": 3,
+        "session_epochs": {
+          "session": 2,
+          "stream": 0
+        },
+        "frames": {
+          "source_position_frames": 43776,
+          "submitted_frames": 43776,
+          "consumed_frames": 43776,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate"
+        }
+      },
+      "ended": {
+        "revision": 17,
+        "same_owner": true,
+        "transport": "idle",
+        "source": null,
+        "muted": true,
+        "consent": true,
+        "endpoint": "gui_sink",
+        "error": null,
+        "device_epoch": 3,
+        "session_epochs": {
+          "session": 2,
+          "stream": 1
+        },
+        "frames": {
+          "source_position_frames": 384000,
+          "submitted_frames": 384000,
+          "consumed_frames": 384000,
+          "backend_delay_frames": 0,
+          "consumption_basis": "alsa_client_estimate"
+        }
+      }
+    },
+    "capture": {
+      "frames": 384000,
+      "bytes": 1536000,
+      "expected_sha256": "f2c8f52948502f551512bdbbfa5e4fb5d6420236130515ef05def1af4392f59f",
+      "capture_sha256": "f2c8f52948502f551512bdbbfa5e4fb5d6420236130515ef05def1af4392f59f",
+      "wav_sha256": "79262b33f30f2d58a9aba30f77bb1d9a90d353dd4d23805f0ff0139f6918b594",
+      "queue_entry_before_failure": "local-1",
+      "queue_entry_after_stop": "local-1",
+      "playing_entry": "local-1",
+      "packaged_owners_before_quit": 1,
+      "packaged_owners_after_quit": 0,
+      "first_observed_playing_submission": 43776,
+      "gui_exit": 0
+    }
+  },
+  "screenshot_manifest": "screenshots-manifest.json",
+  "limits": [
+    "This development package predates the latest native hardware-gain and fixed-arm UI work. The Linux system route used a software file-to-null sink.",
+    "The capture checks client PCM bytes. It does not measure physical hardware presentation or named-device compatibility.",
+    "Network playback, correction import and profile switching were outside this local-file run. AC-37 also requires native macOS qualification."
+  ],
+  "checksums": {
+    "operator": "6dc86088eda0b448b0859b817dc75765658421143c5bc4f9d095434dc1652118",
+    "launcher": "89cbe61627182f45e1a84f0c179983a9ad484701a8e7fa9b6c62b953bbd2f3cc",
+    "observation": "bf38d4a0a8b16d04a114dfb5fcf19f69436b9eb5f1fc36f03be97cc99a208c51",
+    "log": "1f78b6bfab5b0273f35ed930e98af17e882260c065c2d34fbcb3d382e9e67219",
+    "screenshots": "766997c997d238eaf3a53c33d60caf406d23ddece918bcb2c358ffbe25d3e10c",
+    "text_test_red": "fb6446815db08eaff05049cf97c83618e4a904cf4967936120aa969b98271bab",
+    "text_tests_green": "7ac9533ace8a7d51303fe10095f99d2906c209934a00d9b877846df8cc6b5373"
+  },
+  "recovery_guidance": {
+    "observed_on_packaged_baseline": "Following the packaged hint without Stop left the failed local session retained. Selecting the new output and consenting succeeded. The next Start was rejected. The failed session still owned local-1 at revision 9. Core requires explicit takeover while a session remains.",
+    "operator_recovery": "The successful trial used the visible Stop button. The state after Stop was idle, muted and sessionless at revision 8. Queue selection remained local-1. The new session started with takeover unchecked and remained muted until the explicit Unmute click.",
+    "source_correction": "99b923feed9e094b96badf88eaa94bddf47037b9",
+    "shared_text": "The desktop recovery projection now names Stop for a retained failed local output. The source change has separate RED/GREEN evidence. The tested package and recovery screenshot predate that wording.",
+    "verification": "cargo test --locked --offline -p earph-desktop --lib gui::status::tests:: -- --test-threads=1 passed three tests. The specific retained-session test first failed on the prior message."
+  },
+  "earlier_trials": [
+    {
+      "trial": 1,
+      "outcome": "The plain Start after replacing and approving the output was rejected because the failed local session persisted. The operator retained the visible Rejected receipt and the state at revision 9.",
+      "log_sha256": "58f61a2a15639af7554da95da96c645130dc5fc003e0c083c5238a545882574d",
+      "partial_sha256": "4ba16ab7ebdf734d345c49515a8b077b44b1bd489913e50580c61acc6c59031c",
+      "visible_sha256": "10f2eb7e19ec7503ae439426f66ccd7e21f081ac9f3f0a1592b8e2df96a9cc8f"
+    },
+    {
+      "trial": 2,
+      "outcome": "Stop-first recovery, playback, byte equality and Quit exit 0 succeeded. The operator then incorrectly required the runtime metadata file to disappear. The final trial checks the packaged process exits and owner requests fail after Quit.",
+      "log_sha256": "1e2a559a5d5b9503ffb4c5a9db04c7d1a908777bd2800e78d579c9badcf87eac",
+      "partial_sha256": "11d7e482d6c67d6c3346eb21dc9c95de32250ddabf91ace31caa48f18d758a3a"
+    }
+  ]
+}

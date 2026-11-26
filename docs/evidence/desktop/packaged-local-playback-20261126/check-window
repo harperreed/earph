@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the Ubuntu-packaged GUI in a disposable X server with an ALSA file-to-null endpoint.
+# ABOUTME: Retains visible actions, read-only owner snapshots and exact samples outside the private home.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+  echo 'Usage: check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY' >&2
+  exit 2
+fi
+operator=$(realpath "$(dirname "$0")")
+observer=$(realpath "$operator/../linux-queue-visibility/observe.py")
+candidate=$(realpath "$2")
+echo "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df  $candidate/package.json" | sha256sum -c -
+mkdir -m 700 "$3"
+result=$(realpath "$3")
+docker run --pull=never --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --cpus 1 --memory 768m --pids-limit 128 --user "$(id -u):$(id -g)" \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=160m \
+  --mount "type=bind,src=$candidate,dst=/binset,readonly" \
+  --mount "type=bind,src=$operator/window.py,dst=/operator/window.py,readonly" \
+  --mount "type=bind,src=$observer,dst=/operator/observe.py,readonly" \
+  --mount "type=bind,src=$result,dst=/results" --entrypoint /bin/sh "$1" -ec '
+    umask 077
+    export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/xdg XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache XDG_DATA_HOME=/tmp/data
+    export DISPLAY=:82 WINIT_UNIX_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+    export GTK_A11Y=1 QT_ACCESSIBILITY=1 ACCESSKIT_BACKEND=unix LC_ALL=C.UTF-8
+    export ALSA_CONFIG_PATH=/tmp/local.conf GSETTINGS_SCHEMA_DIR=/tmp/schemas
+    unset WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK EARPH_RUNTIME
+    test ! -e /dev/snd && test ! -e /dev/dri
+    mkdir -m 700 /tmp/home /tmp/xdg /tmp/schemas /tmp/fb /tmp/.X11-unix
+    /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas --targetdir=/tmp/schemas /usr/share/glib-2.0/schemas
+    Xvfb "$DISPLAY" -screen 0 1350x2000x24 -nolisten tcp -fbdir /tmp/fb > /results/xvfb.log 2>&1 &
+    xvfb=$!
+    trap "kill $xvfb 2>/dev/null || true" EXIT
+    i=0
+    until xdpyinfo >/dev/null 2>&1; do i=$((i+1)); test "$i" -lt 80; sleep .1; done
+    dbus-run-session -- /usr/bin/python3 -B /operator/window.py
+' >"$result/operator.log" 2>&1

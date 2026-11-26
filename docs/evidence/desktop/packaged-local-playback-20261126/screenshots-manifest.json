@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "scope": "Uncropped private Xvfb frames, converted from XWD to PNG. Each listed text and screen rectangle came from the packaged application's accessibility tree.",
+  "screens": {
+    "first-launch": {
+      "file": "first-launch.png",
+      "sha256": "bd8cb80245f21510b50cb979e6c1644d7bab160391a654be7c7a73a8e5b5f47a",
+      "xwd_sha256": "2f6be9aa16210a370a83126458782e395c90bfd0589fa534906deac866b0ac7d",
+      "widgets": [
+        {
+          "text": "0 entries. Selected: none",
+          "bounds": [
+            8,
+            400,
+            142,
+            15
+          ]
+        },
+        {
+          "text": "Transport: Idle · Source: None · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            8,
+            86,
+            581,
+            15
+          ]
+        }
+      ]
+    },
+    "selected-track": {
+      "file": "selected-track.png",
+      "sha256": "908deed43a89f3d024caffc5b60f99e644c1dae44955370611c2ea07d556c13f",
+      "xwd_sha256": "4c2510fa364a96b4596dd97cd319b999e1e72f0ec9e4eb133bfa6b9e783cb30f",
+      "widgets": [
+        {
+          "text": "1: Local release proof.wav (local-1)",
+          "bounds": [
+            15,
+            425,
+            198,
+            15
+          ]
+        },
+        {
+          "text": "1 entries. Selected: local-1",
+          "bounds": [
+            8,
+            400,
+            150,
+            15
+          ]
+        }
+      ]
+    },
+    "recovery": {
+      "file": "recovery.png",
+      "sha256": "b1606af050aa64e54ff1971454af53e9c6a090590d1d8d0b04a6c70fbb6b80f1",
+      "xwd_sha256": "da2be25c47dbc8f36eebd391e8455ca4d0105a33c95ff719fa9c28136ed87ac8",
+      "widgets": [
+        {
+          "text": "Transport: Failed · Source: Some(LocalFile) · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            8,
+            104,
+            653,
+            15
+          ]
+        },
+        {
+          "text": "Check the connection or wait until the device is available. Retry this output or select another output, then approve it if prompted and start playback.",
+          "bounds": [
+            8,
+            50,
+            852,
+            15
+          ]
+        }
+      ]
+    },
+    "signal-path": {
+      "file": "signal-path.png",
+      "sha256": "d9ec662b5608a9641ada046b9b399201d65c900b2b87f069bbbc13790a40c95a",
+      "xwd_sha256": "719ee6be557cc4929190d6c0e9c0f51d471e7f6503a90dc564f826e484ca67bf",
+      "widgets": [
+        {
+          "text": "Requested output: Some(OutputConfiguration { backend: Alsa, route: System, endpoint: \"gui_sink\", device_id: DeviceId(\"private-file\"), profile_id: ProfileId(\"local\"), period_frames: 512, buffer_frames: 4096, volume_mode: Software, fidelity: CompatibleConversion })",
+          "bounds": [
+            8,
+            254,
+            1175,
+            30
+          ]
+        },
+        {
+          "text": "Backend: Alsa; client format: ObservedStreamFormatView { sample_rate_hz: 48000.0, channels: 2, representation: Signed16, bytes_per_frame: 4, interleaved: true }",
+          "bounds": [
+            8,
+            449,
+            940,
+            15
+          ]
+        },
+        {
+          "text": "Consumption boundary: alsa_client_estimate",
+          "bounds": [
+            8,
+            413,
+            259,
+            15
+          ]
+        }
+      ]
+    },
+    "playing": {
+      "file": "playing.png",
+      "sha256": "f12be866208a2717a227c52036570fe3a6e96ebbb8949839bda70b211506e9aa",
+      "xwd_sha256": "d74ae7b942f2dd49ef3b4c50f7d8632c55045b3688d567f33a64032ab15fba1d",
+      "widgets": [
+        {
+          "text": "Transport: Playing · Source: Some(LocalFile) · Muted: false · Effective software gain: finite · Finite setting: 0.000 dB",
+          "bounds": [
+            8,
+            86,
+            653,
+            15
+          ]
+        },
+        {
+          "text": "Source position: 384000 frames; submitted output: 384000 frames; consumed output: 384000 frames; audible source position: 384000 frames",
+          "bounds": [
+            8,
+            1425,
+            820,
+            15
+          ]
+        }
+      ]
+    }
+  }
+}
