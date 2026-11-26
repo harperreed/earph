@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "acceptance_ids": [
+    "AC-19"
+  ],
+  "requirement_ids": [
+    "SRC-05"
+  ],
+  "scope": "Normal macOS toolbar Play and Pause and Advanced Transport's server Play control.",
+  "source_commit": "7d310357bf2a8c363b981a0b132441a42a62f655",
+  "shared_rust_source": "7853cdb78852bdf85394cf511c20046e29c81aae",
+  "previous_receipt": "docs/evidence/desktop/server-queue-controls-macos-20261126.json",
+  "build": {
+    "platform": "arm64 macOS 27.2.1 (26B131)",
+    "compiler": "Apple Swift 6.4.2",
+    "swift_target": "arm64-apple-macosx26.0",
+    "warnings_as_errors": true,
+    "rust_bridge": "Private offline build from Cargo.lock using scripts/build-macos-desktop.",
+    "products_sha256": {
+      "desktop": "fc3e6a6a1a1f77caae69c98f171952faed3c111c2b30737bb3c9de60c7e91bed",
+      "engine": "3e444b874ce2b775567ebcf9c3e02ec00b08cdd62aa34e77c9aee011ee44b0b8",
+      "static_bridge": "567c01a97488a7118f1e6655ff6bac57f8f987a10c51dcfff77542ca10722a1a"
+    },
+    "test_sha256": {
+      "presentation": "77386d045e3a04b56f0cfc8adf6067a0d4883d1d30ed50b89a8ad6857b97d06e",
+      "rendered_controls": "4a4f04487a62eda44db59810c1d742637391487f543a5788ee1c86f289c17831",
+      "owner_integration": "323990c92523d2c96efae734eb47efec697d50eddcdc6863cb6563fb8dcefbb9"
+    },
+    "swift_files_sha256": {
+      "macos/Sources/Earph/ContentView.swift": "41b59e1b8d7a130af9e891b54bd2f7de327b0bd5cacc3f57e181563994f561c5",
+      "macos/Sources/Earph/Presentation.swift": "842d909c0727be59a72eabcaa19ecc39abaaab2937fb05d2272b7fb60d624370",
+      "macos/Sources/Earph/WorkflowViews.swift": "c16e72eabc52e8052e5cc501b1852bf80f65b88b81a9102ce067625e1bd17315",
+      "macos/Tests/PresentationTests.swift": "41a196c60e34e8d8dc5c5227451b188e6336f47c277da7a7fcc0a04788f708ac",
+      "macos/Tests/ViewPresentationTests.swift": "c75fdda1fa9f544f7c6d57f83f2d0e2deca6b10ca8472a387dd20fc9425c85e0"
+    }
+  },
+  "baseline": "On the integrated parent commit, a playing Sendspin presentation selected local sessions.pause. The regression assertion failed on the disposable Mac.",
+  "native_clicks": {
+    "input": "The production SwiftUI Play and Pause controls received two in-process AppKit clicks for each observation fixture.",
+    "method_for_every_submission": "sources.sendspin.command",
+    "cases": [
+      {
+        "phase": "streaming",
+        "offer": [
+          "play",
+          "pause"
+        ],
+        "editable": true,
+        "submitted": [
+          "play",
+          "pause"
+        ]
+      },
+      {
+        "phase": "awaiting_stream",
+        "offer": [
+          "play"
+        ],
+        "editable": true,
+        "submitted": [
+          "play"
+        ]
+      },
+      {
+        "phase": "reconnecting",
+        "offer": [],
+        "editable": true,
+        "submitted": []
+      },
+      {
+        "phase": "streaming",
+        "offer": [
+          "play",
+          "pause"
+        ],
+        "editable": false,
+        "submitted": []
+      }
+    ],
+    "click_count": 8,
+    "server_commands_submitted": 3,
+    "local_commands_submitted": 0
+  },
+  "native_view": "The existing two Next and Seek clicks, full ContentView construction, and detached controller close also passed.",
+  "local_queue": "A separate native Swift integration test launched the actual standalone Engine, appended and selected a silent file, closed and reattached, and quit the owner.",
+  "limits": [
+    "The playback button observations came from Swift fixtures. The Mac tests end at the submit callback for server commands.",
+    "The private owner test verified the local queue and the integrated native bridge with no selected audio output. It did not start a network session.",
+    "Music Assistant delivery, remote queue identity after rejoin, and a physical audio route are outside this Mac record."
+  ]
+}
