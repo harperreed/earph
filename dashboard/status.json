@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T14:34:35.802Z",
-  "headline": "The Mac candidate applies only the reviewed profile and reports its running kernel.",
-  "focus": "The packaged Ubuntu two-profile Apply trial and the Linux DSD track-switch optimization are in progress. The DSD baseline delivered all 4,102 carrier frames.",
-  "summary": "Local main at 0e09eea passes 34 of 59 requirements and 24 of 41 scenarios. The remaining items have partial evidence. Candidate bf86353 has the same totals.",
+  "updated_at": "2026-11-26T14:48:14.977Z",
+  "headline": "The Mac package quit cleanly twice. The Ubuntu window applied both saved profiles.",
+  "focus": "The frozen source at 8d5ba2d passed four targeted Rust tests and all 24 native desktop stages on Mac. Its combined Linux check is running.",
+  "summary": "Local main at 0e09eea and the candidate at 1b87865 each pass 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The unsigned Mac package and its private owner quit together",
+      "detail": "An AppKit termination request targeted the matching app. Both processes exited on the initial idle, muted launch. A cold relaunch opened a different owner, paused and muted. Both exited again. This exercised the application termination path without a menu click."
+    },
+    {
+      "title": "The Ubuntu window applied both saved profile caps while muted",
+      "detail": "The packaged desktop created, loaded, prepared and applied two bypass profiles to one local PCM session. Signal Path showed the configured profile after each Apply. The caps were −20 dB and −30 dB."
+    },
     {
       "title": "Mac Apply checked the selected profile ID, revision and digest",
       "detail": "All 24 native stages passed. Changing profiles discarded the old preparation. A refused discard kept the current selection and draft. A private owner advanced a saved profile from revision 1 to 2 and the stale catalog row stayed ineligible until refresh."
@@ -1734,8 +1742,8 @@
   ],
   "pending": [
     {
-      "title": "Physical timing and Mac GUI Quit still need direct checks",
-      "detail": "Private software captures verified Sendspin drift correction. The unsigned Linux desktop returned to paused and muted on the second cold launch. The Mac package repeat recorded its build revision and verified owner shutdown through the CLI."
+      "title": "Playback timing through a physical output remains open",
+      "detail": "Private software captures verified Sendspin drift correction. The packaged Ubuntu profile switch used silent, muted PCM. Audible transitions and independent device clocks still need measurements."
     },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
@@ -1747,6 +1755,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Distinct DSD tracks preserved all 4,102 carrier frames",
+      "detail": "On the private Linux software route, the first write for the second track recorded zero renderer allocations or frees. Creating its reader still took four allocations, and retiring the first track freed four allocations."
+    },
     {
       "title": "Mac diagnostics exported the running Darwin release",
       "detail": "The candidate’s redacted private-owner export reported Darwin 27.2.0, matching the running kernel."
