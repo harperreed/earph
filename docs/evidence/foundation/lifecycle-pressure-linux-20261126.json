@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "evidence_id": "lifecycle-pressure-linux-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": ["ARCH-05"],
+  "acceptance_ids": ["AC-05"],
+  "status": "partial",
+  "scope": "Distinct lifecycle events, Stop receipts and native software-output retirement under a held Linux worker event reader.",
+  "source_commit": "fce4d456b8c684ecf2d1e93f2f526319392d7353",
+  "binary_sha256": "d89b9158daaa29cca0c127e0bdf697025a430480766fb26f51d12a7bcb260320",
+  "test_command": "cargo test --locked -p earph-engine --lib lifecycle -- --test-threads=1",
+  "execution": "The integrated Cargo run built the test executable. The successful run invoked that exact executable with lifecycle --test-threads=1.",
+  "verified": {
+    "result": "All 8 tests passed.",
+    "stdout_sha256": "eee44bc8fd629bbc29bf6811bc5057374fa5695ed7b2a0429272d0dc89a78b4e",
+    "private_mount_wrapper_sha256": "7e4edf3ac6315ffe2ab3f7a409f4a85f96012a2d85a38b0d89b8a2712e857d64",
+    "pcm": "A one-slot receiver remained held through real ALSA file/null preparation. The worker preserved Ready, a typed resource failure and the matching Stop request and token. It submitted zero frames and the capture contained zero bytes.",
+    "native_fault": "A controlled OutputFault after a real file/null close reached the local PCM failure event and its following StopFailed receipt.",
+    "sendspin": "The real source entered Preparing, refused a seek and closed before the first host read. A successful file/null close reported RESOURCE_BUDGET_EXCEEDED. An injected close fault reported OUTPUT_FAULT. Both captures stayed empty.",
+    "other_cases": "Two tests exercised renderer progress. Three worker tests covered ordered safety admission, shutdown handoff and the stale Start fence."
+  },
+  "initial_run": {
+    "build_and_test_log_sha256": "7ceaf8c08500e05dc6617a66bc3eaa6ffc741748bb94dfced2d8492a167fb353",
+    "result": "Five tests passed and the three software-output cases failed.",
+    "cause": "The initial mount namespace supplied an untrusted root ancestor. The Engine correctly refused the output reservation. The corrected namespace supplied private caller-owned ancestors and disk-backed temporary storage."
+  },
+  "limits": [
+    "The Sendspin source remained in preparation with a private listener. This run did not qualify a streaming server, a renderer retirement handshake, a physical output or a playback deadline.",
+    "The close-fault trials inject the failure result after the real software adapter closes. They do not simulate hardware.",
+    "This record does not measure allocation or timing across the full audio path."
+  ]
+}
