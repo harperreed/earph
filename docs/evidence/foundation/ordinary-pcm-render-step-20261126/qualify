@@ -1,0 +1,47 @@
+#!/bin/bash
+# ABOUTME: Qualify a frozen ordinary PCM worker with the existing thread-local allocation counter.
+# ABOUTME: Stage read-only product inputs and retain the native test binary and file-access trace.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+    echo "Usage: qualify COMMIT NEW_OUTPUT_DIR PRIVATE_RUNNER" >&2
+    exit 2
+fi
+umask 077
+fixture=$(cd "$(dirname "$0")" && pwd)
+revision=$(git rev-parse "$1^{commit}")
+mkdir "$2"
+out=$(cd "$2" && pwd)
+runner=$(realpath "$3")
+command -v strace >/dev/null
+mkdir "$out/source"
+git archive "$revision" | tar -x -C "$out/source"
+cd "$out/source"
+cp "$fixture/whole_step.rs" crates/earph-engine/whole_step.rs
+python3 - <<'PY'
+from pathlib import Path
+p = Path("crates/earph-engine/src/worker.rs")
+s = p.read_text()
+marker = '    pub(super) fn settings(muted: bool) -> Settings {'
+assert s.count(marker) == 1, "expected the worker's private test module"
+p.write_text(s.replace(marker, '    include!("../whole_step.rs");\n\n' + marker))
+PY
+rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib crates/earph-engine/tests/support/allocations.rs -o "$out/libearph_step_allocations.rlib"
+cat > "$out/wrapper" <<'WRAPPER'
+#!/bin/bash
+set -eu
+if [[ " $* " == *" --crate-name earph_engine "* && " $* " == *" --test "* ]]; then
+    exec "$@" --extern "earph_step_allocations=$EARPH_STEP_ALLOCATOR"
+fi
+exec "$@"
+WRAPPER
+chmod 700 "$out/wrapper"
+export EARPH_STEP_ALLOCATOR="$out/libearph_step_allocations.rlib" RUSTC_WRAPPER="$out/wrapper"
+cargo test --offline --locked -p earph-engine --lib --no-run --message-format=json > "$out/build.jsonl" 2>"$out/build.log"
+worker=$(jq -r 'select(.reason=="compiler-artifact" and .executable and .target.name=="earph_engine" and .profile.test)|.executable' "$out/build.jsonl")
+test -x "$worker"
+ln "$worker" "$out/worker-test"
+sha256sum "$out/worker-test" > "$out/binary.sha256"
+"$runner" strace -f -yy -s 160 -e trace=read,pread64,readv,write,writev,futex -o "$out/syscalls.log" "$out/worker-test" --exact worker::tests::measure_complete_local_pcm_steps --nocapture > "$out/measured.log" 2>&1
+rg -F '1 passed; 0 failed' "$out/measured.log"
+rg 'EARPH_GROUP|EARPH_TOTAL' "$out/measured.log"
+python3 "$fixture/summarize.py" "$out" > "$out/summary.json"
