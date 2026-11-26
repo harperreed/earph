@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The local PCM decoder handed 98,305 frames to the renderer. Across 1,540 measured steps the renderer made zero Rust allocations, frees or source-file reads. All 393,220 captured bytes matched. Waiting for a decoder and joining two tracks still need separate allocation measurements. [Decoder handoff and full-step trace](../../evidence/foundation/local-pcm-decoder-handoff-20261126.json)
+
 - A disposable Linux VM reset halfway through activating an upgrade on ext4. After reboot, recovery restored 34 files and nine directories. The operator’s separate music file retained its digest. [Installer restart and recovery](../../evidence/packaging/guest-restart-20261126/verification.json)
 
 - Event pressure during Linux playback stopped a 4,096-frame source after 64 submitted frames. The host recovered all five transitions in order, including the source failure and its matching Stop receipt. [Captured output and event order](../../evidence/foundation/active-pcm-event-pressure-linux-20261126.json)
