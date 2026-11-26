@@ -1,0 +1,97 @@
+# ABOUTME: Saves and binds two local profiles using ordinary owner requests in the USB guest.
+# ABOUTME: Checks muted disconnect, restart and same-serial ports without issuing playback or gain changes.
+selector='{"backend":"alsa","route":"direct_hardware","device_id":"usb-test","manual_setup":null}'
+create_profile() {
+  name=$1
+  payload=$(jq -cn --arg name "$name" --argjson output "$selector" '
+    {domain:"pcm",sample_rate_hz:48000,channels:"stereo",precision:"float64",max_quantum_frames:64} as $port |
+    {method:"profiles.create",id:$name,draft:{name:$name,source_policy:"local_file",fidelity:"compatible_conversion",
+       output:($output+{manual_setup:$name}),volume:{mode:"software",software_cap_millidecibels:-10000,hardware_cap_millidecibels:null},
+       latency:{mode:"balanced",max_resident_bytes:268435456,max_preparation_bytes:268435456,max_latency_frames:null},corrections:[]},
+     graph:{graph:{schema_version:1,nodes:[{id:"input",kind:{kind:"input"},format:$port},{id:"output",kind:{kind:"output"},format:$port}],
+       edges:[{from:"input",to:"output",from_port:0,to_port:0}],"output":"output"},
+       processing:{kind:"float64",quantization:"round_ties_away_saturate_no_dither"}}}')
+  change "$payload"
+  jq -er '.receipt.result.value.profile_sha256' response >"$name.sha"
+}
+bind_profile() {
+  state
+  request "$(jq -cn --arg id "$1" --arg hash "$(cat "$1.sha")" --argjson epoch "$(jq .device_epoch state.json)" '
+    {method:"profiles.bind",id:$id,expected_profile_revision:1,profile_sha256:$hash,expected_device_epoch:$epoch}')" \
+    "$(jq -c '{owner_id,session_id,expected_revision:.revision}' state.json)"
+}
+resolve_profile() {
+  request "$(jq -cn --argjson output "$selector" --arg manual "${2:-}" '
+    {method:"profiles.resolve",output:$output,manual_profile_id:(if $manual=="" then null else $manual end)}')" '{}'
+  jq -ce --arg reason "$1" '.receipt.result.value | select(.reason==$reason)' response
+}
+safety() {
+  state
+  jq -ce '{configured_profile,output_consented,muted,software_gain_db,output,epochs,submitted:.playback.submitted_frames}
+    | select(.configured_profile==null and .output_consented and .muted and .submitted==0)' state.json
+}
+owner_start
+change "$(jq -cn --arg file "$PWD/silent.wav" '{method:"queue.append",path:$file}')"
+create_profile headphones
+create_profile speakers
+open_muted "$1" original
+prior=$hash
+safety >before
+resolve_profile no_verified_match
+bind_profile headphones
+jq -ce --arg hash "$prior" '.receipt.result.value | select(.profile_id=="headphones" and .device_identity_sha256==$hash)' response
+resolve_profile exact_device
+jq -e '.receipt.result.value.profile.id=="headphones"' response >/dev/null
+bind_profile speakers
+resolve_profile ambiguous
+jq -e '[.receipt.result.value.candidates[].id]==["headphones","speakers"]' response >/dev/null
+resolve_profile manual speakers
+jq -e '.receipt.result.value.profile.id=="speakers"' response >/dev/null
+safety >after
+cmp before after
+shutdown
+owner_start
+resolve_profile no_verified_match
+resolve_profile manual headphones
+open_muted "$2" twin
+twin=$hash
+test "$twin" != "$prior"
+resolve_profile no_verified_match
+change '{"method":"sessions.stop"}'
+open_muted "$1" same-port
+test "$hash" = "$prior"
+resolve_profile ambiguous
+bind_profile headphones
+busybox cp wire prior-bind.json
+busybox cp response prior-receipt.json
+touch /tmp/port-move
+echo MOVE_DAC_A
+tries=0
+while test -e /sys/bus/usb/devices/1-1; do tries=$((tries+1)); test "$tries" -lt 250; sleep 0.04; done
+resolve_profile no_verified_match
+if bind_profile speakers; then echo "lost PCM admitted Bind"; exit 1; fi
+jq -ce '.receipt | select(.status=="rejected" and
+  (.error.code=="CAPABILITY_UNSUPPORTED" or .error.code=="DEVICE_UNAVAILABLE")) | {status,error}' response
+earph-engine request --runtime "$runtime" <prior-bind.json >replay.json
+cmp prior-receipt.json replay.json
+resolve_profile manual speakers
+if ! change '{"method":"sessions.stop"}'; then
+  jq -ce '.receipt|select(.status=="failed" and .error.code=="OUTPUT_FAULT")|{status,error}' response
+fi
+change '{"method":"owner.shutdown"}'
+wait "$owner"
+echo REOPEN_AT_PORT_3
+tries=0
+until test -e /tmp/moved; do tries=$((tries+1)); test "$tries" -lt 250; sleep 0.04; done
+moved=$(cat /tmp/new-card)
+test "$moved" = "$1"
+owner_start
+open_muted "$moved" moved
+test "$hash" != "$prior"
+test "$hash" != "$twin"
+resolve_profile no_verified_match
+resolve_profile manual headphones
+safety
+shutdown
+if grep -q 'EARPH-GUEST-TWIN' "$runtime/"*json; then exit 1; fi
+echo "PORT_BOUND_PROFILES_OK original=$prior twin=$twin moved=$hash"
