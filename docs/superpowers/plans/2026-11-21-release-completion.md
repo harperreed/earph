@@ -615,7 +615,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `OBS-03` | in_progress / partial | Underruns, deadline misses, CPU load, and queue depth always report `unsupported`. | a |
 | `OBS-04` | in_progress / partial | The bundle attaches no environment, fixture, or test outcome. | a |
 | `COR-01` | implemented / partial | The target is free text. No AC-30 record exists for current source. | a |
-| `REL-01` | in_progress / partial | No SBOM exists. Two dual-license elections are unrecorded. One upstream notice and the Apple SDK distribution review stay open. | a, c |
+| `REL-01` | in_progress / partial | The SBOM and license elections are recorded. An unsigned Mac package has a [native archive inventory](../../evidence/packaging/macos-static-objects-20261126/verification.json). Final package attribution and legal review remain open. | a, c |
 | `REL-02` | in_progress / partial | Three candidates stay `unselected` with no recorded decision. No protocol version lock file exists. | a |
 | `REL-03` | in_progress / partial | No install, upgrade, rollback, or uninstall tool exists. Every candidate is unsigned. | a, c |
 | `REL-04` | not_started / not_run | No tool requires passing evidence for each requirement. No stress suite and no hardware matrix exist. | a, b |

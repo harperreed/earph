@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "scope": "Native archive members that contributed live instructions to the four executables in one unsigned macOS development package.",
+  "declared_build": {
+    "workspace_version": "0.1.0",
+    "target": "aarch64-apple-darwin",
+    "source_commit": "bb72df02372530d1bda6e40c0a4c52d094a895d7",
+    "source_archive_sha256": null,
+    "profile": "debug",
+    "rustc_version": "1.98.1"
+  },
+  "swift_target": "arm64-apple-macosx26.0",
+  "swift_version": "6.4.2",
+  "apple_linker": "ld-27106.1",
+  "cargo_lock_sha256": "ba36541fd80456747628727faec27f2a88a832a8d1aeae0fc5c0a4b92f138c6b",
+  "dependency_inventory_sha256": "318f855a1505b493a95f288c6f23466a6b2b87265d19aa632e136c6aedaef427",
+  "package": {
+    "manifest_sha256": "f7857aeed23aa162078bf0de08264d93ef3876ce02147b2c82cc6597f16f1c51",
+    "declared_build_sha256": "d7570af5f42190423364149960fb6be44a9681c698372ed7e7ff527cfff88747",
+    "signing": "unsigned",
+    "verification": {
+      "command": "earph-harness package-verify",
+      "status": "pass",
+      "authenticated": false,
+      "physical_output": false,
+      "stdout_sha256": "cccc3f86fdb2d1e7bdbb7dc2dc2fd5ab1e26ed7c40daa241361fd7fa0af506a9"
+    }
+  },
+  "reference": {
+    "crate": "aws-lc-sys",
+    "version": "0.47.0",
+    "registry_checksum": "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52",
+    "build_script_output": "cargo:rustc-link-lib=static=aws_lc_0_47_0_crypto",
+    "archive": {
+      "name": "libaws_lc_0_47_0_crypto.a",
+      "sha256": "28a2876966873823485a76d08c380a60509d01a6be51369d8096bfaf6a84f6bf"
+    }
+  },
+  "products": {
+    "earph": {
+      "package_path": "Earph.app/Contents/MacOS/earph",
+      "byte_length": 49970312,
+      "sha256": "ad83244e9e00f5fc90a9696a140590f8f831baa6a5ceea79444b7cf4ac15aa43",
+      "link_map_sha256": "31020e69c040adf993b7d5a4aa2be538c59cb47e3802e09863c0f16ac534dda3",
+      "text_section_bytes": 16569044,
+      "live_object_count": 627,
+      "rust_codegen_archive_objects": 450,
+      "standalone_or_linker_objects": 7,
+      "verified_native_archive_objects": 170,
+      "contributing_archives": [
+        "libaws_lc_sys-ed83656977a54145.rlib"
+      ]
+    },
+    "earph-engine": {
+      "package_path": "Earph.app/Contents/MacOS/earph-engine",
+      "byte_length": 51795552,
+      "sha256": "d0fdcf65c3b28bc6330b1f740a0f2d1572070b8da6f6a7e28c6267e99e841b60",
+      "link_map_sha256": "599dded80f669d1a330dd58939620baf8562dcb245e8f4018489910ba80a522a",
+      "text_section_bytes": 17097880,
+      "live_object_count": 623,
+      "rust_codegen_archive_objects": 450,
+      "standalone_or_linker_objects": 3,
+      "verified_native_archive_objects": 170,
+      "contributing_archives": [
+        "libaws_lc_sys-ed83656977a54145.rlib"
+      ]
+    },
+    "earph-desktop": {
+      "package_path": "Earph.app/Contents/MacOS/earph-desktop",
+      "byte_length": 159885072,
+      "sha256": "56b61118be1ff48d4821e85cef148dcfbd542feb1202f86949f5956e0ce8f68b",
+      "link_map_sha256": "2fc52803cda345518bc4264ed5682651842db94c205d71a22abaa86c1082a2fc",
+      "text_section_bytes": 50320344,
+      "live_object_count": 1018,
+      "rust_codegen_archive_objects": 823,
+      "standalone_or_linker_objects": 12,
+      "verified_native_archive_objects": 183,
+      "contributing_archives": [
+        "libearph_desktop.a"
+      ]
+    },
+    "earph-credential-helper": {
+      "package_path": "Earph.app/Contents/MacOS/earph-credential-helper",
+      "byte_length": 1687848,
+      "sha256": "caa5e959a5bb080c90b0299637a01d515075bc03f558fd5fb74eab860df46418",
+      "link_map_sha256": "c31372fae7d6c0806c2d401a22369d0bf69e84ad7f4166c504e78cc983522314",
+      "text_section_bytes": 590904,
+      "live_object_count": 71,
+      "rust_codegen_archive_objects": 68,
+      "standalone_or_linker_objects": 3,
+      "verified_native_archive_objects": 0,
+      "contributing_archives": []
+    }
+  },
+  "unique_native_archive_members": 183,
+  "member_inventory": {
+    "path": "members.json",
+    "sha256": "285909b52f3cafe7ce9321483d1f916dff783716c51f9b306afd3e39ec5234d1"
+  },
+  "method": [
+    "Capture an Apple linker map during each final link with -Wl,-map,PATH or the corresponding Swift -Xlinker arguments. Keep the linked files and their input archives.",
+    "Each map came from the recorded link job. The supplied product matched the file then at the map header path. The map has no embedded product digest, so an older map alone cannot identify a replacement at that path.",
+    "Run node read-link-map.mjs MAP EXECUTABLE REFERENCE_ARCHIVE for each product. Compare each executable digest with its entry in the verified package manifest.",
+    "Count an object when the live symbol table assigns it a positive-sized symbol inside __TEXT,__text. For non-Rust archive members, compare the entire input object with the same named member in the reference archive by SHA-256.",
+    "members.json groups the input object digests by the exact products to which they contributed instructions. Fresh build paths can change the linker map digest."
+  ],
+  "reader_verification": "check-reader links a real fixture with both archive members loaded. Only the live member appears. The reader rejects a different executable and a different reference object with the same name.",
+  "remaining_scope": [
+    "Other sections and standalone or linker-generated objects require separate attribution. The Rust object count uses the .rcgu.o naming convention.",
+    "Linux static objects and the final distribution candidates require their own inspection.",
+    "Apple SDK distribution and remaining notice questions require legal review."
+  ]
+}

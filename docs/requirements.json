@@ -1846,7 +1846,8 @@
         "evidence/packaging/nested-native-notices-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
-        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json",
+        "evidence/packaging/macos-static-objects-20261126/verification.json"
       ]
     },
     {
@@ -3239,7 +3240,8 @@
         "evidence/packaging/nested-native-notices-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
-        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json",
+        "evidence/packaging/macos-static-objects-20261126/verification.json"
       ],
       "requirement_ids": [
         "REL-01",
