@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "acceptance_ids": [
+    "AC-35",
+    "AC-37"
+  ],
+  "requirement_ids": [
+    "PROF-01",
+    "CTL-03"
+  ],
+  "scope": "Uninstalled macOS editor and owner, saved PCM intent, graph admission and cancellation on the integrated release candidate.",
+  "source_commit": "85104b7d645c3b55a278e01392ee1e33dd81a304",
+  "git_tree": "59ed059382ab8741d85e1ee6db990e5a6449fc74",
+  "source_archive_sha256": "3aff0cc5efa0b624475df22dc3007e295fb0638ba3600525768b0939fb883709",
+  "native": {
+    "system": "macOS 27.2.1 (26B131)",
+    "architecture": "arm64",
+    "rustc": "1.98.1",
+    "swift": "6.4.2",
+    "deployment_target": "arm64-apple-macosx26.0",
+    "binary_sha256": {
+      "profile-regression": "7657b8b37723a24900c90e06950bdc73cae298b4524a9c64160577b63bc37de5",
+      "earph-engine": "377f3a000040c042c34a1026479b4dd19fa15737431db2ec8c7b765751ba9cbd",
+      "earph-desktop": "1754eb6d0dbaeaaad50bada581f9d11546dc0110c18ff9a45bfdde85e32c8423",
+      "libearph_desktop.a": "d4ab56f5f2a8f35014cb4589d6b0441549117a7fa825688e40fd0ee406766012"
+    }
+  },
+  "build": "The native runner verified the git archive SHA-256 before extracting to a fresh directory. scripts/build-macos-desktop built the owner, regenerated UniFFI Swift bindings from the new desktop library and compiled the uninstalled Swift editor. Cargo used the private offline dependency cache.",
+  "observations": {
+    "revision_1": {
+      "profile_target": {
+        "channels": "mono",
+        "representation": "float64",
+        "sample_rate_hz": 96000
+      },
+      "latency": {
+        "max_latency_frames": null,
+        "max_preparation_bytes": 268435456,
+        "max_resident_bytes": 268435456,
+        "mode": "low_latency"
+      },
+      "graph_processing": {
+        "kind": "integer_bypass"
+      },
+      "reloaded_field": "The AppKit Name field accepted a local edit. A second load restored the owner's authored name and optional fields."
+    },
+    "revision_2": {
+      "name": "Renamed native target",
+      "profile_target": {
+        "channels": "mono",
+        "representation": "float64",
+        "sample_rate_hz": 96000
+      }
+    },
+    "revision_3": {
+      "profile_target": {
+        "channels": "mono",
+        "representation": "float64",
+        "sample_rate_hz": 96000
+      },
+      "graph_processing": {
+        "kind": "float64",
+        "output_representation": "signed24",
+        "quantization": "round_ties_away_saturate_no_dither"
+      },
+      "port_formats": [
+        "float64",
+        "float64"
+      ]
+    },
+    "owner_boundary": "The test checked muted state with no source and no selected output after both updates.",
+    "egui": "The shared editor exercised real accesskit selection and imported a Float64 graph destination marked unsupported. The profile editor retained Float64 as editable target intent.",
+    "source_of_native_profile_case": "macos/Tests/BatchIntegrationTests.swift::profileRegression",
+    "artifacts_sha256": {
+      "reloaded-profile.json": "9645436ea8dd49ba80b2f665398dfe47aadb5dd7157d57484858d348a2c24d21",
+      "editor-output.json": "a0d0a76dd8fcca416e9840dcd6cc43f25d38f9097b6f8ae74fc5559da47b5764",
+      "renamed-profile.json": "4020b820b25323432e0011a57003f4a06fbc59c791efcb231106ff78c30903b7",
+      "independent-graph.json": "002e7ed01c533f5328ea9de2c29bf05f93bb753031ccd00ef49d38f5c318d5fc"
+    }
+  },
+  "checks": {
+    "rust_test_names": [
+      "exact_pcm_target_survives_profile_serialization_without_changing_older_documents",
+      "session::graph::tests::two_bound_setups_require_manual_choice_and_selector_updates_invalidate_only_their_bindings",
+      "session::graph::tests::profile_preparation_cannot_resurrect_after_stop_or_emergency_mute",
+      "session::graph::tests::proven_source_completion_cancels_activation_without_an_output_fault",
+      "exact_target_requires_native_evidence_at_the_promised_boundary",
+      "system_core_audio_rejects_an_integer_client_target_before_reopen",
+      "core_audio_narrowing_budgets_the_old_ring_replacement_before_the_new_format",
+      "strict_profile_refuses_an_exact_target_at_a_different_rate",
+      "activation_requires_an_explicit_frame_limit_only_for_low_latency",
+      "fixed_profile_service_refuses_mode_policy_ramp_headroom_and_cancelled_source",
+      "racing_cancellation_retires_every_late_success",
+      "gui::profiles::tests::core_saved_intent_is_reviewable_without_loading_or_changing_the_local_draft",
+      "gui::profiles::tests::loading_saved_caps_requires_an_exact_millidecibel_roundtrip",
+      "gui::profiles::tests::plain_draft_requires_an_explicit_backend_and_numeric_caps",
+      "gui::profiles::tests::profile_draft_reaches_the_actual_core_command_consumer_with_exact_authored_values",
+      "gui::profiles::tests::saved_corrections_show_exact_documents_and_labeled_offline_facts",
+      "gui::graph_editor::tests::dirty_raw_buffer_disables_chain_actions_and_structural_errors_keep_last_intent",
+      "gui::graph_editor::tests::explicit_matrix_dimension_reset_keeps_a_matching_coefficient_shape",
+      "gui::graph_editor::tests::finite_scalar_display_preserves_small_authored_values",
+      "gui::graph_editor::tests::imported_branches_remain_exact_and_never_offer_chain_mutation",
+      "gui::graph_editor::tests::integer_controls_display_and_accept_values_without_float_rounding",
+      "gui::graph_editor::tests::mono_matrix_insertion_uses_the_authored_channel_count",
+      "gui::graph_editor::tests::no_edit_frame_preserves_arbitrary_storage_order_and_large_delay_integer",
+      "gui::graph_editor::tests::pending_raw_status_tracks_accept_and_restore_without_replacing_canonical_early",
+      "gui::graph_editor::tests::raw_accept_uses_core_deserializer_and_preserves_last_valid_draft",
+      "gui::graph_editor::tests::raw_rejects_unknown_fields_nonfinite_and_excess_storage_without_replacing_intent",
+      "gui::graph_editor::tests::raw_widget_accepts_only_explicit_valid_edits_and_restores_canonical_on_request",
+      "gui::graph_editor::tests::renderer_adds_reorders_and_removes_real_chain_nodes",
+      "gui::graph_editor::tests::renderer_change_signal_requires_a_changed_canonical_intent",
+      "gui::graph_editor::tests::serial_convolution_reference_survives_rendering_without_asset_claims",
+      "gui::graph_editor::tests::src_preset_control_uses_the_typed_responsive_variant",
+      "gui::graph_editor::tests::structured_format_and_processing_controls_preserve_typed_values",
+      "gui::graph_editor::tests::structured_parameters_reach_the_real_core_json_consumer",
+      "gui::graph_editor::tests::verified_fir_insertion_checks_its_actual_predecessor_and_preserves_the_draft_on_failure",
+      "gui::graph_editor::tests::verified_fir_insertion_uses_the_canonical_chain_and_keeps_processing_explicit",
+      "gui::workflow::tests::saved_profile_receipt_must_retain_the_requested_pcm_target",
+      "profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attachment",
+      "actual_graph_inspection_requires_each_nullable_observation",
+      "all_controlled_core_result_branches_decode_and_keep_exact_bytes",
+      "controlled_output_activity_keeps_u64_totals_and_requires_nullable_samples",
+      "controlled_playback_observations_preserve_nulls_and_omitted_processing_fields",
+      "controlled_profile_graph_and_package_objects_reject_unknown_fields_and_missing_nulls",
+      "controlled_streaming_runtime_and_observed_device_format_remain_separate",
+      "graph_diagnostic_requires_nullable_target_keys_and_rejects_unknowns",
+      "integrated_state_and_capabilities_decode_without_dropping_new_fields",
+      "new_state_and_capability_keys_are_required_even_when_nullable",
+      "non_null_correction_preview_consumes_the_actual_normalization_enum",
+      "output_activity_capabilities_require_the_actual_scope_and_boundary",
+      "package_failure_preserves_its_typed_issue_and_explicit_null_object",
+      "streaming_graph_producer_fields_require_explicit_nullable_src_observations"
+    ],
+    "passed_rust_tests": 50,
+    "swift": "The uninstalled regression binary linked the shipped views and freshly generated Swift bindings. Its private profile case passed with warnings treated as errors.",
+    "clippy": "cargo clippy --locked --offline -p earph-core -p earph-engine -p earph-desktop --all-targets -- -D warnings"
+  },
+  "reproduction": {
+    "build": "scripts/build-macos-desktop --output NEW_DIRECTORY",
+    "swift": "Use the regression build command in scripts/build-macos-desktop. Run regressions PRIVATE_RUNTIME NEW_DIRECTORY/products/earph-engine PRIVATE_ARTIFACT_DIR profile.",
+    "rust_shell": [
+      "cargo test --locked --offline -p earph-core --test profiles exact_pcm_target_survives_profile_serialization_without_changing_older_documents -- --exact",
+      "cargo test --locked --offline -p earph-core --lib session::graph::tests::two_bound_setups_require_manual_choice_and_selector_updates_invalidate_only_their_bindings -- --exact",
+      "cargo test --locked --offline -p earph-core --lib session::graph::tests::profile_preparation_cannot_resurrect_after_stop_or_emergency_mute -- --exact",
+      "cargo test --locked --offline -p earph-core --lib session::graph::tests::proven_source_completion_cancels_activation_without_an_output_fault -- --exact",
+      "for case in exact_target_requires_native_evidence_at_the_promised_boundary system_core_audio_rejects_an_integer_client_target_before_reopen core_audio_narrowing_budgets_the_old_ring_replacement_before_the_new_format strict_profile_refuses_an_exact_target_at_a_different_rate activation_requires_an_explicit_frame_limit_only_for_low_latency fixed_profile_service_refuses_mode_policy_ramp_headroom_and_cancelled_source racing_cancellation_retires_every_late_success; do",
+      "    cargo test --locked --offline -p earph-engine --test graph_service \"$case\" -- --exact",
+      "done",
+      "cargo test --locked --offline -p earph-desktop --lib gui::profiles::tests -- --test-threads=1",
+      "cargo test --locked --offline -p earph-desktop --lib gui::graph_editor::tests -- --test-threads=1",
+      "cargo test --locked --offline -p earph-desktop --lib gui::workflow::tests::saved_profile_receipt_must_retain_the_requested_pcm_target -- --exact",
+      "cargo test --locked --offline -p earph-desktop --test gui_profiles_widgets --test projection_t12 -- --test-threads=1"
+    ]
+  },
+  "log_sha256": {
+    "export.log": "ce8ae5285060f623cc34c51aa7d42ee34600cf050bb174d3793f22cd7d0daea3",
+    "products.log": "b9c39fbe5781304260c29774f2a46a4e6dac8770bdd4a208946b6a9e2eaf40dd",
+    "profile.log": "1fccd6fe8896a1b529191cbafcfa61502966b7d08128bc2f6c069d2656249418",
+    "rust.log": "8418b62d58b0ac3083d08727a52f34203da8b164d13bbe146dbc872e9ec5c327",
+    "clippy.log": "9cdd80db10e251c061567637296295d36f1b1ad7c9b9240695edd0c30e2c07dd",
+    "native-version.log": "b3fb9ffba5eb39a01aa1e58ae5cf2cb240a6076f6b56bcecb97ef21caba7bf3b"
+  },
+  "limits": [
+    "The fixed-width worker cancellation regression is Linux-only. The native checks cover Core cancellation and graph-service retirement.",
+    "The Core Audio cases use owned observations in memory. They establish admission and budget semantics. Physical format negotiation and conversion during playback require separate evidence.",
+    "The egui accessibility checks ran on macOS. This receipt covers native AppKit interaction and the shared editor code. Linux display and installed-product behavior are outside this run."
+  ]
+}
