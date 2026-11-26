@@ -67,7 +67,10 @@ struct BatchIntegrationTests {
             } else {
                 if mode == "all" { try diagnosticControls(store, directory: directory) }
                 if mode != "profile" { try batchRegression(store, runtime: runtime, directory: directory) }
-                if mode != "batch" { try profileRegression(store, directory: directory) }
+                if mode != "batch" {
+                    try profileRegression(store, directory: directory)
+                    try correctionDraftRegression(store, directory: directory)
+                }
                 try silent(store)
             }
             let cleanup = NativeController()
@@ -362,6 +365,101 @@ struct BatchIntegrationTests {
     }
 
     @MainActor
+    static func correctionDraftRegression(_ store: ControllerStore, directory: URL) throws {
+        try waitStore(store) { store.flag("control_edit_available") }
+        let displayed = NativeActions(store: store, snapshot: store.snapshot)
+        func correctionForm(_ actions: NativeActions) -> CorrectionView {
+            CorrectionView(store: store, actions: actions, profileDraft: {
+                try profileDraftDocument(["name": "Edited correction", "backend": "core_audio", "route": "system",
+                                          "device": "offline", "mode": "software", "fidelity": "compatible_conversion",
+                                          "software_cap": "-20000", "latency": "balanced",
+                                          "resident": "268435456", "preparation": "268435456"])
+            }, profileID: "draft-review", loadedReference: .null)
+        }
+        let form = correctionForm(displayed)
+        let first = "Preamp: -6 dB\nFilter 1: ON PK Fc 100 Hz Gain 2 dB Q 1\n"
+        let second = "Preamp: -9 dB\nFilter 1: ON PK Fc 200 Hz Gain 1 dB Q 1\n"
+        func request(_ text: String) -> JSONValue {
+            .object(["source": .object(["kind": .string("text"), "format": .string("autoeq"), "text": .string(text)]),
+                     "context": .object(["sample_rate_hz": .uint(48000), "channels": .string("stereo"), "quantum_frames": .uint(256)]),
+                     "metadata": .object([:]), "fir_preamp": .null])
+        }
+        try require(displayed.value("local_review")["correction_preview"] == .null, "Start from a form without a visible preview")
+        let firstDraft: JSONValue = .object(["text": .string(first)])
+        let secondDraft: JSONValue = .object(["text": .string(second)])
+        form.saveDraft(firstDraft)
+        try require(store.submitCorrectionPreview(request(first), draft: firstDraft, captured: displayed.snapshot), "Submit the first correction")
+        try waitStore(store) { store.flag("correction_preview_current") }
+        // The edit originates from the displayed form, before it receives the completed preview.
+        form.saveDraft(firstDraft)
+        try require(store.correctionPreviewDraft == firstDraft, "Redisplaying the same draft must keep its review")
+        form.saveDraft(secondDraft)
+        try require(store.correctionPreviewDraft == nil, "An edit must immediately disable import")
+        try waitStore(store) { !store.flag("correction_preview_current") && store.value("local_review")["correction_preview"] == .null }
+        try require(store.submitCorrectionPreview(request(second), draft: secondDraft, captured: store.snapshot), "Review the edited correction")
+        try waitStore(store) {
+            store.flag("correction_preview_current") && store.value("local_review")["correction_preview"]["input"]["source_text"].string == second
+        }
+        let preview = store.value("local_review")["correction_preview"]
+        try write(preview, to: directory.appendingPathComponent("edited-correction-preview.json"))
+        let reviewed = NativeActions(store: store, snapshot: store.snapshot)
+        try require(store.canUseCorrectionPreview(secondDraft, displayed: reviewed.snapshot), "The completed edited preview must enable import")
+        let invalid: JSONValue = .object(["source": request(first)["source"],
+                                         "context": .object(["sample_rate_hz": .uint(4_294_967_296), "channels": .string("stereo"), "quantum_frames": .uint(256)]),
+                                         "metadata": .object([:]), "fir_preamp": .null])
+        let valid = correctionForm(NativeActions(store: store, snapshot: store.snapshot))
+        try require(store.submitCorrectionPreview(invalid, draft: firstDraft, captured: store.snapshot), "Queue the out-of-range preview")
+        try require(!store.canUseCorrectionPreview(firstDraft, displayed: reviewed.snapshot), "Local admission cannot authorize the earlier capture")
+        try require(!valid.importCorrection(update: false, draft: firstDraft), "A stale form cannot dispatch an import")
+        try waitStore(store) { store.correctionPreviewDraft == nil && store.error != nil }
+        try require(!store.canUseCorrectionPreview(firstDraft, displayed: reviewed.snapshot), "A rejected preview must keep the earlier capture unusable")
+        try require(!valid.importCorrection(update: false, draft: firstDraft), "A stale form cannot dispatch an import")
+        try require(store.flag("correction_preview_current") && store.value("local_review")["correction_preview"] == preview,
+                    "The native rejection must leave the old capture present for this regression")
+        store.dismissError()
+        try require(store.submitCorrectionPreview(request(second), draft: secondDraft, captured: store.snapshot), "Retry the valid preview")
+        try waitStore(store) { store.canUseCorrectionPreview(secondDraft, displayed: store.snapshot) }
+        let reviewedForm = correctionForm(NativeActions(store: store, snapshot: store.snapshot))
+        try require(reviewedForm.importCorrection(update: false, draft: secondDraft), "The fresh reviewed import must dispatch")
+        try waitStore(store) { store.value("profiles")["record"]["profile"]["id"].string == "draft-review" }
+        let saved = store.value("profiles")["record"]["corrections"].array
+        try require(saved.count == 1, "The owner must save exactly one correction")
+        let text = saved[0]["document_json"].string ?? ""
+        let document = try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+        try require(document == preview["report"], "The owner must save the edited source's reviewed report")
+        try write(document, to: directory.appendingPathComponent("saved-correction.json"))
+
+        guard let savedRevision = store.value("receipts").array.last(where: {
+            $0["method"].string == "profiles.import_correction" && $0["presentation"].string?.lowercased() == "applied"
+        })?["outcome"]["revision"].uint else { throw RegressionFailure.message("Missing the import's owner revision") }
+        try require(store.send("refresh"), "Read the committed owner revision before the next preview")
+        try waitStore(store) { store.snapshot?.state["revision"].uint == savedRevision && store.flag("control_edit_available") }
+        let impulse = directory.appendingPathComponent("owned-impulse.wav")
+        // A mono IEEE float32 impulse of 0.5 in little-endian WAV order.
+        try monoWAV(format: 3, bits: 32, samples: Data([0, 0, 0, 0x3f])).write(to: impulse, options: .withoutOverwriting)
+        let fir: JSONValue = .object(["source": .object(["kind": .string("fir"), "path": .string(impulse.path), "purpose": .string("correction")]),
+                                      "context": .object(["sample_rate_hz": .uint(48000), "channels": .string("mono"), "quantum_frames": .uint(256)]),
+                                      "metadata": .object([:]), "fir_preamp": .int(-6)])
+        try require(store.submitCorrectionPreview(fir, draft: fir, captured: store.snapshot), "Submit the generated FIR")
+        try waitStore(store) { store.canUseCorrectionPreview(fir, displayed: store.snapshot) }
+        let firForm = correctionForm(NativeActions(store: store, snapshot: store.snapshot))
+        try require(firForm.preview["kind"].string == "fir", "The displayed capture must permit FIR verification")
+        try require(store.submitCorrectionPreview(invalid, draft: firstDraft, captured: store.snapshot), "Queue the rejected FIR replacement")
+        try require(!firForm.verifyFIR(draft: firstDraft), "Pending admission must not verify a stale FIR")
+        try waitStore(store) { store.correctionPreviewDraft == nil && store.error != nil }
+        try require(!firForm.verifyFIR(draft: firstDraft), "Native rejection must not verify a stale FIR")
+        try require(store.value("local_review")["fir_asset"] == .null, "The owner must not publish the stale asset")
+        store.dismissError()
+        try require(store.submitCorrectionPreview(fir, draft: fir, captured: store.snapshot), "Review the FIR again")
+        try waitStore(store) { store.canUseCorrectionPreview(fir, displayed: store.snapshot) }
+        try require(correctionForm(NativeActions(store: store, snapshot: store.snapshot)).verifyFIR(draft: fir), "Verify the freshly reviewed FIR")
+        try waitStore(store) { store.value("local_review")["fir_asset"] != .null }
+        try write(store.value("local_review")["fir_asset"], to: directory.appendingPathComponent("verified-correction-fir.json"))
+
+        try silent(store)
+    }
+
+    @MainActor
     static func profileRegression(_ store: ControllerStore, directory: URL) throws {
         store.dismissError()
         try waitStore(store) { store.flag("control_edit_available") && store.error == nil && store.value("error") == .null }
@@ -511,11 +609,15 @@ struct BatchIntegrationTests {
     }
     static func write(_ value: JSONValue, to file: URL) throws { try Data(value.encoded(pretty: true).utf8).write(to: file, options: .withoutOverwriting) }
     static func silentWAV() -> Data {
+        monoWAV(format: 1, bits: 16, samples: Data(repeating: 0, count: 16))
+    }
+    static func monoWAV(format: UInt16, bits: UInt16, samples: Data) -> Data {
         var data = Data("RIFF".utf8)
         func u16(_ value: UInt16) { data.append(UInt8(value & 255)); data.append(UInt8(value >> 8)) }
         func u32(_ value: UInt32) { for shift in stride(from: 0, to: 32, by: 8) { data.append(UInt8((value >> shift) & 255)) } }
-        u32(52); data.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1)
-        u32(48000); u32(96000); u16(2); u16(16); data.append(Data("data".utf8)); u32(16); data.append(Data(repeating: 0, count: 16))
+        u32(36 + UInt32(samples.count)); data.append(Data("WAVEfmt ".utf8)); u32(16); u16(format); u16(1)
+        u32(48000); u32(48000 * UInt32(bits / 8)); u16(bits / 8); u16(bits); data.append(Data("data".utf8))
+        u32(UInt32(samples.count)); data.append(samples)
         return data
     }
 }

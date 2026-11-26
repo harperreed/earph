@@ -23,7 +23,7 @@ struct CorrectionView: View {
     var record: JSONValue { actions.value("profiles")["record"] }
     var asset: JSONValue { actions.value("local_review")["fir_asset"] }
     var reference: JSONValue { .object(["id": record["profile"]["id"], "revision": record["profile"]["revision"], "profile_sha256": record["profile_sha256"]]) }
-    var ready: Bool { actions.flag("control_edit_available") && actions.flag("correction_preview_current") && !store.graphDirty }
+    var ready: Bool { store.canUseCorrectionPreview(draftFields, displayed: actions.snapshot) }
     var body: some View {
         GroupBox("Correction Source and Provenance") {
             VStack(alignment: .leading) {
@@ -50,15 +50,15 @@ struct CorrectionView: View {
                 }.formStyle(.grouped)
                 HStack {
                     Button("Preview Source") { previewSource() }.disabled(!actions.flag("control_edit_available"))
-                    Button("Cancel Local Preview") { actions.send("invalidate_correction") }.disabled(!actions.flag("local_correction_pending"))
+                    Button("Cancel Local Preview") { store.cancelCorrectionPreview() }.disabled(!actions.flag("local_correction_pending"))
                 }
                 Text(actions.value("local_review")["local_correction_status"].text)
                 ExactObservation("Captured Correction Preview", value: preview)
                 HStack {
-                    Button("Import as New Profile") { importCorrection(update: false) }
-                    Button("Import into Loaded Revision") { importCorrection(update: true) }.disabled(loadedReference == .null)
+                    Button("Import as New Profile") { importCorrection(update: false, draft: draftFields) }
+                    Button("Import into Loaded Revision") { importCorrection(update: true, draft: draftFields) }.disabled(loadedReference == .null)
                     Button("Verify FIR Asset") {
-                        actions.command("profile_action", method: "assets.import_fir", fields: ["path": preview["path"], "purpose": preview["manifest"]["asset"]["purpose"]])
+                        verifyFIR(draft: draftFields)
                     }.disabled(preview["kind"].string != "fir")
                 }.disabled(!ready)
                 Text("The Engine rereads a FIR path. Local parser facts do not prove native playback, privacy, or redistribution rights.")
@@ -84,16 +84,20 @@ struct CorrectionView: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { restoreDraft() }
-        .onDisappear { store.drafts["correction"] = draftFields }
-        .onChange(of: draftIdentity) { _, _ in
-            if store.drafts["correction"] != draftFields && preview != .null { actions.send("invalidate_correction") }
-            store.drafts["correction"] = draftFields
-        }
+        .onDisappear { saveDraft(draftFields) }
+        .onChange(of: draftIdentity) { _, _ in saveDraft(draftFields) }
         .onChange(of: actions.value("local_draft")["correction_request"]) { _, request in load(request) }
     }
     var draftIdentity: [String] { [format, source, path, text, rate, channels, quantum, preamp, purpose ? "true" : "false"] + metadataKeys.map { metadata[$0] ?? "" } }
     var draftFields: JSONValue {
         .object(["format": .string(format), "source": .string(source), "path": .string(path), "text": .string(text), "rate": .string(rate), "channels": .string(channels), "quantum": .string(quantum), "preamp": .string(preamp), "purpose": .bool(purpose), "metadata": .object(metadata.mapValues(JSONValue.string))])
+    }
+    func saveDraft(_ fields: JSONValue) {
+        guard store.drafts["correction"] != fields else { return }
+        store.drafts["correction"] = fields
+        if store.correctionPreviewDraft != nil || preview != .null || actions.flag("local_correction_pending") {
+            store.cancelCorrectionPreview()
+        }
     }
     func restoreDraft() {
         guard let fields = store.drafts["correction"] else { return }
@@ -125,15 +129,25 @@ struct CorrectionView: View {
                 guard let number = Double(preamp), number.isFinite else { throw DraftError.invalid("FIR preamp must be a finite number.") }
                 firPreamp = .double(number)
             }
-            actions.send("preview_correction", fields: ["request": .object([
+            store.submitCorrectionPreview(.object([
                 "source": .object(input), "context": .object(["sample_rate_hz": .uint(try wholeNumber(rate, name: "Sample rate")), "channels": .string(channels), "quantum_frames": .uint(try wholeNumber(quantum, name: "Quantum frames"))]), "metadata": .object(meta), "fir_preamp": firPreamp
-            ])])
+            ]), draft: draftFields, captured: actions.snapshot)
         }
     }
-    func importCorrection(update: Bool) {
-        store.perform {
+    @discardableResult
+    func verifyFIR(draft: JSONValue) -> Bool {
+        guard store.canUseCorrectionPreview(draft, displayed: actions.snapshot), preview["kind"].string == "fir" else { return false }
+        return actions.command("profile_action", method: "assets.import_fir", fields: ["path": preview["path"], "purpose": preview["manifest"]["asset"]["purpose"]])
+    }
+    @discardableResult
+    func importCorrection(update: Bool, draft: JSONValue) -> Bool {
+        guard store.canUseCorrectionPreview(draft, displayed: actions.snapshot) else { return false }
+        do {
             if update && loadedReference["id"].string != profileID { throw DraftError.invalid("Keep the exact loaded profile ID before importing an update.") }
-            actions.command("profile_action", method: "profiles.import_correction", fields: ["id": .string(profileID), "expected_profile_revision": update ? loadedReference["revision"] : .null, "draft": try profileDraft(), "input": preview["input"]])
+            return actions.command("profile_action", method: "profiles.import_correction", fields: ["id": .string(profileID), "expected_profile_revision": update ? loadedReference["revision"] : .null, "draft": try profileDraft(), "input": preview["input"]])
+        } catch {
+            store.error = error.localizedDescription
+            return false
         }
     }
     func load(_ request: JSONValue) {

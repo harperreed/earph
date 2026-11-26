@@ -26,6 +26,34 @@ final class ControllerStore: ObservableObject {
     private var filePendingObserved = false
     private var canonicalGraph: String?
     var drafts: [String: JSONValue] = [:]
+    private struct CorrectionSubmission {
+        let id: UUID
+        let draft: JSONValue
+        var accepted = false
+    }
+    @Published private var correctionSubmission: CorrectionSubmission?
+    var correctionPreviewDraft: JSONValue? { correctionSubmission?.draft }
+    func cancelCorrectionPreview() {
+        correctionSubmission = nil
+        send("invalidate_correction")
+    }
+    @discardableResult
+    func submitCorrectionPreview(_ request: JSONValue, draft: JSONValue, captured: NativeSnapshot?) -> Bool {
+        let id = UUID()
+        guard send("preview_correction", fields: ["request": request], captured: captured, submissionID: id) else {
+            correctionSubmission = nil
+            return false
+        }
+        correctionSubmission = CorrectionSubmission(id: id, draft: draft)
+        return true
+    }
+    func canUseCorrectionPreview(_ draft: JSONValue, displayed: NativeSnapshot?) -> Bool {
+        guard let submission = correctionSubmission, submission.accepted, submission.draft == draft,
+              !graphDirty, flag("control_edit_available"), flag("correction_preview_current"),
+              displayed?.flag("control_edit_available") == true, displayed?.flag("correction_preview_current") == true,
+              let shown = displayed?.root["local_review"]["correction_preview"], shown != .null else { return false }
+        return shown == value("local_review")["correction_preview"]
+    }
     var graphDirty: Bool { graphText != canonicalGraph }
 
     init() {
@@ -125,6 +153,16 @@ final class ControllerStore: ObservableObject {
             }
             if completedKinds.contains(where: { ["graph_accept_json", "graph_reset", "graph_restore", "graph_load_profile", "profile_draft_reset"].contains($0) }), snapshot.root["local_draft"]["graph_error"] == .null {
                 graphText = canonicalGraph ?? ""
+            }
+        }
+        for completion in completed where completion.kind == "preview_correction" {
+            guard let current = correctionSubmission, completion.submissionID == current.id else { continue }
+            // A successful submission clears the previous capture before the new file worker can finish.
+            if case .snapshot(let started) = completion.outcome, started.root["action_error"] == .null,
+               started.flag("local_correction_pending"), started.root["local_review"]["correction_preview"] == .null {
+                correctionSubmission?.accepted = true
+            } else {
+                correctionSubmission = nil
             }
         }
         for completion in completed where completion.kind == "play_local" {
