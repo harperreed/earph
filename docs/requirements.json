@@ -456,7 +456,9 @@
         "docs/sendspin-runtime.md",
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/network/ac16-linux-20261126/sendspin-transcript.json",
-        "evidence/network/ac16-linux-20261126/protocol-version-lock.json"
+        "evidence/network/ac16-linux-20261126/protocol-version-lock.json",
+        "evidence/network/ac16-macos-bonjour-20261126/sendspin-discovery.json",
+        "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json"
       ]
     },
     {
@@ -537,7 +539,8 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/desktop/server-queue-controls-macos-20261126.json",
         "evidence/desktop/server-playback-controls-macos-20261126.json",
-        "evidence/network/ac19-linux-20261126/queue-authority-events.json"
+        "evidence/network/ac19-linux-20261126/queue-authority-events.json",
+        "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json"
       ]
     },
     {
@@ -2121,10 +2124,12 @@
         "sendspin-transcript.json",
         "protocol-version-lock.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/network/ac16-linux-20261126/sendspin-transcript.json"
+        "evidence/network/ac16-linux-20261126/sendspin-transcript.json",
+        "evidence/network/ac16-macos-bonjour-20261126/sendspin-discovery.json",
+        "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json"
       ],
       "requirement_ids": [
         "SRC-02",
