@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T17:27:14.533Z",
-  "headline": "Drop music files or folders into your queue on Linux and Mac.",
+  "updated_at": "2026-11-26T17:58:44.902Z",
+  "headline": "Earph now explains why a track can’t play and which version to try.",
   "focus": "Normal PCM playback works in software tests with WAV, FLAC and AIFF files. Next we’ll switch tracks on Bluetooth headphones and listen for skips.",
-  "summary": "Dropping music adds songs to the queue without starting playback. On Linux, each row shows the track name and explains when Earph can’t read the file. Highlight a song and press Play to start it. The installed player is still on hold, and DSD playback to a real DAC remains unavailable.",
+  "summary": "For a surround track, Earph suggests a mono or stereo copy. For an 8-bit track, it lists the supported integer depths of 16, 24 and 32 bits. You can drop files or folders into the queue on Linux and Mac. The installed player remains on hold. DSD playback to a real DAC is still unavailable.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Playback formats and USB setup selection passed private checks",
+      "detail": "Linux captured all 36,000 stereo frames from two queued WAVs in order. Three unsupported files stayed silent. In a separate Linux guest, a known USB port matched its saved setup. When two setups shared it, Earph asked the listener to choose. Physical DAC and headphone tests remain open."
+    },
     {
       "title": "Queue drops and readable track rows passed the desktop checks",
       "detail": "The Linux workspace check passed with the two installer interruption tests excluded. Native Mac checks passed. Linux showed “Couldn’t read this file” for a missing track and stayed muted."
@@ -1783,6 +1787,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Both desktops show sample rate changes along the signal path",
+      "detail": "The inspectors showed where audio changed from 48 to 44.1 kHz and back to 48 kHz. The Linux check passed with two installer interruption tests excluded. The Mac passed the native desktop checks. Local main passes 34 of 59 requirements and 24 of 41 scenarios. The index links 362 records in 978 places."
+    },
     {
       "title": "Files and folders arrive in drop order",
       "detail": "A Linux drag added a file, a folder’s song and a third file in order. The Mac app registered its drop destination and processed the same sequence in a private test. A Finder drag remains untested."
