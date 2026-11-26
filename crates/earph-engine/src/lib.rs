@@ -11,6 +11,7 @@ mod devices;
 pub use devices::measured::command as review_capture;
 mod directory;
 pub use devices::{DeviceDiscoveryHelper, run_helper as run_device_query_helper};
+mod diagnostic_writer;
 mod graph;
 mod host;
 mod ipc;
@@ -232,15 +233,17 @@ impl EngineOwner {
             sendspin,
         } = self;
         let _owner_lock = _lock;
-        host::serve(
+        let mut retirement = host::DsdRetirementEvidence::default();
+        let serving = host::serve(
             session,
             listener,
-            runtime,
-            token,
+            (&runtime, &token),
             device_helper,
             renderer,
             sendspin,
-        )
+            &mut retirement,
+        );
+        serving.and(retirement.finish(&runtime, &token))
     }
 }
 

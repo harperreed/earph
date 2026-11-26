@@ -45,3 +45,14 @@ An uncertain pending transaction recovers the previous checkpoint.
 The uncertain error therefore promises neither outcome before recovery.
 Recovered graph intent always starts muted and unprepared.
 Filesystem and storage faults beyond successful sync semantics remain outside this guarantee.
+
+## Recovering an unreported DSD close
+
+If stderr cannot confirm a DSD close diagnostic when the owner exits, read
+`dsd-retirement-recovery.json` in that owner's private runtime directory.
+It contains the same JSON line as stderr, with the source token, close error and last observed DSD boundary.
+The owner atomically replaces this mode-0600 file with its newest received, unreported close.
+Ordinary exits preserve any earlier recovery file. Startup leaves it available for inspection.
+The record describes a prior close and grants no playback or output authority.
+If shutdown timed out waiting for stderr, both destinations may contain the same diagnostic.
+A storage failure can prevent publication. A crash or forced termination can bypass exit recovery.

@@ -11,8 +11,6 @@ use earph_core::{
 use std::sync::Arc;
 #[cfg(any(target_os = "macos", test))]
 mod coreaudio;
-#[cfg(any(target_os = "linux", target_os = "macos", test))]
-mod faults;
 mod reservation;
 
 #[derive(Debug, Clone, Copy)]
@@ -321,13 +319,14 @@ fn verified_output(output: impl Output + 'static) -> Result<Box<dyn Output>, Eng
 }
 
 #[cfg(target_os = "linux")]
-static ALSA_FAULTS: faults::FaultReporter<earph_alsa::AlsaError> = faults::FaultReporter::new();
+static ALSA_FAULTS: crate::diagnostic_writer::FaultReporter<earph_alsa::AlsaError> =
+    crate::diagnostic_writer::FaultReporter::new();
 
 #[cfg(target_os = "linux")]
 fn prepare_alsa_fault_reporter() {
     use std::io::Write;
     let _ = ALSA_FAULTS.get_or_start(|| {
-        faults::spawn(|error: earph_alsa::AlsaError| {
+        crate::diagnostic_writer::spawn(|error: earph_alsa::AlsaError| {
             writeln!(
                 std::io::stderr().lock(),
                 "{}",
