@@ -407,8 +407,8 @@
         "PLAY-05",
         "CTL-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/network/upnp-core-linux-20261120.json",
         "evidence/network/renderer-execution-linux-20261121.json",
@@ -420,7 +420,9 @@
         "evidence/network/upnp-muted-source-20261122.json",
         "evidence/network/upnp-muted-transport-20261122.json",
         "evidence/network/music-assistant-controls-linux-20261125.json",
-        "evidence/network/music-assistant-event-teardown-linux-20261125.json"
+        "evidence/network/music-assistant-event-teardown-linux-20261125.json",
+        "evidence/network/ac15-linux-20261126/upnp-conformance.json",
+        "evidence/network/ac15-linux-20261126/controller-results.json"
       ]
     },
     {
@@ -2078,12 +2080,14 @@
         "upnp-conformance.json",
         "controller-results.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/network/music-assistant-track-linux-20261121.json",
         "evidence/network/upnp-muted-transport-20261122.json",
         "evidence/network/music-assistant-controls-linux-20261125.json",
-        "evidence/network/music-assistant-event-teardown-linux-20261125.json"
+        "evidence/network/music-assistant-event-teardown-linux-20261125.json",
+        "evidence/network/ac15-linux-20261126/upnp-conformance.json",
+        "evidence/network/ac15-linux-20261126/controller-results.json"
       ],
       "requirement_ids": [
         "SRC-01"

@@ -21,9 +21,6 @@
       "physical_setup",
       "software_record"
     ],
-    "SRC-01": [
-      "software_record"
-    ],
     "SRC-02": [
       "software_record"
     ],
@@ -545,6 +542,14 @@
       {
         "record": "docs/evidence/network/music-assistant-event-teardown-linux-20261125.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac15-linux-20261126/upnp-conformance.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/ac15-linux-20261126/controller-results.json",
+        "scope": "complete"
       }
     ],
     "SRC-02": [
@@ -2053,6 +2058,14 @@
       {
         "record": "docs/evidence/network/music-assistant-event-teardown-linux-20261125.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac15-linux-20261126/upnp-conformance.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/ac15-linux-20261126/controller-results.json",
+        "scope": "complete"
       }
     ],
     "AC-16": [

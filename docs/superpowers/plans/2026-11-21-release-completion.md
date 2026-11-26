@@ -58,6 +58,8 @@ Keep cross-user and physical-device exclusivity outside this evidence until sepa
 
 The [packaged Linux controls](../../evidence/control/packaged-cli-handshake-linux-20261124.json) also retained the real IPC deadline when an owner withheld an applied response. Both CLIs exited 3 after about one second. The [native Mac package](../../evidence/control/packaged-cli-handshake-macos-20261124.json) passed the same controls and deadlines. CTL-04 passed. The [four control surfaces](../../evidence/control/ac02-linux-20261125/control-transcripts.json) matched 20 outcomes during real playback. Generated Swift and Kotlin also passed the [cancellation and replay checks](../../evidence/control/ac02-linux-20261125/ffi-test-results.json). AC-02 and ARCH-02 passed. The [versioned SDK archives](../../evidence/ffi/versioned-consumer-sdk-20261125.json) passed CTL-05. Swift ran from both unpacked archives. Kotlin ran from the Linux archive.
 
+The [UPnP renderer qualification](../../evidence/network/ac15-linux-20261126/upnp-conformance.json) passed SRC-01 and AC-15. Music Assistant 2.10.12 and GUPnP 1.6.9 discovered the renderer. The second controller verified the fault response and rediscovery after restart.
+
 The resident owner now accepts both renderer and Sendspin settings at startup.
 Both network handoffs passed with late traffic and stale commands on the private Linux output.
 The [handoff receipts](../../evidence/network/ac12-linux-20261125/handoff-events.json) record the original failures and their causes.
