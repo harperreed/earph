@@ -1,11 +1,11 @@
 // ABOUTME: Submits current-source transport actions against observed owner context.
-// ABOUTME: Uses source-frame seek bounds and never joins playback with consent or Unmute.
+// ABOUTME: Uses entry-bound PCM and DSD positions and never joins playback with consent or Unmute.
 use super::{
     GuiApp, UiIntent,
     app::field,
     output::{number, submit},
 };
-use earph_core::control::Command;
+use earph_core::control::{Command, LocalSeekPosition};
 use eframe::egui;
 use std::sync::Arc;
 
@@ -108,9 +108,14 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         &mut app.transport.frame,
         20,
     );
-    let bounds = dsd
-        .map(|d| (&d.source_entry_id, d.total_source_bits))
-        .or_else(|| app.controller.seek_bounds());
+    let bounds = state
+        .as_ref()
+        .and_then(|s| app.controller.local_seek_bounds(s))
+        .map(|(entry, limit)| match limit {
+            LocalSeekPosition::DsdBits(total) | LocalSeekPosition::PcmFrames(total) => {
+                (entry, total)
+            }
+        });
     if let Some((entry, total)) = bounds {
         ui.label(format!(
             "Seekable active entry: {}; {unit} bounds 0 through {total}",

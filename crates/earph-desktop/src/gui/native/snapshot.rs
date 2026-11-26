@@ -2,6 +2,7 @@
 // ABOUTME: Preserves exact request bytes, review facts, unknown values, and receipt outcomes.
 use super::{NativeError, NativeState};
 use crate::{DeliveryFailure, Presentation, Reply};
+use earph_core::control::LocalSeekPosition;
 use earph_core::profile_control::ProfileCatalogReference;
 use serde_json::{Value, json};
 
@@ -43,9 +44,17 @@ impl NativeState {
             "object": object.object, "path": object.path, "wav": object.wav,
             "text": if object.wav.is_none() { std::str::from_utf8(&object.bytes).ok() } else { None }
         }));
-        let seek_bounds = controller.seek_bounds().map(
-            |(entry_id, total_frames)| json!({"entry_id":entry_id,"total_frames":total_frames}),
-        );
+        let seek_bounds = controller
+            .state()
+            .and_then(|state| controller.local_seek_bounds(state))
+            .map(|(entry_id, limit)| match limit {
+                LocalSeekPosition::PcmFrames(total) => {
+                    json!({"entry_id":entry_id,"total_frames":total})
+                }
+                LocalSeekPosition::DsdBits(total) => {
+                    json!({"entry_id":entry_id,"total_source_bits":total})
+                }
+            });
         let mut local_draft = self.graph.native_snapshot();
         local_draft
             .as_object_mut()

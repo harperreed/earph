@@ -10,8 +10,8 @@ mod receipt_fixture;
 use common::process::ProcessOwner;
 use common::*;
 use earph_core::{
-    control::{Command, OutputBackend, OutputConfiguration, OutputRoute},
-    ids::{DeviceId, ProfileId},
+    control::{Command, LocalSeekPosition, OutputBackend, OutputConfiguration, OutputRoute},
+    ids::{DeviceId, ProfileId, QueueEntryId},
     safety::{FidelityPolicy, VolumeMode},
 };
 use earph_desktop::{
@@ -47,6 +47,14 @@ fn until(gui: &mut GuiController, predicate: impl Fn(&GuiController) -> bool) {
         thread::sleep(Duration::from_millis(2));
     }
 }
+fn retained_seek(gui: &GuiController) -> Option<(&QueueEntryId, LocalSeekPosition)> {
+    gui.receipts()
+        .find_map(|record| match &record.request.envelope().payload {
+            Command::SeekEntry { entry_id, position } => Some((entry_id, *position)),
+            _ => None,
+        })
+}
+
 fn edit(gui: &mut GuiController, command: Command) {
     until(gui, |g| g.control_edit_available() && !g.busy());
     gui.handle(UiIntent::ControlEdit {
@@ -156,6 +164,10 @@ fn muted_dsd_source_projects_bits_and_accepts_a_typed_seek_to_software_eof() {
         g.state()
             .is_some_and(|s| s.transport == earph_desktop::TransportView::Idle)
     });
+    assert_eq!(
+        retained_seek(&gui),
+        Some((&selected, LocalSeekPosition::DsdBits(16)))
+    );
     let ended = gui.state().unwrap();
     assert_eq!(ended.decoded_position_frames, 0);
     assert!(ended.audible_position_frames.is_none());
@@ -316,10 +328,10 @@ fn muted_start_and_resume_keep_exact_receipts_while_pause_seek_and_safety_remain
         },
     });
     assert!(gui.error().is_some());
-    assert!(
-        !gui.receipts()
-            .any(|r| matches!(r.request.envelope().payload, Command::Seek { .. }))
-    );
+    assert!(!gui.receipts().any(|r| matches!(
+        r.request.envelope().payload,
+        Command::Seek { .. } | Command::SeekEntry { .. }
+    )));
     let stale_seek_basis = Arc::new(gui.state().unwrap().clone());
     edit(&mut gui, Command::Pause);
     until(&mut gui, |g| {
@@ -334,10 +346,10 @@ fn muted_start_and_resume_keep_exact_receipts_while_pause_seek_and_safety_remain
     until(&mut gui, |g| {
         g.error().is_some_and(|e| e.contains("changed"))
     });
-    assert!(
-        !gui.receipts()
-            .any(|r| matches!(r.request.envelope().payload, Command::Seek { .. }))
-    );
+    assert!(!gui.receipts().any(|r| matches!(
+        r.request.envelope().payload,
+        Command::Seek { .. } | Command::SeekEntry { .. }
+    )));
     edit(
         &mut gui,
         Command::Seek {
@@ -352,16 +364,23 @@ fn muted_start_and_resume_keep_exact_receipts_while_pause_seek_and_safety_remain
                 .as_ref()
                 .is_some_and(|p| p.source_position_frames == 128)
     });
+    assert_eq!(
+        retained_seek(&gui),
+        Some((&selected, LocalSeekPosition::PcmFrames(128)))
+    );
     edit(&mut gui, Command::Pause);
     until(&mut gui, |g| {
         !g.busy() && g.state().unwrap().transport == earph_desktop::TransportView::Paused
     });
     edit(&mut gui, Command::Resume);
     until(&mut gui, |g| {
+        let state = g.state().unwrap();
         !g.busy()
+            && state.transport == earph_desktop::TransportView::Buffering
             && g.receipts().any(|r| {
                 matches!(r.request.envelope().payload, Command::Resume)
                     && r.presentation == Presentation::Accepted
+                    && state.operation.as_ref() == Some(&r.request.envelope().request_id)
             })
     });
     assert!(gui.state().unwrap().muted);

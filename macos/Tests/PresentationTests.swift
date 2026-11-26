@@ -28,6 +28,7 @@ struct PresentationTests {
         try signalPathFormats()
         try serverJoinFeedback()
         try serverQueueControls()
+        try localSeekControls()
         let snapshot = try NativeSnapshot(json: """
         {"version":1,"generation":9007199254740993,"basis_token":"captured-a","queue_basis_token":"captured-q","flags":{"connected":true,"control_edit_available":false},"state":{"revision":18446744073709551615},"receipts":[]}
         """)
@@ -194,6 +195,23 @@ struct PresentationTests {
             """)
             precondition(snapshot.serverJoinStatus == expected)
         }
+    }
+    static func localSeekControls() throws {
+        func snapshot(_ bounds: String) throws -> NativeSnapshot {
+            try NativeSnapshot(json: """
+            {"version":1,"basis_token":"track-a","flags":{"seek_bounds":\(bounds)}}
+            """)
+        }
+        let pcm = try snapshot(#"{"entry_id":"entry-a","total_frames":48000}"#)
+        let dsd = try snapshot(#"{"entry_id":"entry-a","total_source_bits":2822400}"#)
+        precondition(pcm.localSeekUnit?.label == "Source frame")
+        precondition(dsd.localSeekUnit?.label == "Source bits per channel")
+        let action = dsd.action("control_edit", fields: ["command": dsd.localSeekUnit!.command(16)])
+        precondition(action["basis_token"] == .string("track-a"))
+        precondition(action["command"] == .object(["method": .string("transport.seek_dsd"), "position_bits": .uint(16)]))
+        precondition(pcm.localSeekUnit!.command(128) == .object(["method": .string("sessions.seek"), "position_frames": .uint(128)]))
+        let idle = try snapshot("null")
+        precondition(idle.localSeekUnit == nil)
     }
     static func serverQueueControls() throws {
         func snapshot(source: String = "sendspin", controller: Bool = true,

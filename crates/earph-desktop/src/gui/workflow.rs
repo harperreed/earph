@@ -15,8 +15,8 @@ use crate::{
     QueueView, Reply, Request, RequestRecord, ResultView, StateView, SubmitError,
 };
 use earph_core::{
-    control::{Command, OutputBackend},
-    ids::{OwnerId, RequestId, SessionId, ZoneId},
+    control::{Command, LocalSeekPosition, OutputBackend, SourceKind},
+    ids::{OwnerId, QueueEntryId, RequestId, SessionId, ZoneId},
 };
 use std::{
     path::{Component, Path, PathBuf},
@@ -1741,25 +1741,43 @@ impl GuiController {
                 if !self.control_edit_available() {
                     return Err("A foreground edit is waiting, pending, or uncertain; observe and reconcile first".into());
                 }
-                if let Command::Seek { position_frames } = command {
-                    let bounds = self.seek_bounds();
-                    if !basis.seekable || bounds.is_none_or(|(_, total)| position_frames > total) {
-                        return Err(
-                            "Observe a seekable active entry and its source-frame bounds first"
-                                .into(),
-                        );
+                let command = match command {
+                    Command::Seek { position_frames } => {
+                        let Some((entry_id, LocalSeekPosition::PcmFrames(limit))) =
+                            self.local_seek_bounds(&basis)
+                        else {
+                            return Err(
+                                "Observe the active PCM entry and its frame bounds first".into()
+                            );
+                        };
+                        if position_frames > limit {
+                            return Err("Source frame exceeds the observed active entry".into());
+                        }
+                        Command::SeekEntry {
+                            entry_id: entry_id.clone(),
+                            position: LocalSeekPosition::PcmFrames(position_frames),
+                        }
                     }
-                }
-                if let Command::SeekDsd { position_bits } = command
-                    && (!basis.seekable
-                        || !position_bits.is_multiple_of(16)
-                        || basis
-                            .dsd_playback
-                            .as_ref()
-                            .is_none_or(|dsd| position_bits > dsd.total_source_bits))
-                {
-                    return Err("Observe a DSD source and choose sixteen-bit alignment within its bit bounds first".into());
-                }
+                    Command::SeekDsd { position_bits } => {
+                        let Some((entry_id, LocalSeekPosition::DsdBits(limit))) =
+                            self.local_seek_bounds(&basis)
+                        else {
+                            return Err(
+                                "Observe the active DSD entry and its bit bounds first".into()
+                            );
+                        };
+                        if position_bits > limit || !position_bits.is_multiple_of(16) {
+                            return Err(
+                                "Choose sixteen-bit alignment within the observed DSD entry".into(),
+                            );
+                        }
+                        Command::SeekEntry {
+                            entry_id: entry_id.clone(),
+                            position: LocalSeekPosition::DsdBits(position_bits),
+                        }
+                    }
+                    other => other,
+                };
                 self.capture(basis, command)
             }
             UiIntent::JoinSendspin { basis } => {
@@ -1953,15 +1971,27 @@ impl GuiController {
             *task = Task::Before;
         }
     }
-    pub fn seek_bounds(&self) -> Option<(&earph_core::ids::QueueEntryId, u64)> {
-        let state = self.state()?;
-        if state.source == Some(earph_core::control::SourceKind::HttpFlac)
-            || !state.seekable
-            || self.queue_stale
-        {
+    pub fn seek_bounds(&self) -> Option<(&QueueEntryId, u64)> {
+        match self.local_seek_bounds(self.state()?)? {
+            (entry, LocalSeekPosition::PcmFrames(total)) => Some((entry, total)),
+            _ => None,
+        }
+    }
+    pub(super) fn local_seek_bounds<'a>(
+        &self,
+        state: &'a StateView,
+    ) -> Option<(&'a QueueEntryId, LocalSeekPosition)> {
+        if state.source != Some(SourceKind::LocalFile) || !state.seekable {
             return None;
         }
         let active = state.active_entry_id.as_ref()?;
+        if let Some(dsd) = &state.dsd_playback {
+            return (&dsd.source_entry_id == active)
+                .then_some((active, LocalSeekPosition::DsdBits(dsd.total_source_bits)));
+        }
+        if self.queue_stale || &state.playback.as_ref()?.source_entry_id != active {
+            return None;
+        }
         let entry = self
             .queue
             .as_ref()?
@@ -1970,7 +2000,7 @@ impl GuiController {
             .find(|entry| &entry.id == active)?;
         match entry.status {
             earph_core::queue::PreparationStatus::Ready { total_frames, .. } => {
-                Some((active, total_frames))
+                Some((active, LocalSeekPosition::PcmFrames(total_frames)))
             }
             _ => None,
         }
@@ -3103,7 +3133,7 @@ fn is_transport_operation(command: &Command) -> bool {
     crate::client::starts_session(command)
         || matches!(
             command,
-            Command::Resume | Command::Pause | Command::Seek { .. }
+            Command::Resume | Command::Pause | Command::Seek { .. } | Command::SeekEntry { .. }
         )
 }
 fn operation_replayable(

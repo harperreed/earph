@@ -93,6 +93,19 @@ struct SignalPathFormats {
     }
 }
 
+enum LocalSeekUnit {
+    case pcmFrames, dsdBits
+
+    var label: String { self == .pcmFrames ? "Source frame" : "Source bits per channel" }
+
+    func command(_ position: UInt64) -> JSONValue {
+        switch self {
+        case .pcmFrames: return .object(["method": .string("sessions.seek"), "position_frames": .uint(position)])
+        case .dsdBits: return .object(["method": .string("transport.seek_dsd"), "position_bits": .uint(position)])
+        }
+    }
+}
+
 enum ServerQueueCommand {
     case play, pause, next, seek(UInt64)
 }
@@ -111,6 +124,12 @@ struct NativeSnapshot: Sendable {
     var showsPlaybackProgress: Bool {
         guard flag("connected") else { return flag("busy") }
         return flag("play_local_pending") || ["preparing", "buffering", "reconfiguring"].contains(state["transport"].string ?? "")
+    }
+    var localSeekUnit: LocalSeekUnit? {
+        let bounds = root["flags"]["seek_bounds"]
+        if bounds["total_source_bits"].uint != nil { return .dsdBits }
+        if bounds["total_frames"].uint != nil { return .pcmFrames }
+        return nil
     }
     var hasServerQueue: Bool { state["source"].string == "sendspin" }
     var serverJoinStatus: String? {

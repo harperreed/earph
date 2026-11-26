@@ -114,14 +114,16 @@ struct QueueView: View {
                     LabeledContent("Engine selection", value: rows.first { $0.id == actions.value("queue")["selected"].string }?.name ?? "None")
                     Toggle("Allow takeover of the retained session", isOn: $takeover)
                     if actions.snapshot?.hasServerQueue != true {
+                        let unit = actions.snapshot?.localSeekUnit
                         HStack {
-                            TextField("Source frame", text: $seek)
+                            TextField(unit?.label ?? "Source position", text: $seek)
                             Button("Seek") {
                                 store.perform {
-                                    let frame = try wholeNumber(seek, name: "Source frame")
-                                    actions.command("control_edit", method: "sessions.seek", fields: ["position_frames": .uint(frame)])
+                                    guard let unit else { return }
+                                    let position = try wholeNumber(seek, name: unit.label)
+                                    actions.send("control_edit", fields: ["command": unit.command(position)])
                                 }
-                            }.disabled(!actions.flag("control_edit_available") || actions.value("flags")["seek_bounds"] == .null)
+                            }.disabled(!actions.flag("control_edit_available") || unit == nil)
                         }
                         ExactObservation("Seek bounds", value: actions.value("flags")["seek_bounds"])
                     }
