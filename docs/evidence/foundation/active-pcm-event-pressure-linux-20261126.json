@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "Linux worker stop on lifecycle event pressure before and after the first PCM submission.",
+  "requirement_ids": ["ARCH-05"],
+  "requirements": {"ARCH-05": "partial"},
+  "acceptance_ids": ["AC-05"],
+  "acceptance": {"AC-05": "partial"},
+  "test_source": "136330ea345a9981deef467481cce26ff6bd6f38",
+  "product_parent": "e6214f2ad61e8ded973dca9b713739a855c2a7b5",
+  "test": {
+    "command": "cargo test --offline --locked -p earph-engine --lib lifecycle_pressure_ -- --test-threads=1",
+    "worker_source_sha256": "7751e6b7ceb8cc426c7e505e53ec6a9146ff5254c7022172f2a6eb0cae66095a",
+    "test_binary_sha256": "f469480e7b31322755fa3a92c89a966b8ba22b90687883a33dc8d33c2d28bc35",
+    "test_log_sha256": "f02ac2a5396db3a91845ed0a935cebba5ef98d7a73e84b1e6fdbf47f300ef3b9",
+    "passed": 5,
+    "failed": 0
+  },
+  "source": {
+    "format": "48000 Hz stereo signed 16-bit WAV",
+    "frames": 4096,
+    "sample_value": 8192,
+    "wav_sha256": "6021f733bcc40dffcec408ec56808698a616d926a7daad79c3fc8180011c1b8a"
+  },
+  "held_host": [
+    {
+      "event_capacity": 1,
+      "transitions_in_order": ["Item ready", "Ready", "Failed", "StopFailed"],
+      "submitted_frames_at_failure": 0,
+      "captured_bytes": 0,
+      "pcm_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "event_capacity": 2,
+      "transitions_in_order": ["Item ready", "Ready", "Started", "Failed", "StopFailed"],
+      "submitted_frames_at_failure": 64,
+      "captured_bytes": 256,
+      "pcm_sha256": "d5cc31134c92b203dcc1fb9af48e5d01d10f8af0462cdce1362d79473375b504"
+    }
+  ],
+  "verification": "The later Stop carried its exact request ID. StopFailed and Failed carried the same source token and RESOURCE_BUDGET_EXCEEDED. File length matched four bytes per submitted frame. Every captured byte matched the corresponding source prefix.",
+  "limits": "The private ALSA file endpoint measures submitted PCM. The held worker-to-host FIFO uses reduced capacities for this pressure case. Physical audio and timing remain outside this run."
+}

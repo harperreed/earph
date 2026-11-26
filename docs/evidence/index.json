@@ -308,6 +308,10 @@
       {
         "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2363,6 +2367,10 @@
       },
       {
         "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
         "scope": "scoped"
       }
     ],
