@@ -26,6 +26,7 @@ mod dsd;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/dsd_tests.rs"]
 mod dsd_tests;
+mod entry_seek;
 mod event_delivery;
 mod load;
 mod network;
@@ -129,6 +130,7 @@ pub(crate) enum Action {
         settings: Settings,
         position: u64,
     },
+    SeekEntry(entry_seek::EntrySeek),
     SeekDsd {
         settings: Settings,
         position_bits: u64,
@@ -2829,6 +2831,13 @@ fn run(
             if matches!(action, Action::Start { .. } | Action::StartNetwork { .. }) {
                 takeover_failure = None;
             }
+            let action = match action {
+                Action::SeekEntry(seek) => match seek.claim(playback.as_ref()) {
+                    Some(action) => action,
+                    None => continue,
+                },
+                action => action,
+            };
             let failure_settings = match &action {
                 Action::ActivateGraph { settings, .. }
                 | Action::Pause(settings)
@@ -3086,6 +3095,9 @@ fn run(
                 Action::AcknowledgeDsdRetirement(token) => {
                     dsd_retirement.acknowledge(&token);
                     Ok(())
+                }
+                Action::SeekEntry(_) => {
+                    unreachable!("guarded seek resolved against the current source")
                 }
                 Action::Shutdown => {
                     shutting_down.store(true, Ordering::Release);
@@ -3558,7 +3570,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn settings(muted: bool) -> Settings {
+    pub(super) fn settings(muted: bool) -> Settings {
         let mut snapshot =
             Session::new(ZoneId::new("main").unwrap(), ControlLimits::default()).snapshot();
         snapshot.muted = muted;
@@ -3985,6 +3997,53 @@ pub(crate) mod tests {
         assert!(reservations.contains(&(entries[1].id.clone(), Some(entries[2].id.clone()))));
         assert_eq!(reservations.last(), Some(&(entries[2].id.clone(), None)));
     }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn friendly_entry_seek_cannot_reposition_the_next_pcm_track() {
+        let (settings, queue) = local_source_fixture(2);
+        let view = Arc::new(Mutex::new(PlanView::default()));
+        let entries = queue.snapshot().entries;
+        view.lock().unwrap().entries = entries.clone();
+        let first = entries[0].id.clone();
+        let second = entries[1].id.clone();
+        let (events, _receiver) = mpsc::sync_channel(128);
+        let mut current = Playback::prepare(
+            settings.clone(),
+            entries,
+            Arc::new(AtomicBool::new(false)),
+            view,
+            Arc::new(Mutex::new(None)),
+            &events,
+        )
+        .unwrap();
+        for _ in 0..32 {
+            current.step(&events).unwrap();
+            if current.current.local_entry().unwrap().id == second {
+                break;
+            }
+        }
+        assert_eq!(current.current.local_entry().unwrap().id, second);
+        let before = current.failure_observation();
+        let source = ActiveSource::Pcm(Box::new(current));
+        entry_seek::assert_late_seek_is_stale(
+            &source,
+            settings,
+            first,
+            earph_core::control::LocalSeekPosition::PcmFrames(0),
+        );
+        let ActiveSource::Pcm(mut current) = source else {
+            unreachable!()
+        };
+        assert_eq!(current.failure_observation(), before);
+        for _ in 0..64 {
+            if current.step(&events).unwrap() {
+                break;
+            }
+        }
+        assert_eq!(current.phase, RenderPhase::Finished);
+        assert_eq!(current.last_counters.submitted, 130);
+    }
+
     #[cfg(target_os = "linux")]
     fn drain_proof(tracks: usize) -> (Worker, Settings, SourceTerminalToken, PlaybackObservation) {
         use std::time::Instant;

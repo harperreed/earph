@@ -114,6 +114,65 @@ fn consume(bytes: &[u8]) -> Vec<u8> {
     payload
 }
 #[test]
+fn friendly_entry_seek_cannot_reposition_the_next_dsd_track() {
+    let Some(directory) =
+        isolate("worker::dsd_tests::friendly_entry_seek_cannot_reposition_the_next_dsd_track")
+    else {
+        return;
+    };
+    let payload: Vec<u8> = (0..4102)
+        .flat_map(|i| [(i % 251) as u8, (255 - i % 239) as u8])
+        .collect();
+    let source = directory.join("both-tracks.dff");
+    fs::write(&source, containers::dff(&payload, 2_822_400)).unwrap();
+    // Both entries even share a path. Only the queue identity distinguishes them.
+    let (settings, entries, view) = fixture(&[source.clone(), source], "capture");
+    let first = entries[0].id.clone();
+    let second = entries[1].id.clone();
+    let (events, _receiver) = mpsc::sync_channel(256);
+    let mut current = dsd::DsdPlayback::prepare(
+        settings.clone(),
+        entries,
+        Arc::new(AtomicBool::new(false)),
+        view,
+        Arc::new(Mutex::new(None)),
+        &events,
+    )
+    .unwrap();
+    current.settings.snapshot.muted = false;
+    for _ in 0..1000 {
+        assert!(
+            !current
+                .step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture)
+                .unwrap()
+        );
+        if current.seek_entry() == &second {
+            break;
+        }
+    }
+    assert_eq!(current.seek_entry(), &second);
+    let before = current.failure_observation();
+    let active = ActiveSource::Dsd(Box::new(current));
+    entry_seek::assert_late_seek_is_stale(&active, settings, first, LocalSeekPosition::DsdBits(0));
+    let ActiveSource::Dsd(mut current) = active else {
+        unreachable!()
+    };
+    assert_eq!(current.failure_observation(), before);
+    for _ in 0..1000 {
+        if current
+            .step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture)
+            .unwrap()
+        {
+            break;
+        }
+    }
+    assert_eq!(
+        consume(&fs::read(directory.join("capture.dop")).unwrap()),
+        [payload.as_slice(), payload.as_slice()].concat()
+    );
+}
+
+#[test]
 fn real_worker_capture_preserves_both_rates_orders_short_periods_and_queue_joins() {
     let Some(directory) = isolate(
         "worker::dsd_tests::real_worker_capture_preserves_both_rates_orders_short_periods_and_queue_joins",

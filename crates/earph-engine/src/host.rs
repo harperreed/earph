@@ -437,6 +437,8 @@ impl OwnerControl<'_> {
             );
         let capacity =
             !needs_worker || worker.has_capacity_for(safety, 1 + usize::from(replacing_network));
+        let prior_checkpoint =
+            matches!(command.payload, Command::SeekEntry { .. }).then(|| session.checkpoint());
         let view = worker.view.clone();
         let mut persistence_error = None;
         let mut dispatched_early = false;
@@ -529,6 +531,10 @@ impl OwnerControl<'_> {
                 &format!("{token}-{}", staged.snapshot().revision),
                 &bytes,
                 || {
+                    // A guarded seek edits no queue. Its native cursor check follows durable publication.
+                    if prior_checkpoint.is_some() {
+                        return Ok(());
+                    }
                     let acquired = view.lock().map_err(|_| IO)?;
                     acquired.validate_edit(&command.payload)?;
                     gate = Some(acquired);
@@ -540,6 +546,29 @@ impl OwnerControl<'_> {
                     persistence_error = Some(error);
                 }
                 return Err(error.error());
+            }
+            if let Command::SeekEntry { entry_id, position } = &command.payload {
+                let settings = Settings {
+                    pcm_processing: staged.has_pcm_processing(),
+                    snapshot: staged.snapshot(),
+                    playing: staged.wants_playback(),
+                };
+                if let Err(error) = worker.seek_entry(settings, entry_id.clone(), *position) {
+                    // The worker declined before moving a cursor. Restore the durable revision as well.
+                    let bytes =
+                        serde_json::to_vec(prior_checkpoint.as_ref().ok_or(IO)?).map_err(|_| IO)?;
+                    if let Err(storage) = runtime::write_checkpoint(
+                        directory,
+                        &format!("{token}-seek-withdrawn"),
+                        &bytes,
+                    ) {
+                        persistence_error = Some(storage);
+                        return Err(storage);
+                    }
+                    return Err(error);
+                }
+                dispatched_early = true;
+                return Ok(());
             }
             let mut gate = gate.ok_or(IO)?;
             if matches!(
@@ -785,6 +814,7 @@ fn action_required(command: &Command, source: Option<SourceKind>) -> bool {
                 | Command::Stop
                 | Command::Seek { .. }
                 | Command::SeekDsd { .. }
+                | Command::SeekEntry { .. }
                 | Command::Mute { .. }
                 | Command::VolumeSet { .. }
                 | Command::VolumeSetGuarded { .. }
@@ -1971,6 +2001,96 @@ pub(crate) mod tests {
             );
         }
     }
+    #[test]
+    fn friendly_entry_seek_restores_the_checkpoint_on_worker_refusal_and_replays_it() {
+        use earph_core::control::LocalSeekPosition;
+        use std::os::unix::fs::DirBuilderExt;
+        let (mut session, ack) = activation();
+        reconcile_graph_activation(&mut session, ack, 7, |_| Ok(())).unwrap();
+        let state = session.snapshot();
+        let observed = state.observation.pcm().unwrap();
+        let entry_id = observed.source_entry_id.clone();
+        session
+            .set_queue_preparation(
+                state.epochs,
+                &entry_id,
+                earph_core::queue::PreparationStatus::Ready {
+                    format: observed.format,
+                    total_frames: 128,
+                },
+            )
+            .unwrap();
+        let seek = command(
+            &session,
+            "seek-unavailable-entry",
+            Command::SeekEntry {
+                entry_id,
+                position: LocalSeekPosition::PcmFrames(1),
+            },
+        );
+        let before = session.snapshot();
+        let prior = serde_json::to_vec(&session.checkpoint()).unwrap();
+        let mut candidate = session.clone();
+        assert_eq!(
+            candidate.submit_graph(seek.clone(), 8).status,
+            ReceiptStatus::Accepted
+        );
+        // This is also the exact checkpoint a crash can expose before a refused seek rolls back.
+        let restored = Session::restore_owner(
+            ZoneId::new("main").unwrap(),
+            OwnerId::new("restarted").unwrap(),
+            ControlLimits::default(),
+            candidate.checkpoint(),
+        )
+        .unwrap()
+        .snapshot();
+        assert_eq!(restored.revision, before.revision + 1);
+        assert!(restored.muted && !restored.output_consented && restored.session_id.is_none());
+        assert_eq!(restored.decoded_position_frames, 0);
+        assert!(restored.observation.local().is_none());
+        let dir = std::env::temp_dir().join(format!(
+            "entry-seek-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
+        runtime::write_checkpoint(&dir, "initial", &prior).unwrap();
+        // The owner still has an A observation, but its actual worker has no such source.
+        let mut graphs = GraphJobs::spawn(dir.clone()).unwrap();
+        let mut artifacts = crate::profiles::ArtifactJobs::spawn(dir.clone());
+        let mut devices = crate::devices::DeviceJobs::spawn(None, dir.clone()).unwrap();
+        let mut worker = Worker::spawn();
+        let clock = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
+        let mut control = OwnerControl {
+            session: &mut session,
+            worker: &mut worker,
+            graphs: &mut graphs,
+            artifacts: &mut artifacts,
+            devices: &mut devices,
+            directory: &dir,
+            token: "seek",
+            clock: &clock,
+            live_binding: &Arc::new(std::sync::Mutex::new(None)),
+            network_retirement: &mut None,
+        };
+        let first = control.execute(seek.clone(), Ingress::Local).unwrap();
+        assert!(first.persistence_error.is_none());
+        assert_eq!(first.receipt.status, ReceiptStatus::Failed);
+        assert_eq!(first.receipt.error.unwrap().code, ErrorCode::StaleSession);
+        assert_eq!(
+            control.execute(seek, Ingress::Local).unwrap().receipt,
+            first.receipt
+        );
+        assert_eq!(control.session.snapshot(), before);
+        assert_eq!(
+            runtime::read_checkpoint(&dir, "recover").unwrap().unwrap(),
+            prior
+        );
+    }
+
     #[test]
     fn ended_source_failure_settles_the_pending_reposition_receipt() {
         let (mut session, acknowledgement) = activation();

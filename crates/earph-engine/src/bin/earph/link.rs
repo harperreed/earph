@@ -249,7 +249,23 @@ impl Link {
     /// An accepted transport change completes only when the playback worker acknowledges it.
     pub fn complete(&mut self, payload: Value, target: Target<'_>) -> Outcome<()> {
         let method = text(&payload["method"]);
-        let (mut receipt, envelope) = self.mutate(payload, target)?;
+        let (receipt, envelope) = self.mutate(payload, target)?;
+        self.wait_for_receipt(&method, receipt, &envelope)
+    }
+    /// Keeps a seek bound to the owner revision that supplied its rate and track.
+    pub fn complete_at(&mut self, state: &Value, payload: Value) -> Outcome<()> {
+        let basis = SetupRevision::from_state(state)?;
+        let method = text(&payload["method"]);
+        let envelope = self.envelope(
+            Some(basis.owner()),
+            state["session_id"].as_str(),
+            Some(basis.revision),
+            payload,
+        );
+        let receipt = self.exchange(&envelope)?;
+        self.wait_for_receipt(&method, receipt, &envelope)
+    }
+    fn wait_for_receipt(&self, method: &str, mut receipt: Value, envelope: &[u8]) -> Outcome<()> {
         let deadline = Instant::now() + Duration::from_secs(10);
         while receipt["status"] == "accepted" {
             if Instant::now() >= deadline {
@@ -258,9 +274,9 @@ impl Link {
                 )));
             }
             thread::sleep(Duration::from_millis(20));
-            receipt = self.exchange(&envelope)?;
+            receipt = self.exchange(envelope)?;
         }
-        accepted_or_applied(&receipt, &method)
+        accepted_or_applied(&receipt, method)
     }
     /// Repeats `read` until `done` returns a value or the limit passes.
     pub fn wait<T>(

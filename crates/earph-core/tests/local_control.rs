@@ -846,6 +846,47 @@ fn prepared_local_seek_rejects_out_of_range_without_invalidating_the_stream() {
 }
 
 #[test]
+fn friendly_entry_seek_rejects_a_compatible_track_change_at_the_same_revision() {
+    let mut owner = session();
+    configure(&mut owner);
+    owner.submit(command(
+        &owner,
+        "append-b",
+        Command::QueueAppend {
+            path: "second.wav".into(),
+        },
+    ));
+    assert_eq!(owner.submit(start(&owner)).status, ReceiptStatus::Accepted);
+    let entries = owner.queue_snapshot().entries;
+    let original = owner.snapshot();
+    let seek = command(
+        &owner,
+        "guarded-a",
+        serde_json::from_value(serde_json::json!({
+            "method":"transport.seek_entry", "entry_id":entries[0].id, "position":{"pcm_frames": 1}
+        }))
+        .unwrap(),
+    );
+    owner
+        .advance(EngineEvent {
+            epochs: original.epochs,
+            monotonic_ns: 1,
+            kind: EngineEventKind::LocalReserved {
+                active: entries[1].id.clone(),
+                next: None,
+            },
+        })
+        .unwrap();
+    let next = owner.snapshot();
+    assert_eq!(next.revision, original.revision);
+    assert_eq!(next.active_entry_id.as_ref(), Some(&entries[1].id));
+    let refusal = owner.submit(seek.clone());
+    assert_eq!(refusal.error.unwrap().code, ErrorCode::StaleSession);
+    assert_eq!(owner.submit(seek), refusal);
+    assert_eq!(owner.snapshot(), next);
+}
+
+#[test]
 fn active_and_reserved_entries_are_protected_while_farther_entries_remain_editable() {
     let mut s = session();
     configure(&mut s);

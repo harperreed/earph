@@ -1613,6 +1613,36 @@ impl Session {
                 "refresh expected revision",
             ));
         }
+        let plain_seek;
+        let command = if let Command::SeekEntry { entry_id, position } = &command.payload {
+            if self.state.source != Some(SourceKind::LocalFile)
+                || self.state.active_entry_id.as_ref() != Some(entry_id)
+                || self
+                    .state
+                    .observation
+                    .local()
+                    .is_none_or(|o| o.entry_id() != entry_id)
+            {
+                return Err(EngineError::new(
+                    ErrorCode::StaleSession,
+                    "the observed local track changed",
+                ));
+            }
+            plain_seek = CommandEnvelope {
+                payload: match position {
+                    crate::control::LocalSeekPosition::PcmFrames(value) => Command::Seek {
+                        position_frames: *value,
+                    },
+                    crate::control::LocalSeekPosition::DsdBits(value) => Command::SeekDsd {
+                        position_bits: *value,
+                    },
+                },
+                ..command.clone()
+            };
+            &plain_seek
+        } else {
+            command
+        };
         if self.state.source == Some(SourceKind::Sendspin) {
             self.validate_sendspin_control(&command.payload)?;
         }
