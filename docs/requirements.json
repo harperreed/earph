@@ -985,7 +985,8 @@
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
-        "evidence/dsp/ac32-linux-20261126/endurance.json"
+        "evidence/dsp/ac32-linux-20261126/endurance.json",
+        "evidence/desktop/linux-queue-visibility/active-playback.json"
       ]
     },
     {
@@ -1367,7 +1368,8 @@
         "evidence/desktop/queue-read-fence-macos-20261126.json",
         "evidence/desktop/native-diagnostics-macos-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
-        "evidence/desktop/window-surface-feasibility-macos-20261126.json"
+        "evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "evidence/desktop/linux-queue-visibility/active-playback.json"
       ]
     },
     {
@@ -2628,7 +2630,8 @@
         "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "evidence/dsp/ac32-linux-20261126/endurance.json",
-        "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json"
+        "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json",
+        "evidence/desktop/linux-queue-visibility/active-playback.json"
       ],
       "requirement_ids": [
         "DSP-08",
@@ -2768,7 +2771,8 @@
         "evidence/desktop/queue-read-fence-macos-20261126.json",
         "evidence/desktop/native-diagnostics-macos-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
-        "evidence/desktop/window-surface-feasibility-macos-20261126.json"
+        "evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "evidence/desktop/linux-queue-visibility/active-playback.json"
       ],
       "requirement_ids": [
         "CTL-03"
