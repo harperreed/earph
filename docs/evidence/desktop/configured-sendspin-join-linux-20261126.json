@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "native_scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "title": "Join and leave a configured Sendspin server from the native Linux GUI",
+  "desktop_build": {
+    "source_commit": "d4b0a438581897cf181535f16d0d1ce5b4bc469b",
+    "provenance": "Built from the working desktop source before its commit. Subsequent formatting touched a test only.",
+    "target": "x86_64-unknown-linux-gnu",
+    "rustc": "1.98.1",
+    "build": "cargo build --locked -p earph-desktop --bin earph-desktop",
+    "binary_sha256": "23e0dc81b78905a42aa71ab135ffcc1f6b3041ff0e0b968b30384b2965a79c62",
+    "cargo_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "fixture": {
+    "network": "Isolated internal Docker bridge with no published ports. A private Xvfb and AT-SPI session drove the uninstalled eframe desktop. The GUI attached through its Runtime directory field and Attach button.",
+    "source": "Three generated tracks served by Music Assistant on that bridge. The server queued media after each GUI Join.",
+    "generated_flac_sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+    "server_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "music_assistant_version": "2.10.12",
+    "client_image_id": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+    "engine_cli_source_commit": "84fbc16cde076492bf67dd5956eccab2a3246f73",
+    "engine_cli_product_hashes": [
+      {
+        "name": "earph",
+        "sha256": "6e6d2061db26d73d728cfc4e272b605f500531a3292261124f346f2f85ed54ff"
+      },
+      {
+        "name": "earph-engine",
+        "sha256": "9010fbc1e98231ff4af2b13807e5a5998d0d09766b01dac4dfb2633f8207fbe9"
+      },
+      {
+        "name": "earph-credential-helper",
+        "sha256": "24809e3170baa0e05fa341c8f0876c9c844978c4dc643f1e3a648d7002ae510a"
+      }
+    ],
+    "engine_cli_provenance": {
+      "path": "docs/evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
+      "sha256": "e75f9f1fe5964b95ea8b0026cef5da70bedf57ce4c7b8f11eb9e3c805dd66dbc"
+    },
+    "setup": "The real CLI paired a generated player with a disposable server using a fresh Secret Service. The owner selected and approved a paced ALSA file over null. The operator left its local queue empty.",
+    "source_controls": "The GUI operator selected Output / Safety. It invoked each enabled accessible button below. The fixture made state and queue reads after GUI actions. The Music Assistant operator initiated server playback."
+  },
+  "steps": [
+    {
+      "stage": "configured-idle",
+      "owner_transport": "idle",
+      "owner_session": null,
+      "source": null,
+      "phase": null,
+      "submitted_frames": null
+    },
+    {
+      "stage": "join",
+      "owner_transport": "playing",
+      "owner_session": "gui-8c568-18eb77937d17eccc-a",
+      "source": "sendspin",
+      "phase": "streaming",
+      "submitted_frames": 27792,
+      "clicked_button": "Join configured Sendspin server",
+      "accessibility_tree_sha256": "5d6e2778d36704d527481626055ba904b08fe510882c13d1d548cced17bf0f64",
+      "offered_roles": [
+        "player@v1"
+      ],
+      "active_roles": [
+        "player@v1"
+      ],
+      "received_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      }
+    },
+    {
+      "stage": "leave",
+      "owner_transport": "idle",
+      "owner_session": null,
+      "source": null,
+      "phase": "closed",
+      "submitted_frames": 89712,
+      "clicked_button": "Stop",
+      "accessibility_tree_sha256": "ebd89adb820a7fae94971b1ea40e8b54a1eb26263f2a0091961209bbb5d392e1",
+      "server_connected": false
+    },
+    {
+      "stage": "rejoin",
+      "owner_transport": "playing",
+      "owner_session": "gui-8c568-18eb7796b84efdd1-21",
+      "source": "sendspin",
+      "phase": "streaming",
+      "submitted_frames": 14353,
+      "clicked_button": "Join configured Sendspin server",
+      "accessibility_tree_sha256": "cbc756823a553624938f3e78d0201e5e20153c0478547f834e2a538ea15d0aee",
+      "offered_roles": [
+        "player@v1"
+      ],
+      "active_roles": [
+        "player@v1"
+      ],
+      "received_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      }
+    },
+    {
+      "stage": "leave-again",
+      "owner_transport": "idle",
+      "owner_session": null,
+      "source": null,
+      "phase": "closed",
+      "submitted_frames": 76753,
+      "clicked_button": "Stop",
+      "accessibility_tree_sha256": "5a2ffa033f99421c3b850efef2c50ca1da94e237cd8d5b7b64b4a408ce918ea1",
+      "server_connected": false
+    }
+  ],
+  "invariants": {
+    "output_id": "capture",
+    "output_consented": true,
+    "muted": true,
+    "software_gain_db": -40,
+    "exact_zero": false,
+    "local_queue_entries": 0,
+    "samples": 5,
+    "remote_queue_order_preserved": true,
+    "server_started_new_paired_connection_on_rejoin": true
+  },
+  "tests": {
+    "desktop_library_passed": 66,
+    "local_preflight_regression": "A refused Join preserves the pending local Play. The regression first failed with “a refused join cancelled local Play”.",
+    "real_owner_bridge_test": "native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal",
+    "real_owner_bridge_checks": [
+      "Consent is required before Join.",
+      "A stale displayed revision produces no source request.",
+      "The fresh request selects the same output and revision, supplies a session ID, and sets takeover, drift correction and controller to false.",
+      "An owner without a configured server returns CAPABILITY_UNSUPPORTED and preserves the gain and mute."
+    ],
+    "strict_clippy": "cargo clippy --locked -p earph-desktop --all-targets -- -D warnings",
+    "cargo_fmt_check": true
+  },
+  "retained_sha256": {
+    "owner_and_server_samples": "b56116a660169a71db5b1e3065faab25165f172a7b0b6f14c2c1555b8a9d4aed",
+    "music_assistant_events": "8b60ebfcd1b6f0d49547985b6382e01b192ce5535c0403e3a534009f61827d1b",
+    "operator": "b0434a8fe7415fa5fa14035862c0056d7a1ee1a6c06f655880b415eece6ada5c",
+    "gui_actions": "9563650edcd103dfcb80042345a927d5eaf2965b8ba50876079977758ceae457",
+    "server_operator": "4eb7aa7d4a9c11f09a870c3a5ede70d9f4a3c1ee3371cd3ce7ef3934f9f24203",
+    "desktop_library_log": "6f5890dca8f2041c9f0877bac89f5596de05354c0f1a3e819a93a991d0874330",
+    "native_bridge_log": "812a80608991e26255498ca9aeaea66f8eeae24426fb2be6ed8e28216351a5de",
+    "regression_red_log": "649ce532b92a8c7cf881a58629a4ae08da8ce4b55387538c6d5b3531248ac51c"
+  },
+  "remaining": [
+    "AC-37 also requires packaged first-run device selection and the full correction, profile, inspection and recovery workflow on both platforms.",
+    "This Linux run used an already configured server, a software output and an uninstalled GUI. It exercised no physical output, audible result or macOS GUI."
+  ]
+}
