@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": ["DSP-08"],
+  "acceptance_ids": ["AC-32"],
+  "scope": "Saved profile validation and live graph preparation with an explicitly declared frame limit on arm64 macOS. All runtime directories and profiles belonged to the test.",
+  "baseline_commit": "2a1aa0bde75a75fc5766c8c726329e127f192164",
+  "tested_commit": "3fb51a84400e008f92ba71ac03164def1634d020",
+  "baseline": "The original owner accepted a sample-rate conversion profile with an explicit limit of 18446744073709551615 frames. Live preparation also accepted it. The compiler reports per-stage timing only.",
+  "verified": [
+    "Fixed-rate preparation compares the actual delay with the literal frame limit.",
+    "Live rate-changing preparation rejects both 1024 and 18446744073709551615 frames with CAPABILITY_UNSUPPORTED. An omitted limit continues to allow this graph.",
+    "Malformed topology still reports the graph error before a latency diagnostic. The finite-limit error identifies the first SRC in topological order.",
+    "A fresh owner loaded both profiles from the original owner's checkpoint. Reading the profiles preserved their exact bytes. The operator could update the unrelated profile and replace the old profile.",
+    "Export and inspection preserved the old profile archive. Import into an empty runtime refused the configuration and kept the catalog empty."
+  ],
+  "targeted_tests": {
+    "passed": 6,
+    "failed": 0,
+    "log_sha256": "e919b747ab10fd596f980442456340b617b327c5bdcdfc60dfa3594db6e352f8"
+  },
+  "archive_log_sha256": "8d0af975b8e039f366626b23175d5a1cbaf8602bf5b1c24f039830b90aa13d11",
+  "fixture": "crates/earph-engine/tests/fixtures/legacy-src-latency-library.json",
+  "remaining": "Default policy for a Low Latency profile without a frame limit, reference-hardware performance and endurance remain separate."
+}

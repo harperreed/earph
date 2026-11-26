@@ -1093,6 +1093,10 @@
       {
         "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -2314,6 +2318,10 @@
       },
       {
         "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
         "scope": "scoped"
       }
     ],

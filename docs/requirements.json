@@ -931,7 +931,8 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
-        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json"
+        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json"
       ]
     },
     {
@@ -2460,7 +2461,8 @@
       "status": "partial",
       "evidence": [
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
-        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json"
+        "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
+        "evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json"
       ],
       "requirement_ids": [
         "DSP-08",
