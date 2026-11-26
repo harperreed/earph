@@ -283,6 +283,7 @@ Doctor Biz approved these boundaries on November 26, 2026.
 
 ## Open product decisions
 
+- **Production DoP playback.** Decide whether to require a reviewed independent digital capture for the exact device, port, route and carrier format. The normal owner refuses the first DSD write. A submitted software test carrier and reviewed PCM evidence cannot grant DSD output authority. AC-11 and AC-13 remain partial.
 - **Mixed-rate graphs.** Decide how the public node status reports nodes that use different input and output rates.
 - **Diagnostic exports.** Decide whether the caller can explicitly attach exact qualification results to a reviewed redacted export.
 
