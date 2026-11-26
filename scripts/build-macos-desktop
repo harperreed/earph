@@ -156,6 +156,7 @@ if $check; then
   run missing-track "$output/tests/regressions" "$regression_parent/missing-owner" "$output/products/earph-engine" "$regression_parent/missing-artifacts" missing-track
   run server-join "$output/tests/regressions" "$regression_parent/join-owner" "$output/products/earph-engine" "$regression_parent/join-artifacts" join
   run fixed-arming "$output/tests/regressions" "$regression_parent/fixed-owner" "$output/products/earph-engine" "$regression_parent/fixed-artifacts" fixed-arming
+  run output-recovery "$output/tests/regressions" "$regression_parent/recovery-owner" "$output/products/earph-engine" "$regression_parent/recovery-artifacts" output-recovery
   shasum -a 256 "$output"/tests/* macos/Tests/*.swift > "$output/test.hashes"
 fi
 printf 'Native Mac products are ready: %s/products\n' "$output"

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "evidence_id": "macos-output-recovery-window-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "OUT-05"
+  ],
+  "acceptance_ids": [
+    "AC-14"
+  ],
+  "status": "partial",
+  "scope_status": "pass",
+  "scope": "Visible corrective action in an owned macOS window after a real pre-open refusal. The software cases cover output failure, contention and format recovery.",
+  "source_commit": "bb72df02372530d1bda6e40c0a4c52d094a895d7",
+  "fixture_commit": "494125b3d9dcd98cba2afc4546599661fce248f1",
+  "procedure": [
+    "Run the output-recovery stage of scripts/check-macos-desktop. It creates a fresh private owner and a silent signed 16-bit mono WAV.",
+    "Select that track. Select the synthetic Core Audio system output with strict preservation. Approve the selection while muted and prepare local playback.",
+    "Use Vision on pixels from the owned ContentView. Read the original Start receipt. Submit the ordinary Stop action through the controller and shut down the same owner."
+  ],
+  "observed": {
+    "start_error": {
+      "code": "FIDELITY_POLICY_CONFLICT",
+      "message": "strict preservation rejects the float32 compatibility route"
+    },
+    "failed_transport": "failed",
+    "failed_source": "local_file",
+    "failed_session_retained": true,
+    "failed_playback_observation": null,
+    "muted_at_failure_and_after_stop": true,
+    "consent_at_failure_and_after_stop": [
+      false,
+      false
+    ],
+    "gain_db_at_failure_and_after_stop": [
+      -40,
+      -40
+    ],
+    "retained_output_after_stop": true,
+    "native_window_guidance": "Your audio settings prevent playback in this format. Press Stop, change the profile or choose a compatible track, then approve the output and try again.",
+    "native_window_action": "Review Output...",
+    "transport_after_stop": "idle",
+    "session_after_stop": null,
+    "owner_exit": "Successful explicit shutdown, matched owned PID."
+  },
+  "pre_open_boundary": {
+    "producer": "crates/earph-engine/src/output/coreaudio.rs::request",
+    "consumer": "crates/earph-engine/src/output/coreaudio/native.rs::NativeOutput::open",
+    "check": "The observed error text has one producer. Its strict/system check returns before CoreAudioOutput::open_reserved. The fixture stayed on the queue view without a discovery request."
+  },
+  "sha256": {
+    "uninstalled_engine": "686d7bd31de9407c72062b0d91a25b95dcc680bcabc27d21b44f488ae6c58fcb",
+    "linked_desktop_static_library": "f849208f55de535209213c2d1442c969b3b68c9140bac709521b18691039ca36",
+    "test_executable": "f74f73025334d8f0954090ea2d8cf65ee75185ca1c0680b778529d855bdf311c",
+    "swift_test_source": "12d52cf6c1beb407853d58ff7ef48b4bed970a0e2459431cf888f8ef57605cd9",
+    "raw_owner_and_ocr_record": "0aa01a3d6b71ed47ce6e9b104123a2a3f7b5839df60095bc18da51ce4f131d66",
+    "explicit_shutdown_result": "5c6b1334f99e30fc1e113756e5fd82208bf55bc39d85c277cd5d76debba987e4",
+    "generated_wav": "4929228311b9f52b3ee22219a490688420dcc0ca1c8021198d5a8ab6e2d4c364",
+    "passing_run_log": "62784a29480ff84cc9bfa9da19b9389732c59984d7899328c15423bf2567819b"
+  },
+  "linked_software_evidence": [
+    {
+      "path": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
+      "sha256": "438d0f3e4db45573020de7096d11934f1047063e4b94b05c5e382168bc2d527c",
+      "covers": "Linux refused an absent software output, wrote zero bytes and exposed retry and output selection."
+    },
+    {
+      "path": "docs/evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
+      "sha256": "2ff34f4eb300978cf3b6965c7659081c69cc5c4855e3b7121147e9010175ecbe",
+      "covers": "Linux removed virtual USB DAC A while B remained present. The owner retained A, muted, revoked consent and withdrew audible progress. The desktop showed recovery choices."
+    },
+    {
+      "path": "docs/evidence/local-playback/ac14-linux-20261126/device-trace.json",
+      "sha256": "d3d66deb2d2f8cb348aa5546d5c1cf3f1668fe0501d0ca01de3cb704429adb86",
+      "covers": "The guest kernel observed separate USB ports and ALSA nodes for the two emulated outputs."
+    },
+    {
+      "path": "docs/evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
+      "sha256": "84c8a26a50e833624a505df13f8022559085087a7d811ae0cd8dccfc7271f784",
+      "covers": "Two private owners contended for the same named output. The rival stayed muted with zero writers. It opened the same endpoint after release and explicit recovery."
+    },
+    {
+      "path": "docs/evidence/desktop/mixed-format-recovery-20261126.json",
+      "sha256": "1b60e7051cb705c80af9c3d2e2bc82436b330d42cd3fdfd7c780341e87ade6fb",
+      "covers": "The Linux controller showed format recovery. Stop, track selection and new consent prepared compatible PCM on the original output."
+    }
+  ],
+  "limits": [
+    "The fixture called the normal Stop action through the controller. It read the Review Output button without opening device discovery.",
+    "The first fixture attempt issued Start before the queue refreshed after consent. The passing run waited for the selected queue and its edit-ready flag.",
+    "The pre-open boundary follows from the original owner error and inspected call order. No native API call tracing was used.",
+    "AC-14 still requires the two-physical-output sequence with default changes, reopen failure, crash restart and profiles with different saved levels. The software cases do not establish physical routing or gain."
+  ]
+}
