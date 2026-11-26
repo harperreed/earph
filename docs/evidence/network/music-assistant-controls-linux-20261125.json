@@ -253,5 +253,6 @@
       "actual-stopped.json": "f5192c94db1187049030e45dcd744bf16711bf61c43f14c733676016098b244e",
       "retirement.json": "7d0f848b9546d836b7bf8c74875be3794d0b423e3bebdc88f2d137fc1fb84838"
     }
-  }
+  },
+  "status": "partial"
 }

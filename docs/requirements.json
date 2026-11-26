@@ -417,7 +417,8 @@
         "evidence/network/upnp-native-getmute-20261121.json",
         "evidence/network/upnp-current-rendering-20261121.json",
         "evidence/network/upnp-muted-source-20261122.json",
-        "evidence/network/upnp-muted-transport-20261122.json"
+        "evidence/network/upnp-muted-transport-20261122.json",
+        "evidence/network/music-assistant-controls-linux-20261125.json"
       ]
     },
     {
@@ -2069,7 +2070,8 @@
       "status": "partial",
       "evidence": [
         "evidence/network/music-assistant-track-linux-20261121.json",
-        "evidence/network/upnp-muted-transport-20261122.json"
+        "evidence/network/upnp-muted-transport-20261122.json",
+        "evidence/network/music-assistant-controls-linux-20261125.json"
       ],
       "requirement_ids": [
         "SRC-01"
