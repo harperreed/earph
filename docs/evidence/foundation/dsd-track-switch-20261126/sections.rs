@@ -1,6 +1,5 @@
 // ABOUTME: Count disjoint production regions within the existing renderer-thread allocation measurement.
 // ABOUTME: Keep probe storage inline so reading a section cannot alter its measured heap traffic.
-pub const DSD_SECTIONS: usize = 7;
 thread_local! {
     static DSD_MARKS: Cell<[(usize, AllocationCounts); DSD_SECTIONS]> = const {
         Cell::new([(0, AllocationCounts { allocations: 0, frees: 0 }); DSD_SECTIONS])

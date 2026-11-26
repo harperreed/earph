@@ -28,18 +28,30 @@ def region(index, start, stop):
     s = s[:a] + f"earph_step_allocations::section({index}, || " + s[a:b] + ")" + s[b:]
 # The Rust allocator is linked only into the test crate. This archive only builds that target.
 if sys.argv[1] == "--output-lifetime":
-    region(0, "output::DsdOutput::open(config, self.stream())", None)
+    # Separate ownership, reporter startup and ALSA open on the invoking Rust thread.
+    adapter = Path("crates/earph-engine/src/output.rs")
+    adapter_text = adapter.read_text()
+    start = adapter_text.index("impl DsdOutput {")
+    end = adapter_text.index("    pub fn submitted(", start)
+    prefix, body, suffix = adapter_text[:start], adapter_text[start:end], adapter_text[end:]
+    for index, call in enumerate(["reservation::acquire(config)", "prepare_alsa_fault_reporter()", "earph_alsa::DopOutput::open("]):
+        assert body.count(call) == 1, call
+        if index == 2:
+            end_call = body.index(".map_err(error)?;", body.index(call))
+            call = body[body.index(call):end_call].rstrip()
+        body = body.replace(call, f"earph_step_allocations::section({index}, || {call})")
+    adapter.write_text(prefix + body + suffix)
     observation = "let observed = output.observation(self.output_epochs)?;"
     assert s.count(observation) == 1
-    s = s.replace(observation, "let observed = earph_step_allocations::section(1, || output.observation(self.output_epochs))?;")
-    region(2, "self.admit_memory(observed.backend.audio_storage_bytes)", None)
-    region(3, "output.write(\n                &pending.block,", "? {")
-    region(4, "output.stop()", None)
+    s = s.replace(observation, "let observed = earph_step_allocations::section(3, || output.observation(self.output_epochs))?;")
+    region(4, "self.admit_memory(observed.backend.audio_storage_bytes)", None)
+    region(5, "output.write(\n                &pending.block,", "? {")
+    region(6, "output.stop()", None)
     # Rust normally drops the native output at the end of this same block.
     drop_boundary = "        }\n        self.current.file.cancel();"
     assert s.count(drop_boundary) == 1
-    s = s.replace(drop_boundary, "            earph_step_allocations::section(5, || drop(output));\n" + drop_boundary)
-    region(6, "self.packer = None", None)
+    s = s.replace(drop_boundary, "            earph_step_allocations::section(7, || drop(output));\n" + drop_boundary)
+    region(8, "self.packer = None", None)
 else:
     lookup = "view.following_shared" if "view.following_shared(" in s else "view.following"
     region(0, lookup + "(&self.current.entry.id)", None)
@@ -56,6 +68,9 @@ assert s.count(anchor) == 1
 path.write_text(s.replace(anchor, '    include!("../../dsd_join_probe.rs");\n\n' + anchor))
 PY
 cat crates/earph-engine/tests/support/allocations.rs "$fixture/sections.rs" > "$out/counter.rs"
+slots=7
+if [[ ${3:-switch} == --output-lifetime ]]; then slots=9; fi
+printf 'pub const DSD_SECTIONS: usize = %s;\n' "$slots" >> "$out/counter.rs"
 printf 'pub const DSD_PROBE_MODE: &str = "%s";\n' "${3:-switch}" >> "$out/counter.rs"
 rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib "$out/counter.rs" -o "$out/libcounter.rlib"
 cat > "$out/wrapper" <<'WRAPPER'

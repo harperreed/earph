@@ -35,8 +35,8 @@ assert.ok(modes.length <= 1, 'multiple allocation probe modes');
 const mode = modes[0]?.[1] ?? 'switch';
 assert.ok(['switch', '--output-lifetime'].includes(mode));
 const lifetime = mode === '--output-lifetime';
-const fields = lifetime ? ['nativeOpen', 'initialObservation', 'memoryAdmission', 'nativeWrite', 'nativeStop', 'dropOutput', 'dropPacker'] : ['lookup', 'createOpening', 'pollOpening', 'dropOpening', 'appendSpan', 'replaceTrack', 'acceptEntry'];
-const rows = [...stdout.toString().matchAll(/DSD_JOIN (\d+) ([a-z-]+) (\d+) (\d+) (\d+) (\d+) ((?:\d+\/\d+\/\d+ ){6}\d+\/\d+\/\d+)/g)];
+const fields = lifetime ? ['reserveOutput', 'prepareFaultReporter', 'openAlsaDop', 'initialObservation', 'memoryAdmission', 'nativeWrite', 'nativeStop', 'dropOutput', 'dropPacker'] : ['lookup', 'createOpening', 'pollOpening', 'dropOpening', 'appendSpan', 'replaceTrack', 'acceptEntry'];
+const rows = [...stdout.toString().matchAll(/DSD_JOIN (\d+) ([a-z-]+) (\d+) (\d+) (\d+) (\d+) (\d+\/\d+\/\d+(?: \d+\/\d+\/\d+)*)$/gm)];
 const classes = {};
 const sections = Object.fromEntries(fields.map(f => [f, {calls:0, allocations:0, frees:0}]));
 const transitions = [];
@@ -58,7 +58,9 @@ for (const [index, match] of rows.entries()) {
   frees += Number(free);
   let subtotalAlloc = 0, subtotalFree = 0;
   const operations = {};
-  for (const [i, column] of encoded.split(' ').entries()) {
+  const columns = encoded.split(' ');
+  assert.equal(columns.length, fields.length, 'wrong probe section count');
+  for (const [i, column] of columns.entries()) {
     const [calls, a, f] = column.split('/').map(Number);
     const section = sections[fields[i]];
     section.calls += calls; section.allocations += a; section.frees += f;
@@ -74,7 +76,7 @@ assert.equal(last, 4102);
 for (const kind of ['reserve','switch','first-a','first-b','terminal']) assert.equal(classes[kind].steps,1);
 assert.equal(classes.switch.frames,0);
 if (lifetime) {
-  for (const name of ['nativeOpen','initialObservation','memoryAdmission','nativeStop','dropOutput','dropPacker']) {
+  for (const name of ['reserveOutput','prepareFaultReporter','openAlsaDop','initialObservation','memoryAdmission','nativeStop','dropOutput','dropPacker']) {
     assert.equal(sections[name].calls, 1, name);
   }
   assert.ok(sections.nativeWrite.calls > 1);
