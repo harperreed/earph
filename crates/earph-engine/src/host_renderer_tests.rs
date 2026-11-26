@@ -1314,6 +1314,72 @@ fn owner_request(runtime: &Path, id: &str, payload: Value) -> Value {
         serde_json::from_slice(&crate::request(runtime, &bytes).unwrap()).unwrap();
     response["receipt"].clone()
 }
+fn assert_soap_volume_cap(runtime: &Path, address: std::net::SocketAddrV4) {
+    use earph_network::upnp::Service::RenderingControl;
+    let set_cap = |id, cap| {
+        let receipt = owner_request(
+            runtime,
+            id,
+            json!({
+                "method": "volume.caps.set", "software_millidecibels": cap, "hardware_millidecibels": null,
+            }),
+        );
+        assert_eq!(receipt["status"], "applied", "{receipt}");
+    };
+    let state =
+        |id| owner_request(runtime, id, json!({"method":"state.get"}))["result"]["value"].take();
+    set_cap("limit-remote-volume", -20000);
+    let before = state("before-remote-volume");
+    assert_eq!(before["volume_policy"]["software_cap_db"], -20.0);
+    assert!(before["output"]["endpoint"].is_string());
+    assert!(before["software_gain_db"].as_f64().unwrap() <= -20.0);
+    assert_eq!(before["muted"], true);
+
+    let refused = owner_soap(
+        address,
+        RenderingControl,
+        "SetVolume",
+        "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>30700</DesiredVolume>",
+    );
+    assert!(
+        refused.starts_with("HTTP/1.1 500") && refused.contains("<errorCode>501</errorCode>"),
+        "{refused}"
+    );
+    let after = state("after-remote-volume");
+    for key in [
+        "output",
+        "volume_policy",
+        "software_gain_db",
+        "software_gain_zero",
+        "muted",
+    ] {
+        assert_eq!(after[key], before[key], "{key}");
+    }
+
+    let allowed = owner_soap(
+        address,
+        RenderingControl,
+        "SetVolumeDB",
+        "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>-7680</DesiredVolume>",
+    );
+    assert!(allowed.starts_with("HTTP/1.1 200"), "{allowed}");
+    let readback = owner_soap(
+        address,
+        RenderingControl,
+        "GetVolumeDB",
+        "<InstanceID>0</InstanceID><Channel>Master</Channel>",
+    );
+    assert!(
+        readback.starts_with("HTTP/1.1 200")
+            && readback.contains("<CurrentVolume>-7680</CurrentVolume>"),
+        "{readback}"
+    );
+    let within_cap = state("accepted-remote-volume");
+    assert_eq!(within_cap["software_gain_db"], -30.0);
+    assert_eq!(within_cap["muted"], true);
+    set_cap("restore-volume-range", 0);
+}
+
 fn owner_soap(
     address: std::net::SocketAddrV4,
     service: earph_network::upnp::Service,
@@ -1529,6 +1595,7 @@ fn run_owner_case(directory: &Path, case: &str) {
         )
         .starts_with("HTTP/1.1 200")
     );
+    assert_soap_volume_cap(&runtime, address);
     for (action, args, expected_gain, expected_zero) in [
         (
             "SelectPreset",
