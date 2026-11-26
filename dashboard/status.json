@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T09:24:34.052Z",
-  "headline": "Linux guest tests verified two hours of playback and a safe virtual DAC disconnect.",
-  "focus": "The active queue timing receipt is on a qualification branch. Physical output checks, Mac endurance, signing and distribution review remain open.",
-  "summary": "Local main at 81bfb4b passes 34 of 59 requirements and 24 of 41 scenarios. The guest endurance and unplug results have landed. The evidence index covers 293 records and 730 links. In a separate active-playback trial, the Linux queue appeared in 244.7 ms at p95.",
+  "updated_at": "2026-11-26T09:31:11.976Z",
+  "headline": "The Linux queue met its visible-update target during playback. Decoder refills still allocate.",
+  "focus": "The optimized Linux DSP timing run is in progress. Decoder refills still allocate and sometimes read the source file on the worker. Mac endurance, physical output, signing and distribution review remain open.",
+  "summary": "Local main at 6f3b981 passes 34 of 59 requirements and 24 of 41 scenarios. The active queue trial and the PCM worker trace have landed. All 24 edits advanced playback. The evidence index covers 295 records and 736 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Fresh queue contents appeared within 244.702 ms at p95 during Linux playback",
+      "detail": "All 24 edits succeeded. The command returned in 66.260 ms at p95. The private framebuffer showed the new revision in 206.565 ms and the fresh queue in 244.702 ms. One queue update took 253.616 ms. The accessibility service returned the queue in 606.125 ms at p95."
+    },
     {
       "title": "The Linux endurance guest played for 7,209.50 seconds",
       "detail": "ALSA estimated 345,830,256 consumed frames. The worker missed one deadline and ALSA reported zero underruns. Across 240 samples, owner memory ranged from 25,428 to 26,172 KiB. The guest used silent PCM and an emulated USB DAC."
@@ -1651,6 +1655,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The complete PCM worker trace identified the cost of decoder refills",
+      "detail": "The first write and 1,365 ordinary cached writes used no Rust heap allocations or frees. All 85 packet refills allocated, and 86 packet retirements each freed once. The worker made 14 source reads during refills. All 98,305 frames matched the input. Native library allocations remain unmeasured."
+    },
     {
       "title": "During active Linux playback, all 24 queue edits reached the private framebuffer",
       "detail": "On the qualification branch, command p95 was 66.260 ms, visible state 206.565 ms and fresh queue 244.702 ms. One queue update took 253.616 ms. The accessibility service returned the queue at 606.125 ms p95. Each edit advanced native and silent file-output counters."
