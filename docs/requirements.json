@@ -973,7 +973,8 @@
         "evidence/desktop/desktop-control-latency-20261126.json",
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
-        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json"
       ]
     },
     {
@@ -2589,7 +2590,8 @@
         "evidence/desktop/desktop-control-latency-20261126.json",
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
-        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json"
       ],
       "requirement_ids": [
         "DSP-08",

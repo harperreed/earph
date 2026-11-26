@@ -1250,6 +1250,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -2963,6 +2967,10 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
         "scope": "scoped"
       }
     ],

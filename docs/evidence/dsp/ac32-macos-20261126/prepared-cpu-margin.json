@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "Prepared software DSP in the optimized native macOS build. Ten 48 kHz cases exercise gain, ten PEQ bands, a 4,096-tap FIR, and responsive and quality round-trip correction.",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "build": {
+    "commit": "57db7a743bbeca90a42295b805edbccc6661e15e",
+    "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+    "profile": "release",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "schema_version": 1,
+    "source_dirty": false,
+    "source_inputs_sha256": "7663bdf23146b5604e583964fccce8fd1b075b0a0d971143b9aa6c91ba6454d8",
+    "target": "aarch64-apple-darwin"
+  },
+  "cpu": {
+    "allowed_cpus": null,
+    "cpu0_governor": null,
+    "cpu_model": "Apple M4 Max",
+    "load_average": null,
+    "logical_cpus": 16,
+    "os_kernel_arch": "Darwin 27.2.0 arm64",
+    "policy_changes": false
+  },
+  "release_test_sha256": "14510d300d040ae16e4412464354f2f4f4928273f5adab1fc338e9a35c15f2ab",
+  "harness_source_sha256": "aac446750780e6ba713f31ca154bae3a5e134b62d2242da92d77c13b11847474",
+  "warmup_blocks_per_case": 4096,
+  "measured_blocks": 1000000,
+  "strict_p999_period_limit_percent": 70,
+  "maximum_p999_period_percent": 10.78125,
+  "total_deadline_misses": 0,
+  "cases": [
+    {
+      "name": "same_rate_gain_q64",
+      "graph_hash": "435f3715af0fc3b4d6a065cd717a8cfc1e52077b36a454a8d3473547b03921c2",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 1000,
+      "p999_period_percent": 0.075,
+      "maximum_ns": 20750,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "d8f272bc110e9b54692bd5f63c85aa3b3bfee2132334b331270e717b2b2606a2",
+      "raw_csv_bytes": 2089245
+    },
+    {
+      "name": "same_rate_gain_q256",
+      "graph_hash": "040dfb3be0f6a8d73bfc2f10fcdfd4d6d02ad5d97e45ef1086c76883be84901f",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 4000,
+      "p999_period_percent": 0.075,
+      "maximum_ns": 26750,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "23e95d5a7ae87c2b122e9b0ce85b2eb89d3bb4c4470651865ba7325eb3dc818d",
+      "raw_csv_bytes": 2489009
+    },
+    {
+      "name": "same_rate_peq10_q64",
+      "graph_hash": "2d2d468649932024c8c83253d5d814892f81e8f25c244dd5f0feb5948145fc5c",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 7208,
+      "p999_period_percent": 0.5406,
+      "maximum_ns": 35375,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "13b3eadffb689253dd7b7569d631b99cc7c8da36a7c18189f2ca9bfb6985c9d0",
+      "raw_csv_bytes": 2189034
+    },
+    {
+      "name": "same_rate_peq10_q256",
+      "graph_hash": "2dfd51a9a4b93d7d720f14a5148aef3f52211f513935024f5a38c3a6093cee7c",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 34292,
+      "p999_period_percent": 0.642975,
+      "maximum_ns": 50875,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "bd6163393dccbc11553e3c8fff84832fe30279ad1900a4b3cd0e2d571405126a",
+      "raw_csv_bytes": 2588976
+    },
+    {
+      "name": "same_rate_fir4096_q64",
+      "graph_hash": "ede3cbe964409220db63a09c6f11efdc2c027909c30d945d814ce7ccaf3ebf64",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 23958,
+      "p999_period_percent": 1.79685,
+      "maximum_ns": 83083,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "0f56e4ce22467963527d8b4e916dd40ea20965a20ee42187c057770f3a6607b8",
+      "raw_csv_bytes": 2213978
+    },
+    {
+      "name": "same_rate_fir4096_q256",
+      "graph_hash": "144423da075954f2a72ce30679660d3f6e511cbefbc6b3def3237f16fd8bb997",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 33917,
+      "p999_period_percent": 0.635944,
+      "maximum_ns": 52084,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "d2cd62c8d49383cae6ec9c3719f73b9477ac5d2f968b42a312a4d6e156696959",
+      "raw_csv_bytes": 2588976
+    },
+    {
+      "name": "responsive_roundtrip_correction_q64",
+      "graph_hash": "d14610c2c9fa429fb292ab7b6c8c97fffd8e10f24a380421796dd8237e9ccca5",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 59917,
+      "p999_period_percent": 4.493775,
+      "maximum_ns": 115084,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "f335a6a61f4afe91bbfbb791c7ddfe78189a431b74d19aea9e6bf68c387e515d",
+      "raw_csv_bytes": 2288977
+    },
+    {
+      "name": "responsive_roundtrip_correction_q256",
+      "graph_hash": "7303832a4a827727527423011662b7351f03a39a932ff1b1f9aeb75693714d80",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 183583,
+      "p999_period_percent": 3.442181,
+      "maximum_ns": 1159083,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "9b9af678d44bfb78cc6820650af1c01daa41dde4e002e2be316849b87a907c41",
+      "raw_csv_bytes": 2680855
+    },
+    {
+      "name": "quality_roundtrip_correction_q64",
+      "graph_hash": "e49c83cec7e46b2e5c29e28b75613d43a29b8973895cbc5c68ac8b6b17f98a7d",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 143750,
+      "p999_period_percent": 10.78125,
+      "maximum_ns": 224167,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "71001d228bfbef916508cee779e96f2e3cc11e934845628a353bdb0a00205464",
+      "raw_csv_bytes": 2380851
+    },
+    {
+      "name": "quality_roundtrip_correction_q256",
+      "graph_hash": "260188c08fc067f22b3016ad90dd58a00b0dbf5a3e017ffd0bc3c075790efb44",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 536000,
+      "p999_period_percent": 10.05,
+      "maximum_ns": 2135750,
+      "deadline_misses": 0,
+      "raw_csv_sha256": "e80eb63e599951421a07acf9a1a05097abde6576f03ea1a4bc7ccda9003aff5a",
+      "raw_csv_bytes": 2688979
+    }
+  ],
+  "method": "The release test checked the generated receipts. An independent read of every CSV verified its length and SHA-256, sequential indices, nearest-rank percentiles, extrema, sum, and counts exceeding each block period.",
+  "producer_receipt_sha256": "ba47ec084f656e4aec6dd2949dc4a5b16008fdacd04f7c743d9e8705b1308f72",
+  "limits": [
+    "The benchmark isolates prepared DSP. It excludes decoding, worker scheduling, native output, callbacks and acoustics. It measures no two-hour playback.",
+    "The machine retained its ordinary scheduling and power settings. Load averages were 3.82 before and 3.36 after the run (one-minute window)."
+  ]
+}
