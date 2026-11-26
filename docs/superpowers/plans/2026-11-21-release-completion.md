@@ -10,6 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Sendspin buffer reuse build passed 2,288 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed 19 Mac timeline tests and 23 native desktop stages. [Combined qualification](../../evidence/release/sendspin-pcm-reuse-linux-20261126.json)
 - An emulated Linux USB output played for 7,209.50 seconds. ALSA estimated 345,830,256 consumed frames with zero underruns. The worker recorded one deadline miss and the owner exited cleanly. [Endurance and memory trace](../../evidence/dsp/ac32-linux-20261126/endurance.json)
 - Removing the active emulated DAC muted the owner and revoked consent. The second DAC remained connected and its playback node had zero opens through shutdown. [Unplug and recovery](../../evidence/local-playback/ac14-linux-20261126/safety-event-log.json)
 - Sendspin reused its decoded buffer for successive 25 ms stereo chunks. The measured interval had zero allocations and frees after warmup. An authenticated local peer produced bit-exact private ALSA output and both clear operations passed. [Sendspin buffer reuse](../../evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json)
@@ -175,6 +176,8 @@ These choices affect public behavior or local data retention. Independent releas
 - **Diagnostic exports.** Decide whether the caller can explicitly attach exact qualification results to a reviewed redacted export.
 - **USB identity.** Decide whether an existing reviewed capture can follow a serial-numbered DAC to another USB port.
 - **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
+
+The emulated USB mixers advertise a stereo volume and a playback switch. Earph still needs per-channel readback bound to the open PCM and its device epoch. An advertised range cannot authorize hardware gain. [Kernel descriptors and selected route](../../evidence/local-playback/ac14-linux-20261126/device-trace.json)
 
 ## Gates that implementation cannot manufacture
 
