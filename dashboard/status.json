@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T00:18:46.390Z",
-  "headline": "Four independent control clients produced the same 20 playback outcomes.",
-  "focus": "Qualify the remaining output evidence and consumer SDK distribution.",
-  "summary": "The candidate at 764a461 passes 27 of 59 requirements and 20 of 41 scenarios. Verified local main passes 26 of 59 and 19 of 41. The four-client comparison qualifies the common control contract and control-surface equivalence.",
+  "updated_at": "2026-11-26T00:29:59.386Z",
+  "headline": "Client programs ran from the unpacked macOS and Linux SDKs.",
+  "focus": "Investigate the PipeWire output fault during shared playback.",
+  "summary": "The integrated candidate at 41e47a3 passes 28 of 59 requirements and 20 of 41 scenarios. Verified local main passes 26 of 59 and 19 of 41. The candidate’s SDK archives are unsigned and retained locally.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -43,10 +43,22 @@
     },
     "M4": {
       "state": "active",
-      "detail": "Three of ten requirements and four of 12 scenarios pass on the candidate. Four clients passed the control equivalence check. Disposable Linux and macOS packages passed helper lifecycle checks. Consumer SDK distribution, signing, hardware coverage and broader resource checks remain open. Existing installations remain on hold."
+      "detail": "Four of ten requirements and four of 12 scenarios pass on the candidate. Swift ran from both SDK archives, and Kotlin ran from the Linux archive. Shared playback on a private PipeWire route faulted after 512 frames. AC-22 remains partial. Signing, hardware coverage and broader resource checks remain open."
     }
   },
   "checks": [
+    {
+      "title": "The unpacked consumer SDKs passed native client checks",
+      "detail": "The macOS arm64 SDK ran Swift. The Linux x86-64 SDK ran Swift and Kotlin. The local unsigned archives qualify CTL-05 on the integrated candidate."
+    },
+    {
+      "title": "Music Assistant closed all three subscriptions",
+      "detail": "In a repeat run, Music Assistant received HTTP 200 on all three subscription teardown requests."
+    },
+    {
+      "title": "Shared PipeWire playback encountered an output fault",
+      "detail": "The private coexistence test reported OUTPUT_FAULT after 512 frames. The shared Linux output scenario AC-22 remains partial."
+    },
     {
       "title": "Rust, CLI, Unix and Swift controls agreed on active playback",
       "detail": "Four fresh owners produced 20 matching outcomes through Rust, the structured CLI, a raw Unix socket and the generated Swift client. Graph and profile hashes matched. Pause and seek agreed at frame 96,000. The clients agreed on stale controls and unsupported methods. Swift and Kotlin cancellation preserved one applied append."
@@ -1483,6 +1495,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Native SDK delivery passed on the candidate",
+      "detail": "Commit 41e47a3 records the native SDK qualification. The candidate still awaits integration into local main."
+    },
     {
       "title": "The candidate qualified its shared control contract",
       "detail": "Commit 764a461 records ARCH-02 and AC-02 as passing. Distribution of an SDK for external consumers remains open."
