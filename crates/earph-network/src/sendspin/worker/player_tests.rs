@@ -123,6 +123,61 @@ mod player_tests {
         p.events(events).unwrap();
     }
     #[test]
+    fn player_poll_does_not_adopt_an_activation_when_its_event_cannot_fit() {
+        let (mut p, mut peer) = pump();
+        let shared = p.shared.clone();
+        for _ in 0..shared.limits.events {
+            shared.publish(SessionEvent::Closed).unwrap();
+        }
+        let proposal = peer
+            .send_json(
+                &mut p.session,
+                "server/activate",
+                json!({"activities":["playback"],"active_roles":["player@v1"]}),
+                7,
+            )
+            .unwrap();
+        let events = p
+            .session
+            .admit(fixture::admission(&proposal), true, 8)
+            .unwrap();
+        assert!(matches!(p.events(events), Err(DriverError::Budget)));
+        let observer = SendspinObserver { shared };
+        let player = observer.observation().player.unwrap();
+        assert_eq!(player.activation_generation, 0);
+        assert!(!player.participating);
+    }
+
+    #[test]
+    fn player_poll_refuses_a_prepared_activation_after_local_close() {
+        let (mut p, mut peer) = pump();
+        let proposal = peer
+            .send_json(
+                &mut p.session,
+                "server/activate",
+                json!({"activities":["playback"],"active_roles":["player@v1"]}),
+                7,
+            )
+            .unwrap();
+        let events = p
+            .session
+            .admit(fixture::admission(&proposal), true, 8)
+            .unwrap();
+        let handle = SendspinHandle {
+            shared: p.shared.clone(),
+        };
+        handle.leave(Farewell::Shutdown);
+        let observer = handle.observer();
+        assert!(matches!(p.events(events), Err(DriverError::Cancelled)));
+        assert!(!observer.observation().player.unwrap().participating);
+        assert!(observer.next_event().is_none());
+        assert!(matches!(
+            observer.player_period().poll(),
+            Err(DriverError::Busy)
+        ));
+    }
+
+    #[test]
     fn player_state_requires_mapping_and_each_activation_requires_a_fresh_object() {
         let (mut p, mut peer) = pump();
         activate(&mut p, &mut peer);

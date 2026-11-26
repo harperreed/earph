@@ -11,7 +11,8 @@ use earph_core::{
     sendspin_source::*,
 };
 use earph_network::sendspin::{
-    DriverError, Farewell, MonotonicDomain, PlayerObservation, SendspinHandle, SendspinObserver,
+    DriverError, EventLease, Farewell, MonotonicDomain, PlayerObservation, PlayerPoll,
+    SendspinHandle, SendspinObserver,
 };
 use earph_sendspin::{
     player::{
@@ -199,6 +200,15 @@ impl Reducer {
             SendspinTransportPhase::Preparing
         }
     }
+}
+
+enum PeriodInput {
+    Closed,
+    Pending,
+    Ready {
+        mapping: Option<UsableMapping>,
+        player: Option<PlayerObservation>,
+    },
 }
 
 /// What the frames in the period are.
@@ -645,18 +655,18 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         {
             return Ok(true);
         }
-        let observed = self.observer.observation();
-        match observed.terminal {
-            None => {}
-            Some(DriverError::PeerClosed | DriverError::Cancelled) => return Ok(true),
-            Some(error) => return Err(transport_error(error)),
-        }
-        // The event queue has no backpressure, so every tick drains it before any wait.
-        self.drain()?;
-        let mapping = observed.clock.and_then(|clock| clock.usable_mapping);
+        let (mapping, player) = match self.poll_inputs()? {
+            PeriodInput::Closed => return Ok(true),
+            PeriodInput::Pending => {
+                // Give the producer time to release its state, then return to worker control.
+                thread::sleep(Duration::from_millis(1));
+                return Ok(false);
+            }
+            PeriodInput::Ready { mapping, player } => (mapping, player),
+        };
         if let Some(mapping) = mapping {
             self.advance(mapping)?;
-            if let Some(generation) = self.reducer.undeclared(observed.player)
+            if let Some(generation) = self.reducer.undeclared(player)
                 && self
                     .handle
                     .try_player_state(generation, mapping, self.state, true)
@@ -670,7 +680,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             // An underrun fails an output call. The recovered output has audio to schedule.
             Err(error) => self.recover(error).map(|()| true)?,
         };
-        self.publish(observed.player)?;
+        self.publish(player)?;
         if !busy {
             // This sleep also bounds a scheduled wait, so the next tick drains events on time.
             // It is shorter than the anchor pad window, which absorbs the late wake as silence.
@@ -678,52 +688,69 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         }
         Ok(false)
     }
-    fn drain(&mut self) -> Result<(), EngineError> {
-        while let Some(lease) = self.observer.next_event() {
-            let streaming = self.reducer.timeline.stream_active();
-            match lease.event() {
-                SessionEvent::Activated(notice) => self.reducer.activated(
-                    notice.roles.iter().any(|role| role == "player@v1")
-                        && notice.activities == ["playback"],
-                )?,
-                // The transport returned an unsent player state. Declare it again.
-                SessionEvent::Unsent(_) => self.reducer.declared = None,
+    fn poll_inputs(&mut self) -> Result<PeriodInput, EngineError> {
+        let mut period = self.observer.player_period();
+        loop {
+            if self.flags.cancel.load(Ordering::Acquire) {
+                return Ok(PeriodInput::Closed);
+            }
+            match period.poll() {
+                Ok(PlayerPoll::Event(lease)) => self.apply_event(lease)?,
+                Ok(PlayerPoll::Ready { mapping, player }) => {
+                    return Ok(PeriodInput::Ready { mapping, player });
+                }
+                Err(DriverError::PeerClosed | DriverError::Cancelled) => {
+                    return Ok(PeriodInput::Closed);
+                }
+                Err(DriverError::Busy) => return Ok(PeriodInput::Pending),
+                Err(error) => return Err(transport_error(error)),
+            }
+        }
+    }
+    fn apply_event(&mut self, lease: EventLease) -> Result<(), EngineError> {
+        let streaming = self.reducer.timeline.stream_active();
+        match lease.event() {
+            SessionEvent::Activated(notice) => self.reducer.activated(
+                notice.roles.iter().any(|role| role == "player@v1")
+                    && notice.activities == ["playback"],
+            )?,
+            // The transport returned an unsent player state. Declare it again.
+            SessionEvent::Unsent(_) => self.reducer.declared = None,
+            _ => {}
+        }
+        // A change ramps only inside contiguous audio. Otherwise the next audio starts at the new level.
+        let flowing = self.scheduler.snapshot().anchored;
+        if let Some(command) = lease.player_command()
+            && self.stage.apply(command, flowing)?
+        {
+            // The specification wants a state report after every change.
+            self.state = self
+                .state
+                .with_volume(self.stage.volume(), self.stage.muted());
+            self.reducer.declared = None;
+        }
+        if let Some(event) = lease.player_event() {
+            let full_clear = matches!(
+                event,
+                PlayerEvent::Clear {
+                    from_timestamp_us: None,
+                    ..
+                }
+            );
+            let written = self.written_until()?;
+            let available = lease.player_available();
+            match self.reducer.player(event, available, written)? {
+                TimelineAction::Started => self.unanchor(),
+                // A full clear cannot retract the audio that the output already holds.
+                TimelineAction::Cleared(_) if full_clear => self.halt(false)?,
+                TimelineAction::Cleared(_) => self.retract(written)?,
                 _ => {}
             }
-            // A change ramps only inside contiguous audio. Otherwise the next audio starts at the new level.
-            let flowing = self.scheduler.snapshot().anchored;
-            if let Some(command) = lease.player_command()
-                && self.stage.apply(command, flowing)?
-            {
-                // The specification wants a state report after every change.
-                self.state = self
-                    .state
-                    .with_volume(self.stage.volume(), self.stage.muted());
-                self.reducer.declared = None;
-            }
-            if let Some(event) = lease.player_event() {
-                let full_clear = matches!(
-                    event,
-                    PlayerEvent::Clear {
-                        from_timestamp_us: None,
-                        ..
-                    }
-                );
-                let written = self.written_until()?;
-                let available = lease.player_available();
-                match self.reducer.player(event, available, written)? {
-                    TimelineAction::Started => self.unanchor(),
-                    // A full clear cannot retract the audio that the output already holds.
-                    TimelineAction::Cleared(_) if full_clear => self.halt(false)?,
-                    TimelineAction::Cleared(_) => self.retract(written)?,
-                    _ => {}
-                }
-            }
-            // A stream end or a lost player role stops the stream. Neither drains audio.
-            // Both release the output: nothing feeds it between streams.
-            if streaming && !self.reducer.timeline.stream_active() {
-                self.halt(true)?;
-            }
+        }
+        // A stream end or a lost player role stops the stream. Neither drains audio.
+        // Both release the output: nothing feeds it between streams.
+        if streaming && !self.reducer.timeline.stream_active() {
+            self.halt(true)?;
         }
         Ok(())
     }

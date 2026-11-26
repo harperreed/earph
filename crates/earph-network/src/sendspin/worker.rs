@@ -305,7 +305,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex, MutexGuard, TryLockError,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU8, AtomicU64, Ordering},
         mpsc,
     },
     thread::{self, JoinHandle},
@@ -453,7 +453,12 @@ impl Drop for ProducerAdmission<'_> {
 // Each return adds one entry in the high half and its bytes in the low half.
 const RETURNED_EVENT: u64 = 1 << 32;
 
+const CLOSE_WITHOUT_GOODBYE: u8 = 1;
+const CLOSE_FOR_USER: u8 = 2;
+const CLOSE_FOR_SHUTDOWN: u8 = 3;
+
 struct Shared {
+    requested_close: AtomicU8,
     returned_event_credits: AtomicU64,
     state: Mutex<State>,
     limits: DriverLimits,
@@ -467,6 +472,18 @@ impl Shared {
     }
     fn lock(&self) -> MutexGuard<'_, State> {
         let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        if !state.cancelled {
+            let close = self.requested_close.load(Ordering::Acquire);
+            if close != 0 {
+                state.cancelled = true;
+                state.farewell = match close {
+                    CLOSE_FOR_USER => Some(Farewell::UserRequest),
+                    CLOSE_FOR_SHUTDOWN => Some(Farewell::Shutdown),
+                    _ => None,
+                };
+                state.revoke_player();
+            }
+        }
         self.account_event_returns(&mut state);
         state
     }
@@ -479,19 +496,30 @@ impl Shared {
         self.account_event_returns(&mut state);
         Ok(state)
     }
-    fn cancel(&self) {
-        let mut state = self.lock();
-        state.cancelled = true;
-        state.revoke_player();
+    fn request_close(&self, close: u8) {
+        // The first caller owns the reason, including cancellation without a goodbye.
+        let _ =
+            self.requested_close
+                .compare_exchange(0, close, Ordering::Release, Ordering::Relaxed);
     }
-    /// Cancels with a goodbye. The first reason stands, and a connection that was already cancelled takes none.
+    fn cancel(&self) {
+        self.request_close(CLOSE_WITHOUT_GOODBYE);
+    }
     fn leave(&self, farewell: Farewell) {
-        let mut state = self.lock();
-        if !state.cancelled {
-            state.farewell.get_or_insert(farewell);
+        self.request_close(match farewell {
+            Farewell::UserRequest => CLOSE_FOR_USER,
+            Farewell::Shutdown => CLOSE_FOR_SHUTDOWN,
+        });
+    }
+    fn lease(self: &Arc<Self>, queued: QueuedEvent) -> EventLease {
+        let bytes = event_bytes(&queued.event);
+        EventLease {
+            event: queued.event,
+            shared: self.clone(),
+            bytes,
+            player: queued.player,
+            player_metadata: queued.player_metadata,
         }
-        state.cancelled = true;
-        state.revoke_player();
     }
     fn terminal(&self, error: DriverError) {
         let mut s = self.lock();
@@ -575,8 +603,19 @@ impl Shared {
         event: SessionEvent,
         player_metadata: Option<PlayerMetadata>,
     ) -> Result<(), DriverError> {
-        let bytes = event_bytes(&event);
-        let mut s = self.lock();
+        let mut state = self.lock();
+        let player = state.observation.player;
+        self.enqueue(
+            &mut state,
+            QueuedEvent {
+                event,
+                player,
+                player_metadata,
+            },
+        )
+    }
+    fn enqueue(&self, s: &mut State, queued: QueuedEvent) -> Result<(), DriverError> {
+        let bytes = event_bytes(&queued.event);
         let n = s
             .observation
             .event_bytes
@@ -588,12 +627,7 @@ impl Shared {
         s.observation.event_bytes = n;
         s.observation.event_entries += 1;
         s.observation.event_high_water = s.observation.event_high_water.max(n);
-        let player = s.observation.player;
-        s.events.push_back(QueuedEvent {
-            event,
-            player,
-            player_metadata,
-        });
+        s.events.push_back(queued);
         Ok(())
     }
 }
@@ -795,6 +829,7 @@ impl SendspinWorker {
         let session =
             ClientSession::new(config, clock.domain.milliseconds()).map_err(session_error)?;
         let shared = Arc::new(Shared {
+            requested_close: AtomicU8::new(0),
             returned_event_credits: AtomicU64::new(0),
             limits,
             domain: clock.domain.clone(),
@@ -961,7 +996,9 @@ impl SendspinHandle {
         available: bool,
     ) -> Result<(), DriverError> {
         let mut s = self.shared.try_lock()?;
-        if s.cancelled || s.observation.terminal.is_some() {
+        if self.shared.requested_close.load(Ordering::Acquire) != 0
+            || s.observation.terminal.is_some()
+        {
             return Err(DriverError::Cancelled);
         }
         check_player_state(&s.observation, activation_generation, mapping)?;
@@ -1025,20 +1062,61 @@ impl Drop for SendspinHandle {
         self.cancel();
     }
 }
+/// One ordered player input, or the clock and participation observed after the queue drained.
+pub enum PlayerPoll {
+    Event(EventLease),
+    Ready {
+        mapping: Option<UsableMapping>,
+        player: Option<PlayerObservation>,
+    },
+}
+/// One renderer tick can consume at most the connection's admitted event count.
+pub struct PlayerPeriod {
+    shared: Arc<Shared>,
+    remaining: usize,
+}
+impl PlayerPeriod {
+    /// Busy leaves the next event queued. Only an empty queue grants a render snapshot.
+    pub fn poll(&mut self) -> Result<PlayerPoll, DriverError> {
+        let mut state = self.shared.try_lock()?;
+        if let Some(error) = state.observation.terminal {
+            return Err(error);
+        }
+        if self.shared.requested_close.load(Ordering::Acquire) != 0 {
+            // The transport owns the final cause. Wait for it without rendering old audio.
+            return Err(DriverError::Busy);
+        }
+        if state.events.is_empty() {
+            return Ok(PlayerPoll::Ready {
+                mapping: state
+                    .observation
+                    .clock
+                    .and_then(|clock| clock.usable_mapping),
+                player: state.observation.player,
+            });
+        }
+        if self.remaining == 0 {
+            return Err(DriverError::Busy);
+        }
+        self.remaining -= 1;
+        let queued = state.events.pop_front().expect("checked nonempty");
+        drop(state);
+        Ok(PlayerPoll::Event(self.shared.lease(queued)))
+    }
+}
 impl SendspinObserver {
+    pub fn player_period(&self) -> PlayerPeriod {
+        PlayerPeriod {
+            shared: self.shared.clone(),
+            remaining: self.shared.limits.events,
+        }
+    }
     pub fn observation(&self) -> Observation {
         self.shared.lock().observation.clone()
     }
     pub fn next_event(&self) -> Option<EventLease> {
         let queued = self.shared.lock().events.pop_front()?;
-        let bytes = event_bytes(&queued.event);
-        Some(EventLease {
-            event: queued.event,
-            shared: self.shared.clone(),
-            bytes,
-            player: queued.player,
-            player_metadata: queued.player_metadata,
-        })
+        Some(self.shared.lease(queued))
     }
     /// Fixed reserved cache storage, including all possible consumer-held metadata copies.
     pub fn player_metadata_capacity_bytes(&self) -> usize {
@@ -1108,7 +1186,7 @@ fn millis(start: Instant, deadline: Instant) -> u64 {
     u64::try_from(deadline.saturating_duration_since(start).as_millis()).unwrap_or(u64::MAX)
 }
 fn control(shared: &Shared, expires: Instant) -> Result<(), DriverError> {
-    if shared.lock().cancelled {
+    if shared.requested_close.load(Ordering::Acquire) != 0 {
         return Err(DriverError::Cancelled);
     }
     if Instant::now() >= expires {
@@ -1336,34 +1414,44 @@ impl Pump {
                     self.shared.publish(SessionEvent::Unsent(message))?;
                 }
                 SessionEvent::Activated(notice) => {
-                    if let Some(player) = &mut self.shared.lock().observation.player {
+                    let mut state = self.shared.lock();
+                    if state.cancelled || state.observation.terminal.is_some() {
+                        return Err(DriverError::Cancelled);
+                    }
+                    let playback = notice.activities == ["playback"];
+                    let participating =
+                        playback && notice.roles.iter().any(|role| role == PLAYER_ROLE);
+                    let mut player = state.observation.player;
+                    if let Some(player) = &mut player {
                         player.activation_generation = player
                             .activation_generation
                             .checked_add(1)
                             .ok_or(DriverError::Budget)?;
-                        player.participating = notice.roles.iter().any(|role| role == PLAYER_ROLE)
-                            && notice.activities == ["playback"];
+                        player.participating = participating;
                         player.state_sent = false;
                         player.available = false;
-                        if !player.participating {
-                            self.player_stream_active = false;
-                        }
+                    }
+                    // Only authenticated playback activations carry the controller's offered commands.
+                    let controller =
+                        playback && notice.roles.iter().any(|role| role == controller::ROLE);
+                    self.shared.enqueue(
+                        &mut state,
+                        QueuedEvent {
+                            event: SessionEvent::Activated(notice),
+                            player,
+                            player_metadata: None,
+                        },
+                    )?;
+                    state.observation.player = player;
+                    if controller {
+                        state.observation.controller.get_or_insert_default();
+                    } else {
+                        state.observation.controller = None;
+                    }
+                    if player.is_some() && !participating {
+                        self.player_stream_active = false;
                     }
                     self.commands_offered = false;
-                    {
-                        // A removed role loses its state at once. A kept role keeps it.
-                        let controller = &mut self.shared.lock().observation.controller;
-                        // The Host checks only a playback activation against the paired record of its server.
-                        // So only that activation carries commands.
-                        if notice.roles.iter().any(|role| role == controller::ROLE)
-                            && notice.activities == ["playback"]
-                        {
-                            controller.get_or_insert_default();
-                        } else {
-                            *controller = None;
-                        }
-                    }
-                    self.shared.publish(SessionEvent::Activated(notice))?;
                 }
                 SessionEvent::Message(message) => {
                     let mut metadata = None;
@@ -2004,6 +2092,7 @@ mod resource_tests {
     use super::*;
     pub(super) fn shared() -> Arc<Shared> {
         Arc::new(Shared {
+            requested_close: AtomicU8::new(0),
             returned_event_credits: AtomicU64::new(0),
             domain: super::super::MonotonicDomain::new(1).unwrap(),
             limits: DriverLimits {
@@ -2245,6 +2334,122 @@ mod resource_tests {
         drop(observer.next_event().unwrap());
         assert_eq!(observer.observation().event_entries, 0);
         assert_eq!(observer.observation().event_high_water, 4);
+    }
+    #[test]
+    fn player_poll_needs_no_heap_for_a_ready_event_or_a_held_producer() {
+        let shared = shared();
+        let observer = SendspinObserver {
+            shared: shared.clone(),
+        };
+        shared.publish(event()).unwrap();
+        let (_, peak, overflow) = crate::upnp::trace_allocations(|| {
+            let mut period = observer.player_period();
+            let Ok(PlayerPoll::Event(lease)) = period.poll() else {
+                panic!("expected an event")
+            };
+            assert!(matches!(period.poll(), Ok(PlayerPoll::Ready { .. })));
+            let held = shared.lock();
+            assert!(matches!(period.poll(), Err(DriverError::Busy)));
+            drop(held);
+            lease
+        });
+        assert_eq!(peak, 0);
+        assert!(!overflow);
+    }
+    #[test]
+    fn player_period_leaves_new_arrivals_in_order_after_its_budget() {
+        let shared = shared();
+        let observer = SendspinObserver {
+            shared: shared.clone(),
+        };
+        let mut period = observer.player_period();
+        for byte in [1u8, 2] {
+            shared
+                .publish(SessionEvent::Unsent(ApplicationMessage {
+                    id: 0,
+                    body: vec![byte],
+                }))
+                .unwrap();
+            if byte == 2 {
+                assert!(matches!(period.poll(), Err(DriverError::Busy)));
+                period = observer.player_period();
+            }
+            let Ok(PlayerPoll::Event(lease)) = period.poll() else {
+                panic!("missing queued event")
+            };
+            let SessionEvent::Unsent(message) = lease.event() else {
+                panic!("unexpected event")
+            };
+            assert_eq!(message.body, [byte]);
+        }
+        assert!(matches!(period.poll(), Ok(PlayerPoll::Ready { .. })));
+        shared.publish(event()).unwrap();
+        shared.cancel();
+        assert!(matches!(period.poll(), Err(DriverError::Busy)));
+        shared.terminal(DriverError::Unpaired);
+        assert!(matches!(period.poll(), Err(DriverError::Unpaired)));
+        assert!(observer.next_event().is_some());
+    }
+
+    #[test]
+    fn player_poll_yields_and_local_close_returns_before_the_producer_releases() {
+        let shared = shared();
+        let handle = SendspinHandle {
+            shared: shared.clone(),
+        };
+        let held = shared.lock();
+        let (started, running) = mpsc::channel();
+        let (sent, result) = mpsc::channel();
+        let consumer = thread::spawn(move || {
+            started.send(()).unwrap();
+            handle.leave(Farewell::Shutdown);
+            drop(handle);
+            sent.send(()).unwrap();
+        });
+        running.recv().unwrap();
+        let yielded = result.recv_timeout(Duration::from_millis(500)).is_ok();
+        drop(held);
+        consumer.join().unwrap();
+        assert!(yielded, "source close waited for the network producer");
+        let state = shared.lock();
+        assert!(state.cancelled);
+        assert_eq!(state.farewell, Some(Farewell::Shutdown));
+    }
+    #[test]
+    fn player_poll_yields_while_the_producer_holds_an_admitted_event() {
+        let shared = shared();
+        let observer = SendspinObserver {
+            shared: shared.clone(),
+        };
+        shared.publish(event()).unwrap();
+        let held = shared.lock();
+        let (started, running) = mpsc::channel();
+        let (sent, result) = mpsc::channel();
+        let polling = observer.clone();
+        let consumer = thread::spawn(move || {
+            started.send(()).unwrap();
+            sent.send(matches!(
+                polling.player_period().poll(),
+                Err(DriverError::Busy)
+            ))
+            .unwrap();
+        });
+        running.recv().unwrap();
+        let yielded = result.recv_timeout(Duration::from_millis(500)) == Ok(true);
+        drop(held);
+        consumer.join().unwrap();
+        assert!(yielded, "player period waited on the network producer");
+        let Ok(PlayerPoll::Event(lease)) = observer.player_period().poll() else {
+            panic!("lost queued event")
+        };
+        assert!(matches!(lease.event(), SessionEvent::Unsent(_)));
+        assert!(matches!(
+            observer.player_period().poll(),
+            Ok(PlayerPoll::Ready { .. })
+        ));
+        assert_eq!(observer.observation().event_entries, 1);
+        drop(lease);
+        assert_eq!(observer.observation().event_entries, 0);
     }
     #[test]
     fn returning_a_consumed_event_does_not_wait_for_the_network_state_lock() {

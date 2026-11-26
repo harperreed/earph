@@ -12,8 +12,8 @@ pub use player::PlayerObservation;
 mod worker;
 pub use policy::SendspinConnectPermit;
 pub use worker::{
-    EventLease, Farewell, Observation, ProducerRejected, RetirementState, SendspinHandle,
-    SendspinObserver, SendspinWorker, ServiceKind,
+    EventLease, Farewell, Observation, PlayerPeriod, PlayerPoll, ProducerRejected, RetirementState,
+    SendspinHandle, SendspinObserver, SendspinWorker, ServiceKind,
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriverError {

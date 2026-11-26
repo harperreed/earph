@@ -91,8 +91,8 @@ pub(in crate::worker) fn play(
     let mut peer = server.join().unwrap();
     peer.start_stream();
     wait("the worker receives stream/start", || {
-        source.drain().unwrap();
-        source.reducer.timeline.stream_active()
+        matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+            && source.reducer.timeline.stream_active()
     });
 
     // The peer still delivers every chunk over its socket. Only media time is stepped.
@@ -115,8 +115,8 @@ pub(in crate::worker) fn play(
             let before = source.reducer.timeline.usage().allocated_frames;
             peer.send_chunk(now + lead_us, chunk);
             wait("the worker admits this chunk", || {
-                source.drain().unwrap();
-                source.reducer.timeline.usage().allocated_frames > before
+                matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+                    && source.reducer.timeline.usage().allocated_frames > before
             });
             next_send += 25_000;
         }
@@ -140,8 +140,8 @@ pub(in crate::worker) fn play(
         // The output still holds the idle silence, anchor pad and first chunk at this instant.
         peer.clear_stream(None);
         wait("the worker handles the full clear", || {
-            source.drain().unwrap();
-            source.clear_held_frames.is_some()
+            matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+                && source.clear_held_frames.is_some()
         });
     }
     peer.close();
