@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scoped_result": "Native owner diagnostic preview and reviewed local export",
+  "requirement_ids": [
+    "OBS-04"
+  ],
+  "acceptance_ids": [
+    "AC-34",
+    "AC-39"
+  ],
+  "source_commit": "731c48e19dff3e70ef7deb188d87c5d7a014191b",
+  "platform": "macOS arm64",
+  "before": {
+    "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+    "export_sha256": "b19e0a91ad515907eb3fb18fa6eedb2bb8e848ee14f83823a4a64c0a705ab83b",
+    "environment": {
+      "architecture": "aarch64",
+      "os": "macos",
+      "os_release": null,
+      "os_release_unavailable_reason": "not_observed"
+    }
+  },
+  "after": {
+    "source_commit": "731c48e19dff3e70ef7deb188d87c5d7a014191b",
+    "engine_sha256": "cefd916a2f9b3e5066ed178b4235021aafd0d1ac2ad6910f6a7de3c410b34861",
+    "export_sha256": "b060b5e055da7eb176b91a883ea2f6751d58bc68bd204b0060c75a0244fc4a7b",
+    "system_query": "/usr/sbin/sysctl -n kern.osrelease",
+    "system_query_result": "27.2.0",
+    "environment": {
+      "architecture": "aarch64",
+      "os": "macos",
+      "os_release": {
+        "major": 27,
+        "minor": 2,
+        "patch": 0
+      },
+      "os_release_unavailable_reason": null
+    },
+    "reproduction": "incomplete",
+    "test_inventory": "not_attached"
+  },
+  "verification": {
+    "owner_preview": "The CLI read the live owner preview twice. Both returned identical bytes. The parsed environment matched an independent Darwin query.",
+    "export": "The native desktop reviewed and exported its retained preview. The exported bytes identified the checked engine commit.",
+    "red_log_sha256": "de1231f8f8df2d565143df2edcdea596dbed15d124bc5760e40195d1a53e0cab",
+    "green_log_sha256": "0297d1acca847936654efb78c236b50213841a9a279ebc9a795a28f2051e6b28",
+    "mac_check_log_sha256": "79728f7730ae934f01f3e4f19f82bed5b6f87636c5f8f2ab7807a0ba9b14658c",
+    "readback_sha256": "1178dd490781d17e009dfab25a8676973ff880d25dd04d3779f2b28abaa98c8d",
+    "targeted_rust_tests": 2,
+    "native_desktop_stages": 24,
+    "clippy": "earph-coreaudio and earph-engine, all targets, warnings denied"
+  },
+  "limits": [
+    "The bundle records only the three numeric kernel release fields. It includes no host name or kernel suffix.",
+    "Fixture identities and exact qualification outcomes remain unattached. This check uses a private idle owner and test-owned windows."
+  ]
+}
