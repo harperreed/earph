@@ -5,6 +5,7 @@ use crate::{DeliveryFailure, Presentation, Reply};
 use earph_core::control::LocalSeekPosition;
 use earph_core::profile_control::ProfileCatalogReference;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 impl NativeState {
     pub(super) fn render(&mut self) -> Result<String, NativeError> {
@@ -89,6 +90,18 @@ impl NativeState {
                 "reply_json":reply_json,"outcome":outcome,"failure":failure
             })
         }).collect();
+        let queue_status_labels = controller.queue().map(|queue| {
+            queue
+                .entries
+                .iter()
+                .map(|entry| {
+                    (
+                        entry.id.as_str(),
+                        super::super::queue::track_status(entry.status),
+                    )
+                })
+                .collect::<BTreeMap<_, _>>()
+        });
         let view = json!({
             "version":1,"generation":self.generation,
             "tick_interval_ms":controller.tick_interval().as_millis(),
@@ -116,6 +129,7 @@ impl NativeState {
             "output_recovery":super::super::status::output_recovery(controller),
             "observed_age_ms":controller.observed_at().map(|at|u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX)),
             "state":controller.state(),"capabilities":controller.capabilities(),"queue":controller.queue(),
+            "queue_status_labels":queue_status_labels,
             "discovery":controller.discovery(),"inspection":controller.inspection(),
             "profiles":{
                 "catalog":controller.profile_catalog(),"record":controller.profile_record(),"resolution":controller.profile_resolution(),

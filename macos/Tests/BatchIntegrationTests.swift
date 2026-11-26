@@ -16,7 +16,7 @@ struct BatchIntegrationTests {
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "drop", "profile", "join", "control-timing", "diagnostics", "fixed-arming", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "drop", "profile", "join", "missing-track", "control-timing", "diagnostics", "fixed-arming", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -66,6 +66,8 @@ struct BatchIntegrationTests {
                 try diagnosticControls(store, directory: directory)
             } else if mode == "control-timing" {
                 try controlTiming(store, runtime: runtime, engine: executable, directory: directory)
+            } else if mode == "missing-track" {
+                try missingTrack(store, directory: directory)
             } else if mode == "join" {
                 try joinRegression(store, directory: directory)
             } else {
@@ -328,7 +330,8 @@ struct BatchIntegrationTests {
     }
 
     @MainActor
-    static func joinRegression(_ store: ControllerStore, directory: URL) throws {
+    @discardableResult
+    static func approveUnopenedOutput(_ store: ControllerStore) throws -> JSONValue {
         try require(!store.flag("join_sendspin_available"), "Join requires an approved output")
         let device = JSONValue.string("join-test-device")
         let profile = JSONValue.string("join-test-profile")
@@ -341,6 +344,39 @@ struct BatchIntegrationTests {
         try require(!store.flag("join_sendspin_available"), "Selecting the fixture must not grant consent")
         _ = store.command("control_edit", method: "output.consent", fields: ["device_id": device, "profile_id": profile])
         try waitStore(store) { store.flag("join_sendspin_available") }
+        return device
+    }
+
+    @MainActor
+    static func missingTrack(_ store: ControllerStore, directory: URL) throws {
+        let file = directory.appendingPathComponent("missing.wav")
+        try silentWAV().write(to: file, options: .withoutOverwriting)
+        store.appendFiles([file])
+        try waitStore(store) { store.flag("queue_edit_available") && store.value("queue")["entries"].array.count == 1 }
+        try FileManager.default.removeItem(at: file)
+        try approveUnopenedOutput(store)
+        try waitStore(store) { store.flag("play_local_available") }
+        let entry = store.value("queue")["entries"].array[0]
+        store.selectTrack(entry["id"].string, owner: store.snapshot?.state["owner_id"] ?? .null)
+        store.play(captured: store.snapshot)
+        try waitStore(store) { store.value("queue")["entries"].array.first?["status"]["code"].string == "ASSET_INVALID" }
+        try require(store.snapshot?.state["muted"].bool == true, "The unreadable track must stay muted")
+        let view = QueueView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+        let hosting = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 780),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        try require(!text.contains("1 tracks"), "The queue contains one track")
+        try require(text.contains("missing.wav") && text.contains("read this file"), "Missing track reason in Music: \(text)")
+    }
+
+    @MainActor
+    static func joinRegression(_ store: ControllerStore, directory: URL) throws {
+        let device = try approveUnopenedOutput(store)
         _ = store.send("set_volume", fields: ["millidecibels": .int(-23000), "ramp_frames": .uint(0)])
         try waitStore(store) { PlaybackVolume(snapshot: store.snapshot).decibels == -23 && store.flag("join_sendspin_available") }
         guard let before = store.snapshot else { throw RegressionFailure.message("Missing approved output basis") }
@@ -429,7 +465,7 @@ struct BatchIntegrationTests {
         for file in [first, second, external] { try silentWAV().write(to: file, options: .withoutOverwriting) }
         store.appendFiles([first, second])
         try waitStore(store) { store.value("queue")["entries"].array.count == 2 && store.flag("queue_edit_available") }
-        let rows = store.value("queue")["entries"].array.compactMap(QueueRow.init)
+        let rows = QueueView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot)).rows
         try require(rows.count == 2 && rows.allSatisfy { $0.status == "Queued" }, "Fresh audio files must appear as queued music")
         let owner = store.snapshot?.state["owner_id"] ?? .null
         var selectionPublished = false

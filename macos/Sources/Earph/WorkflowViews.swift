@@ -46,7 +46,10 @@ struct QueueView: View {
     let actions: NativeActions
     @State private var takeover = false
     @State private var seek = "0"
-    var rows: [QueueRow] { actions.value("queue")["entries"].array.compactMap(QueueRow.init) }
+    var rows: [QueueRow] {
+        let labels = actions.value("queue_status_labels")
+        return actions.value("queue")["entries"].array.compactMap { QueueRow($0, labels: labels) }
+    }
     var selected: String? {
         guard !actions.flag("queue_stale") else { return nil }
         if let intent = store.trackSelection, intent.owner == actions.snapshot?.state["owner_id"] { return intent.entryID }
@@ -64,7 +67,8 @@ struct QueueView: View {
                     ServerJoinButton(snapshot: snapshot) { kind in actions.send(kind) }
                 }
                 Spacer()
-                Text("\(actions.value("queue")["total"].uint ?? 0) tracks")
+                let count = actions.value("queue")["total"].uint ?? 0
+                Text(count == 1 ? "1 track" : "\(count) tracks")
             }
             if let status = actions.snapshot?.serverJoinStatus {
                 Text(status).textSelection(.enabled)
@@ -205,18 +209,11 @@ struct QueueRow: Identifiable {
     let id: String
     let name: String
     let status: String
-    init?(_ value: JSONValue) {
+    init?(_ value: JSONValue, labels: JSONValue) {
         guard let id = value["id"].string, let path = value["path"].string else { return nil }
         self.id = id
         self.name = URL(fileURLWithPath: path).lastPathComponent
-        switch value["status"]["state"].string {
-        case "unprepared": self.status = "Queued"
-        case "preparing": self.status = "Opening…"
-        case "ready": self.status = "Ready"
-        case "dsd_ready": self.status = "DSD file"
-        case "failed": self.status = "Unavailable"
-        default: self.status = value["status"]["state"].string?.capitalized ?? "Unknown"
-        }
+        self.status = labels[id].string ?? "Unknown"
     }
 }
 

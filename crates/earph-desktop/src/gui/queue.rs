@@ -156,7 +156,7 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     }
 }
 
-fn track_status(status: PreparationStatus) -> &'static str {
+pub(super) fn track_status(status: PreparationStatus) -> &'static str {
     match status {
         PreparationStatus::Unprepared => "Queued",
         PreparationStatus::Ready { .. } => "Ready",
