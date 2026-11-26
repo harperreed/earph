@@ -10,6 +10,10 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- With the host reader stalled, the Linux worker retained 1,285 ordered events through shutdown. These included all 256 DSD queue entries and the matching Stop failure. Pressure stopped preparation before output opened. [Production queue test](../../evidence/foundation/dsd-queue-pressure-linux-20261126.json)
+
+- Reusing a fully submitted carrier removed one allocation and one free per warmed packet. The private ALSA capture preserved all 999 frames. The complete native write and progress step still allocated four times and freed four times. [Carrier allocation and byte checks](../../evidence/foundation/dsd-carrier-storage-20261126/verification.json)
+
 - The muted owner read −0.50 dB on both channels of its selected virtual USB output. Stop and reopen made a pending result stale, helper timeout returned device unavailable, and unplug returned unknown. The peer output stayed closed. [Owner gain and isolation checks](../../evidence/safety/owner-driver-gain-20261126/verification.json)
 
 - The packaged Mac app and CLI reached the same owner with `EARPH_RUNTIME`. A second private trial verified startup at the existing Mac default. Both owners stayed muted and quit cleanly. [Packaged runtime selection](../../evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json)

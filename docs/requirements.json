@@ -166,7 +166,9 @@
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/foundation/dsd-carrier-storage-20261126/verification.json",
+        "evidence/foundation/dsd-queue-pressure-linux-20261126.json"
       ]
     },
     {
@@ -2058,7 +2060,9 @@
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/foundation/dsd-carrier-storage-20261126/verification.json",
+        "evidence/foundation/dsd-queue-pressure-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",

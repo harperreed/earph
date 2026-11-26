@@ -340,6 +340,14 @@
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-carrier-storage-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-queue-pressure-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2547,6 +2555,14 @@
       },
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-carrier-storage-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-queue-pressure-linux-20261126.json",
         "scope": "scoped"
       }
     ],
