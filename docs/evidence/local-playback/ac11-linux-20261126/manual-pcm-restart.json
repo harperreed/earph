@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "PLAY-04",
+    "SAFE-01"
+  ],
+  "acceptance_ids": [
+    "AC-11",
+    "AC-14"
+  ],
+  "test_revision": "f09cc77ead81967f2e4279ce51f94ebeabd3d748",
+  "scope": "Manual restart on a selected PCM entry after a DSD queue fails. Both fidelity policies used a private Linux file output.",
+  "procedure": "Start a muted DFF, append a 48 kHz PCM entry and wait for FORMAT_UNSUPPORTED. Select that entry. The owner refuses a restart until the caller approves the selected output. Start with explicit takeover. The new PCM session remains muted and refuses unmute until the caller arms the fixed profile again. Capture its entire PCM output.",
+  "trials": [
+    {
+      "fidelity": "compatible_conversion",
+      "pcm_format": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000.0
+      },
+      "submitted_frames": 1031,
+      "captured_bytes": 6186,
+      "pcm_sha256": "418e5cebbbd79d08280c48ccfd761b33a13be541de6bc0c5c94db3a3cdcdfe2e",
+      "event_page_sha256": "7321f65340cf6d927a53e7ec3e6b7c6ed8c3e98b132355e5db17598343d6310f",
+      "events_returned": 20,
+      "observed_changes": [
+        {
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "idle"
+        },
+        {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "preparing"
+        },
+        {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "buffering"
+        },
+        {
+          "epochs": {
+            "session": 1,
+            "stream": 1
+          },
+          "error": "FORMAT_UNSUPPORTED",
+          "muted": true,
+          "transport": "failed"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "preparing"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "buffering"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": false,
+          "transport": "buffering"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": false,
+          "transport": "playing"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": false,
+          "transport": "draining"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 1
+          },
+          "error": null,
+          "muted": true,
+          "transport": "idle"
+        }
+      ]
+    },
+    {
+      "fidelity": "strict_preservation",
+      "pcm_format": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000.0
+      },
+      "submitted_frames": 1031,
+      "captured_bytes": 6186,
+      "pcm_sha256": "418e5cebbbd79d08280c48ccfd761b33a13be541de6bc0c5c94db3a3cdcdfe2e",
+      "event_page_sha256": "97851968b75c3aa85830ebc8628f703380a3b83221700196226e57a887888146",
+      "events_returned": 22,
+      "observed_changes": [
+        {
+          "epochs": {
+            "session": 0,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "idle"
+        },
+        {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "preparing"
+        },
+        {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "buffering"
+        },
+        {
+          "epochs": {
+            "session": 1,
+            "stream": 1
+          },
+          "error": "FORMAT_UNSUPPORTED",
+          "muted": true,
+          "transport": "failed"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "preparing"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": true,
+          "transport": "buffering"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": false,
+          "transport": "buffering"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": false,
+          "transport": "playing"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "error": null,
+          "muted": false,
+          "transport": "draining"
+        },
+        {
+          "epochs": {
+            "session": 2,
+            "stream": 1
+          },
+          "error": null,
+          "muted": true,
+          "transport": "idle"
+        }
+      ]
+    }
+  ],
+  "qualification": {
+    "test_log_sha256": "915159fa3ba6b1487414cd4d71474cc1d74963174a5d186888a92cc8d8793c6a",
+    "strict_clippy_sha256": "970fdc3464e6e3751d6f96a0669fc9d55ea1c81c434f59813009f38727dd7054",
+    "command": "cargo test --locked -p earph-engine --test worker_playback failed_dsd_append_recovers_to_pcm_under_ -- --test-threads=1",
+    "initial_setup": "The first process on the shared host could not create its hardcoded /tmp runtime. The same tests passed through the established private temporary mount."
+  },
+  "limits": [
+    "Both trials failed before the DSD endpoint opened. The operator explicitly started another session. The real PCM capture does not establish a live DSD-to-PCM switch, physical relock or seamless conversion."
+  ]
+}
