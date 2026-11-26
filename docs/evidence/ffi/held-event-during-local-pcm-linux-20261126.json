@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "evidence_id": "linux-kotlin-held-event-during-local-pcm-20261126",
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "requirement_ids": [
+    "ARCH-05",
+    "CTL-05"
+  ],
+  "scope": "Linux local PCM and the shipped Kotlin polling interface during a stalled consumer and its release.",
+  "owner_source": "b2df663773afc9fd7dc42035453d21bc20c9de0d",
+  "operator_source": "8c548b6794460ed2040a1cfa411e508477f89f5a",
+  "operator_base": "f1517f5605519af2369405f5c428bc9cb440bbe3",
+  "products": {
+    "owner_sha256": "ece7356386d07d5900016d619a68d258bb3cf515522d83cdd805d2aab4ee0d79",
+    "sdk_version": "0.1.0",
+    "sdk_target": "x86_64-unknown-linux-gnu",
+    "sdk_archive_sha256": "507c917364bf7b7d3dd428dd059a39d0c7702627e3fa100ea970dd2bdce5c967",
+    "sdk_manifest_sha256": "65a07d10956456ef76f744ffceee4516151d3e193e76035fa42973d35efaaf68",
+    "library_sha256": "f2597835f0c6325251372142ab1f058e330632523c1960e1e86a321bab2bb0f6",
+    "generated_kotlin_sha256": "f13195a15bab7577c44434f70a6bccd878b46405860e8944a30553081f63d5b5",
+    "sdk_evidence": "docs/evidence/ffi/versioned-consumer-sdk-20261125.json"
+  },
+  "reproduce": "scripts/check-foreign-observer ENGINE UNPACKED_SDK KOTLINC JNA_JAR NEW_OUTPUT_DIRECTORY",
+  "fixture": {
+    "format": "48000 Hz stereo signed 16-bit little-endian PCM",
+    "frames": 196608,
+    "source_wav_sha256": "e6a1707d8c273703edd8bb131c1cb5512f168501f5fd651bf8b0d2d69b2215a5",
+    "route": "An explicitly selected private ALSA file output wrote to a FIFO over a null slave. Fixture reads controlled its progress."
+  },
+  "procedure": [
+    "Compile HeldObservation.kt with the generated Kotlin SDK source and its JNA dispatcher. Start the standalone Engine in an empty private runtime.",
+    "Begin local playback. Kotlin calls LocalClient.request with events.get. Once the native call returns, Kotlin holds the returned byte array and client handle behind a stdin barrier.",
+    "After Kotlin signals that it holds the reply, a separate controller queries state and reads additional PCM. The barrier opens only after the same playing session reports a higher submitted-frame count.",
+    "Kotlin returns the original event bytes, closes LocalClient and exits. The other controller drains the remaining PCM, reads the final idle state, then shuts down its own Engine."
+  ],
+  "observations": {
+    "page": {
+      "events": 23,
+      "snapshot_transport": "playing",
+      "gap": false,
+      "has_more": false,
+      "sha256_at_barrier_and_release": "f282811e8079bb274ba11f93b14c60022bd252752cacb0f7fb7a472b98f28764"
+    },
+    "submitted_before": 24832,
+    "submitted_while_held": 43776,
+    "pcm_bytes_while_held": 131072,
+    "submitted_final": 196608,
+    "pcm_bytes": 786432,
+    "differing_bytes": 0,
+    "pcm_sha256": "39c12f5de7ff90f4538e8cc093707206bff01b88aa4d5ddf81e777a294fb288a",
+    "jvm_exit_code": 0,
+    "owner_exit_code": 0,
+    "private_result_sha256": "0a979091830f8e286060893e616628bacee5906b6b57c8e43d97092911701758"
+  },
+  "prior_history_evidence": {
+    "path": "docs/evidence/control/ac36-linux-20261124/event-recovery.json",
+    "sha256": "9e254b81580889a73b61a2196e7286dc849c06ba77e10691caef6a7602ccf246",
+    "scope": "The earlier owner IPC case covered an incomplete request, disconnect and event-history overflow. A lagging cursor returned a gap, 128 entries, and a fresh Playing snapshot."
+  },
+  "limits": [
+    "The Kotlin barrier began after LocalClient.request returned an owned reply. The binding exposes pull requests and has no event callback.",
+    "The current run read one page. It did not fill the worker-to-host lifecycle queue or replay the earlier history overflow.",
+    "These byte and submission counts cover software capture. Callback allocation, graph replacement, deadline performance, and hardware output remain outside this run."
+  ]
+}
