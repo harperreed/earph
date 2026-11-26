@@ -1757,7 +1757,8 @@
         "evidence/packaging/embedded-font-assets-20261126.json",
         "evidence/packaging/native-package-linkage-20261126.json",
         "evidence/packaging/nested-native-notices-20261126.json",
-        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126/build.json"
       ]
     },
     {
@@ -3030,7 +3031,8 @@
         "evidence/packaging/embedded-font-assets-20261126.json",
         "evidence/packaging/native-package-linkage-20261126.json",
         "evidence/packaging/nested-native-notices-20261126.json",
-        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126/build.json"
       ],
       "requirement_ids": [
         "REL-01",

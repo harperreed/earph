@@ -2084,6 +2084,10 @@
       {
         "record": "docs/evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -2735,6 +2739,10 @@
       },
       {
         "record": "docs/evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126/build.json",
         "scope": "scoped"
       }
     ],

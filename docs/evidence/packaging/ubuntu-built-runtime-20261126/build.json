@@ -4,10 +4,12 @@
   "status": "pass",
   "date_utc": "2026-11-26",
   "requirement_ids": [
-    "REL-03"
+    "REL-03",
+    "REL-01"
   ],
   "acceptance_ids": [
-    "AC-50"
+    "AC-50",
+    "AC-49"
   ],
   "scope": "Offline Ubuntu 24.04 x86_64 package construction and ELF symbol requirements for four native executables.",
   "platform": "Ubuntu 24.04.5 LTS, glibc 2.39, GCC 13.3.0, ALSA development files 1.2.11, xkbcommon 1.6.0",
@@ -79,5 +81,15 @@
   "limits": [
     "ELF headers do not check dynamically loaded libraries or prove a working desktop. Runtime checks require the packaged products and their userspace dependencies.",
     "The candidate uses the debug profile. Its build does not establish signing, a minimum supported distribution or physical playback."
-  ]
+  ],
+  "registry_feature_comparison": {
+    "reference": "docs/evidence/packaging/compiled-features-linux-20261126/unit-graph.json",
+    "reference_sha256": "423b511c049de99925bfe8d9544bf6a64ba1f7fcc1331561c9078dd44fee2139",
+    "inventory_sha256": "5e88d2c3c03ce40bd50ee683583466a4e21ca5b7b4de7573cc1ddfa94554b1e6",
+    "external_packages": 342,
+    "unreviewed_feature_names": 0,
+    "changed_package_feature_unions": 0,
+    "method": "Group the two hash-checked Cargo compiler-artifact streams by registry package and version. Union their enabled feature names. Compare those sets with the earlier Linux unit graph and the workspace dependency inventory. The engine invocation also built the package harness.",
+    "limits": "This comparison identifies compiled Rust feature sets. Native library obligations and the distribution decision still require separate review."
+  }
 }
