@@ -304,7 +304,7 @@ use std::{
     future::{Future, poll_fn},
     net::SocketAddr,
     sync::{
-        Arc, Mutex, MutexGuard,
+        Arc, Mutex, MutexGuard, TryLockError,
         atomic::{AtomicU64, Ordering},
         mpsc,
     },
@@ -460,12 +460,24 @@ struct Shared {
     domain: super::MonotonicDomain,
 }
 impl Shared {
-    fn lock(&self) -> MutexGuard<'_, State> {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+    fn account_event_returns(&self, state: &mut State) {
         let returned = self.returned_event_credits.swap(0, Ordering::Acquire);
         state.observation.event_entries -= (returned >> 32) as usize;
         state.observation.event_bytes -= (returned as u32) as usize;
+    }
+    fn lock(&self) -> MutexGuard<'_, State> {
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        self.account_event_returns(&mut state);
         state
+    }
+    fn try_lock(&self) -> Result<MutexGuard<'_, State>, DriverError> {
+        let mut state = match self.state.try_lock() {
+            Ok(state) => state,
+            Err(TryLockError::Poisoned(error)) => error.into_inner(),
+            Err(TryLockError::WouldBlock) => return Err(DriverError::Busy),
+        };
+        self.account_event_returns(&mut state);
+        Ok(state)
     }
     fn cancel(&self) {
         let mut state = self.lock();
@@ -948,7 +960,7 @@ impl SendspinHandle {
         state: PlayerState,
         available: bool,
     ) -> Result<(), DriverError> {
-        let mut s = self.shared.lock();
+        let mut s = self.shared.try_lock()?;
         if s.cancelled || s.observation.terminal.is_some() {
             return Err(DriverError::Cancelled);
         }
