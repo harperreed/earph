@@ -1350,6 +1350,10 @@
       {
         "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/correction-reference-budget-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "PROF-01": [
@@ -1868,6 +1872,10 @@
       {
         "record": "docs/evidence/packaging/compiled-features-macos-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/compiled-features-linux-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -2311,6 +2319,10 @@
       },
       {
         "record": "docs/evidence/packaging/compiled-features-macos-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/compiled-features-linux-20261126/verification.json",
         "scope": "scoped"
       }
     ],

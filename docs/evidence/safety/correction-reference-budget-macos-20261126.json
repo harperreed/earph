@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "SAFE-06"
+  ],
+  "acceptance_ids": [],
+  "source_commit": "0f4f40a31ba09e51d32fc74429694a36be0fc257",
+  "scope": "Resource-limit reporting through the correction import CLI on arm64 macOS.",
+  "input": "A valid 48 kHz mono CamillaDSP profile applied one gain of 0.99 repeatedly.",
+  "results": [
+    "32 references preserved all 32 attenuation nodes.",
+    "32 references followed by one in a second pipeline step returned RESOURCE_LIMIT and exit 2 with no graph.",
+    "33 references in one step returned the same result. Earlier code classified this valid channel selection as INVALID_CHANNELS."
+  ],
+  "tests": {
+    "cli": 11,
+    "importer": 24,
+    "strict_media_clippy": "pass",
+    "workspace_format": "pass"
+  },
+  "logs_sha256": {
+    "red": "769b05ede2ade8f550d583a8369483e8fa26cfa726ade0c1a16ac7b6b0252dac",
+    "green": "f51ed8dc4da961ce70141804067cdec56bcaa08bac56c6ecddef34fa664fa32a",
+    "clippy": "0b5532df456053a26e885468d2c93307472150319ea6d2ba25d3d6c507865737",
+    "fmt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": "This checks one documented importer limit. Broader parser coverage and network-source qualification remain open."
+}

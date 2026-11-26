@@ -1137,7 +1137,8 @@
         "evidence/profiles/owner-package-precommit-verification-20261118.json",
         "evidence/network/upnp-wire-linux-20261120.json",
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
-        "evidence/dsp/ac31-linux-20261124/fault-events.json"
+        "evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "evidence/safety/correction-reference-budget-macos-20261126.json"
       ]
     },
     {
@@ -1703,7 +1704,8 @@
         "evidence/packaging/simple-player-candidates-20261122.json",
         "evidence/release/gate-linux-20261123.json",
         "evidence/packaging/license-audit.json",
-        "evidence/packaging/compiled-features-macos-20261126/verification.json"
+        "evidence/packaging/compiled-features-macos-20261126/verification.json",
+        "evidence/packaging/compiled-features-linux-20261126/verification.json"
       ]
     },
     {
@@ -2910,7 +2912,8 @@
         "evidence/foundation/verification.json",
         "evidence/release/gate-linux-20261123.json",
         "evidence/packaging/license-audit.json",
-        "evidence/packaging/compiled-features-macos-20261126/verification.json"
+        "evidence/packaging/compiled-features-macos-20261126/verification.json",
+        "evidence/packaging/compiled-features-linux-20261126/verification.json"
       ],
       "requirement_ids": [
         "REL-01",
