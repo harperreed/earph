@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T11:19:29.283Z",
-  "headline": "Two compatible PCM tracks joined with zero render-thread allocations or frees.",
-  "focus": "The Ubuntu package attached to an existing owner after a click and displayed its queued file. The desktop still opens disconnected. An early Quit regression reproduced in isolation and remains under investigation.",
-  "summary": "Candidate 456f689 and local main 84f6386 both pass 34 of 59 requirements and 24 of 41 scenarios. The candidate index covers 313 records and 780 links. The integrated Linux check is running.",
+  "updated_at": "2026-11-26T11:33:32.860Z",
+  "headline": "Local main now includes the allocation-free PCM join and the verified DSD close.",
+  "focus": "The separate startup candidate opens the player against one owner and checks that owner’s identity before Quit. Native Mac tests passed. Running the packaged Linux desktop through startup and Quit is still pending.",
+  "summary": "Local main at 5f2705d passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. The index covers 314 records and 788 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The combined Linux and Mac checks passed",
+      "detail": "Source 1e3a15e passed 2,299 top-level Linux Rust tests, two nested results and 39 Sendspin process checks. The Mac passed 11 focused Rust cases and all 23 native desktop stages. The shared Linux run excluded the two installer interruption sweeps qualified separately in disposable guests."
+    },
     {
       "title": "The compatible PCM join delivered all 393,220 expected bytes",
       "detail": "Across 1,547 complete render calls, the renderer made zero Rust allocations or frees. This includes reserving the successor, waiting for it and writing its first frames. Two decoder threads performed the source reads."
@@ -1682,8 +1686,8 @@
   ],
   "pending": [
     {
-      "title": "Resolve the Linux desktop startup and early Quit regression",
-      "detail": "Manual attachment reached the owner and displayed the live queue on Ubuntu. Automatic startup and closing the desktop early still need verification."
+      "title": "Verify automatic startup and Quit in the Linux package",
+      "detail": "On local main, the packaged desktop attached manually and showed the queued file on Ubuntu. Startup candidate b5fed78 passed Mac tests with a six-second launch and a replacement owner at the same runtime. The replacement stayed alive after Quit."
     },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
@@ -1695,6 +1699,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Compatible PCM joins and the DSD close landed on local main",
+      "detail": "Main also includes the Mac correction review guard, the packaged Ubuntu attachment check and the mixer readback on emulated USB. The separate startup candidate passed all 23 native Mac desktop stages."
+    },
     {
       "title": "Submitted DSD retained its exact position after refusing an incompatible PCM track",
       "detail": "Under both policies the worker submitted 31 carrier frames, refused the appended track and retained the first track at 496 source bits. The output closed successfully, and the source refusal remained visible."
