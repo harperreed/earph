@@ -1154,7 +1154,8 @@
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
         "evidence/dsp/ac31-linux-20261124/fault-events.json",
         "evidence/safety/correction-reference-budget-macos-20261126.json",
-        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "evidence/safety/generated-correction-roundtrips-linux-20261126.json"
       ]
     },
     {
@@ -2548,7 +2549,8 @@
       "evidence": [
         "evidence/dsp/offline-20261124/component-results.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
-        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "evidence/safety/generated-correction-roundtrips-linux-20261126.json"
       ],
       "requirement_ids": [
         "DSP-06",

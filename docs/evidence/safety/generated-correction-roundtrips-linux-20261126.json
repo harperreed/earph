@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SAFE-06"
+  ],
+  "acceptance_ids": [
+    "AC-30"
+  ],
+  "scope": "Generated local correction imports through the real Linux CLI. Tests the documented peaking-filter subsets of REW, AutoEq and CamillaDSP.",
+  "qualification_checkout": "22bc53eb0ee287b60a0f37c0eb2ca07374a7d5a2",
+  "command": "node scripts/qualify-correction-roundtrips.mjs PATH_TO_EARPH_CORRECTION_IMPORT",
+  "generator_sha256": "ce0a9a5652423f19f9db9031e39fa79be3e300b3fc22128d5c9fae502c5fc46e",
+  "seed": 82357,
+  "importer_sha256": "21b0eeff28745fbd5c4e03673b5d63ea78abc04fc8ce1f5baa725c88d2d6596a",
+  "corpus_sha256": "5ecce3ae19e2b6d39bfe091ed644ed33cf6c7f35050ef82d333752a6e0c4b7c8",
+  "results": {
+    "rew": {
+      "presets": 64,
+      "missing_q_refused": 64,
+      "filters": 212,
+      "bypassed": 72,
+      "mono": 32,
+      "stereo": 32
+    },
+    "autoeq": {
+      "presets": 64,
+      "missing_q_refused": 64,
+      "filters": 229,
+      "bypassed": 88,
+      "mono": 32,
+      "stereo": 32
+    },
+    "camilladsp": {
+      "presets": 64,
+      "missing_q_refused": 64,
+      "filters": 233,
+      "bypassed": 85,
+      "mono": 32,
+      "stereo": 32
+    }
+  },
+  "method": "Import each generated preset, validate the report, compare all filter numbers, bypass flags, channel routing and source digest to the generated input, export and reimport. Compare the exact graph and semantic digest. Remove the first filter Q, then check for exit 2, empty stdout and a typed format refusal.",
+  "limits": [
+    "Seeded generation covers one to six peaking filters at three sample rates, with mono and stereo routing. It tests ordinary presets and one common input error. It does not establish arbitrary-byte parser safety, format-wide fuzz coverage or playback performance."
+  ]
+}
