@@ -659,19 +659,64 @@ fn live_profile_src_cannot_claim_a_finite_aggregate_latency_ceiling() {
     state.software_gain_db = -48.0;
     let mut job = with_profile(request(&state, serde_json::json!({"kind":"bypass"})));
     Arc::make_mut(job.profile_application.as_mut().unwrap()).software_gain_db = -48.0;
-    Arc::make_mut(&mut job.intent).graph =
-        Arc::new(serde_json::from_value(graph_fixtures::src_roundtrip()).unwrap());
-    Arc::make_mut(job.profile_application.as_mut().unwrap())
-        .latency
-        .max_latency_frames = Some(1024);
+    let mut graph: GraphDocument = serde_json::from_value(graph_fixtures::src_roundtrip()).unwrap();
+    graph.nodes.reverse();
+    Arc::make_mut(&mut job.intent).graph = Arc::new(graph);
     let mut service = GraphService::spawn(None).unwrap();
+    for ceiling in [None, Some(1024), Some(u64::MAX)] {
+        Arc::make_mut(job.profile_application.as_mut().unwrap())
+            .latency
+            .max_latency_frames = ceiling;
+        service
+            .submit(job.clone(), state.clone(), active_source())
+            .unwrap();
+        let result = completion(&mut service).result;
+        if let Some(limit) = ceiling {
+            let error = result.err().unwrap_or_else(|| {
+                panic!("SRC accepted a finite aggregate latency ceiling of {limit}")
+            });
+            assert_eq!(error.code, ErrorCode::CapabilityUnsupported);
+            assert_eq!(error.node.unwrap().as_str(), "down");
+        } else {
+            drop(result.unwrap());
+        }
+        retired(&service);
+    }
+    let graph = Arc::make_mut(&mut Arc::make_mut(&mut job.intent).graph);
+    graph.edges[0].to = NodeId::new("missing").unwrap();
     service.submit(job, state, active_source()).unwrap();
-    let error = completion(&mut service)
-        .result
-        .err()
-        .expect("finite aggregate latency remains unqualified");
-    assert_eq!(error.code, ErrorCode::CapabilityUnsupported);
+    let invalid = completion(&mut service).result.err().unwrap();
+    assert_eq!(invalid.code, ErrorCode::GraphInvalid);
+    assert_eq!(invalid.edge.unwrap().to.as_str(), "missing");
     retired(&service);
+}
+
+#[test]
+fn live_profile_with_known_delay_compares_the_exact_frame_ceiling() {
+    let state = snapshot();
+    let mut service = GraphService::spawn(None).unwrap();
+    let mut job = with_profile(request(
+        &state,
+        serde_json::json!({"kind":"delay","delay_frames":8}),
+    ));
+    for limit in [7, 8, u64::MAX] {
+        Arc::make_mut(job.profile_application.as_mut().unwrap())
+            .latency
+            .max_latency_frames = Some(limit);
+        service
+            .submit(job.clone(), state.clone(), active_source())
+            .unwrap();
+        let result = completion(&mut service).result;
+        if limit < 8 {
+            assert_eq!(
+                result.err().unwrap().code,
+                ErrorCode::ResourceBudgetExceeded
+            );
+        } else {
+            assert_eq!(result.unwrap().preview.timing.latency_frames(), Some(8));
+        }
+        retired(&service);
+    }
 }
 
 #[test]

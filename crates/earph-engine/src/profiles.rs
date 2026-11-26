@@ -551,6 +551,19 @@ fn validate_prospective_catalog(
     live_retained: u64,
     cancel: &AtomicBool,
 ) -> Result<(), EngineError> {
+    // Enforce new intent on admission. Restoring an existing profile grants no playback authority.
+    crate::graph::check_src_latency(
+        candidate.record.profile.latency.max_latency_frames,
+        candidate
+            .record
+            .graph
+            .graph
+            .nodes
+            .iter()
+            .find(|n| matches!(n.kind, NodeKind::Src { .. }))
+            .map(|n| &n.id),
+    )
+    .map_err(|e| e.error())?;
     let mut prospective = Vec::with_capacity(records.len().saturating_add(1));
     prospective.extend(
         records

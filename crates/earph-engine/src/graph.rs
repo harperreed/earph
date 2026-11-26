@@ -10,7 +10,7 @@ use earph_core::{
         GraphBinding, GraphDiagnostic, GraphIntent, GraphJobRequest, GraphPreview,
         GraphResidentUsage, GraphTransition, SignalTransformation,
     },
-    ids::{Epochs, RequestId},
+    ids::{Epochs, NodeId, RequestId},
     safety::{FidelityPolicy, OutputContext, SampleDomain, VolumeMode},
     session::{ObservedStreamFormat, SessionSnapshot},
 };
@@ -838,6 +838,10 @@ fn prepare(
         })
         .map_err(GraphDiagnostic::from)?;
     check()?;
+    let latency_ceiling = request
+        .profile_application
+        .as_ref()
+        .and_then(|a| a.latency.max_latency_frames);
     let context = CompileContext {
         input_format: processing_input,
         output_format: processing_output,
@@ -849,11 +853,7 @@ fn prepare(
         },
         budget: GraphBudget {
             max_buffer_bytes: kernel_allowance,
-            max_latency_frames: request
-                .profile_application
-                .as_ref()
-                .and_then(|a| a.latency.max_latency_frames)
-                .unwrap_or(u64::MAX),
+            max_latency_frames: latency_ceiling.unwrap_or(u64::MAX),
             ..GraphBudget::default()
         },
     };
@@ -870,6 +870,15 @@ fn prepare(
         )
         .map_err(diagnostic)?;
         check()?;
+        check_src_latency(
+            latency_ceiling,
+            plan.transformations()
+                .iter()
+                .find_map(|change| match change {
+                    earph_core::graph::Transformation::Src { node } => Some(node),
+                    _ => None,
+                }),
+        )?;
         let resources = plan.resources();
         let aggregate_peak_bytes = sum(&[fixed, resources.preparation_peak_bytes])?;
         let pipeline_bytes = sum(&[metadata, bridge.bridge_bytes, resources.resident_bytes])?;
@@ -1214,6 +1223,23 @@ fn prepared_preview(
             .map_err(GraphDiagnostic::from)?;
     }
     Ok(preview)
+}
+pub(crate) fn check_src_latency(
+    ceiling: Option<u64>,
+    first_src: Option<&NodeId>,
+) -> Result<(), GraphDiagnostic> {
+    // SRC has per-stage timing, but no aggregate latency to compare to a profile ceiling.
+    if ceiling.is_some()
+        && let Some(node) = first_src
+    {
+        return Err(GraphDiagnostic {
+            code: ErrorCode::CapabilityUnsupported,
+            message: "aggregate SRC latency cannot satisfy a finite latency ceiling",
+            node: Some(node.clone()),
+            edge: None,
+        });
+    }
+    Ok(())
 }
 fn sum(terms: &[u64]) -> Result<u64, GraphDiagnostic> {
     terms.iter().try_fold(0_u64, |total, value| {

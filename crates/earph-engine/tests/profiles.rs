@@ -616,15 +616,37 @@ fn offline_src_validation_enforces_declared_preparation_and_latency_limits() {
     let host = thread::spawn(move || owner.serve().unwrap());
     let intent = json!({"graph":graph_fixtures::src_roundtrip(),"processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
     let mut bounded = draft();
-    bounded["latency"]["max_latency_frames"] = json!(1024);
-    let finite = envelope(
-        "finite",
+    for (id, limit) in [("finite", 1024), ("largest-finite", u64::MAX)] {
+        bounded["latency"]["max_latency_frames"] = json!(limit);
+        let finite = envelope(
+            id,
+            &state(&runtime),
+            json!({"method":"profiles.create","id":id,"draft":bounded,"graph":intent}),
+        );
+        let receipt = finish(&runtime, &finite);
+        assert_eq!(
+            receipt["receipt"]["error"]["code"], "CAPABILITY_UNSUPPORTED",
+            "SRC with ceiling {limit}: {receipt}"
+        );
+    }
+    let fixed = envelope(
+        "fixed",
         &state(&runtime),
-        json!({"method":"profiles.create","id":"finite","draft":bounded,"graph":intent}),
+        json!({"method":"profiles.create","id":"fixed","draft":bounded,"graph":graph()}),
+    );
+    let saved = finish(&runtime, &fixed);
+    assert_eq!(saved["receipt"]["status"], "applied", "{saved}");
+    let get = call(
+        &runtime,
+        &envelope(
+            "read-fixed",
+            &Value::Null,
+            json!({"method":"profiles.get","id":"fixed"}),
+        ),
     );
     assert_eq!(
-        finish(&runtime, &finite)["receipt"]["error"]["code"],
-        "CAPABILITY_UNSUPPORTED"
+        get["receipt"]["result"]["value"]["profile"]["latency"]["max_latency_frames"],
+        json!(u64::MAX)
     );
     bounded["latency"]["max_latency_frames"] = Value::Null;
     bounded["latency"]["max_resident_bytes"] = json!(1024);
@@ -1201,4 +1223,72 @@ fn stereo_fir_profile_renders_exact_ordered_taps_with_its_saved_preamp() {
         earph_core::ErrorCode::AssetInvalid
     );
     assert_eq!(std::fs::read(preserved).unwrap(), bytes);
+}
+
+#[test]
+fn catalog_restores_and_replaces_a_previously_saved_src_latency_ceiling() {
+    use std::{
+        collections::BTreeMap,
+        fs,
+        io::Write,
+        os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    };
+    let runtime = support::runtime();
+    for dir in [&runtime, &runtime.join("profiles")] {
+        fs::DirBuilder::new().mode(0o700).create(dir).unwrap();
+    }
+    // These are the five unmodified JSON objects written by the 2a1aa0b owner.
+    let files: BTreeMap<String, String> =
+        serde_json::from_str(include_str!("fixtures/legacy-src-latency-library.json")).unwrap();
+    for (path, object) in &files {
+        fs::OpenOptions::new()
+            .mode(0o600)
+            .create_new(true)
+            .write(true)
+            .open(runtime.join(path))
+            .unwrap()
+            .write_all(object.as_bytes())
+            .unwrap();
+    }
+    let owner = EngineOwner::bind(&runtime).unwrap();
+    let host = thread::spawn(move || owner.serve().unwrap());
+    let list = call(
+        &runtime,
+        &envelope(
+            "catalog",
+            &Value::Null,
+            json!({"method":"profiles.list","offset":0,"limit":16}),
+        ),
+    );
+    assert_eq!(list["receipt"]["result"]["value"]["total"], 2);
+    let get = call(
+        &runtime,
+        &envelope(
+            "read-legacy",
+            &Value::Null,
+            json!({"method":"profiles.get","id":"legacy"}),
+        ),
+    );
+    assert_eq!(
+        get["receipt"]["result"]["value"]["profile"]["latency"]["max_latency_frames"],
+        json!(u64::MAX)
+    );
+    for (path, bytes) in &files {
+        assert_eq!(fs::read(runtime.join(path)).unwrap(), bytes.as_bytes());
+    }
+    for id in ["unrelated", "legacy"] {
+        let update = envelope(
+            id,
+            &state(&runtime),
+            json!({"method":"profiles.update","id":id,"expected_profile_revision":1,"draft":draft(),"graph":graph()}),
+        );
+        let saved = finish(&runtime, &update);
+        assert_eq!(
+            saved["receipt"]["result"]["value"]["profile"]["revision"], 2,
+            "{saved}"
+        );
+    }
+    assert_eq!(state(&runtime)["output"], Value::Null);
+    shutdown(&runtime);
+    host.join().unwrap();
 }
