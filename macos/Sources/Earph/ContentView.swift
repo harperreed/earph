@@ -83,8 +83,9 @@ struct ContentView: View {
                 }
                 Divider()
                 HStack {
-                    if !store.flag("connected") { Text(store.flag("busy") ? "Connecting…" : "Not connected") }
-                    if let status = store.value("playback_action_status").string, !status.isEmpty {
+                    if !store.flag("connected") {
+                        Text(store.flag("busy") ? "Connecting…" : "Not connected")
+                    } else if let status = store.value("playback_action_status").string, !status.isEmpty {
                         Text(status)
                     } else if let transport = store.snapshot?.state["transport"].string {
                         Text(transport.capitalized)

@@ -27,25 +27,33 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
         {
             if local_failure && state.session_id.is_some() {
                 Some(
-                    "Click Stop to end the failed session. Check the connection or select another output, then approve the output and start the selected track.",
+                    "The selected output is unavailable. Press Stop, reconnect it or choose another output, then approve the output and try again.",
                 )
             } else {
                 Some(
-                    "Check the connection or wait until the device is available. Retry this output or select another output, then approve it if prompted and start playback.",
+                    "The selected output is unavailable. Reconnect it or choose another output, then approve it if prompted and try again.",
                 )
             }
         }
-        (
-            TransportView::Failed,
-            Some(ErrorCode::FormatUnsupported | ErrorCode::FidelityPolicyConflict),
-        ) if local_failure => {
+        (TransportView::Failed, Some(ErrorCode::FormatUnsupported)) if local_failure => {
             if state.session_id.is_some() {
                 Some(
-                    "Click Stop to end the failed session. Choose a compatible track or adjust the profile, then approve the output and start the selected track.",
+                    "This audio format is unsupported with the current setup. Press Stop, choose a compatible track, then approve the output and try again.",
                 )
             } else {
                 Some(
-                    "Check the track format and profile. Choose a compatible track or adjust the profile, then approve the output and restart playback.",
+                    "This audio format is unsupported with the current setup. Choose a compatible track, then approve the output and try again.",
+                )
+            }
+        }
+        (TransportView::Failed, Some(ErrorCode::FidelityPolicyConflict)) if local_failure => {
+            if state.session_id.is_some() {
+                Some(
+                    "Your audio settings prevent playback in this format. Press Stop, change the profile or choose a compatible track, then approve the output and try again.",
+                )
+            } else {
+                Some(
+                    "Your audio settings prevent playback in this format. Change the profile or choose a compatible track, then approve the output and try again.",
                 )
             }
         }
@@ -54,75 +62,28 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
 }
 
 pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
-    ui.label(if controller.connected() {
-        "Connected: last observed owner state"
-    } else {
-        "Disconnected or outcome unknown: values below are last observed"
+    let status = controller.playback_action_status();
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(status);
+        if controller.connected()
+            && let Some(state) = controller.state()
+        {
+            if state.muted && status != "Muted" {
+                ui.label("Muted");
+            } else if !state.muted && state.software_gain_zero {
+                ui.label("Silent");
+            }
+        }
     });
+    if !controller.connected() && controller.state().is_some() {
+        ui.label("Connection lost. Playback details show the last update.");
+    }
     if let Some(message) = output_recovery(controller) {
         ui.label(message);
     }
-    if let Some(time) = controller.observed_at() {
-        ui.label(format!(
-            "Last state received {:.1} s ago (local time)",
-            time.elapsed().as_secs_f32()
-        ));
-    }
     if let Some(state) = controller.state() {
-        ui.label(format!(
-            "Owner: {} · Session: {} · Zone: {} · Revision: {}",
-            state.owner_id.as_ref().map_or("unknown", |id| id.as_str()),
-            state.session_id.as_ref().map_or("none", |id| id.as_str()),
-            state.zone_id.as_str(),
-            state.revision
-        ));
-        ui.label(format!(
-            "Transport: {:?} · Source: {:?} · Muted: {} · Effective software gain: {} · Finite setting: {:.3} dB",
-            state.transport, state.source, state.muted,
-            if state.software_gain_zero { "exact zero" } else { "finite" }, state.software_gain_db
-        ));
-        if let Some(network) = state.network_observation() {
-            ui.label(format!(
-                "{} HTTP FLAC media: {}; lifecycle: {:?}; total source frames: {}",
-                if state.source.is_some() {
-                    "Current"
-                } else {
-                    "Retained"
-                },
-                network.binding.media_id.as_str(),
-                network.lifecycle,
-                network
-                    .total_frames
-                    .map_or_else(|| "unknown".into(), |n| n.to_string())
-            ));
-        } else if state.source == Some(earph_core::control::SourceKind::HttpFlac) {
-            ui.label(
-                "HTTP FLAC is preparing; received format and total source frames are unknown.",
-            );
-        }
-        if let Some(dsd) = &state.dsd_playback {
-            ui.label(format!("DSD source position: {} of {} bits per channel; decoded: {} bits; carrier rate: {} frames per second; qualification: unverified",dsd.source_position_bits,dsd.total_source_bits,dsd.decoded_position_bits,dsd.carrier_format.carrier_rate_hz()));
-        }
-        ui.label(format!(
-            "Caps: software {:.3} dB · hardware {} · consent: {}",
-            state.volume_policy.software_cap_db,
-            state
-                .volume_policy
-                .hardware_cap_db
-                .map_or_else(|| "unknown".into(), |n| format!("{n:.3} dB")),
-            state.output_consented
-        ));
-        ui.label(format!(
-            "Output: {} · Pending operation: {} · Error: {:?}",
-            state.output_id.as_ref().map_or("none", |id| id.as_str()),
-            state.operation.as_ref().map_or("none", |id| id.as_str()),
-            state.error
-        ));
-        ui.collapsing("State details", |ui| {
-            ui.label(format!("Epochs: {:?}; graph {}; device {}; event sequence {}", state.epochs, state.graph_epoch, state.device_epoch, state.event_sequence));
-            ui.label(format!("Decoded position: {} frames; audible position: {}", state.decoded_position_frames, state.audible_position_frames.map_or_else(|| "unknown".into(), |n| format!("{n} frames"))));
-            ui.label(format!("Requested output: {:?}", state.output));
-            ui.label("Fixed-output arming status is not exposed by State. Software gain does not establish acoustic safety.");
+        ui.collapsing("Playback details", |ui| {
+            playback_details(ui, controller, state)
         });
     } else {
         ui.label("No owner snapshot has been observed.");
@@ -157,6 +118,75 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
             ui.label(format!("Action / connection error: {error}"));
         });
     }
+}
+
+fn playback_details(ui: &mut egui::Ui, controller: &GuiController, state: &StateView) {
+    if let Some(time) = controller.observed_at() {
+        ui.label(format!(
+            "Last state received {:.1} s ago (local time)",
+            time.elapsed().as_secs_f32()
+        ));
+    }
+    ui.label(format!(
+        "Owner: {} · Session: {} · Zone: {} · Revision: {}",
+        state.owner_id.as_ref().map_or("unknown", |id| id.as_str()),
+        state.session_id.as_ref().map_or("none", |id| id.as_str()),
+        state.zone_id.as_str(),
+        state.revision
+    ));
+    ui.label(format!(
+            "Transport: {:?} · Source: {:?} · Muted: {} · Effective software gain: {} · Finite setting: {:.3} dB",
+            state.transport, state.source, state.muted,
+            if state.software_gain_zero { "exact zero" } else { "finite" }, state.software_gain_db
+        ));
+    if let Some(network) = state.network_observation() {
+        ui.label(format!(
+            "{} HTTP FLAC media: {}; lifecycle: {:?}; total source frames: {}",
+            if state.source.is_some() {
+                "Current"
+            } else {
+                "Retained"
+            },
+            network.binding.media_id.as_str(),
+            network.lifecycle,
+            network
+                .total_frames
+                .map_or_else(|| "unknown".into(), |n| n.to_string())
+        ));
+    } else if state.source == Some(earph_core::control::SourceKind::HttpFlac) {
+        ui.label("HTTP FLAC is preparing; received format and total source frames are unknown.");
+    }
+    if let Some(dsd) = &state.dsd_playback {
+        ui.label(format!("DSD source position: {} of {} bits per channel; decoded: {} bits; carrier rate: {} frames per second; qualification: unverified",dsd.source_position_bits,dsd.total_source_bits,dsd.decoded_position_bits,dsd.carrier_format.carrier_rate_hz()));
+    }
+    ui.label(format!(
+        "Caps: software {:.3} dB · hardware {} · consent: {}",
+        state.volume_policy.software_cap_db,
+        state
+            .volume_policy
+            .hardware_cap_db
+            .map_or_else(|| "unknown".into(), |n| format!("{n:.3} dB")),
+        state.output_consented
+    ));
+    ui.label(format!(
+        "Output: {} · Pending operation: {} · Error: {:?}",
+        state.output_id.as_ref().map_or("none", |id| id.as_str()),
+        state.operation.as_ref().map_or("none", |id| id.as_str()),
+        state.error
+    ));
+    ui.label(format!(
+        "Epochs: {:?}; graph {}; device {}; event sequence {}",
+        state.epochs, state.graph_epoch, state.device_epoch, state.event_sequence
+    ));
+    ui.label(format!(
+        "Decoded position: {} frames; audible position: {}",
+        state.decoded_position_frames,
+        state
+            .audible_position_frames
+            .map_or_else(|| "unknown".into(), |n| format!("{n} frames"))
+    ));
+    ui.label(format!("Requested output: {:?}", state.output));
+    ui.label("Fixed-output arming status is not exposed by State. Software gain does not establish acoustic safety.");
 }
 
 #[cfg(test)]
