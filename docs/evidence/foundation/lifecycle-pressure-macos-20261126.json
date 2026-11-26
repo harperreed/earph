@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "evidence_id": "lifecycle-pressure-macos-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": ["ARCH-05"],
+  "acceptance_ids": ["AC-05"],
+  "status": "partial",
+  "scope": "The Engine worker retains distinct lifecycle transitions, fences source starts and accepts bounded safety controls under an undrained host FIFO.",
+  "baseline": {
+    "source_commit": "bcdf2c60366cc79c452c69cc13a7b4566f9f774e",
+    "fixture": "A one-slot host receiver remains unread after the real worker accepts three Stop commands.",
+    "result": "The worker retained one unprocessed Stop when the two-second watchdog expired.",
+    "test_log_sha256": "52ca8de22868fecf84bcd2bd1003bbe7e4e33f0a9d64628a4f8b800c5b21ee6c"
+  },
+  "verified": {
+    "source_commit": "e463d9169db753589e099999efee2a366891636d",
+    "platform": "arm64 macOS",
+    "commands": [
+      "cargo test --locked -p earph-engine --lib lifecycle -- --test-threads=1",
+      "cargo clippy --locked -p earph-engine --all-targets -- -D warnings"
+    ],
+    "result": "Five tests passed. Strict Clippy passed.",
+    "test_and_clippy_log_sha256": "2093e41cad57c1aef5f0383fce6b546a70da5f4dcce2796cb591cad37a4c227d",
+    "trials": [
+      "Three accepted Stop commands ran before the first host read. The host then received all three stream epochs in order.",
+      "Two Stops filled a one-slot host FIFO and started retention. The worker accepted and processed 64 additional Stops while the reader remained idle.",
+      "During retention an ordinary seek returned RESOURCE_BUDGET_EXCEEDED. A further Stop after the reserve filled returned SOURCE_BUSY.",
+      "The worker exited after explicit shutdown while the receiver remained unread. The host received all 66 retained epochs in order.",
+      "A Start carried its original admission generation across a pressure and recovery boundary. The worker returned RESOURCE_BUDGET_EXCEEDED. StopFailed retained that same token and the matching Stop request ID.",
+      "Two existing renderer progress tests preserved ordered reliable events and admitted fresh progress after the queue drained."
+    ]
+  },
+  "limits": [
+    "The native tests exercised the real worker and its channels without opening an output. They did not measure output timing, downstream device state or audio samples.",
+    "The generation test controlled the pressure boundary before running the worker. The other two worker tests created pressure through a live worker with its host receiver held.",
+    "This record does not cover the separate Linux ALSA capture, Sendspin source or injected native teardown faults."
+  ]
+}
