@@ -105,3 +105,27 @@ fn output_form_offers_an_explicit_driver_sample_only_with_an_open_output() {
     );
     named(&tree, "Sampled driver gain unknown");
 }
+
+#[test]
+fn signal_path_exposes_a_separate_driver_read_only_for_an_open_output() {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(GuiController::new());
+    let tree = draw(&context, &mut app, vec![]);
+    let event = click(&tree, named(&tree, "Signal Path / Recovery"));
+    let tree = draw(&context, &mut app, vec![event]);
+    named(
+        &tree,
+        "Downstream gain on the current output (sampled separately)",
+    );
+    named(&tree, "Sampled driver gain unknown");
+    let read = named(&tree, "Read driver gain");
+    assert!(
+        tree.nodes
+            .iter()
+            .find(|(id, _)| *id == read)
+            .unwrap()
+            .1
+            .is_disabled()
+    );
+}

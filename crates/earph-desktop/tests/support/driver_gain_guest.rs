@@ -111,6 +111,18 @@ fn click_samples_only_the_observed_open_and_hides_retired_gain() {
     });
     let mut app = GuiApp::new(gui);
     until(&mut app, GuiController::driver_gain_available);
+    click(&mut app, "Signal Path / Recovery");
+    painted(&mut app, "Sampled driver gain unknown", true);
+    click(&mut app, "Read diagnostic signal path");
+    until(&mut app, |g| g.diagnostics.signal_path.is_some());
+    let path_read = app
+        .controller
+        .diagnostics
+        .signal_path
+        .as_ref()
+        .unwrap()
+        .1
+        .clone();
     click(&mut app, "Output / Safety");
     painted(&mut app, "Sampled driver gain unknown", true);
     assert!(gain_requests(&app.controller).is_empty());
@@ -147,7 +159,24 @@ fn click_samples_only_the_observed_open_and_hides_retired_gain() {
         "(ALSA USB mixer, owner monotonic time {} ns)",
         gain.completed_monotonic_ns
     )));
+    assert!(gain.completed_monotonic_ns > path_read.binding.monotonic_ns);
+    println!(
+        "OWNER_TIMES signal_path_ns={} driver_completed_ns={}",
+        path_read.binding.monotonic_ns, gain.completed_monotonic_ns
+    );
     painted(&mut app, &read, true);
+    click(&mut app, "Signal Path / Recovery");
+    painted(&mut app, &read, true);
+    assert_eq!(
+        app.controller
+            .diagnostics
+            .signal_path
+            .as_ref()
+            .unwrap()
+            .1
+            .binding,
+        path_read.binding
+    );
     assert_eq!(
         gain_requests(&app.controller),
         [(first, Presentation::Applied)]

@@ -39,6 +39,9 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
         ));
         super::dsp::inspection(ui, &observed.value);
     }
+    ui.separator();
+    ui.label("Downstream gain on the current output (sampled separately)");
+    super::output::driver_gain(ui, controller);
     super::diagnostics::show(ui, controller);
 }
 

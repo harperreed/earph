@@ -98,6 +98,23 @@ fn fidelity_policy(ui: &mut egui::Ui, draft: &mut Draft, network: bool) {
     });
 }
 
+pub(super) fn driver_gain(ui: &mut egui::Ui, controller: &mut super::GuiController) {
+    ui.label(controller.driver_gain_text());
+    if ui
+        .add_enabled(
+            controller.driver_gain_available(),
+            egui::Button::new("Read driver gain"),
+        )
+        .on_hover_text("Sample the selected open direct ALSA output once")
+        .clicked()
+        && let Some(state) = controller.state()
+    {
+        controller.handle(UiIntent::ReadDriverGain {
+            basis: Arc::new(state.clone()),
+        });
+    }
+}
+
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ui.heading("Output / Safety");
     ui.label("Local draft: editing fields changes no owner state.");
@@ -231,20 +248,7 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         ui.label("Selected output intent: unknown; no owner observation");
     }
     ui.label("Hardware volume control is unavailable.");
-    ui.label(app.controller.driver_gain_text());
-    if ui
-        .add_enabled(
-            app.controller.driver_gain_available(),
-            egui::Button::new("Read driver gain"),
-        )
-        .on_hover_text("Sample the selected open direct ALSA output once")
-        .clicked()
-        && let Some(state) = &state
-    {
-        app.controller.handle(UiIntent::ReadDriverGain {
-            basis: Arc::new(state.clone()),
-        });
-    }
+    driver_gain(ui, &mut app.controller);
     let selected = state.as_ref().and_then(|s| s.output.as_ref());
     ui.horizontal_wrapped(|ui| {
         if ui
