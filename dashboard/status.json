@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T09:56:49.485Z",
-  "headline": "After a mid-upgrade guest reset, the installer restored the prior package and preserved the test music.",
-  "focus": "The decoder candidate passed a scoped whole-worker trace. Its broader Linux check is running. Physical power-loss recovery and existing-installation qualification remain open.",
-  "summary": "Local main at 4382c3a passes 34 of 59 requirements and 24 of 41 scenarios. A Linux guest recovered from a reset during activation on its persistent ext4 disk. A separate Linux playback check preserved all five lifecycle events when its queue filled. The evidence index covers 300 records and 748 links.",
+  "updated_at": "2026-11-26T10:17:33.699Z",
+  "headline": "The current unsigned Linux desktop cannot start on Ubuntu 24.04 or Debian 13.6.",
+  "focus": "A replacement package build is being staged on the Ubuntu 24.04 CI baseline. The decoder candidate passed native Mac checks. Its full scoped Linux run is still in progress.",
+  "summary": "Local main at 936577e passes 34 of 59 requirements and 24 of 41 scenarios. The frozen desktop requires a glibc symbol unavailable on two tested distributions. It opened on a supplemented Ubuntu 26.04 environment. The evidence index covers 301 records and 750 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The frozen Linux package showed different startup results across distributions",
+      "detail": "The desktop opened a verified 1024 × 768 Earph window on Ubuntu 26.04 with extra libraries. Ubuntu 22.04 refused all four candidate binaries. These results apply to the tested packages and runtime environments."
+    },
     {
       "title": "The installer restored all 34 prior files and nine directories",
       "detail": "Three of four replacement executables were in place when the guest reset. On reboot, recovery restored the prior package on the same disk. A separately seeded music file kept its original hash."
@@ -1661,6 +1665,10 @@
     }
   ],
   "pending": [
+    {
+      "title": "The frozen desktop package requires glibc 2.43",
+      "detail": "The desktop imports atan2f@GLIBC_2.43. It failed to load on Ubuntu 24.04 and Debian 13.6. Rebuilding and checking the actual recipient package on the intended Linux baselines remains a distribution blocker."
+    },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
       "detail": "With --stop-owner, the installer waits for its child quit command before starting its five-second exit check. Physical storage power loss and signed-package qualification remain open. Existing installations remain on hold."
