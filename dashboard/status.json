@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T02:29:43.305Z",
-  "headline": "Sendspin discovery, pairing and reconnect passed on local main.",
-  "focus": "The next candidate work covers macOS playback worker metrics and an explicit join action in the desktop interface.",
-  "summary": "Local main at 5c6d107 passes 31 of 59 requirements and 23 of 41 scenarios. The remaining 28 requirements and 18 scenarios have partial evidence. Blockers overlap across software (23), physical testing (16), signing (1) and legal review (1).",
+  "updated_at": "2026-11-26T02:36:04.834Z",
+  "headline": "The Linux desktop joined Music Assistant twice and preserved mute and gain.",
+  "focus": "Complete the combined Linux check for the desktop join and worker metric changes.",
+  "summary": "Both candidate 734d92c and local main da2595b pass 31 of 59 requirements and 23 of 41 scenarios. The candidate adds Linux desktop join and rejoin evidence, a macOS refusal check and native macOS worker metrics. CTL-03 and AC-37 remain partial.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Native desktop join checks preserved level and mute",
+      "detail": "The Linux desktop joined Music Assistant, stopped, rejoined and stopped again. The two samples showed 27,792 and 14,353 submitted frames. Mute and −40 dB held. On macOS, Join displayed the unconfigured owner’s refusal and retained mute at −23 dB."
+    },
     {
       "title": "The integrated discovery and queue storage checks passed",
       "detail": "The Linux workspace on fb8fa05 reported 2,228 passing results, zero failures and 23 ignored across 209 summaries. The run excluded two installer interruption tests. Formatting, strict Clippy, catalog, evidence index, dependency inventory and SBOM checks passed."
@@ -1531,6 +1535,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The candidate added desktop join and macOS worker evidence",
+      "detail": "Evidence at 734d92c adds measured macOS worker deadline misses and CPU use. Native consumption remained unavailable. The combined Linux run is in progress."
+    },
     {
       "title": "Local main integrated discovery and reconnect qualification",
       "detail": "Main at 5c6d107 includes AC-16 on Linux and macOS discovery evidence. All scenarios now have results, with 23 passing and 18 partial."
