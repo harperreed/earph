@@ -125,8 +125,25 @@ These checks submitted zero samples.
 The runtime reported Linux x86_64, kernel 7.0.0-38-generic, and ALSA 1.2.15.3.
 The [archived evidence](evidence/alsa/README.md) records these checks from clean commit `ae10b7b`.
 
-Physical playback, unplug, hardware payload capture, server-rate changes, coexistence, and endurance remain unqualified.
+The silent opens left physical playback, unplug, hardware capture, server-rate changes, coexistence and endurance untested.
 The [Core Audio risk spike](coreaudio-spike.md) now covers T04 inspection and silent registration.
 Decoding and ownership remain T06–T07.
 Volume policy and persistent device evidence remain T08.
-These limits keep AC-21 partial and AC-22/AC-23 unqualified.
+The [release catalog](requirements.json) records subsequent qualification for AC-21, AC-22 and AC-23.
+
+## Reproduce shared playback on a virtual PipeWire sink
+
+On Linux x86-64, supply a clean Engine build and a new absolute result directory.
+
+```sh
+scripts/qualify-pipewire /absolute/path/to/earph-engine /absolute/path/to/new-results
+```
+
+The operator needs Node, Bubblewrap, D-Bus, PipeWire, its ALSA plugin and WirePlumber.
+It starts a private server with a stereo virtual sink and the WirePlumber policy profile.
+The namespace has its own sockets and exposes no sound devices.
+Earph plays a 440 Hz tone on the left. A second application plays 660 Hz on the right.
+A monitor checks both tones before and after the graph changes from 48 kHz to 44.1 kHz.
+The operator then selects an unavailable direct endpoint and checks that the peer continues playing.
+Read `result.json` for the source hashes, Engine build and measured amplitudes.
+The adjacent status and graph records identify the client and server rates.

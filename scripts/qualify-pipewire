@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# ABOUTME: Verifies shared PipeWire playback on a private server with two real applications.
+# ABOUTME: Excludes host devices, sockets, services and network access from the qualification.
+set -euo pipefail
+if [[ $# != 2 || ! -x $1 || $2 != /* ]]; then
+    echo 'Usage: scripts/qualify-pipewire ENGINE_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY' >&2
+    exit 2
+fi
+umask 077
+engine=$(realpath "$1")
+result=$2
+scripts=$(dirname "$(realpath "$0")")
+node=$(node -p 'process.execPath')
+mkdir -- "$result"
+mkdir -- "$result"/{home,runtime,config,owner}
+exec bwrap --unshare-all --die-with-parent --new-session --clearenv \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --ro-bind /etc/alsa /etc/alsa --ro-bind /etc/dbus-1 /etc/dbus-1 \
+    --ro-bind /etc/machine-id /etc/machine-id --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
+    --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
+    --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run \
+    --ro-bind "$node" /tools/node --ro-bind "$engine" /tools/earph-engine \
+    --ro-bind "$scripts/qualify-pipewire.mjs" /tools/qualify-pipewire.mjs \
+    --ro-bind "$scripts/ffi-owner-readiness.mjs" /tools/ffi-owner-readiness.mjs \
+    --bind "$result" /bench --setenv HOME /bench/home --setenv XDG_RUNTIME_DIR /bench/runtime \
+    --setenv XDG_CONFIG_HOME /bench/config --setenv PATH /tools:/usr/bin --setenv LC_ALL C \
+    --setenv GIO_USE_VFS local --chdir /bench \
+    /usr/bin/dbus-run-session -- /tools/node /tools/qualify-pipewire.mjs
