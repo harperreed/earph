@@ -2458,6 +2458,10 @@
       {
         "record": "docs/evidence/packaging/macos-static-objects-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-static-objects-20261126/standalone-origins.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -3529,6 +3533,10 @@
       },
       {
         "record": "docs/evidence/packaging/macos-static-objects-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-static-objects-20261126/standalone-origins.json",
         "scope": "scoped"
       }
     ],
