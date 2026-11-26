@@ -348,6 +348,10 @@
       {
         "record": "docs/evidence/foundation/dsd-queue-pressure-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1480,6 +1484,10 @@
       {
         "record": "docs/evidence/safety/owner-driver-gain-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-04": [
@@ -1869,6 +1877,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2366,6 +2378,10 @@
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2564,6 +2580,10 @@
       {
         "record": "docs/evidence/foundation/dsd-queue-pressure-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -2694,6 +2714,10 @@
       {
         "record": "docs/evidence/safety/owner-driver-gain-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-37": [
@@ -2812,6 +2836,10 @@
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2893,6 +2921,10 @@
       },
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "scope": "scoped"
       }
     ],

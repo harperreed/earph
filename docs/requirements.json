@@ -168,7 +168,8 @@
         "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/foundation/dsd-carrier-storage-20261126/verification.json",
-        "evidence/foundation/dsd-queue-pressure-linux-20261126.json"
+        "evidence/foundation/dsd-queue-pressure-linux-20261126.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ]
     },
     {
@@ -1107,7 +1108,8 @@
         "evidence/safety/open-pcm-mixer-20261126/verification.json",
         "evidence/safety/alsa-driver-gain-20261126/verification.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
-        "evidence/safety/owner-driver-gain-20261126/verification.json"
+        "evidence/safety/owner-driver-gain-20261126/verification.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ]
     },
     {
@@ -1400,7 +1402,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
-        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ]
     },
     {
@@ -1887,7 +1890,8 @@
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/release/latency-refusal-linux-20261126.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ]
     },
     {
@@ -2062,7 +2066,8 @@
         "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/foundation/dsd-carrier-storage-20261126/verification.json",
-        "evidence/foundation/dsd-queue-pressure-linux-20261126.json"
+        "evidence/foundation/dsd-queue-pressure-linux-20261126.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2721,7 +2726,8 @@
         "evidence/safety/open-pcm-mixer-20261126/verification.json",
         "evidence/safety/alsa-driver-gain-20261126/verification.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
-        "evidence/safety/owner-driver-gain-20261126/verification.json"
+        "evidence/safety/owner-driver-gain-20261126/verification.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-01",
@@ -2847,7 +2853,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
-        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2907,7 +2914,8 @@
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/release/latency-refusal-linux-20261126.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

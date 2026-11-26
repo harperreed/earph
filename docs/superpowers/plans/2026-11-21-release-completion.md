@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The combined owner gain and DSD changes passed 2,316 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same revision passed 19 targeted Rust tests and all 23 native desktop stages on Mac. [Combined software qualification](../../evidence/release/owner-gain-dsd-carrier-linux-20261126.json)
+
 - With the host reader stalled, the Linux worker retained 1,285 ordered events through shutdown. These included all 256 DSD queue entries and the matching Stop failure. Pressure stopped preparation before output opened. [Production queue test](../../evidence/foundation/dsd-queue-pressure-linux-20261126.json)
 
 - Reusing a fully submitted carrier removed one allocation and one free per warmed packet. The private ALSA capture preserved all 999 frames. The complete native write and progress step still allocated four times and freed four times. [Carrier allocation and byte checks](../../evidence/foundation/dsd-carrier-storage-20261126/verification.json)
