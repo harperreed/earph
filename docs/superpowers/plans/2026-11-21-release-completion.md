@@ -10,6 +10,10 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- Graph retirement released both admitted pipelines without allocating or freeing memory on the renderer, including after the graph service stopped. The private Linux owner completed replacement and seek. [Graph retirement measurements](../../evidence/foundation/prepared-graph-retirement-20261126.json)
+
+- When stderr could not report two injected close faults, the owner retained the latest unreported DSD close in its private runtime. The recorded position matched the output in each case: 31 accepted carrier frames and source bit 496. [Close recovery and restart](../../evidence/foundation/dsd-close-recovery-20261126.json)
+
 - The installer stopped only its own hung quit helper on Linux and macOS. The same owner stayed alive on each platform. The Mac timeout took 5.061 seconds. All 33 installed files and six directories retained their identities, modes and contents. Dry-run and responsive quit also passed. [Linux result](../../evidence/packaging/installer-quit-helper-deadline-linux-20261126.json) [macOS result](../../evidence/packaging/installer-quit-helper-deadline-macos-20261126.json)
 
 - The combined Linux inspector and DSD mailbox changes passed 2,334 top-level Rust tests, two nested cases and 39 Sendspin process cases. macOS passed nine targeted Rust tests and 24 native desktop stages. The two installer interruption tests remain qualified separately in a disposable Linux guest. [Combined checks](../../evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json)

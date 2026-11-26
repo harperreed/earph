@@ -383,6 +383,14 @@
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/prepared-graph-retirement-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-close-recovery-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2806,6 +2814,14 @@
       },
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/prepared-graph-retirement-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-close-recovery-20261126.json",
         "scope": "scoped"
       }
     ],
