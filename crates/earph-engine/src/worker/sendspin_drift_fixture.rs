@@ -66,7 +66,7 @@ pub(in crate::worker) fn play(
         shutting_down: Arc::new(AtomicBool::new(false)),
         correct_drift: matches!(scenario, Scenario::Drift { correct: true }),
     };
-    let observation = Arc::new(Mutex::new(SendspinSourceObservation::new(
+    let observation = Arc::new(SendspinProgress::new(SendspinSourceObservation::new(
         SendspinTransportPhase::Preparing,
         0,
     )));

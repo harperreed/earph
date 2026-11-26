@@ -5,7 +5,7 @@ use crate::{
         AdmissionPolicy, BridgeError, CredentialSupervisor, Retirement, SessionHandoff,
         SessionRequest, StoreConfiguration,
     },
-    worker::{Action, Settings, Worker},
+    worker::{Action, SendspinProgress, Settings, Worker},
 };
 use earph_core::{
     EngineError, ErrorCode,
@@ -32,7 +32,7 @@ use std::{
     fmt,
     net::IpAddr,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     task::{Context, Poll, Waker},
@@ -297,7 +297,7 @@ struct Connection {
     cancel: Arc<AtomicBool>,
     /// The transport ended in a way that a new connection can heal. The session keeps its fence.
     lost: bool,
-    shared: Arc<Mutex<SendspinSourceObservation>>,
+    shared: Arc<SendspinProgress>,
     /// The latest progress that Core adopted.
     adopted: Option<SendspinSourceObservation>,
     retiring_since: Option<Instant>,
@@ -380,8 +380,8 @@ impl SendspinRuntime {
                 // before it reports, so a close that left this one open belongs to an earlier attempt.
                 if connection
                     .shared
-                    .lock()
-                    .is_ok_and(|shared| shared.phase != SendspinTransportPhase::Closed)
+                    .last()
+                    .is_some_and(|shared| shared.phase != SendspinTransportPhase::Closed)
                 {
                     return;
                 }
@@ -489,7 +489,7 @@ impl SendspinRuntime {
                     }
                 }
                 Stage::Running { observer, orphaned } => {
-                    let observed = connection.shared.lock().map(|shared| *shared).ok();
+                    let observed = connection.shared.sample();
                     if let (Some(seen), Some(reconnect)) = (&observed, self.reconnect.as_mut()) {
                         reconnect.keep_stage(seen);
                     }
@@ -620,7 +620,7 @@ impl SendspinRuntime {
             expires,
             cancel: Arc::new(AtomicBool::new(false)),
             lost: false,
-            shared: Arc::new(Mutex::new(preparing)),
+            shared: Arc::new(SendspinProgress::new(preparing)),
             adopted: None,
             retiring_since: None,
             upstream_sent: 0,
@@ -1085,7 +1085,10 @@ pub(crate) mod tests {
         assert!(session.snapshot().session_id.is_some());
         // The source of this attempt marks its observation before it reports.
         let shared = runtime.connection.as_ref().unwrap().shared.clone();
-        shared.lock().unwrap().phase = SendspinTransportPhase::Closed;
+        shared.record_boundary(SendspinSourceObservation {
+            phase: SendspinTransportPhase::Closed,
+            ..shared.last().unwrap()
+        });
         runtime.route(&mut session, closed, now);
         assert_eq!(session.sendspin_connection(), None);
         let mut worker = Worker::spawn();
@@ -1217,7 +1220,7 @@ pub(crate) mod tests {
             (40, true)
         );
         loading(&session, &mut runtime);
-        let handed = *runtime.connection.as_ref().unwrap().shared.lock().unwrap();
+        let handed = runtime.connection.as_ref().unwrap().shared.last().unwrap();
         assert_eq!((handed.server_volume, handed.server_muted), (40, true));
         submit(
             &mut session,
@@ -1231,7 +1234,7 @@ pub(crate) mod tests {
         let now = session.snapshot().monotonic_ns + 1;
         // This poll drops the facts of the ended session before it begins the new connection.
         runtime.poll(&mut session, &mut worker, now);
-        let fresh = *runtime.connection.as_ref().unwrap().shared.lock().unwrap();
+        let fresh = runtime.connection.as_ref().unwrap().shared.last().unwrap();
         assert_eq!((fresh.server_volume, fresh.server_muted), (100, false));
     }
     /// A helper that cannot run fails the load. No Network connection and no worker action exist.

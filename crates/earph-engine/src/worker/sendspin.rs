@@ -79,6 +79,47 @@ fn player_error(error: PlayerError) -> EngineError {
         _ => EngineError::new(ErrorCode::AssetInvalid, "Sendspin player lifecycle failed"),
     }
 }
+/// The host samples progress independently of the ordered stream phase events.
+pub(crate) struct SendspinProgress {
+    pub(super) value: Mutex<SendspinSourceObservation>,
+    pending: AtomicBool,
+}
+
+impl SendspinProgress {
+    pub(crate) fn new(initial: SendspinSourceObservation) -> Self {
+        Self {
+            value: Mutex::new(initial),
+            pending: AtomicBool::new(false),
+        }
+    }
+
+    pub(crate) fn sample(&self) -> Option<SendspinSourceObservation> {
+        let value = self.value.try_lock().ok()?;
+        // An event may already carry a later phase or gain than this held snapshot.
+        (!self.pending.load(Ordering::Acquire)).then_some(*value)
+    }
+
+    fn publish(&self, observation: SendspinSourceObservation) {
+        if let Ok(mut value) = self.value.try_lock() {
+            *value = observation;
+            self.pending.store(false, Ordering::Release);
+        } else {
+            self.pending.store(true, Ordering::Release);
+        }
+    }
+
+    pub(crate) fn last(&self) -> Option<SendspinSourceObservation> {
+        self.value.lock().ok().map(|value| *value)
+    }
+
+    pub(crate) fn record_boundary(&self, observation: SendspinSourceObservation) {
+        if let Ok(mut value) = self.value.lock() {
+            *value = observation;
+            self.pending.store(false, Ordering::Release);
+        }
+    }
+}
+
 fn transport_error(error: DriverError) -> EngineError {
     EngineError::new(
         match error {
@@ -103,12 +144,12 @@ fn gain_target(snapshot: &SessionSnapshot) -> (Option<f64>, u32) {
 /// The server stage that a reconnect handed this start stays in the report, so the next attempt gets it again.
 pub(super) fn refuse_start(
     epochs: Epochs,
-    shared: &Mutex<SendspinSourceObservation>,
+    shared: &SendspinProgress,
     error: EngineError,
     events: &SyncSender<Event>,
 ) {
     let mut observation = SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0);
-    if let Ok(handed) = shared.lock() {
+    if let Some(handed) = shared.last() {
         (observation.server_volume, observation.server_muted) =
             (handed.server_volume, handed.server_muted);
     }
@@ -121,13 +162,11 @@ pub(super) fn refuse_start(
 }
 /// Records the closed source for readers of the shared observation and of worker events.
 fn report_closed(
-    shared: &Mutex<SendspinSourceObservation>,
+    shared: &SendspinProgress,
     event: SendspinSourceEvent,
     events: &SyncSender<Event>,
 ) {
-    if let Ok(mut shared) = shared.lock() {
-        *shared = event.observation;
-    }
+    shared.record_boundary(event.observation);
     // A departed event reader needs no report.
     let _ = events.send(Event::Sendspin(event));
 }
@@ -316,9 +355,8 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     stage: crate::sendspin_volume::ServerStage,
     sequence: u64,
     submitted_frames: u64,
-    shared: Arc<Mutex<SendspinSourceObservation>>,
+    shared: Arc<SendspinProgress>,
     published: SendspinSourceObservation,
-    progress_pending: bool,
     events: SyncSender<Event>,
 }
 impl<C: PlaybackClock> SendspinPlayback<C> {
@@ -328,7 +366,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         handle: SendspinHandle,
         clock: C,
         binding: PlayerBinding,
-        shared: Arc<Mutex<SendspinSourceObservation>>,
+        shared: Arc<SendspinProgress>,
         flags: Flags,
         events: &SyncSender<Event>,
     ) -> Option<Self> {
@@ -354,7 +392,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         handle: SendspinHandle,
         clock: C,
         binding: PlayerBinding,
-        (shared, flags): (Arc<Mutex<SendspinSourceObservation>>, Flags),
+        (shared, flags): (Arc<SendspinProgress>, Flags),
         events: &SyncSender<Event>,
     ) -> Result<Self, EngineError> {
         let epochs = settings.snapshot.epochs;
@@ -377,7 +415,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         gain.set_target(target, ramp)?;
         // A session starts at full volume. A reconnect hands its stage on in the shared observation.
         let (volume, muted) = shared
-            .lock()
+            .last()
             .map_or((100, false), |seen| (seen.server_volume, seen.server_muted));
         let volume = Volume::new(volume).map_err(player_error)?;
         let stage = crate::sendspin_volume::ServerStage::new(format, volume, muted)?;
@@ -421,9 +459,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             server_muted: stage.muted(),
             ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
         };
-        if let Ok(mut shared) = shared.lock() {
-            *shared = published;
-        }
+        shared.record_boundary(published);
         let event = SendspinSourceEvent {
             epochs,
             observation: published,
@@ -470,7 +506,6 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             submitted_frames: 0,
             shared,
             published,
-            progress_pending: false,
             events: events.clone(),
             settings,
         })
@@ -1204,21 +1239,12 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     fn publish(&mut self, player: Option<PlayerObservation>) -> Result<(), EngineError> {
         let phase = self.reducer.phase(player);
         let observation = self.observed(phase);
-        if observation == self.published && !self.progress_pending {
+        if observation == self.published && !self.shared.pending.load(Ordering::Relaxed) {
             return Ok(());
         }
         let changed = observation.phase != self.published.phase;
         self.published = observation;
-        // A phase event and its shared snapshot must agree when the owner adopts the event.
-        let slot = if changed {
-            self.shared.lock().ok()
-        } else {
-            self.shared.try_lock().ok()
-        };
-        self.progress_pending = slot.is_none();
-        if let Some(mut shared) = slot {
-            *shared = observation;
-        }
+        self.shared.publish(observation);
         if changed {
             emit(&self.events, Event::Sendspin(self.event(None)))?;
         }
@@ -1242,6 +1268,23 @@ mod tests {
     use earph_sendspin::{
         PlayerAudioFrame, message::ReceiveStamp, player::StreamFormat, timing::Binding,
     };
+
+    #[test]
+    fn a_missed_phase_snapshot_cannot_restore_old_server_gain() {
+        let initial = SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0);
+        let shared = SendspinProgress::new(initial);
+        let stream = SendspinSourceObservation {
+            phase: SendspinTransportPhase::Streaming,
+            server_muted: true,
+            ..initial
+        };
+        let held = shared.value.lock().unwrap();
+        shared.publish(stream);
+        drop(held);
+        assert!(shared.sample().is_none());
+        shared.publish(stream);
+        assert_eq!(shared.sample(), Some(stream));
+    }
 
     fn reducer() -> Reducer {
         Reducer::new(PlayerBinding::new(Binding::new([3; 32], 1, 1), 1, 1))
