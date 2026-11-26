@@ -1808,7 +1808,8 @@
         "evidence/packaging/native-package-linkage-20261126.json",
         "evidence/packaging/nested-native-notices-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
-        "evidence/packaging/ubuntu-built-runtime-20261126/build.json"
+        "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
       ]
     },
     {
@@ -1874,7 +1875,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
-        "evidence/packaging/relocated-macos-zip-20261126.json"
+        "evidence/packaging/relocated-macos-zip-20261126.json",
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
       ]
     },
     {
@@ -3148,7 +3150,8 @@
         "evidence/packaging/native-package-linkage-20261126.json",
         "evidence/packaging/nested-native-notices-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
-        "evidence/packaging/ubuntu-built-runtime-20261126/build.json"
+        "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
       ],
       "requirement_ids": [
         "REL-01",
@@ -3187,7 +3190,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
-        "evidence/packaging/relocated-macos-zip-20261126.json"
+        "evidence/packaging/relocated-macos-zip-20261126.json",
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
       ],
       "requirement_ids": [
         "REL-03",

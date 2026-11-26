@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "Dynamic loader image paths for packaged desktop startup, its idle owner and the status and quit CLI commands.",
+  "requirement_ids": [
+    "REL-01",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-49",
+    "AC-50"
+  ],
+  "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+  "archive_sha256": "657d748848eb7d474eee313443d351d7bda8e95369e1221ce35d4eb33942ee85",
+  "manifest_sha256": "8fdda17b63046a12c276bedf0397b47ea908c1e96220b758cbda6032986e0d62",
+  "platform": "macOS arm64",
+  "procedure": [
+    "Verify and extract the retained ZIP into a private directory. Run package-verify on the extracted copy.",
+    "Launch the desktop with a private home and runtime and enable DYLD_PRINT_LIBRARIES for the packaged products. Match the owner PID and ID, then run status and quit.",
+    "Read each test-owned process log. Separate image paths from loader messages that change delayed loading state. Count each distinct path and hash the full sorted list."
+  ],
+  "roles": {
+    "desktop": {
+      "unique_images": 1165,
+      "system_images": 1164,
+      "packaged_images": [
+        "earph-desktop"
+      ],
+      "unclassified_count": 0,
+      "list_sha256": "efa81f7e08f3823e2a961908fc85a2e91e57baa29b63809ac9926090e1935859",
+      "raw_log_sha256": "35eac432d615b445dd7cda083ec352135bb583d8a17852874ff2abb53e577226",
+      "path_announcements": 1165,
+      "other_messages": {
+        "move loaded to delayed": 127,
+        "move delayed to loaded": 104
+      },
+      "process_count": 1
+    },
+    "engine": {
+      "unique_images": 549,
+      "system_images": 548,
+      "packaged_images": [
+        "earph-engine"
+      ],
+      "unclassified_count": 0,
+      "list_sha256": "8676d927c5c7ed656ef323a5139b3ed14603ca4ea06b6b0f0a4ee9acb33572c3",
+      "raw_log_sha256": "59bc2d4016c3f0b3a0d6adbf540aaaf5a0331107a3a47301a04b975c483a24fc",
+      "path_announcements": 549,
+      "other_messages": {
+        "move loaded to delayed": 155
+      },
+      "process_count": 1
+    },
+    "status_cli": {
+      "unique_images": 549,
+      "system_images": 548,
+      "packaged_images": [
+        "earph"
+      ],
+      "unclassified_count": 0,
+      "list_sha256": "2f50ae463c01b5ddeecc7bf36de0b5f2d3bf6b5fd39209bda7441d838a458348",
+      "raw_log_sha256": "8f1b11a475ed79ed6a2c8fc46839234ca22920950d7aa8c465ff5175c8af6241",
+      "path_announcements": 549,
+      "other_messages": {
+        "move loaded to delayed": 155
+      },
+      "process_count": 1
+    },
+    "quit_cli": {
+      "unique_images": 549,
+      "system_images": 548,
+      "packaged_images": [
+        "earph"
+      ],
+      "unclassified_count": 0,
+      "list_sha256": "2f50ae463c01b5ddeecc7bf36de0b5f2d3bf6b5fd39209bda7441d838a458348",
+      "raw_log_sha256": "8c008b2e211bc549b39823e52fccf4b7728d0c638d4096d44317247f36dcf9cb",
+      "path_announcements": 549,
+      "other_messages": {
+        "move loaded to delayed": 155
+      },
+      "process_count": 1
+    }
+  },
+  "owner": {
+    "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+    "transport": "idle",
+    "muted": true,
+    "source": null,
+    "output": null,
+    "consent": false,
+    "quit_exit": 0,
+    "owner_reaped": true
+  },
+  "limits": [
+    "Each reported path was either the packaged executable or an operating-system image. A path announcement does not establish which code executed.",
+    "The run did not start playback, open a device, use credentials or invoke the credential helper. Other runtime paths and static components require separate evidence. Distribution review and signing remain open."
+  ]
+}

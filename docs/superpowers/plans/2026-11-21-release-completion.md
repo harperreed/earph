@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- During packaged Mac startup, the loader listed 1,165 image paths for the desktop and 549 each for the owner and CLI. Each list contained one packaged executable and otherwise only system images. [Private archive startup and loader traces](../../evidence/packaging/macos-startup-dynamic-images-20261126.json)
+
 - The Mac AudioQueue buffer-return callback counted 48 frames across 32 calls with zero Rust allocations or frees. A different buffer claiming the same slot raised a fault. It added no frames and left the slot reserved. [Native buffer callback](../../evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json)
 
 - The native Mac Apply button requires the selected profile’s ID, revision and digest. A stale catalog row and a refused selection change both kept the previous profile from being applied under a different selection. The private owner stayed muted. [Native profile clicks and catalog refresh](../../evidence/desktop/macos-selected-profile-activation-20261126.json)
