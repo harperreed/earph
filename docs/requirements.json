@@ -634,7 +634,9 @@
         "evidence/output/capability-20261124/capability-provenance.json",
         "evidence/output/capability-20261124/invalidation-tests.json",
         "evidence/output/capability-20261125/capability-provenance.json",
-        "evidence/output/capability-20261125/invalidation-tests.json"
+        "evidence/output/capability-20261125/invalidation-tests.json",
+        "evidence/output/opened-capability-20261125/capability-provenance.json",
+        "evidence/output/opened-capability-20261125/invalidation-tests.json"
       ]
     },
     {
@@ -2235,7 +2237,9 @@
         "evidence/output/capability-20261124/capability-provenance.json",
         "evidence/output/capability-20261124/invalidation-tests.json",
         "evidence/output/capability-20261125/capability-provenance.json",
-        "evidence/output/capability-20261125/invalidation-tests.json"
+        "evidence/output/capability-20261125/invalidation-tests.json",
+        "evidence/output/opened-capability-20261125/capability-provenance.json",
+        "evidence/output/opened-capability-20261125/invalidation-tests.json"
       ],
       "requirement_ids": [
         "OUT-03"

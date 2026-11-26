@@ -783,6 +783,14 @@
       {
         "record": "docs/evidence/output/capability-20261125/invalidation-tests.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/opened-capability-20261125/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/opened-capability-20261125/invalidation-tests.json",
+        "scope": "scoped"
       }
     ],
     "OUT-04": [
@@ -2076,6 +2084,14 @@
       },
       {
         "record": "docs/evidence/output/capability-20261125/invalidation-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/opened-capability-20261125/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/opened-capability-20261125/invalidation-tests.json",
         "scope": "scoped"
       }
     ],
