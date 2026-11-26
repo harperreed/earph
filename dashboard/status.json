@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T08:45:24.032Z",
-  "headline": "Prepared audio graphs on Linux now publish progress without calling the heap allocator.",
-  "focus": "The silent guest was still playing at 80 minutes, with one cumulative worker deadline miss and zero ALSA underruns. The two-hour result and the merged Linux check remain open.",
-  "summary": "Local main at 81da18a passes 34 of 59 requirements and 24 of 41 scenarios. On the candidate, Linux measured zero allocations and frees in three progress updates on each of two active graphs. The updated unsigned Linux and Mac packages also include four previously missing dependency notices.",
+  "updated_at": "2026-11-26T08:57:10.530Z",
+  "headline": "Local main includes allocation-free graph progress updates and corrected package notices.",
+  "focus": "The silent guest was still playing at the 80-minute observation, with one cumulative worker deadline miss and zero ALSA underruns. Its two-hour result is pending. Active-playback queue timing on Linux is up next.",
+  "summary": "Local main at ae40fc9 passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. On both Linux and macOS, all 192 generated correction presets preserved their filter settings. The evidence index covers 287 records and 711 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The merged build passed its Linux and Mac checks",
+      "detail": "On source 22bc53e, Linux passed 2,285 top-level Rust tests, two nested cases and all 39 custom Sendspin cases. There were zero failures and 23 ignored. The shared host omitted two installer interruption sweeps. macOS passed 18 targeted Rust tests and 23 native desktop stages."
+    },
     {
       "title": "Real same-rate and streaming graphs published progress without heap traffic",
       "detail": "Both graphs submitted PCM on a private Linux output. The first progress update, an unread overwrite, and the update after the host read all recorded zero allocations and frees. The measurement covers progress publication on the worker thread."
@@ -1635,6 +1639,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Both platforms agreed on 674 filter settings and refused 192 incomplete presets",
+      "detail": "The generated corpus included 64 presets each for REW, AutoEQ and CamillaDSP. Linux and macOS agreed on every setting and refused every variant with a missing Q value. Both unsigned package directories also contained the four corrected dependency notices."
+    },
     {
       "title": "Both unsigned native packages include four nested dependency notices",
       "detail": "Disposable Linux and Mac package checks verified that recipients received the four notices. Signing and distribution review remain open."
