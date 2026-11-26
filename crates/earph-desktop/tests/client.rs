@@ -889,6 +889,7 @@ fn actual_profile_queries_project_records_pages_resolution_and_graph_state() {
                 route: output.route,
                 device_id: output.device_id.clone(),
                 manual_setup: output.manual_setup.clone(),
+                exact_pcm_target: None,
             },
         }))
         .unwrap()

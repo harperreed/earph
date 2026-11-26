@@ -3346,6 +3346,7 @@ fn saved_profile_policy_matches(
         && profile.output.route == draft.output.route
         && profile.output.device_id == draft.output.device_id
         && profile.output.manual_setup == draft.output.manual_setup
+        && profile.output.exact_pcm_target == draft.output.exact_pcm_target
         && profile.volume.mode == draft.volume.mode
         && profile.volume.software_cap_db
             == f64::from(draft.volume.software_cap_millidecibels) / 1000.0
@@ -3547,6 +3548,38 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(error, "HTTP FLAC profile application is unavailable");
+    }
+
+    #[test]
+    fn saved_profile_receipt_must_retain_the_requested_pcm_target() {
+        use earph_core::{
+            audio::{ChannelLayout, PcmFormat, PcmRepresentation},
+            profile_control::ProfileRecord,
+            profiles::ProfileObjectHash,
+        };
+        let Command::ProfilesCreate {
+            id,
+            mut draft,
+            graph,
+        } = test_common::profile_payload()
+        else {
+            panic!("expected a profile draft");
+        };
+        let hash = ProfileObjectHash::try_from("0".repeat(64)).unwrap();
+        let record = ProfileRecord {
+            profile: Arc::new(draft.document(id.clone(), 1, hash).unwrap()),
+            graph: graph.clone(),
+            profile_sha256: hash,
+            corrections: Arc::new(Vec::new()),
+            correction_preview: None,
+        };
+        let saved = ResultView::ProfileSaved(
+            serde_json::from_value(serde_json::to_value(record).unwrap()).unwrap(),
+        );
+        Arc::make_mut(&mut draft).output.exact_pcm_target =
+            Some(PcmFormat::new(96000, ChannelLayout::Mono, PcmRepresentation::Float64).unwrap());
+        let requested = Command::ProfilesCreate { id, draft, graph };
+        assert!(validate_profile_result(&requested, &saved).is_err());
     }
 
     fn correction_state() -> Arc<StateView> {

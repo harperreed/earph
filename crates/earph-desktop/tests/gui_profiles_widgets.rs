@@ -49,6 +49,7 @@ fn profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attac
         "Profile ID",
         "Profile name",
         "Profile configured device ID",
+        "Requested exact PCM rate (Hz, optional)",
         "Manual listening setup",
         "Profile software cap (millidecibels)",
         "Profile hardware cap (millidecibels, optional)",
@@ -64,6 +65,18 @@ fn profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attac
                 .any(|(_, n)| n.labelled_by().contains(&id)),
             "unlabeled input {label}"
         );
+    }
+    for label in [
+        "Requested layout",
+        "Mono",
+        "Stereo",
+        "Requested PCM representation",
+        "Signed 16-bit",
+        "Signed 24-bit",
+        "Signed 32-bit",
+        "Float 64-bit",
+    ] {
+        named(&tree, label);
     }
     for action in [
         "Refresh profiles",

@@ -38,6 +38,10 @@ fn profile() -> Arc<ProfileRecord> {
                 route: OutputRoute::System,
                 device_id: DeviceId::new("configured-output").unwrap(),
                 manual_setup: None,
+                exact_pcm_target: Some(
+                    PcmFormat::new(96000, ChannelLayout::Mono, PcmRepresentation::Signed24)
+                        .unwrap(),
+                ),
             },
             volume: ProfileVolumeIntent {
                 mode: VolumeMode::Software,
@@ -84,6 +88,7 @@ fn preview() -> Arc<GraphPreview> {
             effective_policy: VolumePolicy::new(-20.0, None).unwrap(),
             software_gain_db: -40.0,
             latency: profile().profile.latency.clone(),
+            exact_pcm_target: profile().profile.output.exact_pcm_target,
         })),
         backend: Some(backend(true)),
         graph_hash: "d".repeat(64),

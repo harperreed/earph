@@ -5,7 +5,7 @@ use super::{
 };
 use crate::ProfileRecordView;
 use earph_core::{
-    audio::ChannelLayout,
+    audio::{ChannelLayout, PcmFormat, PcmRepresentation},
     control::{Command, OutputBackend, OutputRoute},
     ids::{DeviceId, OwnerId, ProfileId},
     profile_control::{
@@ -28,6 +28,9 @@ pub(super) struct Draft {
     route: OutputRoute,
     device: String,
     setup: String,
+    pcm_rate: String,
+    pcm_channels: ChannelLayout,
+    pcm_representation: PcmRepresentation,
     mode: VolumeMode,
     fidelity: FidelityPolicy,
     software_cap: String,
@@ -51,6 +54,9 @@ impl Default for Draft {
             route: OutputRoute::System,
             device: String::new(),
             setup: String::new(),
+            pcm_rate: String::new(),
+            pcm_channels: ChannelLayout::Stereo,
+            pcm_representation: PcmRepresentation::Signed16,
             mode: VolumeMode::Software,
             fidelity: FidelityPolicy::CompatibleConversion,
             software_cap: "-20000".into(),
@@ -77,6 +83,15 @@ impl Draft {
             route: self.route,
             device_id: DeviceId::new(&self.device).map_err(|e| e.to_string())?,
             manual_setup: (!self.setup.is_empty()).then(|| self.setup.clone()),
+            exact_pcm_target: if self.pcm_rate.is_empty() {
+                None
+            } else {
+                let rate = number("Requested PCM sample rate", &self.pcm_rate)?;
+                Some(
+                    PcmFormat::new(rate, self.pcm_channels, self.pcm_representation)
+                        .map_err(|_| "Requested PCM sample rate must be positive")?,
+                )
+            },
         })
     }
     fn document(&self) -> Result<ProfileDraft, String> {
@@ -149,6 +164,15 @@ impl Draft {
         self.route = profile.output.route;
         self.device = profile.output.device_id.as_str().into();
         self.setup = profile.output.manual_setup.clone().unwrap_or_default();
+        if let Some(target) = profile.output.exact_pcm_target {
+            self.pcm_rate = target.sample_rate_hz().to_string();
+            self.pcm_channels = target.channels();
+            self.pcm_representation = target.representation();
+        } else {
+            self.pcm_rate.clear();
+            self.pcm_channels = ChannelLayout::Stereo;
+            self.pcm_representation = PcmRepresentation::Signed16;
+        }
         self.mode = profile.volume.mode;
         self.fidelity = profile.fidelity;
         self.software_cap = software_cap.to_string();
@@ -174,6 +198,8 @@ impl Draft {
             "profile_fields": {
                 "id": self.id, "name": self.name, "backend": self.backend,
                 "route": self.route, "device": self.device, "setup": self.setup,
+                "pcm_rate": self.pcm_rate, "pcm_channels": self.pcm_channels,
+                "pcm_representation": self.pcm_representation,
                 "mode": self.mode, "fidelity": self.fidelity,
                 "software_cap": self.software_cap, "hardware_cap": self.hardware_cap,
                 "latency": self.latency, "resident": self.resident,
@@ -423,6 +449,32 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         128,
     );
     ui.label("Saved output selectors contain no endpoint or trusted native identity.");
+    field(
+        ui,
+        "Requested exact PCM rate (Hz, optional)",
+        "profile-pcm-rate",
+        &mut draft.pcm_rate,
+        10,
+    );
+    ui.add_enabled_ui(!draft.pcm_rate.is_empty(), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Requested layout");
+            ui.selectable_value(&mut draft.pcm_channels, ChannelLayout::Mono, "Mono");
+            ui.selectable_value(&mut draft.pcm_channels, ChannelLayout::Stereo, "Stereo");
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Requested PCM representation");
+            for (format, label) in [
+                (PcmRepresentation::Signed16, "Signed 16-bit"),
+                (PcmRepresentation::Signed24, "Signed 24-bit"),
+                (PcmRepresentation::Signed32, "Signed 32-bit"),
+                (PcmRepresentation::Float64, "Float 64-bit"),
+            ] {
+                ui.selectable_value(&mut draft.pcm_representation, format, label);
+            }
+        });
+    });
+    ui.label("Leave the rate empty for no exact target. The graph must convert a differing source. The output must support the target.");
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(&mut draft.mode, VolumeMode::Software, "Profile Software");
         ui.selectable_value(&mut draft.mode, VolumeMode::Fixed, "Profile Fixed");
@@ -603,6 +655,14 @@ fn saved_facts(ui: &mut egui::Ui, record: &ProfileRecordView) {
         profile.output.device_id.as_str(),
         profile.output.manual_setup.as_deref().unwrap_or("none")
     ));
+    if let Some(target) = profile.output.exact_pcm_target {
+        ui.label(format!(
+            "Saved requested PCM target: {} Hz · {:?} · {:?}",
+            target.sample_rate_hz(),
+            target.channels(),
+            target.representation()
+        ));
+    }
     ui.label(format!(
         "Saved volume intent: {:?}; software cap {:?} dB; hardware cap {}",
         profile.volume.mode,
@@ -696,6 +756,9 @@ mod tests {
             backend: Some(OutputBackend::Alsa),
             device: "configured-only".into(),
             setup: "explicit passive setup".into(),
+            pcm_rate: "96000".into(),
+            pcm_channels: ChannelLayout::Mono,
+            pcm_representation: PcmRepresentation::Signed24,
             software_cap: "-20123".into(),
             hardware_cap: "-12345".into(),
             resident: "12345678".into(),
@@ -739,6 +802,10 @@ mod tests {
         };
         assert_eq!(id.as_str(), "owned-profile");
         assert_eq!(draft.name, "Owned listening intent");
+        assert_eq!(
+            draft.output.exact_pcm_target,
+            Some(PcmFormat::new(96000, ChannelLayout::Mono, PcmRepresentation::Signed24).unwrap())
+        );
         assert_eq!(draft.output.device_id.as_str(), "configured-only");
         assert_eq!(
             draft.output.manual_setup.as_deref(),
@@ -780,7 +847,13 @@ mod tests {
         draft.software_cap = "-20.5".into();
         assert!(draft.document().is_err());
         draft.software_cap = "-20000".into();
-        assert!(draft.document().is_ok());
+        assert_eq!(draft.document().unwrap().output.exact_pcm_target, None);
+        for value in ["0", "48000.5", "4294967296"] {
+            draft.pcm_rate = value.into();
+            assert!(draft.document().is_err(), "invalid rate {value}");
+        }
+        draft.pcm_rate.clear();
+        assert_eq!(draft.document().unwrap().output.exact_pcm_target, None);
     }
 
     #[test]
@@ -792,6 +865,8 @@ mod tests {
             backend: Some(OutputBackend::Alsa),
             device: "configured-only".into(),
             name: "Owned read-only profile".into(),
+            pcm_rate: "88200".into(),
+            pcm_representation: PcmRepresentation::Float64,
             ..Draft::default()
         };
         let graph = Arc::new(GraphIntentEditor::default().intent().clone());
@@ -855,6 +930,7 @@ mod tests {
             .filter_map(|(_, n)| n.label().or_else(|| n.value()))
             .collect();
         assert!(labels.contains(&"Saved authored name: Owned read-only profile"));
+        assert!(labels.contains(&"Saved requested PCM target: 88200 Hz · Stereo · Float64"));
         assert!(labels.contains(&"Saved output selector: ALSA; System; configured device configured-only; manual setup none"));
         assert!(labels.contains(
             &"Saved volume intent: Software; software cap -20.0 dB; hardware cap not set"
@@ -892,6 +968,13 @@ mod tests {
         assert!(draft.loaded.is_none());
         assert_eq!(draft.name, "Owned read-only profile");
         assert_eq!(record.graph, graph);
+        let mut edited = Draft::default();
+        edited.load(&record).unwrap();
+        edited.name = "Renamed".into();
+        assert_eq!(
+            edited.document().unwrap().output.exact_pcm_target,
+            record.profile.output.exact_pcm_target
+        );
     }
 
     #[test]

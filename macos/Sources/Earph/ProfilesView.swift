@@ -2,7 +2,7 @@
 // ABOUTME: Keeps preview, preparation, activation, and correction review as explicit steps.
 import SwiftUI
 
-private let plainProfileFields: [String: String] = ["id":"", "name":"", "backend":"core_audio", "route":"system", "device":"mac-output", "setup":"", "mode":"software", "fidelity":"compatible_conversion", "software_cap":"-20000", "hardware_cap":"", "latency":"balanced", "resident":"268435456", "preparation":"268435456", "latency_frames":""]
+private let plainProfileFields: [String: String] = ["id":"", "name":"", "backend":"core_audio", "route":"system", "device":"mac-output", "setup":"", "mode":"software", "fidelity":"compatible_conversion", "software_cap":"-20000", "hardware_cap":"", "latency":"balanced", "resident":"268435456", "preparation":"268435456", "latency_frames":"", "pcm_rate":"", "pcm_channels":"stereo", "pcm_representation":"signed16"]
 
 struct ProfilesView: View {
     @ObservedObject var store: ControllerStore
@@ -46,6 +46,18 @@ struct ProfilesView: View {
                             Button("Update Loaded Revision") { save(update: true) }.disabled(loadedReference == .null)
                         }.disabled(!actions.flag("control_edit_available") || graphDirty)
                         DisclosureGroup("Output, Volume, and Resource Intent") {
+                            TextField("Requested exact PCM rate (Hz, optional)", text: field("pcm_rate"))
+                            Picker("Requested layout", selection: field("pcm_channels")) {
+                                Text("Mono").tag("mono")
+                                Text("Stereo").tag("stereo")
+                            }.disabled(fields["pcm_rate"]?.isEmpty != false)
+                            Picker("Requested PCM representation", selection: field("pcm_representation")) {
+                                Text("Signed 16-bit").tag("signed16")
+                                Text("Signed 24-bit").tag("signed24")
+                                Text("Signed 32-bit").tag("signed32")
+                                Text("Float 64-bit").tag("float64")
+                            }.disabled(fields["pcm_rate"]?.isEmpty != false)
+                            Text("Leave the rate empty for no exact target. The graph must convert a differing source. The output must support the target.")
                             Picker("Backend", selection: field("backend")) { Text("Core Audio").tag("core_audio"); Text("ALSA").tag("alsa") }
                             Picker("Route", selection: field("route")) { Text("System").tag("system"); Text("Direct Hardware").tag("direct_hardware") }
                             TextField("Configured Device ID", text: field("device"))
@@ -59,16 +71,21 @@ struct ProfilesView: View {
                             TextField("Preparation Byte Limit", text: field("preparation"))
                             TextField("Frame limit (required to activate Low Latency)", text: field("latency_frames"))
                             Button("Resolve Profiles") {
-                                store.perform { actions.command("profile_action", method: "profiles.resolve", fields: ["manual_profile_id": selected.map(JSONValue.string) ?? .null, "output": try selector()]) }
+                                store.perform { actions.command("profile_action", method: "profiles.resolve", fields: ["manual_profile_id": selected.map(JSONValue.string) ?? .null, "output": try profileOutputSelector(fields)]) }
                             }.disabled(!actions.flag("control_edit_available"))
                         }
                         Text("Saving does not select output, apply processing, approve, arm, change level, or unmute.")
                     }
                 }.formStyle(.grouped)
+                let target = record["profile"]["output"]["exact_pcm_target"]
+                if target != .null {
+                    LabeledContent("Saved requested PCM target",
+                                   value: "\(target["sample_rate_hz"].text) Hz · \(target["channels"].text) · \(target["representation"].text)")
+                }
                 ExactObservation("Saved Profile and Correction Documents", value: record)
                 ExactObservation("Profile Resolution", value: profiles["resolution"])
                 GraphView(store: store, actions: actions, selectedReference: reference)
-                CorrectionView(store: store, actions: actions, profileDraft: { try draft() }, profileID: fields["id"] ?? "", loadedReference: loadedReference)
+                CorrectionView(store: store, actions: actions, profileDraft: { try profileDraftDocument(fields) }, profileID: fields["id"] ?? "", loadedReference: loadedReference)
                 PackageView(store: store, actions: actions, selectedReference: reference)
             }.padding()
         }
@@ -107,21 +124,10 @@ struct ProfilesView: View {
             actions.send("discard_prepared_graph")
         })
     }
-    func selector() throws -> JSONValue {
-        .object(["backend": .string(fields["backend"] ?? ""), "route": .string(fields["route"] ?? ""), "device_id": .string(fields["device"] ?? ""), "manual_setup": (fields["setup"] ?? "").isEmpty ? .null : .string(fields["setup"] ?? "")])
-    }
-    func draft() throws -> JSONValue {
-        .object([
-            "name": .string(fields["name"] ?? ""), "source_policy": .string("local_file"), "fidelity": .string(fields["fidelity"] ?? ""), "output": try selector(),
-            "volume": .object(["mode": .string(fields["mode"] ?? ""), "software_cap_millidecibels": .int(try signedNumber(fields["software_cap"] ?? "", name: "Software cap")), "hardware_cap_millidecibels": try optionalSigned(fields["hardware_cap"] ?? "", name: "Hardware cap")]),
-            "latency": .object(["mode": .string(fields["latency"] ?? ""), "max_resident_bytes": .uint(try wholeNumber(fields["resident"] ?? "", name: "Resident bytes")), "max_preparation_bytes": .uint(try wholeNumber(fields["preparation"] ?? "", name: "Preparation bytes")), "max_latency_frames": try optionalWhole(fields["latency_frames"] ?? "", name: "Latency frames")]),
-            "corrections": .array([])
-        ])
-    }
     func save(update: Bool) {
         store.perform {
             if actions.value("local_draft")["profile_corrected"].bool && loadedReference != .null { throw DraftError.invalid("Use explicit correction import to edit a corrected profile.") }
-            var payload: [String: JSONValue] = ["id": .string(fields["id"] ?? ""), "draft": try draft(), "graph": actions.value("local_draft")["graph"]]
+            var payload: [String: JSONValue] = ["id": .string(fields["id"] ?? ""), "draft": try profileDraftDocument(fields), "graph": actions.value("local_draft")["graph"]]
             if update {
                 guard loadedReference["id"].string == fields["id"] else { throw DraftError.invalid("Keep the loaded profile ID before updating its revision.") }
                 payload["expected_profile_revision"] = loadedReference["revision"]
@@ -130,6 +136,36 @@ struct ProfilesView: View {
         }
     }
     func list(offset: UInt64) { actions.command("profile_action", method: "profiles.list", fields: ["offset": .uint(offset), "limit": .uint(16)]) }
+}
+
+func profileDraftDocument(_ fields: [String: String]) throws -> JSONValue {
+    .object([
+        "name": .string(fields["name"] ?? ""), "source_policy": .string("local_file"), "fidelity": .string(fields["fidelity"] ?? ""), "output": try profileOutputSelector(fields),
+        "volume": .object(["mode": .string(fields["mode"] ?? ""), "software_cap_millidecibels": .int(try signedNumber(fields["software_cap"] ?? "", name: "Software cap")), "hardware_cap_millidecibels": try optionalSigned(fields["hardware_cap"] ?? "", name: "Hardware cap")]),
+        "latency": .object(["mode": .string(fields["latency"] ?? ""), "max_resident_bytes": .uint(try wholeNumber(fields["resident"] ?? "", name: "Resident bytes")), "max_preparation_bytes": .uint(try wholeNumber(fields["preparation"] ?? "", name: "Preparation bytes")), "max_latency_frames": try optionalWhole(fields["latency_frames"] ?? "", name: "Latency frames")]),
+        "corrections": .array([])
+    ])
+}
+
+func profileOutputSelector(_ fields: [String: String]) throws -> JSONValue {
+    var selector: [String: JSONValue] = [
+        "backend": .string(fields["backend"] ?? ""), "route": .string(fields["route"] ?? ""),
+        "device_id": .string(fields["device"] ?? ""),
+        "manual_setup": (fields["setup"] ?? "").isEmpty ? .null : .string(fields["setup"] ?? "")
+    ]
+    if let text = fields["pcm_rate"], !text.isEmpty {
+        guard let rate = UInt32(text), rate > 0 else {
+            throw DraftError.invalid("Requested PCM rate must be a positive 32-bit whole number.")
+        }
+        guard let layout = fields["pcm_channels"], ["mono", "stereo"].contains(layout),
+              let representation = fields["pcm_representation"], ["signed16", "signed24", "signed32", "float64"].contains(representation) else {
+            throw DraftError.invalid("Choose the requested layout and PCM representation.")
+        }
+        selector["exact_pcm_target"] = .object([
+            "sample_rate_hz": .uint(UInt64(rate)), "channels": .string(layout), "representation": .string(representation)
+        ])
+    }
+    return .object(selector)
 }
 
 struct ProfileRow: Identifiable {

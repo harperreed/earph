@@ -195,9 +195,19 @@ struct BatchIntegrationTests {
         store.dismissError()
         try waitStore(store) { store.flag("control_edit_available") && store.error == nil && store.value("error") == .null }
         let savedName = "Saved native reload intent"
+        let targetFields = ["backend": "core_audio", "route": "system", "device": "offline",
+                            "pcm_rate": "96000", "pcm_channels": "mono", "pcm_representation": "float64"]
+        let output = try profileOutputSelector(targetFields)
+        var emptyRate = targetFields
+        emptyRate["pcm_rate"] = ""
+        let withoutTarget = try profileOutputSelector(emptyRate)
+        try require(withoutTarget.object?["exact_pcm_target"] == nil, "Clearing the rate must omit the target")
+        var invalidRate = targetFields
+        invalidRate["pcm_rate"] = "4294967296"
+        try require((try? profileOutputSelector(invalidRate)) == nil, "An out-of-range PCM rate must refuse the draft")
         store.command("profile_action", method: "profiles.create", fields: ["id": .string("native-reload"), "draft": .object([
             "name": .string(savedName), "source_policy": .string("local_file"), "fidelity": .string("compatible_conversion"),
-            "output": .object(["backend": .string("core_audio"), "route": .string("system"), "device_id": .string("offline"), "manual_setup": .null]),
+            "output": output,
             "volume": .object(["mode": .string("software"), "software_cap_millidecibels": .int(-20000), "hardware_cap_millidecibels": .null]),
             "latency": .object(["mode": .string("low_latency"), "max_resident_bytes": .uint(268435456), "max_preparation_bytes": .uint(268435456), "max_latency_frames": .null]), "corrections": .array([])
         ]), "graph": store.value("local_draft")["graph"]])
@@ -230,6 +240,26 @@ struct BatchIntegrationTests {
         try write(store.snapshot?.root ?? .null, to: directory.appendingPathComponent("reloaded-profile.json"))
         try require(store.value("local_draft")["profile_loaded"] == reference, "The test must reload the exact same saved reference")
         try require(textFields(hosting).contains { $0.stringValue == savedName } && !textFields(hosting).contains { $0.stringValue == edited }, "Reloading the same saved profile must restore the actual native draft field")
+        hosting.rootView = ProfileRegressionHost(store: store, visible: false)
+        try waitStore(store) { store.drafts["profile_fields"]?["name"].string == savedName }
+        var reloaded = store.drafts["profile_fields"]?.object?.compactMapValues(\.string) ?? [:]
+        let reloadedOutput = try profileOutputSelector(reloaded)
+        try require(reloadedOutput == output && store.value("profiles")["record"]["profile"]["output"] == output,
+                    "The native editor must retain every exact PCM target field from the saved owner profile")
+        try require(reloaded["latency_frames"] == "", "An absent frame limit must remain empty after editing")
+        try write(reloadedOutput, to: directory.appendingPathComponent("editor-output.json"))
+        reloaded["name"] = "Renamed native target"
+        let renamed = try profileDraftDocument(reloaded)
+        store.command("profile_action", method: "profiles.update", fields: [
+            "id": reference["id"], "expected_profile_revision": reference["revision"],
+            "draft": renamed, "graph": store.value("local_draft")["graph"]
+        ])
+        try waitStore(store) { store.flag("control_edit_available") && store.value("profiles")["record"]["profile"]["name"] == renamed["name"] }
+        let updated = store.value("profiles")["record"]["profile"]
+        try require(updated["revision"].uint == (reference["revision"].uint ?? 0) + 1 && updated["output"] == output,
+                    "Renaming the loaded native profile must preserve its exact Float64 target")
+        try silent(store)
+        try write(updated, to: directory.appendingPathComponent("renamed-profile.json"))
     }
 
     @MainActor
@@ -270,6 +300,9 @@ struct BatchIntegrationTests {
 
 private struct ProfileRegressionHost: View {
     @ObservedObject var store: ControllerStore
-    var body: some View { ProfilesView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot)) }
+    var visible = true
+    var body: some View {
+        if visible { ProfilesView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot)) }
+    }
 }
 private enum RegressionFailure: Error { case message(String) }

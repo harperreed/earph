@@ -2,7 +2,7 @@
 // ABOUTME: Requires nullable policy fields and preserves owner operation and resolution outcomes.
 use super::{VolumePolicyView, nullable};
 use earph_core::{
-    audio::ChannelLayout,
+    audio::{ChannelLayout, PcmFormat},
     control::{OutputBackend, OutputRoute, SourceKind},
     graph::FiniteGraphScalar,
     graph_control::GraphIntent,
@@ -25,6 +25,8 @@ pub struct ProfileOutputSelectorView {
     pub device_id: DeviceId,
     #[serde(deserialize_with = "nullable")]
     pub manual_setup: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact_pcm_target: Option<PcmFormat>,
 }
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -71,6 +73,8 @@ pub struct ProfileApplicationBindingView {
     pub effective_policy: VolumePolicyView,
     pub software_gain_db: f64,
     pub latency: ProfileLatencyIntentView,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact_pcm_target: Option<PcmFormat>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
