@@ -38,9 +38,17 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
         (
             TransportView::Failed,
             Some(ErrorCode::FormatUnsupported | ErrorCode::FidelityPolicyConflict),
-        ) if local_failure => Some(
-            "Check the track format and profile. Choose a compatible track or adjust the profile, then approve the output and restart playback.",
-        ),
+        ) if local_failure => {
+            if state.session_id.is_some() {
+                Some(
+                    "Click Stop to end the failed session. Choose a compatible track or adjust the profile, then approve the output and start the selected track.",
+                )
+            } else {
+                Some(
+                    "Check the track format and profile. Choose a compatible track or adjust the profile, then approve the output and restart playback.",
+                )
+            }
+        }
         _ => None,
     }
 }
@@ -186,6 +194,27 @@ mod tests {
         assert!(message.contains("approve"), "{message}");
         read.session_id = None;
         assert!(!recovery_message(&read).unwrap().contains("Stop"));
+    }
+
+    #[test]
+    fn failed_local_format_names_stop_only_while_the_session_is_retained() {
+        let mut read = state();
+        read.source = Some(SourceKind::LocalFile);
+        read.transport = TransportView::Failed;
+        for error in [
+            ErrorCode::FormatUnsupported,
+            ErrorCode::FidelityPolicyConflict,
+        ] {
+            read.error = Some(error);
+            read.session_id = Some(earph_core::ids::SessionId::new("failed-format").unwrap());
+            let message = recovery_message(&read).unwrap();
+            assert!(message.contains("Stop"), "{message}");
+            assert!(message.contains("compatible track"), "{message}");
+            read.session_id = None;
+            let message = recovery_message(&read).unwrap();
+            assert!(!message.contains("Stop"), "{message}");
+            assert!(message.contains("compatible track"), "{message}");
+        }
     }
 
     #[test]
