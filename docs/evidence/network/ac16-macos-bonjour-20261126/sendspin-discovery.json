@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "SRC-02"
+  ],
+  "acceptance_ids": [
+    "AC-16"
+  ],
+  "scope": "A source-built, uninstalled Darwin CLI browsed only a selected loopback interface through the system Bonjour daemon.",
+  "build": {
+    "base_commit": "4209e3e6563fceff99a67d50a94aeab9cd41bdc1",
+    "working_tree": "The build combines the Darwin backend and shared CLI edits before integration. SHA-256 identifies every changed Darwin build input.",
+    "changed_inputs_sha256": {
+      "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+      "crates/earph-engine/Cargo.toml": "d696bc84acf14578c5e51b5ab6f79d6d97bbf7a005ad0ce7e7b225b1e4033f20",
+      "crates/earph-engine/src/bin/earph/discovery.rs": "0794fbab1847d4dc1284ea30c791a2fe01d74265dfa28f3c08b5418f7b4f2b99",
+      "crates/earph-engine/src/bin/earph/discovery/macos.rs": "ba7c5a1bf31f87a3f5dc98759b4cbb84200ecb7df67e01f447d2557dcd270d6c",
+      "crates/earph-engine/src/bin/earph/main.rs": "1df1954c998eeb7f2a9b30102dacad71bbd325e1165879c5764a3515f70125c7",
+      "crates/earph-engine/src/bin/earph/sendspin.rs": "74b6519d31bb066c443a731c9f074756357b7b2090d66136223fd721590ef37f",
+      "crates/earph-network/Cargo.toml": "2edbeb3393933c3fba89c94fb4ac0c7467345c8d1d1ac0df5807fea64ca74885",
+      "crates/earph-network/src/sendspin/bonjour.rs": "cb128c2acfdc910379dfbdf4fe0713029c0c7dc81266b50942e44cf8f19bf9f7",
+      "crates/earph-network/src/sendspin/bonjour/native.rs": "ad164b96176a4629c3c750270523830525adee2ec5aae187091a3f73366bbd81",
+      "crates/earph-network/src/sendspin/bonjour/tests.rs": "03f4ef5b03f00a42ff21cd4e0abcbedbb8e64baab623a98660873bf514e07d4d",
+      "crates/earph-network/src/sendspin/mod.rs": "2672748d0d73dc1c04d1166f3e47eca7552edaec1cb9acf95499e9a0002cf03b"
+    },
+    "cli_sha256": "0af0a5862019c80ffd803411058f274b16af86b41e86170c869300032f637739",
+    "host": "aarch64-apple-darwin",
+    "macos": "27.2.1",
+    "rustc": "1.98.1",
+    "deployment_target": "26.0",
+    "darwin_implementation_commit": "e32ff18b9c37d389d7a4378afbeb91455c444824"
+  },
+  "baseline": {
+    "cli_sha256": "063bc170ded86ea8292a69b12d5714a1445f8d3b047c0b439a765f9ff9e8556f",
+    "missing_interface_exit": 2,
+    "observed": "The baseline printed generic Sendspin usage and omitted the required positive-interface diagnostic. The native tests initially failed to compile because the browse and TXT functions were absent."
+  },
+  "fixture": {
+    "registration": "Only the test operator ran /usr/bin/dns-sd -i lo0 -P. All simulated targets are record data. No target listener or audio device participated.",
+    "service": "_sendspin-server._tcp.local.",
+    "interface": "positive OS index of lo0",
+    "records": [
+      "An IPv4 record advertised path=/owned.",
+      "A duplicate instance advertised the same IPv4 URL.",
+      "An IPv6 ULA record advertised PaTh=/owned-v6.",
+      "A loopback address failed the shared numeric grant.",
+      "Another instance advertised path=//bad.",
+      "An instance omitted the path TXT item.",
+      "The operator withdrew a seventh instance during the browse."
+    ],
+    "address_scope": "All browse, resolve and address operations used the supplied interface index. The operator registered each answer on lo0."
+  },
+  "cli_observations": {
+    "missing_interface_exit": 2,
+    "unavailable_interface_exit": 3,
+    "elapsed_ms": 5006,
+    "urls": [
+      "ws://10.77.0.41:39171/owned",
+      "ws://[fd74:6573:7400::41]:39171/owned-v6"
+    ],
+    "sigint_exit": 130,
+    "sigint_ms": 3,
+    "runtime_created": false,
+    "loopback_registrations": 7
+  },
+  "sigint_observation": "The operator signalled only its running CLI child. stdout and stderr were empty after SIGINT.",
+  "native_checks": [
+    "cargo test --offline -p earph-network --lib sendspin::bonjour -- --include-ignored --test-threads=1",
+    "cargo clippy --locked --offline -p earph-network -p earph-engine --lib --bin earph -- -D warnings",
+    "cargo build --locked --offline -p earph-engine --bin earph"
+  ],
+  "tests_passed": [
+    "browse_callbacks_keep_only_current_services_on_the_requested_interface",
+    "selected_loopback_resolves_the_owned_service_and_respects_cancellation",
+    "txt_requires_one_complete_case_insensitive_path"
+  ],
+  "reproduction": [
+    "Register synthetic addresses with /usr/bin/dns-sd -i lo0 -P NAME _sendspin-server._tcp local. 39171 UNIQUE-HOST.local. ADDRESS path=/owned. Keep each publisher running for the browse.",
+    "Run earph --runtime UNUSED_PRIVATE_PATH sendspin discover --interface INDEX using the lo0 index. Terminate the withdrawal fixture during the five-second browse.",
+    "Start the same command again. Send SIGINT to that process and verify exit 130 and the absence of its runtime path. Stop the owned publishers."
+  ],
+  "log_sha256": {
+    "cli-red.log": "e56f953a3764be7a0c0af6931cc0eda8b62540a037fbcc98a7acc5e38d2ed521",
+    "red.log": "ed4917e9dfb7394ac9c35fcd1ef2f889de401658c05d6f1e63b7f19d7131d673",
+    "final-check.log": "672d34f0e1832945b6fa662fe2d070faa95bcbc6436c8f66befb0a4f6502f52a",
+    "cli-mixed-family.log": "23fb641e317fa5596f13845c15f2f6a5e7bc6d9a0e2ea8fec5c03645d0a562e1"
+  },
+  "limits": [
+    "This fixture used the native responder over loopback. It does not qualify discovery on physical interfaces or an installed application.",
+    "The servers were DNS-SD registrations. Pairing, network connection, playback and integration with a named Music Assistant server require their own observations.",
+    "Apple TN3179 documents automatic local-network access for command-line tools launched in Terminal or over SSH. Other launch contexts use their own privacy state."
+  ],
+  "platform_reference": "https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy",
+  "native_scope_status": "pass"
+}
