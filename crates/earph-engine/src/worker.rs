@@ -1023,10 +1023,13 @@ impl Playback {
                 Err(std::sync::TryLockError::WouldBlock) => return Ok(()),
                 Err(std::sync::TryLockError::Poisoned(_)) => return Err(FAILED),
             };
-            view.active = Some(self.current.local_entry()?.id.clone());
+            let active = &self.current.local_entry()?.id;
+            if view.active.as_ref() != Some(active) {
+                view.active = Some(active.clone());
+            }
             view.epochs = Some(self.epochs());
             self.reservation.epochs = self.epochs();
-            let next = view.following(&self.current.local_entry()?.id);
+            let next = view.following(active);
             view.reserved = next.as_ref().map(|entry| entry.id.clone());
             next
         };
@@ -5240,6 +5243,27 @@ pub(crate) mod tests {
         )
         .unwrap();
         (playback, events, receiver)
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn playing_the_final_track_reuses_its_queue_reservation_storage() {
+        let (mut playback, events, _receiver) = prepared_nonzero_frames(512);
+        let active_storage = |playback: &Playback| {
+            let view = playback.view.lock().unwrap();
+            view.active.as_ref().unwrap().as_str().as_ptr()
+        };
+        let original = active_storage(&playback);
+        playback.settings.snapshot.muted = false;
+        playback.set_gain().unwrap();
+        for _ in 0..4 {
+            let before = playback.stream_position;
+            assert!(!playback.step(&events).unwrap());
+            assert!(playback.stream_position > before);
+            assert!(
+                active_storage(&playback) == original,
+                "reallocated the unchanged queue entry"
+            );
+        }
     }
     #[test]
     #[cfg(target_os = "linux")]
