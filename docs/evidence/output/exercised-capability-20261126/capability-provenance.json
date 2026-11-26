@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "evidence_id": "exercised-pcm-owner-linux-20261126",
+  "recorded_on": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "code_commit": "0b191d38b0b7fdb1f618b21470334a53d36cc59a",
+  "test": "earph-engine --test service_playback opened_evidence::exercised_evidence_requires_healthy_native_progress_and_survives_restart",
+  "platform": {
+    "owner": "earph-engine",
+    "package_version": "0.1.0",
+    "os": "Ubuntu 26.04.1 LTS",
+    "kernel": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "alsa_library": "1.2.15.3"
+  },
+  "compiled_build": {
+    "cargo_profile_class": {
+      "unavailable_reason": null,
+      "value": "debug"
+    },
+    "commit": {
+      "unavailable_reason": null,
+      "value": "5ef751d9efff54444502be42ab720e863b7e7f81"
+    },
+    "compiler": {
+      "unavailable_reason": null,
+      "value": {
+        "channel": "stable",
+        "commit": {
+          "unavailable_reason": null,
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+        },
+        "major": 1,
+        "minor": 98,
+        "patch": 1
+      }
+    },
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "input_set_version": 1,
+    "producer": "engine_package",
+    "source_dirty": {
+      "unavailable_reason": null,
+      "value": true
+    },
+    "source_inputs_sha256": "9dc1360e37c8a970434f9870348bd36c11dbf0b19ed135fa8f2390ada331ac7a",
+    "target": {
+      "unavailable_reason": null,
+      "value": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "source_verification": {
+    "matched_engine_input_files": 326,
+    "sha256": "9dc1360e37c8a970434f9870348bd36c11dbf0b19ed135fa8f2390ada331ac7a",
+    "note": "The owner reported the precommit checkout as dirty. The engine input digest independently reproduced from the code commit matches its embedded digest."
+  },
+  "receipt_bundle_sha256": "2bfeca8fb3df7dddb03704f20d4d52313ff91ceac9292c30373e83acca5cf54e",
+  "admission": "An explicitly consented, unmuted local session played through a private ALSA file-over-null system route. The query captured the owner’s existing observation at admission.",
+  "binding": "The hashed binding covers the owner ID, session ID, session/stream epochs and device epoch. Recording also checked the expected revision, backend, route and endpoint.",
+  "opened": {
+    "backend": "alsa",
+    "binding_sha256": "efd8150f43ef7cc0a5daa3c4948e30564b2d539d9bbc4dac7fafa44f2e59397d",
+    "client_format": {
+      "bytes_per_frame": 6,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "signed24",
+      "sample_rate_hz": 48000.0
+    },
+    "device_epoch": 1,
+    "device_format": null,
+    "device_identity_sha256": null,
+    "endpoint_sha256": "589d9a073d1b2808a02c1ce8cac5c14fffa21d00ca8e97d43b96832a69d7d01a",
+    "environment_sha256": "b813c64640608e626289e20bee541ea3dd61437ba731e29d86e6876f7c02b19d",
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+    "level": "opened",
+    "observed_at_unix_ms": 1795657002624,
+    "read_boundary": "alsa_client_negotiation",
+    "route": "system"
+  },
+  "exercised": {
+    "freshness": "current",
+    "reason": "exercise_matches",
+    "record": {
+      "device": {
+        "backend": "alsa",
+        "binding_sha256": "efd8150f43ef7cc0a5daa3c4948e30564b2d539d9bbc4dac7fafa44f2e59397d",
+        "client_format": {
+          "bytes_per_frame": 6,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed24",
+          "sample_rate_hz": 48000.0
+        },
+        "device_epoch": 1,
+        "device_format": null,
+        "device_identity_sha256": null,
+        "endpoint_sha256": "589d9a073d1b2808a02c1ce8cac5c14fffa21d00ca8e97d43b96832a69d7d01a",
+        "environment_sha256": "b813c64640608e626289e20bee541ea3dd61437ba731e29d86e6876f7c02b19d",
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+        "level": "opened",
+        "observed_at_unix_ms": 1795657002742,
+        "read_boundary": "alsa_client_negotiation",
+        "route": "system"
+      },
+      "exercise": {
+        "consumed_frames": 896,
+        "method": "alsa_client_estimate",
+        "observation_sha256": "0d329e74ff4a9a707525151e40201e8ca095b742d22ecb9a500412e98014ddb4",
+        "submitted_frames": 896,
+        "underruns": 0
+      },
+      "level": "exercised"
+    }
+  },
+  "private_capture": {
+    "format": {
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "sample_width_bytes": 3,
+      "frames": 32768
+    },
+    "bytes_compared": 196608,
+    "matched_source_pcm": true,
+    "fixture_pcm_sha256": "66060fe80a084985c3fbc8eeef38bbc4a4f879150c37ab7f021c33fb19a1eb26",
+    "comparison": "The real owner test compared every captured byte with the generated source PCM."
+  },
+  "replay_and_freshness": {
+    "exact_terminal_replay": true,
+    "opened_record_preserved": true,
+    "post_restart": {
+      "freshness": "unknown",
+      "reason": "incomplete_observation",
+      "original_record_preserved": true
+    },
+    "simulated_environment_change": {
+      "freshness": "stale",
+      "reason": "environment_changed",
+      "comparison_preserved_edited_bytes": true
+    }
+  },
+  "verification": {
+    "baseline": "The prior owner refused the unsupported record_exercised command as ASSET_INVALID.",
+    "core_proof_tests": 3,
+    "native_owner_tests": 2,
+    "device_control_tests": 8,
+    "desktop_owner_test": 1,
+    "strict_clippy": [
+      "earph-core",
+      "earph-engine",
+      "earph-desktop"
+    ],
+    "log_sha256": {
+      "red": "9676e648d8f434d54d75d216313b7d5ae85cebfaac6ed37fd63a750433a4e1c9",
+      "core": "8de720de9595a571e24255f279a794aeb36863821c50f3422c7afb74a92eb248",
+      "native": "91245e26dfa1bc2b0067d19c920da4d5ed82f56f2138790f43f089f854b1059e",
+      "control": "cd76e1e748cc34a831d0126cbe8d49c6ec01035a373a65984976e91ea17eb4d3",
+      "desktop": "8b117bda5dfc15776d3c3197755478f47c15dcf378e35b4542bebdb8403feb1b",
+      "clippy": "0d1058f8a0f37b56180ab49fd03b302f281433dd2ef07913e8198464d1243c50"
+    }
+  },
+  "limits": [
+    "The counts describe the ALSA client estimate at the sample time. The complete capture used the private software endpoint.",
+    "The stale test changed the saved environment digest. No OS or driver was replaced during this run.",
+    "No physical device identity, DAC or acoustic signal, macOS exercise, DSD or independent measurement was qualified."
+  ]
+}
