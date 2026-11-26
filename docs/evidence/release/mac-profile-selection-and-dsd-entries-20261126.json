@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "8d5ba2dba7b9d889c3b6e78968ef10f742602c95",
+  "requirement_ids": [
+    "REL-04",
+    "ARCH-05",
+    "CTL-03",
+    "SAFE-03",
+    "PROF-02",
+    "OBS-04"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05",
+    "AC-37",
+    "AC-33",
+    "AC-35",
+    "AC-34"
+  ],
+  "scope": "Combined Linux workspace and native Mac checks covering exact profile selection, Darwin diagnostic exports, the AudioQueue return callback and DSD entry ownership.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "eb3fb70045fb755d8e4ced1718edeff3ab2367589581ed4302a9d162c8b87312",
+    "earph": "1758abbd894922af4a291ae412ac76ef6b02d6bc11a479277ad20f944a7d89cc",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "8b37d73ce1ef2488f5a67779a93745b1620ad8228a457d0bb9a391d82a53e161",
+  "workspace": {
+    "rust_result_summaries": 213,
+    "passed": 2332,
+    "failed": 0,
+    "ignored": 26,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2330,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 891,
+      "records": 341,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "The two installer interruption cases ran separately on an isolated guest using a retained binary. See the guest receipt for its exact binary provenance. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "Native GUI timing and installer eligibility are reported in their own records. This software check covers neither physical display timing nor release signing."
+  ],
+  "macos": {
+    "source_commit": "8d5ba2dba7b9d889c3b6e78968ef10f742602c95",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "rust_tests_passed": 4,
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join",
+      "fixed-arming"
+    ],
+    "checked_scope": "Owner diagnostic CLI, kernel-release parser, AudioQueue return and teardown, Clippy with warnings denied and the native desktop suite.",
+    "log_sha256": "5a2a4737d1d84eea6aa324a63b7a5da4ce06a61cdc06b7e96069f20a5703efed",
+    "result_sha256": "4932a02ed7a47d245503b5c956d880fd68e4ab351b9a3fe29c74549cf5681e5a",
+    "products_sha256": {
+      "earph": "2c5ba79b9126b5e74640aaf45a28f8cfa690fba7964af966ef4bbfb2ddc19a5d",
+      "earph-credential-helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766",
+      "earph-desktop": "9a9ff3265eeffc7e04d805c8ba7ea8aad568a223e9ad15716f0fd473f97302be",
+      "earph-engine": "c47ba068b5b89ae466130f2ae470af21a54858062b605e08d1e836c125056dd7",
+      "earph-harness": "eee591454a4cafa7ba2c27fb684280b268ddab72de2dbb6df2cac1b105ada274"
+    },
+    "logs_sha256": {
+      "platform.log": "f0e8379655e2cb16637a97312eda71d665443a57e10a2583bb86908f7d93e26e",
+      "owner.log": "7b6b845f4e086ef98860b98bb6ba3fe512a31f55350c61bf9c267e1642f22543",
+      "parser.log": "ce1d93ad815d23d2f048e248661d61fcc420fd79140983d5bf027e3dc886a90a",
+      "slots.log": "68288262d2d7ddfd2bd19de53e82c7ec97e4b5edb809684e1ea68305c7ef6d78",
+      "clippy.log": "df92bd470bcff763aa75e91a1992fb7a1bead39391477c50b8a1605f389e31bd",
+      "desktop.log": "bedd6e93d078cba4d4e14d45580536c32e1a1ced972f4ffdbf464f58641ec58d"
+    }
+  }
+}

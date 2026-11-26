@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T14:48:14.977Z",
-  "headline": "The Mac package quit cleanly twice. The Ubuntu window applied both saved profiles.",
-  "focus": "The frozen source at 8d5ba2d passed four targeted Rust tests and all 24 native desktop stages on Mac. Its combined Linux check is running.",
-  "summary": "Local main at 0e09eea and the candidate at 1b87865 each pass 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence.",
+  "updated_at": "2026-11-26T15:04:50.981Z",
+  "headline": "Mac Quit, Ubuntu profile switching and the DSD track change passed on local main.",
+  "focus": "Candidate b4e9c07 reuses DSD reply slots and shows sampled downstream gain in the Linux inspector. It passed nine targeted Mac Rust cases and 24 native stages. The isolated Linux checks are starting.",
+  "summary": "Local main at 9861f25 passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. The index contains 345 records and 911 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Combined Linux and Mac checks passed on source 8d5ba2d",
+      "detail": "Linux passed 2,330 top-level Rust cases, two nested cases, 39 Sendspin process cases and strict Clippy. The two installer interruption tests have separate isolated-guest results. Mac passed four targeted Rust cases and all 24 native desktop stages."
+    },
     {
       "title": "The unsigned Mac package and its private owner quit together",
       "detail": "An AppKit termination request targeted the matching app. Both processes exited on the initial idle, muted launch. A cold relaunch opened a different owner, paused and muted. Both exited again. This exercised the application termination path without a menu click."
@@ -1755,6 +1759,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Packaged profile and shutdown checks landed on local main",
+      "detail": "The Ubuntu desktop applied two saved caps while muted. The unsigned Mac package and private owner exited after each AppKit termination request. Their cold relaunch restored a paused, muted owner."
+    },
     {
       "title": "Distinct DSD tracks preserved all 4,102 carrier frames",
       "detail": "On the private Linux software route, the first write for the second track recorded zero renderer allocations or frees. Creating its reader still took four allocations, and retiring the first track freed four allocations."

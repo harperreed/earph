@@ -174,7 +174,8 @@
         "evidence/foundation/dsd-packet-return-20261126/verification.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json",
-        "evidence/foundation/dsd-track-switch-20261126/verification.json"
+        "evidence/foundation/dsd-track-switch-20261126/verification.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ]
     },
     {
@@ -1123,7 +1124,8 @@
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/desktop/driver-gain-form-20261126/verification.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/macos-selected-profile-activation-20261126.json"
+        "evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ]
     },
     {
@@ -1257,7 +1259,8 @@
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/profiles/manual-setups-and-verified-association-20261124.json",
         "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
-        "evidence/desktop/macos-selected-profile-activation-20261126.json"
+        "evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ]
     },
     {
@@ -1428,7 +1431,8 @@
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
         "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json",
-        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json"
+        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ]
     },
     {
@@ -1624,7 +1628,8 @@
         "evidence/desktop/native-diagnostics-linux-20261120.json",
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
-        "evidence/diagnostics/macos-kernel-release-20261126.json"
+        "evidence/diagnostics/macos-kernel-release-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ]
     },
     {
@@ -1924,7 +1929,8 @@
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ]
     },
     {
@@ -2105,7 +2111,8 @@
         "evidence/foundation/dsd-packet-return-20261126/verification.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json",
-        "evidence/foundation/dsd-track-switch-20261126/verification.json"
+        "evidence/foundation/dsd-track-switch-20261126/verification.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2776,7 +2783,8 @@
         "evidence/desktop/driver-gain-form-20261126/verification.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/macos-selected-profile-activation-20261126.json"
+        "evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-01",
@@ -2803,7 +2811,8 @@
         "evidence/local-playback/offline-linux-20261124.json",
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
-        "evidence/diagnostics/macos-kernel-release-20261126.json"
+        "evidence/diagnostics/macos-kernel-release-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-05",
@@ -2831,7 +2840,8 @@
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
         "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
-        "evidence/desktop/macos-selected-profile-activation-20261126.json"
+        "evidence/desktop/macos-selected-profile-activation-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ],
       "requirement_ids": [
         "PROF-01",
@@ -2914,7 +2924,8 @@
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
         "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json",
-        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json"
+        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2979,7 +2990,8 @@
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/diagnostics/macos-kernel-release-20261126.json"
+        "evidence/diagnostics/macos-kernel-release-20261126.json",
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
