@@ -147,7 +147,8 @@
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "evidence/foundation/dsd-queue-reader-linux-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
-        "evidence/foundation/held-pcm-progress-reader-linux-20261126.json"
+        "evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ]
     },
     {
@@ -1141,7 +1142,8 @@
         "evidence/network/upnp-wire-linux-20261120.json",
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
         "evidence/dsp/ac31-linux-20261124/fault-events.json",
-        "evidence/safety/correction-reference-budget-macos-20261126.json"
+        "evidence/safety/correction-reference-budget-macos-20261126.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ]
     },
     {
@@ -1337,7 +1339,8 @@
         "evidence/desktop/entry-bound-seek-controls-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "evidence/desktop/desktop-control-latency-20261126.json",
-        "evidence/desktop/linux-queue-visibility/verification.json"
+        "evidence/desktop/linux-queue-visibility/verification.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ]
     },
     {
@@ -1800,7 +1803,8 @@
         "evidence/release/integrated-reviewed-capture-linux-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
-        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ]
     },
     {
@@ -1954,7 +1958,8 @@
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "evidence/foundation/dsd-queue-reader-linux-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
-        "evidence/foundation/held-pcm-progress-reader-linux-20261126.json"
+        "evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2700,7 +2705,8 @@
         "evidence/desktop/entry-bound-seek-controls-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "evidence/desktop/desktop-control-latency-20261126.json",
-        "evidence/desktop/linux-queue-visibility/verification.json"
+        "evidence/desktop/linux-queue-visibility/verification.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2750,7 +2756,8 @@
         "evidence/release/integrated-reviewed-capture-linux-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
-        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

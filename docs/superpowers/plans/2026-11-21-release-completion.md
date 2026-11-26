@@ -10,6 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The combined desktop, PCM reader and correction importer build passed 2,273 top-level Linux Rust tests and 39 Sendspin cases. The native Mac passed 92 targeted Rust tests and its desktop checks. [Combined software check](../../evidence/release/desktop-control-and-pcm-reader-linux-20261126.json)
 - Linux painted the fresh queue at 262.2 ms p95 across 24 idle edits on a private software-rendered display. Four edits exceeded 250 ms. The CLI reply took 93.2 ms p95. [Visible queue timing](../../evidence/desktop/linux-queue-visibility/verification.json)
 - Both Linux installer interruption suites passed in separate disposable kernel boots. Recovery required 2 GiB scratch after the first guest exhausted 512 MiB. Existing installations and power-loss durability remain unqualified. [Isolated installer runs](../../evidence/packaging/installer-interruptions-kvm-linux-20261126.json)
 - The native Mac desktop published idle queue edits in 207 ms at p95 across 24 edits. Its owner acknowledged the edits in 56 ms. The gesture tests kept a volume drag bound to its original safety state through 65 refreshes. Active playback and physical display latency remain open. [Desktop control timing](../../evidence/desktop/desktop-control-latency-20261126.json)

@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "2bcb927b54426a39d69bc0ce7e6910938e7bbccf",
+  "requirement_ids": [
+    "REL-04",
+    "SAFE-06",
+    "ARCH-05",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05",
+    "AC-37"
+  ],
+  "scope": "Combined desktop refresh and volume gesture checks, PCM progress under a held reader, and correction import quota checks.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "fbfefb6dc5294213331764b08bf3b1876c2a4f9dd85183943163c61a358aac24",
+    "earph": "795396915c777d8ce2247049cb0822fa1ab3da4e1d3e29fda5201cd5f2caff2b",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "3ae5f7c9b761eacedf0fe535a12fa93e5d41ab003dd8c4096aab870aad218ca7",
+  "workspace": {
+    "rust_result_summaries": 210,
+    "passed": 2275,
+    "failed": 0,
+    "ignored": 23,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2273,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 642,
+      "records": 264,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "The two installer interruption cases ran separately on an isolated guest using a retained binary. See the guest receipt for its exact binary provenance. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "Native GUI timing and installer eligibility are reported in their own records. This software check covers neither physical display timing nor release signing."
+  ],
+  "macos": {
+    "source_commit": "2bcb927b54426a39d69bc0ce7e6910938e7bbccf",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "toolchain": "Rust 1.98.1 and Xcode 27.2 (27B52)",
+    "rust_tests_passed": 92,
+    "checks": "Workflow, native bridge, importer, lifecycle and renderer suites passed. Media, Engine and desktop passed strict Clippy. The first native invocation used an incorrect importer target name. The corrected invocation retained the completed workflow results. The first hash collector expected the previous suite’s filenames. The corrected collector verified the executed stages and five products without repeating tests.",
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "products_sha256": {
+      "earph": "9ea1fcb79583ab49f89249af69dab7c659da30e8c91ef8123d4a28019c7f0e3d",
+      "earph-credential-helper": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+      "earph-desktop": "7dd0a3aed80d2fb604893e77ffdd56e9abf1f7a87b09c828a22e2736d222a99f",
+      "earph-engine": "ec99a957471b17c469c282c6450e43458bc67a90215a0830fafd94687bdd3d5d",
+      "earph-harness": "44cda3d4e9895ed49b716b30a2432c343a96d3cea4783c33fe31e627910e3036"
+    },
+    "logs_sha256": {
+      "workflow.log": "281a07a03a96d18960994edcf4aeae5737bf82748e9d908446c0898811c04781",
+      "importer.log": "aa92fe01f4142cd69748e88148f4a1321322b7d03e5c32c468f012ee5b9c88aa",
+      "lifecycle.log": "5bb3416c5aee127d203e3d83187360f828fe55b495ef75afc8500cd832f8a16f",
+      "renderer.log": "67986e9ddc47f11bd4fbf20930a8b2efbe88874ca15b663ecd75ba2b018de771",
+      "clippy.log": "8e8d6512a151c688908de1f38ef9db8cbbecb3bd60a8ac4e6be08761686e960d",
+      "desktop.log": "905872cfd46fd493ae1530001e48605a5dfddc060468d3d4a7bb2cd4767f010e",
+      "platform.log": "8611d5a0386f177e29b5e6f8cfca7f7af6d957e604621cd5a9a22e29859ec2c2"
+    },
+    "limits": "Native desktop and owner checks used private runtimes with closed audio. The held PCM reader regression ran only on the Linux private adapter."
+  }
+}
