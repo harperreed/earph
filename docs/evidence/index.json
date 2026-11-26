@@ -332,6 +332,10 @@
       {
         "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2487,6 +2491,10 @@
       },
       {
         "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
         "scope": "scoped"
       }
     ],

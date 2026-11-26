@@ -164,7 +164,8 @@
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
-        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json"
       ]
     },
     {
@@ -2043,7 +2044,8 @@
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
-        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",

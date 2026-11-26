@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Linux DSD renderer issued zero source reads during four carrier refills and a compatible track change. All 12,288 carrier bytes matched the baseline. Stop closed the output while the decoder remained stalled. Carrier packing allocations and native output timing still need evidence. [DSD source handoff](../../evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json)
+
 - The unsigned Ubuntu package opened its queue on one idle owner, both on first launch and with an existing owner. Clicking Quit retired the owner in both trials. The Mac package also launched one idle, muted private engine. Its packaged CLI confirmed shutdown. Quit kept a replacement owner alive in the shared controller regression. [Packaged startup and Quit](../../evidence/desktop/packaged-owner-startup-20261126/verification.json)
 
 - The integrated join, correction and DSD close build passed 2,299 top-level Linux Rust tests and 39 Sendspin process cases. The same source passed 11 native Mac Rust tests and 23 desktop stages. [Integrated software checks](../../evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json)
