@@ -24,15 +24,7 @@ struct DiagnosticsView: View {
                     Button("Read Recovery Events") { read("events.get", fields: ["cursor": .null]) }
                 }.disabled(!actions.flag("diagnostic_read_available"))
                 if diagnostic["signal_path"] != .null {
-                    let formats = SignalPathFormats(diagnostic["signal_path"])
-                    GroupBox("Signal Path") {
-                        VStack(alignment: .leading) {
-                            LabeledContent("Source PCM", value: formats.source)
-                            LabeledContent("Graph destination", value: formats.destination)
-                            LabeledContent("Observed output client", value: formats.client)
-                            LabeledContent("Observed device", value: formats.device)
-                        }
-                    }
+                    SignalPathView(read: diagnostic["signal_path"])
                     ExactObservation("Full signal path report", value: diagnostic["signal_path"])
                 }
                 ExactObservation("Metrics", value: diagnostic["metrics"])
@@ -86,6 +78,39 @@ struct DiagnosticsView: View {
         .onChange(of: directory) { _, value in actions.send("diagnostic_destination", fields: ["directory": .string(value)]) }
     }
     func read(_ method: String, fields: [String: JSONValue] = [:]) { actions.command("diagnostic_action", method: method, fields: fields) }
+}
+
+struct SignalPathView: View {
+    let read: JSONValue
+
+    var body: some View {
+        let formats = SignalPathFormats(read)
+        let compiled = CompiledSignalPath(read["report"]["resolved"])
+        GroupBox("Signal Path") {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledContent("Source PCM", value: formats.source)
+                LabeledContent("Graph destination", value: formats.destination)
+                LabeledContent("Observed output client", value: formats.client)
+                LabeledContent("Observed device", value: formats.device)
+                Divider()
+                Text("Conversion reasons").font(.headline)
+                if let status = compiled.conversionStatus { Text(status) }
+                ForEach(compiled.conversions.indices, id: \.self) { index in
+                    Text(compiled.conversions[index])
+                }
+                Divider()
+                Text("Compiled nodes").font(.headline)
+                if let status = compiled.nodeStatus { Text(status) }
+                ForEach(compiled.nodes, id: \.title) { node in
+                    VStack(alignment: .leading) {
+                        Text(node.title).fontWeight(.semibold)
+                        Text(node.details.joined(separator: " · ")).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .textSelection(.enabled)
+        }
+    }
 }
 
 struct ReceiptsView: View {

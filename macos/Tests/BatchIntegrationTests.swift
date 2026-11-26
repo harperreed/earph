@@ -99,17 +99,7 @@ struct BatchIntegrationTests {
 
         // Capture only the test window. Recognized labels locate real rendered controls.
         func press(_ label: String) throws {
-            hosting.layoutSubtreeIfNeeded()
-            guard let bitmap = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
-                throw RegressionFailure.message("Cannot capture the diagnostic window")
-            }
-            hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
-            guard let image = bitmap.cgImage else { throw RegressionFailure.message("Missing diagnostic pixels") }
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            try VNImageRequestHandler(cgImage: image).perform([request])
-            let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first }
+            let lines = try recognizedText(in: hosting)
             for line in lines {
                 guard let range = line.string.range(of: label, options: .caseInsensitive),
                       let bounds = try line.boundingBox(for: range)?.boundingBox else { continue }
@@ -488,6 +478,9 @@ struct BatchIntegrationTests {
         let formats = SignalPathFormats(read)
         try require([formats.source, formats.destination, formats.client, formats.device].allSatisfy { $0 == "Unknown" },
                     "A saved, inactive profile cannot establish an observed or resolved PCM format")
+        let compiled = CompiledSignalPath(read["report"]["resolved"])
+        try require(compiled.nodeStatus == "Unknown" && compiled.conversionStatus == "Unknown",
+                    "An inactive profile has no resolved node or conversion facts")
         try write(read, to: directory.appendingPathComponent("inactive-signal-path.json"))
     }
 

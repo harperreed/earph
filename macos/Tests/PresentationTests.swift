@@ -24,7 +24,31 @@ struct PresentationTests {
         precondition(multichannel.client == "Unknown")
     }
 
+    static func compiledSignalPath() throws {
+        let resolved = try JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"compiled_nodes":[{"alias":5,"kind":"gain","format":{"channels":"stereo","representation":"float64","sample_rate_hz":48000},
+          "gain_linear":0.5,"bypass":false,"path_latency_frames":3,"implementation_version":"earph-structural-f64-v1"},
+          {"alias":6,"kind":"bypass","bypass":true,"implementation_unavailable_reason":"not_observed"}],
+         "conversions":[{"kind":"sample_format","reason":"integer_native_output","dither":"none_by_quantization_policy"}]}
+        """.utf8))
+        let path = CompiledSignalPath(resolved)
+        precondition(path.nodes.map(\.title) == ["5 · Gain", "6 · Bypass"])
+        precondition(path.nodes[0].details == [
+            "48000 Hz · Stereo · Float64", "Path latency: 3 frames", "Bypass: off", "Linear gain: 0.5",
+            "Implementation: earph-structural-f64-v1"
+        ])
+        precondition(path.nodes[1].details.contains("Bypass: on"))
+        precondition(path.nodes[1].details.contains("Implementation: Not observed"))
+        precondition(path.conversions == ["Sample format · Integer native output · Dither: None by quantization policy"])
+        let streaming = CompiledSignalPath(.object(["nodes_unavailable_reason": .string("not_observed"), "conversions": .array([])]))
+        precondition(streaming.nodeStatus == "Not observed" && streaming.conversionStatus == "No conversions")
+        let empty = CompiledSignalPath(.object(["compiled_nodes": .array([])]))
+        precondition(empty.nodeStatus == "No compiled nodes" && empty.conversionStatus == "Unknown")
+        precondition(CompiledSignalPath(.null).nodeStatus == "Unknown")
+    }
+
     static func main() throws {
+        try compiledSignalPath()
         try signalPathFormats()
         try serverJoinFeedback()
         try serverQueueControls()

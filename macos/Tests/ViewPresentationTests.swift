@@ -7,10 +7,11 @@ import SwiftUI
 struct ViewPresentationTests {
     @MainActor
     static func main() throws {
-        guard CommandLine.arguments.count == 2 else { throw ViewCheckFailure.message("usage: view-presentation-tests NEW_ABSOLUTE_PNG_PATH") }
+        guard CommandLine.arguments.count == 3 else { throw ViewCheckFailure.message("usage: view-presentation-tests NEW_ABSOLUTE_PNG_PATH CAPTURED_SIGNAL_PATHS") }
         let path = CommandLine.arguments[1]
         guard path.hasPrefix("/"), !FileManager.default.fileExists(atPath: path) else { throw ViewCheckFailure.message("Use a new absolute PNG path") }
         _ = NSApplication.shared
+        try readCompiledPaths(at: URL(fileURLWithPath: CommandLine.arguments[2]))
         try pressServerJoin()
         try pressServerQueueControls()
         try pressServerPlaybackControls()
@@ -41,6 +42,33 @@ struct ViewPresentationTests {
         window.orderOut(nil)
         print("PASS owned ContentView construction and controller cleanup; diagnostic PNG: \(path)")
     }
+    @MainActor
+    static func readCompiledPaths(at url: URL) throws {
+        let evidence = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let expectations = [
+            "fixed_rate_eq": ["Compiled nodes", "Linear gain: 0.5", "Bypass: on", "Path latency: 3 frames", "Integer native output"],
+            "resampling_and_eq": ["Compiled nodes", "Not observed", "Authored graph node", "None by quantization policy"]
+        ]
+        for (graph, labels) in expectations {
+            guard let resolved = evidence["cases"].array.first(where: { $0["graph"].string == graph })?["resolved"] else {
+                throw ViewCheckFailure.message("Missing recorded path for \(graph)")
+            }
+            let read = JSONValue.object(["report": .object(["resolved": resolved])])
+            let hosting = NSHostingView(rootView: SignalPathView(read: read).padding())
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 690),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = hosting
+            window.makeKeyAndOrderFront(nil)
+            defer { window.orderOut(nil) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            for label in labels where !text.localizedCaseInsensitiveContains(label) {
+                throw ViewCheckFailure.message("Missing \(label) in \(graph) inspector: \(text)")
+            }
+        }
+        print("PASS compiled path details and unavailable reasons rendered from both recorded owner paths")
+    }
+
     @MainActor
     static func pressServerJoin() throws {
         for available in [true, false] {

@@ -71,7 +71,7 @@ struct SignalPathFormats {
         device = Self.describe(observed["backend"]["device_format"])
     }
 
-    private static func describe(_ format: JSONValue) -> String {
+    static func describe(_ format: JSONValue) -> String {
         guard format["sample_rate_hz"] != .null, let representation = format["representation"].string else { return "Unknown" }
         let layout: String
         switch format["channels"] {
@@ -90,6 +90,61 @@ struct SignalPathFormats {
         default: sample = "Unknown representation"
         }
         return "\(format["sample_rate_hz"].text) Hz · \(layout) · \(sample)"
+    }
+}
+
+struct CompiledSignalPath {
+    struct Node {
+        let title: String
+        let details: [String]
+
+        init(_ node: JSONValue) {
+            title = "\(node["alias"].text) · \(CompiledSignalPath.label(node["kind"]))"
+            var rows = [SignalPathFormats.describe(node["format"])]
+            rows.append("Path latency: \(node["path_latency_frames"].text) frames")
+            if case .bool(let bypass) = node["bypass"] {
+                rows.append("Bypass: \(bypass ? "on" : "off")")
+            }
+            if node["gain_linear"] != .null { rows.append("Linear gain: \(node["gain_linear"].text)") }
+            let version = node["implementation_version"].string ?? CompiledSignalPath.label(node["implementation_unavailable_reason"])
+            rows.append("Implementation: \(version)")
+            details = rows
+        }
+    }
+
+    let nodes: [Node]
+    let nodeStatus: String?
+    let conversions: [String]
+    let conversionStatus: String?
+
+    init(_ resolved: JSONValue) {
+        if case .array(let items) = resolved["compiled_nodes"] {
+            nodes = items.map(Node.init)
+            nodeStatus = items.isEmpty ? "No compiled nodes" : nil
+        } else {
+            nodes = []
+            nodeStatus = Self.label(resolved["nodes_unavailable_reason"])
+        }
+        if case .array(let items) = resolved["conversions"] {
+            conversions = items.map { item in
+                var fields = [Self.label(item["kind"]), Self.label(item["reason"])]
+                if item["dither"] != .null { fields.append("Dither: \(Self.label(item["dither"]))") }
+                return fields.joined(separator: " · ")
+            }
+            conversionStatus = items.isEmpty ? "No conversions" : nil
+        } else {
+            conversions = []
+            conversionStatus = "Unknown"
+        }
+    }
+
+    private static func label(_ field: JSONValue) -> String {
+        guard let value = field.string else { return "Unknown" }
+        switch value {
+        case "peq": return "PEQ"
+        case "src": return "SRC"
+        default: return value.prefix(1).uppercased() + value.dropFirst().replacingOccurrences(of: "_", with: " ")
+        }
     }
 }
 

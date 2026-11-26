@@ -142,7 +142,7 @@ if $check; then
   run view-build compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
     "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift macos/Tests/ViewPresentationTests.swift \
     -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/view"
-  run view "$output/tests/view" "$output/tests/native-window.png"
+  run view "$output/tests/view" "$output/tests/native-window.png" docs/evidence/diagnostics/native-signal-path-20261124.json
   # Keep the socket path short and retain this private runtime after the check.
   test_parent=$(mktemp -d /private/tmp/earph-native.XXXXXX)
   printf '%s\n' "$test_parent" > "$output/test-runtime-parent.txt"
