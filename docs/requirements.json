@@ -525,13 +525,16 @@
       "depends_on": [
         "SRC-02"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-core/tests/network_control.rs",
         "crates/earph-core/tests/sendspin_control.rs",
         "crates/earph-engine/tests/sendspin_owner.rs",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/desktop/server-queue-controls-macos-20261126.json",
+        "evidence/desktop/server-playback-controls-macos-20261126.json",
+        "evidence/network/ac19-linux-20261126/queue-authority-events.json"
       ]
     },
     {
@@ -2170,9 +2173,12 @@
       "evidence_required": [
         "queue-authority-events.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/desktop/server-queue-controls-macos-20261126.json",
+        "evidence/desktop/server-playback-controls-macos-20261126.json",
+        "evidence/network/ac19-linux-20261126/queue-authority-events.json"
       ],
       "requirement_ids": [
         "SRC-05"

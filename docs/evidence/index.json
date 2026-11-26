@@ -28,9 +28,6 @@
       "software_record",
       "physical_setup"
     ],
-    "SRC-05": [
-      "software_record"
-    ],
     "SRC-06": [
       "software_record"
     ],
@@ -666,6 +663,18 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/server-queue-controls-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/server-playback-controls-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac19-linux-20261126/queue-authority-events.json",
+        "scope": "complete"
       }
     ],
     "SRC-06": [
@@ -2126,6 +2135,18 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/server-queue-controls-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/server-playback-controls-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac19-linux-20261126/queue-authority-events.json",
+        "scope": "complete"
       }
     ],
     "AC-20": [
