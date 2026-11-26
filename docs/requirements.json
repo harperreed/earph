@@ -966,7 +966,8 @@
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
         "evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
-        "evidence/desktop/desktop-control-latency-20261126.json"
+        "evidence/desktop/desktop-control-latency-20261126.json",
+        "evidence/desktop/linux-queue-visibility/verification.json"
       ]
     },
     {
@@ -1335,7 +1336,8 @@
         "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
         "evidence/desktop/entry-bound-seek-controls-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
-        "evidence/desktop/desktop-control-latency-20261126.json"
+        "evidence/desktop/desktop-control-latency-20261126.json",
+        "evidence/desktop/linux-queue-visibility/verification.json"
       ]
     },
     {
@@ -1763,7 +1765,8 @@
         "evidence/packaging/macos-helper-package-20261125.json",
         "evidence/packaging/linux-helper-package-20261125.json",
         "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
-        "evidence/packaging/native-v2-20261126/installation-matrix.json"
+        "evidence/packaging/native-v2-20261126/installation-matrix.json",
+        "evidence/packaging/installer-interruptions-kvm-linux-20261126.json"
       ]
     },
     {
@@ -2562,7 +2565,8 @@
         "evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
         "evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
         "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
-        "evidence/desktop/desktop-control-latency-20261126.json"
+        "evidence/desktop/desktop-control-latency-20261126.json",
+        "evidence/desktop/linux-queue-visibility/verification.json"
       ],
       "requirement_ids": [
         "DSP-08",
@@ -2694,7 +2698,8 @@
         "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
         "evidence/desktop/entry-bound-seek-controls-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
-        "evidence/desktop/desktop-control-latency-20261126.json"
+        "evidence/desktop/desktop-control-latency-20261126.json",
+        "evidence/desktop/linux-queue-visibility/verification.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2946,7 +2951,8 @@
         "evidence/packaging/macos-helper-package-20261125.json",
         "evidence/packaging/linux-helper-package-20261125.json",
         "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
-        "evidence/packaging/native-v2-20261126/installation-matrix.json"
+        "evidence/packaging/native-v2-20261126/installation-matrix.json",
+        "evidence/packaging/installer-interruptions-kvm-linux-20261126.json"
       ],
       "requirement_ids": [
         "REL-03",
