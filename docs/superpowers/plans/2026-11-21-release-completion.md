@@ -211,7 +211,7 @@ These choices affect public behavior or local data retention. Independent releas
 - **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
 - **Installer shutdown.** The five-second wait starts after the installed quit helper exits. Decide whether the installer may terminate only its own hung helper. The current policy forbids signaling any process.
 
-During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. Earph still needs its own readback bound to the current device epoch. [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
+During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. The ALSA adapter now reads the same two driver values on its open PCM. It returned unknown after unplug and submitted zero audio frames during the read. The owner still needs a device-epoch-bound query. [Adapter and guest tests](../../evidence/safety/alsa-driver-gain-20261126/verification.json) [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
 
 ## Gates that implementation cannot manufacture
 

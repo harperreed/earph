@@ -1440,6 +1440,10 @@
       {
         "record": "docs/evidence/safety/open-pcm-mixer-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/alsa-driver-gain-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-04": [
@@ -2601,6 +2605,10 @@
       },
       {
         "record": "docs/evidence/safety/open-pcm-mixer-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/alsa-driver-gain-20261126/verification.json",
         "scope": "scoped"
       }
     ],
