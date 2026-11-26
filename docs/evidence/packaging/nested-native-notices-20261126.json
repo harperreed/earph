@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "scope": "Native AWS-LC symbol retention in the earlier frozen packages and delivery of four nested dependency notices in two updated unsigned packages.",
+  "inspection": {
+    "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+    "method": "For the four hash-verified executables on each platform, read nm -n and select defined local or global text symbols with the aws_lc_0_47_0_ prefix. Count unique normalized names after removing the Mach-O leading underscore. Hash the sorted names, one per line.",
+    "platforms": {
+      "linux": {
+        "manifest_sha256": "bfd8aeff6c840baa5348ff84bf08d1ce67bdcdadf3da724c28e92666c7f7d9b4",
+        "executables": {
+          "earph": {
+            "sha256": "2229bd8c5b356a79f7da53eaa4d3b0296fb57301b6ad787e949699a71e0d2044",
+            "unique_defined_aws_lc_text_symbols": 1306,
+            "sorted_names_sha256": "5f288c2eeca6dd03f5d32a0f353e283fe7471e754ffd190fd1942c834e53991a",
+            "examples": [
+              "aws_lc_0_47_0_AES_decrypt",
+              "aws_lc_0_47_0_AES_ecb_encrypt"
+            ]
+          },
+          "earph-engine": {
+            "sha256": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+            "unique_defined_aws_lc_text_symbols": 1306,
+            "sorted_names_sha256": "5f288c2eeca6dd03f5d32a0f353e283fe7471e754ffd190fd1942c834e53991a",
+            "examples": [
+              "aws_lc_0_47_0_AES_decrypt",
+              "aws_lc_0_47_0_AES_ecb_encrypt"
+            ]
+          },
+          "earph-credential-helper": {
+            "sha256": "27f5c24a36b83e7827366d771e7f45d42af62047df201b6acaa499a9982e3a6f",
+            "unique_defined_aws_lc_text_symbols": 0,
+            "sorted_names_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "examples": []
+          },
+          "earph-desktop": {
+            "sha256": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+            "unique_defined_aws_lc_text_symbols": 10,
+            "sorted_names_sha256": "3e6281a1ef64c4e11fdd15e1720244bd0641d3824d7095e692e719c001ee168a",
+            "examples": [
+              "aws_lc_0_47_0_CRYPTO_MUTEX_lock_write",
+              "aws_lc_0_47_0_CRYPTO_STATIC_MUTEX_lock_write"
+            ]
+          }
+        }
+      },
+      "macos": {
+        "manifest_sha256": "0b4459304a6a2b11562784f6c742c8b0c148a914addd1edbdaf41c3757ee8912",
+        "executables": {
+          "earph": {
+            "sha256": "02aa06d38c76e4773b5182e80805a132dc61d43178e6a32c8485bbae94fd6c77",
+            "unique_defined_aws_lc_text_symbols": 1252,
+            "sorted_names_sha256": "1ce42ca2fa24a1e8cbb8e47d662db8bf4c5a472769bb884a86edef5401dd7747",
+            "examples": [
+              "aws_lc_0_47_0_AES_decrypt",
+              "aws_lc_0_47_0_AES_ecb_encrypt"
+            ]
+          },
+          "earph-engine": {
+            "sha256": "6bded22a2e6300726f0af96a1e377d042539aab94c4ab239de7dcee9953cc079",
+            "unique_defined_aws_lc_text_symbols": 1252,
+            "sorted_names_sha256": "1ce42ca2fa24a1e8cbb8e47d662db8bf4c5a472769bb884a86edef5401dd7747",
+            "examples": [
+              "aws_lc_0_47_0_AES_decrypt",
+              "aws_lc_0_47_0_AES_ecb_encrypt"
+            ]
+          },
+          "earph-credential-helper": {
+            "sha256": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+            "unique_defined_aws_lc_text_symbols": 0,
+            "sorted_names_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "examples": []
+          },
+          "earph-desktop": {
+            "sha256": "95397135f301983af730f6e6c56812c7dcb653e705e093baaf10e2442c56825a",
+            "unique_defined_aws_lc_text_symbols": 2310,
+            "sorted_names_sha256": "6fe4ca66fa1486dbcd9dd19a74520b020a8ea474268d59d799806e2676422677",
+            "examples": [
+              "aws_lc_0_47_0_AES_CMAC",
+              "aws_lc_0_47_0_AES_cbc_encrypt"
+            ]
+          }
+        }
+      }
+    },
+    "limits": "A symbol count establishes the presence of those named definitions. It does not enumerate all linked native code, show runtime execution, or establish absence from a stripped binary."
+  },
+  "notices": {
+    "source_commit": "22bc53eb0ee287b60a0f37c0eb2ca07374a7d5a2",
+    "method": "Compare original archive checksums to Cargo.lock, then match each entire nested member against its package notice section and inventory digest. The previous generator looked only at top-level license files. An independent reader verified that removing the four new sections reproduced the original notices byte for byte.",
+    "files": [
+      {
+        "crate": "aws-lc-sys-0.47.0",
+        "archive_member": "aws-lc/third_party/fiat/LICENSE",
+        "bytes": 1161,
+        "sha256": "43e358d7b6eb109d0f51f7b3a090fd82607965767c25fadee39e922475de2061"
+      },
+      {
+        "crate": "ring-0.17.14",
+        "archive_member": "src/polyfill/once_cell/LICENSE-APACHE",
+        "bytes": 10847,
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "crate": "ring-0.17.14",
+        "archive_member": "src/polyfill/once_cell/LICENSE-MIT",
+        "bytes": 1022,
+        "sha256": "6ee2ed6c77710de911761acd5fc1ad1da00f476beb1a7ef27e78c2d1858deafc"
+      },
+      {
+        "crate": "ring-0.17.14",
+        "archive_member": "third_party/fiat/LICENSE",
+        "bytes": 638,
+        "sha256": "9eacbcb81be660840c714a560a9d65ba07913db98dd4baf969f78dd499fdd60f"
+      }
+    ],
+    "validation": "Nine Linux dependency inventory tests passed. The CycloneDX check passed. Both rebuilt package directories passed package-verify. Their received inventories and notice files matched the checked-in bytes."
+  },
+  "recipients": {
+    "linux": {
+      "manifest_sha256": "000ccc4fa6bd49663e8ee2e31e4bf8ee4cd4fae32051c49bf08f430330433286",
+      "source_index_sha256": "4ae97cce92ab6b3fa864d2041fd7ac6ff2a232a76f527e78a988bc47c5a5a8e7",
+      "notices_sha256": "1db4f8ca285d9a2011314a21f5535db859d99b3926235750389c4f49d64063ef",
+      "inventory_sha256": "5e88d2c3c03ce40bd50ee683583466a4e21ca5b7b4de7573cc1ddfa94554b1e6",
+      "declared_products_source": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+      "packager_sha256": "aab148e9a8e2dbdefc428500f63b06d7675ada4545ed397a81ad3748513b7434",
+      "product_hashes": {
+        "desktop": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+        "engine": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+        "player": "2229bd8c5b356a79f7da53eaa4d3b0296fb57301b6ad787e949699a71e0d2044",
+        "credential_helper": "27f5c24a36b83e7827366d771e7f45d42af62047df201b6acaa499a9982e3a6f"
+      },
+      "file_count": 28,
+      "source_archives": 15
+    },
+    "macos": {
+      "manifest_sha256": "a592d5ee10075cbf777783b2c819b833836cb9be2421e91775fb1505d6edd6c5",
+      "source_index_sha256": "4ae97cce92ab6b3fa864d2041fd7ac6ff2a232a76f527e78a988bc47c5a5a8e7",
+      "notices_sha256": "1db4f8ca285d9a2011314a21f5535db859d99b3926235750389c4f49d64063ef",
+      "inventory_sha256": "5e88d2c3c03ce40bd50ee683583466a4e21ca5b7b4de7573cc1ddfa94554b1e6",
+      "declared_products_source": "22bc53eb0ee287b60a0f37c0eb2ca07374a7d5a2",
+      "packager_sha256": "ddc744a3a967468ecd5d583ed6c4b21cd5d79ee196ac778acbecb1f6dc6f7b81",
+      "product_hashes": {
+        "desktop": "f2b1a511f70164ce98d3444cff87500c59cc5249a7c88abb2d63ff6a82f46de0",
+        "engine": "58d25667833f52f4c6e3e6cb52b5ed65435430dbcb787d94da9a1bf76cdc97b2",
+        "player": "8752cad08eef45c02317d4116f449fd61582141364001c7b94fbb2d5e86396a1",
+        "credential_helper": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2"
+      },
+      "file_count": 29,
+      "source_archives": 15
+    }
+  },
+  "limits": [
+    "The Linux packaging trial retained the earlier known four Linux executables and their original declared build source. The Mac packaging trial used the four native products built from the new revision. Both ran in disposable directories.",
+    "The first Linux packaging request supplied an index for the previous inventory and was refused. A fresh source index bound the same 15 matching source archives to the updated inventory.",
+    "This inspection makes no license elections. Distribution review, Apple SDK terms, signing and a complete inventory of native code remain open."
+  ]
+}

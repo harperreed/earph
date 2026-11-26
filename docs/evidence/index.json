@@ -1972,6 +1972,10 @@
       {
         "record": "docs/evidence/packaging/native-package-linkage-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/nested-native-notices-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -2519,6 +2523,10 @@
       },
       {
         "record": "docs/evidence/packaging/native-package-linkage-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/nested-native-notices-20261126.json",
         "scope": "scoped"
       }
     ],

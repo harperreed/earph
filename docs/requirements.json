@@ -1729,7 +1729,8 @@
         "evidence/packaging/compiled-features-macos-20261126/verification.json",
         "evidence/packaging/compiled-features-linux-20261126/verification.json",
         "evidence/packaging/embedded-font-assets-20261126.json",
-        "evidence/packaging/native-package-linkage-20261126.json"
+        "evidence/packaging/native-package-linkage-20261126.json",
+        "evidence/packaging/nested-native-notices-20261126.json"
       ]
     },
     {
@@ -2968,7 +2969,8 @@
         "evidence/packaging/compiled-features-macos-20261126/verification.json",
         "evidence/packaging/compiled-features-linux-20261126/verification.json",
         "evidence/packaging/embedded-font-assets-20261126.json",
-        "evidence/packaging/native-package-linkage-20261126.json"
+        "evidence/packaging/native-package-linkage-20261126.json",
+        "evidence/packaging/nested-native-notices-20261126.json"
       ],
       "requirement_ids": [
         "REL-01",
