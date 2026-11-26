@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T09:45:09.402Z",
-  "headline": "Linux distinguished two virtual USB DACs and kept reading the one that stayed connected.",
-  "focus": "Disposable installer restart testing and moving PCM decoding off the audio worker are in progress. Hardware volume control and physical device qualification remain open.",
-  "summary": "Local main at e6214f2 passes 34 of 59 requirements and 24 of 41 scenarios. The mixer trial qualified driver readback on the two virtual devices. The evidence index covers 298 records and 744 links.",
+  "updated_at": "2026-11-26T09:56:49.485Z",
+  "headline": "After a mid-upgrade guest reset, the installer restored the prior package and preserved the test music.",
+  "focus": "The decoder candidate passed a scoped whole-worker trace. Its broader Linux check is running. Physical power-loss recovery and existing-installation qualification remain open.",
+  "summary": "Local main at 4382c3a passes 34 of 59 requirements and 24 of 41 scenarios. A Linux guest recovered from a reset during activation on its persistent ext4 disk. A separate Linux playback check preserved all five lifecycle events when its queue filled. The evidence index covers 300 records and 748 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The installer restored all 34 prior files and nine directories",
+      "detail": "Three of four replacement executables were in place when the guest reset. On reboot, recovery restored the prior package on the same disk. A separately seeded music file kept its original hash."
+    },
     {
       "title": "Each virtual DAC reported −0.50 dB on both channels",
       "detail": "The Linux guest opened read-only mixer descriptors at two distinct USB locations. Both devices reported their playback switch on. Unplugging the first invalidated its handle while the second stayed readable."
@@ -1653,13 +1657,13 @@
   "active": [
     {
       "title": "Qualify installer recovery beyond disposable installations",
-      "detail": "Disposable install, upgrade and rollback passed on Linux and macOS. Interrupted package changes and interrupted recovery each passed in a separate Linux guest. The shared desktop continues to exclude these two process-kill tests."
+      "detail": "Disposable installation, upgrade and rollback passed on Linux and macOS. Separate Linux guests passed the two process-interruption sweeps. A further guest reset during activation recovered the prior package on its persistent ext4 disk."
     }
   ],
   "pending": [
     {
-      "title": "Power-loss recovery and the installer quit timeout remain open",
-      "detail": "With --stop-owner, the installer waits for its child quit command to finish. Its five-second process-exit check begins only after that command exits. Existing installations remain on hold. Power-loss and signed-package qualification are pending."
+      "title": "Physical power loss and the installer quit timeout remain open",
+      "detail": "With --stop-owner, the installer waits for its child quit command before starting its five-second exit check. Physical storage power loss and signed-package qualification remain open. Existing installations remain on hold."
     },
     {
       "title": "Physical playback and independent device clocks still need checks",
@@ -1667,6 +1671,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Playback stopped after 64 submitted frames when the lifecycle queue filled",
+      "detail": "Of the 4,096 nonzero source frames, exactly 64 reached the private output (256 bytes). All five transitions arrived in order, including both failures for the same token. Filling the queue before submission yielded zero output bytes."
+    },
     {
       "title": "The mixer receipt establishes readback only",
       "detail": "The trial read each virtual device independently. Earph still has no authority to set hardware volume, and physical gain, mute and output verification remain open."
