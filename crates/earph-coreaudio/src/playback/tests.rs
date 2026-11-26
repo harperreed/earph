@@ -3,7 +3,6 @@
 use super::*;
 use crate::StreamFormat;
 use earph_core::audio::{ChannelLayout, MemoryBudget, PcmRepresentation};
-#[cfg(not(target_os = "macos"))]
 #[allow(unsafe_code)]
 #[path = "../../../earph-engine/tests/support/allocations.rs"]
 pub(super) mod allocations;

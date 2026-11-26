@@ -1,43 +1,14 @@
 // ABOUTME: Invokes the real SDK callback ABI against owned AudioBufferList memory.
 // ABOUTME: Proves delivery and safe silence without registering or starting hardware.
+use super::super::tests::allocations::{AllocationCounts, tracked};
 use super::*;
 use objc2_core_audio_types::AudioBuffer;
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
-
-thread_local! {
-    static HEAP: Cell<(bool, usize, usize)> = const { Cell::new((false,0,0)) };
-}
-struct TrackedAllocator;
-// SAFETY: The allocator delegates every pointer and layout unchanged to System.
-unsafe impl GlobalAlloc for TrackedAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let _ = HEAP.try_with(|heap| {
-            let (enabled, allocations, frees) = heap.get();
-            heap.set((enabled, allocations + usize::from(enabled), frees));
-        });
-        // SAFETY: Preserve the caller's valid allocation layout.
-        unsafe { System.alloc(layout) }
-    }
-    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
-        let _ = HEAP.try_with(|heap| {
-            let (enabled, allocations, frees) = heap.get();
-            heap.set((enabled, allocations, frees + usize::from(enabled)));
-        });
-        // SAFETY: Forward the original pointer and layout to its owning allocator.
-        unsafe { System.dealloc(pointer, layout) }
-    }
-}
-#[global_allocator]
-static ALLOCATOR: TrackedAllocator = TrackedAllocator;
 
 fn without_heap(operation: impl FnOnce()) {
-    HEAP.with(|heap| heap.set((true, 0, 0)));
-    operation();
-    let (_, allocations, frees) = HEAP.with(|heap| heap.replace((false, 0, 0)));
+    let (_, counts) = tracked(operation);
     assert_eq!(
-        (allocations, frees),
-        (0, 0),
+        counts,
+        AllocationCounts::default(),
         "callback allocated or freed storage"
     );
 }

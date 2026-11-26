@@ -449,7 +449,6 @@ fn sdk_staging_reads_real_float_payload_and_keeps_short_tail_until_eof() {
 }
 
 #[test]
-#[cfg(not(target_os = "macos"))]
 fn slot_callback_accounting_and_clock_observation_allocate_nothing() {
     let slots = Slots::new(4, 2, FAULT_SIGNALS.reserve().unwrap());
     slots.claim(0, 2).unwrap();
