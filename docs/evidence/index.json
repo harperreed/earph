@@ -296,6 +296,10 @@
       {
         "record": "docs/evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2279,6 +2283,10 @@
       },
       {
         "record": "docs/evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
         "scope": "scoped"
       }
     ],
