@@ -1,0 +1,404 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-03",
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-32"
+  ],
+  "scope": "Local idle control timing at the native macOS controller and queue model. The Linux suite checks controller behavior.",
+  "baseline_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "source_commit": "e256d3f02e399d647cb3b5c7768ac5d67afca738",
+  "method": "Each external earph-engine request appended the same generated silent file to an idle, muted private owner. The Swift main actor sampled the matching applied receipt, the new state revision and the fresh queue row count from subprocess start. The 23rd sorted sample of 24 gives p95. The clock uses monotonic uptime. Each trial used a different pre-command delay.",
+  "reference": {
+    "observations_sha256": "bb2a4a72d7b4110fea6854a4441585b610f76d996b18d5dcb1900f7f8a823ae2",
+    "p95_ns": {
+      "command_ns": 49023708,
+      "state_ns": 521958875,
+      "queue_ns": 631448125
+    },
+    "samples": [
+      {
+        "command_ns": 35841583,
+        "queue_ns": 667517666,
+        "revision": 1,
+        "state_ns": 558589166
+      },
+      {
+        "command_ns": 40659917,
+        "queue_ns": 591558167,
+        "revision": 2,
+        "state_ns": 482869459
+      },
+      {
+        "command_ns": 40679667,
+        "queue_ns": 518211459,
+        "revision": 3,
+        "state_ns": 409927917
+      },
+      {
+        "command_ns": 41408959,
+        "queue_ns": 445855125,
+        "revision": 4,
+        "state_ns": 338131292
+      },
+      {
+        "command_ns": 41577416,
+        "queue_ns": 370289791,
+        "revision": 5,
+        "state_ns": 263119083
+      },
+      {
+        "command_ns": 43003333,
+        "queue_ns": 297202000,
+        "revision": 6,
+        "state_ns": 187274000
+      },
+      {
+        "command_ns": 50995583,
+        "queue_ns": 245453000,
+        "revision": 7,
+        "state_ns": 135822208
+      },
+      {
+        "command_ns": 44216958,
+        "queue_ns": 599613667,
+        "revision": 8,
+        "state_ns": 492777167
+      },
+      {
+        "command_ns": 42702917,
+        "queue_ns": 531939625,
+        "revision": 9,
+        "state_ns": 424956459
+      },
+      {
+        "command_ns": 42561000,
+        "queue_ns": 459186541,
+        "revision": 10,
+        "state_ns": 349254041
+      },
+      {
+        "command_ns": 42272209,
+        "queue_ns": 394474834,
+        "revision": 11,
+        "state_ns": 286411667
+      },
+      {
+        "command_ns": 40020250,
+        "queue_ns": 325206208,
+        "revision": 12,
+        "state_ns": 217948083
+      },
+      {
+        "command_ns": 41619875,
+        "queue_ns": 259673417,
+        "revision": 13,
+        "state_ns": 147978834
+      },
+      {
+        "command_ns": 47721916,
+        "queue_ns": 620774375,
+        "revision": 14,
+        "state_ns": 511947125
+      },
+      {
+        "command_ns": 39170833,
+        "queue_ns": 551187458,
+        "revision": 15,
+        "state_ns": 439144042
+      },
+      {
+        "command_ns": 41045375,
+        "queue_ns": 467586792,
+        "revision": 16,
+        "state_ns": 358791625
+      },
+      {
+        "command_ns": 40256750,
+        "queue_ns": 404735750,
+        "revision": 17,
+        "state_ns": 296563875
+      },
+      {
+        "command_ns": 42160417,
+        "queue_ns": 329525417,
+        "revision": 18,
+        "state_ns": 219381625
+      },
+      {
+        "command_ns": 49023708,
+        "queue_ns": 267811333,
+        "revision": 19,
+        "state_ns": 159622708
+      },
+      {
+        "command_ns": 44058667,
+        "queue_ns": 631448125,
+        "revision": 20,
+        "state_ns": 521958875
+      },
+      {
+        "command_ns": 44914334,
+        "queue_ns": 554461167,
+        "revision": 21,
+        "state_ns": 448053542
+      },
+      {
+        "command_ns": 46910417,
+        "queue_ns": 493169833,
+        "revision": 22,
+        "state_ns": 379953875
+      },
+      {
+        "command_ns": 39696625,
+        "queue_ns": 416482042,
+        "revision": 23,
+        "state_ns": 306682292
+      },
+      {
+        "command_ns": 39255708,
+        "queue_ns": 345776291,
+        "revision": 24,
+        "state_ns": 236930125
+      }
+    ]
+  },
+  "candidate": {
+    "observations_sha256": "091e679e596ded233bcfc1a1c3cc54001a52e6d6a0451ea70ab0c9fa0cadd27d",
+    "p95_ns": {
+      "command_ns": 55977083,
+      "state_ns": 162458083,
+      "queue_ns": 206599375
+    },
+    "samples": [
+      {
+        "command_ns": 41808208,
+        "queue_ns": 163310125,
+        "revision": 1,
+        "state_ns": 115281333
+      },
+      {
+        "command_ns": 38443125,
+        "queue_ns": 93032625,
+        "revision": 2,
+        "state_ns": 45736834
+      },
+      {
+        "command_ns": 44124334,
+        "queue_ns": 172208084,
+        "revision": 3,
+        "state_ns": 123850167
+      },
+      {
+        "command_ns": 48380875,
+        "queue_ns": 114098958,
+        "revision": 4,
+        "state_ns": 68561625
+      },
+      {
+        "command_ns": 54505667,
+        "queue_ns": 153213750,
+        "revision": 5,
+        "state_ns": 105596625
+      },
+      {
+        "command_ns": 51171334,
+        "queue_ns": 206599375,
+        "revision": 6,
+        "state_ns": 163336792
+      },
+      {
+        "command_ns": 53577541,
+        "queue_ns": 159373416,
+        "revision": 7,
+        "state_ns": 111828333
+      },
+      {
+        "command_ns": 56765917,
+        "queue_ns": 112955458,
+        "revision": 8,
+        "state_ns": 65156458
+      },
+      {
+        "command_ns": 46035458,
+        "queue_ns": 189100292,
+        "revision": 9,
+        "state_ns": 138882208
+      },
+      {
+        "command_ns": 55977083,
+        "queue_ns": 123313458,
+        "revision": 10,
+        "state_ns": 73437458
+      },
+      {
+        "command_ns": 48706625,
+        "queue_ns": 178319666,
+        "revision": 11,
+        "state_ns": 136403708
+      },
+      {
+        "command_ns": 42805292,
+        "queue_ns": 110192792,
+        "revision": 12,
+        "state_ns": 66280250
+      },
+      {
+        "command_ns": 48043959,
+        "queue_ns": 155369917,
+        "revision": 13,
+        "state_ns": 112020000
+      },
+      {
+        "command_ns": 43313375,
+        "queue_ns": 123201542,
+        "revision": 14,
+        "state_ns": 75632083
+      },
+      {
+        "command_ns": 53305292,
+        "queue_ns": 187661042,
+        "revision": 15,
+        "state_ns": 137086375
+      },
+      {
+        "command_ns": 49968333,
+        "queue_ns": 125650208,
+        "revision": 16,
+        "state_ns": 74029708
+      },
+      {
+        "command_ns": 52201792,
+        "queue_ns": 179712375,
+        "revision": 17,
+        "state_ns": 137214209
+      },
+      {
+        "command_ns": 54662125,
+        "queue_ns": 121611833,
+        "revision": 18,
+        "state_ns": 73508208
+      },
+      {
+        "command_ns": 43659209,
+        "queue_ns": 180837875,
+        "revision": 19,
+        "state_ns": 131808250
+      },
+      {
+        "command_ns": 50157791,
+        "queue_ns": 133950708,
+        "revision": 20,
+        "state_ns": 82101166
+      },
+      {
+        "command_ns": 50038083,
+        "queue_ns": 210195792,
+        "revision": 21,
+        "state_ns": 162458083
+      },
+      {
+        "command_ns": 45132042,
+        "queue_ns": 148938459,
+        "revision": 22,
+        "state_ns": 97488000
+      },
+      {
+        "command_ns": 47983709,
+        "queue_ns": 204217209,
+        "revision": 23,
+        "state_ns": 153574292
+      },
+      {
+        "command_ns": 47950750,
+        "queue_ns": 147160250,
+        "revision": 24,
+        "state_ns": 96772542
+      }
+    ]
+  },
+  "macos": {
+    "workflow_tests": 33,
+    "bridge_tests": 19,
+    "desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "products_sha256": {
+      "earph-desktop": "c0f0e1025f3e8cd67a5f0db23e140d12b15181bcbb12befaa48eb999d9a8795d",
+      "earph-engine": "673b8ca834ce1498565be4076672fe4502808d668938996321517dc876a5f55d",
+      "earph-credential-helper": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+      "earph": "4dab62615ee969a6d37fb4000f9542f6a169c99256b70d7fc5f578c3f82e31c7",
+      "earph-harness": "5aca772993d9778254bc03b68b211605ebb1ca8ed2de798b0439bffc762c2462"
+    },
+    "inputs_sha256": {
+      "crates/earph-desktop/src/gui/app.rs": "e66acad81247741f75509fffef3cb750804eb36663af93c38db1e9fb42d5314b",
+      "crates/earph-desktop/src/gui/native.rs": "2e8c0a90b801a489ab7631fe73288555becb81e15971c8e63a794826232954cc",
+      "crates/earph-desktop/src/gui/native/actions.rs": "f751aed0d6e18a5f75afdcd075df418ba0b666da26ebad5b2d0125cdcb190a42",
+      "crates/earph-desktop/src/gui/native/snapshot.rs": "6c980e390c798894b949d7c2f39ee0de5b636927b3e5b59cc637978479d2f416",
+      "crates/earph-desktop/src/gui/workflow.rs": "01319f9eab6753a5d19b3f335df4bf6abc696b9d274941eb1566cb7ec00f6f49",
+      "crates/earph-desktop/tests/gui_workflow.rs": "33308d652690d0d707ebf7e1669a962cd6dda32884002c5817303a4f97040558",
+      "crates/earph-desktop/tests/native_bridge.rs": "ec619efdfc536a3c0956c0f4b844ec7563b2d65a1d9e169942204aa690a8fdb7",
+      "macos/Sources/Earph/ContentView.swift": "2a8dcf5939c5b3ea1172c8fafbd90756e764bcb8674b10e744072466610f9477",
+      "macos/Sources/Earph/ControllerStore.swift": "e0ca0d1c2345538d1c2ba0dbf481835a6c5216c8bd9d818b5e47cd6ee4c1eefc",
+      "macos/Sources/Earph/Presentation.swift": "9255b6c3dfa754458010ee9f1bab6bd3d4176968ffa56cc9fbbeb4ee0acdc961",
+      "macos/Tests/BatchIntegrationTests.swift": "fea050748d3d26f73f0e1417786f7f7af99357ee01c665dec58e3a659996b15e",
+      "macos/Tests/PresentationTests.swift": "1d97833e1bce61b371e2b83ca6bc99272a8944afa5386ec83ddca7c9f28e5df7"
+    }
+  },
+  "linux": {
+    "suites": [
+      "gui_observation_recovery",
+      "gui_transport",
+      "gui_workflow",
+      "native_bridge"
+    ],
+    "passed": [
+      2,
+      2,
+      33,
+      19
+    ],
+    "strict_desktop_clippy": "pass",
+    "workspace_format": "pass"
+  },
+  "volume": "After 65 refreshes, the native bridge retained the original volume gesture. Replacement and cancellation invalidated obsolete gestures. A second real client silenced the owner and the original gesture could no longer change volume.",
+  "logs_sha256": {
+    "gesture-red.log": "3edee412e0bdd05f9cd07721691232f67235e5b39179c8360ce209a24bd4474c",
+    "full.log": "ffa06f001602ace5628af8fd5d4503d9c45342f29ef2d36d5784b67240ee6c69",
+    "mac-retry.log": "0409a16748e932b1cfa8dd312aaf19a0bd82e665df1d7adfe6e41347e2b0cc6e",
+    "linux-tests.log": "6b10fb15d14c9808e86844eb8faa9ead6fd8e5aac4f5bd90e15364f97a12d6d1",
+    "linux-clippy.log": "3d8910363ed08eefd01fe87cc4b7c4d1f140aad06307e4db2125e41f9654491f",
+    "linux-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": [
+    "The timing run used one development Mac and an idle, closed output. Playback load, Linux timing, physical screen frames, audible latency and release endurance remain open.",
+    "The native bridge drove the volume gesture programmatically. Physical knob and touch input were outside this run."
+  ]
+}

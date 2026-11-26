@@ -1210,6 +1210,10 @@
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-control-latency-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -1589,6 +1593,10 @@
       },
       {
         "record": "docs/evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-control-latency-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2236,6 +2244,10 @@
       {
         "record": "docs/evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-control-latency-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2763,6 +2775,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-control-latency-20261126.json",
         "scope": "scoped"
       }
     ],
