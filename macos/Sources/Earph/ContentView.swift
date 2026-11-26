@@ -191,10 +191,11 @@ struct NativeActions {
     func sendServerCommand(_ command: JSONValue) {
         send("control_edit", fields: ["command": command])
     }
-    func command(_ kind: String, method: String, fields: [String: JSONValue] = [:]) {
+    @discardableResult
+    func command(_ kind: String, method: String, fields: [String: JSONValue] = [:]) -> Bool {
         var payload = fields
         payload["method"] = .string(method)
-        send(kind, fields: ["command": .object(payload)])
+        return send(kind, fields: ["command": .object(payload)])
     }
 }
 
