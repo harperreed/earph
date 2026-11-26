@@ -56,9 +56,31 @@ fn timing_availability(state: NativePcmState, delay: i64, accepted: u64) -> Timi
     }
 }
 
+impl OutputProgress {
+    fn from_delay(state: OutputState, submitted_frames: u64, delay: u64) -> Self {
+        Self {
+            state,
+            submitted_frames,
+            backend_delay_frames: delay,
+            // ALSA can include downstream latency before the first submitted frame plays.
+            estimated_consumed_frames: submitted_frames.saturating_sub(delay),
+            measurement_boundary: "alsa_client_estimate",
+        }
+    }
+}
+
 #[cfg(test)]
 mod timing_tests {
     use super::*;
+
+    #[test]
+    fn downstream_latency_can_exceed_the_stream_prefix() {
+        for (delay, consumed) in [(1013, 0), (512, 0), (128, 384), (0, 512)] {
+            let progress = OutputProgress::from_delay(OutputState::Running, 512, delay);
+            assert_eq!(progress.backend_delay_frames, delay);
+            assert_eq!(progress.estimated_consumed_frames, consumed);
+        }
+    }
     #[test]
     fn signed_delay_and_native_state_control_timing_availability() {
         assert_eq!(
@@ -340,18 +362,12 @@ impl AlsaOutput {
             ));
         };
         match pcm.delay() {
-            Ok(delay) if delay <= self.submitted_frames => Ok(OutputProgress {
-                state: self.state,
-                submitted_frames: self.submitted_frames,
-                backend_delay_frames: delay,
-                estimated_consumed_frames: self.submitted_frames - delay,
-                measurement_boundary: "alsa_client_estimate",
-            }),
-            result => {
-                let error = result.err().unwrap_or(AlsaError::new(
-                    ErrorCode::OutputFault,
-                    "ALSA delay exceeds submitted frames",
-                ));
+            Ok(delay) => Ok(OutputProgress::from_delay(
+                self.state,
+                self.submitted_frames,
+                delay,
+            )),
+            Err(error) => {
                 self.fail(&error);
                 Err(error)
             }
