@@ -35,6 +35,15 @@ pub struct Request {
     bytes: Arc<[u8]>,
     lane: Lane,
 }
+pub(crate) fn starts_session(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Start { .. }
+            | Command::NetworkStartHttpFlac { .. }
+            | Command::SendspinStart { .. }
+    )
+}
+
 impl Request {
     pub fn query(id: RequestId, zone: ZoneId, payload: Command) -> Result<Self, RequestError> {
         if !payload.is_query() || matches!(payload, Command::DevicesEvidence { .. }) {
@@ -152,10 +161,7 @@ impl Request {
         session_id: SessionId,
         payload: Command,
     ) -> Result<Self, RequestError> {
-        if !matches!(
-            payload,
-            Command::Start { .. } | Command::NetworkStartHttpFlac { .. }
-        ) {
+        if !starts_session(&payload) {
             return Err(RequestError::NotStart);
         }
         Self::targeted(id, state, Some(session_id), payload)

@@ -755,3 +755,97 @@ fn native_quit_stops_the_attached_engine_before_the_controller_closes() {
     }
     serve.join().unwrap().unwrap();
 }
+
+#[test]
+fn native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal() {
+    let owner = Owner::start();
+    let controller = NativeController::new();
+    let before = attach(&controller, &owner);
+    assert_eq!(before["flags"]["join_sendspin_available"], false);
+    let submit = |basis: &Value, command: Value| {
+        send(
+            &controller,
+            json!({"version":1,"kind":"control_edit","basis_token":basis["basis_token"],"command":command}),
+        );
+    };
+    let backend = if cfg!(target_os = "macos") {
+        "core_audio"
+    } else {
+        "alsa"
+    };
+    submit(
+        &before,
+        json!({"method":"output.select","output":{
+        "backend":backend,"route":"system","endpoint":"explicit-unopened-endpoint",
+        "device_id":"test-device","profile_id":"test-profile","period_frames":64,"buffer_frames":256,
+        "volume_mode":"software","fidelity":"compatible_conversion"}}),
+    );
+    let selected = wait(&controller, |s| {
+        s["state"]["output"]["device_id"] == "test-device"
+            && s["flags"]["control_edit_available"] == true
+    });
+    assert_eq!(selected["flags"]["join_sendspin_available"], false);
+    submit(
+        &selected,
+        json!({"method":"output.consent","device_id":"test-device","profile_id":"test-profile"}),
+    );
+    let approved = wait(&controller, |s| {
+        s["flags"]["join_sendspin_available"] == true
+    });
+
+    let edit = earph_desktop::Request::mutation(
+        earph_core::ids::RequestId::new(unique()).unwrap(),
+        &owner.state(),
+        Command::VolumeSet {
+            millidecibels: -23000,
+            ramp_frames: 0,
+        },
+    )
+    .unwrap();
+    owner.client().request(&edit).unwrap();
+    let join = |basis: &Value| {
+        send(
+            &controller,
+            json!({"version":1,"kind":"join_sendspin","basis_token":basis["basis_token"]}),
+        )
+    };
+    join(&approved);
+    let stale = wait(&controller, |s| {
+        s["error"].as_str().is_some_and(|v| v.contains("changed"))
+    });
+    assert!(
+        stale["receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["method"] != "sources.sendspin.start")
+    );
+    let fresh = wait(&controller, |s| {
+        s["flags"]["join_sendspin_available"] == true
+            && s["state"]["revision"].as_u64() == Some(owner.state().revision)
+    });
+    join(&fresh);
+    let result = wait(&controller, |s| {
+        s["receipts"].as_array().unwrap().iter().any(|r| {
+            r["method"] == "sources.sendspin.start"
+                && r["outcome"]["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+        })
+    });
+    let rec = result["receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["method"] == "sources.sendspin.start")
+        .unwrap();
+    let envelope: Value = serde_json::from_str(rec["request_json"].as_str().unwrap()).unwrap();
+    assert!(envelope["session_id"].is_string());
+    assert_eq!(envelope["expected_revision"], fresh["state"]["revision"]);
+    let payload = &envelope["payload"];
+    assert_eq!(payload["device_id"], "test-device");
+    for flag in ["takeover", "drift_correction", "controller"] {
+        assert_eq!(payload[flag], false);
+    }
+    let state = owner.state();
+    assert!(state.session_id.is_none() && state.output_consented && state.muted);
+    assert_eq!(state.software_gain_db, -23.0);
+}

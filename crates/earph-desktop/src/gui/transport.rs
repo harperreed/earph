@@ -18,6 +18,23 @@ pub(super) struct Draft {
 }
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ui.heading("Transport");
+    let state = app.controller.state().cloned();
+    let enabled = app.controller.control_edit_available();
+    let sendspin = state
+        .as_ref()
+        .is_some_and(|s| s.source == Some(earph_core::control::SourceKind::Sendspin));
+    if ui
+        .add_enabled(
+            app.controller.join_sendspin_available(),
+            egui::Button::new("Join configured Sendspin server"),
+        )
+        .clicked()
+        && let Some(state) = &state
+    {
+        app.controller.handle(UiIntent::JoinSendspin {
+            basis: Arc::new(state.clone()),
+        });
+    }
     ui.checkbox(
         &mut app.transport.takeover,
         "Allow takeover of the retained session",
@@ -27,11 +44,6 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         "Retained local queue selection: {}",
         selected.as_ref().map_or("none", |id| id.as_str())
     ));
-    let state = app.controller.state().cloned();
-    let enabled = app.controller.control_edit_available();
-    let sendspin = state
-        .as_ref()
-        .is_some_and(|s| s.source == Some(earph_core::control::SourceKind::Sendspin));
     let mut command = None;
     ui.horizontal_wrapped(|ui| {
         if ui

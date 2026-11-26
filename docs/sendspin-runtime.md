@@ -452,6 +452,11 @@ Earph's own controls stay local and immediate:
 
 The `earph` command sends `pause`, `resume` as `play`, `next`, `previous`, and `seek` upstream while a stream of `earph sendspin --controller` plays.
 It prints `queued NAME for the Sendspin server`: Core admitted the command, and the command can still end as `unsent`.
+With an idle owner, select and approve the output. Choose **Join configured Sendspin server** in Transport.
+The owner uses its previously configured server and pairing. The action requests only the player role.
+The session starts muted and retains the selected gain. Use **Stop** to leave before joining again.
+If the owner has no server configuration, the receipt reports `CAPABILITY_UNSUPPORTED`.
+
 The desktop transport shows the active server offer under **Output / Safety**. Its Next, Play, Pause and millisecond Seek controls submit `sources.sendspin.command`. The desktop keeps its selected local queue entry when the remote queue advances.
 
 The controller role is optional, so no controller state ends a connection:

@@ -46,6 +46,9 @@ pub enum UiIntent {
         basis: Arc<StateView>,
         command: Command,
     },
+    JoinSendspin {
+        basis: Arc<StateView>,
+    },
     StartLocal {
         basis: Arc<StateView>,
         takeover: bool,
@@ -1216,6 +1219,18 @@ impl GuiController {
                 .zip(self.state())
                 .is_some_and(|(basis, current)| same_context(basis, current))
     }
+    pub fn join_sendspin_available(&self) -> bool {
+        self.control_edit_available()
+            && self.state().is_some_and(can_join_sendspin)
+            && !self.model().records().iter().any(|record| {
+                !record.owner_changed
+                    && record.presentation == Presentation::Accepted
+                    && matches!(
+                        record.request.envelope().payload,
+                        Command::SendspinStart { .. }
+                    )
+            })
+    }
     pub fn control_edit_available(&self) -> bool {
         self.foreground_available()
             && !self.model().pause_ack_pending()
@@ -1356,6 +1371,7 @@ impl GuiController {
         if !matches!(
             &intent,
             UiIntent::PlayLocal { .. }
+                | UiIntent::JoinSendspin { .. }
                 | UiIntent::Refresh
                 | UiIntent::Reconcile(_)
                 | UiIntent::Mute
@@ -1746,6 +1762,29 @@ impl GuiController {
                 }
                 self.capture(basis, command)
             }
+            UiIntent::JoinSendspin { basis } => {
+                if !self.join_sendspin_available() || !can_join_sendspin(&basis) {
+                    return Err(
+                        "Join requires an idle owner, an approved output and no pending edit"
+                            .into(),
+                    );
+                }
+                let device_id = basis
+                    .output
+                    .as_ref()
+                    .ok_or("Select an output first")?
+                    .device_id
+                    .clone();
+                self.capture(
+                    basis,
+                    Command::SendspinStart {
+                        device_id,
+                        takeover: false,
+                        drift_correction: false,
+                        controller: false,
+                    },
+                )
+            }
             UiIntent::StartLocal { basis, takeover } => {
                 if !self.queue_edit_available() {
                     return Err(
@@ -1847,10 +1886,7 @@ impl GuiController {
         command: Command,
         play: Option<PlayMutation>,
     ) -> Result<(), String> {
-        let session = if matches!(
-            command,
-            Command::Start { .. } | Command::NetworkStartHttpFlac { .. }
-        ) {
+        let session = if crate::client::starts_session(&command) {
             Some(SessionId::new(request_id()?.as_str()).map_err(|e| e.to_string())?)
         } else {
             None
@@ -3056,15 +3092,19 @@ fn validate_queue(command: &Command) -> Result<(), String> {
         _ => Err("Only queue commands belong to a queue edit".into()),
     }
 }
+fn can_join_sendspin(state: &StateView) -> bool {
+    state.transport == crate::TransportView::Idle
+        && state.session_id.is_none()
+        && state.output.is_some()
+        && state.output_consented
+        && !state.shutdown_requested
+}
 fn is_transport_operation(command: &Command) -> bool {
-    matches!(
-        command,
-        Command::Start { .. }
-            | Command::NetworkStartHttpFlac { .. }
-            | Command::Resume
-            | Command::Pause
-            | Command::Seek { .. }
-    )
+    crate::client::starts_session(command)
+        || matches!(
+            command,
+            Command::Resume | Command::Pause | Command::Seek { .. }
+        )
 }
 fn operation_replayable(
     envelope: &earph_core::control::CommandEnvelope,

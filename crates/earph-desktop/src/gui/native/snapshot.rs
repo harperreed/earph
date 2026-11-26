@@ -86,6 +86,7 @@ impl NativeState {
             "host":controller.host_status(),"runtime":controller.runtime(),
             "flags":{
                 "connected":controller.connected(),"attached":controller.attached(),"busy":controller.busy(),
+                "join_sendspin_available":controller.join_sendspin_available(),
                 "play_local_available":controller.play_local_available(),"play_local_pending":controller.play_local_pending(),
                 "volume_edit_available":controller.volume_edit_available(),
                 "ready_to_close":controller.ready_to_close(),"queue_stale":controller.queue_stale(),

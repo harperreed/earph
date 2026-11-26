@@ -135,6 +135,15 @@ fn an_expired_play_cannot_dispatch_start_when_its_fresh_preflight_reply_is_alrea
         takeover: false,
         entry_id: None,
     });
+    // A second source may not interrupt the local preparation already in progress.
+    gui.handle(UiIntent::JoinSendspin {
+        basis: Arc::new(gui.state().unwrap().clone()),
+    });
+    assert!(
+        gui.play_local_pending(),
+        "a refused join cancelled local Play"
+    );
+    assert!(gui.error().is_some());
     let preflight = gui.pending.as_ref().unwrap().0.clone();
     loop {
         gui.client.as_mut().unwrap().poll();

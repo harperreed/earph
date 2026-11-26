@@ -33,6 +33,9 @@ pub(super) enum NativeAction {
         basis_token: String,
         command: Command,
     },
+    JoinSendspin {
+        basis_token: String,
+    },
     StartLocal {
         basis_token: String,
         takeover: bool,
@@ -175,6 +178,9 @@ impl NativeState {
             } => UiIntent::ControlEdit {
                 basis: self.basis(&basis_token, false)?.state,
                 command,
+            },
+            NativeAction::JoinSendspin { basis_token } => UiIntent::JoinSendspin {
+                basis: self.basis(&basis_token, false)?.state,
             },
             NativeAction::StartLocal {
                 basis_token,
