@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "scope": "Direct dynamic-library dependencies and the default eframe window icon in two unsigned native candidate packages.",
+  "method": "Match all four executables per package to retained package hashes. Read direct ELF NEEDED entries with readelf -W -d and Mach-O install names with otool -L. Locate the complete eframe PNG bytes from the archive matching Cargo.lock. Match the eframe package notice section across packages.",
+  "native_packages": {
+    "linux": {
+      "package_manifest_sha256": "bfd8aeff6c840baa5348ff84bf08d1ce67bdcdadf3da724c28e92666c7f7d9b4",
+      "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+      "eframe_icon": {
+        "archive_sha256": "9c5642501a65ca657d05f00c643a5c14ff2346cb3818032bfe23d58e1f8e5f84",
+        "asset_path": "data/icon.png",
+        "bytes": 12052,
+        "sha256": "9e076c34e32a0b0ef35c62ebf6be8b5594a4601e7bcd478b681e9eff1f327973",
+        "package_license": "MIT OR Apache-2.0",
+        "notice_section_sha256": "538eda663b70446d8b94027395de93fce30bde46b3726620fcbee3d0acdafdae"
+      },
+      "executables": {
+        "earph": {
+          "sha256": "2229bd8c5b356a79f7da53eaa4d3b0296fb57301b6ad787e949699a71e0d2044",
+          "direct_dynamic_dependencies": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "tool_output_sha256": "b38579ac737ce7cab946f34045fa409b2ff315710a8de94f841cb8a50313a806",
+          "eframe_icon_byte_offset": null,
+          "elf_search_path_tags": []
+        },
+        "earph-credential-helper": {
+          "sha256": "27f5c24a36b83e7827366d771e7f45d42af62047df201b6acaa499a9982e3a6f",
+          "direct_dynamic_dependencies": [
+            "libgcc_s.so.1",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "tool_output_sha256": "5447e35002a7a99b1ce6f439cc7a7e38b47ac5dee859eb01a1e7117b8fc3ec3f",
+          "eframe_icon_byte_offset": null,
+          "elf_search_path_tags": []
+        },
+        "earph-desktop": {
+          "sha256": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+          "direct_dynamic_dependencies": [
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "tool_output_sha256": "1fd06379107b5cf69661a0d9d6738a46b26611439210ced4817dda0853bcdddb",
+          "eframe_icon_byte_offset": 4220521,
+          "elf_search_path_tags": []
+        },
+        "earph-engine": {
+          "sha256": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+          "direct_dynamic_dependencies": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "tool_output_sha256": "d78679e938bcc913e07583309a5ad00cb61111dad21cf1ce9ec62b49ab7bc35b",
+          "eframe_icon_byte_offset": null,
+          "elf_search_path_tags": []
+        }
+      }
+    },
+    "macos": {
+      "package_manifest_sha256": "0b4459304a6a2b11562784f6c742c8b0c148a914addd1edbdaf41c3757ee8912",
+      "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+      "eframe_icon": {
+        "archive_sha256": "9c5642501a65ca657d05f00c643a5c14ff2346cb3818032bfe23d58e1f8e5f84",
+        "asset_path": "data/icon.png",
+        "bytes": 12052,
+        "sha256": "9e076c34e32a0b0ef35c62ebf6be8b5594a4601e7bcd478b681e9eff1f327973",
+        "package_license": "MIT OR Apache-2.0",
+        "notice_section_sha256": "538eda663b70446d8b94027395de93fce30bde46b3726620fcbee3d0acdafdae"
+      },
+      "executables": {
+        "earph": {
+          "sha256": "02aa06d38c76e4773b5182e80805a132dc61d43178e6a32c8485bbae94fd6c77",
+          "direct_dynamic_dependencies": [
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/usr/lib/libobjc.A.dylib",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libiconv.2.dylib"
+          ],
+          "tool_output_sha256": "83abd71ba09f2d98f72ea908b0e29f1f1bad81378199ef7964acdd2505333e10",
+          "eframe_icon_byte_offset": null
+        },
+        "earph-credential-helper": {
+          "sha256": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+          "direct_dynamic_dependencies": [
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libiconv.2.dylib",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "tool_output_sha256": "7d2ef6fd87867a7c97df20703510f7c3f774870a5af4c29cf8c1e71632c5eab7",
+          "eframe_icon_byte_offset": null
+        },
+        "earph-desktop": {
+          "sha256": "95397135f301983af730f6e6c56812c7dcb653e705e093baaf10e2442c56825a",
+          "direct_dynamic_dependencies": [
+            "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL",
+            "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+            "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libobjc.A.dylib",
+            "/usr/lib/libiconv.2.dylib",
+            "/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync",
+            "/System/Library/Frameworks/Combine.framework/Versions/A/Combine",
+            "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+            "/usr/lib/swift/libswiftCore.dylib",
+            "/usr/lib/swift/libswiftCoreAudio.dylib",
+            "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "/usr/lib/swift/libswiftCoreImage.dylib",
+            "/usr/lib/swift/libswiftDispatch.dylib",
+            "/usr/lib/swift/libswiftIOKit.dylib",
+            "/usr/lib/swift/libswiftMetal.dylib",
+            "/usr/lib/swift/libswiftOSLog.dylib",
+            "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "/usr/lib/swift/libswiftSpatial.dylib",
+            "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "/usr/lib/swift/libswiftXPC.dylib",
+            "/usr/lib/swift/libswift_Builtin_float.dylib",
+            "/usr/lib/swift/libswift_Concurrency.dylib",
+            "/usr/lib/swift/libswiftos.dylib",
+            "/usr/lib/swift/libswiftsimd.dylib"
+          ],
+          "tool_output_sha256": "b8144da450e677b87706859bbc5fc327730fae8bcdb07aaeb50b242d3fdc02db",
+          "eframe_icon_byte_offset": 49611751
+        },
+        "earph-engine": {
+          "sha256": "6bded22a2e6300726f0af96a1e377d042539aab94c4ab239de7dcee9953cc079",
+          "direct_dynamic_dependencies": [
+            "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/usr/lib/libobjc.A.dylib",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/usr/lib/libSystem.B.dylib",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/usr/lib/libiconv.2.dylib"
+          ],
+          "tool_output_sha256": "978ebc055aa7892daaf6ff5cbdea2eb1c2c485e17b9fcb1a5bc434d99ff9c743",
+          "eframe_icon_byte_offset": null
+        }
+      }
+    }
+  },
+  "limits": [
+    "Load commands do not include libraries opened at runtime, their transitive dependencies, or native objects linked statically. The records do not identify what libraries a particular installation loaded.",
+    "A match to the eframe archive and its package notice establishes provenance. It does not establish separate rights for a graphic or resolve the remaining distribution review."
+  ]
+}
