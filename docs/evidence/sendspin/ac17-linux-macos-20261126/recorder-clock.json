@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "source_commit": "39d4a9cdfd3b8e5c7b385b4d8084c7e213fb52bb",
+  "requirement_ids": [
+    "SRC-03",
+    "OUT-04"
+  ],
+  "acceptance_ids": [
+    "AC-17"
+  ],
+  "scope": "Recorder timestamp validation in the Sendspin loopback analyzer. Both operating systems analyzed the same generated stereo WAV and callback timelines through the public capture CLI.",
+  "input": {
+    "sample_rate_hz": 48000,
+    "frames": 48000,
+    "pattern_frames": 46080,
+    "nominal_period_frames": 512,
+    "host_tick_drift_ppm": 100,
+    "input_sha256": [
+      {
+        "capture.wav": "ad2820f3edece4f529af04c6b002f2e2fbfb7df75b2ec98f29bc4377d596e8cf",
+        "times.csv": "5fad6c249a256d3db2922eeeac74d06b5e37edecca04ed298aaae43d6b7f8c20",
+        "run.json": "b3d49a00c0c929a6de1bcd628795faaa184e21a9a27b7f68829142a7d9643c96"
+      },
+      {
+        "capture.wav": "ad2820f3edece4f529af04c6b002f2e2fbfb7df75b2ec98f29bc4377d596e8cf",
+        "times.csv": "37a39de4c19d0eb13ca637ea200b0e63ac9c320b9c0fd3c223ed08d3204c8037",
+        "run.json": "b3d49a00c0c929a6de1bcd628795faaa184e21a9a27b7f68829142a7d9643c96"
+      },
+      {
+        "capture.wav": "ad2820f3edece4f529af04c6b002f2e2fbfb7df75b2ec98f29bc4377d596e8cf",
+        "times.csv": "ad70c44789ffe7ed23187f18552688e1989fde05129a07e0200362d379583b24",
+        "run.json": "b3d49a00c0c929a6de1bcd628795faaa184e21a9a27b7f68829142a7d9643c96"
+      }
+    ]
+  },
+  "red": {
+    "log_sha256": "ace6c9f29b31eac1123b603bb19485b0c4b682ef76fbdf2143a3eda733104ab4",
+    "observed": "The original analyzer returned success for both the repeated tick and the backwards tick, despite intact frame counts."
+  },
+  "results": {
+    "linux": {
+      "observations_sha256": "b7d7599150c450be90a5d0062e0a5de8963d3d7eab3d26bc8c92d303885fe1d9",
+      "suite_log_sha256": "a195adb594afc902e08e4e9525b919e825c7cc4b03acddd66391b2004c617200",
+      "measured_offset_slope_us_per_s": 99.98883991592893,
+      "cli_results": [
+        {
+          "timeline": "drift",
+          "exit": 0,
+          "report_sha256": "cce5710a8cc7897bbff1d152e829d41c91fca5db98bfc63c600eb9f491935249"
+        },
+        {
+          "timeline": "repeated",
+          "exit": 4,
+          "report_sha256": "1f0e120d31e1dc656290288ee77ebeed07caa787cfa6eeaec9cbd922fae2c19a"
+        },
+        {
+          "timeline": "backward",
+          "exit": 4,
+          "report_sha256": "40e3eea92fa1395df065f953f097a5d096c2070c6007fea70cc1c66a81d8330e"
+        }
+      ]
+    },
+    "mac": {
+      "observations_sha256": "a54130e6d4e5f62f289ffbc3c1f0749b86aa71a3d728abfc03f43f357a42a52c",
+      "suite_log_sha256": "2c03b1db8d18418c531f701863f19cc4319135db4691f3958f76d7aa439807ce",
+      "measured_offset_slope_us_per_s": 99.98883991592892,
+      "cli_results": [
+        {
+          "timeline": "drift",
+          "exit": 0,
+          "report_sha256": "cfbd8b0cc24d90e9d7f99f978bb12b596ccfc573014fe6d2523356723f850a18"
+        },
+        {
+          "timeline": "repeated",
+          "exit": 4,
+          "report_sha256": "1f0e120d31e1dc656290288ee77ebeed07caa787cfa6eeaec9cbd922fae2c19a"
+        },
+        {
+          "timeline": "backward",
+          "exit": 4,
+          "report_sha256": "cba79d5f109dfdbe49814eac83b7772eb09a3da8fce868196518c69deda7555e"
+        }
+      ]
+    }
+  },
+  "contracts": [
+    "A continuously advancing clock with +100 ppm drift remains valid. Its measured offset slope was 99.99 microseconds per second on both systems.",
+    "With the identical WAV, one repeated or backwards callback timestamp made the CLI save an invalid report and exit 4. The report counted one nonadvancing timestamp."
+  ],
+  "verification": "Sixteen analyzer and capture-driver tests passed on Linux and arm64 macOS 27.2.1. The Mac run used Python 3.9.6. The three additional CLI trials per platform used loopback_capture.py analyze.",
+  "limits": "These generated timelines qualify the observation tool. They did not open an output, record a physical clock pair, or establish digital or acoustic synchronization."
+}

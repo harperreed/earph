@@ -523,7 +523,8 @@
         "evidence/sendspin/runtime-timing-native-linux-20261121.json",
         "evidence/network/sendspin-player-timeline-20261121.json",
         "docs/sendspin-runtime.md",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json"
       ]
     },
     {
@@ -726,7 +727,8 @@
         "evidence/local-playback/native-timing-observations-20261121.json",
         "evidence/local-playback/coreaudio-running-retreat-20261122.json",
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json"
       ]
     },
     {
@@ -2332,7 +2334,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json"
       ],
       "requirement_ids": [
         "SRC-03",

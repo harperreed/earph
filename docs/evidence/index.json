@@ -784,6 +784,10 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
+        "scope": "scoped"
       }
     ],
     "SRC-04": [
@@ -1045,6 +1049,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
         "scope": "scoped"
       }
     ],
@@ -3163,6 +3171,10 @@
     "AC-17": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
         "scope": "scoped"
       }
     ],
