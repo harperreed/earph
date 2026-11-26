@@ -42,7 +42,7 @@ pub fn compile_with_assets(
     context: &CompileContext,
     assets: &[FirCoefficients],
 ) -> Result<CompiledPlan, GraphError> {
-    compile_with_asset_admission(document, context, assets).map_err(|failure| failure.diagnostic)
+    compile_with_asset_admission(document, context, assets).map_err(|failure| *failure.diagnostic)
 }
 
 /// Include the required byte count when a declared memory limit prevents compilation.

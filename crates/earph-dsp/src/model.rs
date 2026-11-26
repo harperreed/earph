@@ -150,7 +150,7 @@ pub enum RequiredGraphMemory {
 
 #[derive(Debug)]
 pub struct GraphAdmissionError {
-    pub diagnostic: GraphError,
+    pub diagnostic: Box<GraphError>,
     pub required_memory: Option<RequiredGraphMemory>,
 }
 impl GraphAdmissionError {
@@ -159,7 +159,7 @@ impl GraphAdmissionError {
     ) -> Result<T, Self> {
         let mut required_memory = None;
         compile(&mut required_memory).map_err(|diagnostic| Self {
-            diagnostic,
+            diagnostic: Box::new(diagnostic),
             required_memory,
         })
     }

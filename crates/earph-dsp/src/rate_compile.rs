@@ -131,7 +131,7 @@ pub fn compile_stream(
     budget: StreamBudget,
 ) -> Result<CompiledStreamPlan, GraphError> {
     compile_stream_with_admission(document, context, assets, budget)
-        .map_err(|failure| failure.diagnostic)
+        .map_err(|failure| *failure.diagnostic)
 }
 
 /// Include the required byte count from the failing island or stream preflight.

@@ -1415,7 +1415,7 @@ impl GraphMemoryLimits {
         engine: Self,
         failure: earph_dsp::GraphAdmissionError,
     ) -> GraphError {
-        let mut diagnostic = failure.diagnostic;
+        let mut diagnostic = *failure.diagnostic;
         if let Some(reason) = failure
             .required_memory
             .and_then(|n| self.profile_error(engine, n))
