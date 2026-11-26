@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T16:58:22.777Z",
-  "headline": "On Linux, Play starts the song you highlight in the queue.",
+  "updated_at": "2026-11-26T17:27:14.533Z",
+  "headline": "Drop music files or folders into your queue on Linux and Mac.",
   "focus": "Normal PCM playback works in software tests with WAV, FLAC and AIFF files. Next we’ll switch tracks on Bluetooth headphones and listen for skips.",
-  "summary": "If another controller changes the selection before playback starts, Earph asks you to check the highlighted song and press Play again. If you moved a file, Earph asks you to find it and add it to the queue again. The installed player is still on hold. Earph cannot yet play DSD to a real DAC.",
+  "summary": "Dropping music adds songs to the queue without starting playback. On Linux, each row shows the track name and explains when Earph can’t read the file. Highlight a song and press Play to start it. The installed player is still on hold, and DSD playback to a real DAC remains unavailable.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Queue drops and readable track rows passed the desktop checks",
+      "detail": "The Linux workspace check passed with the two installer interruption tests excluded. Native Mac checks passed. Linux showed “Couldn’t read this file” for a missing track and stayed muted."
+    },
     {
       "title": "The installer timed out its own quit helper on Linux and Mac",
       "detail": "The helper stopped after five seconds while the same fixture owner stayed alive. Both disposable prefixes kept their files. A responsive quit then stopped the owner normally. On Mac the refusal returned in 5.061 seconds."
@@ -1779,6 +1783,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Files and folders arrive in drop order",
+      "detail": "A Linux drag added a file, a folder’s song and a third file in order. The Mac app registered its drop destination and processed the same sequence in a private test. A Finder drag remains untested."
+    },
     {
       "title": "Linux Play follows the highlighted song",
       "detail": "The Linux desktop started the selected song. When another controller changed the selection before playback started, Earph stopped the request and asked the listener to check the song. A missing file prompted the listener to find it and add it again."
