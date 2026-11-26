@@ -44,7 +44,6 @@
       "physical_setup"
     ],
     "SAFE-01": [
-      "software_record",
       "physical_setup"
     ],
     "SAFE-03": [
@@ -1530,6 +1529,10 @@
       },
       {
         "record": "docs/evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/ac33-linux-20261126/upnp-maximum-volume.json",
         "scope": "scoped"
       }
     ],
@@ -3172,6 +3175,10 @@
       },
       {
         "record": "docs/evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/ac33-linux-20261126/upnp-maximum-volume.json",
         "scope": "scoped"
       }
     ],

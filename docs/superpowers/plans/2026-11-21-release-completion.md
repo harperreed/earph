@@ -595,7 +595,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `DSP-06` | implemented / partial | No AC-30 round-trip record exists for current source. | a |
 | `DSP-07` | implemented / partial | No AC-31 record exists. A measurement impulse response is identified by its manifest only. | a |
 | `DSP-08` | in_progress / partial | The named latency modes change nothing. The two-hour endurance run needs reference hardware. | a, b |
-| `SAFE-01` | implemented / partial | No run changes volume from several controllers at once (AC-33). AC-14 needs two physical outputs. | a, b |
+| `SAFE-01` | implemented / partial | The GUI and CLI preserve mute during concurrent changes. [UPnP respects the local cap](../../evidence/safety/ac33-linux-20261126/upnp-maximum-volume.json). Two physical outputs remain for reconnect and level checks. | b |
 | `SAFE-02` | in_progress / partial | Saturation changes no fidelity status. No owner test injects a non-finite sample. | a |
 | `SAFE-03` | in_progress / partial | Hardware volume is refused as unsupported. Its test needs a device with hardware volume. | a, b |
 | `SAFE-04` | in_progress / partial | Mute closes the output; no DSD-aware transition is verified. That needs a qualified DSD endpoint. | b |

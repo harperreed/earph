@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "scoped",
+  "tested_scope": "An authorized UPnP controller issues maximum volume and reads an allowed level from a muted renderer with a reduced software cap.",
+  "requirement_ids": [
+    "SAFE-01"
+  ],
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "product_source_commit": "7bce98901ecbeffc85efda9f73c71c0ecc39630c",
+  "test_source_commit": "39e828677b99490d61a7f9908029f923cf136fb6",
+  "fixture": "Real local owner, HTTP media source, SOAP RenderingControl, pinned DSP graph and file/null ALSA output.",
+  "command": "cargo test --locked -p earph-engine --lib host::renderer_ownership::real_owner_soap_playback_uses_pinned_graph_and_shared_worker -- --exact --nocapture",
+  "observations": [
+    {
+      "local_cap_db": -20,
+      "action": "SetVolume",
+      "requested_volume": 30700,
+      "requested_db": 0,
+      "http_status": 500,
+      "upnp_fault": 501,
+      "unchanged": [
+        "output",
+        "volume_policy",
+        "software_gain_db",
+        "software_gain_zero",
+        "muted"
+      ]
+    },
+    {
+      "local_cap_db": -20,
+      "action": "SetVolumeDB",
+      "requested_db": -30,
+      "http_status": 200,
+      "owner_gain_db": -30,
+      "muted": true,
+      "get_volume_db_units": -7680
+    },
+    {
+      "local_cap_db": 0,
+      "action": "SetVolume",
+      "requested_volume": 30700,
+      "http_status": 200,
+      "owner_gain_db": 0,
+      "muted": true,
+      "get_volume_units": 30700
+    }
+  ],
+  "artifacts": {
+    "focused_test_log_sha256": "8f79ab2514e6700e5122451b3edec4c9efb550d0fcbe7312cb25a2ad585f8952",
+    "child_stdout_sha256": "fecd8f1afca7c056fc01c658f3f29a8c612687068c9c4d85534e8134da4a66ad",
+    "capture_after_cap_restoration": {
+      "bytes": 5376,
+      "sha256": "a1ada0ccbc3b2cfae1b7392871161539c951ce50d54b3bde31eeea0693da2203",
+      "pcm_sample_counts": {
+        "15770": 2688
+      }
+    }
+  },
+  "related_software_coverage": [
+    "volume-policy-tests.json",
+    "live-gui-cli-mute.json",
+    "gain-ledger.json",
+    "../../local-playback/ac14-linux-20261126/safety-event-log.json",
+    "../fixed-arming-read-macos-20261126/native-controls.json"
+  ],
+  "remaining": "Actual level, routing and fixed-output rearming through a two-output reconnect still require devices. The capture followed the cap-restoration step."
+}
