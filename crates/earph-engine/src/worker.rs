@@ -26,6 +26,7 @@ mod dsd;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/dsd_tests.rs"]
 mod dsd_tests;
+mod event_delivery;
 mod load;
 mod network;
 #[cfg(all(test, target_os = "linux"))]
@@ -255,8 +256,10 @@ impl SourceTerminalToken {
 }
 
 pub(crate) struct Worker {
-    sender: SyncSender<Action>,
-    pub events: Receiver<Event>,
+    sender: SyncSender<(Action, u64)>,
+    pub events: event_delivery::HostEvents,
+    event_pressure: Arc<event_delivery::Admission>,
+    shutdown_sent: bool,
     queued: Arc<AtomicUsize>,
     retiring: Arc<AtomicBool>,
     cancel: Option<Arc<AtomicBool>>,
@@ -268,8 +271,11 @@ pub(crate) struct Worker {
 }
 impl Worker {
     pub fn spawn() -> Self {
+        Self::with_event_capacity(1024)
+    }
+    fn with_event_capacity(capacity: usize) -> Self {
         let (sender, receiver) = mpsc::sync_channel(COMMANDS);
-        let (events, event_receiver) = mpsc::sync_channel(1024);
+        let (event_receiver, events) = event_delivery::Delivery::channel(capacity);
         let queued = Arc::new(AtomicUsize::new(0));
         let retiring = Arc::new(AtomicBool::new(false));
         let view = Arc::new(Mutex::new(PlanView::default()));
@@ -280,11 +286,23 @@ impl Worker {
         let retirement = retiring.clone();
         let shutting_down = Arc::new(AtomicBool::new(false));
         let leaving = shutting_down.clone();
-        let join =
-            thread::spawn(move || run(receiver, events, q, v, observations, (retirement, leaving)));
+        let event_pressure = Arc::new(event_delivery::Admission::new());
+        let pressure = event_pressure.clone();
+        let join = thread::spawn(move || {
+            run(
+                receiver,
+                events,
+                q,
+                v,
+                observations,
+                (retirement, leaving, pressure),
+            )
+        });
         Self {
             sender,
             events: event_receiver,
+            event_pressure,
+            shutdown_sent: false,
             queued,
             retiring,
             cancel: None,
@@ -295,7 +313,9 @@ impl Worker {
         }
     }
     pub fn has_capacity_for(&self, safety: bool, actions: usize) -> bool {
-        (safety || !self.retiring.load(Ordering::Acquire))
+        !self.shutdown_sent
+            && self.event_pressure.allows(safety, actions)
+            && (safety || !self.retiring.load(Ordering::Acquire))
             && self
                 .queued
                 .load(Ordering::Acquire)
@@ -323,15 +343,16 @@ impl Worker {
             .ok_or_else(|| EngineError::new(ErrorCode::StaleSession, "source is unavailable"))
     }
     pub fn send(&mut self, action: Action) -> Result<(), EngineError> {
-        if matches!(action, Action::RetireNetwork(_)) {
-            self.retiring.store(true, Ordering::Release);
-        }
         let safety = action.is_safety();
         let reserved = safety
             || matches!(
                 action,
                 Action::AcknowledgeSourceTerminal(_) | Action::AcknowledgeDsdRetirement(_)
             );
+        if self.shutdown_sent {
+            return Err(FAILED);
+        }
+        let ending = matches!(action, Action::Shutdown);
         if self.queued.load(Ordering::Acquire)
             >= if reserved {
                 COMMANDS
@@ -343,6 +364,17 @@ impl Worker {
                 self.cancel_active();
             }
             return Err(BUSY);
+        }
+        // A start admitted before pressure cannot reopen after delivery resumes.
+        let generation = self.event_pressure.generation();
+        if !ending && let Err(error) = self.event_pressure.admit(reserved) {
+            if safety {
+                self.cancel_active();
+            }
+            return Err(error);
+        }
+        if matches!(action, Action::RetireNetwork(_)) {
+            self.retiring.store(true, Ordering::Release);
         }
         if matches!(
             action,
@@ -364,13 +396,14 @@ impl Worker {
             self.cancel = Some(cancel.clone());
         }
         self.queued.fetch_add(1, Ordering::AcqRel);
-        if self.sender.try_send(action).is_err() {
+        if self.sender.try_send((action, generation)).is_err() {
             self.queued.fetch_sub(1, Ordering::AcqRel);
             if safety {
                 self.cancel_active();
             }
             return Err(FAILED);
         }
+        self.shutdown_sent = ending;
         Ok(())
     }
 }
@@ -381,9 +414,16 @@ impl Drop for Worker {
             cancel.store(true, Ordering::Release);
         }
         let (_, replacement) = mpsc::sync_channel(1);
-        drop(std::mem::replace(&mut self.events, replacement));
-        self.queued.fetch_add(1, Ordering::AcqRel);
-        let _ = self.sender.send(Action::Shutdown);
+        drop(std::mem::replace(
+            &mut self.events,
+            event_delivery::HostEvents::new(replacement),
+        ));
+        if !self.shutdown_sent {
+            self.queued.fetch_add(1, Ordering::AcqRel);
+            let _ = self
+                .sender
+                .send((Action::Shutdown, self.event_pressure.generation()));
+        }
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
@@ -1984,6 +2024,9 @@ impl Playback {
                                 },
                             )?;
                         }
+                        if self.current.packet.is_none() {
+                            return Ok(false);
+                        }
                     } else {
                         let Ok(view) = self.view.try_lock() else {
                             return Ok(false);
@@ -2480,12 +2523,18 @@ fn action_failure(
         *stopped = Some((context, observation.into(), close_error));
         return;
     }
+    let mut error = error;
     let observation = playback.take().map(|source| {
         let ActiveSource::Pcm(mut current) = source else {
             unreachable!("DSD failure handled above")
         };
         let mut observation = current.failure_observation();
-        let _ = current.output.stop();
+        let closed = current.output.stop();
+        if error == event_delivery::EXHAUSTED
+            && let Err(fault) = closed
+        {
+            error = fault;
+        }
         current.refresh_activity(&mut observation);
         clear_reservation(&current.view, current.epochs());
         settings = Some(current.failure_context(settings.take()));
@@ -2566,13 +2615,18 @@ fn stop_source(
     }
 }
 fn run(
-    receiver: Receiver<Action>,
-    events: SyncSender<Event>,
+    receiver: Receiver<(Action, u64)>,
+    (events, mut delivery): (SyncSender<Event>, event_delivery::Delivery),
     queued: Arc<AtomicUsize>,
     view: Arc<Mutex<PlanView>>,
     progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
-    (retiring, shutting_down): (Arc<AtomicBool>, Arc<AtomicBool>),
+    (retiring, shutting_down, pressure): (
+        Arc<AtomicBool>,
+        Arc<AtomicBool>,
+        Arc<event_delivery::Admission>,
+    ),
 ) {
+    let mut last_retire_error = None;
     let mut playback: Option<ActiveSource> = None;
     let mut stopped: Option<StoppedSource> = None;
     let mut terminal: Option<SourceTerminal> = None;
@@ -2584,16 +2638,80 @@ fn run(
     // The close failure of a source that a Sendspin takeover retired, until that start arrives.
     let mut takeover_failure: Option<EngineError> = None;
     loop {
-        dsd_retirement.report(&events);
-        if let Some(closing) = network_retirement.as_ref() {
+        // A failed publication between a command and rendering must retire the source even
+        // if the host has already resumed by the next turn.
+        if delivery.blocked && !delivery.stopped {
+            delivery.stopped = true;
+            let error = event_delivery::EXHAUSTED;
+            if let Some(current) = playback
+                .as_mut()
+                .and_then(ActiveSource::pcm_mut)
+                .filter(|p| p.is_network())
+            {
+                current.http_cancel();
+                let error = current.output.stop().err().unwrap_or(error);
+                if !network_terminal_reported {
+                    let _ = current.emit_network(
+                        &events,
+                        earph_core::network_source::NetworkEventKind::Failed { code: error.code },
+                    );
+                    network_terminal_reported = true;
+                }
+            } else if playback.is_some() {
+                action_failure(
+                    &mut playback,
+                    &mut stopped,
+                    &mut terminal,
+                    None,
+                    error,
+                    FailureContext {
+                        retirement: Some(&mut dsd_retirement),
+                        ..FailureContext::default()
+                    },
+                    &events,
+                );
+            }
+            if let Some(preparing) = &network_preparation
+                && !network_terminal_reported
+            {
+                preparing
+                    .source
+                    .cancellation()
+                    .store(true, Ordering::Release);
+                let _ = network::preparation_failed(
+                    &preparing.settings,
+                    &preparing.source.context,
+                    error,
+                    &events,
+                );
+                network_terminal_reported = true;
+            }
+        }
+        if !delivery.flush(&pressure) {
+            break;
+        }
+        if delivery.blocked && !delivery.stopped {
+            continue;
+        }
+        if !delivery.blocked {
+            dsd_retirement.report(&events);
+        }
+        if let Some(closing) = network_retirement.as_ref()
+            && (!delivery.blocked || last_retire_error.is_none())
+        {
             match network::retire_owned(&mut playback, &mut network_preparation, closing) {
                 Ok(ack) => {
                     let _ = emit(&events, Event::NetworkRetired(ack));
                     network_retirement = None;
+                    last_retire_error = None;
                     retiring.store(false, Ordering::Release);
                     network_terminal_reported = false;
                 }
-                Err(error) if error.code != ErrorCode::SourceBusy => {
+                Err(error)
+                    if error.code != ErrorCode::SourceBusy
+                        && last_retire_error != Some(error.code) =>
+                {
+                    last_retire_error = Some(error.code);
                     let _ = emit(
                         &events,
                         Event::Network(
@@ -2615,39 +2733,96 @@ fn run(
                 Err(_) => {}
             }
         }
-        let action = if network_retirement.is_none() && deferred_start.is_some() {
-            deferred_start.take()
-        } else if playback.is_some()
-            || network_preparation.is_some()
-            || network_retirement.is_some()
-        {
-            match receiver.try_recv() {
-                Ok(action) => Some(action),
-                Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => break,
-            }
-        } else if dsd_retirement.failure.is_some() {
-            match receiver.recv_timeout(Duration::from_millis(10)) {
-                Ok(action) => Some(action),
-                Err(mpsc::RecvTimeoutError::Timeout) => None,
-                Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            }
-        } else {
-            match receiver.recv() {
-                Ok(action) => Some(action),
-                Err(_) => break,
-            }
-        };
-        if let Some(action) = action {
-            if matches!(
-                action,
-                Action::Start { .. } | Action::StartNetwork { .. } | Action::StartSendspin { .. }
-            ) && network_retirement.is_some()
+        if !delivery.flush(&pressure) {
+            break;
+        }
+        if delivery.blocked && !delivery.stopped {
+            continue;
+        }
+        let action =
+            if (network_retirement.is_none() || delivery.blocked) && deferred_start.is_some() {
+                deferred_start.take()
+            } else if delivery.blocked {
+                match receiver.recv_timeout(Duration::from_millis(1)) {
+                    Ok(action) => Some(action),
+                    Err(mpsc::RecvTimeoutError::Timeout) => None,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            } else if playback.is_some()
+                || network_preparation.is_some()
+                || network_retirement.is_some()
             {
-                deferred_start = Some(action);
+                match receiver.try_recv() {
+                    Ok(action) => Some(action),
+                    Err(TryRecvError::Empty) => None,
+                    Err(TryRecvError::Disconnected) => break,
+                }
+            } else if dsd_retirement.failure.is_some() {
+                match receiver.recv_timeout(Duration::from_millis(10)) {
+                    Ok(action) => Some(action),
+                    Err(mpsc::RecvTimeoutError::Timeout) => None,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            } else {
+                match receiver.recv() {
+                    Ok(action) => Some(action),
+                    Err(_) => break,
+                }
+            };
+        if let Some((action, generation)) = action {
+            let refuse_start = delivery.blocked || generation != pressure.generation();
+            if !refuse_start
+                && matches!(
+                    action,
+                    Action::Start { .. }
+                        | Action::StartNetwork { .. }
+                        | Action::StartSendspin { .. }
+                )
+                && network_retirement.is_some()
+            {
+                deferred_start = Some((action, generation));
                 continue;
             }
             queued.fetch_sub(1, Ordering::AcqRel);
+            if refuse_start {
+                match &action {
+                    Action::Start { settings, .. } => {
+                        retain_source_failure(
+                            &mut terminal,
+                            settings,
+                            event_delivery::EXHAUSTED,
+                            None,
+                            &events,
+                        );
+                        continue;
+                    }
+                    Action::StartNetwork {
+                        settings, context, ..
+                    } => {
+                        let _ = network::preparation_failed(
+                            settings,
+                            context,
+                            event_delivery::EXHAUSTED,
+                            &events,
+                        );
+                        continue;
+                    }
+                    Action::StartSendspin {
+                        settings,
+                        observation,
+                        ..
+                    } => {
+                        sendspin::refuse_start(
+                            settings.snapshot.epochs,
+                            observation,
+                            event_delivery::EXHAUSTED,
+                            &events,
+                        );
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
             if matches!(action, Action::Start { .. } | Action::Shutdown) {
                 terminal = None;
             }
@@ -2912,7 +3087,14 @@ fn run(
                     dsd_retirement.acknowledge(&token);
                     Ok(())
                 }
-                Action::Shutdown => break,
+                Action::Shutdown => {
+                    shutting_down.store(true, Ordering::Release);
+                    drop(network_preparation.take());
+                    drop(playback.take());
+                    drop(events);
+                    delivery.finish();
+                    break;
+                }
                 Action::Stop(request) => stop_source(
                     request,
                     &mut playback,
@@ -3097,7 +3279,10 @@ fn run(
                 }
             }
         }
-        if network_retirement.is_some() {
+        if !delivery.flush(&pressure) {
+            break;
+        }
+        if delivery.blocked || network_retirement.is_some() {
             continue;
         }
         if !network_terminal_reported && let Some(preparing) = &mut network_preparation {
@@ -3384,6 +3569,207 @@ pub(crate) mod tests {
         }
     }
     #[test]
+    fn held_lifecycle_fifo_preserves_order_and_accepts_stop_before_drain() {
+        let mut worker = Worker::with_event_capacity(1);
+        for stream in 1..=3 {
+            let mut stopped = settings(true);
+            stopped.snapshot.epochs.stream = stream;
+            worker
+                .send(Action::Stop(StopRequest {
+                    request_id: RequestId::new(format!("stop-{stream}")).unwrap(),
+                    settings: stopped,
+                }))
+                .unwrap();
+        }
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while worker.queued.load(Ordering::Acquire) != 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(
+            worker.queued.load(Ordering::Acquire),
+            0,
+            "an earlier full event FIFO blocked a later accepted Stop"
+        );
+        for stream in 1..=3 {
+            assert!(matches!(worker.events.recv_timeout(Duration::from_secs(2)),
+                Ok(Event::Stopped{epochs,..}) if epochs.stream==stream));
+        }
+    }
+
+    #[test]
+    fn lifecycle_pressure_bounds_admission_and_drains_before_shutdown() {
+        let mut worker = Worker::with_event_capacity(1);
+        let stop = |stream| {
+            let mut settings = settings(true);
+            settings.snapshot.epochs.stream = stream;
+            Action::Stop(StopRequest {
+                request_id: RequestId::new(format!("stop-{stream}")).unwrap(),
+                settings,
+            })
+        };
+        let wait = |predicate: &dyn Fn() -> bool| {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !predicate() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(1));
+            }
+            assert!(predicate());
+        };
+        worker.send(stop(1)).unwrap();
+        worker.send(stop(2)).unwrap();
+        wait(&|| !worker.event_pressure.allows(false, 1));
+        assert_eq!(
+            worker
+                .send(Action::Seek {
+                    settings: settings(false),
+                    position: 0
+                })
+                .unwrap_err()
+                .code,
+            ErrorCode::ResourceBudgetExceeded
+        );
+        // Every admitted Stop runs while its receipts remain unread. Capacity can
+        // only return after delivery, including for an explicitly shutting-down owner.
+        for stream in 3..=COMMANDS as u64 + 2 {
+            assert!(worker.has_capacity_for(true, 1));
+            worker.send(stop(stream)).unwrap();
+            wait(&|| worker.queued.load(Ordering::Acquire) == 0);
+        }
+        assert!(!worker.has_capacity_for(true, 1));
+        assert_eq!(worker.send(stop(999)).unwrap_err().code, BUSY.code);
+        worker.announce_shutdown();
+        worker.send(Action::Shutdown).unwrap();
+        wait(&|| worker.queued.load(Ordering::Acquire) == 0);
+        wait(&|| worker.join.as_ref().unwrap().is_finished());
+        assert!(worker.send(stop(1000)).is_err());
+        for stream in 1..=COMMANDS as u64 + 2 {
+            assert!(
+                matches!(worker.events.recv_timeout(Duration::from_secs(2)), Ok(Event::Stopped { epochs, .. }) if epochs.stream==stream)
+            );
+        }
+        wait(&|| worker.join.as_ref().unwrap().is_finished());
+    }
+
+    #[test]
+    fn lifecycle_pressure_retires_old_start_admissions_after_reader_recovery() {
+        let (mut worker, receiver) = admission();
+        let mut source = settings(false);
+        source.snapshot.session_id = Some(SessionId::new("old-start").unwrap());
+        source.snapshot.active_entry_id = Some(QueueEntryId::new("old-entry").unwrap());
+        source.snapshot.source = Some(SourceKind::LocalFile);
+        worker
+            .send(Action::Start {
+                settings: source.clone(),
+                entries: vec![],
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        // Move the already-admitted start across a full queue and reader recovery.
+        // A deferred start carries this same generation, regardless of intervening safety controls.
+        worker.event_pressure.hold();
+        worker.event_pressure.resume();
+        let stop = RequestId::new("stop-old-start").unwrap();
+        worker
+            .send(Action::Stop(StopRequest {
+                request_id: stop.clone(),
+                settings: source,
+            }))
+            .unwrap();
+        worker.send(Action::Shutdown).unwrap();
+        let (host, delivery) = event_delivery::Delivery::channel(8);
+        run(
+            receiver,
+            delivery,
+            worker.queued.clone(),
+            worker.view.clone(),
+            worker.progress.clone(),
+            (
+                worker.retiring.clone(),
+                worker.shutting_down.clone(),
+                worker.event_pressure.clone(),
+            ),
+        );
+        let Event::Failed {
+            token: Some(token),
+            error,
+            ..
+        } = host.try_recv().unwrap()
+        else {
+            panic!("missing original failure");
+        };
+        assert_eq!(error.code, ErrorCode::ResourceBudgetExceeded);
+        assert!(
+            matches!(host.try_recv(), Ok(Event::StopFailed {request, token: bound, error, ..}) if request.request_id == stop && token == bound && error.code == ErrorCode::ResourceBudgetExceeded)
+        );
+        assert!(matches!(host.try_recv(), Err(TryRecvError::Disconnected)));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn lifecycle_pressure_stops_prepared_pcm_and_binds_its_failure_to_stop() {
+        let (settings, queue) = local_source_fixture(1);
+        let mut worker = Worker::with_event_capacity(1);
+        let capture = Path::new(&queue.snapshot().entries[0].path).with_file_name("output.pcm");
+        worker.view.lock().unwrap().publish(queue.snapshot());
+        worker
+            .send(Action::Start {
+                settings: settings.clone(),
+                entries: queue.snapshot().entries,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while worker.event_pressure.allows(false, 1) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+        // Hold the host across preparation, so Ready cannot enter the one-slot lifecycle FIFO.
+        assert!(!worker.event_pressure.allows(false, 1));
+        let stop_id = RequestId::new("stop-after-lifecycle-pressure").unwrap();
+        worker
+            .send(Action::Stop(StopRequest {
+                request_id: stop_id.clone(),
+                settings: settings.clone(),
+            }))
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while worker.queued.load(Ordering::Acquire) != 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(
+            worker.queued.load(Ordering::Acquire),
+            0,
+            "Stop did not reach the safely closed source"
+        );
+        let mut events = Vec::new();
+        loop {
+            let event = worker.events.recv_timeout(Duration::from_secs(2)).unwrap();
+            let done = matches!(event, Event::StopFailed { .. });
+            events.push(event);
+            if done {
+                break;
+            }
+        }
+        assert!(events.iter().any(|e| matches!(e, Event::Ready { .. })));
+        assert!(!events.iter().any(|e| matches!(e, Event::Started { .. })));
+        let failed = events
+            .iter()
+            .find_map(|e| match e {
+                Event::Failed {
+                    token: Some(t),
+                    error,
+                    observation: Some(o),
+                    ..
+                } if error.code == ErrorCode::ResourceBudgetExceeded => Some((t, o)),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(failed.1.pcm().unwrap().submitted_frames, 0);
+        assert_eq!(std::fs::metadata(capture).unwrap().len(), 0);
+        assert!(
+            matches!(events.last(),Some(Event::StopFailed{request,token,error,..}) if request.request_id==stop_id && token==failed.0 && error.code==ErrorCode::ResourceBudgetExceeded)
+        );
+    }
+
+    #[test]
     fn graph_source_token_tracks_actual_start_replacement_and_cancellation() {
         let (mut worker, _receiver) = admission();
         assert_eq!(
@@ -3422,13 +3808,15 @@ pub(crate) mod tests {
             ErrorCode::StaleSession
         );
     }
-    pub(super) fn admission() -> (Worker, Receiver<Action>) {
+    pub(super) fn admission() -> (Worker, Receiver<(Action, u64)>) {
         let (sender, receiver) = mpsc::sync_channel(COMMANDS);
         let (_, events) = mpsc::sync_channel(1);
         (
             Worker {
                 sender,
-                events,
+                events: event_delivery::HostEvents::new(events),
+                event_pressure: Arc::new(event_delivery::Admission::new()),
+                shutdown_sent: false,
                 queued: Arc::new(AtomicUsize::new(0)),
                 retiring: Arc::new(AtomicBool::new(false)),
                 cancel: None,
@@ -5723,6 +6111,51 @@ pub(crate) mod tests {
             assert_eq!(current.failure_observation(), expected);
         }
         #[test]
+        fn lifecycle_pressure_preserves_the_pcm_close_fault_and_stop_binding() {
+            let (current, events, receiver, _) = staged_streaming_playback();
+            let (current, _) = attach(current, true, false);
+            let settings = current.failure_context(None);
+            let view = current.view.clone();
+            let mut playback = Some(ActiveSource::Pcm(Box::new(current)));
+            let mut terminal = None;
+            let mut stopped = None;
+            receiver.try_iter().for_each(drop);
+            action_failure(
+                &mut playback,
+                &mut stopped,
+                &mut terminal,
+                None,
+                event_delivery::EXHAUSTED,
+                FailureContext::default(),
+                &events,
+            );
+            let Event::Failed {
+                token: Some(token),
+                error,
+                ..
+            } = receiver.try_recv().unwrap()
+            else {
+                panic!("expected PCM failure");
+            };
+            assert_eq!(error.code, ErrorCode::OutputFault);
+            let request_id = RequestId::new("stop-after-native-fault").unwrap();
+            stop_source(
+                StopRequest {
+                    request_id: request_id.clone(),
+                    settings,
+                },
+                &mut playback,
+                &mut stopped,
+                &mut terminal,
+                &view,
+                &events,
+            )
+            .unwrap();
+            assert!(
+                matches!(receiver.try_recv(), Ok(Event::StopFailed {request, token: bound, error, ..}) if request.request_id == request_id && token == bound && error.code == ErrorCode::OutputFault)
+            );
+        }
+        #[test]
         fn natural_completion_retains_the_closed_activity_sample() {
             let (current, events, _receiver) = streaming_playback();
             let (mut current, sample) = attach(current, false, false);
@@ -6875,7 +7308,7 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             ErrorCode::SourceBusy
         );
         assert!(!cancel.load(Ordering::Acquire));
-        let actions: Vec<_> = receiver.try_iter().collect();
+        let actions: Vec<_> = receiver.try_iter().map(|(action, _)| action).collect();
         assert_eq!(actions.len(), 64);
         worker.queued.store(32, Ordering::Release);
         worker
@@ -6886,11 +7319,11 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             .unwrap();
         assert!(matches!(
             receiver.try_recv(),
-            Ok(Action::AcknowledgeSourceTerminal(_))
+            Ok((Action::AcknowledgeSourceTerminal(_), _))
         ));
         assert!(matches!(
             receiver.try_recv(),
-            Ok(Action::AcknowledgeDsdRetirement(_))
+            Ok((Action::AcknowledgeDsdRetirement(_), _))
         ));
         assert!(!cancel.load(Ordering::Acquire));
     }
@@ -6988,7 +7421,7 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             request_id: RequestId::new("reserved-stop").unwrap(),
             settings: settings(true),
         }));
-        let actions: Vec<_> = receiver.try_iter().collect();
+        let actions: Vec<_> = receiver.try_iter().map(|(action, _)| action).collect();
         assert!(mute.is_ok(), "ordinary commands blocked mute: {mute:?}");
         assert!(stop.is_ok(), "ordinary commands blocked stop: {stop:?}");
         assert!(cancel.load(Ordering::Acquire));
@@ -7021,7 +7454,7 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
         assert_eq!(error.code, ErrorCode::SourceBusy);
         assert!(cancel.load(Ordering::Acquire));
         assert_eq!(worker.queued.load(Ordering::Acquire), 64);
-        let actions: Vec<_> = receiver.try_iter().collect();
+        let actions: Vec<_> = receiver.try_iter().map(|(action, _)| action).collect();
         assert_eq!(actions.len(), 64);
         assert!(
             !actions

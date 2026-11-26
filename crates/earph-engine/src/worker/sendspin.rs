@@ -533,7 +533,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         // A closed source holds no anchor. Its cumulative timing facts stay readable.
         self.scheduler.reset();
         self.published = self.observed(SendspinTransportPhase::Closed);
-        let event = self.event(error.or(stopped.err()).map(|error| error.code));
+        let event = self.event(stopped.err().or(error).map(|error| error.code));
         report_closed(&self.shared, event, &self.events);
         stopped
     }

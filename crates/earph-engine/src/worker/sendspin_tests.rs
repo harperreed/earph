@@ -241,6 +241,14 @@ impl Bench {
     }
     /// Starts a source that a reconnect hands this server stage.
     fn start_at(settings: Settings, server_volume: u8, server_muted: bool) -> Self {
+        Self::with_worker(settings, server_volume, server_muted, Worker::spawn())
+    }
+    fn with_worker(
+        settings: Settings,
+        server_volume: u8,
+        server_muted: bool,
+        mut worker: Worker,
+    ) -> Self {
         let (listener, domain, network, handle) = player_connection();
         let transport = handle.observer();
         let observation = Arc::new(Mutex::new(SendspinSourceObservation {
@@ -248,7 +256,6 @@ impl Bench {
             server_muted,
             ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
         }));
-        let mut worker = Worker::spawn();
         worker
             .send(Action::StartSendspin {
                 settings,
@@ -395,6 +402,7 @@ fn assert_capture(capture: &[u8], parts: &[&[u8]], timing: SendspinTiming) {
 /// The file device never underruns, so this seam stands in for the native failure.
 /// It fails this many writes as underruns do. Recovery reprepares the real ALSA output.
 static UNDERRUNS: AtomicUsize = AtomicUsize::new(0);
+static FAIL_CLOSE: AtomicBool = AtomicBool::new(false);
 /// Fails this many writes that carry an audible frame, so the failure never hits idle silence.
 static AUDIBLE_UNDERRUNS: AtomicUsize = AtomicUsize::new(0);
 /// A nonzero value puts a clock in front of the next opened output. It is the start time in ms.
@@ -731,7 +739,14 @@ impl Output for UnderrunSeam {
         self.inner.wait()
     }
     fn stop(&mut self) -> Result<(), EngineError> {
-        self.inner.stop()
+        self.inner.stop()?;
+        if FAIL_CLOSE.swap(false, Ordering::AcqRel) {
+            return Err(EngineError::new(
+                ErrorCode::OutputFault,
+                "controlled native close failure",
+            ));
+        }
+        Ok(())
     }
 }
 /// Returns after the worker applied these settings.
@@ -1332,6 +1347,58 @@ fn a_source_that_a_reconnect_starts_declares_the_server_stage_that_it_was_handed
         capture.iter().all(|byte| *byte == 0),
         "the handed mute held"
     );
+}
+
+#[test]
+fn held_lifecycle_reader_closes_sendspin_before_it_resumes() {
+    let Some(directory) =
+        isolate("worker::sendspin_tests::held_lifecycle_reader_closes_sendspin_before_it_resumes")
+    else {
+        return;
+    };
+    for (fail_close, expected) in [
+        (false, ErrorCode::ResourceBudgetExceeded),
+        (true, ErrorCode::OutputFault),
+    ] {
+        FAIL_CLOSE.store(fail_close, Ordering::Release);
+        let mut bench = Bench::with_worker(
+            settings("capture"),
+            100,
+            false,
+            Worker::with_event_capacity(1),
+        );
+        // Preparing occupies the host slot. This real unsupported seek adds a distinct transition.
+        bench
+            .worker
+            .send(Action::Seek {
+                settings: settings("capture"),
+                position: 1,
+            })
+            .unwrap();
+        wait("pressure closes the source before any host read", || {
+            bench.observed().phase == SendspinTransportPhase::Closed
+        });
+        let closed = bench.observed();
+        assert_eq!(closed.submitted_frames, 0);
+        assert_eq!(bench.reported(), (SendspinTransportPhase::Preparing, None));
+        assert_eq!(
+            bench.reported(),
+            (
+                SendspinTransportPhase::Preparing,
+                Some(ErrorCode::CapabilityUnsupported)
+            )
+        );
+        assert_eq!(
+            bench.reported(),
+            (SendspinTransportPhase::Closed, Some(expected))
+        );
+        assert_eq!(closed, bench.observed());
+        assert_eq!(
+            fs::metadata(directory.join("capture.pcm")).unwrap().len(),
+            0
+        );
+        bench.retire();
+    }
 }
 
 #[test]

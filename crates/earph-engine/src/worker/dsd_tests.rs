@@ -1078,7 +1078,7 @@ fn cancelled_dsd_close_failure_survives_before_the_queued_start_is_read() {
     let Action::Start {
         settings: queued_settings,
         ..
-    } = queued.recv().unwrap()
+    } = queued.recv().unwrap().0
     else {
         panic!("expected the real admitted replacement Start");
     };

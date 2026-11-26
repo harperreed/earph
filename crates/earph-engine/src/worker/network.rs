@@ -361,6 +361,9 @@ impl Playback {
     fn network_context(&self) -> &NetworkSourceContext {
         &self.http_source().context
     }
+    pub(super) fn http_cancel(&self) {
+        self.http_source().cancel.store(true, Ordering::Release);
+    }
     fn http_source(&self) -> &HttpSource {
         match &self.current.file {
             Reader::Http(source) => source,
