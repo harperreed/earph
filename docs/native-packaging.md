@@ -181,7 +181,7 @@ earph-harness package-recover   --prefix DIR [--dry-run]
 | `--package DIR` | A candidate directory that `package-verify` accepts. |
 | `--prefix DIR` | An existing absolute directory without symlink components. Linux: the candidate's `linux_final_prefix`. macOS: the directory that receives `Earph.app`, such as `$HOME/Applications`. |
 | `--dry-run` | Run every check and print the plan. It creates only the state directory and its lock file. |
-| `--stop-owner` | If an installed product runs, run the installed `earph quit` and wait five seconds. |
+| `--stop-owner` | If an installed product runs, give the installed `earph quit` helper five seconds to respond. |
 | `--runtime DIR` | Pass `--runtime DIR` to that `earph quit`. Without it the player reads `EARPH_RUNTIME`. |
 
 Use the harness revision that built the candidate; an older or newer revision refuses its canonical metadata.
@@ -235,8 +235,9 @@ A changed `current.json`, `directories.json`, journal, or retained manifest cann
 
 Every command, including `package-recover`, refuses while a process runs from an installed `earph-desktop`, `earph-engine`, or `earph`.
 The refusal names each process ID.
-`--stop-owner` asks the owner to quit through the installed player. It sends no signal and kills no process.
-After the quit helper exits, the installer waits up to five seconds for installed processes to exit. The helper itself has no timeout.
+`--stop-owner` asks the owner to quit through the installed player.
+If the helper exceeds five seconds, the installer kills and reaps only that child, reports the timeout and leaves the installation untouched.
+When the helper exits in time, the installer waits up to five more seconds for installed products to exit.
 `earph quit` stops the Engine; quit the desktop application yourself.
 Linux compares the file behind `/proc/PID/exe` with each installed product.
 It cannot inspect other users' processes; the `notes` array states their count.
