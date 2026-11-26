@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T01:45:48.225Z",
-  "headline": "The Sendspin player passed its Music Assistant lifecycle checks.",
-  "focus": "Verify the combined candidate and qualify discovery in Earph itself.",
-  "summary": "The candidate at a8a6ad1 passes 31 of 59 requirements and 22 of 41 scenarios. Local main at 9989f95 passes 30 of 59 and 22 of 41. The pinned player role passed with Music Assistant 2.10.12.",
+  "updated_at": "2026-11-26T02:02:50.169Z",
+  "headline": "The pinned Sendspin player role passed on local main.",
+  "focus": "Verify Earph’s own server discovery on Linux. The macOS candidate has exercised discovery on a private loopback.",
+  "summary": "Local main at 561df22 passes 31 of 59 requirements and 22 of 41 scenarios. All remaining scenarios have partial evidence. The remaining requirements have overlapping blockers in software (23), physical testing (16), signing (1) and legal review (1).",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -31,7 +31,7 @@
     },
     "M1": {
       "state": "active",
-      "detail": "Eight of 20 requirements and three of seven scenarios pass on local main. Four control clients produced matching results. The owner retained separate negotiated records at 44.1 and 48 kHz. OUT-03 remains partial. Physical output recovery and the Bluetooth headphone skip count remain unverified."
+      "detail": "Eight of 20 requirements and three of seven scenarios pass. Four control clients agreed. The owner retains both negotiated formats and separate exercised ALSA client evidence. OUT-03 still needs independent measurements. Physical output recovery and the Bluetooth headphone skip count remain unverified."
     },
     "M2": {
       "state": "active",
@@ -39,7 +39,7 @@
     },
     "M3": {
       "state": "active",
-      "detail": "Four of eight requirements and four of eight scenarios pass on the candidate. Both the pinned Sendspin player role and server queue controls passed with Music Assistant. Earph still needs a supplied server address. Independent-clock timing and DSD endpoint carriage remain open."
+      "detail": "Four of eight requirements and four of eight scenarios pass on local main. The pinned Sendspin player role and server queue controls passed with Music Assistant. The macOS discovery candidate ran on private loopback. Real Linux discovery, independent-clock timing and DSD endpoint carriage remain open."
     },
     "M4": {
       "state": "active",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The integrated Linux suite finished with zero failures",
+      "detail": "Source c2f0a74 produced 208 test summaries with 2,223 passing results and 23 ignored. The run excluded the two installer interruption sweeps. It covered exercised ALSA capability records and explicit DSP latency limits."
+    },
     {
       "title": "Music Assistant volume and mute reached the player",
       "detail": "The capture confirmed the server volume and mute changes. Resumed playback contained zero old marker tones. An independent browser observed discovery. Earph itself still requires a supplied server address, so AC-16 remains partial."
@@ -1519,6 +1523,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Local main integrated Sendspin player qualification and exercised ALSA evidence",
+      "detail": "Main at 561df22 qualifies SRC-02. The separate discovery candidate has macOS loopback evidence. Linux discovery against the real server is pending, so AC-16 stays partial."
+    },
     {
       "title": "The pinned Sendspin player role qualified on the candidate",
       "detail": "Evidence at a8a6ad1 qualifies SRC-02 with Music Assistant 2.10.12. The combined candidate is building. Local main retains its prior gate results."
