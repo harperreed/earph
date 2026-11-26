@@ -29,23 +29,7 @@ The draft contains `name`, `source_policy`, `fidelity`, `output`, `volume`, `lat
 You can save and edit a Low Latency profile with an empty frame limit.
 Set `latency.max_latency_frames` before preparing that profile for activation.
 Zero requires a graph with a known latency of zero frames.
-Its output selector contains backend, route, device ID, and an optional manual setup label.
-The optional `output.exact_pcm_target` names a sample rate, channel layout and sample representation.
-For example, `{"sample_rate_hz":44100,"channels":"stereo","representation":"signed16"}` requests stereo 16-bit PCM at 44.1 kHz.
-Profiles without this field keep the source format.
-Saving, exporting and importing preserve the target as authored.
-
-Strict preservation requires the source and target to match.
-In compatible mode, author the rate or layout conversion in the graph.
-For a different width, also set `processing.output_representation` on the Float64 quantizer.
-All three dimensions must agree before the owner applies the profile.
-Float64 can be saved. The current integer PCM adapters refuse that native output.
-Core Audio System submits Float32 to AudioQueue, so it cannot promise a signed-integer client format.
-
-System routes verify the opened client format. DirectHardware also requires an observed matching device mode.
-Preparation keeps the current native observation. Apply negotiates the new format on the same output while muted.
-A failed reopen terminates playback and requires fresh consent. The previous configured profile remains available.
-
+The output selector contains the backend, route, device ID, optional manual setup label, and optional exact PCM target.
 Its volume fields use integer `software_cap_millidecibels` and optional `hardware_cap_millidecibels` beside `mode`.
 The owner converts these caps into the saved document's dB values.
 The graph payload uses `GraphIntent`: `graph` and `processing`.
@@ -105,6 +89,33 @@ An unchanged DAC identity never establishes the attached passive listening setup
 Direct create/update commands require empty correction references.
 The correction import command creates those references from verified source facts.
 Package and application workflows use the shared commands described below.
+
+### Requesting an exact PCM output
+
+Set `output.exact_pcm_target` to request a rate, layout, and sample representation together.
+For 96 kHz stereo, 24-bit signed PCM, use this value.
+
+```json
+{"sample_rate_hz": 96000, "channels": "stereo", "representation": "signed24"}
+```
+
+Saving, exporting and importing preserve the target. In either desktop editor, clear the requested rate to remove it.
+Profiles without a target use the source format. Strict preservation requires the source and target to match.
+
+In compatible mode, author each change in the selected graph.
+For a 44.1 kHz signed 16-bit stereo track, use two supported resampling stages, first to 48 kHz, then to 96 kHz.
+Set the Float64 graph's `processing.output_representation` to `signed24`. The rounding rule alone does not select a width.
+
+During preparation, `preview.native_output_format` is the graph's destination. `preview.backend` describes the current open output.
+Apply negotiates the requested format on the same output while muted.
+Read `playback.backend.client_format` in `state.get` for the result.
+On a system route the hardware format can remain unknown. Direct hardware requires a matching observed device format.
+A failed reopen ends playback and revokes consent. The previous configured profile remains available.
+
+The editors can save a Float64 target. Preparation refuses it because the native adapters currently accept integer PCM.
+Core Audio System submits Float32 to AudioQueue, so it cannot satisfy a signed-integer client target.
+
+### Preparing and applying a profile
 
 Profile preparation requires a live local source with actual opened backend observations and current output consent.
 The selected backend, route, device ID, volume mode, and fidelity must match the saved profile.

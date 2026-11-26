@@ -320,6 +320,10 @@
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-03": [
@@ -942,6 +946,14 @@
       {
         "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exact-profile-output-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "DSP-01": [
@@ -1292,6 +1304,10 @@
       {
         "record": "docs/evidence/release/owner-safety-and-named-profiles-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/desktop/profile-output-intent-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "PROF-02": [
@@ -1461,6 +1477,10 @@
       },
       {
         "record": "docs/evidence/desktop/configured-sendspin-join-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/profile-output-intent-macos-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1870,6 +1890,10 @@
       {
         "record": "docs/evidence/dsd/pcm-packet-boundary-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exact-profile-output-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-05": [
@@ -1952,6 +1976,14 @@
       {
         "record": "docs/evidence/output/backend-20261124/hardware-matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exact-profile-output-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-33": [
@@ -1975,6 +2007,10 @@
       },
       {
         "record": "docs/evidence/desktop/configured-sendspin-join-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/profile-output-intent-macos-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2120,6 +2156,10 @@
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-10": [
@@ -2479,6 +2519,10 @@
       },
       {
         "record": "docs/evidence/profiles/manual-setups-and-verified-association-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/profile-output-intent-macos-20261126.json",
         "scope": "scoped"
       }
     ],

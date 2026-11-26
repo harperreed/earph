@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-06",
+    "PLAY-02"
+  ],
+  "acceptance_ids": [
+    "AC-09",
+    "AC-21"
+  ],
+  "source_commit": "9d643437b230b8523eefba07d3d63a9861a4dad8",
+  "scope": "Private Linux ALSA file-to-null client. Exact stereo PCM conversion with a source-domain seek while paused.",
+  "fixture": {
+    "format": "Little-endian 16-bit stereo PCM WAV",
+    "frames": 8192,
+    "sample_rate_hz": 44100,
+    "left_sample": "(frame * 449) % 30000 - 15000",
+    "right_sample": "(frame * 661) % 30000 - 15000",
+    "first_frame_index": 0
+  },
+  "graph": {
+    "stages": [
+      {
+        "input_rate_hz": 44100,
+        "output_rate_hz": 48000,
+        "preset": "responsive",
+        "chunk_frames": 64
+      },
+      {
+        "input_rate_hz": 48000,
+        "output_rate_hz": 96000,
+        "preset": "responsive",
+        "chunk_frames": 64
+      }
+    ],
+    "processing": "float64",
+    "output_representation": "signed24",
+    "quantization": "round_ties_away_saturate_no_dither",
+    "quantum_frames": 64
+  },
+  "steps": [
+    "Save a profile requesting 96000 Hz stereo signed24 and its explicit two-stage graph.",
+    "Start the private file source while muted and prepare the saved profile. The preview described the existing 44100 Hz client.",
+    "Apply. Verify the native client reports 96000 Hz and six bytes per frame. Observe zero captured bytes.",
+    "Grant consent for the applied profile. Pause, seek to source frame 997 and verify the graph reports zero accepted and generated frames since the seek.",
+    "Unmute while paused, resume, and wait for normal source completion. The owner keeps the audible source position unknown.",
+    "Render only the original source suffix beginning at frame 997 through the saved graph. Compare the offline reference with the entire native capture."
+  ],
+  "observed": {
+    "engine_sha256": "f86d61aa54e047179f8c3daa8ae43e6bda2a33399285793fbb2a8c4665b18162",
+    "fixture_sha256": "e9aaca3960a475a95d41a853ec7dcde3594286025a66a8a6e2360fc71ff4fca0",
+    "profile_sha256": "d0832f44d66e71c0cb7c54203b1d6a19db5b8062dc9bcb5bbe6d91409a486c19",
+    "graph_sha256": "4681fe3e8d3db55e698408bf881c39b09af05b4cfdf358efac748003aa5800eb",
+    "source_frames": 8192,
+    "source_format": {
+      "sample_rate_hz": 44100,
+      "channels": "stereo",
+      "representation": "signed16"
+    },
+    "requested": {
+      "sample_rate_hz": 96000,
+      "channels": "stereo",
+      "representation": "signed24"
+    },
+    "native_client": {
+      "bytes_per_frame": 6,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "signed24",
+      "sample_rate_hz": 96000
+    },
+    "observed_device": null,
+    "muted_at_activation": true,
+    "consented_at_activation": false,
+    "bytes_before_explicit_unmute": 0,
+    "submitted_frames": 18172,
+    "reference_frames": 18172,
+    "gain_db": -40,
+    "ramp_frames": 0,
+    "capture_bytes": 109032,
+    "native_sha256": "50390d6db222b4ebc03232af1755ae839ca5433235b9755c0686bd16f51195f1",
+    "offline_sha256": "50390d6db222b4ebc03232af1755ae839ca5433235b9755c0686bd16f51195f1",
+    "differing_bytes": 0,
+    "source_seek_frames": 997,
+    "source_accepted_after_seek": 7195,
+    "source_suffix_sha256": "783b3eefa41f5827f32dfe68514ab449f6d0f03e7e065ab79cde503aa46145c3",
+    "muted_pause_transport": "paused",
+    "audible_source_position": null
+  },
+  "limits": [
+    "The captures use the same DSP implementation through two distinct paths.",
+    "The file plugin exposes the ALSA client format. Device mode and audible position remain unknown.",
+    "The result includes the graph startup and tail. The source and output frame counts have different time bases."
+  ]
+}

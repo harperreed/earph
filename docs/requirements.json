@@ -232,7 +232,8 @@
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/desktop/native-output-transport-linux-20261119.json",
-        "evidence/local-playback/ac09-linux-20261124/recovery-state.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
+        "evidence/output/exact-pcm-seek-linux-20261126.json"
       ]
     },
     {
@@ -737,7 +738,9 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/output/backend-20261124/backend-negotiation.json",
-        "evidence/output/backend-20261124/hardware-matrix.json"
+        "evidence/output/backend-20261124/hardware-matrix.json",
+        "evidence/output/exact-profile-output-20261126.json",
+        "evidence/output/exact-pcm-seek-linux-20261126.json"
       ]
     },
     {
@@ -1139,7 +1142,8 @@
         "evidence/profiles/macos-task3a-integrated-precommit-root-verification-20261118.json",
         "evidence/desktop/native-profiles-dsp-linux-20261119.json",
         "evidence/profiles/profile-selection-20261124.json",
-        "evidence/release/owner-safety-and-named-profiles-20261124.json"
+        "evidence/release/owner-safety-and-named-profiles-20261124.json",
+        "evidence/desktop/profile-output-intent-macos-20261126.json"
       ]
     },
     {
@@ -1296,7 +1300,8 @@
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
-        "evidence/desktop/configured-sendspin-join-macos-20261126.json"
+        "evidence/desktop/configured-sendspin-join-macos-20261126.json",
+        "evidence/desktop/profile-output-intent-macos-20261126.json"
       ]
     },
     {
@@ -1868,7 +1873,8 @@
       "status": "partial",
       "evidence": [
         "evidence/foundation/verification.json",
-        "evidence/dsd/pcm-packet-boundary-20261124.json"
+        "evidence/dsd/pcm-packet-boundary-20261124.json",
+        "evidence/output/exact-profile-output-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-04",
@@ -1973,7 +1979,8 @@
       "status": "pass",
       "evidence": [
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
-        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
+        "evidence/output/exact-pcm-seek-linux-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-02",
@@ -2247,7 +2254,9 @@
       "evidence": [
         "alsa-spike.md",
         "evidence/output/backend-20261124/backend-negotiation.json",
-        "evidence/output/backend-20261124/hardware-matrix.json"
+        "evidence/output/backend-20261124/hardware-matrix.json",
+        "evidence/output/exact-profile-output-20261126.json",
+        "evidence/output/exact-pcm-seek-linux-20261126.json"
       ],
       "requirement_ids": [
         "OUT-01",
@@ -2557,7 +2566,8 @@
       "status": "partial",
       "evidence": [
         "evidence/profiles/profile-selection-20261124.json",
-        "evidence/profiles/manual-setups-and-verified-association-20261124.json"
+        "evidence/profiles/manual-setups-and-verified-association-20261124.json",
+        "evidence/desktop/profile-output-intent-macos-20261126.json"
       ],
       "requirement_ids": [
         "PROF-01",
@@ -2605,7 +2615,8 @@
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
-        "evidence/desktop/configured-sendspin-join-macos-20261126.json"
+        "evidence/desktop/configured-sendspin-join-macos-20261126.json",
+        "evidence/desktop/profile-output-intent-macos-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"

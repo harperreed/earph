@@ -71,7 +71,7 @@ A saved profile can request a different native output with `output.exact_pcm_tar
 Its graph must explicitly produce the requested rate and layout.
 For an integer width change, the Float64 processing request must name the quantizer destination in `output_representation`.
 Named profile saves retain intent without applying it or granting output permission.
-Profile application, correction provenance imports through the owner, and DSD processing remain separate work.
+See [requesting an exact PCM output](listening-profile-save.md#requesting-an-exact-pcm-output) for a 44.1 to 96 kHz example.
 See [correction filters](correction-filters.md) for PEQ parameters and the private correction import workflow.
 
 Floating processing requires this explicit request:
