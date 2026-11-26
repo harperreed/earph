@@ -85,3 +85,23 @@ fn correction_form_exposes_explicit_preview_import_and_actual_review() {
         );
     }
 }
+
+#[test]
+fn output_form_offers_an_explicit_driver_sample_only_with_an_open_output() {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(GuiController::new());
+    let tree = draw(&context, &mut app, vec![]);
+    let event = click(&tree, named(&tree, "Output / Safety"));
+    let tree = draw(&context, &mut app, vec![event]);
+    let id = named(&tree, "Read driver gain");
+    assert!(
+        tree.nodes
+            .iter()
+            .find(|(n, _)| *n == id)
+            .unwrap()
+            .1
+            .is_disabled()
+    );
+    named(&tree, "Sampled driver gain unknown");
+}

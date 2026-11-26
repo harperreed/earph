@@ -24,6 +24,8 @@ use std::{
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
+#[path = "workflow_gain.rs"]
+mod gain;
 #[path = "workflow_playback.rs"]
 mod playback;
 use playback::{LocalPlay, PlayMutation, StopTarget};
@@ -62,6 +64,9 @@ pub enum UiIntent {
         basis: Arc<StateView>,
         millidecibels: i32,
         ramp_frames: u32,
+    },
+    ReadDriverGain {
+        basis: Arc<StateView>,
     },
     Discover {
         backend: OutputBackend,
@@ -256,7 +261,7 @@ enum Task {
     },
     Discovery {
         command: Command,
-        owner: OwnerId,
+        basis: Arc<StateView>,
     },
     Diagnostic {
         basis: Arc<StateView>,
@@ -1392,6 +1397,7 @@ impl GuiController {
         if !matches!(
             &intent,
             UiIntent::PlayLocal { .. }
+                | UiIntent::ReadDriverGain { .. }
                 | UiIntent::JoinSendspin { .. }
                 | UiIntent::Refresh
                 | UiIntent::Reconcile(_)
@@ -1870,6 +1876,7 @@ impl GuiController {
                     },
                 )
             }
+            UiIntent::ReadDriverGain { basis } => self.sample_driver_gain(basis),
             UiIntent::Discover { backend, endpoint } => {
                 if !self.control_edit_available() {
                     return Err("A foreground action is waiting, pending, or uncertain".into());
@@ -1885,19 +1892,12 @@ impl GuiController {
                     Some(endpoint) => Command::DevicesInspect { backend, endpoint },
                     None => Command::DevicesList { backend },
                 };
-                let task = Task::Discovery {
-                    command: command.clone(),
-                    owner: self
-                        .state()
-                        .and_then(|s| s.owner_id.clone())
-                        .ok_or("Observe an owner before discovery")?,
-                };
-                if self.pending.is_some() || self.ordinary_in_flight() {
-                    self.waiting_edit = Some(task);
-                    Ok(())
-                } else {
-                    self.start_query(command, task)
-                }
+                let basis = Arc::new(
+                    self.state()
+                        .ok_or("Observe an owner before discovery")?
+                        .clone(),
+                );
+                self.device_read(basis, command)
             }
             UiIntent::Mute => self.safety_command(Command::Mute { muted: true }),
             UiIntent::Stop => self.safety_command(Command::Stop),
@@ -2098,12 +2098,19 @@ impl GuiController {
             crate::Submission::Coalesced(existing) => Ok(existing),
         }
     }
-    fn start_query(&mut self, command: Command, task: Task) -> Result<(), String> {
-        if let Task::Discovery { owner, .. } = &task
-            && self.state().and_then(|s| s.owner_id.as_ref()) != Some(owner)
-        {
-            return Err("Discovery owner changed before submission; refresh explicitly".into());
+    fn device_read(&mut self, basis: Arc<StateView>, command: Command) -> Result<(), String> {
+        let task = Task::Discovery {
+            command: command.clone(),
+            basis,
+        };
+        if self.pending.is_some() || self.ordinary_in_flight() {
+            self.waiting_edit = Some(task);
+            Ok(())
+        } else {
+            self.start_query(command, task)
         }
+    }
+    fn start_query(&mut self, command: Command, task: Task) -> Result<(), String> {
         let request = if let Task::Diagnostic { basis, .. } = &task {
             if self.state().is_none_or(|state| {
                 state.owner_id != basis.owner_id || state.zone_id != basis.zone_id
@@ -2115,12 +2122,13 @@ impl GuiController {
             } else {
                 Request::diagnostic_artifact(request_id()?, basis, command)
             }
-        } else if matches!(task, Task::Discovery { .. }) {
-            Request::device_query(
-                request_id()?,
-                self.state().ok_or("Observe an owner before discovery")?,
-                command,
-            )
+        } else if let Task::Discovery { basis, .. } = &task {
+            if self.state().is_none_or(|s| {
+                s.owner_id != basis.owner_id || (gain::is_gain(&command) && !same_context(s, basis))
+            }) {
+                return Err("The observed device query target changed before submission".into());
+            }
+            Request::device_query(request_id()?, basis, command)
         } else {
             Request::query(
                 request_id()?,
@@ -2493,12 +2501,14 @@ impl GuiController {
         }
         // Long operations retain their exact model identity after the send workflow finishes.
         // Artifact cancellation and observation must remain available during worker completion.
-        if let Some((id, Task::Mutation { .. } | Task::Diagnostic { .. })) = self.pending.as_ref()
+        if let Some((id, Task::Mutation { .. } | Task::Diagnostic { .. } | Task::Discovery { .. })) =
+            self.pending.as_ref()
             && self
                 .outcome(id)
                 .is_some_and(|(p, _)| p == Presentation::Accepted)
             && self.model().record(id).is_some_and(|r| {
                 is_transport_operation(&r.request.envelope().payload)
+                    || gain::is_gain(&r.request.envelope().payload)
                     || r.request.envelope().payload.starts_diagnostic_work()
             })
         {
@@ -3263,7 +3273,8 @@ fn operation_replayable(
             && (matches!(
                 envelope.payload,
                 Command::DevicesList { .. } | Command::DevicesInspect { .. }
-            ) || is_profile_mutation(&envelope.payload)
+            ) || gain::is_gain(&envelope.payload)
+                || is_profile_mutation(&envelope.payload)
                 || envelope.payload.is_diagnostic_artifact()))
 }
 fn correction_unsent(task: &Task) -> bool {

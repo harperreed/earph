@@ -241,6 +241,10 @@ This measured property covers only digital payload equality at the reviewed capt
 
 ## Read the driver's current playback gain
 
+In the Linux desktop, open **Output / Safety** and choose **Read driver gain**.
+The form shows the sampled channel levels, playback switch and owner completion time.
+Choose the action again for a fresh sample.
+
 Send `devices.evidence` with the current owner, session, revision, endpoint and epochs.
 The owner must already have opened the selected direct ALSA output for local PCM playback.
 

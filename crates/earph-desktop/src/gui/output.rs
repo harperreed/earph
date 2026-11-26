@@ -230,7 +230,20 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     } else {
         ui.label("Selected output intent: unknown; no owner observation");
     }
-    ui.label("Hardware volume: unsupported; readback unknown");
+    ui.label(app.controller.driver_gain_text());
+    if ui
+        .add_enabled(
+            app.controller.driver_gain_available(),
+            egui::Button::new("Read driver gain"),
+        )
+        .on_hover_text("Sample the selected open direct ALSA output once")
+        .clicked()
+        && let Some(state) = &state
+    {
+        app.controller.handle(UiIntent::ReadDriverGain {
+            basis: Arc::new(state.clone()),
+        });
+    }
     let selected = state.as_ref().and_then(|s| s.output.as_ref());
     ui.horizontal_wrapped(|ui| {
         if ui
@@ -507,3 +520,7 @@ mod network_tests {
         assert!(!flexible.1.is_disabled());
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[path = "../../tests/support/driver_gain_guest.rs"]
+mod driver_gain_guest;
