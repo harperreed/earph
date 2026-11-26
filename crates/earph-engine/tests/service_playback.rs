@@ -901,6 +901,48 @@ fn low_latency_profile_stays_editable_until_its_frame_limit_is_set() {
 }
 
 #[test]
+fn owner_explains_when_saving_a_profile_fits_but_preparing_it_needs_more_memory() {
+    let dir = directory();
+    let source = dir.join("memory.wav");
+    wave(&source, 0, 1025);
+    let (config, capture) = configuration(&dir);
+    let mut host = Host::start(&config);
+    let ctl = &host.controller;
+    select_output(ctl, "software", "compatible_conversion");
+    consent(ctl);
+    append_selected(ctl, &source);
+    start(ctl);
+    ctl.wait(|state| state["transport"] == "buffering");
+
+    let mut draft = headphones_draft();
+    draft["latency"]["max_resident_bytes"] = json!(64 << 20);
+    draft["latency"]["max_preparation_bytes"] = json!(64 << 20);
+    let intent = json!({"graph":delay_gain_graph(0, 0.5),
+        "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+    let save = ctl.document(
+        json!({"method":"profiles.create","id":"phones","draft":draft,"graph":intent}),
+        None,
+    );
+    let saved = &ctl.settled(&save)["receipt"]["result"]["value"];
+    let prepare = ctl.document(
+        json!({"method":"profiles.prepare","id":"phones","expected_profile_revision":1,
+        "profile_sha256":saved["profile_sha256"]}),
+        None,
+    );
+    let error = &ctl.terminal(&prepare)["receipt"]["error"];
+    assert_eq!(error["code"], "RESOURCE_BUDGET_EXCEEDED", "{error}");
+    assert_eq!(
+        error["message"],
+        "preparing the graph exceeds this profile's preparation memory limit"
+    );
+    assert!(ctl.state()["configured_profile"].is_null());
+    assert!(ctl.query(json!({"method":"graph.inspect"}))["prepared"].is_null());
+    assert_no_capture(&capture);
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+}
+
+#[test]
 fn switching_latency_modes_preserves_the_correction_and_refuses_an_impossible_limit() {
     let dir = directory();
     let source = dir.join("listening.wav");

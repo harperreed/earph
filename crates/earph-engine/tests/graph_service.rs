@@ -812,7 +812,18 @@ fn activation_requires_an_explicit_frame_limit_only_for_low_latency() {
 #[test]
 fn live_profile_preparation_enforces_declared_memory_limits() {
     let state = snapshot();
-    for (resident, preparation) in [(1, 256 << 20), (1, 1)] {
+    for (resident, preparation, message) in [
+        (
+            1,
+            256 << 20,
+            "the graph exceeds this profile's resident memory limit",
+        ),
+        (
+            1,
+            1,
+            "preparing the graph exceeds this profile's preparation memory limit",
+        ),
+    ] {
         let mut job = with_profile(request(&state, serde_json::json!({"kind":"bypass"})));
         let application = Arc::make_mut(job.profile_application.as_mut().unwrap());
         application.latency.max_resident_bytes = resident;
@@ -824,6 +835,7 @@ fn live_profile_preparation_enforces_declared_memory_limits() {
             .err()
             .expect("declared limits must admit the actual pipeline");
         assert_eq!(error.code, ErrorCode::ResourceBudgetExceeded);
+        assert_eq!(error.message, message);
         retired(&service);
     }
 }

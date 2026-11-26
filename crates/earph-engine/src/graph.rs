@@ -823,26 +823,31 @@ fn prepare(
         LIMIT,
         snapshot.source == Some(earph_core::control::SourceKind::LocalFile),
     );
-    let preparation_limit = request
-        .profile_application
-        .as_ref()
-        .map_or(engine_limit, |a| {
-            engine_limit.min(a.latency.max_preparation_bytes)
-        });
-    let resident_limit = request
-        .profile_application
-        .as_ref()
-        .map_or(engine_limit, |a| {
-            engine_limit.min(a.latency.max_resident_bytes)
-        });
+    let profile = request.profile_application.as_ref().map(|a| &a.latency);
+    let preparation_room = |used| {
+        graph_memory_remaining(
+            used,
+            engine_limit,
+            profile.map(|p| p.max_preparation_bytes),
+            "preparing the graph exceeds this profile's preparation memory limit",
+        )
+    };
+    let resident_room = |used| {
+        graph_memory_remaining(
+            used,
+            engine_limit,
+            profile.map(|p| p.max_resident_bytes),
+            "the graph exceeds this profile's resident memory limit",
+        )
+    };
     let steady_fixed = sum(&[
         backend_audio_bytes,
         existing_route_bytes,
         metadata,
         bridge_bytes,
     ])?;
-    let preparation_allowance = preparation_limit.checked_sub(fixed).ok_or(RESOURCE)?;
-    let resident_allowance = resident_limit.checked_sub(steady_fixed).ok_or(RESOURCE)?;
+    let preparation_allowance = preparation_room(fixed)?;
+    let resident_allowance = resident_room(steady_fixed)?;
     let kernel_allowance = preparation_allowance.min(resident_allowance);
     let resolved = asset_admission
         .resolve(asset_store, kernel_allowance, || {
@@ -894,11 +899,8 @@ fn prepare(
         let resources = plan.resources();
         let aggregate_peak_bytes = sum(&[fixed, resources.preparation_peak_bytes])?;
         let pipeline_bytes = sum(&[metadata, bridge.bridge_bytes, resources.resident_bytes])?;
-        if aggregate_peak_bytes > preparation_limit
-            || sum(&[steady_fixed, resources.resident_bytes])? > resident_limit
-        {
-            return Err(RESOURCE.into());
-        }
+        preparation_room(aggregate_peak_bytes)?;
+        resident_room(sum(&[steady_fixed, resources.resident_bytes])?)?;
         let bridge_remainder = bridge
             .bridge_bytes
             .checked_sub(sum(&[host_input, host_output, native_period])?)
@@ -1035,11 +1037,12 @@ fn prepare(
         profile_retention,
         plan.preparation_scratch_bytes(),
     ])?;
-    if aggregate_peak_bytes > preparation_limit
-        || sum(&[backend_audio_bytes, existing_route_bytes, pipeline_bytes])? > resident_limit
-    {
-        return Err(RESOURCE.into());
-    }
+    preparation_room(aggregate_peak_bytes)?;
+    resident_room(sum(&[
+        backend_audio_bytes,
+        existing_route_bytes,
+        pipeline_bytes,
+    ])?)?;
     let preview = prepared_preview(
         CompiledPreview {
             diagnostic_nodes: Some(plan.diagnostic_nodes().into()),
@@ -1360,6 +1363,23 @@ pub(crate) fn check_src_latency(
     }
     Ok(())
 }
+fn graph_memory_remaining(
+    used: u64,
+    engine_limit: u64,
+    profile_limit: Option<u64>,
+    profile_message: &'static str,
+) -> Result<u64, EngineError> {
+    let engine_room = engine_limit.checked_sub(used).ok_or(RESOURCE)?;
+    let Some(profile_limit) = profile_limit else {
+        return Ok(engine_room);
+    };
+    let profile_room = profile_limit.checked_sub(used).ok_or(EngineError::new(
+        ErrorCode::ResourceBudgetExceeded,
+        profile_message,
+    ))?;
+    Ok(engine_room.min(profile_room))
+}
+
 fn sum(terms: &[u64]) -> Result<u64, GraphDiagnostic> {
     terms.iter().try_fold(0_u64, |total, value| {
         total.checked_add(*value).ok_or_else(|| RESOURCE.into())
