@@ -302,6 +302,9 @@ impl DsdPlayback {
         )?;
         Ok(source)
     }
+    pub(super) fn seek_entry(&self) -> &QueueEntryId {
+        &self.accepted.entry.id
+    }
     pub(super) fn epochs(&self) -> Epochs {
         self.settings.snapshot.epochs
     }

@@ -74,6 +74,15 @@ A new output starts at zero gain and reaches at most the level that the listener
 A muted or paused worker submits nothing, so the change runs only during unmuted playback.
 A mute or pause during `reconfiguring` holds the next track at its start in the new epoch.
 The new output takes no frame before those controls act.
+The friendly `earph seek SECONDS` command uses the displayed local queue entry.
+It converts seconds to PCM frames or DSD source bits and sends `transport.seek_entry`.
+If a compatible join moves to another entry, the worker refuses the seek before moving its cursor.
+The owner restores the prior checkpoint and revision after an orderly refusal.
+A crash between checkpoint writes can preserve one extra revision.
+Recovery opens paused and muted. Checkpoints contain no live cursor or seek destination.
+Refresh the current track before requesting another seek.
+Raw `sessions.seek` and `transport.seek_dsd` keep their frame and bit contracts.
+
 A seek during `reconfiguring` is refused with `CAPABILITY_UNSUPPORTED`: no track is open to seek in.
 A command built on the state before the change fails its revision check as usual.
 A pause or seek that left before the close reached the session carries the next epoch itself.

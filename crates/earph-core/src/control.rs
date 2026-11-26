@@ -39,6 +39,14 @@ pub enum SourceKind {
     Sendspin,
 }
 
+/// A seek position in the source units of the observed local queue entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocalSeekPosition {
+    PcmFrames(u64),
+    DsdBits(u64),
+}
+
 /// Captures the authority and safety facts behind one absolute software-volume gesture.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -417,6 +425,11 @@ pub enum Command {
     Resume,
     #[serde(rename = "sessions.seek")]
     Seek { position_frames: u64 },
+    #[serde(rename = "transport.seek_entry")]
+    SeekEntry {
+        entry_id: QueueEntryId,
+        position: LocalSeekPosition,
+    },
     #[serde(rename = "transport.seek_dsd")]
     SeekDsd { position_bits: u64 },
     #[serde(rename = "mute.set")]

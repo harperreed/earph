@@ -280,6 +280,78 @@ fn generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint() {
 }
 
 #[test]
+fn friendly_seek_moves_the_muted_dsd_source_in_bits() {
+    if isolated("friendly_seek_moves_the_muted_dsd_source_in_bits", None) {
+        return;
+    }
+    let directory = artifacts();
+    let source = directory.join("two-seconds.dff");
+    let rate = 2_822_400;
+    fs::write(
+        &source,
+        dsd_containers::dff(&vec![0x69; rate as usize / 2], rate),
+    )
+    .unwrap();
+    check_muted_seek(
+        &source,
+        "dsd_playback",
+        "source_position_bits",
+        u64::from(rate),
+    );
+}
+
+#[test]
+fn friendly_seek_moves_the_muted_pcm_source_in_frames() {
+    if isolated("friendly_seek_moves_the_muted_pcm_source_in_frames", None) {
+        return;
+    }
+    let source = artifacts().join("two-seconds.wav");
+    wave(&source, 48_000, 96_000, 0);
+    check_muted_seek(&source, "playback", "source_position_frames", 48_000);
+}
+
+fn check_muted_seek(source: &Path, kind: &str, position: &str, rate: u64) {
+    let directory = artifacts();
+    let (controller, owner) = host("capture");
+    controller.append(source);
+    controller.start();
+    controller.wait(|state| state[kind].is_object());
+    let seek = |position| {
+        Process::new(env!("CARGO_BIN_EXE_earph"))
+            .arg("--runtime")
+            .arg(&controller.runtime)
+            .args(["seek", position])
+            .output()
+            .unwrap()
+    };
+    let moved = seek("1");
+    assert!(
+        moved.status.success(),
+        "{}",
+        String::from_utf8_lossy(&moved.stderr)
+    );
+    let at_one = controller.state();
+    assert_eq!(at_one[kind][position], rate);
+    assert_eq!(at_one["muted"], true);
+    if kind == "dsd_playback" {
+        assert_eq!(at_one[kind]["total_source_bits"], 2 * rate);
+        assert!(at_one[kind]["output"].is_null());
+    }
+    let beyond = seek("3");
+    assert_eq!(beyond.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&beyond.stderr).contains("this file ends at 0:02"));
+    assert_eq!(controller.state()["epochs"], at_one["epochs"]);
+    controller.send(Command::OwnerShutdown);
+    owner.join().unwrap().unwrap();
+    let capture = directory.join("capture.pcm");
+    if kind == "dsd_playback" {
+        assert!(!capture.try_exists().unwrap());
+    } else {
+        assert_eq!(fs::metadata(capture).unwrap().len(), 0);
+    }
+}
+
+#[test]
 fn muted_dsd_shutdown_accepts_retirement_before_the_owner_exits() {
     if isolated(
         "muted_dsd_shutdown_accepts_retirement_before_the_owner_exits",

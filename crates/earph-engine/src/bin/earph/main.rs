@@ -341,6 +341,58 @@ pub fn progress_line(state: &Value, total_frames: Option<u64>) -> String {
     line
 }
 
+fn local_seek_request(state: &Value, seconds: u64, total: Option<u64>) -> Outcome<Value> {
+    if state["session_id"].is_null() {
+        return Err(Failure::playback("nothing is playing"));
+    }
+    if state["source"] != "local_file" || state["seekable"] != true {
+        return Err(Failure::playback("this source does not support local seek"));
+    }
+    let dsd = state["dsd_playback"].is_object();
+    let (observation, rate, total) = if dsd {
+        let observation = &state["dsd_playback"];
+        (
+            observation,
+            observation["source_format"]["bit_rate_hz"].as_u64(),
+            observation["total_source_bits"].as_u64(),
+        )
+    } else {
+        let observation = &state["playback"];
+        (
+            observation,
+            observation["format"]["sample_rate_hz"].as_u64(),
+            total,
+        )
+    };
+    if !state["active_entry_id"].is_string()
+        || observation["source_entry_id"] != state["active_entry_id"]
+    {
+        return Err(Failure::playback(
+            "waiting for the current track's seek position",
+        ));
+    }
+    let rate = rate
+        .filter(|r| *r > 0)
+        .ok_or_else(|| Failure::playback("the source rate is unknown"))?;
+    let position = seconds
+        .checked_mul(rate)
+        .ok_or_else(|| Failure::playback("seek position is too large"))?;
+    if let Some(total) = total.filter(|total| position >= *total) {
+        return Err(Failure::playback(format!(
+            "this file ends at {}",
+            clock(total, rate)
+        )));
+    }
+    let position = if dsd {
+        earph_core::control::LocalSeekPosition::DsdBits(position)
+    } else {
+        earph_core::control::LocalSeekPosition::PcmFrames(position)
+    };
+    Ok(
+        json!({"method":"transport.seek_entry","entry_id":state["active_entry_id"],"position":position}),
+    )
+}
+
 fn show_devices(link: &mut Link) -> Outcome<()> {
     let selected = link.state()?["output"]["endpoint"].take();
     for device in devices(link)? {
@@ -533,26 +585,17 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
             if state["source"] == "sendspin" {
                 return Err(sendspin::unsupported("seek"));
             }
-            let rate = state["playback"]["format"]["sample_rate_hz"].as_u64();
-            let (Some(rate), false) = (rate, state["session_id"].is_null()) else {
-                return Err(Failure::playback("nothing is playing"));
+            let total = if state["playback"].is_object() {
+                play::queue(&mut link)?
+                    .iter()
+                    .find(|entry| entry["id"] == state["active_entry_id"])
+                    .and_then(|entry| entry["status"]["total_frames"].as_u64())
+            } else {
+                None
             };
-            let total = play::queue(&mut link)?
-                .iter()
-                .find(|entry| entry["id"] == state["active_entry_id"])
-                .and_then(|entry| entry["status"]["total_frames"].as_u64());
-            let position = seconds.saturating_mul(rate);
-            if let Some(total) = total.filter(|total| position >= *total) {
-                return Err(Failure::playback(format!(
-                    "this file ends at {}",
-                    clock(total, rate)
-                )));
-            }
-            link.complete(
-                json!({"method": "sessions.seek", "position_frames": position}),
-                Target::Current,
-            )?;
-            println!("seek {}", clock(position, rate));
+            let payload = local_seek_request(&state, seconds, total)?;
+            link.complete_at(&state, payload)?;
+            println!("seek {}", clock(seconds, 1));
             Ok(0)
         }
         "volume" => {
@@ -616,6 +659,27 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dsd_seek_uses_bits_within_the_current_entry() {
+        let mut state = json!({"session_id":"session","source":"local_file","seekable":true,
+            "active_entry_id":"dsf","dsd_playback":{
+                "source_entry_id":"dsf","source_format":{"bit_rate_hz":2_822_400},
+                "total_source_bits":5_644_800
+            }
+        });
+        let command = local_seek_request(&state, 1, None).unwrap();
+        let decoded = serde_json::from_value::<earph_core::control::Command>(command).unwrap();
+        assert!(matches!(
+            decoded,
+            earph_core::control::Command::SeekEntry {
+                entry_id, position: earph_core::control::LocalSeekPosition::DsdBits(2_822_400)
+            } if entry_id.as_str() == "dsf"
+        ));
+        assert!(local_seek_request(&state, 3, None).is_err());
+        state["active_entry_id"] = json!("next");
+        assert!(local_seek_request(&state, 1, None).is_err());
+    }
 
     #[test]
     fn dsd_progress_uses_the_accepted_source_bits_for_the_displayed_track() {
