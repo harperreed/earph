@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T21:02:09.785Z",
-  "headline": "Switching listening modes kept the same room correction in the Linux playback test.",
+  "updated_at": "2026-11-26T21:19:50.512Z",
+  "headline": "A candidate fix lets a song play when its profile has exactly the memory it needs.",
   "focus": "Normal PCM playback works in software tests. You can choose an output without looking it up in a DAC catalog. The Bluetooth headphone skip check and recovery across two physical outputs still need listening tests. Earph cannot yet play DSD to a real DAC.",
-  "summary": "The test switched from Quality Focused to Balanced and then Low Latency. At a 255-frame limit, Earph kept Balanced active. At 256 frames, it applied Low Latency and all 2,566 recorded samples matched. On Linux and Mac, the optional inspector now shows the format and delay at each processing stage.",
+  "summary": "The previous player refused a WAV when the profile changed sample rates twice. With the fix, the Linux player used the memory shown in the preview and played all 2,296 expected stereo frames. The full software check and merge are pending. The installed player still uses its existing version.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -1799,6 +1799,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "A mixed-rate profile played at its previewed memory limits",
+      "detail": "Candidate 7698779 passed the Linux software-output comparison and 78 focused Mac software checks. The test did not use a physical output. The current release gate remains at 34 of 59 requirements and 24 of 41 scenarios."
+    },
     {
       "title": "Listening modes and inspector details landed on local main",
       "detail": "Main now includes the correction playback checks, stage formats and latency details, and a startup change that avoids unnecessary device endpoint hashing. The release gate remains at 34 of 59 requirements and 24 of 41 scenarios."
