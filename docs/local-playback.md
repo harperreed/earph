@@ -101,6 +101,10 @@ The graph tail drains once before the session fails.
 Start the queue again at the refused entry, then prepare and commit the graph for its format.
 A failed open leaves no output open.
 A failed session revokes output consent, as every local source failure does.
+When playback stops muted after an output failure or format conflict, both desktops show recovery choices.
+If a device becomes unavailable, reconnect it or select another output explicitly.
+If the track conflicts with the profile, choose a compatible track or adjust the profile.
+Approve the selected output before starting playback again.
 If PCM playback reaches a DSD entry, the Engine drains the PCM track and reports the unsupported format.
 When playback starts on DSD, the Engine checks the remaining queue before opening output.
 A later PCM entry or a change in DSD format therefore prevents the DSD track from starting.

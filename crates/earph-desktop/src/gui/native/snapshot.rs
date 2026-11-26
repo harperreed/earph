@@ -103,6 +103,7 @@ impl NativeState {
             },
             "error":controller.error(),"action_error":controller.action_error(),
             "observation_error":controller.observation_error(),"playback_action_status":controller.playback_action_status(),
+            "output_recovery":super::super::status::output_recovery(controller),
             "observed_age_ms":controller.observed_at().map(|at|u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX)),
             "state":controller.state(),"capabilities":controller.capabilities(),"queue":controller.queue(),
             "discovery":controller.discovery(),"inspection":controller.inspection(),

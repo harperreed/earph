@@ -1,8 +1,43 @@
 // ABOUTME: Displays actual owner safety and transport state with explicit freshness.
 // ABOUTME: Keeps Mute and Stop independent of ordinary view work without adding policy.
 use super::{GuiController, UiIntent};
-use earph_core::control::Command;
+use crate::{StateView, TransportView};
+use earph_core::ErrorCode;
+use earph_core::control::{Command, SourceKind};
 use eframe::egui;
+
+pub(super) fn output_recovery(controller: &GuiController) -> Option<&'static str> {
+    let state = controller.state()?;
+    if !controller.connected() || !state.muted || state.output.is_none() {
+        return None;
+    }
+    recovery_message(state)
+}
+
+fn recovery_message(state: &StateView) -> Option<&'static str> {
+    let local_failure = state.source == Some(SourceKind::LocalFile) && !state.output_consented;
+    match (state.transport, state.error) {
+        (TransportView::Suspended, _) => Some(
+            "The output changed. Check the connection, then select and approve the output you want before restarting playback.",
+        ),
+        (TransportView::Failed, Some(code))
+            if code == ErrorCode::OutputFault
+                || (local_failure
+                    && matches!(code, ErrorCode::DeviceUnavailable | ErrorCode::SourceBusy)) =>
+        {
+            Some(
+                "Check the connection or wait until the device is available. Retry this output or select another output, then approve it if prompted and start playback.",
+            )
+        }
+        (
+            TransportView::Failed,
+            Some(ErrorCode::FormatUnsupported | ErrorCode::FidelityPolicyConflict),
+        ) if local_failure => Some(
+            "Check the track format and profile. Choose a compatible track or adjust the profile, then approve the output and restart playback.",
+        ),
+        _ => None,
+    }
+}
 
 pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
     ui.label(if controller.connected() {
@@ -10,6 +45,9 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
     } else {
         "Disconnected or outcome unknown: values below are last observed"
     });
+    if let Some(message) = output_recovery(controller) {
+        ui.label(message);
+    }
     if let Some(time) = controller.observed_at() {
         ui.label(format!(
             "Last state received {:.1} s ago (local time)",
@@ -104,5 +142,48 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
         ui.group(|ui| {
             ui.label(format!("Action / connection error: {error}"));
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state() -> crate::StateView {
+        let snapshot = earph_core::session::Session::new_owner(
+            earph_core::ids::ZoneId::new("main").unwrap(),
+            earph_core::ids::OwnerId::new("recovery").unwrap(),
+            earph_core::control::ControlLimits::default(),
+        )
+        .snapshot();
+        serde_json::from_value(serde_json::to_value(snapshot).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn an_approved_output_does_not_get_blame_for_a_credential_failure() {
+        let mut read = state();
+        read.transport = TransportView::Failed;
+        read.error = Some(ErrorCode::DeviceUnavailable);
+        read.output_consented = true;
+        assert!(recovery_message(&read).is_none());
+    }
+
+    #[test]
+    fn output_recovery_distinguishes_a_changed_route_a_format_error_and_a_missing_file() {
+        let mut read = state();
+        read.transport = TransportView::Suspended;
+        assert!(recovery_message(&read).unwrap().contains("output"));
+        read.transport = TransportView::Failed;
+        read.source = Some(SourceKind::LocalFile);
+        read.error = Some(ErrorCode::FidelityPolicyConflict);
+        assert!(recovery_message(&read).unwrap().contains("profile"));
+        read.output_consented = true;
+        assert!(recovery_message(&read).is_none());
+        read.output_consented = false;
+        read.error = Some(ErrorCode::AssetInvalid);
+        assert!(recovery_message(&read).is_none());
+        read.transport = TransportView::Playing;
+        read.error = Some(ErrorCode::OutputFault);
+        assert!(recovery_message(&read).is_none());
     }
 }

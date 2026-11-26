@@ -56,9 +56,18 @@ struct ContentView: View {
                     }.padding()
                     Divider()
                 }
-                if store.flag("connected"), store.snapshot?.state["output_consented"].bool != true, selection != .output {
+                if let guidance = store.value("output_recovery").string {
                     HStack {
-                        Label("Choose and approve your audio output before the first play.", systemImage: "speaker.wave.2")
+                        Label(guidance, systemImage: "speaker.wave.2")
+                        Spacer()
+                        if selection != .output {
+                            Button("Review Output…") { selection = .output }
+                        }
+                    }.padding()
+                    Divider()
+                } else if store.flag("connected"), store.snapshot?.state["output_consented"].bool != true, selection != .output {
+                    HStack {
+                        Label("Choose and approve your audio output before playback.", systemImage: "speaker.wave.2")
                         Spacer()
                         Button("Set Up Audio…") { selection = .output }
                     }.padding()

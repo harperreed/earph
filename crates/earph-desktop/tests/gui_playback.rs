@@ -305,6 +305,59 @@ fn stop_cancels_an_accepted_start_even_before_its_source_is_observed() {
 }
 
 #[test]
+fn failed_output_open_shows_recovery_without_selecting_or_approving_another_output() {
+    let mut p = Playback::new(false);
+    let mut output = p.gui.state().unwrap().output.clone().unwrap();
+    output.endpoint = "absent-from-private-alsa-config".into();
+    edit(
+        &mut p.gui,
+        Command::OutputSelect {
+            output: output.clone(),
+        },
+    );
+    edit(
+        &mut p.gui,
+        Command::OutputConsent {
+            device_id: output.device_id.clone(),
+            profile_id: output.profile_id.clone(),
+        },
+    );
+    p.play();
+    until(&mut p.gui, |g| {
+        g.state()
+            .is_some_and(|state| state.transport == TransportView::Failed)
+    });
+    let failed = p.gui.state().unwrap();
+    assert!(failed.muted);
+    assert!(!failed.output_consented);
+    assert_eq!(failed.output.as_ref(), Some(&output));
+
+    let native = earph_desktop::gui::NativeController::new();
+    native
+        .send(
+            serde_json::json!({"version":1,"kind":"attach","runtime":p.owner.runtime}).to_string(),
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        let read: serde_json::Value = serde_json::from_str(&native.tick().unwrap()).unwrap();
+        if read["flags"]["connected"] == true && read["state"]["transport"] == "failed" {
+            let guidance = read["output_recovery"]
+                .as_str()
+                .expect("output recovery choices");
+            assert!(guidance.contains("another output"), "{guidance}");
+            assert!(guidance.contains("approve"), "{guidance}");
+            break;
+        }
+        assert!(Instant::now() < deadline, "{read}");
+        thread::sleep(Duration::from_millis(4));
+    }
+    assert_eq!(fs::metadata(&p.capture).map(|m| m.len()).unwrap_or(0), 0);
+    drop(native);
+    p.close();
+}
+
+#[test]
 fn missing_source_fails_without_an_unmute_or_a_generic_receipt_message() {
     let mut p = Playback::new(true);
     p.gui.handle(UiIntent::QueueEdit {
