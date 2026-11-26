@@ -1032,7 +1032,8 @@
         "evidence/desktop/linux-queue-visibility/active-playback.json",
         "evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
         "evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
-        "evidence/release/latency-refusal-linux-20261126.json"
+        "evidence/release/latency-refusal-linux-20261126.json",
+        "evidence/dsp/ac32-linux-20261126/listening-mode-switch.json"
       ]
     },
     {
@@ -2815,7 +2816,8 @@
         "evidence/desktop/linux-queue-visibility/active-playback.json",
         "evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
         "evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
-        "evidence/release/latency-refusal-linux-20261126.json"
+        "evidence/release/latency-refusal-linux-20261126.json",
+        "evidence/dsp/ac32-linux-20261126/listening-mode-switch.json"
       ],
       "requirement_ids": [
         "DSP-08",

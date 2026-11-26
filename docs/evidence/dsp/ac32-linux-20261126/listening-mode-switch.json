@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "source_commit": "c195fc1e973af3e7567de2d2bbf0e75c4b0ca87d",
+  "test": "switching_latency_modes_preserves_the_correction_and_refuses_an_impossible_limit",
+  "scope_description": "One private Linux owner, the real client, one imported stereo FIR and an ALSA file output. All switches occurred while muted.",
+  "observed": [
+    "Quality Focused, Balanced and Low Latency each applied the same saved FIR graph. Preparation reported its 256-frame latency and the declared limit for each profile. The active graph matched its reviewed preview after every switch.",
+    "Quality permitted 1024 frames and Balanced permitted 512. Saving the same graph at 255 frames failed with RESOURCE_BUDGET_EXCEEDED. The Balanced profile, graph and epoch remained intact. Low Latency applied at exactly 256 frames.",
+    "Every application cleared output approval. The test explicitly approved each profile while muted. Only the Low Latency profile rendered PCM."
+  ],
+  "memory_budget_bytes": 268435456,
+  "capture": {
+    "source_frames": 1025,
+    "output_frames": 1283,
+    "channels": 2,
+    "format": "48 kHz stereo signed 24-bit PCM",
+    "source_wav_sha256": "5070f26d9136861f14863e479e8b28a5197a47410e3f6ef006668a70eaa57881",
+    "fir_wav_sha256": "61468c4be7173ee2a9ee8c377c0b6f1036cd9a795b5aa3b9049fcbee4cb0fa09",
+    "capture_sha256": "5a223b0ad7818c1eb193d6fee55325b66c2bb5e7a3a1f5acb639ee31df4941d7",
+    "length_bytes": 7698,
+    "independent_check": "Direct convolution with the imported WAV coefficients, the 256-frame delay and the retained -40 dB gain matched all 2566 captured samples exactly."
+  },
+  "verification": {
+    "case_log_sha256": "fddc87f50d4556ac93558f1a7e1fbfb6e07af0f313984ffd0b3d79cf1370a697",
+    "prior_queue_join_with_same_reference_sha256": "9714b12de034aa52773d31a54b2eb385d5b4b4abc0547eda27e2f841b4c80d12"
+  },
+  "limits": [
+    "The refusal occurred while saving the over-budget graph. This case measures neither an audible live switch nor elapsed output latency.",
+    "The macOS two-hour endurance run and reference-output measurements remain open."
+  ]
+}

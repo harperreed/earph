@@ -22,7 +22,9 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
-- The Mac inspector shows the formats and reported delay of each conversion. Two recorded paths passed its native window check. Mixed-rate per-node details remain open. [Stage formats and timing](../../evidence/desktop/inspector-stage-timing-20261126.json)
+- The same imported room correction stayed selected across three latency modes. A 255-frame limit left Balanced active. At 256 frames, Low Latency played all 1,283 output frames as expected. [Profile switch and captured audio](../../evidence/dsp/ac32-linux-20261126/listening-mode-switch.json)
+
+- The Mac and Linux inspectors show formats and reported delays for each conversion. Both rendered two recorded paths. Mixed-rate per-node details remain open. [Stage formats and timing](../../evidence/desktop/inspector-stage-timing-20261126.json)
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 

@@ -35,5 +35,16 @@
   "limits": [
     "Stage latency and tail apply within the stage. The converter reports a truncated delay in output frames. Whole-path latency across rates and mixed-rate per-node details remain unknown.",
     "The windows rendered recorded reports. Physical output and live hardware timing were outside these checks."
-  ]
+  ],
+  "linux": {
+    "source_commit": "d299ed1a15d8ffb39c6fa4397b49988292d83c88",
+    "checks": [
+      "The accessible widgets rendered the fixed-rate and mixed-rate reports. The mixed-rate report showed both sides of the first conversion, both observed output delays, and the last stage's latency and tail."
+    ],
+    "test": "compiled_node_widgets_show_recorded_format_gain_bypass_latency_and_missing_details",
+    "baseline_log_sha256": "90f955b478a3f233e4f06d985e0c4cb25edad53503253bcf9b9cf4baf4bd3427",
+    "widget_log_sha256": "a23e4af42bb2e7e9ff91dcadd51adb516428fdadb6bd7cb9956787aa66e7af38",
+    "clippy_sha256": "e4c95c16111a5e4f77fa7789177fbd00c93bdf630f91fe69104dc8f2e2fbef16",
+    "test_revision_limit": "The focused run used the same product source. Two additional assertions for the third and fourth stage titles were added afterward."
+  }
 }
