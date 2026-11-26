@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "tested_scope": "A status reader holds the Sendspin progress snapshot when the server starts a stream.",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "source_commit": "80295758f4fc66d1507c68497211d29069f42e00",
+  "before_product": "b8d88ea9dfb7797f689bb3c67b7247bfcb80b98e",
+  "cargo_lock_sha256": "ba36541fd80456747628727faec27f2a88a832a8d1aeae0fc5c0a4b92f138c6b",
+  "method": "Activate a real player connection. Hold the progress snapshot before the server sends stream.start. Send scheduled signed 16-bit stereo PCM to a private ALSA file output. Require audible samples before releasing the snapshot.",
+  "linux": {
+    "command": "cargo test --locked -p earph-engine --lib worker::sendspin_tests::holding_the_progress_snapshot_does_not_interrupt_sendspin_output -- --exact --nocapture",
+    "capture": {
+      "before": {
+        "capture_bytes": 1920,
+        "signal_frames": 0,
+        "sha256": "155e437b946ac82ae591ff382b8d19efda9397b2282672dbabd91ec31ce8a651"
+      },
+      "after": {
+        "capture_bytes": 101428,
+        "signal_frames": 4800,
+        "leading_silent_frames": 20557,
+        "trailing_silent_frames": 0,
+        "sha256": "a488471147dcc8646b462f8660bc4469d6c69ed5330a33766fa60e74c9c23baa"
+      }
+    },
+    "observed": "Before the fix the output contained only silence. After the fix the test heard the pattern while the reader still held the snapshot. It verified zero dropped frames. A second comparison checked all 4800 stereo pairs and the surrounding silence.",
+    "logs_sha256": {
+      "red.log": "01dcf24212cfc4ba911e381109c5797db5b1b10f50235eba76f12ec4e0c8f2a7",
+      "green.log": "e375e99ca28bd3c66e679cb7c940baf72bc6cc94b17cc20f130e82e25a8cd8fa",
+      "snapshot-test.log": "c299c5bb1bca9538ea41ccc94552d3c997fb91147547073f5a999e14a57a9b1a",
+      "runtime-tests.log": "b5694b60e3781d8ba01528bf674d51de03224f57b507ef046b4a393ee0e6f5a0",
+      "lint.log": "f50ead252ab82c587a3711531296434e4318166aece816558d741f0acaf9c8dc"
+    }
+  },
+  "macos": {
+    "platform": "arm64 macOS",
+    "logs_sha256": {
+      "source.patch": "9c1bf888b27ed397bce863630c8a38b0515418a5e9f4cd46142b3647da949731",
+      "snapshot-test.log": "6c387c22a72ee1b18c883558b4dab1780ea3f6bb6a020ebf0bd4988164f6b068",
+      "runtime-tests.log": "1cb5ca61f61e247d87926569c0dd0bf9fcfb97c0715f30fe8d494827676f2519",
+      "lint.log": "b4a8611cd9d7bfc10d0230bf25f9e7e59d93b52951881c435efa021c23d6d882"
+    }
+  },
+  "shared_checks": {
+    "stale_snapshot": "Sampling after a missed write returned no old gain. A later write published the muted stream.",
+    "runtime_tests_passed_each_os": 16,
+    "strict_engine_all_targets_clippy": "pass on Linux and macOS"
+  },
+  "limits": [
+    "The audio comparison covers the Linux ALSA file route. Silence includes startup padding and idle output. It does not measure audible latency on hardware.",
+    "The Mac checks cover the snapshot and connection lifecycle. They did not play the Linux ALSA scenario.",
+    "Stream phase events retain ordered delivery. Final close records the stopped source before reporting it. These tests do not qualify every render path or saturated event delivery."
+  ]
+}
