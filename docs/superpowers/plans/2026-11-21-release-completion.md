@@ -10,6 +10,10 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- In both fidelity modes, a failed DSD queue restarted on a selected PCM entry after explicit consent and takeover. The new session stayed muted until the operator armed the fixed output. All 1,031 stereo PCM frames matched the source. [Manual mixed-queue recovery](../../evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json)
+
+- In the packaged Ubuntu window, Stop cleared a failed session and preserved the selected track. The operator selected a working file output, approved it and started that track muted. After unmute all 384,000 stereo frames matched the source. Quit left zero packaged owners. The shared desktop hint now names Stop. [Packaged recovery](../../evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json) [Five window captures](../../evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json)
+
 - Native DSD submission and progress used zero Rust allocations or frees on all 32 warmed writes. A held progress reader did not stop submission. All 999 stereo carrier frames matched the earlier capture. Packing still freed one decoded packet per period. [Warmed writes and exact carrier bytes](../../evidence/foundation/dsd-submit-progress-20261126/verification.json)
 
 - The Linux Output form read both driver channels at −0.50 dB and displayed the switch and sample time. Reopening the virtual DAC marked the sample stale. Unplugging it during a second read displayed unknown. The peer DAC stayed closed. [USB guest and desktop controls](../../evidence/desktop/driver-gain-form-20261126/verification.json)

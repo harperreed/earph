@@ -332,7 +332,8 @@
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/transition-events.json",
         "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
-        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json"
       ]
     },
     {
@@ -1054,7 +1055,8 @@
         "evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
         "evidence/desktop/native-zero-linux-20261120.json",
         "evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
-        "evidence/safety/fixed-arming-read-macos-20261126/verification.json"
+        "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json"
       ]
     },
     {
@@ -1409,7 +1411,9 @@
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "evidence/desktop/rust-compiled-node-details-20261126.json",
-        "evidence/desktop/driver-gain-form-20261126/verification.json"
+        "evidence/desktop/driver-gain-form-20261126/verification.json",
+        "evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json",
+        "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json"
       ]
     },
     {
@@ -2212,7 +2216,8 @@
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/transition-events.json",
         "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
-        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json"
       ],
       "requirement_ids": [
         "PLAY-04"
@@ -2292,7 +2297,8 @@
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
-        "evidence/safety/fixed-arming-read-macos-20261126/verification.json"
+        "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json"
       ],
       "requirement_ids": [
         "PLAY-06",
@@ -2867,7 +2873,9 @@
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
-        "evidence/desktop/rust-compiled-node-details-20261126.json"
+        "evidence/desktop/rust-compiled-node-details-20261126.json",
+        "evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json",
+        "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json"
       ],
       "requirement_ids": [
         "CTL-03"
