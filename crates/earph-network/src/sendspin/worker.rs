@@ -303,7 +303,11 @@ use std::{
     collections::VecDeque,
     future::{Future, poll_fn},
     net::SocketAddr,
-    sync::{Arc, Mutex, MutexGuard, mpsc},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -445,14 +449,23 @@ impl Drop for ProducerAdmission<'_> {
         }
     }
 }
+// DriverLimits caps all outstanding leases at 32 entries and one MiB in total.
+// Each return adds one entry in the high half and its bytes in the low half.
+const RETURNED_EVENT: u64 = 1 << 32;
+
 struct Shared {
+    returned_event_credits: AtomicU64,
     state: Mutex<State>,
     limits: DriverLimits,
     domain: super::MonotonicDomain,
 }
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|p| p.into_inner())
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let returned = self.returned_event_credits.swap(0, Ordering::Acquire);
+        state.observation.event_entries -= (returned >> 32) as usize;
+        state.observation.event_bytes -= (returned as u32) as usize;
+        state
     }
     fn cancel(&self) {
         let mut state = self.lock();
@@ -633,9 +646,9 @@ impl std::fmt::Debug for EventLease {
 }
 impl Drop for EventLease {
     fn drop(&mut self) {
-        let mut s = self.shared.lock();
-        s.observation.event_entries -= 1;
-        s.observation.event_bytes -= self.bytes;
+        self.shared
+            .returned_event_credits
+            .fetch_add(RETURNED_EVENT + self.bytes as u64, Ordering::Release);
     }
 }
 #[derive(Debug)]
@@ -770,6 +783,7 @@ impl SendspinWorker {
         let session =
             ClientSession::new(config, clock.domain.milliseconds()).map_err(session_error)?;
         let shared = Arc::new(Shared {
+            returned_event_credits: AtomicU64::new(0),
             limits,
             domain: clock.domain.clone(),
             state: Mutex::new(State {
@@ -1978,6 +1992,7 @@ mod resource_tests {
     use super::*;
     pub(super) fn shared() -> Arc<Shared> {
         Arc::new(Shared {
+            returned_event_credits: AtomicU64::new(0),
             domain: super::super::MonotonicDomain::new(1).unwrap(),
             limits: DriverLimits {
                 events: 1,
@@ -2219,6 +2234,64 @@ mod resource_tests {
         assert_eq!(observer.observation().event_entries, 0);
         assert_eq!(observer.observation().event_high_water, 4);
     }
+    #[test]
+    fn returning_a_consumed_event_does_not_wait_for_the_network_state_lock() {
+        let shared = shared();
+        let observer = SendspinObserver {
+            shared: shared.clone(),
+        };
+        shared.publish(event()).unwrap();
+        let lease = observer.next_event().unwrap();
+        let held = shared.lock();
+        let (ready, started) = mpsc::channel();
+        let (returned, finished) = mpsc::channel();
+        let consumer = thread::spawn(move || {
+            ready.send(()).unwrap();
+            drop(lease);
+            returned.send(()).unwrap();
+        });
+        started.recv().unwrap();
+        let released = finished.recv_timeout(Duration::from_secs(1)).is_ok();
+        drop(held);
+        consumer.join().unwrap();
+        assert!(released, "returning an event waited for the producer lock");
+        let observed = observer.observation();
+        assert_eq!((observed.event_entries, observed.event_bytes), (0, 0));
+        shared.publish(event()).unwrap();
+    }
+
+    #[test]
+    fn multiple_event_returns_keep_entry_and_byte_credit_together() {
+        let mut shared = shared();
+        let limits = &mut Arc::get_mut(&mut shared).unwrap().limits;
+        limits.events = 3;
+        limits.event_bytes = 12;
+        let observer = SendspinObserver {
+            shared: shared.clone(),
+        };
+        let mut held = Vec::new();
+        for size in [0, 5, 7] {
+            shared
+                .publish(SessionEvent::Unsent(ApplicationMessage {
+                    id: 0,
+                    body: vec![0; size],
+                }))
+                .unwrap();
+            held.push(observer.next_event().unwrap());
+        }
+        let outstanding = || {
+            let observed = observer.observation();
+            (observed.event_entries, observed.event_bytes)
+        };
+        assert_eq!(outstanding(), (3, 12));
+        drop(held.pop());
+        drop(held.remove(0));
+        assert_eq!(outstanding(), (1, 5));
+        drop(held);
+        assert_eq!(outstanding(), (0, 0));
+        assert_eq!(observer.observation().event_high_water, 12);
+    }
+
     #[test]
     fn a_large_producer_capacity_cannot_evade_aggregate_accounting() {
         let shared = shared();
