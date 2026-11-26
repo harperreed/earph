@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-50"
+  ],
+  "source_commit": "b5fed78bd0a545d9be9aa0787dc75a399c1a2343",
+  "scope": "Start the unsigned package in a fresh private runtime and verify its idle owner. Check Quit ownership across a slow launch and a replacement at the same runtime.",
+  "linux": {
+    "os": "Ubuntu 24.04.5, x86_64, glibc 2.39",
+    "manifest_sha256": "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df",
+    "files": 29,
+    "products_sha256": {
+      "player": "272a36d778c05f21de2849daa4e5c3cd2b3f3d634c8ae312fe1900e6c1e97dcb",
+      "credential-helper": "1c951d87321fcf3b7e659c1f036532b523671c1a4b609cbd49144946d20b6942",
+      "desktop": "75780bba8134398dce3e059604e9ff4c114317a12068f8ca1491c659bf2ab40a",
+      "engine": "8f3ce63f1d203349ac35f32a7d87d3f04286e9eebf308e4a67b48144c08c664b"
+    },
+    "runs": {
+      "default": {
+        "runtime": "/tmp/home/.earph-cli",
+        "initial_owner": false,
+        "one_owner": true,
+        "owner_matches_display": true,
+        "revision": 0,
+        "transport": "idle",
+        "muted": true,
+        "consent": false,
+        "queue_entries": 0,
+        "output": null,
+        "frame_sha256": "bb14fecbc8e4ae2059566d522fa78d7a736f5bc983d7b9f2b495daf35bc59aae",
+        "window_exit": 0,
+        "owners_after_quit": 0
+      },
+      "existing": {
+        "runtime": "/tmp/owner",
+        "initial_owner": true,
+        "one_owner": true,
+        "owner_matches_display": true,
+        "revision": 0,
+        "transport": "idle",
+        "muted": true,
+        "consent": false,
+        "queue_entries": 0,
+        "output": null,
+        "frame_sha256": "24dbb4de0481566784f65f565aca4c013475a47ec6ea0c3151911ed5a5ed0b8f",
+        "window_exit": 0,
+        "owners_after_quit": 0
+      }
+    },
+    "observation_sha256": "00b942829c2d67a576a3f8cfc9c0c834da0f367206175ecd20d931b568f517f1",
+    "method": "The packaged GUI opened the queue automatically. The operator read its accessibility labels for the owner ID, revision and zero queue entries. The packaged CLI read the same owner. XTest clicked Quit. In both trials the window exited zero and the private process namespace contained no engine afterward. The file digest covers the private X server framebuffer."
+  },
+  "macos": {
+    "os": "macOS 27.2.1, arm64",
+    "package_sha256": "7f8b79f0a6557a4f58c320876dfdff1289e7b729e29d4ecfcca2daf6f95dc7c4",
+    "products": {
+      "desktop": "26f371ccf264d1727e7131458306fd1697b8053905e3ce56cb1aad3717a9cfa4",
+      "engine": "7d48a2370f24f8a35d2e981cc6b4a122120cfe676ecbf9e3c2e0e399be100bc0",
+      "player": "3702d8ee569ec7faf3afa65b5d9ac4595217ca4efa72ef1b14c2d389f0d0e710",
+      "credential_helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766"
+    },
+    "files": 29,
+    "signing": "unsigned",
+    "foundation_private_home": true,
+    "private_mode": "0o700",
+    "matching_owner_log_and_cli": true,
+    "matching_packaged_engine_children": 1,
+    "transport": "idle",
+    "muted": true,
+    "revision": 0,
+    "output": null,
+    "consent": false,
+    "quit_exit": 0,
+    "owner_reaped": true,
+    "gui_alive_until_owner_quit": true,
+    "gui_teardown_exit": -15,
+    "source": null,
+    "log_hashes": {
+      "observation.json": "a98d90878893a23c01b89a45d9872dd36dd54a7e139cde676e8bfba4fca5cef0",
+      "receipts/build-startup.stdout": "5369a9387a3b766ed4ab9936e0e72c8a3a60877efe368bdcf04432810d8bfa1e",
+      "receipts/verify-startup.stdout": "316046d83ff917777111a1538d34374276d9a5063e9e7658b1d8588b287d2ccf",
+      "quit.txt": "314e3cf65317b5ad23650cb981dc66f45ca7752096106362e89ba6df6e4575b8"
+    },
+    "method": "The packaged application launched its adjacent engine. The native process image and locked runtime file both matched that child. The packaged CLI read the owner ID from its launch announcement and confirmed idle state. CLI Quit retired the child. The test then terminated only its own idle GUI process.",
+    "private_home": "The independent Foundation probe required the private home to match before the GUI could launch. The child received HOME and CFFIXED_USER_HOME.",
+    "foundation_reference": "https://github.com/apple-oss-distributions/CF/blob/main/CFPlatform.c"
+  },
+  "regressions": {
+    "baseline": [
+      "The Linux window setup left a running owner disconnected.",
+      "Closing during startup left the accepted owner running.",
+      "The first fix retired a fast owner but left a healthy six-second launch running.",
+      "A replacement at the same runtime could receive the previous owner\u2019s Quit.",
+      "The CLI refused an explicit runtime when HOME and EARPH_RUNTIME were absent."
+    ],
+    "verified": "Six real owner tests passed on both systems. The delayed owner exited and a separate replacement owner survived Quit. Ubuntu also passed the CLI test with both environment variables absent. The native Mac suite passed its seven focused Rust tests, strict desktop and engine Clippy, and 23 desktop stages.",
+    "logs": {
+      "red": "0c1cde245ea7d09309595c883a6b2e574528642afd6fa48e43c94c85b99bd007",
+      "delayed-red": "81ab7b1e3e3c3df5094abfd6e284f04c393ca69205a01a281b0979a6a2a28421",
+      "identity-red": "26b45055f23f6c6cc01a985e9e47f4a323dad6cdce8a0cdfa5ae163139033bdc",
+      "cli-red": "4d7e4a160afbfcb261fafa488eb94b3e19b6524e6815349f398f04680e7baad8",
+      "fenced": "932a85b1a6492139dfdc621f45c8c8b53e28990842491b217a8c0f47ae13d132"
+    }
+  },
+  "operators": {
+    "observe-linux.py": "b669d5075133b834cfc6898d9af1f73c37520301962dcd05170bc676e7a16a8d",
+    "HomeProbe.swift": "6f549eaa5dcf4fdb5be97692d69cf845a4048f09cf8272cb65706dc898887c94",
+    "observe-macos.py": "dd8fb1acde032c6a3252943dff36e6771e77a4df3290257f5ce963a5b0f24b5a"
+  },
+  "limits": [
+    "The Linux trial used a private X server with no audio device. The Mac trial verified the normal package process, its engine child and their IPC. It did not inspect Mac window pixels or trigger the Mac GUI Quit command.",
+    "Both packages were unsigned. Existing installations, audible output and minimum OS versions remain outside this check.",
+    "The first Ubuntu container setup lacked its target mountpoint. Its first observer required an absent D-Bus CLI, and a later XTest wait timed out at an unchanged pointer position. The successful observer used the private D-Bus API and a direct click. The initial Mac process check expected a full command string. The successful check used the actual native executable and locked file."
+  ]
+}

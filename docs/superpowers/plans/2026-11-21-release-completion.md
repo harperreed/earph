@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The unsigned Ubuntu package opened its queue on one idle owner, both on first launch and with an existing owner. Clicking Quit retired the owner in both trials. The Mac package also launched one idle, muted private engine. Its packaged CLI confirmed shutdown. Quit kept a replacement owner alive in the shared controller regression. [Packaged startup and Quit](../../evidence/desktop/packaged-owner-startup-20261126/verification.json)
+
 - The integrated join, correction and DSD close build passed 2,299 top-level Linux Rust tests and 39 Sendspin process cases. The same source passed 11 native Mac Rust tests and 23 desktop stages. [Integrated software checks](../../evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json)
 
 - After 31 accepted DoP frames, a PCM append failed under both fidelity policies. The worker preserved the 496-bit position and correctly reported a successful native stop. [Private carrier captures and failure receipts](../../evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json)

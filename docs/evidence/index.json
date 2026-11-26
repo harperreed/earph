@@ -1814,6 +1814,10 @@
       {
         "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2215,6 +2219,10 @@
       },
       {
         "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126/attachment.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "scope": "scoped"
       }
     ],
@@ -2696,6 +2704,10 @@
       {
         "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2877,6 +2889,10 @@
       },
       {
         "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126/attachment.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "scope": "scoped"
       }
     ],
