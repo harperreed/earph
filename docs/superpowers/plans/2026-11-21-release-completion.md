@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- Output adapter qualification (OUT-01) now awaits the named hardware matrix. Direct ALSA reported the format and geometry independently observed in the guest kernel. Core Audio reported its distinct client and device formats on a live route. Discovery, busy, reopen and strict refusal have software records. AC-21 remains partial pending the specified machines and DACs. [Negotiation and refusal](../../evidence/output/backend-20261124/backend-negotiation.json) [Core Audio formats](../../evidence/output/backend-20261124/hardware-matrix.json) [ALSA kernel comparison](../../evidence/local-playback/ac14-linux-20261126/device-trace.json)
+
 - All 139 warmed renderer calls across a two-track DSD join used zero Rust allocations or frees. The 4,102-frame capture matched both distinct source tracks and preserved every marker. The first native write used 64 allocations and 50 frees. Terminal cleanup used eight frees. [Matched carrier and per-call heap counts](../../evidence/foundation/dsd-mailbox-switch-20261126/verification.json)
 
 - The Linux Signal Path inspector displayed the selected USB mixer at −0.50 dB on both channels. It labeled the sample separately from the earlier signal-path report. Reopening the output made the sample stale. Unplugging the virtual DAC during a fresh read returned unknown. [Inspector and two-device guest](../../evidence/desktop/inspector-driver-gain-20261126.json)
