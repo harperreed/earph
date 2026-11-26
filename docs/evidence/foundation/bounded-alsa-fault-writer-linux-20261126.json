@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "scope": "Earph’s own ALSA native fault reporting with a full blocking pipe and a failing stderr device.",
+  "source_commit": "c0a11ec",
+  "baseline_commit": "92ae023",
+  "baseline": "On a full stderr pipe the original error handler did not return before the two-second deadline. Draining the pipe allowed the child to finish.",
+  "result": "After opening a private ALSA null output, a child delivered all 64 fault results to the caller while its stderr pipe remained full. A failed /dev/full write disconnected the reporter. A subsequent error still retained the native error code and message in the Rust result. The real owner revoked consent and muted after an actual native write failure. With a readable stderr, its JSON retained the operation detail and OS error number.",
+  "checks": {
+    "linux_output_tests": 19,
+    "ignored": 1,
+    "additional_disconnected_writer_case": "pass",
+    "native_owner_fault": "pass",
+    "engine_clippy": "pass",
+    "workspace_format": "pass"
+  },
+  "logs_sha256": {
+    "red.log": "84c208984056045113ab0406ff069766c8a13fd16941bf6b56e10027863fa498",
+    "green.log": "cb184db04824b3b551ffd595d0ed562227cef04c92a323797d63fad64d5cdaf1",
+    "owner.log": "3967c3b4d6da46c42039e29ffa0398d4f7a15e74872a0d0203a466470946d628",
+    "full-device.log": "b350490e67845a49d2d1ae76fa605cbb81b372379e6c160f40d4dd8ca411aa09",
+    "clippy-final.log": "97f43c9f806709c15d48838b4c44e249c4d7121750d32c17aea5c4bb89fbad2c"
+  },
+  "limits": [
+    "The background writer retains at most 32 queued native details and one in-flight write. A full queue or unavailable writer can omit supplemental stderr detail. The engine still handles the fault and reports the lifecycle outcome.",
+    "This check covers Earph’s ALSA error mapper. It does not redirect libasound’s own messages or measure physical sound."
+  ]
+}

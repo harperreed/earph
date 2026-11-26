@@ -272,6 +272,10 @@
       {
         "record": "docs/evidence/foundation/held-progress-source-retirement-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2179,6 +2183,10 @@
       },
       {
         "record": "docs/evidence/foundation/held-progress-source-retirement-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
         "scope": "scoped"
       }
     ],
