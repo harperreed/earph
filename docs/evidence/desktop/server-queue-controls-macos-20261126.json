@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "acceptance_ids": [
+    "AC-19"
+  ],
+  "requirement_ids": [
+    "SRC-05"
+  ],
+  "scope": "Native macOS server queue buttons and the commands they submit to the native presentation.",
+  "source_commit": "47f331ad32c68015d8ba26a4f23a6fd709803416",
+  "tracked_source_sha256": {
+    "macos/Sources/Earph/Presentation.swift": "c9e95b779ffb7d341eec353fadbbf18fdb8c25a00140c9e4eaf483d65711bee1",
+    "macos/Sources/Earph/WorkflowViews.swift": "810878a1db00be64a2a12e467182a70abfa06563551454cafac3453385fe12fb",
+    "macos/Tests/PresentationTests.swift": "39dea527c3297801c2945493ede1c8b57b688b682559306534b936b2eecaf216",
+    "macos/Tests/ViewPresentationTests.swift": "4d1178f562f4ae2bb57d5b17b9e5b6cd72c062a72eb8759bca60327ae542c47c"
+  },
+  "native": {
+    "os": "macOS 27.2.1 (26B131)",
+    "architecture": "arm64",
+    "swift": "Apple Swift 6.4.2 (swiftlang-6.4.2.1.9)",
+    "view_target": "arm64-apple-macosx26.0",
+    "compile_flags": [
+      "-parse-as-library",
+      "-warnings-as-errors"
+    ],
+    "retained_desktop_static_library_sha256": "6a1e9809c1ffe6f857fccb3e963ebdb1c7c018a0bddffdccd04a7461180cbfb1",
+    "presentation_test_binary_sha256": "4b0701003550d7e88a1549815643bed3b37a3c1cd9c04dec0bbc69d0997428f5",
+    "view_test_binary_sha256": "4d742100bd97c7349a2e60ede8b578dce041bf096390d4d0ff00ed8bb2902335"
+  },
+  "runs": [
+    {
+      "test": "PresentationTests.serverQueueControls",
+      "input": "A v1 presentation with an active Sendspin session, an offered controller, a captured basis and two retained local entries.",
+      "baseline": "The test failed to compile against f9d11da because NativeSnapshot had no serverQueueCommand.",
+      "green": {
+        "next_command": {
+          "method": "sources.sendspin.command",
+          "command": "next"
+        },
+        "seek_command": {
+          "method": "sources.sendspin.command",
+          "command": "seek",
+          "position_ms": 12000
+        },
+        "observed_maximum_ms": 12000,
+        "over_limit_refused_ms": 12001,
+        "other_refusals": [
+          "Missing seek range",
+          "Missing seek offer",
+          "Empty offer",
+          "Controller role absent",
+          "Local source",
+          "Editing unavailable"
+        ],
+        "captured_basis_token_verified": true
+      }
+    },
+    {
+      "test": "ViewPresentationTests.pressServerQueueControls",
+      "input": "Rendered production SwiftUI controls over a native observation fixture with Next, Seek and a 1000 ms limit. AppKit sent two mouse clicks only to the owned window.",
+      "callback_sequence": [
+        {
+          "method": "sources.sendspin.command",
+          "command": "next"
+        },
+        {
+          "method": "sources.sendspin.command",
+          "command": "seek",
+          "position_ms": 0
+        }
+      ],
+      "other_submitted_commands": 0,
+      "view_and_detached_controller_cleanup": "passed"
+    }
+  ],
+  "limits": [
+    "The observed offers in both Swift checks came from fixtures. The retained native Rust library predates the shared upstream-offer bridge.",
+    "The native run ends at the command callback. It does not exercise Music Assistant, queue identity across rejoin, or live owner admission.",
+    "The owner, local queue storage, audio outputs, credentials, and installed applications were not opened by this control test."
+  ]
+}
