@@ -131,8 +131,8 @@ fn backend_observation(
 }
 
 #[cfg(test)]
-use super::faults::FAULT_DIAGNOSTICS;
-type FaultReporter = super::faults::FaultReporter<FaultDiagnostic>;
+use crate::diagnostic_writer::FAULT_DIAGNOSTICS;
+type FaultReporter = crate::diagnostic_writer::FaultReporter<FaultDiagnostic>;
 
 #[derive(Debug, Clone, Copy)]
 struct FaultDiagnostic {
@@ -143,7 +143,7 @@ struct FaultDiagnostic {
 fn spawn_fault_reporter(
     mut writer: impl std::io::Write + Send + 'static,
 ) -> std::io::Result<std::sync::mpsc::SyncSender<FaultDiagnostic>> {
-    super::faults::spawn(move |record: FaultDiagnostic| {
+    crate::diagnostic_writer::spawn(move |record: FaultDiagnostic| {
         write_fault_diagnostic(&mut writer, record.operation, record.error, record.progress)
     })
 }

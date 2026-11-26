@@ -1,23 +1,23 @@
-// ABOUTME: Starts one bounded native fault writer for each output backend.
+// ABOUTME: Starts bounded background writers for native error and retirement records.
 // ABOUTME: Keeps blocked diagnostic I/O off the playback worker.
 use std::{io, sync::mpsc};
 
-pub(super) const FAULT_DIAGNOSTICS: usize = 32;
-pub(super) struct FaultReporter<T> {
+pub(crate) const FAULT_DIAGNOSTICS: usize = 32;
+pub(crate) struct FaultReporter<T> {
     sender: std::sync::OnceLock<std::sync::mpsc::SyncSender<T>>,
     initialization: std::sync::Mutex<()>,
 }
 impl<T> FaultReporter<T> {
-    pub(super) const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             sender: std::sync::OnceLock::new(),
             initialization: std::sync::Mutex::new(()),
         }
     }
-    pub(super) fn get(&self) -> Option<&std::sync::mpsc::SyncSender<T>> {
+    pub(crate) fn get(&self) -> Option<&std::sync::mpsc::SyncSender<T>> {
         self.sender.get()
     }
-    pub(super) fn get_or_start(
+    pub(crate) fn get_or_start(
         &self,
         start: impl FnOnce() -> std::io::Result<std::sync::mpsc::SyncSender<T>>,
     ) -> std::io::Result<&std::sync::mpsc::SyncSender<T>> {
@@ -36,7 +36,7 @@ impl<T> FaultReporter<T> {
     }
 }
 
-pub(super) fn spawn<T: Send + 'static>(
+pub(crate) fn spawn<T: Send + 'static>(
     mut write: impl FnMut(T) -> io::Result<()> + Send + 'static,
 ) -> io::Result<mpsc::SyncSender<T>> {
     let (sender, receiver) = mpsc::sync_channel(FAULT_DIAGNOSTICS);

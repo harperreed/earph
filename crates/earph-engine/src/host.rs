@@ -207,11 +207,7 @@ pub(crate) fn serve(
         {
             retirement_acknowledgement = None;
         }
-        // Adoption acknowledges evidence ownership, never successful native closure.
-        // Keep failed writes in this bounded slot without holding shutdown on stderr.
-        if dsd_retirement.failure.is_some() && !dsd_retirement.reported {
-            let _ = dsd_retirement.report(&mut std::io::stderr().lock());
-        }
+        dsd_retirement.poll_stderr();
         stop_handoffs.refresh(&session);
         devices.poll(&mut session, monotonic(&clock));
         if session.shutdown_requested() && session.closing_network_source().is_none() {
@@ -234,6 +230,7 @@ pub(crate) fn serve(
                     .is_none_or(|sendspin| sendspin.is_idle() || sendspin.retirement_overdue())
             {
                 stop_handoffs.finish(&server.requests);
+                dsd_retirement.finish();
                 return Ok(());
             }
         }
@@ -1062,9 +1059,37 @@ fn advance(session: &mut Session, kind: EngineEventKind, epochs: Option<Epochs>,
         kind,
     });
 }
+struct RetirementWrite {
+    failure: Arc<DsdRetirementFailure>,
+    written: std::sync::mpsc::SyncSender<bool>,
+}
+
+fn retirement_writer(
+    mut sink: impl std::io::Write + Send + 'static,
+) -> std::io::Result<std::sync::mpsc::SyncSender<RetirementWrite>> {
+    crate::diagnostic_writer::spawn(move |record: RetirementWrite| {
+        let result = write_retirement(&mut sink, &record.failure);
+        let _ = record.written.try_send(result.is_ok());
+        // A transient sink error leaves the host's original record eligible for another attempt.
+        Ok(())
+    })
+}
+
+fn write_retirement(
+    sink: &mut impl std::io::Write,
+    failure: &DsdRetirementFailure,
+) -> std::io::Result<()> {
+    let mut bytes = serde_json::to_vec(&serde_json::json!({"dsd_retirement_failure": failure}))?;
+    bytes.push(b'\n');
+    sink.write_all(&bytes)?;
+    sink.flush()
+}
+
 #[derive(Default)]
 struct DsdRetirementEvidence {
     failure: Option<Arc<DsdRetirementFailure>>,
+    pending: Option<std::sync::mpsc::Receiver<bool>>,
+    retry_after: Option<Instant>,
     reported: bool,
 }
 impl DsdRetirementEvidence {
@@ -1084,20 +1109,58 @@ impl DsdRetirementEvidence {
         self.reported = false;
         true
     }
-    fn report(&mut self, writer: &mut impl std::io::Write) -> std::io::Result<()> {
-        if self.reported {
-            return Ok(());
+    fn poll_stderr(&mut self) {
+        static REPORTER: crate::diagnostic_writer::FaultReporter<RetirementWrite> =
+            crate::diagnostic_writer::FaultReporter::new();
+        self.poll(Instant::now(), || {
+            REPORTER
+                .get_or_start(|| retirement_writer(std::io::stderr()))
+                .ok()
+        });
+    }
+    fn poll<'a>(
+        &mut self,
+        now: Instant,
+        sender: impl FnOnce() -> Option<&'a std::sync::mpsc::SyncSender<RetirementWrite>>,
+    ) {
+        let Some(failure) = &self.failure else { return };
+        if self.reported || self.retry_after.is_some_and(|next| now < next) {
+            return;
         }
-        if let Some(failure) = &self.failure {
-            let mut bytes = serde_json::to_vec(&serde_json::json!({
-                "dsd_retirement_failure": failure,
-            }))?;
-            bytes.push(b'\n');
-            writer.write_all(&bytes)?;
-            writer.flush()?;
-            self.reported = true;
+        if let Some(written) = &self.pending {
+            self.reported = match written.try_recv() {
+                Ok(success) => success,
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => false,
+            };
+            self.pending = None;
+            if self.reported {
+                self.retry_after = None;
+                return;
+            }
+        } else if let Some(sender) = sender() {
+            let (written, receipt) = std::sync::mpsc::sync_channel(1);
+            if sender
+                .try_send(RetirementWrite {
+                    failure: failure.clone(),
+                    written,
+                })
+                .is_ok()
+            {
+                self.pending = Some(receipt);
+                self.retry_after = None;
+                return;
+            }
         }
-        Ok(())
+        self.retry_after = Some(now + Duration::from_secs(1));
+    }
+    fn finish(&mut self) {
+        // Give a ready sink its acknowledgement at shutdown. A stuck sink cannot retain the owner.
+        if let Some(written) = self.pending.take() {
+            self.reported = written
+                .recv_timeout(crate::transport::DEADLINE)
+                .unwrap_or(false);
+        }
     }
 }
 fn observation(
@@ -1518,6 +1581,121 @@ pub(crate) mod tests {
         assert_eq!(closed.phase, SendspinTransportPhase::Closed);
         assert_eq!((closed.server_volume, closed.server_muted), (40, true));
     }
+    #[test]
+    fn held_retirement_writer_leaves_the_owner_free_and_reports_the_exact_record() {
+        use earph_core::{
+            audio::ChannelLayout,
+            dop::*,
+            ids::{QueueEntryId, SessionId},
+        };
+        use std::{
+            io::{Read, Write},
+            os::unix::net::UnixStream,
+            sync::mpsc,
+            thread,
+        };
+        let entry = QueueEntryId::new("retired").unwrap();
+        let epochs = Epochs {
+            session: 1,
+            stream: 2,
+        };
+        let format = DsdSourceFormat::new(2_822_400, ChannelLayout::Stereo).unwrap();
+        let failure = Arc::new(DsdRetirementFailure {
+            token: SourceTerminalToken {
+                owner_id: None,
+                session_id: SessionId::new("local").unwrap(),
+                origin_epochs: epochs,
+                graph_epoch: 0,
+                device_epoch: 1,
+                final_entry_id: entry.clone(),
+            },
+            error: EngineError::new(ErrorCode::OutputFault, "DSD output close failed"),
+            observation: Box::new(DsdPlaybackObservation {
+                source_format: format,
+                total_source_bits: 16,
+                source_entry_id: entry.clone(),
+                source_position_bits: 16,
+                decoded_position_bits: 16,
+                source_epochs: epochs,
+                carrier_format: DopCarrierFormat::from_source(format),
+                output: None,
+                last_boundary: Some(DsdOutputBoundary {
+                    output_epochs: epochs,
+                    submitted_carrier_frames: 1,
+                    source_entry_id: entry,
+                    source_position_bits: 16,
+                    reason: DsdCloseReason::Failed,
+                }),
+                qualification: DsdQualification::Unverified,
+                completion_basis: None,
+            }),
+        });
+        let mut history = DsdRetirementEvidence::default();
+        assert!(history.adopt(failure.clone()));
+        let expected = serde_json::to_value(&*failure).unwrap();
+        let (mut sink, mut reader) = UnixStream::pair().unwrap();
+        sink.set_nonblocking(true).unwrap();
+        let mut filled = 0;
+        loop {
+            match sink.write(&[0; 4096]) {
+                Ok(n) => {
+                    assert!(n > 0);
+                    filled += n;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) => panic!("fill diagnostic sink: {e}"),
+            }
+        }
+        sink.set_nonblocking(false).unwrap();
+        let (available, observation) = mpsc::sync_channel(1);
+        let sender = retirement_writer(sink).unwrap();
+        let owner = thread::spawn(move || {
+            history.poll(Instant::now(), || Some(&sender));
+            assert!(!history.reported);
+            available.send(()).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while !history.reported {
+                history.poll(Instant::now(), || Some(&sender));
+                assert!(Instant::now() < deadline);
+                thread::sleep(Duration::from_millis(1));
+            }
+            history.poll(Instant::now(), || Some(&sender));
+        });
+        let responsive = observation.recv_timeout(Duration::from_millis(500)).is_ok();
+        reader.read_exact(&mut vec![0; filled]).unwrap();
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(reader), &mut line).unwrap();
+        owner.join().unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&line).unwrap()["dsd_retirement_failure"],
+            expected
+        );
+        assert!(responsive, "the output diagnostic blocked the owner");
+
+        let mut retry = DsdRetirementEvidence::default();
+        assert!(retry.adopt(failure.clone()));
+        let (sender, requests) = mpsc::sync_channel(1);
+        let now = Instant::now();
+        retry.poll(now, || Some(&sender));
+        let first = requests.try_recv().unwrap();
+        assert!(Arc::ptr_eq(&first.failure, &failure));
+        first.written.send(false).unwrap();
+        retry.poll(now, || Some(&sender));
+        for _ in 0..32 {
+            retry.poll(now, || Some(&sender));
+        }
+        assert!(
+            matches!(requests.try_recv(), Err(TryRecvError::Empty)),
+            "a failed sink received another request on the next poll"
+        );
+        retry.poll(now + Duration::from_secs(1), || Some(&sender));
+        let second = requests.try_recv().unwrap();
+        assert!(Arc::ptr_eq(&second.failure, &failure));
+        second.written.send(true).unwrap();
+        retry.poll(now + Duration::from_secs(1), || Some(&sender));
+        assert!(retry.reported);
+    }
+
     #[cfg(target_os = "linux")]
     pub(crate) fn assert_dsd_retirement_evidence(
         failure: Arc<DsdRetirementFailure>,
@@ -1527,11 +1705,13 @@ pub(crate) mod tests {
         assert!(history.adopt(failure.clone()));
         assert!(Arc::ptr_eq(history.failure.as_ref().unwrap(), &failure));
         // Adoption transfers evidence ownership even when the diagnostic sink cannot write.
-        let mut full = std::fs::OpenOptions::new()
+        let full = std::fs::OpenOptions::new()
             .write(true)
             .open("/dev/full")
             .unwrap();
-        assert!(history.report(&mut full).is_err());
+        let failed_writer = retirement_writer(full).unwrap();
+        history.poll(Instant::now(), || Some(&failed_writer));
+        history.finish();
         assert!(!history.reported);
         assert_eq!(history.failure.as_ref().unwrap().error, failure.error);
         assert!(history.adopt(failure.clone()));
@@ -1566,8 +1746,11 @@ pub(crate) mod tests {
         assert!(Arc::ptr_eq(history.failure.as_ref().unwrap(), &failure));
 
         let path = directory.join("retirement-evidence.jsonl");
-        let mut file = std::fs::File::create(&path).unwrap();
-        history.report(&mut file).unwrap();
+        let file = std::fs::File::create(&path).unwrap();
+        let file_writer = retirement_writer(file).unwrap();
+        history.poll(Instant::now(), || Some(&file_writer));
+        history.finish();
+        assert!(history.reported);
         let report: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let reported = &report["dsd_retirement_failure"];

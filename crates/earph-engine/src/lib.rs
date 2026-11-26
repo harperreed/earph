@@ -11,6 +11,7 @@ mod devices;
 pub use devices::measured::command as review_capture;
 mod directory;
 pub use devices::{DeviceDiscoveryHelper, run_helper as run_device_query_helper};
+mod diagnostic_writer;
 mod graph;
 mod host;
 mod ipc;
