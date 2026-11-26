@@ -1,0 +1,792 @@
+{
+  "schema_version": 1,
+  "evidence_id": "ubuntu-built-runtime-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "Offline startup and a private owner lifecycle for the four packaged x86_64 executables built on the Linux CI reference distribution.",
+  "status": "partial",
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "results": [
+    "All four package files matched the nominated schema-2 manifest. On Ubuntu 24.04.5, Debian 13.6 and Ubuntu 26.04.1, both CLIs printed help, the credential helper handled immediate EOF, and the desktop displayed its own 1024 by 768 window on private Xvfb.",
+    "Each root returned the same owner ID in all three friendly CLI state reads. Each read showed idle transport, mute enabled, no consent, no selected output, no session and no playback. In each observation, exactly one packaged engine process had the PID of the explicitly launched owner.",
+    "The friendly quit command acknowledged Engine stopped. Each owner exited with status zero. A subsequent friendly CLI read returned status 3 with DEVICE_UNAVAILABLE.",
+    "Every executable imports pidfd_getpid and pidfd_spawnp at GLIBC_2.39. The desktop imports atan2f at GLIBC_2.2.5. The earlier Linux candidate imported the same symbol at GLIBC_2.43 and failed before desktop entry on Ubuntu 24.04.5 and Debian 13.6."
+  ],
+  "previous_candidate": {
+    "receipt": "linux-package-runtime-abi-20261126.json",
+    "manifest_sha256": "000ccc4fa6bd49663e8ee2e31e4bf8ee4cd4fae32051c49bf08f430330433286"
+  },
+  "method": [
+    "The repository CI selects ubuntu-24.04 in .github/workflows/software-checks.yml. The Ubuntu and Debian root manifests pin every supplemental archive. Run the prior build-root operator to extract the payloads without package-manager scripts. All package tests ran in new, non-root, read-only containers with no network, capabilities, shared display or audio devices.",
+    "Run the frozen linux-runtime-abi-20261126/run-root operator with each root image and the read-only package directory. It records direct loader resolution and actual transfer to all four executables. It then checks the viewable X11 Earph window belongs to the packaged desktop PID. Xvfb runs with TCP listening disabled.",
+    "Run ubuntu-built-runtime-20261126/check-owner in a separate new container with the same input. It starts the packaged owner against a fresh 0700 directory and uses earph status --json before, during and after the GUI window. It counts packaged engine processes inside the private PID namespace. It sends earph quit, waits for the original child and checks the disconnected CLI exit.",
+    "The root results preserve hashes of OS and loader files, resolved ELF libraries, libraries mapped by the desktop and the raw transcripts. The exact dynamic imports are in ubuntu-built-runtime-20261126/elf-imports.tsv."
+  ],
+  "initial_owner_checks": {
+    "initial_operator_sha256": "aa85966e4ec4292e75d3a9465fdcd8760ef9c52cd6fa331b88cdb7e8638b8dcd",
+    "transcript_sha256": {
+      "ubuntu24": "03a7e0b2452cb4b5bdd9ef274f855860fde8020dea086809e476ff1037797203",
+      "debian13": "d4a643d825b59ce6a7a8b444a615f7a45dd2c8fb054b502db795857e2ecc14d2",
+      "ubuntu26": "1584c371724205e458637b447b6b3e4934c4545f3981f21fba4e5f8ccb1c25af"
+    },
+    "ubuntu24_and_ubuntu26": "Both owners acknowledged quit and exited zero. The shell printed its desktop termination notice between a status label and its JSON, so the first host validator rejected those lines. The final operator obtains each reply first, then writes the complete labelled line.",
+    "debian13": "The first injected /tmp had mode 0777 and UID 0. The owner refused the non-sticky writable parent with AUTH_DENIED before publishing its endpoint. The final operator explicitly requests a root-owned mode-1777 /tmp tmpfs. Its owner and configuration directories retain mode 0700."
+  },
+  "candidate_manifest_sha256": "ed171dc684aeb1bb5008697b4ba9f3f69858eab533514c6060386aa5abfe48d0",
+  "candidate_metadata": {
+    "release": "unreleased-development-candidate",
+    "target": "x86_64-unknown-linux-gnu",
+    "workspace_version": "0.1.0",
+    "declared_build": {
+      "workspace_version": "0.1.0",
+      "target": "x86_64-unknown-linux-gnu",
+      "source_commit": "dabbc477f14f5882f341c7896cef8ed132dc4fa6",
+      "source_archive_sha256": null,
+      "profile": "debug",
+      "rustc_version": "rustc 1.98.1 (48a229cea 2026-09-01)"
+    },
+    "product_provenance_state": "declared-unverified"
+  },
+  "elf": {
+    "earph": {
+      "sha256": "1a6defcde0a56c8f0735891be3e3bf106aa17c202f01f6101cbd5751b211646b",
+      "byte_length": 98923984,
+      "interp": "/lib64/ld-linux-x86-64.so.2",
+      "needed": [
+        "libasound.so.2",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "undefined_imports": 245,
+      "highest_glibc_import": "GLIBC_2.39",
+      "highest_glibc_symbols": [
+        {
+          "name": "pidfd_getpid",
+          "library": "libc.so.6"
+        },
+        {
+          "name": "pidfd_spawnp",
+          "library": "libc.so.6"
+        }
+      ]
+    },
+    "earph-credential-helper": {
+      "sha256": "1c951d87321fcf3b7e659c1f036532b523671c1a4b609cbd49144946d20b6942",
+      "byte_length": 26425352,
+      "interp": "/lib64/ld-linux-x86-64.so.2",
+      "needed": [
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "undefined_imports": 130,
+      "highest_glibc_import": "GLIBC_2.39",
+      "highest_glibc_symbols": [
+        {
+          "name": "pidfd_getpid",
+          "library": "libc.so.6"
+        },
+        {
+          "name": "pidfd_spawnp",
+          "library": "libc.so.6"
+        }
+      ]
+    },
+    "earph-desktop": {
+      "sha256": "8ce9d0554a253d45ce09018de70957da6164b9a47642a49e2b1998c178e4a7f1",
+      "byte_length": 179676576,
+      "interp": "/lib64/ld-linux-x86-64.so.2",
+      "needed": [
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "undefined_imports": 172,
+      "highest_glibc_import": "GLIBC_2.39",
+      "highest_glibc_symbols": [
+        {
+          "name": "pidfd_getpid",
+          "library": "libc.so.6"
+        },
+        {
+          "name": "pidfd_spawnp",
+          "library": "libc.so.6"
+        }
+      ]
+    },
+    "earph-engine": {
+      "sha256": "b02511f711bd674a53847b5e75fab906dd024f51704ac4c19145e994dd3f5685",
+      "byte_length": 92151864,
+      "interp": "/lib64/ld-linux-x86-64.so.2",
+      "needed": [
+        "libasound.so.2",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "undefined_imports": 244,
+      "highest_glibc_import": "GLIBC_2.39",
+      "highest_glibc_symbols": [
+        {
+          "name": "pidfd_getpid",
+          "library": "libc.so.6"
+        },
+        {
+          "name": "pidfd_spawnp",
+          "library": "libc.so.6"
+        }
+      ]
+    }
+  },
+  "elf_imports_sha256": "56579f7f62133a81e69bc217a2ca116c8a62985f16bb9ef785a4aaddc2cf7dc3",
+  "roots": [
+    {
+      "root": "ubuntu24",
+      "os": "Ubuntu 24.04.5 LTS",
+      "glibc": "2.39",
+      "libc6_package": "2.39-0ubuntu8.9",
+      "transcript_sha256": "b1e4b757723eab050799041bfe576f14968e4ad798f6ec683391bbed471a01a1",
+      "base_image": "docker.io/library/ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+      "supplement_manifest": "ubuntu-built-runtime-20261126/ubuntu24.json",
+      "local_image_id": "sha256:82a1f2c3ee6c47cfd1da8ae8ab2d572b4471f16f25db677254ff9f0aa623a298",
+      "supplement_tar_sha256": "835dd4f3b8e32e604ad617b55ce2736b811c5c1eef2a668d4579ed3a8b193c6f",
+      "supplement_manifest_sha256": "90095ece0c6366277956106d892afe910bc5dcc55ba102cecf45d9ccbcc9c2cf",
+      "os_libc_and_loader_hashes": {
+        "/etc/os-release": "87458b3b1f1ca0e5c693ade771de7007c3783bdc692fa6b39eb6414bf2af2763",
+        "/lib64/ld-linux-x86-64.so.2\n": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0"
+      },
+      "products": {
+        "earph": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libasound.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/usr/lib/x86_64-linux-gnu/libm.so.6"
+          ],
+          "entry": "reached",
+          "exit": 0,
+          "outcome": "printed friendly CLI help"
+        },
+        "earph-credential-helper": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1"
+          ],
+          "entry": "reached",
+          "exit": 1,
+          "outcome": "handled EOF before any vault request"
+        },
+        "earph-desktop": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/usr/lib/x86_64-linux-gnu/libm.so.6"
+          ],
+          "entry": "reached",
+          "exit": 1,
+          "outcome": "headless startup reached Winit with no display"
+        },
+        "earph-engine": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libasound.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/usr/lib/x86_64-linux-gnu/libm.so.6"
+          ],
+          "entry": "reached",
+          "exit": 0,
+          "outcome": "printed offline rendering help"
+        }
+      },
+      "resolved_libraries": {
+        "/lib64/ld-linux-x86-64.so.2": {
+          "file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da"
+        },
+        "/usr/lib/x86_64-linux-gnu/libasound.so.2": {
+          "file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "ff4c69ef420f2d0ab92c813d2222d097c6a7eafe3b13952aed069e2bb0204f55"
+        },
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": {
+          "file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf"
+        },
+        "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb"
+        },
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": {
+          "file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0"
+        }
+      },
+      "viewable_window": true,
+      "window": {
+        "title": "Earph",
+        "width": 1024,
+        "height": 768,
+        "x11_pid_matched_desktop": true,
+        "mapped_libraries": {
+          "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+          "/usr/lib/x86_64-linux-gnu/libGL.so.1.7.0": "67f471213576d225d38347a0b6d2a08a231980685301ff6461bd74d3994e5027",
+          "/usr/lib/x86_64-linux-gnu/libGLX.so.0.0.0": "16fc8a37eea9210dc83c57eeff5aedc10ab4c6673f2f97e8bb6ee103df657b40",
+          "/usr/lib/x86_64-linux-gnu/libGLX_mesa.so.0.0.0": "fbf54a7c8aa0805e73923c99289739317d90a63f32f791d31aa6b8d510bb673a",
+          "/usr/lib/x86_64-linux-gnu/libGLdispatch.so.0.0.0": "ca01a91104c8887b3d8e59499b58cbb8f604cc285666b50d9ec888eb0c915182",
+          "/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1": "4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a",
+          "/usr/lib/x86_64-linux-gnu/libX11-xcb.so.1.0.0": "941ab0ca78131e168817049d4c9935bb0e29b584cf05b58c47e3071f1fa81cf8",
+          "/usr/lib/x86_64-linux-gnu/libX11.so.6.4.0": "edd2ddf6e00a81c40b8645f7dbb6d6603c6a0a78d583bdbe7491d8a84de6e3b6",
+          "/usr/lib/x86_64-linux-gnu/libXau.so.6.0.0": "8040da3f8516c1acfe39f04ff022480cdb273705ba5e7a4ca70bbdb1527cd67a",
+          "/usr/lib/x86_64-linux-gnu/libXcursor.so.1.0.2": "09bd5941a53ee7fb06898fa066709cf098df8e33a45042e065d2f8461d92672c",
+          "/usr/lib/x86_64-linux-gnu/libXdmcp.so.6.0.0": "667d97d6da16016400ab10de9f83ef4ab209ceb6adf68ff9650225ec13e723b0",
+          "/usr/lib/x86_64-linux-gnu/libXext.so.6.4.0": "2907e6a996465de5b32a0dd10534d4416b87f1dee5670aaa7b19301a1fc93f44",
+          "/usr/lib/x86_64-linux-gnu/libXfixes.so.3.1.0": "89e5897f438456013d2297850a7558cd28c9ad1f6978447197568949fb6a0fd9",
+          "/usr/lib/x86_64-linux-gnu/libXi.so.6.1.0": "a51348c921ce1a35123fa7c99dc59bfd3e815be6829874fe15ae55172901d3e4",
+          "/usr/lib/x86_64-linux-gnu/libXrender.so.1.3.0": "5cabe611491af463891e31f1fe339aa9d596ab67a742ad43fcc9b4badb202af8",
+          "/usr/lib/x86_64-linux-gnu/libXxf86vm.so.1.0.0": "7dc2d9687e3b238c2caa25ce8c8c7a6c90bce157239ee7fbb2ead2b5cd34c888",
+          "/usr/lib/x86_64-linux-gnu/libbsd.so.0.12.1": "e86cd4f0019f42c2ba5e60602e0edc8694d2948377d98c3654d0f6bddb5254bb",
+          "/usr/lib/x86_64-linux-gnu/libc.so.6": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+          "/usr/lib/x86_64-linux-gnu/libdrm.so.2.125.0": "ff39219aa058421e46afd36851342370cd1932d2557eb22f54e129755642bf67",
+          "/usr/lib/x86_64-linux-gnu/libdrm_amdgpu.so.1.125.0": "b4353f38e7d1f6097732d326dfdc605e720bfde0488c8582b9af71ffbc0a3d97",
+          "/usr/lib/x86_64-linux-gnu/libdrm_intel.so.1.125.0": "be4c3b86ea638cb1df8a4237ea20269021b97e3aae27633027839d40e3ebf0ae",
+          "/usr/lib/x86_64-linux-gnu/libedit.so.2.0.72": "195c607216f8581dbf516346ed38f4c73500cac4b84e18eb0a4fd49931e4cd56",
+          "/usr/lib/x86_64-linux-gnu/libelf-0.190.so": "0c8efd477d82b230c5be54dba6f881dfa8396ae629c6f56e599b3db34909ba25",
+          "/usr/lib/x86_64-linux-gnu/libexpat.so.1.9.1": "072ae554df205fdea5da6491ad04d431253b6c311610a039a9293e8c3c50f717",
+          "/usr/lib/x86_64-linux-gnu/libffi.so.8.1.4": "00f593fe192f2851b8ce23b25cec2488d769beb5a8f63e8c9e563071e1075153",
+          "/usr/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so": "74a08df4f8e63b67f7500e996072a0d8f6c16359d0c04b10de765f8c6acb87dc",
+          "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": "d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb",
+          "/usr/lib/x86_64-linux-gnu/libicudata.so.74.2": "ddbb3718b8bd9cbd780e5ab08b4503c30a6c4fa0706ebe5d074ed6b596c1714e",
+          "/usr/lib/x86_64-linux-gnu/libicuuc.so.74.2": "7560aadde38e5f4237a47a1ddd5891f9b36768a77a60faae30beee003ac01901",
+          "/usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5": "26b37d25f7ca2a2d348de8ecabacda12e921cd933b21fa069a179760db77219d",
+          "/usr/lib/x86_64-linux-gnu/libm.so.6": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+          "/usr/lib/x86_64-linux-gnu/libmd.so.0.1.0": "423e18586b6ea740f4465afd64f7a9a4cb7264ed979c8e7256f9085af5345fef",
+          "/usr/lib/x86_64-linux-gnu/libpciaccess.so.0.11.1": "81cd0c59c39cc07b7e1d8c2efaeb10646da73e99786d4ca259765ab662b7a7a3",
+          "/usr/lib/x86_64-linux-gnu/libsensors.so.5.0.0": "5464959e6896b27396304c91706089f1339f10430d7381fef0beebf183332a36",
+          "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33": "1fd75fe70354a416d75aef22bcae68c47bd25d20e2d0568c30b1a9838cf62f11",
+          "/usr/lib/x86_64-linux-gnu/libtinfo.so.6.4": "e6089d7bb95eee5b545f3770dd69095b0bca47d26701cad145af429561d16306",
+          "/usr/lib/x86_64-linux-gnu/libxcb-dri3.so.0.1.0": "a919146693e71897484c2996beb837273a7a278d1a2afe477bc072f10681f3b0",
+          "/usr/lib/x86_64-linux-gnu/libxcb-glx.so.0.0.0": "7537790510f7a4a14cc54785761dffb1c6fc0058fc379f9cdb0ff26bafee3ff1",
+          "/usr/lib/x86_64-linux-gnu/libxcb-present.so.0.0.0": "d06d982abe6e9202aecd22322166be8ba49e68e05889fb6c6faec0daa88530a4",
+          "/usr/lib/x86_64-linux-gnu/libxcb-randr.so.0.1.0": "9fa6b0ec4af163a86bc9a9ded3309a5979155fb5ef2d311fdda7fff0e9eee01a",
+          "/usr/lib/x86_64-linux-gnu/libxcb-shm.so.0.0.0": "ad78a7b22409685ca82e54346c2b9465d697f303e69e74a9c1693bb206e319df",
+          "/usr/lib/x86_64-linux-gnu/libxcb-sync.so.1.0.0": "27c2d6dddde34146904c3c64cfcc885a14a351636d6611877368a48e29355c39",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xfixes.so.0.0.0": "e59ef497333a6ede2096a0bd9eeb6ec4023374c16d3a8d7511d1251fb7f9b9df",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xkb.so.1.0.0": "f6b3ca63ff23f3e82d122af4622aaebed49c58614e2f840568a0bb4c9048436c",
+          "/usr/lib/x86_64-linux-gnu/libxcb.so.1.1.0": "7958a0136b121bdc4c708968569ad152a9ed208ab026e2537b1005dde64ca440",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0.0.0": "109a5c2095ab6bcc36f751d3c0deb3b066ecbfb664a36904b6ca212f987a408a",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0": "3eb6c7315985803a7c72cb81aa3293b763e6cfc907b70b7b2f641c2827cd90f9",
+          "/usr/lib/x86_64-linux-gnu/libxml2.so.2.9.14": "209e941be9eb2eb9ab36caaa0b81d1c6b36c8f5d7268c24f19e81039137e6485",
+          "/usr/lib/x86_64-linux-gnu/libxshmfence.so.1.0.0": "7d40b02b27d449b6b26cea10ea10aafd0cce5a1e2d7859ea57f34b29fe88923f",
+          "/usr/lib/x86_64-linux-gnu/libz.so.1.3": "f61677c7bdb7c2aa2a243ea781bfd16afcb361cede7b4ef76127a9d8eb9a5242",
+          "/usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5": "0a2128bc10841fb29e76d08d945864dfb0b6a66da5df6df5d8299197439e54bb"
+        }
+      },
+      "owner": {
+        "transcript_sha256": "c25d720fefef8ea5867a91b75d4d041cf25f44fd90c8353f99a42afa7848b24a",
+        "private_cli_statuses": {
+          "INITIAL_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          },
+          "WINDOW_OPEN_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          },
+          "WINDOW_CLOSED_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          }
+        },
+        "same_owner": true,
+        "process_counts": [
+          1,
+          1,
+          1
+        ],
+        "open_gui_window": true,
+        "quit_acknowledgement": true,
+        "normal_exit_and_cli_disconnection": true,
+        "after_quit_read_exit": 3,
+        "after_quit_read_code": "DEVICE_UNAVAILABLE",
+        "validation_log_sha256": "673e823df61874ce933494f1d2ceaeae032b644a4db469cfd50d9294450d368a"
+      }
+    },
+    {
+      "root": "debian13",
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "glibc": "2.41",
+      "libc6_package": "2.41-12+deb13u3",
+      "transcript_sha256": "bde7380b0b13769d1d569609d9933e0cdd082f35630c45200737c592d19d4e57",
+      "base_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+      "supplement_manifest": "ubuntu-built-runtime-20261126/debian13.json",
+      "local_image_id": "sha256:45a6f2daf13fa4e911daf36499af9b3c45b425de7e41bbb37ba40526f3a92a1d",
+      "supplement_tar_sha256": "048ca0e8260db6dc9fae1a02ab7e584da644bdf03bdf5372322029c60700f476",
+      "supplement_manifest_sha256": "68a7687c0c4f839b9e226972db8911d7d928feb8f2afa86e6adeb0499ad81199",
+      "os_libc_and_loader_hashes": {
+        "/etc/os-release": "14c430da04c2d571793fc68a8f5e17fce3d7a746e316c3f23192590861b18bd7",
+        "/lib64/ld-linux-x86-64.so.2\n": "438c546d8e8cc48496bf3a95f753051afd9db66a629a74e31a9ded71586b56e0",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "fa430b8f298f817a266046af84a77533185ad6fc4406c7d3787b5a0a0c207826",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+      },
+      "products": {
+        "earph": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib/x86_64-linux-gnu/libasound.so.2",
+            "/lib/x86_64-linux-gnu/libc.so.6",
+            "/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/lib/x86_64-linux-gnu/libm.so.6",
+            "/lib64/ld-linux-x86-64.so.2"
+          ],
+          "entry": "reached",
+          "exit": 0,
+          "outcome": "printed friendly CLI help"
+        },
+        "earph-credential-helper": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib/x86_64-linux-gnu/libc.so.6",
+            "/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/lib64/ld-linux-x86-64.so.2"
+          ],
+          "entry": "reached",
+          "exit": 1,
+          "outcome": "handled EOF before any vault request"
+        },
+        "earph-desktop": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib/x86_64-linux-gnu/libc.so.6",
+            "/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/lib/x86_64-linux-gnu/libm.so.6",
+            "/lib64/ld-linux-x86-64.so.2"
+          ],
+          "entry": "reached",
+          "exit": 1,
+          "outcome": "headless startup reached Winit with no display"
+        },
+        "earph-engine": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib/x86_64-linux-gnu/libasound.so.2",
+            "/lib/x86_64-linux-gnu/libc.so.6",
+            "/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/lib/x86_64-linux-gnu/libm.so.6",
+            "/lib64/ld-linux-x86-64.so.2"
+          ],
+          "entry": "reached",
+          "exit": 0,
+          "outcome": "printed offline rendering help"
+        }
+      },
+      "resolved_libraries": {
+        "/lib/x86_64-linux-gnu/libasound.so.2": {
+          "file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "0faa79c7a37189b9efcd9bff5874cd1af1c05b0cc66831733087d84cbe87e811"
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          "file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "fa430b8f298f817a266046af84a77533185ad6fc4406c7d3787b5a0a0c207826"
+        },
+        "/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af"
+        },
+        "/lib/x86_64-linux-gnu/libm.so.6": {
+          "file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+        },
+        "/lib64/ld-linux-x86-64.so.2": {
+          "file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "438c546d8e8cc48496bf3a95f753051afd9db66a629a74e31a9ded71586b56e0"
+        }
+      },
+      "viewable_window": true,
+      "window": {
+        "title": "Earph",
+        "width": 1024,
+        "height": 768,
+        "x11_pid_matched_desktop": true,
+        "mapped_libraries": {
+          "/usr/lib/locale/C.utf8/LC_CTYPE": "1257597210f43630e7c8a745ae95127e96b93a43515ac5163cab459ddc1664b3",
+          "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache": "52c227df9d53248238602c1ddaccd2c8ddc4cc6a61aa45d7c425af590b8806a5",
+          "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2": "438c546d8e8cc48496bf3a95f753051afd9db66a629a74e31a9ded71586b56e0",
+          "/usr/lib/x86_64-linux-gnu/libGL.so.1.7.0": "b01915dfedf03be4710d3184bc62a3364880fc950043742fd5e07659b409ef1e",
+          "/usr/lib/x86_64-linux-gnu/libGLX.so.0.0.0": "6b9525981881bb388b8726c8862d2ac5c2484e81328738d924415692d873018c",
+          "/usr/lib/x86_64-linux-gnu/libGLX_mesa.so.0.0.0": "9abdae7df51fef149a1d343ae6f1c6c8e4afb8984b9fa0ef540a3d1010f19072",
+          "/usr/lib/x86_64-linux-gnu/libGLdispatch.so.0.0.0": "890baeef03fd73560a2fde85ebe9fb49ca3e90686923c5ee22101b28ec8ee7aa",
+          "/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1": "3523f50f635d2a1ea47518a392451f2854b92823ceaf1345fb806099dd1a3b8a",
+          "/usr/lib/x86_64-linux-gnu/libX11-xcb.so.1.0.0": "c73c2e98ad556a412dd6eef44b857dbd3cc02f191db8af30968084565f60f311",
+          "/usr/lib/x86_64-linux-gnu/libX11.so.6.4.0": "b03e563b316b8b53c7988f0ee91d6656cc425538e00947a8b14482d179e80099",
+          "/usr/lib/x86_64-linux-gnu/libXau.so.6.0.0": "4275ec5b14bec21770c44447b3a52977e211c7ba08745008f3a1783878e091bb",
+          "/usr/lib/x86_64-linux-gnu/libXcursor.so.1.0.2": "0a860c0162ffa5b37d88d2075d143e4e24295416fe85bb868e2daff07d2732fd",
+          "/usr/lib/x86_64-linux-gnu/libXdmcp.so.6.0.0": "761409b24c818719f8c8a2a64a61c8ac6a3067f3d8882485dca64a98d7500040",
+          "/usr/lib/x86_64-linux-gnu/libXext.so.6.4.0": "74cef58f0855cbbe23fce87566249f717e5c8ebeceee09efee393616a9b17697",
+          "/usr/lib/x86_64-linux-gnu/libXfixes.so.3.1.0": "85e29f4739a349d94d61db7a696f764d21dfe5c8db6ba7444af21416a0339187",
+          "/usr/lib/x86_64-linux-gnu/libXi.so.6.1.0": "8ca60a4e6a90bba494e601e03e792b2d440cced9985deca64431abbd78613adb",
+          "/usr/lib/x86_64-linux-gnu/libXrender.so.1.3.0": "39fed75f787ac251cba86e30ccd979e3df1f84dd73c63a75eeb86a18fd413e64",
+          "/usr/lib/x86_64-linux-gnu/libXxf86vm.so.1.0.0": "f310def51f5cd458e6b1f1ba98cce639230bd02d376402d7e52ec090289ef78a",
+          "/usr/lib/x86_64-linux-gnu/libbsd.so.0.12.2": "167e3fa2b6320ce61534a48002e6d0921f61d61eae88a669c117e23ed3de9f37",
+          "/usr/lib/x86_64-linux-gnu/libc.so.6": "fa430b8f298f817a266046af84a77533185ad6fc4406c7d3787b5a0a0c207826",
+          "/usr/lib/x86_64-linux-gnu/libdrm.so.2.124.0": "eb7a0ac1a08aa514ed9615c137d72b4b5b84dc252aa2da30b6ae712ec6378e00",
+          "/usr/lib/x86_64-linux-gnu/libdrm_amdgpu.so.1.124.0": "d3e622a93c82b44a33eab334bbb9d4b283f262b678dfd6fa1fbb458a5ba079eb",
+          "/usr/lib/x86_64-linux-gnu/libdrm_intel.so.1.124.0": "b00cda27eb75459c505dadcb345c8f1137378446b237a5e85ff330d200db109d",
+          "/usr/lib/x86_64-linux-gnu/libedit.so.2.0.75": "4cde661dc336a1a835e605532086c629f6279a312374c91795215b8489ad4bcf",
+          "/usr/lib/x86_64-linux-gnu/libelf-0.192.so": "9750ae785e2718a570c42b3f757eb263a3ba8abf057945e84f749f6ae5a896c5",
+          "/usr/lib/x86_64-linux-gnu/libexpat.so.1.12.3": "0fd7d092bd0bf5dcc29f31daaba2bad993b0d18a1ab771fb844e0a6dfa8efe18",
+          "/usr/lib/x86_64-linux-gnu/libffi.so.8.1.4": "922024ec5a23f7de1095b1cff2f6cbfb377b5d58cd51fd0ec2e8fe35427653e2",
+          "/usr/lib/x86_64-linux-gnu/libgallium-25.0.7-2+deb13u1.so": "5597543f11c2ef62bc95b0237a8a81339aed87e225d82ae2c6570f8973b1cee5",
+          "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af",
+          "/usr/lib/x86_64-linux-gnu/liblzma.so.5.8.1": "01e05a4b5268805a10a2414a8904fb1fb45c60626dce53b5ea19c1d491049b99",
+          "/usr/lib/x86_64-linux-gnu/libm.so.6": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3",
+          "/usr/lib/x86_64-linux-gnu/libmd.so.0.1.0": "1c8c51474c0eb67dabd9f1605097eb58195cdabef64427ae17cfcd2053c37479",
+          "/usr/lib/x86_64-linux-gnu/libpciaccess.so.0.11.1": "133484229a28880812f38fa95c8763805a76ae444199e36a119e2f975c32f45b",
+          "/usr/lib/x86_64-linux-gnu/libsensors.so.5.0.0": "bc0d631e86716b83841db1e78c960a8c364f1536f9e678d355a2b5defee7b643",
+          "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00",
+          "/usr/lib/x86_64-linux-gnu/libtinfo.so.6.5": "4013e7651ac68f547d8333517def25b2366c97eec7de7f06e105dbf3444ffebf",
+          "/usr/lib/x86_64-linux-gnu/libxcb-dri3.so.0.1.0": "ff8c8ca1388a0f73121c9d182b0241c687725df0f8ad8385d1c408f79b0a8810",
+          "/usr/lib/x86_64-linux-gnu/libxcb-glx.so.0.0.0": "f5e5cc234f82dde4de1d1b604edb70c4ffa2dd41ce7ec9682cd7a6c985c35bca",
+          "/usr/lib/x86_64-linux-gnu/libxcb-present.so.0.0.0": "953d04c2349c117dfffaf305906aa7f7c7fad967d1d671850db453a10e9f3154",
+          "/usr/lib/x86_64-linux-gnu/libxcb-randr.so.0.1.0": "aa6d39eabd9e5505bfa49e74124878cdc4d3354c816a86277c93952ffc9a1bf7",
+          "/usr/lib/x86_64-linux-gnu/libxcb-shm.so.0.0.0": "4a57cf736337398b8dda5fd842da9d8d040ff484ee7b418836f499f875623e9c",
+          "/usr/lib/x86_64-linux-gnu/libxcb-sync.so.1.0.0": "fbb0fe758e9b21d509ebe4270a6c7cba47ce41f069a1d5e3d6744e4d6db3bd9f",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xfixes.so.0.0.0": "6858d9cad712d1bb676e44cd9763d355ab18c0234ee8ecb6d9e2cf3cfda5069f",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xkb.so.1.0.0": "594cc3c2ea1d668f34d01d93c676ce0e42553110a4534eba877dd3eba27a7a0c",
+          "/usr/lib/x86_64-linux-gnu/libxcb.so.1.1.0": "a1cde2cec9b7b8b38e4cca450c55c63651efb80a2458d76964b56b763043f533",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0.0.0": "026f10295a4aa9a0a8996c2fa76bc0d4adecb8ef328db48a97ad8d72bc8345fe",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0": "9f26c41577e0e036cbf42352e85b13db6bce953fb730555b4fc7de5362dc93bb",
+          "/usr/lib/x86_64-linux-gnu/libxml2.so.2.9.14": "8f2643af68a9eba917929046806dabd1848867068d0eee0f6799288a8e886963",
+          "/usr/lib/x86_64-linux-gnu/libxshmfence.so.1.0.0": "c97efbccf3efdc35e030a5751ea16153abfc108d23afc6e4dae35dc77ca70b15",
+          "/usr/lib/x86_64-linux-gnu/libz.so.1.3.1": "85590dd58edf5445e18bc7193e5ebc01ac5841f1ae187e97705a662e90c6421e",
+          "/usr/lib/x86_64-linux-gnu/libz3.so.4": "7accc397d4ac387468b09489bdaff9d82bfac4ca6a7e339b8fbb2167edf9c1c0",
+          "/usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7": "27f07c9a49c2c956bcfb64cd4712976586a66facbf15fc7f09bc37413b5f2b21"
+        }
+      },
+      "owner": {
+        "transcript_sha256": "9de73237b41df7c133ad7bd885ad3b461ab16bd3403534d2c0a1abe89a8847ac",
+        "private_cli_statuses": {
+          "INITIAL_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          },
+          "WINDOW_OPEN_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          },
+          "WINDOW_CLOSED_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          }
+        },
+        "same_owner": true,
+        "process_counts": [
+          1,
+          1,
+          1
+        ],
+        "open_gui_window": true,
+        "quit_acknowledgement": true,
+        "normal_exit_and_cli_disconnection": true,
+        "after_quit_read_exit": 3,
+        "after_quit_read_code": "DEVICE_UNAVAILABLE",
+        "validation_log_sha256": "673e823df61874ce933494f1d2ceaeae032b644a4db469cfd50d9294450d368a"
+      },
+      "debian_version": "13.6"
+    },
+    {
+      "root": "ubuntu26",
+      "os": "Ubuntu 26.04.1 LTS",
+      "glibc": "2.43",
+      "libc6_package": "2.43-2ubuntu2.4",
+      "transcript_sha256": "50f12c7cc6e5c07ef7c66e00220027db3e1744633bc4b44b3273f89a37825e9c",
+      "base_image": "docker.io/library/ubuntu@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db",
+      "local_image_id": "sha256:943165a1465b3faad937294eba966889f13e0002ecd6d537218a35447ab80c81",
+      "supplement_manifest": "linux-runtime-abi-20261126/ubuntu26-desktop.json",
+      "supplement_manifest_sha256": "7c155e709e81c550944bf35acc59b9fb782bf6b7fa5dcd745f908ebd18ad2082",
+      "os_libc_and_loader_hashes": {
+        "/etc/os-release": "cf72627ff81aef345d0a9f3807eb80f1035e0f80fe2932d12d94efc02fd68104",
+        "/lib64/ld-linux-x86-64.so.2\n": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8"
+      },
+      "products": {
+        "earph": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib/x86_64-linux-gnu/libasound.so.2",
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/usr/lib/x86_64-linux-gnu/libm.so.6"
+          ],
+          "entry": "reached",
+          "exit": 0,
+          "outcome": "printed friendly CLI help"
+        },
+        "earph-credential-helper": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1"
+          ],
+          "entry": "reached",
+          "exit": 1,
+          "outcome": "handled EOF before any vault request"
+        },
+        "earph-desktop": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/usr/lib/x86_64-linux-gnu/libm.so.6"
+          ],
+          "entry": "reached",
+          "exit": 1,
+          "outcome": "headless startup reached Winit with no display"
+        },
+        "earph-engine": {
+          "loader_exit": 0,
+          "resolved_paths": [
+            "/lib/x86_64-linux-gnu/libasound.so.2",
+            "/lib64/ld-linux-x86-64.so.2",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "/usr/lib/x86_64-linux-gnu/libm.so.6"
+          ],
+          "entry": "reached",
+          "exit": 0,
+          "outcome": "printed offline rendering help"
+        }
+      },
+      "resolved_libraries": {
+        "/lib/x86_64-linux-gnu/libasound.so.2": {
+          "file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "40247a1edec481d7bbb229bbad85f3574448f689c3da7efc4768d4dcc7ef2dff"
+        },
+        "/lib64/ld-linux-x86-64.so.2": {
+          "file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14"
+        },
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": {
+          "file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7"
+        },
+        "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee"
+        },
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": {
+          "file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8"
+        }
+      },
+      "viewable_window": true,
+      "window": {
+        "title": "Earph",
+        "width": 1024,
+        "height": 768,
+        "x11_pid_matched_desktop": true,
+        "mapped_libraries": {
+          "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14",
+          "/usr/lib/x86_64-linux-gnu/libGL.so.1.7.0": "ef85065ae96bff373db8ed59e1f4a77191cae4411f3dd7128d14a4c34af18a18",
+          "/usr/lib/x86_64-linux-gnu/libGLX.so.0.0.0": "0754505cc97c5c2251aebc10b5ab6ccbb9ad02d765bee07115bc9c09daf13002",
+          "/usr/lib/x86_64-linux-gnu/libGLX_mesa.so.0.0.0": "864200bd459ead8a3027bedb768e1f7189b1526fc93ab5280b3edcad0cfc11fe",
+          "/usr/lib/x86_64-linux-gnu/libGLdispatch.so.0.0.0": "8c3dbc80a9e435d15bb6394f609f90b823175a92e9ca41133294b5b8fcac50b2",
+          "/usr/lib/x86_64-linux-gnu/libLLVM.so.21.1": "12dca1fc2d9f5d4ff35315fc2aa3a97b615b41ec6a71d3ce545efb62c075d902",
+          "/usr/lib/x86_64-linux-gnu/libX11-xcb.so.1.0.0": "6a9047ac83e4e1afb8032e62332aa449e7c6307c731f621054c9c0573a460899",
+          "/usr/lib/x86_64-linux-gnu/libX11.so.6.4.0": "badd43566333da97d916ab365c61227751d49cd5c0df5d49dabdbd67b8c6fd19",
+          "/usr/lib/x86_64-linux-gnu/libXau.so.6.0.0": "2b742de65acd00f154ed156720af66c0c0af9a58360ba041f25a41e2f775fab5",
+          "/usr/lib/x86_64-linux-gnu/libXcursor.so.1.0.2": "0d8321ceafa73ca8f3921221055051be4e4a2ad75aa59f946578182e1ca45832",
+          "/usr/lib/x86_64-linux-gnu/libXdmcp.so.6.0.0": "24beecbb0faf600d1a646b5edfc8c144da6f2965cb427598f4e17edc1285a733",
+          "/usr/lib/x86_64-linux-gnu/libXext.so.6.4.0": "9e358938dc783704b75a8a27f07b9a2cc7dfb7ff73fd05cbcfe634b8c2afc74a",
+          "/usr/lib/x86_64-linux-gnu/libXfixes.so.3.1.0": "04f371370ab65d552b214c9d57ac8b05c8fd9127b1bd55e29bd297f417241de0",
+          "/usr/lib/x86_64-linux-gnu/libXi.so.6.1.0": "05aeb2b462c5bd22e969a47c269c7fe0c77edd7bc1e89f3f0dead169f5df222c",
+          "/usr/lib/x86_64-linux-gnu/libXrender.so.1.3.0": "708d1c6a5d8aa5169d61e5b79973bf012047de0fb881d2836d44b3167a1a51a5",
+          "/usr/lib/x86_64-linux-gnu/libXxf86vm.so.1.0.0": "ed342de4e4469f5192d5a570b1da0a7ba42fa580b0bdae98b31715de006b2c7c",
+          "/usr/lib/x86_64-linux-gnu/libbsd.so.0.12.2": "c71b8a0d7e94c5e34f6c328c5dd1ba7f325d3300c97a54a7c69ef9a6c2caa8b3",
+          "/usr/lib/x86_64-linux-gnu/libc.so.6": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7",
+          "/usr/lib/x86_64-linux-gnu/libdrm.so.2.131.0": "c8be7d3863453898666977c12b0b392014a1c728d84215d885d574882d6e7b89",
+          "/usr/lib/x86_64-linux-gnu/libdrm_amdgpu.so.1.131.0": "edc5af5a40623befde7f1214950cb0046e04e9a39f925e6959e71f01d2d34d9c",
+          "/usr/lib/x86_64-linux-gnu/libdrm_intel.so.1.131.0": "b4efda864f3ff03ec175787fc83c330981cf3a50704127debb782c325055054e",
+          "/usr/lib/x86_64-linux-gnu/libedit.so.2.0.76": "438090e1cd463d9f89c9259ce9e99f229eae56c857b5e525d581e338f61aa1ce",
+          "/usr/lib/x86_64-linux-gnu/libelf-0.194.so": "f77db7b4cfa02c98aa5918caf1f02b6cf37a5998e2e5cc8e43e664dbb72c87fa",
+          "/usr/lib/x86_64-linux-gnu/libexpat.so.1.11.2": "2e5f66e2784c2746775567ff9916f6e7503182a8f1f2deb8ca729dfc1463849f",
+          "/usr/lib/x86_64-linux-gnu/libffi.so.8.2.0": "1a0dc86f787f73e025a6e521056360afcbe70f2a82cd808132fefc2b4ee95daa",
+          "/usr/lib/x86_64-linux-gnu/libgallium-26.0.8-1ubuntu0.3.so": "64c5508bb7167947f932c950d5e2d2c314f631fc3919de82f757c3769758b79f",
+          "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee",
+          "/usr/lib/x86_64-linux-gnu/libm.so.6": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8",
+          "/usr/lib/x86_64-linux-gnu/libmd.so.0.1.0": "f115fa619f586e47ddfbec21bfd50069fbe5d21f388f8d9a07a984cb075d7efa",
+          "/usr/lib/x86_64-linux-gnu/libpciaccess.so.0.11.1": "d8cabd96e1a585bb48e13e8447ba72c6fe48735ba60f7c8c46b2763d45a2c400",
+          "/usr/lib/x86_64-linux-gnu/libsensors.so.5.0.0": "ed2a8c4a99433a3f4203f26d863aa46bfa3a60a596cccc93955ca778fed56d7c",
+          "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.35": "5bb0d21308f123b6ad46c6f35b42cedfcb8d6d439a53aa3dae04d880aaffdde3",
+          "/usr/lib/x86_64-linux-gnu/libtinfo.so.6.6": "085dbbe5dc38619276bdd0af37ae588969b1308baded09a2990ce8824a602912",
+          "/usr/lib/x86_64-linux-gnu/libxcb-dri3.so.0.1.0": "d2f0488a28a351718192c01bba15f60556f514db555dfbce9a132dedd1401e98",
+          "/usr/lib/x86_64-linux-gnu/libxcb-glx.so.0.0.0": "e58a788c3968ffd7e960451b9506054abfaf0deb0eab888955c9de948c2c7c7d",
+          "/usr/lib/x86_64-linux-gnu/libxcb-present.so.0.0.0": "085bc629d45125f8c3b0f09f9c37ee65d35b1ea55e1f047cffd6aef4ce218b5a",
+          "/usr/lib/x86_64-linux-gnu/libxcb-randr.so.0.1.0": "a9444026ba3c927a917ff5a0ce47318bed09ab8f9382fe231c72b33da4ec8bbc",
+          "/usr/lib/x86_64-linux-gnu/libxcb-shm.so.0.0.0": "58fcb847e2009affbd7eeb1f6d39949f29ccc153f230e0b0d23de00d2b5c1353",
+          "/usr/lib/x86_64-linux-gnu/libxcb-sync.so.1.0.0": "bf494083f05bc427135042b5cdaa5bf5fbe0886f34f611151dde0056257022c9",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xfixes.so.0.0.0": "37c933b3e89f66330a930207b3133ce5b2c7aade777c7711b70945cc7d4b2333",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xkb.so.1.0.0": "8bd1f0d28e17c99b45c30f72fdc048c5ea511b359abe20a92c8da9c2d39d7bfe",
+          "/usr/lib/x86_64-linux-gnu/libxcb.so.1.1.0": "6af94be329e17e57f1cc0f5e4afb5bdfe669a5168accdc31b03274110b937b41",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0.13.1": "b6df348078e99c8ba85f4aa4203fecff6a1e3e2b668c5bc815f6dad686560c51",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.13.1": "8b7d244ea1df8b1c073069344f8c705bab90d6b6bcafb96f1c2eccc2312f4946",
+          "/usr/lib/x86_64-linux-gnu/libxml2.so.16.1.2": "302dfa1295c6f917758243ef0f118f7144026b51a5f5cd1610fba849c968f73b",
+          "/usr/lib/x86_64-linux-gnu/libxshmfence.so.1.0.0": "8b4406ff7f9f2b2830e6d135f9e7ffe991d32832b8fc3569fed189517b557d2b",
+          "/usr/lib/x86_64-linux-gnu/libz.so.1.3.1": "27fa6c6cb94fb5b099ead61758a300dbc392d1dbf307fff6c16a9b8e57fdc9de",
+          "/usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7": "060eeb79531d435306665fd78329d8a9dd579f95876c5960bb67937825362a80"
+        }
+      },
+      "owner": {
+        "transcript_sha256": "070f1aa6bbcf71cfc299d57fb7915fc98d9f7c02f4613384bc2d6db74360b1d8",
+        "private_cli_statuses": {
+          "INITIAL_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          },
+          "WINDOW_OPEN_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          },
+          "WINDOW_CLOSED_STATE": {
+            "transport": "idle",
+            "muted": true,
+            "output_consented": false,
+            "source": null,
+            "session_id": null,
+            "output": null,
+            "output_id": null,
+            "device_epoch": 0,
+            "playback": null,
+            "error": null
+          }
+        },
+        "same_owner": true,
+        "process_counts": [
+          1,
+          1,
+          1
+        ],
+        "open_gui_window": true,
+        "quit_acknowledgement": true,
+        "normal_exit_and_cli_disconnection": true,
+        "after_quit_read_exit": 3,
+        "after_quit_read_code": "DEVICE_UNAVAILABLE",
+        "validation_log_sha256": "673e823df61874ce933494f1d2ceaeae032b644a4db469cfd50d9294450d368a"
+      }
+    }
+  ],
+  "operators": {
+    "build-root": "d89cf6e3d9a4d1748891af19f347ce842a87c11d137fa4b9fd9bd6c25e1d0898",
+    "run-root": "d026776860e2d9050c117d0bb868036545f775cdbdd7e920bcc4a360c87758f5",
+    "check-owner": "e142d3c52fd374f72f1f1bfd351d2ab200031b640306e828bcc74aef27add06f"
+  },
+  "limits": [
+    "These observations apply to the hashed candidate in the listed roots.",
+    "The Debian root uses the cached Music Assistant filesystem with a shell entrypoint. Its service never started.",
+    "The private framebuffers used software graphics with no host displays, hardware audio, network, live accounts or credentials.",
+    "The GUI startup and single-owner observation cover its default disconnected window.",
+    "Release signatures, supported minimum platform policy, installation, migration, rollback and physical device operation require separate evidence."
+  ],
+  "supplement_input_verification": {
+    "ubuntu24": {
+      "packages": 83,
+      "bytes": 61080846,
+      "public_archive": "https://archive.ubuntu.com/ubuntu/",
+      "signed_index_check_sha256": "2751c11425399386528bdf9d9631942501699cbc1dae2e22d9ca521d47d964c9",
+      "archive_key_fingerprint": "F6ECB3762474EDA9D21B7022871920D1991BC93C"
+    },
+    "debian13": {
+      "packages": 53,
+      "bytes": 54182536,
+      "public_archive": "https://deb.debian.org/debian/",
+      "keyring_from_pinned_base_sha256": "506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017",
+      "trixie_inrelease_sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+      "trixie_main_amd64_packages_xz_sha256": "be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412"
+    },
+    "ubuntu26": "Reused the exact verified local image and pinned supplement manifest from the previous candidate measurement."
+  }
+}
