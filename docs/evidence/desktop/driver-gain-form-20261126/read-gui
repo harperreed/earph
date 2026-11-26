@@ -1,0 +1,24 @@
+#!/bin/sh
+# ABOUTME: Reopens the selected muted guest output between two explicit safety-form clicks.
+# ABOUTME: Leaves read admission to the real GUI and counts opens on both emulated DACs.
+set -eu
+case_name=gui::output::driver_gain_guest::click_samples_only_the_observed_open_and_hides_retired_gain
+/bin/desktop-gain-test --list --format terse | grep -Fx "$case_name: test"
+/bin/desktop-gain-test --ignored --exact "$case_name" --nocapture &
+gui_test=$!
+n=0
+until test -f gui-stopped; do
+  if ! kill -0 "$gui_test" 2>/dev/null; then wait "$gui_test"; exit 1; fi
+  n=$((n+1)); test "$n" -lt 500; sleep 0.02
+done
+grep -q '^closed' "/proc/asound/card$card/pcm${device}p/sub0/status"
+change '{"method":"output.consent","device_id":"synthetic-a","profile_id":"silent"}' apply
+change '{"method":"sessions.start","source":"local_file","device_id":"synthetic-a","takeover":false,"seekable":true}' start
+wait "$gui_test"
+grep -q '^closed' "/proc/asound/card$other/pcm${other_dev}p/sub0/status"
+change '{"method":"owner.shutdown"}' apply
+wait "$owner"
+touch done
+wait "$watcher"
+grep -E '^PCM_OPENS A=2 B=0$' pcm-watch.log
+echo MIXER_READBACK_EXIT=0

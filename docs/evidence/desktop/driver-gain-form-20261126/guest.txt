@@ -1,0 +1,86 @@
+BOOT 7.0.0-44-generic x86_64
+rootfs / rootfs rw,size=369340k,nr_inodes=92335,inode64 0 0
+devtmpfs /dev devtmpfs rw,relatime,size=369340k,nr_inodes=92335,mode=755,inode64 0 0
+proc /proc proc rw,relatime 0 0
+sysfs /sys sysfs ro,nosuid,nodev,noexec,relatime 0 0
+tmpfs /tmp tmpfs rw,nosuid,nodev,relatime,size=81920k,inode64 0 0
+NET lo
+ 0 [Audio          ]: USB-Audio - QEMU USB Audio
+                      QEMU QEMU USB Audio at usb-0000:00:01.0-1, full speed
+ 1 [Audio_1        ]: USB-Audio - QEMU USB Audio
+                      QEMU QEMU USB Audio at usb-0000:00:01.0-2, full speed
+00-00: USB Audio : USB Audio : playback 1
+01-00: USB Audio : USB Audio : playback 1
+PCM card=0 device=0 class=pcmC0D0p realpath=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0/pcmC0D0p
+PCM_DEVICE_LINK /sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0
+SUBSTREAM card: 0 device: 0 subdevice: 0 stream: PLAYBACK id: USB Audio name: USB Audio subname: subdevice #0 class: 0 subclass: 0 subdevices_count: 1 subdevices_avail: 1
+USB_INTERFACE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0 number=00 driver=snd-usb-audio
+USB_DEVICE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1 port=1 bus=1 device=2 vid=46f4 pid=0002 serial=EARPH-SYNTH-A
+PCM card=1 device=0 class=pcmC1D0p realpath=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1/pcmC1D0p
+PCM_DEVICE_LINK /sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1
+SUBSTREAM card: 1 device: 0 subdevice: 0 stream: PLAYBACK id: USB Audio name: USB Audio subname: subdevice #0 class: 0 subclass: 0 subdevices_count: 1 subdevices_avail: 1
+USB_INTERFACE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0 number=00 driver=snd-usb-audio
+USB_DEVICE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2 port=2 bus=1 device=3 vid=46f4 pid=0002 serial=EARPH-SYNTH-B
+USB_MIXER_BEGIN card=0
+USB Mixer: usb_id=0x46f40002, ctrlif=0, ctlerr=0
+Card: QEMU QEMU USB Audio at usb-0000:00:01.0-1, full speed
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Volume", index=0
+    Info: id=2, control=2, cmask=0x3, channels=2, type="S16"
+    Volume: min=-32767, max=2048, dBmin=-12799, dBmax=800
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Switch", index=0
+    Info: id=2, control=1, cmask=0x0, channels=1, type="INV_BOOLEAN"
+    Volume: min=0, max=1, dBmin=0, dBmax=0
+USB_MIXER_END card=0
+USB_MIXER_BEGIN card=1
+USB Mixer: usb_id=0x46f40002, ctrlif=0, ctlerr=0
+Card: QEMU QEMU USB Audio at usb-0000:00:01.0-2, full speed
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Volume", index=0
+    Info: id=2, control=2, cmask=0x3, channels=2, type="S16"
+    Volume: min=-32767, max=2048, dBmin=-12799, dBmax=800
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Switch", index=0
+    Info: id=2, control=1, cmask=0x0, channels=1, type="INV_BOOLEAN"
+    Volume: min=0, max=1, dBmin=0, dBmax=0
+USB_MIXER_END card=1
+MIXER_MUTATION_GUARD inherited=1 blocked_invalid_fd=5 allowed_read_invalid_fd=1
+uid=1000(tester) gid=1000(tester) groups=1000(tester)
+SOURCE bytes=1405440044 blocks=8
+
+running 1 test
+test serve_virtual_usb_gain_fixture ... {"status":"applied","revision":1,"error":null}
+{"status":"applied","revision":2,"error":null}
+{"status":"applied","revision":3,"error":null}
+{"status":"applied","revision":4,"error":null}
+{"status":"accepted","revision":5,"error":null}
+gui::output::driver_gain_guest::click_samples_only_the_observed_open_and_hides_retired_gain: test
+
+running 1 test
+test gui::output::driver_gain_guest::click_samples_only_the_observed_open_and_hides_retired_gain ... PAINTED Sampled driver gain unknown
+PAINTED Driver gain read pending
+PAINTED Sampled driver gain left -50 centidB, right -50 centidB, playback switch enabled (ALSA USB mixer, owner monotonic time 757328859 ns)
+PAINTED Previous driver gain sample is stale
+{"status":"applied","revision":9,"error":null}
+{"status":"accepted","revision":10,"error":null}
+PAINTED Previous driver gain sample is stale
+OBSERVE_UNPLUG_NOW
+PAINTED Sampled driver gain unknown (ALSA USB mixer, owner monotonic time 1609836818 ns)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 1.66s
+
+{"status":"applied","revision":12,"error":null}
+PCM_OPENS A=2 B=0
+MIXER_READBACK_EXIT=0
+WORKLOAD_EXIT=0
+{"backend_fault":{"code":"OUTPUT_FAULT","message":"ALSA could not stop the selected stream","native_errno":19}}
+PCM_INODE dac=A mask=32
+PCM_INODE dac=A mask=8
+PCM_INODE dac=A mask=32
+PCM_INODE dac=A mask=8
+PCM_INODE dac=A mask=32768
+PCM_OPENS A=2 B=0
+USB_GUEST_EXIT=0
+[    3.721548] reboot: Power down

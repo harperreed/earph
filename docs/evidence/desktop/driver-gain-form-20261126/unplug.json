@@ -1,0 +1,101 @@
+[
+  {
+    "QMP": {
+      "version": {
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "package": "Debian 1:10.2.1+ds-1ubuntu3.3"
+      },
+      "capabilities": [
+        "oob"
+      ]
+    }
+  },
+  {
+    "execute": "qmp_capabilities",
+    "id": "hello"
+  },
+  {
+    "return": {
+    },
+    "id": "hello"
+  },
+  {
+    "execute": "qom-list",
+    "arguments": {
+      "path": "/machine/peripheral"
+    },
+    "id": "before"
+  },
+  {
+    "return": [
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "dac-a",
+        "type": "child<usb-audio>"
+      },
+      {
+        "name": "dac-b",
+        "type": "child<usb-audio>"
+      },
+      {
+        "name": "bus",
+        "type": "child<qemu-xhci>"
+      }
+    ],
+    "id": "before"
+  },
+  {
+    "execute": "device_del",
+    "arguments": {
+      "id": "dac-a"
+    },
+    "id": "unplug-a"
+  },
+  {
+    "return": {
+    },
+    "id": "unplug-a"
+  },
+  {
+    "timestamp": {
+      "seconds": 1795698025,
+      "microseconds": 272994
+    },
+    "event": "DEVICE_DELETED",
+    "data": {
+      "device": "dac-a",
+      "path": "/machine/peripheral/dac-a"
+    }
+  },
+  {
+    "execute": "qom-list",
+    "arguments": {
+      "path": "/machine/peripheral"
+    },
+    "id": "after"
+  },
+  {
+    "return": [
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "dac-b",
+        "type": "child<usb-audio>"
+      },
+      {
+        "name": "bus",
+        "type": "child<qemu-xhci>"
+      }
+    ],
+    "id": "after"
+  }
+]

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03",
+    "SAFE-03"
+  ],
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "scope": "The Linux desktop Output / Safety form takes a single explicit sample of the selected virtual ALSA driver's stereo gain and master switch.",
+  "source": {
+    "desktop_commit": "b05862576baec64b66193456b65f551e029515cb",
+    "build_base": "cf1a4e4f7164dbe0bfae95fe9f8d34a7c4417ee9",
+    "desktop_test": "gui::output::driver_gain_guest::click_samples_only_the_observed_open_and_hides_retired_gain",
+    "owner_source": "1ae337386b21927d3234b484ce42f627cda705cb",
+    "owner_receipt": "docs/evidence/safety/owner-driver-gain-20261126/verification.json",
+    "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+    "provenance": "Linux built the desktop library test from the working source before its commit. The owner and supervised reader are the frozen binaries already qualified in the owner receipt."
+  },
+  "execution": {
+    "owner": "Production EngineOwner with the pinned guest gate before the normal device helper. Ordinary localhost Unix IPC carried controller requests. The gate held the read until the test observed Accepted.",
+    "ui": "The real egui Output / Safety form rendered AccessKit nodes in memory. The test clicked the native action, ticked the ordinary controller, and inspected the painted text, enabled state and retained request.",
+    "guest": "One x86_64 QEMU vCPU, 1,536 MiB, Ubuntu kernel 7.0.0-44-generic, guest-only UAC1 stereo S16 48 kHz. UID 1000 retained the ioctl mutation filter. No host sound, display, network or shared mounts.",
+    "hosted_read": "The qualified owner, helper executable and initial fixture were unchanged. After the virtual unplug, owner shutdown applied and the driver reported errno 19 while closing the removed PCM."
+  },
+  "observations": {
+    "initial": "The action was available after muted preparation. The form showed unknown. Merely drawing the form created no gain request.",
+    "read": "The first click produced one accepted identity, then the same terminal Applied identity. The form displayed left and right -50 centidB, the enabled playback switch, ALSA USB mixer and the exact monotonic completion time from that receipt.",
+    "stop": "After Stop the form marked the previous sample stale and disabled the action. Reopening the same endpoint left the previous sample stale. A read intent using the original displayed basis was refused locally.",
+    "removal": "The second explicit click reached Accepted. Removing virtual A before the helper read yielded a null driver observation. The UI displayed unknown with the owner completion time. The peer stayed closed. Both observations kept the owner muted."
+  },
+  "baseline": "The original arm64 egui test failed because the Read driver gain button was missing. It passed after the form change. That Mac check exercised the shared renderer, with no owner or audio.",
+  "verification": {
+    "linux_widgets": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s",
+    "linux_workflow": "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.38s",
+    "linux_lint": "cargo clippy --locked --offline -p earph-desktop --all-targets -- -D warnings",
+    "mac_lint": "cargo clippy --locked --offline -p earph-desktop --lib -- -D warnings on the staged form",
+    "first_guest": "The first headless test dropped unapplied renderer texture updates and failed before its button assertion. The test now explicitly clears those updates. The cold guest passed after that fixture correction."
+  },
+  "limits": [
+    "The observation describes the stereo USB mixer controls on one emulated topology. Physical attenuation, hardware-gain writes, cap enforcement and output certification remain unverified.",
+    "The test exercises real egui rendering and AccessKit actions in memory. It does not cover a packaged window, a screen reader process, first-run consent or the native macOS form.",
+    "The form shows retained, owner-scoped samples. A fresh reading requires another click."
+  ],
+  "reproduce": [
+    "Build cargo test --locked -p earph-desktop --lib --no-run on Linux. Supply that test executable and the recorded owner guest directory.",
+    "Run ./prepare OWNER_GAIN_GUEST_DIR DESKTOP_LIB_TEST NEW_DIRECTORY. Run ruby NEW_DIRECTORY/controlled-unplug.rb run.",
+    "Inspect the PAINTED rows, the real test result, PCM_OPENS A=2 B=0 and USB_GUEST_EXIT=0."
+  ],
+  "input_sha256": {
+    "linux_test": "760f699d54f1a06287ac1760bbc34010fe44c43942fdb0bc4fe2f46c489a2aa7",
+    "guest_test": "1edc17126773eab492e41581895168a5e4296d912e136f697d6f0b64d4327e18",
+    "owner": "7b0c1dc9318bb82726b9a2acbcfe6f5819ea6885376e5896b27d8a57f6fa51e6",
+    "reader": "d482498e54f0439b37c509f5b03ebbb4ba8e4d3827a0a382053f9931e7587145",
+    "kernel": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs": "dbc0f0d00b69f81dcecf939b3cfcc764f6a0bb7012eab3eb21021345a81028ba"
+  },
+  "files_sha256": {
+    "prepare": "345b2f541617fd296ce69965c8bb2f02af2660bbfc1e4b3e2507bf6ff11ac940",
+    "read-gui": "befbe9781be1a1ab4784b98b77747e4c4a160e3c1fdd1316b6f3a4ae58e64a86",
+    "guest.txt": "ecd6ac30216de3f25eb74783a61c360f94f0d48eda63fafbf49fad3919198567",
+    "unplug.json": "460870dcacf3d4e5ea5d88c414e27bed35e6a5ee6a07983d6506e19742ea1d0d"
+  },
+  "retained_logs_sha256": {
+    "mac-red.log": "02c6c39907124345df74700dec1e8b72b9fa912928e226c69067a33231c5c302",
+    "mac-green.log": "e7afd493049909bf84c7e360e207ab63a265a9b5c3209f5e1925c109ea42de03",
+    "build.log": "fd1349cbea6c1702f778afb77fc86b3ca8069b98c9ee9ba5f14a33614feb8f48",
+    "widget.log": "e2c33a99156e716752086a87bc8086f594b262e2db24526bcbadba65c90d17b6",
+    "workflow.log": "f44dd8a66cf592a8249963dcf6df20f01c4e987cf504e27eed63d69b83a2526d",
+    "clippy.log": "a47b87b06074e221ebc1390450d41aa862353231e8c3415a3a0b15db9ec583bb",
+    "guest.serial": "cd4c0d0beb053cc6f57a2d3fdd713f083d2fd2b5dd41e236709bca5dc2c1cb28",
+    "first_guest.serial": "0be754e7e9eec90913167e406a0b8c30b8f304224af0008827b3fce11d7febca"
+  }
+}
