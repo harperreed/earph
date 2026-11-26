@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "evidence_id": "linux-guest-installer-interruptions-20261126",
+  "status": "pass",
+  "scope": "Linux x86_64 disposable package fixture runs the two installer interruption suites in separate guest boots.",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "requirements": {
+    "REL-03": "partial"
+  },
+  "acceptance": {
+    "AC-50": "partial"
+  },
+  "assessment_revision": "075c303a55afd155ba9dd2e545535d0245d18175",
+  "binary_provenance": {
+    "executable": "package_install-5e0954752b7c8c88",
+    "sha256": "ca06dacc857f4ca2e323825ab127101fa041854407359a7cf4de185c366ac74d",
+    "reference_run": "../release/desktop-seek-and-dsd-boundary-linux-20261126.json",
+    "reference_source": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+    "reference_log_sha256": "ddd3bb1bd9e79d736a8c5b774b1ada707442319d472dc79a78ad3ddccb9f8c20",
+    "relationship": "The reference suite log names this executable. Its shared build directory was writable between runs. The historical record lacks a digest for the test binary. The digest above identifies the bytes executed in every guest.",
+    "source_comparison": "The installer implementation, package_install test, support fixtures and six workspace data files match between the reference and assessment revisions."
+  },
+  "guest": {
+    "platform": "QEMU 10.2.1, KVM, x86_64 Q35, Ubuntu kernel 7.0.0-44-generic, separate guest kernel and PID tree",
+    "kernel_package": "linux-image-7.0.0-44-generic 7.0.0-44.44 amd64",
+    "kernel_deb_sha256": "b4f0f6cc3c75e77cb26666a37dff17133b9f299ae089342587a63dfe4d7320c0",
+    "vmlinuz_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "limits": "One vCPU pinned to one host CPU. A 512 MiB or 2 GiB private tmpfs held each synthetic prefix. The guest also mounted two 8 MiB tmpfs volumes. Each run booted from a fresh in-memory root. The serial sink only recorded output.",
+    "admission": "The test process ran with UID and GID 1000, zero effective capabilities and NoNewPrivs=1. QEMU had networking disabled, no disks attached, no host mounts and no audio device. Guest loopback and unbacked kernel loop devices were visible.",
+    "first_initramfs_sha256": "95f132d85fd5eb553eb3948336b42ce52ca252258880c0961628dc2876cd5f26",
+    "retry_initramfs_sha256": "1e5fda66e512f549bdaccd3004e02f0e115b0ff9ada9e83076febf911e272198",
+    "launcher_sha256": "bd429fe51759d6fd7d44d19623f8f50b1d7d5c1c93e6a59b300c6ae26cd0e96e",
+    "retry_launcher_sha256": "8c25d12ac6e979e956e1e222a4902d2758948d2c79b7d6b327a170468dc10d63",
+    "checked_input_manifest_sha256": "8889fa188c579f26c1ac764d11dd5e83970610fc9c91491b15a94107bc9b352d",
+    "input_hashes": {
+      "bin/busybox": "df12634c17fcdca839ae5dc47d7627b7558511f7645de7c99ccf097a0f28ed5b",
+      "bin/package_install": "ca06dacc857f4ca2e323825ab127101fa041854407359a7cf4de185c366ac74d",
+      "cargo/registry/cache/locked/symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+      "cargo/registry/cache/locked/symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+      "cargo/registry/cache/locked/symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+      "cargo/registry/cache/locked/symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+      "cargo/registry/cache/locked/symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+      "cargo/registry/cache/locked/symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+      "cargo/registry/cache/locked/symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+      "cargo/registry/cache/locked/uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+      "cargo/registry/cache/locked/uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+      "cargo/registry/cache/locked/uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+      "cargo/registry/cache/locked/uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+      "cargo/registry/cache/locked/uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+      "cargo/registry/cache/locked/uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+      "cargo/registry/cache/locked/uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+      "cargo/registry/cache/locked/uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac",
+      "workspace/Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+      "workspace/Cargo.toml": "487b90aaea0e01d9d162566c62ec309966c107df22b414ae7da4a5fd1be7c008",
+      "workspace/LICENSE": "dd6e5b75158ab25884b93b22d879ceb6d8d29e5f8f67f628a78ef4f14a345783",
+      "workspace/SENDSPIN-SPEC-LICENSE.md": "3ccde4a9233ba71229ffd323e52a1bd46ed5c3ab953384c326618d69db264027",
+      "workspace/THIRD_PARTY_NOTICES.txt": "2bcc67f56c1ef104af4e690a4d8f69a05f4009781e7964c1429abf685dcaccf7",
+      "workspace/docs/dependency-lock.json": "4175e9ed1c5b272d99869d79dd142c5b3f9d051255fe832207c70b286f8c8aa5",
+      "lib64/ld-linux-x86-64.so.2": "c0b20d6e1ced12abfe0b1ef2b5b68017950beaaea3df69eb6949d73e0ecf7b40",
+      "usr/lib/x86_64-linux-gnu/libc.so.6": "9941dc28e68bc5fd788d9cd024c69e68c791d63799e7538a97b6040dd9f50fb6",
+      "usr/lib/x86_64-linux-gnu/libgcc_s.so.1": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee"
+    },
+    "scratch_failure": "The first recovery run exhausted the 512 MiB test filesystem at fs::copy in package_install.rs:389. The next cold boot enlarged its test tmpfs and guest RAM. The fixture and test executable hashes match.",
+    "qemu_arguments": [
+      "-machine",
+      "q35,accel=kvm",
+      "-cpu",
+      "host,vmx=off,svm=off",
+      "-smp",
+      "1",
+      "-m",
+      "RAM_MIB",
+      "-nodefaults",
+      "-no-user-config",
+      "-display",
+      "none",
+      "-monitor",
+      "none",
+      "-parallel",
+      "none",
+      "-nic",
+      "none",
+      "-no-reboot",
+      "-serial",
+      "file:CASE.serial",
+      "-kernel",
+      "vmlinuz",
+      "-initrd",
+      "initramfs.cpio.gz",
+      "-append",
+      "console=ttyS0 quiet panic=-1 rdinit=/init installer_case=CASE"
+    ]
+  },
+  "results": [
+    {
+      "transcript": "preflight.serial",
+      "serial_sha256": "85832a0d8b11c9946ab4faca61b4395d78bde2c174125fe783ab599277b938fd",
+      "test": "install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files",
+      "exit": 0,
+      "libtest": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 1.74s",
+      "guest_ram_mib": 896,
+      "test_scratch_mib": 512
+    },
+    {
+      "transcript": "changes.serial",
+      "serial_sha256": "40cd4e0d67f33363cae5a380b5e801215f97a36374d3856ce3240c100a3bb9f6",
+      "test": "killed_changes_recover_across_every_phase",
+      "exit": 0,
+      "libtest": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 14.89s",
+      "guest_ram_mib": 896,
+      "test_scratch_mib": 512
+    },
+    {
+      "transcript": "recovery.serial",
+      "serial_sha256": "61eca909be8e7689d2aaa8bc8b4952fc2762624d68a87157a551a6569f851c18",
+      "test": "recovery_killed_at_every_step_finishes_on_the_next_run",
+      "exit": 101,
+      "libtest": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 18 filtered out; finished in 17.72s",
+      "guest_ram_mib": 896,
+      "test_scratch_mib": 512
+    },
+    {
+      "transcript": "larger-scratch/recovery.serial",
+      "serial_sha256": "0f60a3f99cd55aab8eceff266fd4955e4e882c69cb65f03d896b7c545a8141b8",
+      "test": "recovery_killed_at_every_step_finishes_on_the_next_run",
+      "exit": 0,
+      "libtest": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 34.35s",
+      "guest_ram_mib": 3072,
+      "test_scratch_mib": 2048
+    }
+  ],
+  "checks": {
+    "ordinary": "The ordinary case installed, upgraded, rolled back and uninstalled. The three operator files survived with their original bytes: bin/other-tool, user-data.json and runtime/owner.lock.",
+    "changes": "The suite interrupts install, upgrade and rollback at the first two, every twentieth, and final five steps. Uninstall samples steps 1, 9 and onward every eight. Journal recovery and refusal of interfering actions are checked inside a private prefix.",
+    "recovery": "The fixture interrupts upgrades at steps 20, 50 and 80. For each interrupted prefix it copies the tree and interrupts recovery at each successive step. It compares every resulting file path and content hash with the v1 prefix, excluding the empty installer lock. A further recovery reports no work.",
+    "data": "Synthetic v1 and v2 contain four minimal ELF parser fixtures. The named helper and engine differ between versions. The package includes workspace licensing metadata and the 15 locked MPL source archives."
+  },
+  "reproduction": [
+    "Boot the frozen kernel and initramfs in a disposable guest using the recorded launcher and limits. Select one case per boot.",
+    "/bin/package_install --list",
+    "/bin/package_install --exact install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files --test-threads=1",
+    "/bin/package_install --exact killed_changes_recover_across_every_phase --test-threads=1",
+    "/bin/package_install --exact recovery_killed_at_every_step_finishes_on_the_next_run --test-threads=1"
+  ],
+  "limits": [
+    "These are installer process interruptions on tmpfs. They do not establish persistence after power loss, filesystem failure or a forced machine restart.",
+    "The ELF fixtures test package handling. Running signed release applications and qualifying supported OS versions require separate evidence."
+  ]
+}
