@@ -309,6 +309,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     submitted_frames: u64,
     shared: Arc<Mutex<SendspinSourceObservation>>,
     published: SendspinSourceObservation,
+    progress_pending: bool,
     events: SyncSender<Event>,
 }
 impl<C: PlaybackClock> SendspinPlayback<C> {
@@ -460,6 +461,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             submitted_frames: 0,
             shared,
             published,
+            progress_pending: false,
             events: events.clone(),
             settings,
         })
@@ -1179,12 +1181,19 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     fn publish(&mut self, player: Option<PlayerObservation>) -> Result<(), EngineError> {
         let phase = self.reducer.phase(player);
         let observation = self.observed(phase);
-        if observation == self.published {
+        if observation == self.published && !self.progress_pending {
             return Ok(());
         }
         let changed = observation.phase != self.published.phase;
         self.published = observation;
-        if let Ok(mut shared) = self.shared.lock() {
+        // A phase event and its shared snapshot must agree when the owner adopts the event.
+        let slot = if changed {
+            self.shared.lock().ok()
+        } else {
+            self.shared.try_lock().ok()
+        };
+        self.progress_pending = slot.is_none();
+        if let Some(mut shared) = slot {
             *shared = observation;
         }
         if changed {

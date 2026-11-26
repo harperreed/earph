@@ -317,13 +317,16 @@ fn streaming_peer_with_lead(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
 /// The output accepts every sent frame that was not dropped, plus the inserted and the idle silence.
 /// A stream end discards queued audio, so callers confirm submission before they end a stream.
 fn stream(peer: &mut peer::PlayerPeer, bench: &Bench, first_timestamp: i64, pcm: &[u8], sent: u64) {
+    send_chunks(peer, first_timestamp, pcm);
+    placed(peer, bench, sent);
+}
+fn send_chunks(peer: &mut peer::PlayerPeer, first_timestamp: i64, pcm: &[u8]) {
     for (index, chunk) in pcm.chunks(CHUNK_FRAMES * 4).enumerate() {
         peer.send_chunk(first_timestamp + index as i64 * 25_000, chunk);
         // The transport ends a connection that holds more than 32 undrained events.
         let paced = Instant::now() + Duration::from_millis(5);
         peer.serve_until("chunk pacing", || Instant::now() >= paced);
     }
-    placed(peer, bench, sent);
 }
 /// Waits until the scheduler placed all `sent` frames.
 fn placed(peer: &mut peer::PlayerPeer, bench: &Bench, sent: u64) {
@@ -943,6 +946,41 @@ fn real_peer_audio_reaches_the_alsa_capture_bit_exact_and_the_source_closes_clea
         audible.len(),
         pattern.len()
     );
+}
+
+#[test]
+fn holding_the_progress_snapshot_does_not_interrupt_sendspin_output() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::holding_the_progress_snapshot_does_not_interrupt_sendspin_output",
+    ) else {
+        return;
+    };
+    let bench = Bench::start(settings("capture"));
+    let mut peer = streaming_peer(&bench);
+    peer.serve_until("the worker entered streaming", || {
+        bench.observed().phase == SendspinTransportPhase::Streaming
+    });
+    let pattern = &pattern()[..CHUNK_FRAMES * 4 * 4];
+    let sent = [vec![0; PREAMBLE_FRAMES * 4], pattern.to_vec()].concat();
+    let capture = directory.join("capture.pcm");
+    let held = bench.observation.lock().unwrap();
+    let before = held.submitted_frames;
+    let timestamp = peer.server_now_us() + 300_000;
+    send_chunks(&mut peer, timestamp, &sent);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let has_audio = || fs::read(&capture).unwrap().iter().any(|byte| *byte != 0);
+    peer.serve_until(
+        "the private capture receives PCM while the snapshot is held",
+        || has_audio() || Instant::now() >= deadline,
+    );
+    let played_while_held = has_audio();
+    drop(held);
+    assert!(played_while_held, "the status reader blocked scheduled PCM");
+    placed(&mut peer, &bench, sent.len() as u64 / 4);
+    assert!(bench.observed().submitted_frames > before);
+    let (captured, timing) = finish(peer, bench, &directory);
+    assert_eq!(timing.dropped_frames, 0);
+    assert!(audible_span(&captured) == pattern);
 }
 
 #[test]
