@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T03:32:12.428Z",
-  "headline": "Local main enforces the frame limit when a Low Latency profile activates.",
-  "focus": "Verify exact PCM output targets. The candidate editor stored a requested 96 kHz mono Float64 target separately from a signed 24-bit PCM graph.",
-  "summary": "Local main at ccf79d1 passes 31 of 59 requirements and 24 of 41 scenarios. A draft can be saved and edited without a limit. Activation explains the missing limit. A zero-delay graph activated with an explicit zero-frame limit.",
+  "updated_at": "2026-11-26T04:02:02.472Z",
+  "headline": "Strict, compatible and expert PCM negotiation passed on the candidate.",
+  "focus": "Complete the frozen Linux suite. Independent capability measurements require a reviewed capture tied to the exact device and route. The approved rule calls for keeping the measured result and digest in Earph. The recording stays outside Earph.",
+  "summary": "Candidate f419718 passes 32 of 59 requirements and 24 of 41 scenarios. Local main at 2663b1c passes 31 of 59 and 24 of 41. Linux software output qualified the negotiation policy in OUT-06. Physical device measurements remain open.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -31,7 +31,7 @@
     },
     "M1": {
       "state": "active",
-      "detail": "Eight of 20 requirements and four of seven scenarios pass. Four control clients agreed. Advertised, opened and exercised records stayed separate across profile reloads. Changed native hints, backend version and owner build qualified AC-23. OUT-03 still needs independent device measurements. Physical output recovery and the Bluetooth headphone skip count remain unverified."
+      "detail": "Nine of 20 requirements and four of seven scenarios pass on the candidate. The owner enforced strict, compatible and expert PCM policies. Capability invalidation passed across profile reloads. Physical outputs, independent measurements and the Bluetooth headphone skip count remain open."
     },
     "M2": {
       "state": "active",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The owner enforced explicit conversion in the PCM negotiation policies",
+      "detail": "Strict mode refused a different sample rate. Compatible mode required authored conversion for the target width. Expert mode explained the rejected manual target. The software capture matched every compared sample after seek."
+    },
     {
       "title": "Low Latency activation passed the integrated Linux checks",
       "detail": "Clean source 479ed0a reported 2,231 passing results, zero failures and 23 ignored across 209 Rust summaries. The workspace run excluded the two shared-desktop installer interruption sweeps."
@@ -1551,6 +1555,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The software negotiation policy qualified on the candidate",
+      "detail": "Candidate f419718 qualifies OUT-06 through the private Linux ALSA client. The real-device matrix and physical preservation remain partial. The combined Linux suite is running."
+    },
     {
       "title": "Local main integrated the profile rule and Kotlin observer checks",
       "detail": "Main at ccf79d1 includes editor guidance, the owner’s activation refusal and the held Kotlin event reply during exact playback. The exact PCM target work remains in development."
