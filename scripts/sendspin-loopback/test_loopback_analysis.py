@@ -3,6 +3,7 @@
 import json
 import pathlib
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -39,6 +40,7 @@ class Capture:
         self.segments = []
         self.transitions = []
         self.skipped_callbacks = set()
+        self.host_ticks = {}
 
     def play(self, at, first, count):
         for offset in range(count):
@@ -65,7 +67,7 @@ class Capture:
                 continue
             count = min(PERIOD, len(self.frames) - start)
             lines.append("input,%d,%d,%d" % (FIRST_SAMPLE_TIME + start,
-                FIRST_HOST_TICKS + start * TICKS_PER_FRAME, count))
+                self.host_ticks.get(number, FIRST_HOST_TICKS + start * TICKS_PER_FRAME), count))
             # The recorder also lists output callbacks. The analysis ignores them.
             lines.append("output,%d,%d,%d" % (start, 1, count))
         (directory / "times.csv").write_text("\n".join(lines) + "\n")
@@ -160,6 +162,29 @@ class LoopbackAnalysis(unittest.TestCase):
         report = self.analyze(capture)
         self.assertFalse(report["capture"]["valid"])
         self.assertEqual(report["capture"]["gaps"], 1)
+
+    def test_callback_host_clock_must_advance_even_when_sample_times_are_contiguous(self):
+        capture = Capture(4096)
+        capture.play(512, 0, 3072)
+        capture.segment(0, 3072, 0, played_at=512, played_from=0, offset_us=40)
+        for jump in (None, 0, -1):
+            with self.subTest(jump=jump), tempfile.TemporaryDirectory() as directory:
+                for number, start in enumerate(range(0, len(capture.frames), PERIOD)):
+                    elapsed = start * TICKS_PER_FRAME
+                    capture.host_ticks[number] = FIRST_HOST_TICKS + elapsed + round(elapsed * 100 / 1_000_000)
+                if jump is not None:
+                    capture.host_ticks[3] = capture.host_ticks[2] + jump
+                root = capture.write(directory)
+                run = subprocess.run([sys.executable, analysis.__file__, directory],
+                                     capture_output=True, text=True, timeout=10)
+                report = json.loads((root / "analysis.json").read_text())
+                self.assertEqual(run.returncode, 0 if jump is None else 4, run.stdout)
+                self.assertEqual(report["capture"]["valid"], jump is None)
+                self.assertEqual(report["capture"]["nonadvancing_host_times"], int(jump is not None))
+                if jump is None:
+                    self.assertAlmostEqual(report["segments"][0]["offset_us"]["slope_us_per_s"], 100, delta=2)
+                else:
+                    self.assertIn("host time", run.stderr)
 
     def test_audio_that_matches_no_segment_is_reported(self):
         capture = Capture(8000)

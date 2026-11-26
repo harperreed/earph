@@ -974,6 +974,7 @@ The run takes `earph status --json` snapshots during each segment.
 
 `loopback_analysis.py` reads `capture.wav`, `times.csv`, and `run.json` of the run folder and writes `analysis.json`.
 Each captured pattern frame names its own number, so the analysis needs no correlation.
+Input callback host times must advance. The analyzer marks repeated or backward ticks invalid and exits with status 4.
 
 - **Offset.** The host time at which a frame left the device, minus the server time of that frame.
   A positive offset is late. The analysis takes one offset at each input callback: mean, spread, minimum, maximum, and slope.

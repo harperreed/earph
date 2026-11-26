@@ -87,6 +87,7 @@ class HostClock:
         self.starts = []
         self.times_us = []
         self.gaps = self.overlaps = 0
+        self.nonadvancing_host_times = 0
         index = 0
         for number, (sample_time, ticks, frames) in enumerate(callbacks):
             if number:
@@ -94,6 +95,7 @@ class HostClock:
                 jump = sample_time - (previous[0] + previous[2])
                 self.gaps += jump > 0
                 self.overlaps += jump < 0
+                self.nonadvancing_host_times += ticks <= previous[1]
             self.starts.append(index)
             self.times_us.append(ticks * numer / denom / 1000)
             index += frames
@@ -354,8 +356,9 @@ def analyze(directory):
     return {
         "capture": {"frames": frames, "callbacks": len(callbacks), "callback_frames": clock.frames,
             "gaps": clock.gaps, "overlaps": clock.overlaps,
+            "nonadvancing_host_times": clock.nonadvancing_host_times,
             "host_time_residual_max_us": clock.residual_max_us,
-            "valid": clock.gaps == 0 and clock.overlaps == 0 and clock.frames >= frames},
+            "valid": clock.gaps == 0 and clock.overlaps == 0 and not clock.nonadvancing_host_times and clock.frames >= frames},
         "unidentified_frames": unidentified,
         "unmatched_runs": unmatched,
         "segments": report_segments,
@@ -431,8 +434,12 @@ def main(arguments):
     (directory / "analysis.json").write_text(json.dumps(report, indent=1) + "\n")
     print(summary(report))
     if not report["capture"]["valid"]:
-        print("loopback_analysis: the recorder lost frames, so this capture proves nothing. Record again.",
-            file=sys.stderr)
+        if report["capture"]["nonadvancing_host_times"]:
+            print("loopback_analysis: input callback host time repeated or went backward. Record again.",
+                  file=sys.stderr)
+        else:
+            print("loopback_analysis: the recorder lost frames, so this capture proves nothing. Record again.",
+                  file=sys.stderr)
         return 4
     return 0
 
