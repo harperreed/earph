@@ -102,6 +102,29 @@ fn executable_render_and_split_lossless_join_match_source_samples() {
 }
 
 #[test]
+fn inspecting_an_unsupported_container_names_the_supported_file_types() {
+    let dir = directory();
+    let file = dir.join("track.au");
+    let encoded = Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(fixture(&dir))
+        .arg(&file)
+        .status()
+        .unwrap();
+    assert!(encoded.success());
+    let result = Command::new(env!("CARGO_BIN_EXE_earph-media"))
+        .arg("inspect")
+        .arg(file)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["error"]["code"], "FORMAT_UNSUPPORTED");
+    let message = report["error"]["message"].as_str().unwrap();
+    assert!(message.contains("WAV, FLAC or AIFF"), "{message}");
+}
+
+#[test]
 fn failed_render_preserves_partial_capture_and_error_report() {
     let dir = directory();
     let wav = fixture(&dir);

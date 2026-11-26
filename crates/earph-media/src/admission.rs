@@ -1,12 +1,17 @@
 // ABOUTME: Admits regular local files with bounded container metadata.
 // ABOUTME: Checks sizes before codec libraries allocate embedded tags or artwork.
-use crate::{BUDGET, INVALID, UNSUPPORTED};
-use earph_core::EngineError;
+use crate::{BUDGET, INVALID};
+use earph_core::{EngineError, ErrorCode};
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
     path::Path,
 };
+
+const UNSUPPORTED_CONTAINER: EngineError = EngineError::new(
+    ErrorCode::FormatUnsupported,
+    "Earph couldn't read this file as WAV, FLAC or AIFF. Try a copy in one of those formats.",
+);
 
 pub fn open(path: &Path) -> Result<File, EngineError> {
     let mut file = open_regular(path)?;
@@ -79,14 +84,14 @@ fn preflight(file: &mut File, file_len: u64) -> Result<(), EngineError> {
     let big_endian = match &magic {
         b"RIFF" => false,
         b"FORM" => true,
-        _ => return Err(UNSUPPORTED),
+        _ => return Err(UNSUPPORTED_CONTAINER),
     };
     let mut form = [0; 8];
     file.read_exact(&mut form).map_err(|_| INVALID)?;
     if (!big_endian && &form[4..] != b"WAVE")
         || (big_endian && &form[4..] != b"AIFF" && &form[4..] != b"AIFC")
     {
-        return Err(UNSUPPORTED);
+        return Err(UNSUPPORTED_CONTAINER);
     }
     let length = if big_endian {
         u32::from_be_bytes(form[..4].try_into().map_err(|_| INVALID)?)

@@ -38,7 +38,7 @@ const INVALID: EngineError = EngineError::new(
 );
 const UNSUPPORTED: EngineError = EngineError::new(
     ErrorCode::FormatUnsupported,
-    "local media format is not qualified",
+    "Earph can't play this audio format.",
 );
 const BUDGET: EngineError = EngineError::new(
     ErrorCode::ResourceBudgetExceeded,
@@ -85,13 +85,24 @@ impl LocalFile {
         let channels = match params.channels.as_ref().ok_or(UNSUPPORTED)?.count() {
             1 => ChannelLayout::Mono,
             2 => ChannelLayout::Stereo,
-            _ => return Err(UNSUPPORTED),
+            _ => {
+                return Err(EngineError::new(
+                    ErrorCode::FormatUnsupported,
+                    "Earph can't play this channel layout. Choose a mono or stereo version of this track.",
+                ));
+            }
         };
         let representation = match params.bits_per_sample {
             Some(16) => PcmRepresentation::Signed16,
             Some(24) => PcmRepresentation::Signed24,
             Some(32) => PcmRepresentation::Signed32,
-            _ => return Err(UNSUPPORTED),
+            Some(_) => {
+                return Err(EngineError::new(
+                    ErrorCode::FormatUnsupported,
+                    "Earph plays integer audio with 16, 24 or 32 bits per sample.",
+                ));
+            }
+            None => return Err(UNSUPPORTED),
         };
         let format = PcmFormat::new(rate, channels, representation)?;
         let total_frames = track.num_frames.ok_or(UNSUPPORTED)?;

@@ -96,12 +96,17 @@ fn missing_truncated_and_multichannel_files_fail_with_typed_errors() {
     assert_eq!(invalid.code, ErrorCode::AssetInvalid);
     assert_ne!(missing.message, invalid.message);
     let multi = wave("six-channel.wav", 24, 6, 40);
-    assert_eq!(
-        LocalFile::open(&multi, Epochs::default())
-            .err()
-            .unwrap()
-            .code,
-        ErrorCode::FormatUnsupported
+    let surround = LocalFile::open(&multi, Epochs::default()).err().unwrap();
+    assert_eq!(surround.code, ErrorCode::FormatUnsupported);
+    assert!(surround.message.contains("mono or stereo"), "{surround}");
+    let eight_bit = wave("eight-bit.wav", 8, 2, 40);
+    let depth = LocalFile::open(&eight_bit, Epochs::default())
+        .err()
+        .unwrap();
+    assert_eq!(depth.code, ErrorCode::FormatUnsupported);
+    assert!(
+        depth.message.contains("16, 24 or 32 bits per sample"),
+        "{depth}"
     );
     let path = wave("truncated.wav", 24, 2, 8199);
     let mut bytes = fs::read(&path).unwrap();
