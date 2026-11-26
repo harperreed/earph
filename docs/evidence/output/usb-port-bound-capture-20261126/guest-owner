@@ -1,0 +1,156 @@
+#!/bin/sh
+# ABOUTME: Observes two same-serial USB PCMs and moves the first emulated DAC to another port.
+# ABOUTME: Uses zero submitted audio and generated external bytes for the capture review protocol.
+set -eu
+umask 077
+cd /tmp
+mkdir -m 700 work
+cd work
+trap 'rc=$?; if test "$rc" -ne 0; then test ! -f wire || jq -Mc ".payload | {method}" wire; test ! -f response || jq -Mc ".receipt|{status,error,kind:.result.kind}" response; test ! -f state.json || jq -c "{transport,error,muted,session_id,output_consented,backend:.playback.backend}" state.json; test ! -f owner.err || tail -c 1500 owner.err; fi; exit "$rc"' EXIT
+export HOME=$PWD XDG_RUNTIME_DIR=$PWD/xdg XDG_DATA_HOME=$PWD/data XDG_CONFIG_HOME=$PWD/config
+mkdir -p "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+runtime=$PWD/runtime
+busybox cp /wave-header silent.wav
+chmod 0600 silent.wav
+truncate -s 1405440044 silent.wav
+n=0
+owner_start() {
+  earph-engine owner --runtime "$runtime" >owner.out 2>owner.err </dev/null &
+  owner=$!
+  tries=0
+  until test -e "$runtime/endpoint.json"; do
+    tries=$((tries+1)); test "$tries" -lt 200 || { cat owner.err; return 1; }; sleep 0.025
+  done
+}
+request() {
+  n=$((n+1))
+  jq -cn --arg id "usb-$n" --argjson payload "$1" --argjson basis "$2" \
+    '{schema_version:1,request_id:$id,zone_id:"main",payload:$payload}+$basis' >wire
+  tries=0
+  while :; do
+    earph-engine request --runtime "$runtime" <wire >response || { cat response; return 1; }
+    case "$(jq -r '.receipt.status' response)" in
+      applied) return;;
+      accepted) if test "$(jq -r '.payload.method' wire)" = sessions.start; then return; fi
+        tries=$((tries+1)); test "$tries" -lt 100; sleep 0.02;;
+      *) cat response; return 1;;
+    esac
+  done
+}
+state() { request '{"method":"state.get"}' '{}'; jq '.receipt.result.value' response >state.json; }
+change() {
+  state
+  basis=$(jq -c '{owner_id,session_id,expected_revision:.revision}' state.json)
+  if test -n "${2:-}"; then basis=$(echo "$basis" | jq -c --arg s "$2" '.session_id=$s'); fi
+  request "$1" "$basis"
+}
+open_muted() {
+  card=$1
+  session=$2
+  endpoint="hw:$card,0,0"
+  change "$(jq -cn --arg ep "$endpoint" '{method:"output.select",output:{backend:"alsa",route:"direct_hardware",endpoint:$ep,device_id:"usb-test",profile_id:"silent",period_frames:2048,buffer_frames:32768,volume_mode:"fixed",fidelity:"strict_preservation"}}')"
+  change '{"method":"output.consent","device_id":"usb-test","profile_id":"silent"}'
+  change '{"method":"sessions.start","source":"local_file","device_id":"usb-test","takeover":true,"seekable":true}' "$session"
+  tries=0
+  while :; do
+    state
+    if jq -e '.muted and .playback.backend.client_format.sample_rate_hz==48000' state.json >/dev/null; then break; fi
+    tries=$((tries+1)); test "$tries" -lt 200 || { cat state.json; return 1; }; sleep 0.025
+  done
+  jq -e '.muted and .playback.submitted_frames==0' state.json >/dev/null
+  hash=$(jq -r '.playback.backend.device_identity_sha256' state.json)
+  if ! echo "$hash" | grep -Eq '^[0-9a-f]{64}$'; then echo "MISSING_OPENED_DEVICE_DIGEST value=$hash"; exit 1; fi
+  echo "OPEN session=$session endpoint=$endpoint submitted=0 device_sha256=$hash"
+}
+shutdown() {
+  change '{"method":"sessions.stop"}'
+  change '{"method":"owner.shutdown"}'
+  wait "$owner"
+}
+compare_request() {
+  state
+  request "$(jq -cn --arg ep "$endpoint" --arg review "$review" '{method:"devices.evidence",backend:"alsa",endpoint:$ep,action:{compare_measured:{route:"direct_hardware",review_sha256:$review}}}')" "$(jq -c '{owner_id}' state.json)"
+}
+compare() {
+  compare_request
+  jq -ce --arg expected "$1" '.receipt.result.value | select(.reason==$expected) | {reason,freshness}' response
+}
+owner_start
+change "$(jq -cn --arg file "$PWD/silent.wav" '{method:"queue.append",path:$file}')"
+open_muted "$1" original
+prior=$hash
+request "$(jq -c '{method:"devices.evidence",backend:"alsa",endpoint:.output.endpoint,action:{observe_driver_gain:{expected_epochs:.epochs,expected_device_epoch:.device_epoch}}}' state.json)" "$(jq -c '{owner_id,session_id,expected_revision:.revision}' state.json)"
+jq -ce '.receipt.result.value.gain | select(.channel_centidb==[-50,-50] and .playback_enabled) | {channel_centidb,playback_enabled}' response
+record_opened() {
+  state
+  request "$(jq -c '{method:"devices.evidence",backend:"alsa",endpoint:.output.endpoint,action:{record_opened:{route:"direct_hardware",expected_device_epoch:.device_epoch}}}' state.json)" "$(jq -c '{owner_id,session_id,expected_revision:.revision}' state.json)"
+  jq -c '.receipt.result.value' response >opened
+  binding=$(jq -er '.record.binding_sha256' opened)
+  format=$(jq -er '.record.format_sha256' opened)
+  test "$(jq -r '.record.device_identity_sha256' opened)" = "$hash"
+}
+record_opened
+shutdown
+measure() {
+  command=$1; shift
+  earph-engine measure-capture "$command" --runtime "$runtime" --binding "$binding" --format "$format" --capture-point 'synthetic digital review test' "$@"
+}
+measure reference --wav "$PWD/reference.wav" >ref
+# This file tests software review only. The guest has no independent digital return.
+dd if=reference.wav of=outside.raw bs=1 skip=44 2>/dev/null
+measure preview --pcm "$PWD/outside.raw" >preview
+review=$(jq -er .review_sha256 preview)
+measure record --pcm "$PWD/outside.raw" --reviewed-digital-loopback "$review" >measured
+jq -ce '.record|{frames,review_sha256,reference_sha256,capture_sha256}' measured
+owner_start
+open_muted "$1" same-port
+test "$hash" = "$prior"
+compare measurement_matches
+change '{"method":"sessions.stop"}'
+open_muted "$2" twin
+test "$hash" != "$prior"
+twin=$hash
+compare no_record
+change '{"method":"sessions.stop"}'
+open_muted "$1" before-unplug
+compare measurement_matches
+touch /tmp/port-move
+echo MOVE_DAC_A
+tries=0
+while test -e /sys/bus/usb/devices/1-1; do tries=$((tries+1)); test "$tries" -lt 250; sleep 0.04; done
+compare_request || :
+jq -c '.receipt|{status,error,reason:.result.value.reason}' response
+if ! jq -e '.receipt | (.status=="applied" and .result.value.reason=="incomplete_observation") or (.status=="failed" and (.error.code=="STALE_SESSION" or .error.code=="DEVICE_UNAVAILABLE"))' response >/dev/null; then
+  echo LIVE_DISCONNECT_INCORRECT
+  exit 1
+fi
+# Stop preserves the real close error from the removed hardware. Ordinary shutdown still releases this owner.
+if ! change '{"method":"sessions.stop"}'; then
+  jq -ce '.receipt|select(.status=="failed" and .error.code=="OUTPUT_FAULT")|{status,error}' response
+fi
+change '{"method":"owner.shutdown"}'
+wait "$owner"
+echo REOPEN_AT_PORT_3
+tries=0
+until test -e /tmp/moved; do tries=$((tries+1)); test "$tries" -lt 250; sleep 0.04; done
+moved=$(cat /tmp/new-card)
+test "$moved" = "$1"
+owner_start
+open_muted "$moved" moved
+test "$hash" != "$prior"
+test "$hash" != "$twin"
+compare negotiation_changed
+new_hash=$hash
+record_opened
+shutdown
+measure reference --wav "$PWD/moved.wav" >moved-ref
+dd if=moved.wav of=moved.raw bs=1 skip=44 2>/dev/null
+measure preview --pcm "$PWD/moved.raw" >moved-preview
+fresh=$(jq -er .review_sha256 moved-preview)
+test "$fresh" != "$review"
+if measure record --pcm "$PWD/moved.raw" --reviewed-digital-loopback "$review" >old-replay 2>&1; then exit 1; fi
+grep -q ASSET_INVALID old-replay
+measure record --pcm "$PWD/moved.raw" --reviewed-digital-loopback "$fresh" >moved-reviewed
+jq -ce '.record|{frames,review_sha256,reference_sha256,capture_sha256}' moved-reviewed
+if grep -q 'EARPH-GUEST-TWIN' "$runtime/"*json opened preview measured; then exit 1; fi
+echo "PORT_BOUND_CAPTURE_OK original=$prior twin=$twin moved=$new_hash"

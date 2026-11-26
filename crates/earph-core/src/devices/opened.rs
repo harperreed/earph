@@ -267,6 +267,43 @@ mod tests {
     }
 
     #[test]
+    fn reviewed_alsa_capture_requires_a_direct_open_with_a_bound_device() {
+        let mut observation = admitted_output();
+        observation.negotiation.device_format = Some(observation.negotiation.client_format.clone());
+        let key = observation.binding_sha256;
+        let mut binding = CaptureBinding {
+            method: CaptureMethod::ReviewedDigitalLoopbackV1,
+            property: MeasuredProperty::DigitalPcmPayloadEquality,
+            capture_point_sha256: key,
+            opened: OpenedDeviceRecord {
+                level: DeviceEvidenceLevel::Opened,
+                backend: OutputBackend::Alsa,
+                endpoint_sha256: key,
+                route: OutputRoute::DirectHardware,
+                format_sha256: observation.negotiation.format_digest(),
+                environment_sha256: key,
+                observed_at_unix_ms: 1,
+                observation,
+            },
+        };
+        assert_eq!(
+            binding.format().unwrap_err().code,
+            ErrorCode::DeviceUnavailable
+        );
+        binding
+            .opened
+            .observation
+            .negotiation
+            .device_identity_sha256 = Some(key);
+        assert_eq!(binding.format().unwrap().sample_rate_hz(), 48_000);
+        binding.opened.route = OutputRoute::System;
+        assert_eq!(
+            binding.format().unwrap_err().code,
+            ErrorCode::DeviceUnavailable
+        );
+    }
+
+    #[test]
     fn record_completion_must_match_the_native_observation_captured_at_admission() {
         let admitted = admitted_output();
         let digest = admitted.binding_sha256;

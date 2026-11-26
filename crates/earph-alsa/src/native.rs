@@ -70,6 +70,7 @@ macro_rules! parameters {
     };
 }
 mod gain;
+mod usb_identity;
 pub use gain::DriverGainNode;
 
 parameters!(
@@ -152,6 +153,24 @@ impl Pcm {
             ));
         }
         Ok(pcm)
+    }
+
+    /// The single poll descriptor belongs to this native hardware PCM for its open lifetime.
+    fn single_hw_descriptor(&self) -> Option<i32> {
+        if self.kind() != sys::SND_PCM_TYPE_HW {
+            return None;
+        }
+        let mut descriptor = libc::pollfd {
+            fd: -1,
+            events: 0,
+            revents: 0,
+        };
+        // SAFETY: The open PCM is borrowed and ALSA can write one initialized descriptor.
+        let single = unsafe {
+            sys::snd_pcm_poll_descriptors_count(self.pointer) == 1
+                && sys::snd_pcm_poll_descriptors(self.pointer, &mut descriptor, 1) == 1
+        };
+        single.then_some(descriptor.fd)
     }
 
     fn kind(&self) -> sys::snd_pcm_type_t {
@@ -388,6 +407,20 @@ impl Pcm {
             )
         })
     }
+    pub(crate) fn available_for_evidence(&self) -> bool {
+        // SAFETY: This checks the borrowed handle using its existing status buffer, including while muted.
+        unsafe {
+            sys::snd_pcm_status(self.pointer, self.status.0) >= 0
+                && matches!(
+                    sys::snd_pcm_status_get_state(self.status.0),
+                    sys::SND_PCM_STATE_PREPARED
+                        | sys::SND_PCM_STATE_RUNNING
+                        | sys::SND_PCM_STATE_PAUSED
+                        | sys::SND_PCM_STATE_DRAINING
+                )
+        }
+    }
+
     pub(crate) fn timing_status(
         &self,
     ) -> Result<(crate::output::NativePcmState, i64, Option<u32>, Option<u32>), AlsaError> {

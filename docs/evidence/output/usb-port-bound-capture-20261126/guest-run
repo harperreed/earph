@@ -1,0 +1,84 @@
+#!/usr/bin/env ruby
+# ABOUTME: Runs one offline x86_64 guest and relocates only its named emulated USB device.
+# ABOUTME: Treats an early workload refusal as a result and retains the serial log.
+require 'json'
+require 'socket'
+require 'timeout'
+require 'digest'
+File.umask(0077)
+Dir.chdir(ARGV.fetch(0))
+serial=File.expand_path('guest.serial')
+socket=File.expand_path('qmp.sock')
+raise 'use a fresh guest directory' if File.exist?(serial) || File.exist?(socket)
+log=File.open('qemu.log','wx')
+argv=['taskset','-c','7','qemu-system-x86_64','-machine','q35,accel=kvm','-cpu','host,vmx=off,svm=off',
+      '-smp','1','-m','1536M','-nodefaults','-no-user-config','-display','none','-monitor','none','-parallel','none',
+      '-nic','none','-no-reboot','-audiodev','none,id=discard','-device','qemu-xhci,id=bus',
+      '-device','usb-audio,id=dac-a,bus=bus.0,port=1,serial=EARPH-GUEST-TWIN,audiodev=discard',
+      '-device','usb-audio,id=dac-b,bus=bus.0,port=2,serial=EARPH-GUEST-TWIN,audiodev=discard',
+      '-qmp',"unix:#{socket},server=on,wait=off",'-serial',"file:#{serial}",'-kernel','vmlinuz','-initrd','initramfs.cpio.gz',
+      '-append','console=ttyS0 quiet panic=-1 rdinit=/init']
+pid=Process.spawn(*argv,in:File::NULL,out:log,err:log)
+finished=false
+begin
+  Timeout.timeout(100) do
+    until File.socket?(socket); sleep 0.03; end
+    UNIXSocket.open(socket) do |qmp|
+      qmp.sync=true
+      received=[]
+      read=lambda do
+        message=JSON.parse(qmp.readline)
+        received << message
+        message
+      end
+      raise 'missing greeting' unless read.call.key?('QMP')
+      send_command=lambda do |name,params={}|
+        qmp.puts(JSON.generate({execute:name,arguments:params,id:name}))
+        loop do
+          r=read.call
+          if r['id']==name
+            raise r.inspect unless r.key?('return')
+            break r['return']
+          end
+        end
+      end
+      send_command.call('qmp_capabilities')
+      loop do
+        text=File.exist?(serial) ? File.read(serial) : ''
+        break if text.include?('USB_GUEST_EXIT=')
+        if text.include?('MOVE_DAC_A')
+          send_command.call('device_del',{'id'=>'dac-a'})
+          deleted=lambda {received.any? { |r| r['event']=='DEVICE_DELETED' && r.dig('data','device')=='dac-a' }}
+          read.call until deleted.call
+          loop do
+            status=File.read(serial)
+            break if status.include?('REOPEN_AT_PORT_3') || status.include?('USB_GUEST_EXIT=')
+            sleep 0.05
+          end
+          break if File.read(serial).include?('USB_GUEST_EXIT=')
+          send_command.call('device_add',{'driver'=>'usb-audio','id'=>'dac-a','bus'=>'bus.0','port'=>'3','serial'=>'EARPH-GUEST-TWIN','audiodev'=>'discard'})
+          break
+        end
+        sleep 0.05
+      end
+    end
+    _,status=Process.wait2(pid)
+    finished=true
+    raise status.inspect unless status.success?
+    text=File.read(serial).delete("\r")
+    puts text.lines.select{ |l| l.match?(/OPEN session|MISSING_OPENED|^\{|PORT_BOUND_CAPTURE|USB_GUEST_EXIT/) }.join
+    puts "serial_sha256=#{Digest::SHA256.file(serial).hexdigest}"
+    raise 'guest workload failed' unless text.include?('PORT_BOUND_CAPTURE_OK') && text.lines(chomp:true).include?('USB_GUEST_EXIT=0')
+  end
+ensure
+  unless finished
+    begin
+      unless Process.waitpid(pid,Process::WNOHANG)
+        Process.kill('TERM',pid)
+        Process.wait(pid)
+      end
+    rescue Errno::ESRCH,Errno::ECHILD
+    end
+  end
+  log.close
+end

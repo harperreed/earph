@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "acceptance_ids": [
+    "AC-21",
+    "AC-23"
+  ],
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "acceptance": {
+    "AC-21": "partial",
+    "AC-23": "partial"
+  },
+  "source_commit": "48c6a99ed6f628cd2ffa4adc2e4d8c47a6143ae4",
+  "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+  "scope": "Port-bound USB identity and operator review of generated PCM bytes, including a live disconnect during an idle muted open.",
+  "regressions": [
+    {
+      "case": "Baseline direct opening",
+      "base_commit": "b4e9c076dbe63a6674edcb51256326fcf993f765",
+      "observation": "The real muted direct USB owner returned null for device_identity_sha256.",
+      "raw_serial_sha256": "8fce0c0cad8328a1739603bc4dbb3e031070564023b2f99ef6b036c00af31217"
+    },
+    {
+      "case": "Live disconnect before the worker status check",
+      "observation": "The first port-identity implementation still returned applied/measurement_matches after removal with the session held muted.",
+      "engine_file_sha256": "fe4fc23b8453840ecad15d19ec5d8222b775a765dbeddf10c6f97c4eb40c9276",
+      "raw_serial_sha256": "237cf09cd0c60137bce919daf8a8d3a8ae97f3461d79673ba348d439f81da433"
+    },
+    {
+      "case": "Portable capture admission",
+      "host": "arm64 macOS",
+      "base_commit": "ed31f20553437af8bfcf6b7239a82f3b99e2f253",
+      "observation": "Typed direct ALSA capture with an identity was refused on the baseline. It succeeded after the change. Missing identity and system route still failed.",
+      "red_sha256": "c8dc20fc69fb4150d8927d793f4f1f338e4158d359125220aee5b6933993d239",
+      "green_sha256": "0274b6c77b0560ccf66d20aa235ab97b3466986bef8856a9e242c4bf6fd77f59"
+    }
+  ],
+  "guest": {
+    "kernel": "Ubuntu Linux 7.0.0-44-generic x86_64",
+    "architecture": "x86_64",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "input_initramfs_sha256": "c81eed3c96e41342f24070c20d46e009d9faa4ebe3ff76df4f90a32b61e43ef2",
+    "final_initramfs_sha256": "f7290712042b9aeb590022e9f40281b0871e46d55d152c1b06a1af6913daf503",
+    "engine_build_sha256": "2bb882fe5fadf0a51b38e12cbb9ff85f22fc3bfcf3bb1b3612181602d77dd2bf",
+    "engine_file_sha256": "ab57aadb940616709a606297b2899a4d5fe1648fe555b50967e2431a65adbb55",
+    "provenance": "Built on the source worktree immediately before committing 48c6a99. Only debug sections were stripped from the guest executable.",
+    "resources": "One KVM vCPU, 1536 MiB, two QEMU USB audio devices, no host sound, passthrough, network interface or filesystem mounts. The test owner ran as guest UID 1000 with no new privileges and a read-only mixer filter.",
+    "configuration": "The two synthetic devices shared their serial, USB VID/PID (46f4:0002), configuration 1, control interface 0, playback interface 1, device 0 and subdevice 0. Cold boot attached A at port 1 and B at port 2. QMP then removed A and reattached it at port 3.",
+    "opened": [
+      {
+        "session": "original",
+        "endpoint": "hw:0,0,0",
+        "submitted_frames": 0,
+        "usb_identity_sha256": "a734ca9ef357f1383e2b13868e57e2da063d99607db23074acb3bbd005d44a46"
+      },
+      {
+        "session": "same-port",
+        "endpoint": "hw:0,0,0",
+        "submitted_frames": 0,
+        "usb_identity_sha256": "a734ca9ef357f1383e2b13868e57e2da063d99607db23074acb3bbd005d44a46"
+      },
+      {
+        "session": "twin",
+        "endpoint": "hw:1,0,0",
+        "submitted_frames": 0,
+        "usb_identity_sha256": "b103c1e7506567ecf68d72a1b3527197a8df3e93e63d63b205ddd961f8ede152"
+      },
+      {
+        "session": "before-unplug",
+        "endpoint": "hw:0,0,0",
+        "submitted_frames": 0,
+        "usb_identity_sha256": "a734ca9ef357f1383e2b13868e57e2da063d99607db23074acb3bbd005d44a46"
+      },
+      {
+        "session": "moved",
+        "endpoint": "hw:0,0,0",
+        "submitted_frames": 0,
+        "usb_identity_sha256": "378e480cf19fc33f8c26e0cbad805d2a4392dd0fcd4689e0812ffae189f85106"
+      }
+    ],
+    "responses": [
+      {
+        "channel_centidb": [
+          -50,
+          -50
+        ],
+        "playback_enabled": true
+      },
+      {
+        "frames": 1031,
+        "review_sha256": "25b075d031ec695778d540c196216b4eee3de5cce21a630fe719da0ff5cc3223",
+        "reference_sha256": "c56c513de25447903bc3d19a2d7fdfae785a0753673aef207d0d39e83da0f522",
+        "capture_sha256": "c56c513de25447903bc3d19a2d7fdfae785a0753673aef207d0d39e83da0f522"
+      },
+      {
+        "reason": "measurement_matches",
+        "freshness": "current"
+      },
+      {
+        "reason": "no_record",
+        "freshness": "unknown"
+      },
+      {
+        "reason": "measurement_matches",
+        "freshness": "current"
+      },
+      {
+        "status": "failed",
+        "error": {
+          "code": "STALE_SESSION",
+          "message": "read-only device query failed"
+        },
+        "reason": null
+      },
+      {
+        "status": "failed",
+        "error": {
+          "code": "OUTPUT_FAULT",
+          "message": "local playback failed; explicit recovery is required"
+        }
+      },
+      {
+        "reason": "negotiation_changed",
+        "freshness": "stale"
+      },
+      {
+        "frames": 1031,
+        "review_sha256": "801e3c49a60979c2ea54c9971fdad687964e05856e1e76050a7842ec28efe597",
+        "reference_sha256": "79fef6bf102be7a7c860df9940c1f514989153518172aed6b31feaa1dc11ef02",
+        "capture_sha256": "79fef6bf102be7a7c860df9940c1f514989153518172aed6b31feaa1dc11ef02"
+      }
+    ],
+    "raw_serial_sha256": "7790a28bdf88470a7634bc4ed367b6c4cbe89e7c3dd2d4d9f337284d12334f79",
+    "exit": 0
+  },
+  "assertions": [
+    "A reopened on port 1 through a new owner session matched its original review. B at port 2 had a different digest and no matching review.",
+    "After A was removed, comparing the retained review during its original muted open failed with STALE_SESSION. The explicit Stop preserved its real OUTPUT_FAULT. The owner then shut down.",
+    "The reopened A reused hw:0,0,0 on port 3. The previous review was stale. Its fresh reference gave different bytes and a new review hash. Recording with the old review failed with ASSET_INVALID, then the new review succeeded.",
+    "The external review fixture used a private copy of each generated 1031-frame reference payload. No PCM frames were submitted. The product ledgers and capture outputs contained no raw synthetic serial."
+  ],
+  "native_checks": {
+    "final-capture.log": "fd9a9098c6027cbd78dba12ac5007d3c6d2c57b9eb8ab37741a68ae6083eae27",
+    "final-alsa.log": "2dfe3f5123327078cecee1c54a9738cdebc366bce64daeef0808a2fc4e17b837",
+    "final-core.log": "52a02ca49be0b10292d3ad2a6ca13d96d6444a7529628df2d1a4b50190d92ef9",
+    "final-lint.log": "c6442aa4a3f2fb10c848bee27407cfa0b7977263cda1a1a1857c5a8db94de91c"
+  },
+  "reproduce": [
+    "Start from the hash-verified guest described in docs/evidence/safety/owner-driver-gain-20261126/verification.json. Build the earph-engine binary from the source revision above.",
+    "Run prepare OWNER_GAIN_GUEST_DIR EARPH_ENGINE FRESH_DIRECTORY, then guest-run FRESH_DIRECTORY. The host needs an available CPU 7, QEMU/KVM and Ruby. Use only the private software guest.",
+    "Run cargo test --locked --offline -p earph-engine --test reviewed_capture; cargo test --locked --offline -p earph-alsa --lib; cargo test --locked --offline -p earph-core --lib devices::opened::tests::reviewed_alsa_capture_requires_a_direct_open_with_a_bound_device -- --exact.",
+    "Run cargo clippy --locked --offline -p earph-alsa -p earph-core -p earph-engine --all-targets -- -D warnings."
+  ],
+  "limits": [
+    "No named physical DAC or independent digital return was present. The generated external files qualify software review and binding only. Analog output, device attenuation and physical bit preservation remain unmeasured.",
+    "A USB topology or host-controller change can invalidate the digest. Identical serials and descriptors at the same physical port cannot distinguish two interchangeable units across opens.",
+    "The live comparison samples the existing kernel PCM at query time. It grants no output authority."
+  ]
+}

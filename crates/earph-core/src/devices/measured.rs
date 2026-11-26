@@ -34,9 +34,12 @@ impl CaptureBinding {
         let facts = &opened.observation.negotiation;
         if !opened.valid()
             || opened.observed_at_unix_ms == 0
-            || opened.backend != OutputBackend::CoreAudio
             || opened.route != OutputRoute::DirectHardware
-            || facts.read_boundary != OpenedBoundary::CoreAudioObservedStreamFormats
+            || !matches!(
+                facts.read_boundary,
+                OpenedBoundary::CoreAudioObservedStreamFormats
+                    | OpenedBoundary::AlsaClientNegotiation
+            )
             || facts.device_identity_sha256.is_none()
         {
             return Err(EngineError::new(

@@ -266,9 +266,11 @@ pub fn command(args: &[OsString]) -> Result<Value, EngineError> {
         capture_point_sha256: Hash::digest(point.as_bytes()),
     };
     let format = binding.format()?;
-    if !cfg!(target_os = "macos")
-        || opened::environment() != Some(binding.opened.environment_sha256)
-    {
+    let native_backend = match binding.opened.backend {
+        OutputBackend::Alsa => cfg!(target_os = "linux"),
+        OutputBackend::CoreAudio => cfg!(target_os = "macos"),
+    };
+    if !native_backend || opened::environment() != Some(binding.opened.environment_sha256) {
         return Err(EngineError::new(
             ErrorCode::StaleSession,
             "saved opening does not match the current capture environment",

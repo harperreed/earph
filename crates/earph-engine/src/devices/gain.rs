@@ -8,7 +8,7 @@ use earph_core::{
     session::{BackendObservation, SessionSnapshot},
 };
 
-pub(crate) struct GainClaim {
+pub(crate) struct PcmClaim {
     pub(crate) generation: u64,
     owner: OwnerId,
     session: SessionId,
@@ -16,7 +16,7 @@ pub(crate) struct GainClaim {
     opened: Arc<OpenedOutputObservation>,
     pub(crate) reply: SyncSender<Option<DriverGainLease>>,
 }
-impl GainClaim {
+impl PcmClaim {
     pub(crate) fn matches(
         &self,
         state: &SessionSnapshot,
@@ -33,40 +33,41 @@ impl GainClaim {
                     && o.route == earph_core::control::OutputRoute::DirectHardware
             })
             && backend.backend == OutputBackend::Alsa
+            && backend.device_identity_sha256 == self.opened.negotiation.device_identity_sha256
             && backend.client_format == self.opened.negotiation.client_format
             && backend.device_format == self.opened.negotiation.device_format
     }
 }
 
-pub(super) struct GainRequest {
+pub(super) struct PcmRequest {
     lease: Receiver<Option<DriverGainLease>>,
     deadline: Instant,
 }
-const STALE_GAIN: EngineError = EngineError::new(
+pub(super) const STALE_PCM: EngineError = EngineError::new(
     ErrorCode::StaleSession,
-    "selected native PCM changed during driver gain query",
+    "selected native PCM changed during device query",
 );
 const EXPIRED: EngineError = EngineError::new(
     ErrorCode::DeviceUnavailable,
-    "driver gain query exceeded its deadline",
+    "native PCM query exceeded its deadline",
 );
-impl GainRequest {
+impl PcmRequest {
     pub(super) fn submit(
         job: &DeviceQueryJob,
         session: &Session,
         worker: &mut Worker,
     ) -> Result<Self, EngineError> {
         let (reply, lease) = mpsc::sync_channel(1);
-        let claim = GainClaim {
+        let claim = PcmClaim {
             generation: worker.progress.native_generation.load(Ordering::Acquire),
             owner: job.owner_id.clone(),
-            session: session.snapshot().session_id.ok_or(STALE_GAIN)?,
+            session: session.snapshot().session_id.ok_or(STALE_PCM)?,
             endpoint: job.query.endpoint.clone().ok_or(INVALID)?,
-            opened: job.opened.clone().ok_or(STALE_GAIN)?,
+            opened: job.opened.clone().ok_or(STALE_PCM)?,
             reply,
         };
         let deadline = Instant::now() + Duration::from_millis(DEVICE_QUERY_TIMEOUT_MS);
-        worker.send(Action::ReadDriverGain(claim))?;
+        worker.send(Action::InspectAlsaPcm(claim))?;
         Ok(Self { lease, deadline })
     }
     fn remaining(&self) -> Result<Duration, DeviceQueryError> {
@@ -75,11 +76,7 @@ impl GainRequest {
             .filter(|d| !d.is_zero())
             .ok_or_else(|| EXPIRED.into())
     }
-    pub(super) fn read(
-        &self,
-        work: &Work,
-        helper: &DeviceDiscoveryHelper,
-    ) -> Result<DeviceRead, DeviceQueryError> {
+    pub(super) fn acquire(&self, work: &Work) -> Result<DriverGainLease, DeviceQueryError> {
         let lease = loop {
             work.check_cancelled()?;
             match self
@@ -88,14 +85,23 @@ impl GainRequest {
             {
                 Ok(Some(lease)) => break lease,
                 Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(STALE_GAIN.into());
+                    return Err(STALE_PCM.into());
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
         };
         if !lease.is_current() {
-            return Err(STALE_GAIN.into());
+            return Err(STALE_PCM.into());
         }
+        Ok(lease)
+    }
+
+    pub(super) fn read_gain(
+        &self,
+        work: &Work,
+        helper: &DeviceDiscoveryHelper,
+        lease: DriverGainLease,
+    ) -> Result<DeviceRead, DeviceQueryError> {
         let levels = if let Some(node) = lease.node {
             let request = serde_json::to_vec(&GainHelperRequest {
                 schema_version: 1,
@@ -128,7 +134,7 @@ impl GainCompletion {
         now: u64,
     ) -> Result<(), EngineError> {
         if !self.lease.is_current() {
-            return Err(STALE_GAIN);
+            return Err(STALE_PCM);
         }
         session.complete_driver_gain(job, self.levels, now)
     }

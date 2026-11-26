@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ABOUTME: Reuses the private Linux kernel, USB modules and read-only mixer policy with a supplied engine.
+# ABOUTME: Builds a fresh ephemeral guest for a same-serial pair and one emulated port move.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+  echo 'usage: prepare OWNER_GAIN_GUEST ENGINE FRESH_OUTPUT_DIRECTORY' >&2
+  exit 2
+fi
+umask 077
+source_dir=$(realpath "$(dirname "$0")")
+base=$(realpath "$1")
+engine=$(realpath "$2")
+mkdir -m 700 "$3"
+cd "$3"
+echo "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7  $base/vmlinuz" | sha256sum -c -
+echo "c81eed3c96e41342f24070c20d46e009d9faa4ebe3ff76df4f90a32b61e43ef2  $base/initramfs.cpio.gz" | sha256sum -c -
+cp "$base/vmlinuz" .
+mkdir image
+(cd image && gzip -dc "$base/initramfs.cpio.gz" | cpio -idm --quiet --no-absolute-filenames)
+chmod u+w image/bin/earph-engine
+strip --strip-debug -o image/bin/earph-engine "$engine"
+chmod 0555 image/bin/earph-engine
+install -m 0555 "$source_dir/guest-init" image/init
+install -m 0555 "$source_dir/guest-owner" image/qualify
+chmod 0755 image
+(cd image && find . ! -name '*.sock' -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner=0:0 --quiet) | gzip -1n >initramfs.cpio.gz
+sha256sum "$engine" image/bin/earph-engine vmlinuz initramfs.cpio.gz

@@ -122,6 +122,7 @@ pub struct AlsaOutput {
     // Drop the lifetime before the PCM, including on an implicit close.
     gain_lifetime: Option<std::sync::Arc<()>>,
     gain_node: Option<DriverGainNode>,
+    usb_identity: Option<earph_core::profiles::ProfileObjectHash>,
     pcm: Option<native::Pcm>,
     /// The stream that a native underrun failed. Only `recover_underrun` uses it again.
     underrun: Option<native::Pcm>,
@@ -150,6 +151,11 @@ impl AlsaOutput {
         let pcm = native::Pcm::open(&request)?;
         let observed = pcm.configure(&request)?;
         let identity = pcm.identity()?;
+        let usb_identity = if request.route == Route::DirectHardware {
+            identity.as_ref().and_then(|id| pcm.usb_identity(id))
+        } else {
+            None
+        };
         let gain_node = if request.route == Route::DirectHardware
             && observed.format.sample_rate_hz() == 48_000
             && observed.format.channels() == ChannelLayout::Stereo
@@ -177,6 +183,7 @@ impl AlsaOutput {
         Ok(Self {
             gain_lifetime: None,
             gain_node,
+            usb_identity,
             pcm: Some(pcm),
             underrun: None,
             underruns: 0,
@@ -187,6 +194,10 @@ impl AlsaOutput {
             submitted_frames: 0,
             next_position: None,
         })
+    }
+    /// Returns the port-bound USB identity obtained during this open, when available.
+    pub fn opened_device_identity(&self) -> Option<earph_core::profiles::ProfileObjectHash> {
+        self.pcm.as_ref().and(self.usb_identity)
     }
     pub fn report(&self) -> &OpenReport {
         &self.report
@@ -210,7 +221,12 @@ impl AlsaOutput {
     }
     /// Captures an expiring query scope without duplicating the PCM or doing control I/O.
     pub fn driver_gain_lease(&mut self) -> Option<DriverGainLease> {
-        if self.report.requested.route != Route::DirectHardware || self.pcm.is_none() {
+        let pcm = self.pcm.as_ref()?;
+        if self.report.requested.route != Route::DirectHardware {
+            return None;
+        }
+        // A muted open can survive unplug without a write. Recheck the held handle for a USB evidence query.
+        if self.usb_identity.is_some() && !pcm.available_for_evidence() {
             return None;
         }
         let lifetime = self

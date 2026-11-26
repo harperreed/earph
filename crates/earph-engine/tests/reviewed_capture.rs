@@ -34,6 +34,11 @@ fn reviewed_capture_is_discoverable_without_a_runtime_or_an_output() {
             .contains("reviewed-digital-loopback")
     );
 }
+#[cfg(target_os = "linux")]
+const NATIVE_BACKEND: &str = "alsa";
+#[cfg(target_os = "macos")]
+const NATIVE_BACKEND: &str = "core_audio";
+
 fn seeded(directory: &Path, stable: bool, channels: usize, width: usize) -> (String, String) {
     fs::DirBuilder::new().mode(0o700).create(directory).unwrap();
     let producer =
@@ -65,10 +70,10 @@ fn seeded(directory: &Path, stable: bool, channels: usize, width: usize) -> (Str
         "bytes_per_frame":channels*width, "interleaved":true
     });
     let binding = Hash::digest(b"synthetic owner/session/epoch");
-    let backend = if stable { "core_audio" } else { "alsa" };
+    let backend = if stable { NATIVE_BACKEND } else { "alsa" };
     let backend = serde_json::from_value(json!(backend)).unwrap();
     let opened:OpenedOutputObservation=serde_json::from_value(json!({"binding_sha256":binding,"epochs":{"session":1,"stream":0},"device_epoch":2,
-        "read_boundary":if stable {"core_audio_observed_stream_formats"} else {"alsa_client_negotiation"},
+        "read_boundary":if stable && NATIVE_BACKEND == "core_audio" {"core_audio_observed_stream_formats"} else {"alsa_client_negotiation"},
         "client_format":fmt,"device_format":fmt,"device_identity_sha256":stable.then(||Hash::digest(b"synthetic native device"))})).unwrap();
     let format = opened.negotiation.format_digest();
     let record:OpenedDeviceRecord=serde_json::from_value(json!({"level":"opened","backend":backend,"endpoint_sha256":DeviceEvidenceRecord::endpoint_digest(backend,"fixture-device"),"route":"direct_hardware","format_sha256":format,"environment_sha256":env,"observed_at_unix_ms":1700000000000u64,"binding_sha256":binding,"epochs":opened.epochs,"device_epoch":2,"read_boundary":opened.negotiation.read_boundary,"client_format":fmt,"device_format":fmt,"device_identity_sha256":opened.negotiation.device_identity_sha256})).unwrap();
@@ -109,7 +114,6 @@ fn a_logical_alsa_name_cannot_authorize_an_external_digital_measurement() {
 }
 
 #[test]
-#[cfg(target_os = "macos")]
 fn operator_previews_and_records_only_the_unchanged_reviewed_capture() {
     use serde_json::Value;
 
@@ -306,7 +310,7 @@ fn operator_previews_and_records_only_the_unchanged_reviewed_capture() {
         call(
             id,
             None,
-            json!({"method":"devices.evidence","backend":"core_audio","endpoint":endpoint,"action":{"compare_measured":{"route":route,"review_sha256":review}}}),
+            json!({"method":"devices.evidence","backend":NATIVE_BACKEND,"endpoint":endpoint,"action":{"compare_measured":{"route":route,"review_sha256":review}}}),
         )
     };
     let saved = compare("same", "fixture-device", "direct_hardware");
@@ -339,7 +343,6 @@ fn operator_previews_and_records_only_the_unchanged_reviewed_capture() {
     assert_eq!(fs::read_to_string(ledger).unwrap(), stored);
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn wider_reference_preserves_frame_geometry_and_wav_padding() {
     let dir = support::runtime();
