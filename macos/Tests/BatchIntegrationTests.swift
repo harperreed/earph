@@ -558,6 +558,62 @@ struct BatchIntegrationTests {
             throw RegressionFailure.message("Cannot encode the native music table")
         }
         try png.write(to: directory.appendingPathComponent("tagged-queue.png"), options: .withoutOverwriting)
+        let entry = display["queue"]["selected"]
+        let colors: [UInt8] = [255, 0, 0, 255, 0, 255, 0, 255,
+                               0, 0, 255, 255, 255, 255, 0, 255]
+        func cover(width: UInt64 = 2, rgba: String? = nil) -> JSONValue {
+            .object(["entry_id": entry, "width": .uint(width), "height": .uint(2), "rgba": .string(rgba ?? Data(colors).base64EncodedString())])
+        }
+        func renderCover(_ image: JSONValue, active: JSONValue) throws -> NSBitmapImageRep {
+            var fields = snapshot.root.object!
+            fields["queue_cover"] = image
+            fields["state"] = .object(["active_entry_id": active, "source": .string("local_file")])
+            let observed = try NativeSnapshot(json: JSONValue.object(fields).encoded())
+            hosting.rootView = QueueView(store: store, actions: NativeActions(store: store, snapshot: observed)).padding()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            hosting.layoutSubtreeIfNeeded()
+            guard let pixels = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+                throw RegressionFailure.message("Cannot capture the Music window with a track cover")
+            }
+            hosting.cacheDisplay(in: hosting.bounds, to: pixels)
+            return pixels
+        }
+        let playing = try renderCover(cover(), active: entry)
+        guard let raster = playing.representation(using: .png, properties: [:]) else {
+            throw RegressionFailure.message("Cannot encode the active cover window")
+        }
+        try raster.write(to: directory.appendingPathComponent("track-cover.png"), options: .withoutOverwriting)
+        try require(hasCoverColors(playing), "Music must paint the four colors of the active track’s album cover")
+        let switched = try renderCover(cover(), active: .string("local-2"))
+        try require(!hasCoverColors(switched), "A different active track must clear the old cover")
+        let absent = try renderCover(.null, active: entry)
+        try require(!hasCoverColors(absent), "A missing cover must leave the Music view clear")
+        for invalid in [cover(width: 97), cover(rgba: "!!!!"), cover(rgba: "AA==")] {
+            let unreadable = try renderCover(invalid, active: entry)
+            try require(!hasCoverColors(unreadable), "An invalid thumbnail must leave the Music view clear")
+        }
+    }
+
+    static func hasCoverColors(_ bitmap: NSBitmapImageRep) -> Bool {
+        // Window color management can change exact channel values. Match the four quadrant hues in order.
+        func hue(_ x: Int, _ y: Int) -> Int? {
+            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                  color.alphaComponent > 0.9 else { return nil }
+            let r = color.redComponent, g = color.greenComponent, b = color.blueComponent
+            if r > 0.75 && g < 0.55 && b < 0.55 { return 0 }
+            if g > 0.75 && r < 0.55 && b < 0.55 { return 1 }
+            if b > 0.75 && r < 0.55 && g < 0.55 { return 2 }
+            if r > 0.75 && g > 0.75 && b < 0.55 { return 3 }
+            return nil
+        }
+        let span = max(1, bitmap.pixelsWide / 24)
+        for y in stride(from: 0, to: bitmap.pixelsHigh - span, by: 5) {
+            for x in stride(from: 0, to: bitmap.pixelsWide - span, by: 5) {
+                if hue(x, y) == 0, hue(x + span, y) == 1,
+                   hue(x, y + span) == 2, hue(x + span, y + span) == 3 { return true }
+            }
+        }
+        return false
     }
 
     @MainActor

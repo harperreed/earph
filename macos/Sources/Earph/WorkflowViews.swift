@@ -75,6 +75,13 @@ struct QueueView: View {
             if let status = actions.snapshot?.serverJoinStatus {
                 Text(status).textSelection(.enabled)
             }
+            let cover = actions.value("queue_cover")
+            if let active = actions.snapshot?.state["active_entry_id"].string,
+               actions.snapshot?.state["source"].string == "local_file",
+               !actions.flag("queue_stale"), cover["entry_id"].string == active {
+                let track = rows.first { $0.id == active }
+                LocalAlbumCover(thumbnail: cover, title: track?.name, artist: track?.artist).equatable()
+            }
             if rows.isEmpty {
                 ContentUnavailableView("Open some music", systemImage: "music.note",
                                        description: Text(actions.snapshot?.hasServerQueue == true
@@ -203,6 +210,41 @@ struct ServerQueueControls: View {
                     .disabled(snapshot.serverQueueCommand(.seek(0)) == nil)
                 Button("Seek") { if let seek { submit(seek) } }
                     .disabled(seek == nil)
+            }
+        }
+    }
+}
+
+private struct LocalAlbumCover: View, Equatable {
+    let thumbnail: JSONValue
+    let title: String?
+    let artist: String?
+
+    private var image: CGImage? {
+        guard let w = thumbnail["width"].uint, (1...96).contains(w),
+              let h = thumbnail["height"].uint, (1...96).contains(h),
+              let rgba = thumbnail["rgba"].string else { return nil }
+        let width = Int(w), height = Int(h)
+        let byteCount = width * height * 4
+        guard rgba.utf8.count == 4 * ((byteCount + 2) / 3),
+              let bytes = Data(base64Encoded: rgba), bytes.count == byteCount,
+              let provider = CGDataProvider(data: bytes as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                       bytesPerRow: width * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    var body: some View {
+        if let image {
+            HStack(spacing: 12) {
+                Image(image, scale: 1, label: Text("Album cover"))
+                    .resizable().scaledToFit().frame(width: 72, height: 72)
+                VStack(alignment: .leading) {
+                    if let title { Text(title).font(.headline) }
+                    if let artist, !artist.isEmpty { Text(artist).foregroundStyle(.secondary) }
+                }
             }
         }
     }
