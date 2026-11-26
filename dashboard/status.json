@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T06:49:50.012Z",
-  "headline": "Both Linux installer interruption suites passed in disposable guests.",
-  "focus": "Finish the combined Linux check and measure Linux display timing. The guest evidence awaits integration. Power-loss recovery, signing and physical output remain open.",
-  "summary": "Evidence commit 22bbd3c records separate guest runs for interrupted changes and interrupted recovery. The ordinary installer lifecycle also passed. Local main at 9186d3b and candidate 2bcb927 still pass 34 of 59 requirements and 24 of 41 scenarios.",
+  "updated_at": "2026-11-26T07:08:23.102Z",
+  "headline": "Desktop control and PCM progress fixes landed on local main.",
+  "focus": "Verify the reply-triggered repaint on Linux after its native Mac checks passed. The two-hour silent USB/ALSA endurance run in a guest is underway.",
+  "summary": "Local main at 6efa065 passes 34 of 59 requirements and 24 of 41 scenarios. The remaining 25 requirements and 17 scenarios are partial. Linux and macOS passed the combined software checks.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Linux and macOS passed the merged desktop and PCM checks",
+      "detail": "Linux passed 2,273 top-level Rust tests, two nested results and 39 custom Sendspin cases. The shared desktop omitted two installer interruption sweeps. Both passed separately in disposable Linux guests. macOS passed 92 targeted Rust tests and all native desktop stages."
+    },
+    {
+      "title": "Four of 24 visible queue updates missed the Linux display target",
+      "detail": "The visible queue reached 262.2 ms at p95. The owner reached 93.2 ms at p95. The follow-up Linux repaint change still needs a measured result."
+    },
     {
       "title": "Isolated Linux guests recovered from interrupted package changes",
       "detail": "The changes suite passed in 14.89 seconds. The first recovery run filled its 512 MiB scratch space. A fresh guest with more space passed in 34.35 seconds. Each guest ran offline with private storage and no host devices."
@@ -1603,6 +1611,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Both desktop packages traced their three default fonts to upstream files",
+      "detail": "The Linux and Mac packages contained identical, complete upstream font files and notices. Release signing and legal review remain open."
+    },
     {
       "title": "The Mac candidate passed 92 targeted Rust tests and the native desktop checks",
       "detail": "Candidate 2bcb927 includes the desktop scheduling and gesture fixes, a correction-limit fix, and a PCM worker change that skips building a progress report while a reader holds the slot."
