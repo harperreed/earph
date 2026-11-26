@@ -1379,6 +1379,10 @@
       {
         "record": "docs/evidence/profiles/correction-assets-and-packages-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
+        "scope": "scoped"
       }
     ],
     "CTL-01": [
@@ -2606,6 +2610,10 @@
       },
       {
         "record": "docs/evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
         "scope": "scoped"
       }
     ],

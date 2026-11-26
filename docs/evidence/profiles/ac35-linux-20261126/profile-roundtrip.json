@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "requirement_ids": [
+    "PROF-03"
+  ],
+  "acceptance_ids": [
+    "AC-35"
+  ],
+  "qualification_source_commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+  "package_build_sha256": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "source_record": "docs/evidence/dsp/ac30-linux-20261124/asset-manifest.json",
+  "procedure": "Read the manifest in each original export and fresh-owner re-export. Verify its SHA-256 against the original qualification. Recompute the profile object hash and byte count, compare the two byte streams and read the authored volume policy in each profile.",
+  "round_trip_identical": [
+    {
+      "id": "autoeq",
+      "revision": 1,
+      "profile_bytes": 634,
+      "profile_sha256": "8d6c6a46601da6e077eb18a02fd125c19f5373557427ca80da72d4b6671bf686"
+    },
+    {
+      "id": "rew",
+      "revision": 1,
+      "profile_bytes": 631,
+      "profile_sha256": "d8303826543cfdc88d2ad3ea26a830334072c9d1ca6537f06511fd24659d89a7"
+    },
+    {
+      "id": "camilladsp",
+      "revision": 1,
+      "profile_bytes": 638,
+      "profile_sha256": "e6fac5a02d4009cc54a09be22f29d70ab7f875d0bb94b1d00fea26dbd2c2e7e4"
+    },
+    {
+      "id": "fir-mono",
+      "revision": 1,
+      "profile_bytes": 637,
+      "profile_sha256": "29c3a23c9c2d0fdb2f6d804dca38a9878ef68363f3f12dd28a49a4145d70b6c8"
+    },
+    {
+      "id": "fir-stereo",
+      "revision": 1,
+      "profile_bytes": 639,
+      "profile_sha256": "d4469ed42091b767c08e470b4b25953b538309fe13527092440ad9b7bfce9947"
+    }
+  ],
+  "volume_on_all_five": {
+    "mode": "software",
+    "software_cap_db": -20.0,
+    "hardware_cap_db": null
+  },
+  "limits": [
+    "The transfer exercised one authored gain policy on two idle owners. Device association and multiple physical DAC identities require separate evidence."
+  ]
+}

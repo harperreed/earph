@@ -1201,7 +1201,8 @@
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
         "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "evidence/profiles/profile-selection-20261124.json",
-        "evidence/profiles/correction-assets-and-packages-20261124.json"
+        "evidence/profiles/correction-assets-and-packages-20261124.json",
+        "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json"
       ]
     },
     {
@@ -2585,7 +2586,8 @@
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/profiles/manual-setups-and-verified-association-20261124.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
-        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+        "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json"
       ],
       "requirement_ids": [
         "PROF-01",
