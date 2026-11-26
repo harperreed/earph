@@ -31,7 +31,8 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - [Queue recovery](../../evidence/local-playback/ac09-linux-20261124/recovery-authorization.json) passed. A restored owner required matching consent and a separate Start before opening output.
 - [Swift and Kotlin](../../evidence/ffi/in-flight-cancellation-20261124.json) both cancelled a wait after the real owner applied the command. Exact replay recovered the receipt.
 - [Signal-path reporting](../../evidence/diagnostics/native-signal-path-20261124.json) passed OBS-01. Mixed-rate plans expose stage timing, but the inspector lacks their per-node details.
-- DSP-08 needs a decision for saved Low Latency profiles without a frame limit. The graph compiler currently treats the missing limit as unbounded.
+- Doctor Biz chose an explicit frame limit for Low Latency activation. Keep a profile with a missing limit editable and explain how to activate it.
+- Doctor Biz chose to save exact output targets in profiles. Refuse mismatches unless the selected DSP graph explicitly converts to the requested format.
 - The PCM worker can play its reserved compatible track while a queue edit holds the lock. All 195 frames reached the test output. Other worker locks, allocations and observer pressure still need qualification. [Queue contention test](../../evidence/foundation/compatible-queue-join-linux-20261126.json)
 - OBS-04 still needs a decision on including qualification records in diagnostic exports.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
