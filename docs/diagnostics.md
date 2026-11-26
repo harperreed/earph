@@ -221,9 +221,10 @@ The preview runs no Git or build command.
 The bundle's `environment` says where the owner runs.
 `os` and `architecture` come from the binary that the owner executes.
 `os_release` holds the three leading numbers of the kernel release.
-The Engine reads it once at startup, on Linux from `/proc/sys/kernel/osrelease`, and binds it before any diagnostic read.
+The engine reads it once at startup from Linux’s `/proc/sys/kernel/osrelease` or Darwin’s `kern.osrelease`.
+On Mac this identifies the Darwin kernel. The macOS product version uses a separate numbering scheme.
 The text after those numbers never enters the bundle, and Earph reads no host name.
-Every other system reports the release as `not_observed`; a Mac release reader is not written.
+If the release is unavailable or lacks three leading numbers, the bundle reports `not_observed`.
 The compiled target, the commit, and the dependency lock stay in `running_build`.
 The selected and observed backend stay in `signal_path`.
 The backend library version and the driver stay unreported.

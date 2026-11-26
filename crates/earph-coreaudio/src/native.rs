@@ -8,13 +8,45 @@ use objc2_core_audio_types::{
 };
 use objc2_core_foundation::{CFRetained, CFString};
 use std::{
-    ffi::c_void,
+    ffi::{CStr, c_char, c_int, c_void},
     marker::PhantomData,
     mem,
     ptr::{self, NonNull},
     rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
+
+/// Reads the numeric Darwin kernel release without collecting a host identifier.
+pub fn kernel_release() -> Option<earph_core::diagnostics::OsRelease> {
+    unsafe extern "C" {
+        fn sysctlbyname(
+            name: *const c_char,
+            oldp: *mut c_void,
+            oldlenp: *mut usize,
+            newp: *mut c_void,
+            newlen: usize,
+        ) -> c_int;
+    }
+
+    let mut bytes = [0_u8; 256];
+    let mut len = bytes.len();
+    // SAFETY: The name is NUL-terminated. The buffer has len writable bytes.
+    // A null newp and zero newlen request a read only.
+    let status = unsafe {
+        sysctlbyname(
+            c"kern.osrelease".as_ptr(),
+            bytes.as_mut_ptr().cast(),
+            &mut len,
+            ptr::null_mut(),
+            0,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    let release = CStr::from_bytes_with_nul(bytes.get(..len)?).ok()?;
+    earph_core::diagnostics::OsRelease::parse(release.to_str().ok()?)
+}
 
 fn checked(status: i32, message: &'static str) -> Result<(), CoreAudioError> {
     if status == 0 {

@@ -13,4 +13,4 @@ pub use playback::*;
 #[allow(unsafe_code)]
 mod native;
 #[cfg(target_os = "macos")]
-pub use native::{SilentRegistration, devices, inspect, output_latency};
+pub use native::{SilentRegistration, devices, inspect, kernel_release, output_latency};

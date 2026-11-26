@@ -249,16 +249,24 @@ pub const fn control_frame_limit() -> usize {
     transport::MAX_BYTES
 }
 
-/// Sends one shared command document to the existing owner.
-/// Reads the kernel release of this host. Only its three leading numbers leave this function.
-/// Linux alone is read; every other system reports the release as not observed.
+/// Reads the three leading numbers of this host's kernel release at startup.
 fn host_os_release() -> Option<earph_core::diagnostics::OsRelease> {
     #[cfg(target_os = "linux")]
-    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").ok();
-    #[cfg(not(target_os = "linux"))]
-    let release: Option<String> = None;
-    earph_core::diagnostics::OsRelease::parse(&release?)
+    {
+        let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").ok()?;
+        earph_core::diagnostics::OsRelease::parse(&release)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        earph_coreaudio::kernel_release()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        None
+    }
 }
+
+/// Sends one shared command document to the existing owner.
 pub fn request(runtime: &Path, command: &[u8]) -> Result<Vec<u8>, EngineError> {
     request_with_cancel(runtime, command, None)
 }
