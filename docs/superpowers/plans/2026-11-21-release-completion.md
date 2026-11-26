@@ -11,7 +11,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
 - Local queue playback and transport recovery passed on private Linux output. The restored owner kept both tracks paused and muted.
-- Split and continuous recordings matched through bypass, EQ and convolution, including final tails. Core Audio and physical joins stay open for PLAY-03.
+- Split and continuous recordings matched through bypass, EQ and convolution, including final tails. Core Audio and physical joins stay open for PLAY-03. PLAY-04 passed after the active graph drained its exact tail and refused the next incompatible track. [Queue transition](../../evidence/local-playback/active-graph-queue-transition-20261126.json)
 - The software graph passed AC-24 through AC-31, including live changes, observable refusals, resampling and fault containment.
 - Installer recovery reports edited paths before changing package files. Seventeen disposable-package tests passed. Keep existing installations on hold pending isolated interruption and native qualification.
 - The [private output check](../../evidence/output/capability-20261125/capability-provenance.json) separated advertisements, a silent open and an explicitly authorized 1,031-frame exercise. The [owner now retains actual local PCM opens](../../evidence/output/opened-capability-20261125/capability-provenance.json), including separate 44.1 and 48 kHz records. With output closed, current negotiation remains unknown. Profile reload, exercised and independently measured records remain partial.

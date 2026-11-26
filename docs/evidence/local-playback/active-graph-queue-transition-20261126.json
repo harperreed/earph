@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date_utc": "2026-11-26",
+  "source_commit": "85104b7d645c3b55a278e01392ee1e33dd81a304",
+  "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+  "platform": "Linux x86_64, private ALSA file-to-null",
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "requirements": {
+    "PLAY-04": "pass"
+  },
+  "acceptance": {
+    "AC-11": "partial"
+  },
+  "scope": "Compatible DSP continuity and incompatible format interruption under the software queue policy.",
+  "compatible_joins": {
+    "evidence": "docs/evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
+    "matching_continuous_reference": [
+      {
+        "mode": "bypass",
+        "tail_frames": 0
+      },
+      {
+        "mode": "peq",
+        "tail_frames": 269
+      },
+      {
+        "mode": "convolution",
+        "tail_frames": 258
+      }
+    ]
+  },
+  "incompatible_pcm_reopen": {
+    "evidence": "docs/evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
+    "verified_changes": [
+      {
+        "change": "layout",
+        "policy": "compatible_conversion"
+      },
+      {
+        "change": "rate",
+        "policy": "compatible_conversion"
+      },
+      {
+        "change": "layout",
+        "policy": "strict_preservation"
+      },
+      {
+        "change": "rate",
+        "policy": "strict_preservation"
+      }
+    ]
+  },
+  "active_graph": {
+    "method": "Play a 44.1 kHz track through two authored SRC stages and a signed24 quantizer. Seek to frame 997 while paused. Append a 48 kHz track and resume. Compare the entire capture with the offline render of the first source suffix.",
+    "observed": {
+      "engine_sha256": "ce142976cc576ad6ae68ca7a46e0cdf834bbb7d41b33f000c9fa0cadde2808d2",
+      "fixture_sha256": "e9aaca3960a475a95d41a853ec7dcde3594286025a66a8a6e2360fc71ff4fca0",
+      "next_fixture_sha256": "081ef6e354f18d567a5ee23071444a146b7b4bf6b3440b675d527cf0f494ec08",
+      "source_seek_frames": 997,
+      "first_source_frames": 7195,
+      "input_format": {
+        "sample_rate_hz": 44100,
+        "channels": "stereo",
+        "representation": "signed16"
+      },
+      "requested": {
+        "sample_rate_hz": 96000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "output_format": {
+        "sample_rate_hz": 96000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "profile_sha256": "d0832f44d66e71c0cb7c54203b1d6a19db5b8062dc9bcb5bbe6d91409a486c19",
+      "graph_sha256": "4681fe3e8d3db55e698408bf881c39b09af05b4cfdf358efac748003aa5800eb",
+      "reference_frames": 18172,
+      "capture_bytes": 109032,
+      "native_sha256": "50390d6db222b4ebc03232af1755ae839ca5433235b9755c0686bd16f51195f1",
+      "offline_sha256": "50390d6db222b4ebc03232af1755ae839ca5433235b9755c0686bd16f51195f1",
+      "differing_bytes": 0,
+      "next_source_rate_hz": 48000,
+      "next_status": {
+        "code": "FIDELITY_POLICY_CONFLICT",
+        "state": "failed"
+      },
+      "terminal_transport": "failed",
+      "terminal_error": "FIDELITY_POLICY_CONFLICT",
+      "terminal_muted": true,
+      "terminal_output_consented": false,
+      "physical_device": null
+    }
+  },
+  "limits": [
+    "The graph drained and stopped on the incompatible track. No automatic conversion or fallback was requested.",
+    "AC-11 still lacks a played PCM/DSD transition. The software output cannot measure a physical DAC relock."
+  ]
+}

@@ -14,9 +14,6 @@
     "PLAY-03": [
       "physical_setup"
     ],
-    "PLAY-04": [
-      "software_record"
-    ],
     "PLAY-07": [
       "physical_setup",
       "software_record"
@@ -390,6 +387,10 @@
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/active-graph-queue-transition-20261126.json",
+        "scope": "complete"
       }
     ],
     "PLAY-05": [
@@ -2221,6 +2222,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/active-graph-queue-transition-20261126.json",
         "scope": "scoped"
       }
     ],

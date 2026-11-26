@@ -277,8 +277,8 @@
         "PLAY-03",
         "DSP-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-engine/tests/service_playback.rs",
         "crates/earph-engine/tests/worker_playback.rs",
@@ -289,7 +289,8 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac11-linux-20261124/transition-events.json",
         "evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
-        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json"
+        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
+        "evidence/local-playback/active-graph-queue-transition-20261126.json"
       ]
     },
     {
@@ -2031,7 +2032,8 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac11-linux-20261124/transition-events.json",
         "evidence/local-playback/ac11-linux-20261124/output-format-trace.json",
-        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json"
+        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
+        "evidence/local-playback/active-graph-queue-transition-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-04"
