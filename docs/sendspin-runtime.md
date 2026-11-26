@@ -445,7 +445,7 @@ Earph's own controls stay local and immediate:
 
 The `earph` command sends `pause`, `resume` as `play`, `next`, `previous`, and `seek` upstream while a stream of `earph sendspin --controller` plays.
 It prints `queued NAME for the Sendspin server`: Core admitted the command, and the command can still end as `unsent`.
-The desktop application, the Mac application, and the foreign bindings do not send `sources.sendspin.command` yet. Their Pause still ends the session.
+The desktop transport shows the active server offer under **Output / Safety**. Its Next, Play, Pause and millisecond Seek controls submit `sources.sendspin.command`. The desktop keeps its selected local queue entry when the remote queue advances.
 
 The controller role is optional, so no controller state ends a connection:
 
@@ -458,8 +458,7 @@ Network keeps each `server/state` that carries a controller object; the playback
 `Observation.controller` holds the offer, and `Observation.controller_dropped` counts the commands that Network dropped.
 
 The tests cover the messages, the Network pump, Core admission, a real owner with the in-repo test server, and the pinned Python peer.
-Unverified: no real Music Assistant server received a command, and no test ran a group with other players.
-The pinned server's own handling of a command did not run, because `aiosendspin.server` cannot import in the pinned environment.
+Music Assistant 2.10.12 received real desktop and CLI commands on a private Linux bridge. Both clients advanced the server queue and sought to the requested track position. The server retained its queue identity and all three entry IDs across a fresh Earph session. This run covered one player. See the [queue authority evidence](evidence/network/ac19-linux-20261126/queue-authority-events.json).
 
 ## Player stream lifecycle
 

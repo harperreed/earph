@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-05"
+  ],
+  "acceptance_ids": [
+    "AC-19"
+  ],
+  "server": {
+    "version": "Music Assistant 2.10.12",
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "queue_api": "MusicAssistant.player_queues.get_active_queue and items, against the registered Sendspin player.",
+    "queue_id": "upa162c54f",
+    "entry_ids": [
+      "5f629cac268e4699aa5eecb7f3b3c11e",
+      "d71f6a4f73834d71ae528912fed4b1f3",
+      "9c5488b1b07148489a4ce659d23d8a2b"
+    ],
+    "all_observed_queue_ids_and_order_match": true,
+    "provider_manifest_sha256": "2bd9c3a65b5db8c954b186ce464ee07f9d6782a69f80921300ce4560f0784b42",
+    "provider_dependency": "aiosendspin[server]==10.2.1"
+  },
+  "owner": {
+    "source_commit": "1c14d43e2bec437f2922476c45f29e4a641d7ef3",
+    "source_inputs_sha256": "c50a81ee59ae7206fb7c1ea5f146442af01fbd1a4ccd5e53d06d50c70b469bed",
+    "binary_sha256": "89c616711e6c73d41aa9032daa039a3b62d95af778c00a55f98e6844beaa80da",
+    "queue_api": "queue.get offset 0 limit 32.",
+    "local_entry_before_network": [
+      "local-1"
+    ],
+    "selection": "local-1",
+    "binary_provenance_record": "docs/evidence/network/ac15-linux-20261126/controller-results.json"
+  },
+  "clients": {
+    "desktop_implementation_commit": "1dc60b95850a2374931ea5083cad867669f2c254",
+    "desktop_binary_sha256": "7dc7f5b62af69d42c581e7b6307604fd015211d187d9c331ea8dde18d929b3fb",
+    "cli_sha256": "7d2545bd6f8235fc1654f84cc89e8c3538c4a5e07dcb6ae333893a7ee5d029e7",
+    "credential_helper_sha256": "a2190d109707dd036e44e3f69fa40bd692ce59c62e77ffc2ecbc88d05867ea61",
+    "gui": "Uninstalled Linux desktop on private Xvfb. Native accessibility clicked buttons and set the millisecond text field.",
+    "cli": "Real earph next and earph seek 00:12 against the same owner."
+  },
+  "design": "Every queue snapshot retained the same server queue ID, three ordered server entry IDs, and the separate selected local entry.",
+  "expected": {
+    "gui_seek_ms": 8000,
+    "cli_seek_ms": 12000
+  },
+  "observed": [
+    {
+      "stage": "initial",
+      "server_index": 0,
+      "server_position_seconds": 0.657,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "playing",
+      "source_submitted_frames": 45068,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 0,
+      "unsent": 0
+    },
+    {
+      "stage": "gui-next",
+      "server_index": 1,
+      "server_position_seconds": 0.852,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "playing",
+      "source_submitted_frames": 275533,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 1,
+      "unsent": 0
+    },
+    {
+      "stage": "gui-seek",
+      "server_index": 1,
+      "server_position_seconds": 9.843,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "playing",
+      "source_submitted_frames": 449339,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 2,
+      "unsent": 0
+    },
+    {
+      "stage": "cli-next",
+      "server_index": 2,
+      "server_position_seconds": 0.787,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "playing",
+      "source_submitted_frames": 561658,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 3,
+      "unsent": 0
+    },
+    {
+      "stage": "cli-seek",
+      "server_index": 2,
+      "server_position_seconds": 13.813,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "playing",
+      "source_submitted_frames": 686580,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 4,
+      "unsent": 0
+    },
+    {
+      "stage": "gui-play",
+      "server_index": 2,
+      "server_position_seconds": 16.641,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "playing",
+      "source_submitted_frames": 824580,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 5,
+      "unsent": 0
+    },
+    {
+      "stage": "gui-pause",
+      "server_index": 2,
+      "server_position_seconds": 17.434,
+      "server_transport": "idle",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-first",
+      "local_transport": "buffering",
+      "source_submitted_frames": 868980,
+      "offered_commands": [],
+      "seek_max_ms": null,
+      "sent": 6,
+      "unsent": 0
+    },
+    {
+      "stage": "left",
+      "server_index": 2,
+      "server_position_seconds": 17.434,
+      "server_transport": "idle",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": null,
+      "session_id": null,
+      "local_transport": "idle",
+      "source_submitted_frames": 868980,
+      "offered_commands": [],
+      "seek_max_ms": null,
+      "sent": 0,
+      "unsent": 0
+    },
+    {
+      "stage": "rejoined",
+      "server_index": 0,
+      "server_position_seconds": 0.654,
+      "server_transport": "playing",
+      "local_queue_entry_ids": [
+        "local-1"
+      ],
+      "local_selection": "local-1",
+      "source": "sendspin",
+      "session_id": "ac19-second",
+      "local_transport": "playing",
+      "source_submitted_frames": 46250,
+      "offered_commands": [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "seek"
+      ],
+      "seek_max_ms": 44000,
+      "sent": 0,
+      "unsent": 0
+    }
+  ],
+  "topology": "An internal Docker bridge with isolated gateway, zero published ports, no physical devices, and a paced file-over-null PCM. The provider and CLI paired a generated identity through the normal token flow. Its new, process-private Secret Service used an in-memory default collection.",
+  "media": {
+    "seconds": 44,
+    "sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+    "local_file_count": 1,
+    "server_track_count": 3
+  },
+  "evidence_hashes": {
+    "private_observations": "4e01a9cb44dcb6fc1cc830eeb5d2070ccb71ee0b185389134c2bbc243616237b",
+    "native_gui_trees": {
+      "tree-next-controls": "324ff0ae1efbb0464019a8a1550ceabca8f9ab71453a03f59096d0fd63b07e39",
+      "tree-pause-controls": "f459a40f0f0f9c3ffcac68fd44d9b0a5953719b725804891c5dd4f6475f90a46",
+      "tree-play-controls": "f181a45f6b1f8d0c95ed5da8cde35e00feab2db46d8431d7adf696fbf59a8e77",
+      "tree-seek-controls": "2fe12d3f9b2cbcdff2c83c04c24a02de798775c21b2c4ee0e0728d340cf9de51"
+    },
+    "operators": {
+      "fixture.py": "029cffd7bd457363d39b038c5b58429a5aa3e2abe7dbf5178dbdd3f11b1ba0f0",
+      "case/ma_queue.py": "44db29db54db7fd56f37ec7361a6886e870f3170ce06e438700c587c51c6a42e",
+      "gui/drive.py": "e7fdfa5b723febd4ee4dfb994946a0cac1358b61733e03c6ebe36e644656c933",
+      "check.py": "8491a55b3688c20a043e84ded4b9a676c299e162d598ed3bedf25af74f9a1e57"
+    },
+    "focused_red": "6e0643f3a37851ceb293c180511d6cbca8c2d49359ec85798df80b5c702e1b29",
+    "focused_green": "813e8f584a241845bf4bb6878659114e7da4a7ae7b28ec0de03c578b2699d715"
+  },
+  "limits": [
+    "Linux native GUI and CLI only. Backend output was software-only.",
+    "The server retained its own generated track IDs. Earph observed one local queue entry. No downloaded library or certification applies.",
+    "Music Assistant owns the server state after each supported command. This checks its concrete queue behavior; it does not qualify all of AC-16."
+  ],
+  "rejoin": "Earph ended the first session explicitly. Music Assistant observed a different connected client transport after the second session started. Music Assistant then played its retained queue. It chose the first track and Earph submitted new PCM.",
+  "controller_scope": "Music Assistant reported idle after GUI Pause and withdrew its command offer. The Earph session stayed active until explicit local Stop."
+}
