@@ -45,6 +45,18 @@ pub(super) enum NativeAction {
         takeover: bool,
         entry_id: Option<earph_core::ids::QueueEntryId>,
     },
+    BeginVolumeGesture {
+        basis_token: String,
+        gesture_id: RequestId,
+    },
+    FinishVolumeGesture {
+        gesture_id: RequestId,
+        millidecibels: i32,
+        ramp_frames: u32,
+    },
+    CancelVolumeGesture {
+        gesture_id: RequestId,
+    },
     SetVolume {
         basis_token: String,
         millidecibels: i32,
@@ -198,6 +210,45 @@ impl NativeState {
                 takeover,
                 entry_id,
             },
+            NativeAction::BeginVolumeGesture {
+                basis_token,
+                gesture_id,
+            } => {
+                let basis = self.basis(&basis_token, false)?;
+                if !self.owner_scope_matches(&basis) || !self.controller.volume_edit_available() {
+                    return Err(invalid(
+                        "Software volume is unavailable for the observed output",
+                    ));
+                }
+                if self
+                    .volume_gesture
+                    .as_ref()
+                    .is_some_and(|(id, _)| *id == gesture_id)
+                {
+                    return Err(invalid("Volume gesture already started"));
+                }
+                self.volume_gesture = Some((gesture_id, basis.state));
+                return Ok(());
+            }
+            NativeAction::FinishVolumeGesture {
+                gesture_id,
+                millidecibels,
+                ramp_frames,
+            } => {
+                let (_, basis) = self
+                    .volume_gesture
+                    .take_if(|(id, _)| *id == gesture_id)
+                    .ok_or_else(|| invalid("Volume gesture is no longer active"))?;
+                UiIntent::SetVolume {
+                    basis,
+                    millidecibels,
+                    ramp_frames,
+                }
+            }
+            NativeAction::CancelVolumeGesture { gesture_id } => {
+                self.volume_gesture.take_if(|(id, _)| *id == gesture_id);
+                return Ok(());
+            }
             NativeAction::SetVolume {
                 basis_token,
                 millidecibels,
@@ -396,6 +447,17 @@ impl NativeState {
                 UiIntent::InvalidateCorrection
             }
         };
+        if matches!(
+            intent,
+            UiIntent::Attach { .. }
+                | UiIntent::Launch { .. }
+                | UiIntent::Disconnect
+                | UiIntent::CloseController
+                | UiIntent::Quit
+                | UiIntent::ShutdownAndQuit
+        ) {
+            self.volume_gesture = None;
+        }
         self.controller.handle(intent);
         Ok(())
     }

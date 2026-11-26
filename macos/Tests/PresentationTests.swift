@@ -142,6 +142,8 @@ struct PresentationTests {
         precondition(volumeCommand["millidecibels"] == .int(-29500))
         precondition(volumeCommand["ramp_frames"] == .uint(256))
         precondition(snapshot.action("set_volume", fields: volumeCommand)["basis_token"].string == "captured-a")
+        let gesture = snapshot.action("begin_volume_gesture", fields: ["gesture_id": .string("drag")])
+        precondition(gesture["basis_token"].string == "captured-a" && gesture["gesture_id"].string == "drag")
         let capped = try NativeSnapshot(json: """
         {"version":1,"flags":{},"state":{"software_gain_db":-30,"volume_policy":{"software_cap_db":-20.0004}}}
         """)

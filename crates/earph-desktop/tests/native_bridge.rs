@@ -849,3 +849,117 @@ fn native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal() {
     assert!(state.session_id.is_none() && state.output_consented && state.muted);
     assert_eq!(state.software_gain_db, -23.0);
 }
+
+#[test]
+fn native_volume_gesture_outlives_ordinary_tokens_and_keeps_its_original_safety_basis() {
+    let owner = Owner::start();
+    let controller = NativeController::new();
+    let before = attach(&controller, &owner);
+    let edit = |basis: &Value, command: Value| {
+        send(
+            &controller,
+            json!({"version":1,"kind":"control_edit",
+            "basis_token":basis["basis_token"],"command":command}),
+        );
+    };
+    let backend = if cfg!(target_os = "macos") {
+        "core_audio"
+    } else {
+        "alsa"
+    };
+    edit(
+        &before,
+        json!({"method":"output.select","output":{
+        "backend":backend,"route":"system","endpoint":"gesture-unopened","device_id":"gesture-device",
+        "profile_id":"gesture-profile","period_frames":64,"buffer_frames":256,
+        "volume_mode":"software","fidelity":"compatible_conversion"}}),
+    );
+    let selected = wait(&controller, |s| {
+        s["state"]["output"]["device_id"] == "gesture-device"
+            && s["flags"]["control_edit_available"] == true
+    });
+    edit(
+        &selected,
+        json!({"method":"output.consent","device_id":"gesture-device","profile_id":"gesture-profile"}),
+    );
+    let approved = wait(&controller, |s| s["flags"]["volume_edit_available"] == true);
+
+    let begin = |id: &str, basis: &Value| {
+        send(
+            &controller,
+            json!({"version":1,"kind":"begin_volume_gesture",
+            "basis_token":basis["basis_token"],"gesture_id":id}),
+        );
+    };
+    let finish = |id: &str, gain: i32| {
+        json!({"version":1,"kind":"finish_volume_gesture",
+        "gesture_id":id,"millidecibels":gain,"ramp_frames":0})
+    };
+    let cancel = |id: &str| {
+        send(
+            &controller,
+            json!({"version":1,"kind":"cancel_volume_gesture","gesture_id":id}),
+        )
+    };
+    let age = || {
+        for _ in 0..65 {
+            controller.snapshot().unwrap();
+        }
+    };
+
+    begin("first", &approved);
+    begin("current", &approved);
+    cancel("first");
+    assert!(
+        controller
+            .send(finish("first", -30000).to_string())
+            .is_err()
+    );
+    age();
+    assert!(
+        controller
+            .send(
+                json!({"version":1,"kind":"control_edit","basis_token":approved["basis_token"],
+        "command":{"method":"mute.set","muted":true}})
+                .to_string()
+            )
+            .is_err()
+    );
+    send(&controller, finish("current", -31000));
+    let adjusted = wait(&controller, |s| {
+        s["state"]["software_gain_db"] == -31.0 && s["flags"]["volume_edit_available"] == true
+    });
+    assert!(
+        controller
+            .send(finish("current", -30000).to_string())
+            .is_err()
+    );
+
+    begin("silenced", &adjusted);
+    let silence = earph_desktop::Request::mutation(
+        earph_core::ids::RequestId::new(unique()).unwrap(),
+        &owner.state(),
+        Command::VolumeSilence,
+    )
+    .unwrap();
+    owner.client().request(&silence).unwrap();
+    wait(&controller, |s| {
+        s["state"]["software_gain_zero"] == true && s["flags"]["volume_edit_available"] == true
+    });
+    age();
+    send(&controller, finish("silenced", -30000));
+    let refused = wait(&controller, |s| {
+        s["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("Volume output, source, mute, or policy changed"))
+    });
+    assert!(owner.state().software_gain_zero);
+    assert_eq!(owner.state().software_gain_db, -31.0);
+    begin("dismissed", &refused);
+    cancel("dismissed");
+    assert!(
+        controller
+            .send(finish("dismissed", -30000).to_string())
+            .is_err()
+    );
+}

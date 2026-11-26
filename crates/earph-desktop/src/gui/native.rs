@@ -57,6 +57,7 @@ struct NativeState {
     controller: GuiController,
     generation: u64,
     captures: VecDeque<RenderBasis>,
+    volume_gesture: Option<(earph_core::ids::RequestId, Arc<StateView>)>,
     graph: GraphIntentEditor,
     profile: profiles::Draft,
     package_directory: String,

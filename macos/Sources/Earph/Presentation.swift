@@ -172,7 +172,7 @@ struct NativeSnapshot: Sendable {
         var fields = fields
         fields["version"] = .uint(1)
         fields["kind"] = .string(kind)
-        let basisKinds = ["control_edit", "start_local", "play_local", "join_sendspin", "set_volume", "profile_action", "diagnostic_action", "preview_correction", "graph_load_profile", "profile_draft_load", "graph_add_fir", "review_diagnostic_preview", "mark_package_object_reviewed", "package_acknowledgments", "export_reviewed_package", "read_package_object", "shutdown_and_quit"]
+        let basisKinds = ["control_edit", "start_local", "play_local", "join_sendspin", "set_volume", "begin_volume_gesture", "profile_action", "diagnostic_action", "preview_correction", "graph_load_profile", "profile_draft_load", "graph_add_fir", "review_diagnostic_preview", "mark_package_object_reviewed", "package_acknowledgments", "export_reviewed_package", "read_package_object", "shutdown_and_quit"]
         if kind == "queue_edit" { fields["basis_token"] = root["queue_basis_token"] }
         else if basisKinds.contains(kind) { fields["basis_token"] = root["basis_token"] }
         return .object(fields)

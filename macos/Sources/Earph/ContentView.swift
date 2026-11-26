@@ -136,7 +136,11 @@ struct ContentView: View {
 struct PlaybackVolumeControl: View {
     @ObservedObject var store: ControllerStore
     @State private var draft: Double?
-    @State private var basis: NativeSnapshot?
+    private struct Gesture {
+        let id: String
+        let ramp: UInt64
+    }
+    @State private var gesture: Gesture?
     var body: some View {
         let volume = PlaybackVolume(snapshot: store.snapshot)
         if let level = volume.decibels, let maximum = volume.maximumDecibels, maximum > -120, level <= maximum {
@@ -145,20 +149,34 @@ struct PlaybackVolumeControl: View {
                    onEditingChanged: volumeEditingChanged)
                 .frame(width: 160)
                 .disabled(!store.flag("volume_edit_available"))
+                .onDisappear { cancelGesture() }
                 .help(store.snapshot?.state["software_gain_zero"].bool == true ? "Silent" : "\(level.formatted()) dB")
                 .accessibilityValue(store.snapshot?.state["software_gain_zero"].bool == true ? "Silent" : "\(level.formatted()) decibels")
         }
     }
     private func volumeEditingChanged(_ editing: Bool) {
-        if editing { basis = store.snapshot }
-        else {
-            defer { draft = nil; basis = nil }
-            guard let draft, let basis, let ramp = basis.state["gain_ramp_frames"].uint else { return }
-            store.perform {
-                let fields = try PlaybackVolume.command(decibels: draft, rampFrames: ramp)
-                NativeActions(store: store, snapshot: basis).send("set_volume", fields: fields)
+        if editing {
+            guard let basis = store.snapshot, let ramp = basis.state["gain_ramp_frames"].uint else { return }
+            let id = UUID().uuidString
+            if store.send("begin_volume_gesture", fields: ["gesture_id": .string(id)], captured: basis) {
+                gesture = Gesture(id: id, ramp: ramp)
             }
+            return
         }
+        guard let gesture, let draft else { cancelGesture(); return }
+        store.perform {
+            var fields = try PlaybackVolume.command(decibels: draft, rampFrames: gesture.ramp)
+            fields["gesture_id"] = .string(gesture.id)
+            if store.send("finish_volume_gesture", fields: fields) { self.gesture = nil }
+        }
+        cancelGesture()
+    }
+    private func cancelGesture() {
+        if let gesture {
+            store.send("cancel_volume_gesture", fields: ["gesture_id": .string(gesture.id)])
+        }
+        gesture = nil
+        draft = nil
     }
 }
 
