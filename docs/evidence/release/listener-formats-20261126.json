@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "scoped",
+  "tested_scope": "Listener format messages, graph rate stages, live Sendspin event retirement and combined private software checks.",
+  "requirement_ids": [
+    "PLAY-01",
+    "OBS-02",
+    "ARCH-05",
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-08",
+    "AC-38",
+    "AC-05",
+    "AC-39"
+  ],
+  "source_commit": "1bf49407de194e19ee093d94e5626dadd2f074bd",
+  "linux": {
+    "command": "scripts/check --skip-installer-interruptions",
+    "exit": 0,
+    "log_sha256": "eb24854d7a87b3c20db2328861b48e0ca632e7745b49f4e7bd47dc1eee7f94ea",
+    "playback": "The real player queued two WAV files and captured all 36,000 stereo frames (144,000 bytes) in order. The Queue Play widget also rendered its highlighted entry.",
+    "sendspin_process_checks": {
+      "command_line": 26,
+      "owner": 13
+    },
+    "format_refusals": {
+      "owner_sha256": "eaa5278708cca1e918666b8ccbdf6817dd1eeb194fcbf52e385b305ecd05ebe7",
+      "reproduce": "bash docs/evidence/release/listener-formats-20261126/run-queued-formats /path/to/earph-engine docs/evidence/release/listener-formats-20261126/observe-formats.py NEW_OUTPUT_DIRECTORY",
+      "result_sha256": "49f36059181937e1ec56d63c3aea3b417a3418623908337e293a65e76858f89c",
+      "observed": "Three fresh owners each accepted Start, then returned FORMAT_UNSUPPORTED and a format-specific message on exact replay. Each queue marked that entry failed. Each owner remained muted, returned zero capture bytes and shut down cleanly.",
+      "messages": {
+        "six-channel.wav": "Earph can't play this channel layout. Choose a mono or stereo version of this track.",
+        "eight-bit.wav": "Earph plays integer audio with 16, 24 or 32 bits per sample.",
+        "voice.au": "Earph couldn't read this file as WAV, FLAC or AIFF. Try a copy in one of those formats."
+      }
+    }
+  },
+  "macos": {
+    "platform": "arm64 macOS 27.2.1, Xcode 27.2 (27B52), Cargo 1.98.1",
+    "source_commit": "1bf49407de194e19ee093d94e5626dadd2f074bd",
+    "checks": {
+      "inspector_widgets": 8,
+      "network_units_passed": 78,
+      "network_units_ignored": 1,
+      "sendspin_transport": 20,
+      "media_decode": 12,
+      "media_cli": 4,
+      "usb_association_model": 2,
+      "native_desktop_stages": 24
+    },
+    "lint": "Offline, locked, all-target Clippy with warnings denied for Core, Engine, Desktop, Network and Media.",
+    "logs_sha256": {
+      "platform.log": "3e006958de4836636c422c31eaeb916bda7b0b007da37a8967102f7800b90765",
+      "network.log": "cda78a5cdf1812eef9a2657bd8d1f7dd79c74bda97f64972f802d41c59b81801",
+      "inspector.log": "6aab523bf136506a4403aea14ca74431dd15a2284146df67703f8848af2f126b",
+      "transport.log": "2274561538a140cc7cd59c2a5c0067beb8e1bd8fcece276a0a9a096a0b5bf5ca",
+      "transport-supplement.log": "2ac1fe932ce5f786e98e04ea438ea7d6257df088fd4b5691ce6c5457de36436f",
+      "profile-supplement.log": "fc2000fc5ce30c789c3314b87988087583b2ddbc94fdf84a6d6914b5790fd7b6",
+      "media.log": "fc1d997e5f1ccecf2cf32201f8d054926257261a21957e10c6f4a78689c9112d",
+      "clippy.log": "55fbff12a76ef1d512022387175cb56ff28921fcf7976e909e68d58cacb64f43",
+      "desktop.log": "3b5cc6e5eb18710410936dee7ddd5562237a6f18fad516c0e3d7b66c22e11270"
+    }
+  },
+  "observations": {
+    "inspector": {
+      "source": "ae1ff75",
+      "result": "The Rust widget and native Swift inspector displayed the four compiled stages. Outer stages process at 48 kHz. Inner stages resample 48 to 44.1 and 44.1 to 48 kHz. The initial assertions failed on the absent stage labels.",
+      "prior_rust_regression_log_sha256": "5ce149d9cb918f0734bfb42b65eed22b6c6db84054ae627c28e24ed79ad12a78",
+      "prior_swift_regression_log_sha256": "4cb0002bfc4cd8dd2fb11db13716dc032e6609362e17a8d10e0a4ce8b355dbc9"
+    },
+    "live_event": {
+      "source": "09225bb",
+      "result": "The measured player period took a ready payload, polled a held producer and dropped the lease. The prior code freed one allocation on the player thread. The revised period recorded zero heap growth and zero frees. The network side then freed the returned body.",
+      "prior_regression_log_sha256": "eb37432716bca0d1e0ec20c9f40870c1267cd211dbcad126b1c330b6426924e9"
+    },
+    "decoder": {
+      "source": "6c87990",
+      "prior_decode_regression_log_sha256": "66a05624ad801b482754cfdaf30ef24d5976ed13b3b0cebf1e366587ee66db3d",
+      "prior_container_regression_log_sha256": "e671e2aa6780cfa15b86aefa00f99d7db882d4363b12b4afff1348d69b5bf895"
+    },
+    "profile_association": {
+      "record": "docs/evidence/profiles/alsa-usb-association-20261126/verification.json",
+      "coverage": "A separate emulated USB run verified exact, ambiguous and manual selection across restart, unplug and port reuse. It links the correction profile and gain round trip."
+    }
+  },
+  "limits": [
+    "Linux excluded the two installer interruption suites. Native inspector stages describe the compiled graph. The allocation measurement covers the observed event path. All device selection evidence in the linked USB run uses emulated devices. Physical DAC and capture qualification remain open."
+  ]
+}
