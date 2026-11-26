@@ -7,13 +7,43 @@ import sys
 from pathlib import Path
 
 
+
+def complete_calls(lines):
+    """Return complete calls in entry order, including interleaved strace -f output."""
+    records = []
+    pending = {}
+    for line in lines:
+        resumed = re.match(r"\s*(\d+)\s+<\.\.\. (\w+) resumed>(.*)", line)
+        if resumed:
+            tid, name, suffix = resumed.groups()
+            first, index = pending.pop(tid)
+            if name != first:
+                raise ValueError(f"expected {first} to resume on thread {tid}, got {name}")
+            records[index] += suffix
+            continue
+        unfinished = re.match(r"\s*(\d+)\s+(\w+)\(.* <unfinished \.\.\.>\s*$", line)
+        if unfinished:
+            tid, name = unfinished.groups()
+            if tid in pending:
+                raise ValueError(f"thread {tid} already has an unfinished call")
+            pending[tid] = (name, len(records))
+            records.append(line[:line.rindex(" <unfinished ...>")])
+        else:
+            records.append(line)
+    if pending:
+        raise ValueError(f"trace ended with {len(pending)} unfinished calls")
+    return records
+
+
 def summarize(output):
     calls = collections.Counter()
     transferred = collections.Counter()
     thread = None
     active = None
     completed = 0
-    for line in (output / "syscalls.log").open():
+    with (output / "syscalls.log").open() as trace:
+        records = complete_calls(trace)
+    for line in records:
         entry = re.match(r"\s*(\d+)\s+(.*)", line)
         if not entry:
             continue
