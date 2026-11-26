@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The packaged Mac app and CLI reached the same owner with `EARPH_RUNTIME`. A second private trial verified startup at the existing Mac default. Both owners stayed muted and quit cleanly. [Packaged runtime selection](../../evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json)
+
 - The integrated desktop startup, DSD source handoff and ALSA driver read passed 2,310 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed ten native Mac Rust tests and all 23 desktop stages. [Integrated software checks](../../evidence/release/desktop-startup-dsd-handoff-linux-20261126.json)
 
 - At −500 and +500 ppm, enabled Sendspin correction dropped 149 and repeated 150 frames respectively. The uncorrected slow clock and corrected zero-drift clock preserved every source frame. Five private ALSA captures matched the worker counters. [Software clocks and captured samples](../../evidence/sendspin/ac17-linux-macos-20261126/clock-test.json)

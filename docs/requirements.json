@@ -1396,7 +1396,8 @@
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
       ]
     },
     {
@@ -1840,7 +1841,8 @@
         "evidence/packaging/ubuntu-built-runtime-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/attachment.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
-        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json"
+        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
       ]
     },
     {
@@ -2838,7 +2840,8 @@
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
-        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -3113,7 +3116,8 @@
         "evidence/packaging/ubuntu-built-runtime-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/attachment.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
-        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json"
+        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
       ],
       "requirement_ids": [
         "REL-03",

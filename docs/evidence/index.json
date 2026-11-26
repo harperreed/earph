@@ -1854,6 +1854,10 @@
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2263,6 +2267,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "scope": "scoped"
       }
     ],
@@ -2776,6 +2784,10 @@
       {
         "record": "docs/evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2969,6 +2981,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "scope": "scoped"
       }
     ],
