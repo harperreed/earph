@@ -182,7 +182,8 @@
         "evidence/foundation/dsd-close-recovery-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/foundation/sendspin-period-poll-20261126.json",
-        "evidence/release/listener-and-sendspin-release-20261126.json"
+        "evidence/release/listener-and-sendspin-release-20261126.json",
+        "evidence/release/listener-formats-20261126.json"
       ]
     },
     {
@@ -250,7 +251,8 @@
         "evidence/local-playback/macos-canonical-20261118.json",
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/local-queue-linux-20261124.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/release/listener-formats-20261126.json"
       ]
     },
     {
@@ -1266,7 +1268,7 @@
         "PROF-01",
         "OUT-03"
       ],
-      "implementation_status": "in_progress",
+      "implementation_status": "implemented",
       "verification_status": "partial",
       "evidence": [
         "evidence/profiles/observed-associations-linux-precommit-20261119.json",
@@ -1275,7 +1277,8 @@
         "evidence/profiles/manual-setups-and-verified-association-20261124.json",
         "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/profiles/alsa-usb-association-20261126/verification.json"
       ]
     },
     {
@@ -1598,7 +1601,8 @@
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/inspector-driver-gain-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
-        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json"
+        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
+        "evidence/release/listener-formats-20261126.json"
       ]
     },
     {
@@ -1959,7 +1963,8 @@
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/release/listener-formats-20261126.json"
       ]
     },
     {
@@ -2148,7 +2153,8 @@
         "evidence/foundation/dsd-close-recovery-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/foundation/sendspin-period-poll-20261126.json",
-        "evidence/release/listener-and-sendspin-release-20261126.json"
+        "evidence/release/listener-and-sendspin-release-20261126.json",
+        "evidence/release/listener-formats-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2211,7 +2217,8 @@
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/local-queue-linux-20261124.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/release/listener-formats-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-01"
@@ -2885,7 +2892,8 @@
         "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
         "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/profiles/alsa-usb-association-20261126/verification.json"
       ],
       "requirement_ids": [
         "PROF-01",
@@ -2998,7 +3006,8 @@
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/inspector-driver-gain-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
-        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json"
+        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
+        "evidence/release/listener-formats-20261126.json"
       ],
       "requirement_ids": [
         "OBS-01",
@@ -3045,7 +3054,8 @@
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/release/listener-formats-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

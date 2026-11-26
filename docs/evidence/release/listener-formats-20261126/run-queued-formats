@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the queued-file receipt operator on an isolated Linux filesystem.
+# ABOUTME: Keeps host audio, network, user configuration and installed Earph products outside the fixture.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+  echo "usage: $0 EARPH_ENGINE OBSERVE_FORMATS_PY NEW_OUTPUT_DIRECTORY" >&2
+  exit 2
+fi
+umask 077
+engine=$(realpath "$1")
+operator=$(realpath "$2")
+out=$(realpath -m "$3")
+mkdir -m 700 "$out"
+exec bwrap --unshare-net --unshare-pid --die-with-parent --new-session --clearenv \
+  --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib \
+  --symlink usr/lib64 /lib64 --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run \
+  --dir /fixture --bind "$out" /scratch --ro-bind "$engine" /fixture/earph-engine \
+  --ro-bind "$operator" /fixture/observe.py --chdir /fixture --setenv PATH /usr/bin:/bin \
+  --setenv LANG C.UTF-8 /usr/bin/python3 /fixture/observe.py /fixture/earph-engine /scratch/result

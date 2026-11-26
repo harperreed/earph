@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ABOUTME: Reuses the silent two-port USB guest and its validated owner and request helpers.
+# ABOUTME: Stages a profile-only workload and preserves the original capture qualification.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+  echo "usage: prepare OWNER_GAIN_GUEST ENGINE FRESH_DIRECTORY" >&2
+  exit 2
+fi
+umask 077
+here=$(realpath "$(dirname "$0")")
+original=$(realpath "$here/../../output/usb-port-bound-capture-20261126")
+mkdir -m 700 "$3"
+stage=$(realpath "$3")
+mkdir "$stage/operators"
+cp "$original"/{prepare,guest-init} "$stage/operators"
+sed '/^compare_request() {/,$d' "$original/guest-owner" >"$stage/operators/guest-owner"
+cat "$here/profile-actions" >>"$stage/operators/guest-owner"
+sed -e "s/PORT_BOUND_CAPTURE_OK/PORT_BOUND_PROFILES_OK/g" "$original/guest-run" >"$stage/guest-run"
+chmod 0700 "$stage/guest-run" "$stage/operators/guest-owner"
+"$stage/operators/prepare" "$1" "$2" "$stage/guest"
+echo "Run $stage/guest-run $stage/guest"

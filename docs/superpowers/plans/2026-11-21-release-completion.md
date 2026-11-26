@@ -602,7 +602,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `SAFE-05` | in_progress / partial | The server checks no peer credential. No test connects as another user. | a |
 | `SAFE-06` | in_progress / partial | No fuzz target exists in the repository. | a |
 | `PROF-01` | implemented / partial | Profile application covers software mode only on current output. AC-35 needs several DACs. | b |
-| `PROF-02` | in_progress / partial | Exact-device association works on Core Audio only. ALSA has no stable identity. | a, b |
+| `PROF-02` | implemented / partial | Core Audio and direct USB ALSA support exact association. Verify headphone and speaker profile selection on the named physical DACs. [USB selection](../../evidence/profiles/alsa-usb-association-20261126/verification.json) · [Five-profile gain and correction round trip](../../evidence/profiles/ac35-linux-20261126/profile-roundtrip.json) | b |
 | `PROF-03` | implemented / partial | A foreign-client package import and a Mac package run are unqualified. | a |
 | `CTL-01` | implemented / partial | No AC-36 record exists. Events are pull-only with a cursor and a gap flag. | a |
 | `CTL-02` | implemented / partial | No AC-36 record exists. The dedupe window does not survive a restart. | a |
