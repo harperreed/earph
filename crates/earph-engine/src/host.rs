@@ -433,6 +433,15 @@ impl OwnerControl<'_> {
         let mut persistence_error = None;
         let mut dispatched_early = false;
         let mut admission_failure = None;
+        #[cfg(target_os = "linux")]
+        let checked_profile = if matches!(ingress, Ingress::Local) {
+            session.alsa_profile_opening(&command).and_then(|opening| {
+                let lease = crate::devices::live_profile_lease(worker, &before, opening.clone())?;
+                Some((opening, lease))
+            })
+        } else {
+            None
+        };
         let submitted_ns = monotonic(clock);
         let commit = |staged: &Session| {
             actual_check?;
@@ -525,6 +534,16 @@ impl OwnerControl<'_> {
                     if matches!(command.payload, Command::SeekEntry { .. }) {
                         return Ok(());
                     }
+                    #[cfg(target_os = "linux")]
+                    if checked_profile
+                        .as_ref()
+                        .is_some_and(|(_, lease)| !lease.is_current())
+                    {
+                        return Err(EngineError::new(
+                            ErrorCode::StaleSession,
+                            "profile association PCM retired",
+                        ));
+                    }
                     let acquired = view.lock().map_err(|_| IO)?;
                     acquired.validate_edit(&command.payload)?;
                     gate = Some(acquired);
@@ -580,22 +599,32 @@ impl OwnerControl<'_> {
             gate.publish(staged.queue_snapshot());
             Ok(())
         };
-        let mut receipt = match ingress {
-            Ingress::Local => session.submit_with_network_effects(
+        #[cfg(target_os = "linux")]
+        let opening = checked_profile.as_ref().map(|(opening, _)| opening.clone());
+        #[cfg(not(target_os = "linux"))]
+        let opening = None;
+        let mut receipt = match (ingress, opening) {
+            (Ingress::Local, Some(opening)) => session.submit_with_checked_profile_opening(
+                command.clone(),
+                submitted_ns,
+                opening,
+                commit,
+            ),
+            (Ingress::Local, None) => session.submit_with_network_effects(
                 command.clone(),
                 submitted_ns,
                 directory::paths,
                 |s, c| crate::network_source::validate(s, c, clock),
                 commit,
             ),
-            Ingress::Peer(peer) => session.submit_renderer_with_network_effects(
+            (Ingress::Peer(peer), _) => session.submit_renderer_with_network_effects(
                 command.clone(),
                 peer,
                 submitted_ns,
                 |s, c| crate::network_source::validate(s, c, clock),
                 commit,
             ),
-            Ingress::Graph(binding) => session.submit_renderer_graph_with_effects(
+            (Ingress::Graph(binding), _) => session.submit_renderer_graph_with_effects(
                 command.clone(),
                 binding,
                 submitted_ns,

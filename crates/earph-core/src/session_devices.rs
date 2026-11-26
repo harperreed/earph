@@ -54,7 +54,7 @@ impl Session {
             pending.record = Some(record);
         }
     }
-    fn current_opened_output(
+    pub(super) fn current_opened_output(
         &self,
         query: &DeviceQuery,
         route: OutputRoute,

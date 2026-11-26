@@ -465,12 +465,13 @@ fn exact_binding_stays_unavailable_without_an_advertised_opened_identity_and_pre
     let owner = Owner::start();
     let mut gui = attached(&owner.runtime);
     let reference = saved(&mut gui);
-    assert!(
-        !gui.capabilities()
+    assert_eq!(
+        gui.capabilities()
             .unwrap()
             .profiles
             .exact_association_backends
-            .contains(&earph_core::control::OutputBackend::Alsa)
+            .contains(&earph_core::control::OutputBackend::Alsa),
+        cfg!(target_os = "linux")
     );
     assert!(!gui.association_available());
     let count = gui

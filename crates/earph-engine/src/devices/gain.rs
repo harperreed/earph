@@ -57,13 +57,28 @@ impl PcmRequest {
         session: &Session,
         worker: &mut Worker,
     ) -> Result<Self, EngineError> {
+        Self::for_opening(
+            worker,
+            job.owner_id.clone(),
+            session.snapshot().session_id.ok_or(STALE_PCM)?,
+            job.query.endpoint.clone().ok_or(INVALID)?,
+            job.opened.clone().ok_or(STALE_PCM)?,
+        )
+    }
+    fn for_opening(
+        worker: &mut Worker,
+        owner: OwnerId,
+        session: SessionId,
+        endpoint: String,
+        opened: Arc<OpenedOutputObservation>,
+    ) -> Result<Self, EngineError> {
         let (reply, lease) = mpsc::sync_channel(1);
         let claim = PcmClaim {
             generation: worker.progress.native_generation.load(Ordering::Acquire),
-            owner: job.owner_id.clone(),
-            session: session.snapshot().session_id.ok_or(STALE_PCM)?,
-            endpoint: job.query.endpoint.clone().ok_or(INVALID)?,
-            opened: job.opened.clone().ok_or(STALE_PCM)?,
+            owner,
+            session,
+            endpoint,
+            opened,
             reply,
         };
         let deadline = Instant::now() + Duration::from_millis(DEVICE_QUERY_TIMEOUT_MS);
@@ -120,6 +135,27 @@ impl PcmRequest {
         };
         Ok(DeviceRead::Gain(GainCompletion { lease, levels }))
     }
+}
+
+/// Samples only the already-open PCM. A busy or retired source leaves manual selection available.
+pub(crate) fn live_profile_lease(
+    worker: &mut Worker,
+    state: &SessionSnapshot,
+    opening: Arc<OpenedOutputObservation>,
+) -> Option<DriverGainLease> {
+    let request = PcmRequest::for_opening(
+        worker,
+        state.owner_id.clone()?,
+        state.session_id.clone()?,
+        state.output.as_ref()?.endpoint.clone(),
+        opening,
+    )
+    .ok()?;
+    let lease = request
+        .lease
+        .recv_timeout(Duration::from_millis(20))
+        .ok()??;
+    lease.is_current().then_some(lease)
 }
 
 pub(super) struct GainCompletion {

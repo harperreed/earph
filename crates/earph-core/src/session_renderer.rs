@@ -369,7 +369,7 @@ impl Session {
                         }
                     }
                 };
-                self.apply_command(&lowered, now_ns, |_| Err(STATE))
+                self.apply_command(&lowered, now_ns, |_| Err(STATE), None)
             }
             RendererAction::StageUri {
                 expected_staging_generation,
@@ -445,7 +445,7 @@ impl Session {
                     Some(c.request_id.clone());
                 let mut stop = c.clone();
                 stop.payload = Command::Stop;
-                self.apply_command(&stop, now_ns, |_| Err(STATE))
+                self.apply_command(&stop, now_ns, |_| Err(STATE), None)
             }
             RendererAction::Play {
                 media_id,

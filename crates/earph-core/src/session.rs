@@ -39,6 +39,7 @@ mod sources;
 
 enum RendererIngress {
     Local,
+    CheckedProfile(Arc<crate::devices::OpenedOutputObservation>),
     Peer(std::net::IpAddr),
     Graph(Arc<crate::renderer::RendererGraphBinding>),
 }
@@ -946,6 +947,15 @@ impl Session {
         status: ReceiptStatus,
         error: Option<EngineError>,
     ) -> Receipt {
+        self.profile_aware_receipt(c, status, error, None)
+    }
+    fn profile_aware_receipt(
+        &self,
+        c: &CommandEnvelope,
+        status: ReceiptStatus,
+        error: Option<EngineError>,
+        alsa_identity: Option<crate::profiles::ProfileObjectHash>,
+    ) -> Receipt {
         Receipt {
             request_id: c.request_id.clone(),
             zone_id: c.zone_id.clone(),
@@ -1033,11 +1043,13 @@ impl Session {
                             save: true,
                             manual_resolution: true,
                             exact_associations: self.local_playback_enabled
-                                && cfg!(target_os = "macos"),
+                                && cfg!(any(target_os = "linux", target_os = "macos")),
                             exact_association_backends: if self.local_playback_enabled
                                 && cfg!(target_os = "macos")
                             {
                                 vec![OutputBackend::CoreAudio]
+                            } else if self.local_playback_enabled && cfg!(target_os = "linux") {
+                                vec![OutputBackend::Alsa]
                             } else {
                                 vec![]
                             },
@@ -1065,7 +1077,7 @@ impl Session {
                     Command::GraphInspect {} => {
                         Some(QueryResult::GraphInspection(self.graph_inspection()))
                     }
-                    _ => self.profile_query(&c.payload).ok().flatten(),
+                    _ => self.profile_query(&c.payload, alsa_identity).ok().flatten(),
                 }
             } else if c.payload.is_package() && error.is_some() {
                 Some(QueryResult::ProfilePackageIssue(
@@ -1199,6 +1211,30 @@ impl Session {
         )
     }
 
+    /// Uses the opening just confirmed on the owner's live native PCM for this request only.
+    pub fn submit_with_checked_profile_opening(
+        &mut self,
+        command: CommandEnvelope,
+        now_ns: u64,
+        opening: Arc<crate::devices::OpenedOutputObservation>,
+        commit: impl FnOnce(&Session) -> Result<(), EngineError>,
+    ) -> Receipt {
+        if !matches!(
+            command.payload,
+            Command::ProfilesBind { .. } | Command::ProfilesResolve { .. }
+        ) {
+            return self.receipt(&command, ReceiptStatus::Rejected, Some(STATE));
+        }
+        self.submit_with_ingress(
+            command,
+            now_ns,
+            RendererIngress::CheckedProfile(opening),
+            |_| Err(STATE),
+            |_, _| Err(STATE),
+            commit,
+        )
+    }
+
     fn submit_with_ingress(
         &mut self,
         command: CommandEnvelope,
@@ -1210,6 +1246,14 @@ impl Session {
     ) -> Receipt {
         let observed_peer = match &ingress {
             RendererIngress::Peer(peer) => Some(*peer),
+            _ => None,
+        };
+        let alsa_identity = match &ingress {
+            RendererIngress::CheckedProfile(opened)
+                if self.alsa_profile_opening(&command).as_ref() == Some(opened) =>
+            {
+                opened.negotiation.device_identity_sha256
+            }
             _ => None,
         };
         let renderer_application = match ingress {
@@ -1297,7 +1341,7 @@ impl Session {
             ));
         }
         let result = staged
-            .apply_command(&command, now_ns, expand)
+            .apply_command(&command, now_ns, expand, alsa_identity)
             .and_then(|status| {
                 if let Some(binding) = renderer_application {
                     staged.bind_renderer_graph_operation(binding, &command.payload)?;
@@ -1308,7 +1352,7 @@ impl Session {
             Ok(status) => {
                 staged.expire_renderer_subscriptions(now_ns);
                 staged.capture_renderer_events();
-                let proposed = staged.receipt(&command, status, None);
+                let proposed = staged.profile_aware_receipt(&command, status, None, alsa_identity);
                 if let Err(error) = self.validate_network_retention(&staged, &command) {
                     return self.receipt(&command, ReceiptStatus::Rejected, Some(error));
                 }
@@ -1423,6 +1467,7 @@ impl Session {
         command: &CommandEnvelope,
         now_ns: u64,
         expand: impl FnOnce(&str) -> Result<Vec<String>, EngineError>,
+        alsa_identity: Option<crate::profiles::ProfileObjectHash>,
     ) -> Result<ReceiptStatus, EngineError> {
         command.validate()?;
         if command.zone_id != self.state.zone_id {
@@ -1565,7 +1610,7 @@ impl Session {
             ) {
                 return self.admit_device_query(command);
             }
-            self.profile_query(&command.payload)?;
+            self.profile_query(&command.payload, alsa_identity)?;
             if let Command::QueueGet { offset, limit } = command.payload {
                 self.queue.page(offset, limit)?;
             }
@@ -1728,7 +1773,7 @@ impl Session {
             return Err(STALE);
         }
         if matches!(command.payload, Command::ProfilesBind { .. }) {
-            return self.apply_profile_bind(command, now_ns);
+            return self.apply_profile_bind(command, now_ns, alsa_identity);
         }
         if matches!(command.payload, Command::ProfilesPrepare { .. }) {
             return self.apply_profile_prepare(command, now_ns);

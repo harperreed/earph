@@ -21,7 +21,7 @@ mod evidence;
 #[cfg(target_os = "linux")]
 mod gain;
 #[cfg(target_os = "linux")]
-pub(crate) use gain::PcmClaim;
+pub(crate) use gain::{PcmClaim, live_profile_lease};
 pub(crate) mod measured;
 mod native;
 mod opened;
