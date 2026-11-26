@@ -656,7 +656,8 @@
         "evidence/output/opened-capability-20261125/invalidation-tests.json",
         "evidence/output/exercised-capability-20261126/capability-provenance.json",
         "evidence/output/profile-reload-20261126/capability-provenance.json",
-        "evidence/output/profile-reload-20261126/invalidation-tests.json"
+        "evidence/output/profile-reload-20261126/invalidation-tests.json",
+        "evidence/output/reviewed-digital-capture-20261126.json"
       ]
     },
     {
@@ -2261,7 +2262,8 @@
         "evidence/output/backend-20261124/backend-negotiation.json",
         "evidence/output/backend-20261124/hardware-matrix.json",
         "evidence/output/exact-profile-output-20261126.json",
-        "evidence/output/exact-pcm-seek-linux-20261126.json"
+        "evidence/output/exact-pcm-seek-linux-20261126.json",
+        "evidence/output/reviewed-digital-capture-20261126.json"
       ],
       "requirement_ids": [
         "OUT-01",

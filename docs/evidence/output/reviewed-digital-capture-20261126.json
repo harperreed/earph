@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "acceptance_ids": [
+    "AC-21"
+  ],
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "acceptance": {
+    "AC-21": "partial"
+  },
+  "source_commit": "3d6a1fbd34976b25fb5218509a257dddbc585e03",
+  "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+  "platform": "arm64 macOS",
+  "scope": "Software verification of operator-reviewed digital PCM payload equality for one bound capture.",
+  "fixture": {
+    "source": "Synthetic opened observations, generated PCM and external regular files in disposable directories.",
+    "frames": 1031,
+    "representations": [
+      "signed16",
+      "signed24",
+      "signed32"
+    ],
+    "native_audio_device_opened": false
+  },
+  "verification": {
+    "engine_cases": [
+      "reviewed_capture_is_discoverable_without_a_runtime_or_an_output",
+      "a_logical_alsa_name_cannot_authorize_an_external_digital_measurement",
+      "wider_reference_preserves_frame_geometry_and_wav_padding",
+      "operator_previews_and_records_only_the_unchanged_reviewed_capture"
+    ],
+    "desktop_case": "desktop_compares_reviewed_measurements_through_the_real_idle_owner",
+    "strict_clippy": [
+      "earph-core",
+      "earph-engine",
+      "earph-desktop"
+    ],
+    "log_sha256": {
+      "cli-red": "e65837587bba3f99856e222f829bd818529da41d4a3fb8974d4bea3e82cc7e37",
+      "desktop-red": "a4cbb569267216716ac6121519f6ceb90b069bda8b178456f07bac17e4da8ecb",
+      "replacement-red": "267ad83507dbc956f334bdc0e272d67a45f69712e3522b680290044e8a85ffcb",
+      "final": "a9a15a6c4e629500a4a12d7d9f056e6392a2719fd2eb5c7da67419e9f72f6b93",
+      "final-fd": "41c801063d58582ad62510c2d1d780bbdacdc0ec30394872c255c4c76c9971c2"
+    }
+  },
+  "observed": [
+    "The reference required a stable direct Core Audio identity and matching observed integer PCM formats. A logical ALSA opening could not issue a reference.",
+    "The operator reviewed a specific capture point and a particular file revision. Changed bytes, an identical replacement file and a rewritten original required a fresh review.",
+    "The owner stored the reviewed result and digests. It kept the raw capture, path and capture-point description outside the ledger. Repeating a successful record returned the same receipt.",
+    "The typed desktop received the idle owner\u2019s measured-evidence reply. A closed output reports unknown freshness for a previously measured native route."
+  ],
+  "limits": [
+    "The synthetic capture exercises the software comparison only. No named physical DAC, digital return, firmware or analog path has been measured by this run.",
+    "The operator attests the external wiring and recording provenance. Matching reference bytes alone cannot establish either.",
+    "This method requires a stable native identity and a packed, interleaved mono or stereo integer PCM format."
+  ]
+}
