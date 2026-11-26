@@ -304,6 +304,10 @@
       {
         "record": "docs/evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1298,6 +1302,14 @@
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/endurance.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/active-playback.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -1737,6 +1749,10 @@
       },
       {
         "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/active-playback.json",
         "scope": "scoped"
       }
     ],
@@ -2332,6 +2348,10 @@
       {
         "record": "docs/evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -2527,6 +2547,10 @@
       },
       {
         "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/active-playback.json",
         "scope": "scoped"
       }
     ],
@@ -3143,6 +3167,14 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/active-playback.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
         "scope": "scoped"
       }
     ],

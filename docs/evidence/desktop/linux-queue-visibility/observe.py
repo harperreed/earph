@@ -1,6 +1,7 @@
 # ABOUTME: Measures native AT-SPI state and queue labels from an independent owner append.
 # ABOUTME: Separately timestamps the CLI receipt and GUI observation with a monotonic clock.
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -74,13 +75,13 @@ def request(method, rid, basis=None, **fields):
             "expected_revision": basis.get("revision"), "payload": {"method": method, **fields}}
 
 
-def send(envelope):
+def send(envelope, expected=("applied",)):
     response = subprocess.run([ENGINE, "request", "--runtime", RUNTIME],
                               input=json.dumps(envelope) + "\n", capture_output=True, text=True, timeout=4)
     if response.returncode:
         raise RuntimeError((envelope["request_id"], response.returncode, response.stdout, response.stderr))
     receipt = json.loads(response.stdout)["receipt"]
-    assert receipt["request_id"] == envelope["request_id"] and receipt["status"] == "applied", receipt
+    assert receipt["request_id"] == envelope["request_id"] and receipt["status"] in expected, receipt
     return receipt
 
 
@@ -215,7 +216,7 @@ class Framebuffer:
         raise AssertionError("missing final pixels")
 
 
-def measure(executor):
+def measure(executor, playback):
     fixture = "/tmp/silence.wav"
     with wave.open(fixture, "wb") as wav:
         wav.setparams((1, 2, 48000, 8, "NONE", "not compressed"))
@@ -229,24 +230,34 @@ def measure(executor):
     run(XDO, "type", "--clearmodifiers", RUNTIME)
     act(wait_for(lambda: widget("Attach", "button")))
     wait_for(lambda: widget("Connected: last observed owner state"))
+    basis = playback.start() if playback else idle(0)
+    initial_entries = 1 if playback else 0
+    selected = basis["active_entry_id"] if playback else "none"
+    initial_queue = f"{initial_entries} entries. Selected: {selected}"
     act(wait_for(lambda: widget("Queue", "toggle button")))
-    wait_for(lambda: widget("0 entries. Selected: none"))
+    wait_for(lambda: widget(initial_queue))
     # Direct reads of stable native label nodes avoid whole-tree traversal during timing.
     desktop = Atspi.get_desktop(0)
     state_node = next(n for n in walk(desktop) if label(n).startswith("Owner: "))
-    count_node = widget("0 entries. Selected: none")
+    count_node = widget(initial_queue)
     view = VisibleQueue(state_node, count_node, widget("Add file", "button"))
     bounds = count_node.get_component_iface().get_extents(Atspi.CoordType.SCREEN)
     assert 0 <= bounds.y < 900 and bounds.width > 0
-    basis = idle(0)
+    wait_for(lambda: view.fresh(initial_queue) and view.name(view.state).endswith(f"Revision: {basis['revision']}"))
     rows = []
     for trial in range(24):
-        revision = trial + 1
+        revision = basis["revision"] + 1
         expected_state = re.sub(r"Revision: \d+$", f"Revision: {revision}", view.name(view.state))
-        expected_queue = f"{revision} entries. Selected: none"
+        expected_queue = f"{initial_entries + trial + 1} entries. Selected: {selected}"
         assert expected_state.endswith(f"Revision: {revision}")
         time.sleep(((trial * 73) % 451) / 1000)
         envelope = request("queue.append", f"delay-{trial}", basis, path=fixture)
+        if playback:
+            current = playback.check_progress(basis["revision"])
+            assert current, "playback stopped before edit"
+            entry = current["active_entry_id"]
+            before_submitted = current["playback"]["submitted_frames"]
+            before_bytes = playback.bytes
         frames = Framebuffer() if PIXELS else None
         task = executor.submit(timed_send, envelope)
         deadline = now() + 4_000_000_000
@@ -293,20 +304,35 @@ def measure(executor):
                 frames.finish()
             rows[-1].update(state_pixels_ns=frames.match([state_box], start),
                             queue_pixels_ns=frames.match(queue_boxes, start))
+        if playback:
+            basis = playback.check_progress(revision)
+            assert basis and basis["active_entry_id"] == entry, "active source changed during edit"
+            after_submitted = basis["playback"]["submitted_frames"]
+            after_bytes = playback.bytes
+            assert after_submitted > before_submitted and after_bytes > before_bytes
+            rows[-1].update(submitted_before=before_submitted, submitted_after=after_submitted,
+                            fifo_bytes_before=before_bytes, fifo_bytes_after=after_bytes)
+        else:
+            basis = idle(revision)
         Path("samples.json").write_text(json.dumps(rows, indent=2) + "\n")
-        basis = idle(revision)
+    if playback:
+        basis = playback.finish()
     send(request("owner.shutdown", "retire", basis))
 
 
 def main():
     run("gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus",
         "--method", "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled", "<true>")
-    with open("owner.log", "w") as owner_log, open("desktop.log", "w") as gui_log:
+    mode = nullcontext(None)
+    if os.getenv("QUEUE_ACTIVE_PLAYBACK") == "1":
+        from active_playback import ActivePlayback
+        mode = ActivePlayback(request, send, wait_for)
+    with mode as playback, open("owner.log", "w") as owner_log, open("desktop.log", "w") as gui_log:
         owner = subprocess.Popen([ENGINE, "owner", "--runtime", RUNTIME], stdout=owner_log, stderr=owner_log)
         gui = subprocess.Popen(["/binset/earph-desktop"], stdout=gui_log, stderr=gui_log)
         try:
             with ThreadPoolExecutor(max_workers=1) as executor:
-                measure(executor)
+                measure(executor, playback)
             assert owner.wait(timeout=5) == 0
         except Exception:
             Path("failed-tree.json").write_text(json.dumps([(label(n), n.get_role_name()) for n in walk(Atspi.get_desktop(0))]))

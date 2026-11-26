@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "fail",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "product_source": "ae40fc953ba0f6615eb68e09c8aca510f078dd5e",
+  "outcome": "The complete ordinary local PCM worker still allocates on packet refill, frees consumed packet storage and reads the regular source file synchronously.",
+  "environment": "x86_64 Linux, Rust 1.98.1, locked debug Engine, one native test. The worker used the ALSA file plugin over null and one private generated WAV.",
+  "fixture": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "signed_bits": 16,
+    "frames": 98305,
+    "period_frames": 64,
+    "buffer_frames": 256,
+    "sample_value": 8192,
+    "gain_db": 0,
+    "gain_ramp_frames": 0,
+    "active_graph": false,
+    "sha256_wav": "5293a353cf00bf293d36d45863e11b756d9211e243ce2bfe96431c9d8663e9cc",
+    "sha256_capture": "677b6aecdaed2488abae7c7c57f04063a718d806ce2c8b8884780ce0747634a3",
+    "sample_bytes": 393220,
+    "capture_equals_input_payload": true
+  },
+  "measurement": "The test called the real Playback::step on one thread from its prepared first packet to Finished. Its GlobalAlloc interval covered the entire call, including source packet acquisition, gain, ALSA write, native counter collection and progress publication. Setup and 49 host-side sample reads occurred outside the counter. Linux strace identified file I/O by thread, descriptor path and the markers around each step.",
+  "steps": 1540,
+  "whole_step_rust_allocations": [
+    {
+      "class": "backend_drain",
+      "allocations_per_step": 0,
+      "frees_per_step": 0,
+      "steps": 1,
+      "submitted_frames": 0
+    },
+    {
+      "class": "cached_write",
+      "allocations_per_step": 0,
+      "frees_per_step": 0,
+      "steps": 1365,
+      "submitted_frames": 87360
+    },
+    {
+      "class": "cached_write_and_release",
+      "allocations_per_step": 0,
+      "frees_per_step": 1,
+      "steps": 86,
+      "submitted_frames": 5441
+    },
+    {
+      "class": "eof",
+      "allocations_per_step": 0,
+      "frees_per_step": 0,
+      "steps": 1,
+      "submitted_frames": 0
+    },
+    {
+      "class": "first_write",
+      "allocations_per_step": 0,
+      "frees_per_step": 0,
+      "steps": 1,
+      "submitted_frames": 64
+    },
+    {
+      "class": "graph_tail",
+      "allocations_per_step": 0,
+      "frees_per_step": 0,
+      "steps": 1,
+      "submitted_frames": 0
+    },
+    {
+      "class": "refill_and_write",
+      "allocations_per_step": 3,
+      "frees_per_step": 2,
+      "steps": 84,
+      "submitted_frames": 5376
+    },
+    {
+      "class": "refill_and_write",
+      "allocations_per_step": 6,
+      "frees_per_step": 5,
+      "steps": 1,
+      "submitted_frames": 64
+    }
+  ],
+  "observed_syscalls": [
+    {
+      "step": "backend_drain",
+      "syscall_group": "capture_write",
+      "calls": 2,
+      "bytes": 1024
+    },
+    {
+      "step": "cached_write",
+      "syscall_group": "capture_write",
+      "calls": 1362,
+      "bytes": 348672
+    },
+    {
+      "step": "cached_write_and_release",
+      "syscall_group": "capture_write",
+      "calls": 86,
+      "bytes": 21764
+    },
+    {
+      "step": "refill_and_write",
+      "syscall_group": "capture_write",
+      "calls": 85,
+      "bytes": 21760
+    },
+    {
+      "step": "refill_and_write",
+      "syscall_group": "source_read",
+      "calls": 14,
+      "bytes": 386096
+    }
+  ],
+  "interpretation": [
+    "All 1,365 writes using an already-decoded, retained packet measured zero Rust heap operations. Eighty-six writes released their last packet reference. All 85 refills allocated on the processing thread.",
+    "The trace observed 14 read/readv calls on the opened source WAV during refills, totalling 386,096 bytes. It observed no source-file reads on cached writes. LocalFile reads synchronously from the regular file with no playback deadline.",
+    "The Linux ALSA file plugin also issued ordinary file writes from the processing thread. These calls describe the software capture endpoint. No futex syscall occurred inside the measured steps. The queue and progress slot use try_lock on this route."
+  ],
+  "source_attribution": [
+    "worker.rs Playback::advance drops current.packet after its last accepted period and calls publish_local_progress. Playback::source_packet calls Reader::next_block synchronously whenever the packet is empty.",
+    "earph-media LocalFile::decode_block requests a fresh Symphonia packet and calls the PCM conversion. The locked RIFF 0.6.1 reader obtains an owned boxed payload. PcmState::convert fills an i64 vector and frame collects owned signed16 samples. The counts are per whole step; individual allocation sites were not instrumented."
+  ],
+  "limits": [
+    "Counts cover Rust allocations and frees on the measured thread. Native C heap operations, hardware, OS cache misses, worst-case read latency and callback scheduling were outside this measurement.",
+    "The test had one preloaded track, a cooperative event reader and no active DSP graph. Control changes, compatible joins, HTTP, DSD, Sendspin and Core Audio were outside this run.",
+    "The terminal drain was immediate on this file endpoint. Systems with real downstream buffers can have different waits."
+  ],
+  "operator_correction": "The first test run incorrectly equated decoded source position with the native submission frontier. The owner had decoded 1152 frames when the first 64 had reached the endpoint. The final fixture separately checked the submitted count and the valid decoded position. Product source stayed identical.",
+  "reproduction": {
+    "runner": "docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify",
+    "arguments": "PRODUCT_COMMIT NEW_OUTPUT_DIR PRIVATE_RUNNER",
+    "prerequisites": "Linux Rust 1.98.1, locked offline Cargo cache, git, jq, Python 3, strace, a writable private output directory and a runner allowing only software output. Use RUST_TEST_THREADS=1 and CARGO_BUILD_JOBS=1.",
+    "generated": "measured.log, syscalls.log, summary.json, worker-test, and generated WAV and PCM under the staged source target/terminal-drain."
+  },
+  "source_sha256": {
+    "crates/earph-engine/src/worker.rs": "a7a666064d5e0d2678995567ee6a2e6683ea05e6efc103c1e73b9955b814af3a",
+    "crates/earph-engine/src/worker/local_progress.rs": "61f2da9ecfca8d29ca85dd04342a9c03360f95e9612286e04285f4d4143efbc6",
+    "crates/earph-engine/src/output.rs": "58dfc03e8661edc3a33054ba97be5224a71fe11b6f0a76f0ea95b4e086d119be",
+    "crates/earph-alsa/src/output.rs": "65ea92bc979702491acc6f3d97e05d4adbecd7baa6bcd0bbf591afd94b4f31d6",
+    "crates/earph-alsa/src/native.rs": "6d2ffc86852cbdb12cfde4496f7e5951ed3961e740bcfda1cfcbb62d1f4750a1",
+    "crates/earph-media/src/lib.rs": "aaf1933d68ba79ccc882b9cda7580055483c53df467571c04794606422ae3903",
+    "crates/earph-media/src/pcm.rs": "7be72a12235cfac7bfeff9a2e8ea01f1c4fe01989b7ee127499bef734fad9339",
+    "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "operator_sha256": {
+    "docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify": "fdb272cd7c2c78f80a7775d88a6557b754f9f84c427d3ff2a4e432a7f5881407",
+    "docs/evidence/foundation/ordinary-pcm-render-step-20261126/summarize.py": "d0fb38e47adcd0ba7c414d4b17d821366cf752d1243bff935a784c1cfa04e0cc",
+    "docs/evidence/foundation/ordinary-pcm-render-step-20261126/whole_step.rs": "96fe70333a81fb184b0a643a673ba52ea9e4acc3e486c882d2cde8f90352d034"
+  },
+  "private_artifact_sha256": {
+    "worker-test": "f88fac1b4a87ef290b47e25d8dc9f7faa4d07117976d9a37598f69f7da673667",
+    "measured.log": "de6276badf7fb75465d63ef6ce7fa21c6a3f0abf4ac584e21203028ef9073a29",
+    "syscalls.log": "a188b73a3eafbea43b60b2239afc3cb49b04548377a4ed88d157e6fad9bffab1",
+    "summary.json": "ec5cfbc03357cc27bc17ad5455064346cb322b1424c7e7bbb900191ba235ccb4",
+    "build.log": "c6c93bbd6bbc9465f638c2cb8921fc51b5d5c00d106341b297d5482df925a11a"
+  },
+  "initial_observation_log_sha256": "15125ec120159d06707d18f82f4b1eb93a72e5cfb4bb371b2cee97183c3ccaaa",
+  "next_qualification": "Move local reading, decoding and packet disposal off the period thread with a bounded handoff. Exercise refill under delayed reads, Stop, EOF, seek and stale source generations before claiming the ordinary local route."
+}
