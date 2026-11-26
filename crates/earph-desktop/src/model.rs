@@ -186,13 +186,14 @@ pub struct DesktopClient {
 impl DesktopClient {
     pub fn attach(runtime: String) -> Result<Self, DeliveryFailure> {
         // Attachment constructs a handle and workers; it does not prove that an owner is available.
-        Self::resume(runtime, PresentationModel::default()).map_err(|(error, _)| error)
+        Self::resume(runtime, PresentationModel::default(), None).map_err(|(error, _)| error)
     }
     pub(crate) fn resume(
         runtime: String,
         mut model: PresentationModel,
+        wake_on_reply: Option<crate::dispatcher::CompletionWake>,
     ) -> Result<Self, (DeliveryFailure, Box<PresentationModel>)> {
-        let dispatcher = match Dispatcher::attach(runtime) {
+        let dispatcher = match Dispatcher::attach_with_wake(runtime, wake_on_reply) {
             Ok(dispatcher) => dispatcher,
             Err(error) => return Err((error, Box::new(model))),
         };
@@ -552,7 +553,7 @@ mod tests {
         );
         let (model, shutdown) = client.disconnect();
         shutdown.join().unwrap();
-        let mut client = DesktopClient::resume(b.runtime.to_str().unwrap().into(), model)
+        let mut client = DesktopClient::resume(b.runtime.to_str().unwrap().into(), model, None)
             .unwrap_or_else(|(e, _)| panic!("{e:?}"));
         let fresh = query("resume-fresh-b");
         client.submit(fresh.clone()).unwrap();
@@ -570,7 +571,7 @@ mod tests {
         let ordinal = client.model.next_ordinal;
         let (model, shutdown) = client.disconnect();
         shutdown.join().unwrap();
-        let mut client = DesktopClient::resume(a.runtime.to_str().unwrap().into(), model)
+        let mut client = DesktopClient::resume(a.runtime.to_str().unwrap().into(), model, None)
             .unwrap_or_else(|(e, _)| panic!("{e:?}"));
         client.reconcile(&old.envelope().request_id).unwrap();
         settle(&mut client, &old.envelope().request_id);
@@ -597,7 +598,9 @@ mod tests {
         );
         let (model, shutdown) = client.disconnect();
         shutdown.join().unwrap();
-        let (error, retained) = DesktopClient::resume("x".repeat(61), model).err().unwrap();
+        let (error, retained) = DesktopClient::resume("x".repeat(61), model, None)
+            .err()
+            .unwrap();
         assert!(matches!(error, DeliveryFailure::Local { .. }));
         assert_eq!(retained.next_ordinal, ordinal);
         assert!(retained.record(&old.envelope().request_id).is_some());

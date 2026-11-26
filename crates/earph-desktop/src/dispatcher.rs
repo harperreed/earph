@@ -22,6 +22,8 @@ pub struct Completion {
     pub outcome: Result<Reply, DeliveryFailure>,
 }
 
+pub(crate) type CompletionWake = Arc<dyn Fn() + Send + Sync>;
+
 pub struct Dispatcher {
     ordinary: Option<SyncSender<Request>>,
     safety: Option<SyncSender<Request>>,
@@ -57,6 +59,12 @@ impl Drop for WorkerShutdown {
 
 impl Dispatcher {
     pub fn attach(runtime: String) -> Result<Self, DeliveryFailure> {
+        Self::attach_with_wake(runtime, None)
+    }
+    pub(crate) fn attach_with_wake(
+        runtime: String,
+        wake_on_reply: Option<CompletionWake>,
+    ) -> Result<Self, DeliveryFailure> {
         let client = OwnerClient::attach(runtime)?;
         let (ordinary, ordinary_rx) = mpsc::sync_channel(1);
         let (safety, safety_rx) = mpsc::sync_channel(2);
@@ -76,6 +84,7 @@ impl Dispatcher {
             let client = client.clone();
             let stopping = result.stop.clone();
             let sender = completed.clone();
+            let wake = wake_on_reply.clone();
             let worker = thread::Builder::new()
                 .name(name.into())
                 .spawn(move || {
@@ -91,6 +100,9 @@ impl Dispatcher {
                             || sender.send(Completion { request, outcome }).is_err()
                         {
                             break;
+                        }
+                        if let Some(wake) = &wake {
+                            wake();
                         }
                     }
                 })

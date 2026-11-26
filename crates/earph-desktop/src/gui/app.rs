@@ -33,6 +33,12 @@ pub struct GuiApp {
     pub(super) confirm_shutdown: bool,
 }
 impl GuiApp {
+    fn for_window(context: &egui::Context) -> Self {
+        let context = context.clone();
+        let mut controller = GuiController::new();
+        controller.wake_on_reply = Some(std::sync::Arc::new(move || context.request_repaint()));
+        Self::new(controller)
+    }
     pub fn new(controller: GuiController) -> Self {
         let executable = std::env::current_exe()
             .ok()
@@ -138,7 +144,7 @@ pub fn run() -> eframe::Result {
                 .with_min_inner_size([760.0, 580.0]),
             ..Default::default()
         },
-        Box::new(|_cc| Ok(Box::new(GuiApp::new(GuiController::new())))),
+        Box::new(|cc| Ok(Box::new(GuiApp::for_window(&cc.egui_ctx)))),
     )
 }
 pub(super) fn field(ui: &mut egui::Ui, label: &str, id: &str, text: &mut String, limit: usize) {
@@ -153,4 +159,33 @@ pub(super) fn field(ui: &mut egui::Ui, label: &str, id: &str, text: &mut String,
 }
 pub(super) fn executable(text: &str) -> PathBuf {
     PathBuf::from(text)
+}
+
+#[cfg(test)]
+mod repaint_tests {
+    use super::super::workflow::test_common::Owner;
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    #[test]
+    fn completed_owner_read_wakes_the_window_without_another_timer_tick() {
+        let owner = Owner::start();
+        let context = egui::Context::default();
+        let (send, wake) = mpsc::channel();
+        context.set_request_repaint_callback(move |repaint| {
+            if repaint.delay.is_zero() {
+                let _ = send.send(());
+            }
+        });
+        let mut app = GuiApp::for_window(&context);
+        app.controller.handle(UiIntent::Attach {
+            runtime: owner.runtime.to_str().unwrap().into(),
+        });
+        app.controller.tick(Instant::now());
+        wake.recv_timeout(Duration::from_secs(2))
+            .expect("completed owner read must wake the waiting window");
+        app.controller.tick(Instant::now());
+        assert!(app.controller.state().is_some());
+    }
 }

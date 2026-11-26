@@ -302,6 +302,7 @@ struct Quit {
     deadline: Instant,
 }
 pub struct GuiController {
+    pub(super) wake_on_reply: Option<crate::dispatcher::CompletionWake>,
     client: Option<DesktopClient>,
     disconnected: Option<PresentationModel>,
     capabilities: Option<CapabilitiesView>,
@@ -357,6 +358,7 @@ impl GuiController {
     pub fn new() -> Self {
         Self {
             client: None,
+            wake_on_reply: None,
             disconnected: Some(PresentationModel::default()),
             capabilities: None,
             queue: None,
@@ -2048,7 +2050,7 @@ impl GuiController {
             .disconnected
             .take()
             .expect("disconnected controller owns its presentation model");
-        match DesktopClient::resume(runtime.clone(), model) {
+        match DesktopClient::resume(runtime.clone(), model, self.wake_on_reply.clone()) {
             Ok(client) => self.client = Some(client),
             Err((error, model)) => {
                 self.disconnected = Some(*model);
@@ -3533,7 +3535,7 @@ fn preview_matches_state(preview: &GraphPreviewView, state: &StateView) -> bool 
 
 #[cfg(test)]
 #[path = "../../tests/common/mod.rs"]
-mod test_common;
+pub(super) mod test_common;
 
 #[cfg(test)]
 #[path = "../../tests/gui_diagnostics_admission/mod.rs"]
