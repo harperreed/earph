@@ -291,7 +291,7 @@ use earph_sendspin::{
     pairing::{AttemptId, Candidate, CommitOutcome},
     session::{
         AdmissionId, ApplicationMessage, ClientSession, SessionConfig, SessionError, SessionEvent,
-        SessionPhase, WriteResult,
+        SessionLimits, SessionPhase, WriteResult,
     },
 };
 use earph_sendspin::{
@@ -401,6 +401,21 @@ struct State {
     farewell: Option<Farewell>,
 }
 impl State {
+    // The live player publishes state and consumes events during a render period.
+    fn player_queues(
+        limits: DriverLimits,
+        session: SessionLimits,
+    ) -> Result<(VecDeque<Command>, VecDeque<QueuedEvent>), DriverError> {
+        let commands = VecDeque::with_capacity(limits.commands);
+        let events = VecDeque::with_capacity(limits.events);
+        // Admission caps the two queues at 16 commands and 32 events.
+        // A consumer can also hold one metadata copy per outstanding lease.
+        let storage = commands.capacity() * size_of::<Command>()
+            + events.capacity() * size_of::<QueuedEvent>()
+            + limits.events * size_of::<Option<PlayerMetadata>>();
+        limits.validate_with_player_storage(session, storage)?;
+        Ok((commands, events))
+    }
     fn revoke_player(&mut self) {
         self.observation.controller = None;
         if let Some(player) = &mut self.observation.player {
@@ -795,14 +810,10 @@ impl SendspinWorker {
             return Err(DriverError::Expired);
         }
         limits.validate(config.limits)?;
-        let events = if matches!(profile, Profile::Player(..)) {
-            let events = VecDeque::with_capacity(limits.events);
-            let metadata = metadata_capacity_bytes(events.capacity(), limits.events)
-                .ok_or(DriverError::Budget)?;
-            limits.validate_with_metadata(config.limits, metadata)?;
-            events
+        let (commands, events) = if matches!(profile, Profile::Player(..)) {
+            State::player_queues(limits, config.limits)?
         } else {
-            VecDeque::new()
+            (VecDeque::new(), VecDeque::new())
         };
         if let Profile::Player(support, _) = profile {
             if support.buffer_capacity() > limits.event_bytes {
@@ -831,7 +842,7 @@ impl SendspinWorker {
             limits,
             domain: clock.domain.clone(),
             state: Mutex::new(State {
-                commands: VecDeque::new(),
+                commands,
                 events,
                 returned_events,
                 cancelled: false,
@@ -2319,6 +2330,43 @@ mod resource_tests {
             assert_eq!(handle.observer().observation().command_entries, 0);
         }
     }
+    #[test]
+    fn player_queue_admission_charges_each_reserved_slot() {
+        let limits = DriverLimits::default();
+        let session = crate::sendspin::roleless_session_limits();
+        let (mut low, mut high) = (1, limits.total_payload_bytes);
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if (DriverLimits {
+                total_payload_bytes: middle,
+                ..limits
+            })
+            .validate(session)
+            .is_ok()
+            {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        let (commands, events) = State::player_queues(limits, session).unwrap();
+        let required = low
+            + commands.capacity() * size_of::<Command>()
+            + events.capacity() * size_of::<QueuedEvent>()
+            + limits.events * size_of::<Option<PlayerMetadata>>();
+        for (allowance, admitted) in [(required - 1, false), (required, true)] {
+            let limits = DriverLimits {
+                total_payload_bytes: allowance,
+                ..limits
+            };
+            assert_eq!(
+                State::player_queues(limits, session).is_ok(),
+                admitted,
+                "allowance {allowance}"
+            );
+        }
+    }
+
     #[test]
     fn consumer_lease_retains_aggregate_byte_and_entry_credit() {
         let shared = shared();
