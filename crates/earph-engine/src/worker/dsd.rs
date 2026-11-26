@@ -810,7 +810,11 @@ impl DsdPlayback {
                         )?;
                     }
                     if complete {
-                        self.pending = None;
+                        let submitted = self.pending.take().ok_or(INVALID)?;
+                        self.packer
+                            .as_mut()
+                            .ok_or(INVALID)?
+                            .recycle_carrier(submitted.block);
                     }
                     let observation = self.observe()?;
                     self.progress

@@ -50,6 +50,22 @@ fn numeric_words_and_phase_persist_across_odd_frame_calls() {
 }
 
 #[test]
+fn recycled_storage_survives_an_incomplete_fragment_without_changing_outstanding_blocks() {
+    let mut p = packer();
+    let outstanding = p.push(&source(&[1, 2, 3, 4])).unwrap().unwrap();
+    let returned = p.push(&source(&[5, 6, 7, 8])).unwrap().unwrap();
+    let address = returned.payload().as_ptr();
+    p.recycle_carrier(returned);
+    assert!(p.push(&source(&[0x11])).unwrap().is_none());
+    let next = p.push(&source(&[0x22, 0x33, 0x44])).unwrap().unwrap();
+    assert_eq!(next.payload().as_ptr(), address);
+    assert_eq!(next.payload(), [0x33, 0x11, 0x05, 0x44, 0x22, 0x05]);
+    assert_eq!((next.sequence(), next.frame_position()), (2, 2));
+    assert_eq!(outstanding.payload(), [3, 1, 0x05, 4, 2, 0x05]);
+    p.finish().unwrap();
+}
+
+#[test]
 fn arbitrary_byte_fragments_keep_one_frame_remainder_without_filler() {
     let mut p = packer();
     assert!(p.push(&source(&[0x12])).unwrap().is_none());

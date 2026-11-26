@@ -195,3 +195,82 @@ fn generated_dsf_dff_reader_packer_and_native_capture_agree() {
         }
     }
 }
+
+#[path = "support/allocations.rs"]
+mod allocations;
+
+#[test]
+fn steady_carrier_packing_and_retirement_reuse_storage_across_native_writes() {
+    let Some(directory) =
+        isolated("steady_carrier_packing_and_retirement_reuse_storage_across_native_writes")
+    else {
+        return;
+    };
+    let (probe, alloc) = allocations::tracked(|| std::hint::black_box(vec![0_u8; 186]));
+    let (_, free) = allocations::tracked(|| drop(probe));
+    assert_eq!((alloc.allocations, free.frees), (1, 1));
+    let rate = 2_822_400;
+    let epochs = Epochs::default();
+    let stream = DopStream {
+        bit_rate_hz: rate,
+        channels: ChannelLayout::Stereo,
+        epochs,
+        source_sample_position: 0,
+    };
+    let mut packer = DopPacker::new(stream, MemoryBudget::default()).unwrap();
+    let mut output = DopOutput::open(
+        OpenRequest {
+            schema_version: 1,
+            device: "capture".into(),
+            route: Route::System,
+            format: PcmFormat::new(
+                rate / 16,
+                ChannelLayout::Stereo,
+                PcmRepresentation::Signed24,
+            )
+            .unwrap(),
+            period_frames: 31,
+            buffer_frames: 124,
+        },
+        stream,
+    )
+    .unwrap();
+    let mut expected = Vec::new();
+    let mut operations = allocations::AllocationCounts::default();
+    for period in 0..33 {
+        let frames = if period == 32 { 7 } else { 31 };
+        let payload: Vec<_> = (0..(frames * 4))
+            .map(|i| ((period * 7 + i * 3) % 251) as u8)
+            .collect();
+        expected.extend_from_slice(&payload);
+        let source = DsdBlock::new(payload, rate, ChannelLayout::Stereo, epochs).unwrap();
+        let (carrier, pack) = allocations::tracked(|| packer.push(&source).unwrap().unwrap());
+        assert_eq!(carrier.sequence(), period as u64);
+        assert_eq!(carrier.frame_position(), period as u64 * 31);
+        let mut offset = 0;
+        while offset < frames {
+            // Keep a partially submitted carrier alive through several native writes.
+            match output
+                .write(
+                    &carrier,
+                    offset,
+                    5.min(frames - offset),
+                    SignalPermission::Granted,
+                )
+                .unwrap()
+            {
+                WriteProgress::Accepted { frames } => offset += frames,
+                WriteProgress::WouldBlock => assert!(output.wait_ready(1).unwrap()),
+            }
+        }
+        let (_, release) = allocations::tracked(|| packer.recycle_carrier(carrier));
+        if period > 0 {
+            operations.allocations += pack.allocations + release.allocations;
+            operations.frees += pack.frees + release.frees;
+        }
+    }
+    packer.finish().unwrap();
+    output.stop().unwrap();
+    assert_eq!(consume(&directory.join("capture.dop")), expected);
+    assert_eq!(operations, allocations::AllocationCounts::default());
+}

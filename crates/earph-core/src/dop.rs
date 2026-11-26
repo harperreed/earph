@@ -303,6 +303,7 @@ pub struct DopPacker {
     stream: DopStream,
     sequence: u64,
     marker: u8,
+    spare: Vec<u8>,
     pending: [u8; 4],
     pending_len: usize,
     ended: bool,
@@ -316,10 +317,18 @@ impl DopPacker {
             stream,
             sequence: 0,
             marker: 0x05,
+            spare: Vec::new(),
             pending: [0; 4],
             pending_len: 0,
             ended: false,
         })
+    }
+    /// Return a completely consumed carrier's storage for the next block.
+    pub fn recycle_carrier(&mut self, mut block: DopBlock) {
+        if !self.ended && block.payload.capacity() > self.spare.capacity() {
+            block.payload.clear();
+            self.spare = block.payload;
+        }
     }
     /// Append a canonical fragment. Retain at most three unfinished source bytes.
     pub fn push(&mut self, block: &DsdBlock) -> Result<Option<DopBlock>, EngineError> {
@@ -351,7 +360,8 @@ impl DopPacker {
         } else {
             self.sequence.checked_add(1).ok_or(INVALID)?
         };
-        let mut payload = Vec::with_capacity(frames * 6);
+        let mut payload = std::mem::take(&mut self.spare);
+        payload.reserve_exact(frames * 6);
         for byte in &block.payload {
             self.pending[self.pending_len] = *byte;
             self.pending_len += 1;
@@ -370,6 +380,7 @@ impl DopPacker {
             }
         }
         if frames == 0 {
+            self.spare = payload;
             return Ok(None);
         }
         let block = DopBlock::new(
@@ -391,6 +402,7 @@ impl DopPacker {
         if valid { Ok(()) } else { Err(INVALID) }
     }
     pub fn cancel(&mut self) {
+        self.spare = Vec::new();
         self.pending = [0; 4];
         self.pending_len = 0;
         self.ended = true;
