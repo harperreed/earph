@@ -585,7 +585,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `OUT-02` | in_progress / partial | The system route has run on the host, but never beside another application on a PipeWire desktop. | b |
 | `OUT-03` | implemented / partial | Earph stores advertised, opened, exercised and reviewed measurements separately. A changed environment or USB port invalidates the relevant record. A named DAC and an independent digital recording remain open. [Environment changes](../../evidence/output/profile-reload-20261126/invalidation-tests.json) · [Capture review](../../evidence/output/reviewed-digital-capture-20261126.json) · [USB port changes](../../evidence/output/usb-port-bound-capture-20261126/verification.json) | b |
 | `OUT-04` | implemented / partial | AC-17 needs independent clocks. Core Audio reports no backend delay. | b |
-| `OUT-05` | in_progress / partial | A fault reports an error code, not recovery choices. Unplug needs two physical outputs. | a, b |
+| `OUT-05` | in_progress / partial | The macOS window shows corrective action after a format refusal. Linux covers an unavailable output, contention, virtual unplug and explicit recovery on the selected output. AC-14 still needs two physical outputs for the full safety sequence. [Native window and Linux records](../../evidence/desktop/macos-output-recovery-window-20261126.json) | b |
 | `OUT-06` | in_progress / partial | The manual policy has no behavior of its own. A rejected override carries no explanation. | a |
 | `DSP-01` | implemented / partial | No AC-24 record binds graph fixtures to a compiled plan. | a |
 | `DSP-02` | implemented / partial | No AC-25, AC-26, or AC-27 record exists for current source. The component numbers bind a November 18 commit. | a |
@@ -615,7 +615,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `OBS-03` | in_progress / partial | Underruns, deadline misses, CPU load, and queue depth always report `unsupported`. | a |
 | `OBS-04` | in_progress / partial | The bundle attaches no environment, fixture, or test outcome. | a |
 | `COR-01` | implemented / partial | The target is free text. No AC-30 record exists for current source. | a |
-| `REL-01` | in_progress / partial | No SBOM exists. Two dual-license elections are unrecorded. One upstream notice and the Apple SDK distribution review stay open. | a, c |
+| `REL-01` | in_progress / partial | The SBOM and license elections are recorded. An unsigned Mac package has a [native archive inventory](../../evidence/packaging/macos-static-objects-20261126/verification.json). Final package attribution and legal review remain open. | a, c |
 | `REL-02` | in_progress / partial | Three candidates stay `unselected` with no recorded decision. No protocol version lock file exists. | a |
 | `REL-03` | in_progress / partial | No install, upgrade, rollback, or uninstall tool exists. Every candidate is unsigned. | a, c |
 | `REL-04` | not_started / not_run | No tool requires passing evidence for each requirement. No stress suite and no hardware matrix exist. | a, b |

@@ -183,7 +183,9 @@
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/foundation/sendspin-period-poll-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
-        "evidence/release/listener-formats-20261126.json"
+        "evidence/release/listener-formats-20261126.json",
+        "evidence/release/music-table-and-sendspin-state-20261126.json",
+        "evidence/foundation/sendspin-stream-start-reader-20261126.json"
       ]
     },
     {
@@ -784,7 +786,8 @@
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
-        "evidence/desktop/mixed-format-recovery-20261126.json"
+        "evidence/desktop/mixed-format-recovery-20261126.json",
+        "evidence/desktop/macos-output-recovery-window-20261126.json"
       ]
     },
     {
@@ -1456,7 +1459,8 @@
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
-        "evidence/desktop/stored-sendspin-server-setup-20261126.json"
+        "evidence/desktop/stored-sendspin-server-setup-20261126.json",
+        "evidence/release/music-table-and-sendspin-state-20261126.json"
       ]
     },
     {
@@ -1846,7 +1850,8 @@
         "evidence/packaging/nested-native-notices-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
-        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json",
+        "evidence/packaging/macos-static-objects-20261126/verification.json"
       ]
     },
     {
@@ -2157,7 +2162,9 @@
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/foundation/sendspin-period-poll-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
-        "evidence/release/listener-formats-20261126.json"
+        "evidence/release/listener-formats-20261126.json",
+        "evidence/release/music-table-and-sendspin-state-20261126.json",
+        "evidence/foundation/sendspin-stream-start-reader-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2383,7 +2390,8 @@
         "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/mixed-format-recovery-20261126.json"
+        "evidence/desktop/mixed-format-recovery-20261126.json",
+        "evidence/desktop/macos-output-recovery-window-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-06",
@@ -2985,7 +2993,8 @@
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
-        "evidence/desktop/stored-sendspin-server-setup-20261126.json"
+        "evidence/desktop/stored-sendspin-server-setup-20261126.json",
+        "evidence/release/music-table-and-sendspin-state-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -3239,7 +3248,8 @@
         "evidence/packaging/nested-native-notices-20261126.json",
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
-        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json",
+        "evidence/packaging/macos-static-objects-20261126/verification.json"
       ],
       "requirement_ids": [
         "REL-01",

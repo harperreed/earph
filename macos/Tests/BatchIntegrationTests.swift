@@ -11,12 +11,12 @@ import Vision
 struct BatchIntegrationTests {
     @MainActor
     static func main() throws {
-        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|drop|profile|join|control-timing|diagnostics|fixed-arming|all]") }
+        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|drop|profile|join|control-timing|diagnostics|fixed-arming|output-recovery|all]") }
         let runtime = CommandLine.arguments[1]
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "drop", "profile", "join", "missing-track", "control-timing", "diagnostics", "fixed-arming", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "drop", "profile", "join", "missing-track", "control-timing", "diagnostics", "fixed-arming", "output-recovery", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -60,6 +60,8 @@ struct BatchIntegrationTests {
             try silent(store)
             if mode == "drop" {
                 try musicDrop(store, directory: directory)
+            } else if mode == "output-recovery" {
+                try outputRecoveryWindow(store, directory: directory)
             } else if mode == "fixed-arming" {
                 try fixedArmingControls(store, directory: directory)
             } else if mode == "diagnostics" {
@@ -89,7 +91,11 @@ struct BatchIntegrationTests {
             try waitStore(store) { store.value("host")["kind"].string == "exited" }
             try require(store.value("host")["pid"].uint == ownedPID && store.value("host")["success"].bool, "Explicit shutdown must retire the successful owned process")
             launched = false
-            try write(.object(["status": .string("pass"), "mode": .string(mode), "owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "output_selected": .bool(observed.state["output"] != .null), "source_started": .bool(false)]), to: directory.appendingPathComponent("result.json"))
+            var result: [String: JSONValue] = ["status": .string("pass"), "mode": .string(mode), "owner_id": owner,
+                "pid": ownedPID.map(JSONValue.uint) ?? .null, "output_selected": .bool(observed.state["output"] != .null)]
+            if mode == "output-recovery" { result["start_failed_before_open"] = .bool(true) }
+            else { result["source_started"] = .bool(false) }
+            try write(.object(result), to: directory.appendingPathComponent("result.json"))
             print("PASS real native \(mode) regression; retained: \(directory.path)")
         } catch {
             if let snapshot = store.snapshot { try? write(snapshot.root, to: directory.appendingPathComponent("failure-snapshot.json")) }
@@ -110,6 +116,73 @@ struct BatchIntegrationTests {
             return
         }
         throw RegressionFailure.message("Missing visible control \(label) among \(lines.map(\.string))")
+    }
+
+    @MainActor
+    static func outputRecoveryWindow(_ store: ControllerStore, directory: URL) throws {
+        let file = directory.appendingPathComponent("recovery.wav")
+        try silentWAV().write(to: file, options: .withoutOverwriting)
+        store.appendFiles([file])
+        try waitStore(store) { store.flag("queue_edit_available") && store.value("queue")["entries"].array.count == 1 }
+        let entry = store.value("queue")["entries"].array[0]["id"]
+        if store.value("queue")["selected"] != entry {
+            try require(store.command("queue_edit", method: "queue.select", fields: ["id": entry]), "Select the generated track")
+            try waitStore(store) { store.value("queue")["selected"] == entry && store.flag("queue_edit_available") }
+        }
+        // The system route with strict preservation fails in coreaudio::request before the SDK opener.
+        let output = JSONValue.object([
+            "backend": .string("core_audio"), "route": .string("system"),
+            "endpoint": .string("unopened-recovery-fixture"), "device_id": .string("window-fixture"),
+            "profile_id": .string("strict"), "period_frames": .uint(64), "buffer_frames": .uint(256),
+            "volume_mode": .string("software"), "fidelity": .string("strict_preservation")
+        ])
+        try require(store.command("control_edit", method: "output.select", fields: ["output": output]), "Select synthetic output")
+        try waitStore(store) { store.snapshot?.state["output"] == output && store.flag("control_edit_available") }
+        try require(store.command("control_edit", method: "output.consent", fields: [
+            "device_id": output["device_id"], "profile_id": output["profile_id"]]), "Approve this private selection")
+        try waitStore(store) { store.snapshot?.state["output_consented"].bool == true && store.value("queue")["selected"] == entry && store.flag("queue_edit_available") }
+        guard let approved = store.snapshot else { throw RegressionFailure.message("Missing approved selection") }
+        try require(approved.state["muted"].bool, "Preparation must start muted")
+        try require(store.send("start_local", fields: ["takeover": .bool(false)], captured: approved), "Start muted local preparation")
+        try waitStore(store) { store.snapshot?.state["transport"].string == "failed" && store.value("output_recovery").string != nil }
+        guard let failed = store.snapshot else { throw RegressionFailure.message("Missing failed owner state") }
+        let state = failed.state
+        try require(state["error"].string == "FIDELITY_POLICY_CONFLICT", "The strict system route must fail before opening the SDK")
+        try require(state["output"] == output && state["muted"].bool && !state["output_consented"].bool, "Failure must retain the selected output, mute and revoke consent")
+        try require(state["session_id"] != .null && state["software_gain_db"] == approved.state["software_gain_db"], "Retain the failed session without raising gain")
+        try require(state["playback"] == .null || state["playback"]["submitted_frames"].uint == 0, "No native submission")
+        let hosting = NSHostingView(rootView: ContentView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 680), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let labels = try recognizedText(in: hosting).map(\.string)
+        let visible = labels.joined(separator: " ")
+        for phrase in ["settings prevent playback", "Press Stop", "approve the output", "Review Output"] {
+            try require(visible.localizedCaseInsensitiveContains(phrase), "Missing visible recovery text: \(phrase). Observed \(visible)")
+        }
+        try require(store.value("discovery") == .null, "This fixture must never enumerate audio devices")
+        func startReceipt() -> JSONValue? {
+            store.value("receipts").array.first { $0["method"].string == "sessions.start" }
+        }
+        guard let request = startReceipt() else { throw RegressionFailure.message("Missing original local Start receipt") }
+        if request["outcome"]["status"].string != "failed" {
+            try require(store.send("reconcile", fields: ["request_id": request["request_id"]]), "Read the original Start result")
+            try waitStore(store) { startReceipt()?["outcome"]["status"].string == "failed" }
+        }
+        let error = startReceipt()?["outcome"]["error"] ?? .null
+        try require(error["code"].string == "FIDELITY_POLICY_CONFLICT" &&
+                    error["message"].string == "strict preservation rejects the float32 compatibility route",
+                    "Expected the Core Audio request constructor to refuse the system route")
+        try require(store.send("stop", captured: failed), "Use the normal Stop action on the failed session")
+        try waitStore(store) { store.snapshot?.state["session_id"] == .null && store.snapshot?.state["transport"].string == "idle" }
+        guard let idle = store.snapshot else { throw RegressionFailure.message("Missing idle state") }
+        try require(idle.state["output"] == output && idle.state["muted"].bool && !idle.state["output_consented"].bool, "Stop must preserve the selection and leave output muted and unapproved")
+        try require(idle.state["software_gain_db"] == state["software_gain_db"] && idle.root["output_recovery"] == .null, "Stop must not raise gain, and must clear the failure guidance")
+        try write(.object(["visible_text": .array(labels.map(JSONValue.string)), "failed_state": state,
+                           "idle_state": idle.state, "start_error": error, "owner_guidance": failed.root["output_recovery"]]),
+                  to: directory.appendingPathComponent("output-recovery.json"))
     }
 
     @MainActor
