@@ -4,6 +4,13 @@
   "acceptance": "AC-15",
   "requirement": "SRC-01",
   "result": "pass",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-01"
+  ],
+  "acceptance_ids": [
+    "AC-15"
+  ],
   "platform": "Linux x86_64",
   "conformance_record": "upnp-conformance.json",
   "engine": {

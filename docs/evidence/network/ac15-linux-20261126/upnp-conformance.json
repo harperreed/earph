@@ -4,8 +4,15 @@
   "acceptance": "AC-15",
   "requirement": "SRC-01",
   "result": "pass",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-01"
+  ],
+  "acceptance_ids": [
+    "AC-15"
+  ],
   "controller_record": "controller-results.json",
-  "controller_record_sha256": "6911cc7c59a91aae9118c2dd0db3f77714ecb184709b71132f851bec1714ad97",
+  "controller_record_sha256": "af58109e3e5a16e9977f81b92a6f5672de080b8383577294c15c95a0b26d6f55",
   "device": "UPnP MediaRenderer:1",
   "advertised_services": [
     "urn:schemas-upnp-org:service:AVTransport:1",
