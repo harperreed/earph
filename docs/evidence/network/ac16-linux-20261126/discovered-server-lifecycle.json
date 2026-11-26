@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "scope": "complete",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-02",
+    "SRC-05"
+  ],
+  "acceptance_ids": [
+    "AC-16"
+  ],
+  "title": "Native discovery, explicit pairing and playback on one private Music Assistant server",
+  "environment": "Linux x86_64, isolated internal bridge, no published ports or devices. Read-only containers used a generated private identity in a new D-Bus Secret Service. ALSA wrote stereo PCM to a paced software file.",
+  "build": {
+    "commit": "84fbc16cde076492bf67dd5956eccab2a3246f73",
+    "clean": true,
+    "source_inputs_sha256": "903f095f72f49e3fd9bd235ecbb2dc5b2f3b5283a706eb4c4ea4606f67b5b722",
+    "cargo_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+    "products": [
+      {
+        "name": "earph",
+        "sha256": "6e6d2061db26d73d728cfc4e272b605f500531a3292261124f346f2f85ed54ff"
+      },
+      {
+        "name": "earph-engine",
+        "sha256": "9010fbc1e98231ff4af2b13807e5a5998d0d09766b01dac4dfb2633f8207fbe9"
+      },
+      {
+        "name": "earph-credential-helper",
+        "sha256": "24809e3170baa0e05fa341c8f0876c9c844978c4dc643f1e3a648d7002ae510a"
+      }
+    ]
+  },
+  "server": {
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "music_assistant": "2.10.12",
+    "aiosendspin": "10.2.1"
+  },
+  "discovery": {
+    "service": "_sendspin-server._tcp.local.",
+    "interface_index": 2,
+    "native_backend": "Avahi D-Bus system service",
+    "port": 8927,
+    "path": "/sendspin",
+    "only_candidate_matched_private_server": true,
+    "independent_match": true,
+    "used_for": [
+      "earph sendspin pair --server URL",
+      "earph-engine owner --sendspin-server URL"
+    ],
+    "explicit_start": "sources.sendspin.start",
+    "separate_browse_probe": {
+      "cli_sha256": "b7e9da490d2701e321cd689480b9b0eae03f8ad1bdd7a41f4b6659dbe71b8222",
+      "absent_daemon_exit": 3,
+      "interrupt_exit": 130,
+      "owner_directory_created": false,
+      "connected_players_before_after": [
+        0,
+        0
+      ],
+      "registered_players_before_after": [
+        0,
+        0
+      ]
+    }
+  },
+  "negotiation": {
+    "roles": [
+      "player@v1",
+      "controller@v1"
+    ],
+    "formats": [
+      {
+        "codec": "pcm",
+        "channels": 2,
+        "sample_rate": 48000,
+        "bit_depth": 16
+      }
+    ],
+    "player_state_commands": [
+      "volume",
+      "mute"
+    ],
+    "written_stream_starts": 4,
+    "all_starts_matched_sole_offer": true,
+    "source_fixtures": "The same generated 44.1 kHz S16 WAV, 96 kHz S24 FLAC and 48 kHz S16 WAV as the linked baseline.",
+    "upstream_original_format": "Not declared to Earph. Received and opened formats were signed16 stereo at 48000 Hz."
+  },
+  "protocol": {
+    "stream_order": [
+      "stream/start",
+      "stream/end",
+      "stream/start",
+      "stream/clear",
+      "stream/end",
+      "stream/start",
+      "stream/end",
+      "stream/start",
+      "stream/end"
+    ],
+    "clear": "The pinned active SDK PushStream.clear() emitted stream/clear; owner anchors increased from two to three. The software backend reported zero held frames at that clear.",
+    "normal_transition": "Music Assistant Next and Seek ended and reopened the stream.",
+    "server_commands": [
+      {
+        "command": "volume",
+        "volume": 65
+      },
+      {
+        "command": "mute",
+        "mute": true
+      },
+      {
+        "command": "mute",
+        "mute": false
+      },
+      {
+        "command": "volume",
+        "volume": 100
+      }
+    ],
+    "restored_long_term_pair": true,
+    "reconnect_count": 1,
+    "teardown": {
+      "transport": "idle",
+      "phase": "closed",
+      "session": null,
+      "operator_exit": 0
+    }
+  },
+  "media_capture": {
+    "bytes": 2050428,
+    "sha256": "281449aea862436a1d4a3cd2cd53a6283913f4130dc15f12cd615af70a76bef9",
+    "namespace_export_hashes_match": true,
+    "format": "stereo S16LE at 48000 Hz",
+    "frames_at_end_and_reconnected_idle": [
+      393911,
+      393911
+    ],
+    "post_reconnect_frames": 118696,
+    "all_samples_from_reconnected_idle_through_retirement": [
+      {
+        "channel": 0,
+        "first_zero_frames": 11897,
+        "remaining_frames": 106799,
+        "maximum_absolute_error_s16": 1.98244
+      },
+      {
+        "channel": 1,
+        "first_zero_frames": 11897,
+        "remaining_frames": 106799,
+        "maximum_absolute_error_s16": 1.98244
+      }
+    ],
+    "model": "Each channel began with exact zeros. Every remaining sample matched the fresh 3000 Hz sine at 4578.5 S16 units peak, within two units. The phase starts at 2\u03c0/16 for the first nonzero sample.",
+    "markers": [
+      {
+        "stage": "wav",
+        "hz": 750,
+        "windows": 42
+      },
+      {
+        "stage": "flac",
+        "hz": 1500,
+        "windows": 26
+      },
+      {
+        "stage": "seeked-flac",
+        "hz": 2250,
+        "windows": 119
+      },
+      {
+        "stage": "reconnected-playing",
+        "hz": 3000,
+        "windows": 99
+      }
+    ],
+    "window_method": "Nonoverlapping 1024-frame windows. Classify a marker if its normalized DFT energy is at least 80%. Count exact zero separately. Align each span to the previous snapshot frame."
+  },
+  "upstream": {
+    "server_queue_unchanged": true,
+    "entries": 3,
+    "boundary": "Music Assistant advanced and sought its three-entry queue in this run. The linked AC-19 record measured Earph CLI and GUI Next and Seek against the same server release."
+  },
+  "limits": [
+    "The advertised and negotiated wire format stayed fixed. The source fixtures changed file codec, rate and depth. Native FLAC or Opus transport falls outside this offer.",
+    "The software sink cannot establish physical presentation timing."
+  ],
+  "references": [
+    {
+      "path": "docs/evidence/network/ac16-linux-20261126/protocol-version-lock.json",
+      "sha256": "9970cbd134353ab0a9346b799e8c761539714315670dbc81c33b0d4a9fa0c836"
+    },
+    {
+      "path": "docs/evidence/network/ac16-linux-20261126/sendspin-transcript.json",
+      "sha256": "5647d12b749b8f06d9f3e2ec5e4c3502d5d8335d15fda9046520ab6c436be841"
+    },
+    {
+      "path": "docs/evidence/network/ac19-linux-20261126/queue-authority-events.json",
+      "sha256": "7921fb22e90a5e95ab4051a6b2867db12e0ae357e201c9a71ac361339aff5a20"
+    },
+    {
+      "path": "docs/evidence/network/ac16-macos-bonjour-20261126/sendspin-discovery.json",
+      "sha256": "82b21c2e634c686aa42cf2b46d563db3c850db5f5e76024f5b7c883bc9300ab9"
+    }
+  ],
+  "raw_receipts": {
+    "events": "b6948f1d9825d0dc6f68fcd54ac0864acdb334cef1a74a9170c8a7180b8fe15c",
+    "server-events.json": "6210f21f1b07bd0f60899c38cebeb78b76c00dd525aa1f3ee19b1fc8a47c52e4",
+    "marker-analysis.json": "8c885898b94a4045304288b2870e82ab6552cc53023c4db6ae16aa71f2f6558d"
+  }
+}
