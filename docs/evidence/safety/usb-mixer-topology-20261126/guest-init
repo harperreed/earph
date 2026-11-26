@@ -1,0 +1,43 @@
+#!/bin/sh
+# ABOUTME: Bind each guest playback node to sysfs, USB class descriptors and mixer readback.
+# ABOUTME: Keep sysfs read-only and check the surviving playback node after selected removal.
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/null >/dev/console 2>&1
+trap 'rc=$?; echo "USB_GUEST_EXIT=$rc"; poweroff -f' EXIT
+set -eu
+mount -t proc proc /proc
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+mount -t tmpfs -o size=8m,mode=1777,nosuid,nodev tmpfs /tmp
+while read -r module; do insmod "$module"; done </modules/order
+n=0
+while [ ! -e /sys/class/sound/pcmC1D0p ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n+1)); done
+echo "GUEST $(uname -r) $(uname -m) network=$(ls /sys/class/net)"
+for pcm in /sys/class/sound/pcmC*D*p; do
+  name=$(basename "$pcm")
+  number=${name#pcmC}
+  card=${number%%D*}
+  path=$(readlink -f "$pcm")
+  current=$path
+  while [ "$current" != / ] && [ ! -r "$current/idVendor" ]; do current=$(dirname "$current"); done
+  test -r "$current/serial"
+  serial=$(cat "$current/serial")
+  case "$serial" in
+    EARPH-SYNTH-A) selected=$card; selected_sys=$current;;
+    EARPH-SYNTH-B) other=$card;;
+    *) exit 1;;
+  esac
+  echo "DEVICE serial=$serial vid=$(cat "$current/idVendor") pid=$(cat "$current/idProduct") pcm=$path ctl=$(readlink -f "/sys/class/sound/controlC$card")"
+  echo "STREAM_BEGIN $serial"
+  cat "/proc/asound/card$card/stream0"
+  echo "STREAM_END $serial"
+  echo "MIXER_BEGIN $serial"
+  cat "/proc/asound/card$card/usbmixer"
+  echo "MIXER_END $serial"
+  echo "USB_BYTES_BEGIN $serial"
+  busybox od -An -v -t x1 "$current/descriptors"
+  echo "USB_BYTES_END $serial"
+done
+test "$selected" != "$other"
+ALSA_CONFIG_PATH=/etc/alsa.conf /bin/read-controls "hw:$selected" "hw:$other" "$selected_sys/idVendor"
+for pcm in /sys/class/sound/pcmC*D*p; do echo "AFTER_PCM $(readlink -f "$pcm")"; done
