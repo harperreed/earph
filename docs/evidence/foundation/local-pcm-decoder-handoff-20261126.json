@@ -43,7 +43,15 @@
       "docs/evidence/foundation/ordinary-pcm-render-step-20261126/summarize.py": "d0fb38e47adcd0ba7c414d4b17d821366cf752d1243bff935a784c1cfa04e0cc",
       "docs/evidence/foundation/ordinary-pcm-render-step-20261126/whole_step.rs": "96fe70333a81fb184b0a643a673ba52ea9e4acc3e486c882d2cde8f90352d034"
     },
-    "reproduction": "Use docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify with the product commit, a fresh output directory and the existing private Linux test runner."
+    "reproduction": "Use docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify with the product commit, a fresh output directory and the existing private Linux test runner.",
+    "resumed_syscall_summary": {
+      "revision": "c856f4611a6906096e6665234dd301b5e221604e",
+      "path": "docs/evidence/foundation/ordinary-pcm-render-step-20261126/summarize.py",
+      "sha256": "15de7599e2d3f9274935909738d1c0ff77a34ab9ce87f7f7731451da40f0472b",
+      "baseline_summary_sha256": "ec5cfbc03357cc27bc17ad5455064346cb322b1424c7e7bbb900191ba235ccb4",
+      "candidate_summary_sha256": "a7415d5240e12e66aa1cfe3e13ed89cde897d9d54a7ecb07acbd2e88b0d14280",
+      "reproduction": "Run the corrected summarize.py with each retained operator output directory. The baseline summary reproduces byte for byte. Each trace contains 1,535 successful capture writes totaling 393,220 bytes."
+    }
   },
   "measurement": {
     "steps": 1540,
@@ -116,8 +124,8 @@
       {
         "step": "cached_write",
         "syscall_group": "capture_write",
-        "calls": 1348,
-        "bytes": 345088
+        "calls": 1362,
+        "bytes": 348672
       },
       {
         "step": "cached_write_and_release",
@@ -134,8 +142,8 @@
       {
         "step": "refill_and_write",
         "syscall_group": "capture_write",
-        "calls": 73,
-        "bytes": 18688
+        "calls": 85,
+        "bytes": 21760
       },
       {
         "step": "refill_and_write",
@@ -143,7 +151,13 @@
         "calls": 85,
         "bytes": 0
       }
-    ]
+    ],
+    "source_read_bytes_on_other_threads": 377904,
+    "successful_capture_writes": 1535,
+    "capture_write_bytes": 393220,
+    "pending_steps": 0,
+    "all_eight_traced_threads_exited_zero": true,
+    "syscall_accounting": "Combine each unfinished syscall entry with its resumed return on the same thread. Attribute the returned bytes to the entry's measured interval. The baseline operator's raw summary omits 26 split capture writes."
   },
   "behavior": [
     "A real stereo WAV returned its signed samples and exact seek suffix under a new stream epoch. A cancelled pending successor never supplied the replacement reader.",
@@ -190,6 +204,7 @@
     "The whole-step counter measures Rust allocations and frees on the rendering thread. The syscall trace identifies file I/O by descriptor path and thread; the source and output use distinct files.",
     "The allocation interval covers one established local WAV through the full native drain. It excludes track-change metadata, successor admission, event construction, native C allocator traffic, and graph or network sources.",
     "The held-source regression uses a deterministic barrier before a regular-file open. A stalled filesystem call retains its memory reservation until it returns. Actual physical-media stalls were outside this run.",
-    "This virtual output qualifies software boundaries. Physical devices, operating-system cache misses, worst-case latency and real-time scheduling remain unmeasured."
+    "This virtual output qualifies software boundaries. Physical devices, operating-system cache misses, worst-case latency and real-time scheduling remain unmeasured.",
+    "The ordinary measured run had no Pending iterations. Separate held-source tests prove continued playback and bounded EOF refusal. Their Pending steps have no allocation trace."
   ]
 }
