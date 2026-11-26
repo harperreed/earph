@@ -1654,6 +1654,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/queue-read-fence-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2355,6 +2359,10 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/queue-read-fence-macos-20261126.json",
         "scope": "scoped"
       }
     ],

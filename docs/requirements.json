@@ -1346,7 +1346,8 @@
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
-        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "evidence/desktop/queue-read-fence-macos-20261126.json"
       ]
     },
     {
@@ -2719,7 +2720,8 @@
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
-        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "evidence/desktop/queue-read-fence-macos-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
