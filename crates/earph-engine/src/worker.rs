@@ -1244,6 +1244,10 @@ impl Playback {
         self.prefetch(events)
     }
     fn observe(&mut self) -> Result<PlaybackObservation, EngineError> {
+        let counters = self.refresh_local_counters()?;
+        Ok(self.observation(counters))
+    }
+    fn refresh_local_counters(&mut self) -> Result<Counters, EngineError> {
         let progress = self.output.progress()?;
         if let Some(stream) = self.pipeline.as_mut().and_then(|p| p.stream_render_mut()) {
             if let Some(restart) = progress.restart_cursor {
@@ -1257,7 +1261,7 @@ impl Playback {
         }
         self.last_counters = progress;
         self.last_counter_epochs = self.native_epochs;
-        Ok(self.observation(progress))
+        Ok(progress)
     }
     fn failure_observation(&self) -> PlaybackObservation {
         if let Some((_, observation)) = self.cancelled_control_observation() {
@@ -1741,10 +1745,7 @@ impl Playback {
                     self.sequence += 1;
                 }
                 self.load.tick();
-                let observation = self.observe()?;
-                if let Ok(mut latest) = self.progress.try_lock() {
-                    *latest = Some((self.epochs(), observation.into()));
-                }
+                self.publish_local_progress()?;
             }
             None => self.output.wait()?,
         }
@@ -1754,9 +1755,13 @@ impl Playback {
         if self.is_network() {
             return self.network_progress(events);
         }
-        let observation = self.observe()?;
+        self.publish_local_progress()
+    }
+    fn publish_local_progress(&mut self) -> Result<(), EngineError> {
+        // The output and graph need their restart frontiers even when the host holds a sample.
+        let counters = self.refresh_local_counters()?;
         if let Ok(mut latest) = self.progress.try_lock() {
-            *latest = Some((self.epochs(), observation.into()));
+            *latest = Some((self.epochs(), self.observation(counters).into()));
         }
         Ok(())
     }
@@ -6118,10 +6123,13 @@ pub(crate) mod tests {
         use super::*;
         use earph_core::session::{OutputActivity, OutputActivityBoundary, OutputActivityScope};
 
+        use std::{cell::Cell, rc::Rc};
+
         // Only diagnostic samples are controlled. Decoding, output, and cleanup use real ALSA null.
         struct ControlledActivity {
             inner: Box<dyn Output>,
             sample: Arc<Mutex<OutputActivity>>,
+            reads: Rc<Cell<usize>>,
             close_failure: bool,
             cancel_during_close: Option<Arc<AtomicBool>>,
         }
@@ -6136,6 +6144,7 @@ pub(crate) mod tests {
                 self.inner.observation()
             }
             fn activity(&self) -> Option<OutputActivity> {
+                self.reads.set(self.reads.get() + 1);
                 Some(*self.sample.lock().unwrap())
             }
             fn write(
@@ -6183,7 +6192,8 @@ pub(crate) mod tests {
             mut playback: Playback,
             close_failure: bool,
             cancel_during_close: bool,
-        ) -> (Playback, Arc<Mutex<OutputActivity>>) {
+        ) -> (Playback, Arc<Mutex<OutputActivity>>, Rc<Cell<usize>>) {
+            let reads = Rc::new(Cell::new(0));
             let sample = Arc::new(Mutex::new(OutputActivity {
                 scope: OutputActivityScope::OutputInstanceAcrossNativeReopens,
                 measurement_boundary: OutputActivityBoundary::CoreAudioSdkEntryCalls,
@@ -6198,15 +6208,65 @@ pub(crate) mod tests {
             playback.output = Box::new(ControlledActivity {
                 inner: playback.output,
                 sample: sample.clone(),
+                reads: reads.clone(),
                 close_failure,
                 cancel_during_close: cancel_during_close.then(|| playback.cancel.clone()),
             });
-            (playback, sample)
+            (playback, sample, reads)
+        }
+        #[test]
+        fn held_reader_skips_pcm_projection_but_keeps_native_counters_current() {
+            for streaming in [false, true] {
+                let (current, events, _receiver) = if streaming {
+                    streaming_playback_frames(8193)
+                } else {
+                    prepared_nonzero_frames(8193)
+                };
+                let (mut current, _, reads) = attach(current, false, false);
+                current.settings.snapshot.muted = false;
+                current.set_gain().unwrap();
+                let progress = current.progress.clone();
+                let reader = progress.lock().unwrap();
+                for _ in 0..256 {
+                    assert!(!current.step(&events).unwrap());
+                    if current.last_counters.submitted > 0 {
+                        break;
+                    }
+                }
+                let submitted = current.last_counters.submitted;
+                assert!(submitted > 0);
+                assert_eq!(current.last_counter_epochs, current.native_epochs);
+                assert_eq!(submitted, current.output.progress().unwrap().submitted);
+                assert_eq!(
+                    reads.get(),
+                    0,
+                    "projected a sample while its reader held the slot"
+                );
+                drop(reader);
+
+                for _ in 0..256 {
+                    assert!(!current.step(&events).unwrap());
+                    if current.last_counters.submitted > submitted {
+                        break;
+                    }
+                }
+                let latest = progress.lock().unwrap();
+                let (_, LocalPlaybackObservation::Pcm(observation)) = latest.as_ref().unwrap()
+                else {
+                    panic!("expected resumed PCM progress");
+                };
+                assert!(observation.submitted_frames > submitted);
+                assert_eq!(
+                    observation.submitted_frames,
+                    current.last_counters.submitted
+                );
+                assert!(reads.get() > 0);
+            }
         }
         #[test]
         fn cancellation_refreshes_activity_without_replacing_the_retained_source_prefix() {
             let (current, _, _, _) = staged_streaming_playback();
-            let (mut current, sample) = attach(current, false, false);
+            let (mut current, sample, _) = attach(current, false, false);
             let before = current.failure_observation();
             current.control_stop_observation = Some((current.epochs(), before.clone()));
             current.stream_position = 0;
@@ -6219,7 +6279,7 @@ pub(crate) mod tests {
         #[test]
         fn lifecycle_pressure_preserves_the_pcm_close_fault_and_stop_binding() {
             let (current, events, receiver, _) = staged_streaming_playback();
-            let (current, _) = attach(current, true, false);
+            let (current, _, _) = attach(current, true, false);
             let settings = current.failure_context(None);
             let view = current.view.clone();
             let mut playback = Some(ActiveSource::Pcm(Box::new(current)));
@@ -6264,7 +6324,7 @@ pub(crate) mod tests {
         #[test]
         fn natural_completion_retains_the_closed_activity_sample() {
             let (current, events, _receiver) = streaming_playback();
-            let (mut current, sample) = attach(current, false, false);
+            let (mut current, sample, _) = attach(current, false, false);
             for _ in 0..1024 {
                 if current.step(&events).unwrap() {
                     break;
@@ -6294,7 +6354,7 @@ pub(crate) mod tests {
             for close_failure in [false, true] {
                 for path in ["stop", "action", "step", "cancel_step", "cancel"] {
                     let (current, events, receiver, _) = staged_streaming_playback();
-                    let (current, sample) = attach(current, close_failure, false);
+                    let (current, sample, _) = attach(current, close_failure, false);
                     let before = current.failure_observation();
                     let settings = current.failure_context(None);
                     let view = current.view.clone();
@@ -6396,7 +6456,7 @@ pub(crate) mod tests {
         #[test]
         fn sampling_after_close_keeps_the_original_cancellation_admission_point() {
             let (current, events, receiver, _) = staged_streaming_playback();
-            let (mut current, sample) = attach(current, false, true);
+            let (mut current, sample, _) = attach(current, false, true);
             let mut stopped = None;
             let mut terminal = None;
             let error = EngineError::new(ErrorCode::InternalFault, "controlled source failure");
