@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "evidence_id": "compatible-local-pcm-renderer-ownership-20261126",
+  "date_utc": "2026-11-26",
+  "product_source": "b046bf91129283f63d87fab047e426d366db3354",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "outcome": "All 1,547 measured renderer calls used zero Rust heap operations. That includes the live successor reservation, seven pending calls, and the call that retired the first source and submitted the second one. Both source payloads matched the entire 393,220-byte ALSA capture.",
+  "baseline": {
+    "source": "61d376474c101031be41fd0a86716725a85439d5",
+    "receipt_commit": "5780bf976397b18461c46dcfa54d837ad6387c31",
+    "record": "docs/evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
+    "record_sha256": "1817d6454f7fd934c146058840d7526961f45374e90e9f2782ff63b78772abff",
+    "steps": 1548,
+    "allocation_events": {
+      "reserve": [
+        11,
+        0
+      ],
+      "ready_switch_and_first_submit": [
+        6,
+        5
+      ]
+    },
+    "units": "Each pair gives renderer Rust allocations and frees. The baseline also failed the zero-heap predicate applied to its retained trace."
+  },
+  "fixture": {
+    "environment": "Linux x86-64 debug test, Rust 1.98.1. One private ALSA file output over null, stereo signed16 at 48 kHz, period 64 and buffer 256 frames. Gain was 0 dB, with zero ramp frames and no DSP graph.",
+    "control": "While the first source played, the fixture appended the second through the core queue and published the updated queue. A third private WAV occupied the second decoder lane until four EOF polls elapsed. The fixture operated below its actual lane-refusal deadline.",
+    "steps": 1547,
+    "submitted_frames": 98305,
+    "observations_checked": 51,
+    "sources": [
+      32769,
+      65536
+    ],
+    "input_payload_sha256": [
+      "efc6a946ea5d6776dd1b5a723f37973904b1ab0fc10aa60a12d1f4fedf873255",
+      "832133345337d683a50d1bed51eba9009b81a451dc957896bf91abcd22ced4a9"
+    ],
+    "output_sha256": "d82f78dac79cbc44dc139d16807cd65981e58bea625dadbff3a82dbfa8919292",
+    "bytes": 393220,
+    "byte_checks": "The verifier compared all bytes to the two independent WAV payloads. A separate cmp compared the new capture to the retained baseline capture.",
+    "boundary_stereo_samples": {
+      "first": [
+        1200,
+        2200
+      ],
+      "before_join": [
+        1214,
+        2279
+      ],
+      "after_join": [
+        -4200,
+        -5200
+      ],
+      "last": [
+        -4227,
+        -5260
+      ]
+    }
+  },
+  "measurement": {
+    "events": {
+      "reserved": 1,
+      "ready": 1,
+      "switched": 1,
+      "first_successor_write": 1,
+      "pending": 7
+    },
+    "transitions": [
+      {
+        "step": 16,
+        "phase": "reserve_successor",
+        "alloc": 0,
+        "free": 0,
+        "before": 1024,
+        "after": 1088,
+        "events": [
+          "reserved"
+        ]
+      },
+      {
+        "step": 520,
+        "phase": "ready_and_switch",
+        "alloc": 0,
+        "free": 0,
+        "before": 32769,
+        "after": 32833,
+        "events": [
+          "ready",
+          "switched",
+          "first_successor_write"
+        ]
+      }
+    ],
+    "renderer_allocations": 0,
+    "renderer_frees": 0,
+    "renderer_tid": "1910375",
+    "renderer_source_file_reads": 0,
+    "renderer_futex_waits": 0,
+    "renderer_futex_wakes": 89,
+    "source_reads": [
+      {
+        "render_thread": false,
+        "thread": "1910376",
+        "source": "first",
+        "calls": 5,
+        "bytes": 115760
+      },
+      {
+        "render_thread": false,
+        "thread": "1910377",
+        "source": "second",
+        "calls": 17,
+        "bytes": 262216
+      }
+    ],
+    "capture_writes": {
+      "calls": 1791,
+      "bytes": 393220
+    },
+    "traced_threads_exited_zero": 5,
+    "step_classes": [
+      {
+        "class": "backend_drain",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "cached_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1364,
+        "submitted_frames": 87296
+      },
+      {
+        "class": "cached_write_and_release",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 86,
+        "submitted_frames": 5441
+      },
+      {
+        "class": "eof_or_idle",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "first_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "graph_tail",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "held_successor_pending",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 4,
+        "submitted_frames": 0
+      },
+      {
+        "class": "ready_and_switch",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "refill_and_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 84,
+        "submitted_frames": 5376
+      },
+      {
+        "class": "reserve_successor",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "source_pending",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 3,
+        "submitted_frames": 0
+      }
+    ],
+    "source_pending": "Steps 513–516 held the successor lane and steps 517–519 followed its release. Each returned with 32,769 frames submitted and zero heap operations. The next call emitted readiness, changed source identity and submitted the first 64 successor frames."
+  },
+  "qualification": {
+    "linux": [
+      "165 engine worker tests passed, including bounded event pressure, DSD and Sendspin cases.",
+      "8 core queue tests passed. The 128-byte UTF-8 identifier round-tripped and shared its allocation across clones.",
+      "5 real owner cases passed with compatible append, pause/seek/resume, streaming graph join/tail, exact seek suffix and Stop preservation.",
+      "Core and Engine strict all-target Clippy passed."
+    ],
+    "macos": [
+      "Native arm64 ran 3 real-file decoder ownership tests, 2 queue publication tests and 8 core queue tests. The empty/retired lane cases used a private WAV.",
+      "Core and Engine strict all-target Clippy passed. macOS did not run the Linux ALSA join measurement."
+    ],
+    "regressions": [
+      "The original queue ID failed the clone-sharing assertion on macOS. Its replacement preserved the public string format and passed.",
+      "A 64-entry DSD fixture at its byte limit accepted preparation under the old size expression. The corrected admission check charged reference storage and returned ResourceBudgetExceeded before a capture file appeared.",
+      "The decoder reuse test retired a reader with an outstanding packet and unread output. Its replacement received its own epoch and exact seek suffix. A dropped pending reader did not cancel the active one."
+    ],
+    "preliminary_checks": "The first Mac Clippy run identified a Linux-only unused test helper. The next strict run found a missing start-v1 contract fixture in the private sparse checkout. The scoped helper and matching tracked input were restored before the final green checks."
+  },
+  "implementation": [
+    "Each decoder lane allocates its bounded packet and seek channels once. Its decoder discards remaining replies and seeks on retirement and waits for any exported packet before reusing those channels.",
+    "Queue entries and identities use shared immutable storage while lifecycle events and rewind spans retain their own references. Local decoding keeps the reader inline."
+  ],
+  "limits": [
+    "Counts cover Rust allocator calls and frees on the test thread during each real Playback::step. Source preparation, control-side publication, shutdown, native C heap traffic and independent decoder-thread allocations were outside those counters.",
+    "Linux traced selected file I/O and futex operations. A file-backed capture performed ordinary writes. This single workload establishes neither a hard time bound nor OS cache, device or callback timing.",
+    "Both inputs were compatible local fixed-rate PCM. Other source kinds, active graph transitions and physical DACs require their own whole-path measurements."
+  ],
+  "operator": {
+    "command": "Run the adjacent qualify with the product commit, fresh output directory and private Linux runner. Use the serialized Rust 1.98.1 offline environment.",
+    "wrapper_sha256": "e0df66f751dd96fe69d2db53b8dae6db946d828d75a2c0f42dc653248f335260",
+    "driver_sha256": "fdb272cd7c2c78f80a7775d88a6557b754f9f84c427d3ff2a4e432a7f5881407",
+    "whole_step_fixture_sha256": "cb9b3fbd9460fb8686f9f4bc112156f0aef36e7ade218ec89522c84ec3f1b41c",
+    "syscall_parser_sha256": "15de7599e2d3f9274935909738d1c0ff77a34ab9ce87f7f7731451da40f0472b",
+    "byte_and_transition_verifier_sha256": "062b2af0b0c6870dc2687c107531065242b8f07b7124904681eaac25e20a8d9c"
+  },
+  "private_artifact_sha256": {
+    "linux-dsd-red.log": "58d79ef79bbca6c3e92deda4326e64118b77f11a54871a232a2f93af3aaebb5a",
+    "linux-worker.log": "dffee543dff782b078fbb3b0eb781f0f77500fe54fe4460e356448dc437cabdb",
+    "linux-queue.log": "1dcd81128787adabab0610169bc2b210a699c571bfec74535361a18800b46b75",
+    "linux-real-owner.log": "d46e1d2447c7438e0168b1d5b308dfe6426d7ad2446792195fa861f8f5ab29ce",
+    "linux-clippy.log": "42f414234f2da5c5b648d58d0ecf92da66b2283660645ebd6936f81bf48ef569",
+    "linux-join-trace.log": "2bcb7d18244f023c85d4c17342f125dbb144d74b772d7d203e3bcdf39c449099",
+    "whole-join-baseline.log": "f983b05c59255ac33ab0a76138f421e08f4390a4c0cb816a95ba1763bed64667",
+    "mac-red.log": "55cda4a8631e057af3af912a3d61961e95bbaabd227ca16d4c8a8f7816867792",
+    "mac-green.log": "a653d97d479adda60e92fb46ddabac1cadd15bbc35018294e423396785f156f7",
+    "mac-checked.log": "abdc0dda1e2366bc3cf88d9be883b3e7fa368c9f4c8643bedcf227dfdce6df95",
+    "mac-final.log": "b8748241cbe6e434645509dd05070c73690313377f31c5693d210e62acbe3e46",
+    "final/join.json": "5ea4bd3cb0826908fecac6befc76d1997e972feef90513fc88770ebd47764139",
+    "final/run/syscalls.log": "f992a4933e10e6819997ee629b43163b1db3cc068aa3b565d94a9b6082184159",
+    "final/run/measured.log": "9ac310da4256feb49a32a31397efa011214b95c67c4d104fe26d0e0ee6997b2a",
+    "final/run/worker-test": "d28802efa6b6b3760ac9038a3911e32de96338cfbcfc6b349d244c720e0a3ca0",
+    "final/run/summary.json": "e90c3b09dc31779985d835d3d25c4e09565319c843ece4d2298e2471fe20fbc2",
+    "final/run/build.log": "28c0bc5dcbbb457e9a296733f21e165048e2dcfc05ed8feb7a0839c761c8a382"
+  }
+}

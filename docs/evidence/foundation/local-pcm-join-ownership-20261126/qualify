@@ -1,0 +1,27 @@
+#!/bin/bash
+# ABOUTME: Measure an Engine revision with the frozen compatible-join workload and allocator.
+# ABOUTME: Fail if the renderer uses the Rust heap or reads either input file during the join.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+    echo 'usage: qualify PRODUCT_COMMIT NEW_OUTPUT_DIR PRIVATE_RUNNER' >&2
+    exit 2
+fi
+umask 077
+revision=$(git rev-parse "$1^{commit}")
+runner=$(realpath "$3")
+mkdir "$2"
+out=$(cd "$2" && pwd)
+mkdir "$out/operator"
+base=docs/evidence/foundation/ordinary-pcm-render-step-20261126
+join=docs/evidence/foundation/compatible-pcm-render-steps-20261126
+for file in qualify summarize.py; do
+    git show "c856f4611a6906096e6665234dd301b5e221604e:$base/$file" > "$out/operator/$file"
+done
+git show "5780bf976397b18461c46dcfa54d837ad6387c31:$join/whole_step.rs" > "$out/operator/whole_step.rs"
+git show "5780bf976397b18461c46dcfa54d837ad6387c31:$join/verify.py" > "$out/verify.py"
+chmod 700 "$out/operator/qualify"
+"$out/operator/qualify" "$revision" "$out/run" "$runner"
+uv run --offline --no-project --python /usr/bin/python3 "$out/verify.py" "$out" > "$out/join.json"
+jq -e '.tracked_allocations == 0 and .tracked_frees == 0 and
+    (.source_reads | all(.render_thread == false)) and
+    .capture_writes.bytes == .captured_bytes and .declared_events.pending >= 4' "$out/join.json"
