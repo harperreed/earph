@@ -660,20 +660,21 @@ fn retained_versions_order_by_number_and_earlier_directories_survive_uninstall()
     assert!(!prefix.join("share/earph").exists() && !prefix.join("bin").exists());
 }
 
+fn harness(arguments: &[&str]) -> (Option<i32>, serde_json::Value) {
+    let output = Command::new(env!("CARGO_BIN_EXE_earph-harness"))
+        .args(arguments)
+        .output()
+        .unwrap();
+    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    (output.status.code(), reply)
+}
+
 #[test]
 fn command_line_prints_plans_results_and_structured_refusals() {
     let root = support::TestDir::new();
     let home = fs::canonicalize(&root.0).unwrap();
     let prefix = prefix(&home);
     let v1 = package(&home, &prefix, "v1", None);
-    let harness = |arguments: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_earph-harness"))
-            .args(arguments)
-            .output()
-            .unwrap();
-        let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        (output.status.code(), reply)
-    };
     let (package, target) = (v1.to_str().unwrap(), prefix.to_str().unwrap());
     let install = ["package-install", "--package", package, "--prefix", target];
     let (code, reply) = harness(&[&install[..], &["--dry-run"]].concat());
@@ -717,19 +718,22 @@ fn fixture_owner_waits_for_stop_file() {
 #[test]
 fn fixture_player_quit_writes_stop_file() {
     let exe = env::current_exe().unwrap();
-    if exe.file_name().unwrap() == "earph" && exe.with_file_name("obey-quit").exists() {
+    if exe.file_name().unwrap() != "earph" {
+        return;
+    }
+    if let Ok(marker) = fs::read_to_string(exe.with_file_name("hold-helper")) {
+        fs::write(&marker, std::process::id().to_string()).unwrap();
+        std::thread::sleep(Duration::from_secs(9));
+        fs::write(marker, "expired without being stopped").unwrap();
+    } else if exe.with_file_name("obey-quit").exists() {
         fs::write(exe.with_file_name("stop"), b"").unwrap();
     }
 }
 
-#[test]
-fn running_owner_blocks_changes_until_it_stops() {
-    let root = support::TestDir::new();
-    let home = fs::canonicalize(&root.0).unwrap();
-    let prefix = prefix(&home);
+fn runnable_package(home: &Path, prefix: &Path) -> PathBuf {
     let bytes = fs::read(env::current_exe().unwrap()).unwrap();
     let executable = |name: &str| {
-        let product = package_fixture::product(&home, name);
+        let product = package_fixture::product(home, name);
         fs::write(&product.path, &bytes).unwrap();
         Product {
             byte_length: bytes.len() as u64,
@@ -745,6 +749,15 @@ fn running_owner_blocks_changes_until_it_stops() {
     request.linux_final_prefix = Some(prefix.to_str().unwrap().into());
     let v1 = home.join("v1");
     package::build(&request, &v1).unwrap();
+    v1
+}
+
+#[test]
+fn running_owner_blocks_changes_until_it_stops() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let v1 = runnable_package(&home, &prefix);
     let v2 = package(&home, &prefix, "v2", None);
     run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
     let installed = tree(&prefix);
@@ -791,6 +804,65 @@ fn running_owner_blocks_changes_until_it_stops() {
         tree(&prefix)[Path::new("bin/earph-engine")],
         tree(&v2)[Path::new("bin/earph-engine")]
     );
+}
+
+#[test]
+fn a_stalled_player_is_reaped_and_the_running_owner_and_prefix_survive() {
+    let root = support::TestDir::new();
+    let home = fs::canonicalize(&root.0).unwrap();
+    let prefix = prefix(&home);
+    let package = runnable_package(&home, &prefix);
+    run(Action::Install(&package), &prefix, &PLAIN).unwrap();
+    let marker = home.join("child-pid");
+    fs::write(
+        prefix.join("bin/hold-helper"),
+        marker.as_os_str().as_encoded_bytes(),
+    )
+    .unwrap();
+    let installed = tree(&prefix);
+    let mut owner = KillOnDrop(
+        Command::new(prefix.join("bin/earph-engine"))
+            .args(["--exact", "fixture_owner_waits_for_stop_file"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let stop = Options {
+        stop_owner: true,
+        ..PLAIN
+    };
+    let (code, reply) = harness(&[
+        "package-uninstall",
+        "--prefix",
+        prefix.to_str().unwrap(),
+        "--stop-owner",
+        "--dry-run",
+    ]);
+    assert_eq!((code, reply["status"].as_str()), (Some(0), Some("planned")));
+    assert!(!marker.exists());
+    let start = std::time::Instant::now();
+    let error = run(Action::Uninstall, &prefix, &stop).unwrap_err();
+    assert!(error.contains("quit helper timed out"), "{error}");
+    assert!(start.elapsed() >= Duration::from_secs(5));
+    let helper: u32 = fs::read_to_string(marker).unwrap().parse().unwrap();
+    assert_ne!(owner.0.id(), helper);
+    assert!(
+        !Path::new("/proc").join(helper.to_string()).exists(),
+        "helper or zombie survived"
+    );
+    assert!(owner.0.try_wait().unwrap().is_none());
+    assert_eq!(tree(&prefix), installed);
+    fs::remove_file(prefix.join("bin/hold-helper")).unwrap();
+    fs::write(prefix.join("bin/obey-quit"), b"").unwrap();
+    let (code, reply) = harness(&[
+        "package-uninstall",
+        "--prefix",
+        prefix.to_str().unwrap(),
+        "--stop-owner",
+    ]);
+    assert_eq!((code, reply["status"].as_str()), (Some(0), Some("pass")));
+    assert!(owner.0.wait().unwrap().success());
 }
 
 #[test]

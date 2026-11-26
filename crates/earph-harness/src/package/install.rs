@@ -29,7 +29,7 @@ const QUIT_WAIT: Duration = Duration::from_secs(5);
 
 pub struct Options<'a> {
     pub dry_run: bool,
-    /// Ask a running owner to quit through the installed `earph quit`; never signal a process.
+    /// Ask a running owner to quit. Only the helper spawned by this installer may be killed.
     pub stop_owner: bool,
     /// Passed to `earph quit` as `--runtime`; without it the player reads `EARPH_RUNTIME`.
     pub runtime: Option<&'a Path>,
@@ -352,6 +352,50 @@ fn host_accepts(manifest: &Manifest, prefix: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Bound the installed quit helper separately from the subsequent owner-exit check.
+fn run_quit_helper(command: &mut Command, player: &Path) -> Result<(), String> {
+    let mut child = io(command.spawn(), "run", player)?;
+    let deadline = Instant::now() + QUIT_WAIT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return Ok(()),
+            Ok(None) => {}
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => {
+                return Err(format!(
+                    "cannot check quit helper {}: {error}",
+                    player.display()
+                ));
+            }
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        std::thread::sleep(remaining.min(Duration::from_millis(50)));
+    }
+    let timeout = format!(
+        "quit helper timed out after five seconds: {}",
+        player.display()
+    );
+    // The child may exit between the last successful poll and the kill.
+    if let Err(error) = child.kill() {
+        match child.try_wait() {
+            Ok(Some(_)) => {}
+            Ok(None) => return Err(format!("{timeout}; cannot stop the quit helper: {error}")),
+            Err(check) => {
+                return Err(format!(
+                    "{timeout}; cannot stop the quit helper: {error}; cannot check it: {check}"
+                ));
+            }
+        }
+    }
+    child
+        .wait()
+        .map_err(|error| format!("{timeout}; cannot reap the quit helper: {error}"))?;
+    Err(format!("{timeout}; installation unchanged"))
+}
+
 fn identity(path: &Path) -> std::io::Result<(u64, u64)> {
     fs::metadata(path).map(|metadata| (metadata.dev(), metadata.ino()))
 }
@@ -580,7 +624,7 @@ impl Session<'_> {
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null());
-            io(quit.status(), "run", &player)?;
+            run_quit_helper(&mut quit, &player)?;
             let deadline = Instant::now() + QUIT_WAIT;
             loop {
                 running = processes(&all)?.0;
@@ -594,7 +638,7 @@ impl Session<'_> {
             return Ok(());
         }
         Err(format!(
-            "installed Earph processes are running: {}; quit Earph, or pass --stop-owner to request an owner shutdown. This tool never kills a process. Nothing changed",
+            "installed Earph processes are running: {}; quit Earph, or pass --stop-owner to request an owner shutdown. The installer leaves running products alone. Nothing changed",
             running.join(", ")
         ))
     }
