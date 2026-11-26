@@ -6,7 +6,7 @@ use earph_core::{
     control::{Command, CommandEnvelope, ControlLimits, Receipt, ReceiptStatus, decode_command},
 };
 use std::{
-    os::unix::net::UnixListener,
+    os::{fd::AsFd, unix::net::UnixListener},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -15,6 +15,23 @@ use std::{
     thread::{self, JoinHandle},
     time::Duration,
 };
+
+fn peer_matches_owner(socket: &impl AsFd, owner_uid: u32) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
+        getsockopt(socket, PeerCredentials).is_ok_and(|peer| peer.uid() == owner_uid)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        nix::unistd::getpeereid(socket).is_ok_and(|(uid, _)| uid.as_raw() == owner_uid)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = (socket, owner_uid);
+        false
+    }
+}
 
 pub(crate) struct Pending {
     pub command: CommandEnvelope,
@@ -49,6 +66,9 @@ impl Server {
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(_) => break,
                 };
+                if !peer_matches_owner(&stream, rustix::process::geteuid().as_raw()) {
+                    continue;
+                }
                 let result = transport::read_frame(&mut stream)
                     .and_then(|bytes| decode_command(&bytes, &ControlLimits::default()));
                 let mut written = None;
@@ -134,6 +154,16 @@ mod tests {
         fs,
         os::unix::{fs::DirBuilderExt, net::UnixStream},
     };
+
+    #[test]
+    fn a_connected_peer_must_match_the_expected_owner() {
+        let (peer, _client) = UnixStream::pair().unwrap();
+        let owner = rustix::process::geteuid().as_raw();
+        assert!(peer_matches_owner(&peer, owner));
+        assert!(!peer_matches_owner(&peer, owner ^ 1));
+        let directory = fs::File::open(std::env::temp_dir()).unwrap();
+        assert!(!peer_matches_owner(&directory, owner));
+    }
 
     #[test]
     fn an_uncertain_socket_response_does_not_confirm_a_stop_receipt() {

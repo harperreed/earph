@@ -5508,6 +5508,25 @@
     },
     {
       "features": [
+        "feature",
+        "memoffset",
+        "socket",
+        "user"
+      ],
+      "license_expression": "MIT",
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "sha256": "66e3ee1fa7f909ad3c612d556f2a0cdabcd809ad6e66f3b0605015ac64841b70"
+        }
+      ],
+      "manifest_sha256": "36654c48d8a7941649b643d42b15750a0dd024095f8670b3e928c503339eefe6",
+      "name": "nix",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "version": "0.31.3"
+    },
+    {
+      "features": [
         "default",
         "std"
       ],
