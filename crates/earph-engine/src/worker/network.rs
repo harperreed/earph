@@ -43,7 +43,30 @@ fn outcome_error(outcome: Option<Outcome>) -> Option<EngineError> {
         _ => None,
     }
 }
+#[derive(Default)]
+struct NetworkEvents {
+    progress_ticket: Arc<()>,
+}
+impl NetworkEvents {
+    fn publish(&self, sender: &SyncSender<Event>, event: NetworkEvent) -> Result<(), EngineError> {
+        if !matches!(event.kind, NetworkEventKind::Progress { .. }) {
+            return emit(sender, Event::Network(event, None));
+        }
+        if self.progress_pending() {
+            return Ok(());
+        }
+        match sender.try_send(Event::Network(event, Some(self.progress_ticket.clone()))) {
+            Ok(()) | Err(mpsc::TrySendError::Full(_)) => Ok(()),
+            Err(mpsc::TrySendError::Disconnected(_)) => Err(FAILED),
+        }
+    }
+    fn progress_pending(&self) -> bool {
+        // Only the worker creates tickets, and at most one delivery can hold another strong reference.
+        Arc::strong_count(&self.progress_ticket) > 1
+    }
+}
 pub(super) struct HttpSource {
+    events: NetworkEvents,
     worker: NetworkFlacWorker,
     pub context: Arc<NetworkSourceContext>,
     live: LiveBinding,
@@ -60,6 +83,7 @@ impl HttpSource {
         cancel: Arc<AtomicBool>,
     ) -> Result<Self, (EngineError, Self)> {
         let mut source = Self {
+            events: NetworkEvents::default(),
             worker: NetworkFlacWorker::new(),
             context,
             live,
@@ -204,15 +228,18 @@ pub(super) fn preparation_failed(
 ) -> Result<(), EngineError> {
     emit(
         events,
-        Event::Network(NetworkEvent {
-            binding: context.binding.clone(),
-            source_epochs: context.source_epochs,
-            output_epochs: settings.snapshot.epochs,
-            graph_epoch: settings.snapshot.graph_epoch,
-            device_epoch: settings.snapshot.device_epoch,
-            monotonic_ns: 0,
-            kind: NetworkEventKind::Failed { code: error.code },
-        }),
+        Event::Network(
+            NetworkEvent {
+                binding: context.binding.clone(),
+                source_epochs: context.source_epochs,
+                output_epochs: settings.snapshot.epochs,
+                graph_epoch: settings.snapshot.graph_epoch,
+                device_epoch: settings.snapshot.device_epoch,
+                monotonic_ns: 0,
+                kind: NetworkEventKind::Failed { code: error.code },
+            },
+            None,
+        ),
     )
 }
 pub(super) fn retire_owned(
@@ -332,8 +359,11 @@ impl Playback {
         )
     }
     fn network_context(&self) -> &NetworkSourceContext {
+        &self.http_source().context
+    }
+    fn http_source(&self) -> &HttpSource {
         match &self.current.file {
-            Reader::Http(source) => &source.context,
+            Reader::Http(source) => source,
             Reader::Local(_) => unreachable!("network source context"),
         }
     }
@@ -343,9 +373,9 @@ impl Playback {
         kind: NetworkEventKind,
     ) -> Result<(), EngineError> {
         let context = self.network_context();
-        emit(
+        self.http_source().events.publish(
             events,
-            Event::Network(NetworkEvent {
+            NetworkEvent {
                 binding: context.binding.clone(),
                 source_epochs: context.source_epochs,
                 output_epochs: if matches!(kind, NetworkEventKind::Failed { .. }) {
@@ -357,20 +387,24 @@ impl Playback {
                 device_epoch: self.settings.snapshot.device_epoch,
                 monotonic_ns: 0,
                 kind,
-            }),
+            },
         )
     }
     pub(super) fn observe_network(
         &mut self,
         lifecycle: NetworkLifecycle,
     ) -> Result<NetworkPlaybackObservation, EngineError> {
+        let progress = self.refresh_network_counters()?;
+        Ok(self.network_observation(progress, lifecycle))
+    }
+    fn refresh_network_counters(&mut self) -> Result<Counters, EngineError> {
         let progress = self.output.progress()?;
         if let Some(stream) = self.pipeline.as_mut().and_then(|p| p.stream_render_mut()) {
             stream.observe(progress.submitted, restart_cursor(progress)?)?;
         }
         self.last_counters = progress;
         self.last_counter_epochs = self.native_epochs;
-        Ok(self.network_observation(progress, lifecycle))
+        Ok(progress)
     }
     pub(super) fn network_observation(
         &self,
@@ -413,12 +447,17 @@ impl Playback {
         &mut self,
         events: &SyncSender<Event>,
     ) -> Result<(), EngineError> {
+        // Keep the native and DSP positions current even when the host still owns a previous sample.
+        let counters = self.refresh_network_counters()?;
+        if self.http_source().events.progress_pending() {
+            return Ok(());
+        }
         let lifecycle = if self.started {
             NetworkLifecycle::Playing
         } else {
             NetworkLifecycle::Ready
         };
-        let observation = self.observe_network(lifecycle)?;
+        let observation = self.network_observation(counters, lifecycle);
         self.emit_network(events, NetworkEventKind::Progress { observation })
     }
     pub(super) fn retire_network(
@@ -487,6 +526,117 @@ mod tests {
         ids::{OwnerId, RequestId, SessionId, ZoneId},
         session::Session,
     };
+
+    fn progress_event(frame: u64) -> NetworkEvent {
+        use earph_core::audio::{ChannelLayout, PcmRepresentation};
+        use earph_core::ids::StagedMediaId;
+        let binding = NetworkSourceBinding {
+            owner_id: OwnerId::new("owner").unwrap(),
+            session_id: SessionId::new("source").unwrap(),
+            media_id: StagedMediaId::new("staged-1").unwrap(),
+            source_generation: 1,
+            grant_generation: 1,
+        };
+        let epochs = Epochs::default().next_session().unwrap();
+        let format =
+            PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
+        let observation = NetworkPlaybackObservation {
+            binding: binding.clone(),
+            source_epochs: epochs,
+            output_epochs: epochs,
+            graph_epoch: 1,
+            device_epoch: 1,
+            lifecycle: NetworkLifecycle::Playing,
+            original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
+            format,
+            output_format: format,
+            total_frames: None,
+            source_position_frames: frame,
+            audible_source_position_frames: None,
+            submitted_frames: frame,
+            consumed_frames: None,
+            backend_delay_frames: None,
+            consumption_basis: "submitted",
+            input_peak: None,
+            output_peak: None,
+            modified: false,
+            backend: None,
+            output_activity: None,
+            load: earph_core::session::PlaybackLoad::unsupported(),
+            processing: None,
+            replacement_boundary: None,
+        };
+        observation.validate().unwrap();
+        NetworkEvent {
+            binding,
+            source_epochs: epochs,
+            output_epochs: epochs,
+            graph_epoch: 1,
+            device_epoch: 1,
+            monotonic_ns: 0,
+            kind: NetworkEventKind::Progress { observation },
+        }
+    }
+
+    #[test]
+    fn held_renderer_observer_leaves_room_for_ordered_lifecycle() {
+        let (events, received) = mpsc::sync_channel(2);
+        let (done, finished) = mpsc::sync_channel(1);
+        let producer = thread::spawn(move || {
+            let publisher = NetworkEvents::default();
+            for frame in 1..=64 {
+                publisher.publish(&events, progress_event(frame))?;
+            }
+            let mut terminal = progress_event(64);
+            terminal.kind = NetworkEventKind::Failed {
+                code: ErrorCode::OperationCancelled,
+            };
+            publisher.publish(&events, terminal)?;
+            done.send(()).unwrap();
+            Ok::<_, EngineError>(())
+        });
+        let completed = finished.recv_timeout(Duration::from_secs(2));
+        let observed: Vec<_> = received.try_iter().collect();
+        drop(received);
+        let result = producer.join().unwrap();
+        assert!(
+            completed.is_ok(),
+            "held observer blocked the renderer or its cancellation outcome"
+        );
+        result.unwrap();
+        assert!(matches!(&observed[..],[
+            Event::Network(NetworkEvent{kind:NetworkEventKind::Progress{observation},..},Some(_)),
+            Event::Network(NetworkEvent{kind:NetworkEventKind::Failed{code:ErrorCode::OperationCancelled},..},None)
+        ] if observation.submitted_frames==1));
+    }
+
+    #[test]
+    fn renderer_reports_fresh_progress_after_a_full_lifecycle_queue_drains() {
+        let (events, received) = mpsc::sync_channel(1);
+        let publisher = NetworkEvents::default();
+        let mut started = progress_event(0);
+        started.kind = NetworkEventKind::Started {
+            activation_frame: 0,
+        };
+        publisher.publish(&events, started).unwrap();
+        publisher.publish(&events, progress_event(1)).unwrap();
+        assert!(matches!(
+            received.try_recv(),
+            Ok(Event::Network(
+                NetworkEvent {
+                    kind: NetworkEventKind::Started { .. },
+                    ..
+                },
+                None
+            ))
+        ));
+        publisher.publish(&events, progress_event(2)).unwrap();
+        assert!(
+            matches!(received.try_recv(),Ok(Event::Network(NetworkEvent{kind:NetworkEventKind::Progress{observation},..},Some(_))) if observation.submitted_frames==2)
+        );
+        drop(received);
+        assert_eq!(publisher.publish(&events, progress_event(3)), Err(FAILED));
+    }
 
     #[test]
     fn cancelled_unstarted_source_releases_context_without_a_retirement_request() {
@@ -582,12 +732,15 @@ mod tests {
         let event = worker.events.recv_timeout(Duration::from_secs(2)).unwrap();
         assert!(matches!(
             event,
-            Event::Network(NetworkEvent {
-                kind: NetworkEventKind::Failed {
-                    code: ErrorCode::OperationCancelled
+            Event::Network(
+                NetworkEvent {
+                    kind: NetworkEventKind::Failed {
+                        code: ErrorCode::OperationCancelled
+                    },
+                    ..
                 },
-                ..
-            })
+                None
+            )
         ));
         let deadline = Instant::now() + Duration::from_secs(1);
         while weak.upgrade().is_some() && Instant::now() < deadline {

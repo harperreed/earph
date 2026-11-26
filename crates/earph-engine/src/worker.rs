@@ -166,7 +166,8 @@ impl Action {
     }
 }
 pub(crate) enum Event {
-    Network(earph_core::network_source::NetworkEvent),
+    // A queued progress sample holds the source's ticket until the host takes it.
+    Network(earph_core::network_source::NetworkEvent, Option<Arc<()>>),
     NetworkRetired(earph_core::network_source::NetworkRetirementAck),
     NetworkGraphActivated(earph_core::network_source::NetworkGraphActivationAck),
     NetworkGraphFailed {
@@ -2595,17 +2596,20 @@ fn run(
                 Err(error) if error.code != ErrorCode::SourceBusy => {
                     let _ = emit(
                         &events,
-                        Event::Network(earph_core::network_source::NetworkEvent {
-                            binding: closing.context.binding.clone(),
-                            source_epochs: closing.context.source_epochs,
-                            output_epochs: closing.output_epochs,
-                            graph_epoch: closing.graph_epoch,
-                            device_epoch: closing.device_epoch,
-                            monotonic_ns: 0,
-                            kind: earph_core::network_source::NetworkEventKind::Failed {
-                                code: error.code,
+                        Event::Network(
+                            earph_core::network_source::NetworkEvent {
+                                binding: closing.context.binding.clone(),
+                                source_epochs: closing.context.source_epochs,
+                                output_epochs: closing.output_epochs,
+                                graph_epoch: closing.graph_epoch,
+                                device_epoch: closing.device_epoch,
+                                monotonic_ns: 0,
+                                kind: earph_core::network_source::NetworkEventKind::Failed {
+                                    code: error.code,
+                                },
                             },
-                        }),
+                            None,
+                        ),
                     );
                 }
                 Err(_) => {}

@@ -86,7 +86,8 @@ pub(crate) fn serve(
                 }) => {
                     let _ = session.fail_network_graph_activation(&request_id, error, actual);
                 }
-                Ok(Event::Network(mut event)) => {
+                Ok(Event::Network(mut event, progress_ticket)) => {
+                    drop(progress_ticket);
                     event.monotonic_ns = monotonic(&clock);
                     let _ = session.advance_network(event);
                 }
@@ -1087,7 +1088,7 @@ fn observation(
         }
         Event::GraphActivated(_)
         | Event::GraphFailed { .. }
-        | Event::Network(_)
+        | Event::Network(_, _)
         | Event::NetworkRetired(_)
         | Event::NetworkGraphActivated(_)
         | Event::NetworkGraphFailed { .. } => {

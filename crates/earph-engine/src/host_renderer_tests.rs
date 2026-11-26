@@ -496,7 +496,7 @@ impl Fixture {
     }
     fn apply_event(&mut self, event: Event) {
         match event {
-            Event::Network(mut event) => {
+            Event::Network(mut event, _) => {
                 event.monotonic_ns = monotonic(&self.clock);
                 self.session.advance_network(event).unwrap();
             }
@@ -516,7 +516,7 @@ impl Fixture {
         self.stage_play("a", 1, "/a");
         loop {
             let event = self.event();
-            let prepared = matches!(&event, Event::Network(e) if matches!(e.kind, NetworkEventKind::Prepared { .. }));
+            let prepared = matches!(&event, Event::Network(e, _) if matches!(e.kind, NetworkEventKind::Prepared { .. }));
             self.apply_event(event);
             if prepared {
                 break;
@@ -579,7 +579,7 @@ impl Fixture {
                     return ack;
                 }
                 // Stale progress/failure can precede retirement, exactly as in the real host loop.
-                Event::Network(mut event) => {
+                Event::Network(mut event, _) => {
                     event.monotonic_ns = monotonic(&self.clock);
                     let _ = self.session.advance_network(event);
                 }
@@ -905,7 +905,7 @@ fn run_bridge_case(case: &str, directory: &Path) {
     );
     loop {
         let event = f.event();
-        let prepared = matches!(&event, Event::Network(event) if matches!(event.kind, NetworkEventKind::Prepared { .. }));
+        let prepared = matches!(&event, Event::Network(event, _) if matches!(event.kind, NetworkEventKind::Prepared { .. }));
         f.apply_event(event);
         if prepared {
             break;
@@ -1254,7 +1254,7 @@ fn run_bridge_case(case: &str, directory: &Path) {
                     f.session
                         .complete_network_graph_activation(ack, monotonic(&f.clock), |_| Ok(()));
             }
-            Ok(Event::Network(mut event)) => {
+            Ok(Event::Network(mut event, _)) => {
                 event.monotonic_ns = monotonic(&f.clock);
                 let _ = f.session.advance_network(event);
             }
