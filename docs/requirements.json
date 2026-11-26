@@ -158,7 +158,8 @@
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
-        "evidence/foundation/ordinary-pcm-render-step-20261126.json"
+        "evidence/foundation/ordinary-pcm-render-step-20261126.json",
+        "evidence/foundation/active-pcm-event-pressure-linux-20261126.json"
       ]
     },
     {
@@ -1085,7 +1086,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
         "evidence/network/software-zero-linux-20261120.json",
-        "evidence/local-playback/ac14-linux-20261126/device-trace.json"
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json",
+        "evidence/safety/usb-mixer-topology-20261126/verification.json"
       ]
     },
     {
@@ -2011,7 +2013,8 @@
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
-        "evidence/foundation/ordinary-pcm-render-step-20261126.json"
+        "evidence/foundation/ordinary-pcm-render-step-20261126.json",
+        "evidence/foundation/active-pcm-event-pressure-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2659,7 +2662,8 @@
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/safety/ac33-linux-20261126/volume-policy-tests.json",
-        "evidence/safety/ac33-linux-20261126/gain-ledger.json"
+        "evidence/safety/ac33-linux-20261126/gain-ledger.json",
+        "evidence/safety/usb-mixer-topology-20261126/verification.json"
       ],
       "requirement_ids": [
         "SAFE-01",

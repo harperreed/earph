@@ -308,6 +308,10 @@
       {
         "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1392,6 +1396,10 @@
       {
         "record": "docs/evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/usb-mixer-topology-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-04": [
@@ -2360,6 +2368,10 @@
       {
         "record": "docs/evidence/foundation/ordinary-pcm-render-step-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -2469,6 +2481,10 @@
       },
       {
         "record": "docs/evidence/safety/ac33-linux-20261126/gain-ledger.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/usb-mixer-topology-20261126/verification.json",
         "scope": "scoped"
       }
     ],

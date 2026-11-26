@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T09:35:22.685Z",
-  "headline": "Prepared DSP met the CPU target in all ten Linux workloads.",
-  "focus": "The full audio worker still reads source data and allocates at decoder refills. Mac endurance, physical output checks, signing and distribution review remain open.",
-  "summary": "Local main at 9409492 passes 34 of 59 requirements and 24 of 41 scenarios. The optimized Linux DSP run processed one million 48 kHz blocks with zero processing deadline misses. The evidence index covers 296 records and 738 links.",
+  "updated_at": "2026-11-26T09:45:09.402Z",
+  "headline": "Linux distinguished two virtual USB DACs and kept reading the one that stayed connected.",
+  "focus": "Disposable installer restart testing and moving PCM decoding off the audio worker are in progress. Hardware volume control and physical device qualification remain open.",
+  "summary": "Local main at e6214f2 passes 34 of 59 requirements and 24 of 41 scenarios. The mixer trial qualified driver readback on the two virtual devices. The evidence index covers 298 records and 744 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Each virtual DAC reported −0.50 dB on both channels",
+      "detail": "The Linux guest opened read-only mixer descriptors at two distinct USB locations. Both devices reported their playback switch on. Unplugging the first invalidated its handle while the second stayed readable."
+    },
+    {
+      "title": "The Mac inspector rendered node details and marked missing data",
+      "detail": "Vision read a linear gain of 0.5, bypass on, a three-frame path latency and the integer-output conversion reason in the fixed-rate report. For streaming it read “Not observed” for nodes, the authored conversion reason and the no-dither policy. All 23 native Mac stages passed."
+    },
     {
       "title": "The slowest Linux DSP workload used 30.1173% of its block time at p99.9",
       "detail": "All ten prepared workloads met the 70% ceiling. The earlier optimized Mac run used at most 10.78125% at p99.9. Each run measured one million blocks. Decoding, worker scheduling and native output were outside these measurements."
@@ -1659,6 +1667,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "The mixer receipt establishes readback only",
+      "detail": "The trial read each virtual device independently. Earph still has no authority to set hardware volume, and physical gain, mute and output verification remain open."
+    },
+    {
+      "title": "The live idle Mac owner left the signal path unresolved",
+      "detail": "Without an active graph, the inspector reported unknown node and conversion details. The two active reports came from recorded Linux playback. The Mac rendering check used a test-owned window."
+    },
     {
       "title": "The complete PCM worker trace identified the cost of decoder refills",
       "detail": "The first write and 1,365 ordinary cached writes used no Rust heap allocations or frees. All 85 packet refills allocated, and 86 packet retirements each freed once. The worker made 14 source reads during refills. All 98,305 frames matched the input. Native library allocations remain unmeasured."

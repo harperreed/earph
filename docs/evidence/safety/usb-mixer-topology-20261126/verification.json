@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "Read-only mapping and driver-reported playback gain on two QEMU UAC1 devices in one disposable x86_64 Linux guest.",
+  "requirement_ids": [
+    "SAFE-03"
+  ],
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "context": "Both devices expose the same VID/PID, descriptors, control names and initial levels. The selected device was identified by synthetic USB serial and port. The per-card PCM and control nodes resolve under the same USB interface.",
+  "fixture": {
+    "guest_kernel": "7.0.0-44-generic",
+    "qemu_version": "10.2.1",
+    "vcpus": 1,
+    "audio_backend": "none",
+    "network_devices": [
+      "lo"
+    ],
+    "pcm_opens_by_operator": 0,
+    "mixer_writes_by_operator": 0,
+    "control_open": "snd_ctl_open READONLY|NONBLOCK, with fcntl F_GETFL confirming O_RDONLY on both device descriptors."
+  },
+  "devices": [
+    {
+      "device": "EARPH-SYNTH-A",
+      "port": 1,
+      "vid_pid": "46f4:0002",
+      "pcm": "hw:0,0,0",
+      "control_node": "controlC0",
+      "usb_descriptor_bytes": 131,
+      "usb_descriptor_sha256": "de4fb8bce35720a171780b29f56ad784ad104471887351eedc7f96a3a1df36bb"
+    },
+    {
+      "device": "EARPH-SYNTH-B",
+      "port": 2,
+      "vid_pid": "46f4:0002",
+      "pcm": "hw:1,0,0",
+      "control_node": "controlC1",
+      "usb_descriptor_bytes": 131,
+      "usb_descriptor_sha256": "de4fb8bce35720a171780b29f56ad784ad104471887351eedc7f96a3a1df36bb"
+    }
+  ],
+  "path": {
+    "usb_capture": "The AudioControl interface 0 declares streaming interface 1. Its playback alternate setting 1 selects USB terminal 1 and OUT endpoint 0x01. The kernel reports one stereo S16_LE 48 kHz playback alternative with FL, FR.",
+    "usb_topology": "UAC1 USB streaming Input Terminal 1 (type 0x0101) feeds Feature Unit 2, which feeds speaker Output Terminal 3 (type 0x0301). No alternate feature unit or parallel output-terminal branch appears.",
+    "controls": "Feature Unit 2 exposes a master mute selector and per-channel volume controls. The ALSA USB mixer map binds this unit and selector to each MIXER control by the exact name and index inside the same card. The separate PCM channel-map element was excluded."
+  },
+  "readback": {
+    "volume": {
+      "numid": 3,
+      "alsa_interface": "MIXER",
+      "index": 0,
+      "usb_feature_unit": 2,
+      "selector": 2,
+      "driver_channel_mask": "0x3",
+      "channel_order": [
+        "FL",
+        "FR"
+      ],
+      "raw": [
+        240,
+        240
+      ],
+      "raw_range": [
+        0,
+        256
+      ],
+      "alsa_centidB": [
+        -50,
+        -50
+      ],
+      "alsa_centidB_range": [
+        -12799,
+        800
+      ]
+    },
+    "playback_switch": {
+      "numid": 2,
+      "alsa_interface": "MIXER",
+      "index": 0,
+      "usb_feature_unit": 2,
+      "selector": 1,
+      "driver_channel_mask": "0x0",
+      "raw_master": 1,
+      "meaning": "ALSA playback enabled; its USB mute selector is inverted."
+    },
+    "after_removal": "All reads on the original selected A handle returned -ENODEV (-19), including volume and switch. B remained readable on its original handle with the same values and the only surviving playback node."
+  },
+  "limits": [
+    "The observation reads the kernel driver control interface. A bus-level GET_CUR, calibrated gain and applied acoustic output were not observed.",
+    "The idle PCM and graph came from kernel and descriptor metadata. This operator neither played audio nor changed any gain.",
+    "This unique UAC1 feature-unit chain cannot qualify devices with missing topology, competing control paths, alternate mixer mappings or unknown dB conversion. It provides no authority to enable hardware volume."
+  ],
+  "artifacts": {
+    "docs/evidence/safety/usb-mixer-topology-20261126/controlled-unplug.rb": "ddddf34f34bf28e0e2381caf272a4bfd34aafef8af232379ef452c8e563e4c43",
+    "docs/evidence/safety/usb-mixer-topology-20261126/guest-init": "58e8e7d81f03c917b5df0dc7291ff58c0f7a59f544789a860d4803b4921705b3",
+    "docs/evidence/safety/usb-mixer-topology-20261126/guest.txt": "9a90443ebc6992826dffe284032f0747850a1f6ff4b97834ff9c2501568b9b0b",
+    "docs/evidence/safety/usb-mixer-topology-20261126/read-controls.c": "49f9ff00cdc1e2fa317cca4e1c3fe4a124d0119b3c2744b1cfe6b8fda9a7bca0",
+    "docs/evidence/safety/usb-mixer-topology-20261126/unplug.json": "47f0ecf711180d95c834d363c7c0fed9d55ab798da25fdc73c1f9f282cd0199f"
+  },
+  "guest_inputs_sha256": {
+    "vmlinuz": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs.cpio.gz": "0896314313cfa327e75feb28909d0ea8291c793dd538c642fe06bfe5f7a0eceb",
+    "read-controls": "3ab0406a39d5667a1a11c37fd05c3a300576cd85bbe72259721357cc706ebc4e",
+    "libasound.so.2": "40247a1edec481d7bbb229bbad85f3574448f689c3da7efc4768d4dcc7ef2dff"
+  },
+  "raw_serial_sha256": "8d1b87fda720aff5bc34f83438d0bf9b0d8a88b3e77d970d2e3212e0305ac80e",
+  "existing_playback_binding": "docs/evidence/local-playback/ac14-linux-20261126/device-trace.json",
+  "base_minimal_usb_initramfs_sha256": "1aec9c50227357691e7d5d30c59407576db301625cda37f6613d4d860f624a8e",
+  "reproduction": [
+    "Use the previously qualified minimal USB guest root, matching kernel, BusyBox, xHCI/USB audio modules and libasound. Work in a new disposable directory.",
+    "Compile read-controls.c using gcc -std=gnu11 -Wall -Wextra -Werror -O2 -lasound (place -lasound after the source). Copy it to guest /bin/read-controls. Replace guest /init with guest-init and keep it executable.",
+    "Pack the root sorted by bytewise path into a newc CPIO archive with uid/gid 0, then gzip -1n to initramfs.cpio.gz. Place it beside vmlinuz and controlled-unplug.rb.",
+    "Run ruby controlled-unplug.rb trial. The driver waits for both read-only baselines before removing virtual dac-a, then verifies QMP removal, surviving dac-b and a clean guest exit."
+  ],
+  "existing_playback_binding_sha256": "d3d66deb2d2f8cb348aa5546d5c1cf3f1668fe0501d0ca01de3cb704429adb86"
+}

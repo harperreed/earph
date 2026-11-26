@@ -3769,9 +3769,26 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn lifecycle_pressure_stops_prepared_pcm_and_binds_its_failure_to_stop() {
-        let (settings, queue) = local_source_fixture(1);
-        let mut worker = Worker::with_event_capacity(1);
-        let capture = Path::new(&queue.snapshot().entries[0].path).with_file_name("output.pcm");
+        verify_pcm_pressure_stop(1, false);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn lifecycle_pressure_preserves_started_pcm_and_its_exact_output_prefix() {
+        verify_pcm_pressure_stop(2, true);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn verify_pcm_pressure_stop(capacity: usize, started: bool) {
+        let (mut settings, queue) = local_source_fixture(1);
+        let entries = queue.snapshot().entries;
+        let source = Path::new(&entries[0].path);
+        let capture = source.with_file_name("output.pcm");
+        write_nonzero_wave(source, source, 4096);
+        settings.snapshot.software_gain_db = 0.0;
+        settings.snapshot.software_gain_zero = false;
+        settings.snapshot.gain_ramp_frames = 0;
+        let mut worker = Worker::with_event_capacity(capacity);
         worker.view.lock().unwrap().publish(queue.snapshot());
         worker
             .send(Action::Start {
@@ -3784,7 +3801,7 @@ pub(crate) mod tests {
         while worker.event_pressure.allows(false, 1) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }
-        // Hold the host across preparation, so Ready cannot enter the one-slot lifecycle FIFO.
+        // Leave the host unread until the next distinct event triggers the source stop.
         assert!(!worker.event_pressure.allows(false, 1));
         let stop_id = RequestId::new("stop-after-lifecycle-pressure").unwrap();
         worker
@@ -3811,8 +3828,18 @@ pub(crate) mod tests {
                 break;
             }
         }
-        assert!(events.iter().any(|e| matches!(e, Event::Ready { .. })));
-        assert!(!events.iter().any(|e| matches!(e, Event::Started { .. })));
+        assert!(
+            matches!(&events[0], Event::Item { id, status: PreparationStatus::Ready { .. }, .. } if id == &entries[0].id)
+        );
+        assert!(matches!(&events[1], Event::Ready { .. }));
+        let failure_index = if started {
+            assert!(matches!(&events[2], Event::Started { .. }));
+            3
+        } else {
+            2
+        };
+        assert_eq!(events.len(), failure_index + 2);
+        assert!(matches!(&events[failure_index], Event::Failed { .. }));
         let failed = events
             .iter()
             .find_map(|e| match e {
@@ -3825,8 +3852,13 @@ pub(crate) mod tests {
                 _ => None,
             })
             .unwrap();
-        assert_eq!(failed.1.pcm().unwrap().submitted_frames, 0);
-        assert_eq!(std::fs::metadata(capture).unwrap().len(), 0);
+        let submitted = failed.1.pcm().unwrap().submitted_frames;
+        assert_eq!(submitted > 0, started);
+        assert!(submitted < 4096);
+        let pcm = std::fs::read(capture).unwrap();
+        let wav = std::fs::read(source).unwrap();
+        assert_eq!(pcm.len() as u64, submitted * 4);
+        assert_eq!(pcm, wav[44..44 + pcm.len()]);
         assert!(
             matches!(events.last(),Some(Event::StopFailed{request,token,error,..}) if request.request_id==stop_id && token==failed.0 && error.code==ErrorCode::ResourceBudgetExceeded)
         );
@@ -5959,15 +5991,8 @@ pub(crate) mod tests {
         let (worker, mut settings, _, _) = drain_proof(1);
         let mut entries = worker.view.lock().unwrap().entries.clone();
         drop(worker);
-        let mut bytes = std::fs::read(&entries[0].path).unwrap();
-        bytes.resize(44 + frames * 4, 0);
-        bytes[4..8].copy_from_slice(&((36 + frames * 4) as u32).to_le_bytes());
-        bytes[40..44].copy_from_slice(&((frames * 4) as u32).to_le_bytes());
-        for sample in bytes[44..].as_chunks_mut::<2>().0 {
-            sample.copy_from_slice(&8192_i16.to_le_bytes());
-        }
         let source = std::path::Path::new(&entries[0].path).with_file_name("nonzero.wav");
-        std::fs::write(&source, bytes).unwrap();
+        write_nonzero_wave(Path::new(&entries[0].path), &source, frames);
         entries[0].path = source.to_str().unwrap().into();
         settings.snapshot.muted = true;
         let view = Arc::new(Mutex::new(PlanView::default()));
@@ -5983,6 +6008,18 @@ pub(crate) mod tests {
         )
         .unwrap();
         (playback, events, receiver)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn write_nonzero_wave(template: &Path, output: &Path, frames: usize) {
+        let mut bytes = std::fs::read(template).unwrap();
+        bytes.resize(44 + frames * 4, 0);
+        bytes[4..8].copy_from_slice(&((36 + frames * 4) as u32).to_le_bytes());
+        bytes[40..44].copy_from_slice(&((frames * 4) as u32).to_le_bytes());
+        for sample in bytes[44..].as_chunks_mut::<2>().0 {
+            sample.copy_from_slice(&8192_i16.to_le_bytes());
+        }
+        std::fs::write(output, bytes).unwrap();
     }
     #[test]
     #[cfg(target_os = "linux")]
