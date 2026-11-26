@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T04:35:48.087Z",
-  "headline": "Exact PCM negotiation and incompatible-track refusal passed on local main.",
-  "focus": "Test the next candidate’s desktop interactions and event handling under pressure. Independent physical device measurements remain open.",
-  "summary": "Local main at 42c6545 passes 33 of 59 requirements and 24 of 41 scenarios. The remaining 26 requirements and 17 scenarios have partial evidence. A muted ALSA file output refused the measurement request, emitted zero bytes and produced no measured receipt.",
+  "updated_at": "2026-11-26T05:03:27.906Z",
+  "headline": "The debug playback run reported 106 missed worker deadlines and zero ALSA underruns.",
+  "focus": "Verify the combined candidate on Linux and macOS. The Linux suite restarted with disk-backed scratch after reaching the temporary filesystem quota.",
+  "summary": "Candidate 06a7111 passes 34 of 59 requirements and 24 of 41 scenarios. Local main at 67f06f7 passes 33 of 59 and 24 of 41. Live PCM metrics qualified OBS-03. The endurance scenario AC-32 remains partial.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -35,7 +35,7 @@
     },
     "M2": {
       "state": "active",
-      "detail": "Twelve of 16 requirements and eight of 11 scenarios pass on local main. The active graph drained fully before rejecting the incompatible next track. A played PCM/DSD transition, Core Audio joins, hardware latency and profile selection across devices remain open."
+      "detail": "Thirteen of 16 requirements and eight of 11 scenarios pass on the candidate. Live playback reported worker deadline misses and native ALSA underruns. Endurance, a played PCM/DSD transition, Core Audio joins and hardware latency remain open."
     },
     "M3": {
       "state": "active",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The debug playback run distinguished late worker periods from native underruns",
+      "detail": "Submitted frames advanced from 128 to 13,440. The worker recorded 106 missed deadlines and ALSA reported zero underruns. This run qualified the metrics and left endurance testing open."
+    },
     {
       "title": "The combined Linux run and native macOS desktop checks passed",
       "detail": "The Linux workspace reported 2,243 passing results, zero failures and 23 ignored across 210 summaries. Two installer interruption sweeps were excluded. All 23 native macOS desktop stages passed."
@@ -1563,6 +1567,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Worker shutdown and active playback metrics gained verified coverage",
+      "detail": "macOS returned 66 ordered Stop receipts after worker shutdown. Eight Linux lifecycle tests passed. The candidate also includes Linux owner recovery checks, separate PCM and DSD clock reporting, and verified gain-cap transfer across five packages."
+    },
     {
       "title": "Local main integrated exact output and reviewed-capture checks",
       "detail": "Commit 42c6545 records software negotiation, safe refusal of the next incompatible track and the measurement refusal on a muted software output. Qualification of a named physical device remains open."
