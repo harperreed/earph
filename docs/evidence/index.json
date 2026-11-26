@@ -1330,6 +1330,10 @@
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/latency-refusal-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -2250,6 +2254,10 @@
       {
         "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/latency-refusal-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2701,6 +2709,10 @@
       },
       {
         "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/latency-refusal-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3283,6 +3295,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/latency-refusal-linux-20261126.json",
         "scope": "scoped"
       }
     ],
