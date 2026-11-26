@@ -11,12 +11,12 @@ import Vision
 struct BatchIntegrationTests {
     @MainActor
     static func main() throws {
-        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|control-timing|diagnostics|fixed-arming|all]") }
+        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|drop|profile|join|control-timing|diagnostics|fixed-arming|all]") }
         let runtime = CommandLine.arguments[1]
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "profile", "join", "control-timing", "diagnostics", "fixed-arming", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "drop", "profile", "join", "control-timing", "diagnostics", "fixed-arming", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -58,7 +58,9 @@ struct BatchIntegrationTests {
             try require(store.snapshot?.state["owner_id"] == owner, "Automatic connection must keep an attached owner")
             try write(.object(["owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "runtime": .string(runtime)]), to: directory.appendingPathComponent("owned-process.json"))
             try silent(store)
-            if mode == "fixed-arming" {
+            if mode == "drop" {
+                try musicDrop(store, directory: directory)
+            } else if mode == "fixed-arming" {
                 try fixedArmingControls(store, directory: directory)
             } else if mode == "diagnostics" {
                 try diagnosticControls(store, directory: directory)
@@ -73,6 +75,7 @@ struct BatchIntegrationTests {
                     try profileRegression(store, directory: directory)
                     try correctionDraftRegression(store, directory: directory)
                 }
+                if mode == "all" { try musicDrop(store, directory: directory) }
                 try silent(store)
             }
             let cleanup = NativeController()
@@ -373,6 +376,49 @@ struct BatchIntegrationTests {
         try require(after.state["output"] == before.state["output"] && after.state["output_consented"].bool
                     && PlaybackVolume(snapshot: after).decibels == -23, "Join must preserve approved output and volume")
         try write(after.root, to: directory.appendingPathComponent("join-refused.json"))
+    }
+
+    @MainActor
+    static func musicDrop(_ store: ControllerStore, directory: URL) throws {
+        try waitStore(store) { store.flag("queue_edit_available") }
+        let music = QueueView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+        let host = NSHostingView(rootView: music)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+        window.displayIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        func registeredTypes(_ view: NSView) -> [String] {
+            view.registeredDraggedTypes.map(\.rawValue) + view.subviews.flatMap(registeredTypes)
+        }
+        try require(registeredTypes(host).contains("public.item"), "The Music view must register a native drop destination")
+        let oldPaths = store.value("queue")["entries"].array.compactMap { $0["path"].string }
+        let first = directory.appendingPathComponent("drop-first.wav")
+        let folder = directory.appendingPathComponent("drop-folder", isDirectory: true)
+        let middle = folder.appendingPathComponent("drop-middle.wav")
+        let last = directory.appendingPathComponent("drop-last.wav")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        for file in [first, middle, last] { try silentWAV().write(to: file, options: .withoutOverwriting) }
+
+        for address in ["https://example.invalid/music.wav", "file://remote.invalid/music.wav"] {
+            store.appendFiles([first, URL(string: address)!])
+            try require(store.error?.contains("local") == true, "Refuse the entire mixed drop before appending a file")
+            store.dismissError()
+        }
+        store.appendFiles(Array(repeating: first, count: 1025))
+        try require(store.error?.contains("1024") == true, "The drop must respect the pending limit")
+        store.dismissError()
+        store.appendFiles([first, URL(fileURLWithPath: folder.path, isDirectory: false), last])
+        let expected = oldPaths + [first.path, middle.path, last.path]
+        try waitStore(store) {
+            store.flag("queue_edit_available") &&
+                store.value("queue")["entries"].array.compactMap { $0["path"].string } == expected
+        }
+        let methods = store.value("receipts").array.filter {
+            $0["presentation"].string == "applied" && [first.path, folder.path, last.path].contains($0["command"]["path"].string ?? "")
+        }.compactMap { $0["method"].string }
+        try require(methods == ["queue.append", "queue.append_directory", "queue.append"], "Dropped files and folder need ordered owner receipts")
+        try silent(store)
     }
 
     @MainActor
