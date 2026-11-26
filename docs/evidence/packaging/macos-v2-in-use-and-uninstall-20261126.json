@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "requirements": {
+    "REL-03": "partial"
+  },
+  "acceptance": {
+    "AC-50": "partial"
+  },
+  "scope": "Same-prefix helper protection and ordinary uninstall of an unsigned v2 package on arm64 macOS.",
+  "prior_install_upgrade_rollback": "docs/evidence/packaging/macos-helper-package-20261125.json",
+  "source": {
+    "harness_build_info": {
+      "commit": "7853cdb78852bdf85394cf511c20046e29c81aae",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "profile": "debug",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "schema_version": 1,
+      "source_dirty": false,
+      "source_inputs_sha256": "17592f0b85aa4d4fb8c9193bf9033ac1d454881eaa7657ed068b81aed6cba95f",
+      "target": "aarch64-apple-darwin"
+    },
+    "harness_sha256": "4873f77a8494f78a8a7ccf283ddc4d5704f078d2294e6ff49adbbad9e7ce4613",
+    "host_macos": "27.2.1",
+    "architecture": "arm64"
+  },
+  "packages": {
+    "origin": "Two fresh candidates built with package-build and independently verified with package-verify using the matching private native harness.",
+    "schema_version": 2,
+    "signing": "unsigned",
+    "product_provenance": "declared-unverified",
+    "products_sha256": {
+      "desktop": "fce0d0b4eb0082d64d767c580441dcbdd9501e65c66a6c7e52488161cf95e2ea",
+      "engine": "3e444b874ce2b775567ebcf9c3e02ec00b08cdd62aa34e77c9aee011ee44b0b8",
+      "player": "afeaf57581d7855913e45d9e1b0764cb3477e6d6888906bc601c9ce65835febd",
+      "credential_helper": "126d75df3604f0f004c86a41c9cf5bb9087b15e748c21de43ee0ca2312c65cfc"
+    },
+    "manifests_sha256": {
+      "first": "452de09ecaf71edae232ef86ae1f73955af3f3006f870662a42d921a710613b8",
+      "second": "013760fec5351c4b407864314c52d66b7577a791742ac2c9e0be1dd7d1d83a88"
+    },
+    "files_verified_per_package": 29,
+    "difference": "Candidate A omits the optional compiler version. Candidate B declares the observed compiler version. Both carry identical native binaries."
+  },
+  "steps": [
+    {
+      "action": "package-install A",
+      "result": "pass",
+      "checked": "Verified the active manifest and all 29 payload digests, lengths and modes."
+    },
+    {
+      "action": "package-upgrade B while the installed helper waits on stdin",
+      "result": "refused",
+      "exit": 2,
+      "error_code": "ASSET_INVALID",
+      "helper_setup": "Spawned the installed credential helper with its credential-helper argument. Its parent held the write end of an empty anonymous pipe.",
+      "refusal_identified_only_the_owned_pid": true,
+      "readback": "Every file and directory retained its identity and mode. File bytes and the active A manifest were unchanged.",
+      "files_compared": 33,
+      "directories_compared": 6
+    },
+    {
+      "action": "Close the pipe to deliver EOF",
+      "helper_input_bytes": 0,
+      "helper_stdout_bytes": 0,
+      "helper_stderr_bytes": 0,
+      "helper_exit": 1,
+      "boundary": "run_helper reads a complete framed request before native credential dispatch. The process rejected the empty input."
+    },
+    {
+      "action": "Repeat exactly the same package-upgrade B after EOF",
+      "result": "pass",
+      "checked": "The active B manifest and all 29 B payloads matched. The retained A manifest and all 29 A payloads matched."
+    },
+    {
+      "action": "package-uninstall",
+      "result": "pass",
+      "removed_active_payloads": 29,
+      "active_manifest_absent": true,
+      "journal_absent": true,
+      "operator_file_location": "A pre-existing operator note in the directory containing the four packaged executables.",
+      "operator_file_sha256": "d1b4c64099f349e870978dc3484dd0bca9e92997f79ae42ba4a7ea254fc36732",
+      "operator_file_identity_mode_and_bytes_preserved": true,
+      "retained_rollback_copy": "The retained A tree kept its file and directory identities, modes and content. All 29 payloads still matched the A manifest.",
+      "remaining_regular_files_outside_retained_history": [
+        "operator note",
+        "installer lock"
+      ]
+    }
+  ],
+  "fresh_readback": "A separate SSH session verified all 29 active paths absent, all 29 rollback payloads by size, mode and SHA-256, the operator note digest, and the absence of the current manifest and transaction.",
+  "digests": {
+    "private_report_sha256": "67e81af0b513198f1b6794bba49b4c94e4acf59c28185673b49cfa095ef55286",
+    "operator_script_sha256": "bcc6dd15c0a8997850ac2ca3aa9879b3c2ede1847622d4db55db7249f7e485a4",
+    "command_stdout_sha256": {
+      "build-info": "673cd1963a3a64474cbec3a278eccc184a3555d5bcdc2138791cb93397e3fabc",
+      "build-first": "df92d1fe5601161eaa6c10ec30ad3d84138abf98dfe9f47b9f56655ed2dd0e76",
+      "verify-first": "014230f61d0e146c24db30d522e5c6c1fef556e077cf1d29abae3dff8a690759",
+      "released-upgrade": "72e71737969325055804a3d93d9d8df1a3c49610db6956792f6e01dfef6b843a",
+      "held-upgrade": "c410ccf416b29b6120eead84a42a470761fc2e3288a7d4aa7833185bcada7e84",
+      "build-second": "d7d1fe312d9c487bb1b583e8b5695b62c7144f6d76ce23149d4d4f32c0ac6974",
+      "verify-second": "42ed9d1aae6246eb0613875a46df5d2e2702145b469fbd955ed85b4d6ca8e329",
+      "install": "2b9621ae4a052ec0a606eaefc5fb3d3a5112c8cfe64b25a47013aa2ecb9a41c2",
+      "uninstall": "5bd7e9a3772578aca570d1fd5265629eec8d61c4f47ddfffa5976d73e7f4c428"
+    }
+  },
+  "limits": [
+    "One arm64 host, one account, and a disposable prefix. This run did not exercise migration of customer data, minimum macOS compatibility, signing, or notarization.",
+    "The helper received no credential data. The qualification used no installed desktop application, real store, or audio device."
+  ]
+}
