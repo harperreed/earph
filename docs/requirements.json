@@ -1110,7 +1110,8 @@
         "evidence/safety/alsa-driver-gain-20261126/verification.json",
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/safety/owner-driver-gain-20261126/verification.json",
-        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json"
+        "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "evidence/desktop/driver-gain-form-20261126/verification.json"
       ]
     },
     {
@@ -1406,7 +1407,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
-        "evidence/desktop/rust-compiled-node-details-20261126.json"
+        "evidence/desktop/rust-compiled-node-details-20261126.json",
+        "evidence/desktop/driver-gain-form-20261126/verification.json"
       ]
     },
     {
@@ -2733,7 +2735,8 @@
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/safety/owner-driver-gain-20261126/verification.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
-        "evidence/safety/fixed-arming-read-macos-20261126/verification.json"
+        "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "evidence/desktop/driver-gain-form-20261126/verification.json"
       ],
       "requirement_ids": [
         "SAFE-01",

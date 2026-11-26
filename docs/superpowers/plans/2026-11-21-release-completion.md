@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Linux Output form read both driver channels at −0.50 dB and displayed the switch and sample time. Reopening the virtual DAC marked the sample stale. Unplugging it during a second read displayed unknown. The peer DAC stayed closed. [USB guest and desktop controls](../../evidence/desktop/driver-gain-form-20261126/verification.json)
+
 - The Rust inspector displays the format, bypass, gain and path latency of each fixed-rate compiled node. Two recorded Linux paths exercised the accessible view on Mac. The streaming path reported that its per-node details were unavailable. [Compiler facts in the inspector](../../evidence/desktop/rust-compiled-node-details-20261126.json)
 
 - On Mac, an explicit read reported the selected fixed output as unarmed, then armed after approval. The previous desktop decoder accepted State replies from both owners in both states. The UI discarded the old sample after arming and stayed muted. [Native readback and compatibility checks](../../evidence/safety/fixed-arming-read-macos-20261126/verification.json)

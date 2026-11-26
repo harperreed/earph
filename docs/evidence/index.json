@@ -1492,6 +1492,10 @@
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/driver-gain-form-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-04": [
@@ -1893,6 +1897,10 @@
       },
       {
         "record": "docs/evidence/desktop/rust-compiled-node-details-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/driver-gain-form-20261126/verification.json",
         "scope": "scoped"
       }
     ],
@@ -2741,6 +2749,10 @@
       },
       {
         "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/driver-gain-form-20261126/verification.json",
         "scope": "scoped"
       }
     ],
