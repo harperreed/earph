@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "evidence_id": "entry-seek-and-lifecycle-macos-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "PLAY-02",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-09",
+    "AC-37"
+  ],
+  "scope": "Guarded local seek, bounded worker lifecycle, CLI, and native profile/desktop regression checks",
+  "status": "pass",
+  "source": "47709dba04d5d3d903c5bc3071386bcaad471dcc",
+  "platform": {
+    "architecture": "arm64",
+    "macos": "27.2.1",
+    "xcode": "27.2 (27B52)",
+    "cargo": "1.98.1",
+    "clippy": "0.1.98"
+  },
+  "source_pack": {
+    "source_files": 743,
+    "sha256": "a96a29e4450382c7db837717f354f75cc9aa9da992d8bc3e6146c0ac9a84d7c1",
+    "method": "Fresh sparse checkout of selected tracked inputs, HEAD and clean tracked status checked on the native host before locked offline compilation."
+  },
+  "commands_sha256": {
+    "native-check": "6d0a1ea6300f9a7a7c0230564e586d4f1a06cf50c75a25c887f883b8a27c7e24",
+    "packaged-idle-check": "08bff0b350a687fafa433f4430713699d329f1618d0ed41f0a2d3aad4349b85a"
+  },
+  "tests": {
+    "entry": [
+      "host::tests::friendly_entry_seek_restores_the_checkpoint_on_worker_refusal_and_replays_it",
+      "runtime::tests::friendly_entry_seek_withdrawal_can_restore_logical_absence",
+      "worker::entry_seek::tests::friendly_entry_seek_timeout_withdraws_before_a_later_stop"
+    ],
+    "lifecycle": [
+      "worker::network::tests::renderer_reports_fresh_progress_after_a_full_lifecycle_queue_drains",
+      "worker::tests::held_lifecycle_fifo_preserves_order_and_accepts_stop_before_drain",
+      "worker::tests::lifecycle_pressure_bounds_admission_and_drains_before_shutdown",
+      "worker::tests::lifecycle_pressure_retires_old_start_admissions_after_reader_recovery"
+    ],
+    "renderer": [
+      "worker::network::tests::held_renderer_observer_leaves_room_for_ordered_lifecycle"
+    ],
+    "cli": [
+      "discovery::tests::only_prints_endpoints_admitted_for_explicit_pairing",
+      "sendspin::tests::a_kept_output_with_a_long_buffer_gets_a_hint_that_works",
+      "sendspin::tests::a_refusal_by_the_server_gets_its_own_failure_text",
+      "sendspin::tests::an_alsa_buffer_beyond_the_declared_lead_time_is_refused_with_the_limit",
+      "sendspin::tests::only_a_command_without_an_output_name_keeps_an_approved_output",
+      "sendspin::tests::the_status_line_counts_scheduled_audio_and_leaves_idle_silence_out",
+      "sendspin::tests::the_status_line_names_a_lost_server_and_counts_reconnects",
+      "sendspin::tests::the_status_line_shows_a_server_stage_that_attenuates_and_hides_a_full_one",
+      "sendspin::tests::the_status_line_shows_the_attempt_and_the_last_end_only_while_it_retries",
+      "sendspin::tests::the_status_line_shows_the_drift_and_whether_frames_change_for_it",
+      "tests::dsd_progress_uses_the_accepted_source_bits_for_the_displayed_track",
+      "tests::dsd_seek_uses_bits_within_the_current_entry",
+      "tests::progress_identifies_audible_source_and_unknown_positions"
+    ],
+    "core": [
+      "bit_seek_checks_alignment_bounds_and_domain_before_advancing_epochs",
+      "dsd_admission_publishes_only_typed_bits_and_no_qualification",
+      "dsd_readiness_is_reset_on_restore_and_stale_updates_cannot_change_it",
+      "dsd_shutdown_waits_for_the_matching_source_close_observation",
+      "source_and_carrier_formats_validate_their_own_domains",
+      "typed_progress_rejects_another_source_boundary_inside_a_current_event_envelope",
+      "unqualified_dsd_refuses_unmute_and_pcm_processing_without_state_mutation",
+      "a_local_stream_can_finish_without_claiming_a_sample_activation",
+      "active_and_reserved_entries_are_protected_while_farther_entries_remain_editable",
+      "an_older_zero_volume_gesture_cannot_clear_a_repeated_silence_after_preflight",
+      "an_output_reconfiguration_reports_its_state_and_keeps_mute_level_and_epochs",
+      "factory_defaults_disarms_fixed_unity_and_rejects_incomplete_presets",
+      "factory_defaults_mutes_and_applies_the_current_cap_atomically",
+      "failed_safety_admission_invalidates_playing_without_claiming_native_closure",
+      "failed_zero_delivery_does_not_publish_a_setting_or_successful_execution",
+      "friendly_entry_seek_rejects_a_compatible_track_change_at_the_same_revision",
+      "local_host_capabilities_report_the_available_native_adapter_without_implying_consent",
+      "local_unmute_waits_for_source_domain_admission",
+      "observed_software_volume_keeps_its_wire_identity_when_fixed_arming_exists",
+      "observed_volume_applies_after_a_transport_only_revision_change",
+      "observed_volume_cannot_use_a_missing_or_future_revision_or_another_owner_or_session",
+      "observed_volume_preserves_a_later_mute_and_exact_silence",
+      "observed_volume_rejections_keep_their_context_inside_the_shared_storage_budget",
+      "observed_volume_rejects_each_changed_context_even_at_the_current_revision",
+      "output_change_loses_consent_and_persisted_restore_loses_arming",
+      "prepared_local_seek_rejects_out_of_range_without_invalidating_the_stream",
+      "previous_pcm_readiness_cannot_unmute_an_unknown_replacement_session",
+      "selecting_an_incompatible_output_cannot_authorize_a_saved_zero_setting",
+      "selecting_output_cannot_grant_signal_permission_or_unmute",
+      "silence_rejects_unsupported_routes_without_leaving_latent_intent",
+      "software_silence_is_independent_of_mute_and_finite_gain",
+      "start_has_playing_intent_but_requires_explicit_unmute",
+      "stop_rejects_changed_or_missing_owner_for_an_existing_session",
+      "strict_unmute_requires_unity_without_a_ramp_and_fixed_requires_arming",
+      "unknown_audible_timing_is_not_replaced_with_a_software_restart_cursor"
+    ],
+    "widgets": [
+      "operator_can_find_a_profile_for_the_output_after_choosing_a_manual_profile",
+      "profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attachment",
+      "actual_graph_inspection_requires_each_nullable_observation",
+      "all_controlled_core_result_branches_decode_and_keep_exact_bytes",
+      "controlled_output_activity_keeps_u64_totals_and_requires_nullable_samples",
+      "controlled_playback_observations_preserve_nulls_and_omitted_processing_fields",
+      "controlled_profile_graph_and_package_objects_reject_unknown_fields_and_missing_nulls",
+      "controlled_streaming_runtime_and_observed_device_format_remain_separate",
+      "graph_diagnostic_requires_nullable_target_keys_and_rejects_unknowns",
+      "integrated_state_and_capabilities_decode_without_dropping_new_fields",
+      "new_state_and_capability_keys_are_required_even_when_nullable",
+      "non_null_correction_preview_consumes_the_actual_normalization_enum",
+      "output_activity_capabilities_require_the_actual_scope_and_boundary",
+      "package_failure_preserves_its_typed_issue_and_explicit_null_object",
+      "streaming_graph_producer_fields_require_explicit_nullable_src_observations"
+    ]
+  },
+  "rust_tests_passed": 71,
+  "strict_clippy": "cargo clippy --locked -p earph-core -p earph-engine -p earph-desktop --all-targets -- -D warnings",
+  "canonical_macos": {
+    "command": "scripts/check-macos-desktop --output NEW_PRIVATE_DIRECTORY",
+    "passed": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "profile_edit": {
+      "sample_rate_hz": 96000,
+      "channels": "mono",
+      "representation": "float64",
+      "observation": "The native editor authored and saved this target. Renaming the loaded profile preserved it. The inactive signal path remained unobserved."
+    }
+  },
+  "idle_native_cli": {
+    "request": "earph --runtime PRIVATE_DIRECTORY seek 1",
+    "exit_code": 1,
+    "stderr": "earph: nothing is playing",
+    "state": "The real owner remained muted and unconsented with no selected output or session. Revision and epochs matched the prior snapshot; explicit quit closed the owner."
+  },
+  "artifact_sha256": {
+    "product": {
+      "products/earph": "46c30ef0f2cd1707fdc114d81c071a1fce904ba9714c91c5450840c8e78f1916",
+      "products/earph-credential-helper": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+      "products/earph-desktop": "4272457e86acf906a6a8bb3c115ff2ab423d4f57192832e093711967a9afd311",
+      "products/earph-engine": "59d6249779108ff7029caba24725790f8db62bad72f61bd0224b9e462cce14e6",
+      "products/earph-harness": "5d13f1ea8cf2fef86c604fd2781f65db18eb5da418ab8366fddb10e1c83adcf3",
+      "tests/native-window.png": "3ea4ba564863a5aeac711cf5068d45bba6606575c5de80d5ad929f5ad2bf6dae",
+      "test.hashes": "475dd18d89d9c9eb16c8149d354e33493c55dce8d8d62b8483b407c43c8fb2f6",
+      "product.hashes": "91da534d638f6dbe00db5554c8f7f7c7ba1869b6de44560f8a3029a7ee54bc34",
+      "source.hashes": "e1519b5f207a8a9343d2b56e3aeed8437487e2b5e5170a211230d7503d0e0b25"
+    },
+    "owner": {
+      "attach-only-absent.json": "cdf2c44e247cf045331719b48a152dff288baa5767d6d229e0177bfcd92e70c8",
+      "attach-only-existing.json": "5a4944afde33b34e4b39d08f5534d4ee1aa65fa97504645219534c351956db8e",
+      "closed-controller.json": "13c030984c58e9292de9b67b928bc5d68b5bede11acdaaf572b904f305614610",
+      "launched.json": "5454061355077d29b717de6b0db63e40f4b550e20690629464cb923d39619123",
+      "owned-process.json": "d18af1ca094a4644d9c316df9bbe929b60dd034430508ec9fa989a017b834916",
+      "play-without-output-refused.json": "9d5a24130c0f337b46aaa9dc346d127426a9aff0b268a41a1a9cb59c66ebd51f",
+      "quiet-background-refresh.json": "79b554e6c9cd3608691fff2807c8cb7f5f987a00b3cc8d3f1cd707fda3271834",
+      "reattached.json": "8bd2d3a53cb2e697a90d809c7cf44b5fa40f7c4565ec178963971ba34235846d",
+      "result.json": "b97ea8dfdc91b2c100dbf4040dfeed5643ccd11312aaf87430723eddbd3f2758",
+      "selected.json": "c60c90ebea85851f52df4c664f4eafd123bd2b9137c7929146de5c43ebbb2392"
+    },
+    "profile": {
+      "editor-output.json": "a0d0a76dd8fcca416e9840dcd6cc43f25d38f9097b6f8ae74fc5559da47b5764",
+      "inactive-signal-path.json": "33d7c183f9db5b2487a1825014d55a5aa8cd1492be2ea818c7786ff49876af71",
+      "independent-graph.json": "002e7ed01c533f5328ea9de2c29bf05f93bb753031ccd00ef49d38f5c318d5fc",
+      "owned-process.json": "b930e3b139ad610938d1c57569e527c78ebd8e1a2e37af6d41f92596667bd919",
+      "reloaded-profile.json": "5ddbca322278a67dcd58f36e3d13e11a6a881ebdfb6841b548be842513b84a49",
+      "renamed-profile.json": "4020b820b25323432e0011a57003f4a06fbc59c791efcb231106ff78c30903b7",
+      "result.json": "d5c6924891ac2b8c910eaeb1bb519725f7122c8eee1af57df87fee068fb87f31",
+      "stale-batch-owner.json": "9276548910d81b511d6a40d126710fcd8b93791098cbbd32c12fdd7474f82e56",
+      "stale-batch-store.json": "15acdc4841dbd0f9157277dd7cfc97b42436fc90a515e40db736c13147bd455a"
+    },
+    "join": {
+      "join-refused.json": "6dbcfa6844bd574577edad1c047694412021c3722978ba3ad7e3edfc06b590b7",
+      "owned-process.json": "1fe6a3ba3483af451a246a6f94d6b5d14619c710a1254e221f2033ec3afbf6f6",
+      "result.json": "3b52f406e4488c626a75668dfc2607a2be4012f3d0aab0b6c4226f9b085d0fe9"
+    }
+  },
+  "log_sha256": {
+    "cli.log": "898f88cd73f865b399ed253f999bc815be4615924591e10935bd465897281011",
+    "clippy.log": "f537091d026db2a24ef9fb28074bac4a3fc454321996c2803199142760cd78e5",
+    "core.log": "55815ebbc1cd88cd61b53cba60621ad1314b746a29ea9a063e2f122dc6ba738b",
+    "desktop.log": "1e119fe60f0a60094ed20ef31d6c5495c61ba176fc3f871d51099b5a1ad37dbe",
+    "entry.log": "e582c0c7239dc34ffa9fe8e151e75cbde2aa82054e345ae2153d1ac671547bc5",
+    "idle.log": "8b47b310c5a7b2695ccd5baf8fcedbbc20b4795bf85e64360e1dec37f13c5a91",
+    "lifecycle.log": "36b4acdcd4455685310abfd9300e7570f7402f68b1094b8112939b7da772e729",
+    "native-artifacts.sha256": "f53a0424c6e43a7fe23be162901a75a36236a50ec4a756c1dd13c52fcd181e3f",
+    "platform.log": "9729a72114a3657aca3c6888bb54a4420045155af918699caf6ffd64aab44dd7",
+    "renderer.log": "77f4a32452c927124df03ec08e097af6acaaac9727c656bc1fc0531a1d2f3fdd",
+    "widgets.log": "83a078e731b8f844e35eef97b0adacd919bd7b7ffe3431c80442e85bc11db9ab"
+  },
+  "limits": [
+    "macOS ran the queue/admission, host rollback, runtime withdrawal and CLI parsing tests. The actual two-track PCM/DSD captures, actual played-source CLI seek, and the installed PCM graph epoch tests target Linux.",
+    "Typed DSD preparation currently requires ALSA on Linux. No hardware played PCM or DSD. The native server-join desktop case tested the closed-output fixture only. No LAN playback, installed app, credential store, or device exercise was used.",
+    "Restoring a provisionally settled checkpoint before withdrawal can retain an extra revision. It restores no session, source position or playback consent."
+  ]
+}

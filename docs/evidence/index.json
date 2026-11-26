@@ -344,6 +344,10 @@
       {
         "record": "docs/evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-03": [
@@ -1542,6 +1546,10 @@
       {
         "record": "docs/evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2136,6 +2144,10 @@
       {
         "record": "docs/evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2303,6 +2315,10 @@
       },
       {
         "record": "docs/evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
         "scope": "scoped"
       }
     ],

@@ -240,7 +240,8 @@
         "evidence/output/exact-pcm-seek-linux-20261126.json",
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
-        "evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json"
+        "evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json",
+        "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json"
       ]
     },
     {
@@ -1318,7 +1319,8 @@
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "evidence/desktop/macos-signal-path-formats-20261126.json",
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
-        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
+        "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json"
       ]
     },
     {
@@ -2010,7 +2012,8 @@
         "evidence/output/exact-pcm-seek-linux-20261126.json",
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
-        "evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json"
+        "evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json",
+        "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-02",
@@ -2657,7 +2660,8 @@
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "evidence/desktop/macos-signal-path-formats-20261126.json",
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
-        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
+        "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
