@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "scope": "Compiled Rust features, host build dependencies, and recipient files for one unsigned native macOS package.",
+  "status": "partial",
+  "native_compile_scope_status": "pass",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "platform": "aarch64-apple-darwin",
+  "source_dirty": false,
+  "harness_rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "candidate_manifest_sha256": "0b4459304a6a2b11562784f6c742c8b0c148a914addd1edbdaf41c3757ee8912",
+  "workspace_dependency_inventory_sha256": "4175e9ed1c5b272d99869d79dd142c5b3f9d051255fe832207c70b286f8c8aa5",
+  "staging": {
+    "build_command": "scripts/build-macos-desktop --output NEW_PRIVATE_DIRECTORY",
+    "starting_target": "empty",
+    "offline": true,
+    "space_before_kib": 74270868,
+    "previous_rust_target_kib": 5722332,
+    "previous_full_native_output_kib": 1174852,
+    "previous_unsigned_candidate_kib": 258460
+  },
+  "build_invocations": {
+    "bindings-tool": {
+      "cargo_artifact_events": 282,
+      "fresh_events": 0,
+      "rustc_compilations": 282,
+      "new_build_script_executions": 32,
+      "build_script_events": 32,
+      "raw_json_and_build_script_stdout_sha256": "45a890884e0d151a8eefcad31089639e208c3bd7e3c49408f729cf151b063629",
+      "private_verbose_stderr_sha256": "907d036326392eeec18c13510813ccc5bb0b95844e28d88ecbbcf32c560a3890",
+      "artifact_digest_snapshot_sha256": "7d2b164fec9547f7569816b077a5a3262c664ced1264dc8d4c161992dd964644"
+    },
+    "desktop-library": {
+      "cargo_artifact_events": 347,
+      "fresh_events": 209,
+      "rustc_compilations": 138,
+      "new_build_script_executions": 13,
+      "build_script_events": 41,
+      "raw_json_and_build_script_stdout_sha256": "9923103e5958ff003829e22f1b648f798cfe1f8ec6899e481fab89fb5c1ff827",
+      "private_verbose_stderr_sha256": "31086f74157e11e8e72bc8d00ff93587876ebc7c464666dd6de745d642dd85cc",
+      "artifact_digest_snapshot_sha256": "73cd7bf5152863510fcb694fc48798a227d3e3914628273dd1a04381ab74013a"
+    },
+    "products": {
+      "cargo_artifact_events": 219,
+      "fresh_events": 170,
+      "rustc_compilations": 49,
+      "new_build_script_executions": 3,
+      "build_script_events": 26,
+      "raw_json_and_build_script_stdout_sha256": "96546ee6d45f9674ac1861598aec8b042680d790dda0d05694675f22d518c0c8",
+      "private_verbose_stderr_sha256": "f855374963c1d00c523029b8b22f92b5fae8da45f42722f0a61bc9cff7a59358",
+      "artifact_digest_snapshot_sha256": "30f903fd4b6621206dec4197f4aaa8be841f0a08d2f78cf032014cffd43c9ba3"
+    },
+    "native-link-info": {
+      "cargo_artifact_events": 347,
+      "fresh_events": 342,
+      "rustc_compilations": 5,
+      "new_build_script_executions": 2,
+      "build_script_events": 41,
+      "raw_json_and_build_script_stdout_sha256": "5595d0777988a29289d2471cf2060cb151ba3c0d6790922e9fb13eadef833453",
+      "private_verbose_stderr_sha256": "450a7004d2833936a65e501e88ebc922a5f34a392eac0738d5e11879fd4236c0",
+      "artifact_digest_snapshot_sha256": "17cc3bb09a18535b3ebb04f59927fd050943eeee8e78d684c8c20dbc20e31e8d"
+    }
+  },
+  "compilations": 474,
+  "distinct_units": 469,
+  "distinct_external_packages": 308,
+  "compiled_registry_features_outside_inventory": [],
+  "roots": {
+    "bindgen_host_tool": {
+      "artifact": "earph-bindgen",
+      "sha256": "c346f3a9476e64689197b8dad324be4ab4606be3255d40716da629e96d4faa94",
+      "root_unit": "earph-ffi@0.1.0/earph-bindgen#389527c2733322fc",
+      "total_distinct_units": 282,
+      "normal_dependency_only": 176,
+      "build_or_proc_macro_dependency_only": 82,
+      "used_in_both_roles": 24,
+      "distinct_external_packages": 223,
+      "earph_ffi_library_feature_sets": [
+        [
+          "bindgen"
+        ]
+      ],
+      "inventory_distribution_review_flags_reached": [
+        "objc2-audio-toolbox@0.3.2",
+        "objc2-core-audio-types@0.3.2",
+        "objc2-core-audio@0.3.2",
+        "objc2-core-foundation@0.3.2",
+        "objc2-encode@4.1.0",
+        "objc2-foundation@0.3.2",
+        "objc2@0.6.5"
+      ]
+    },
+    "player": {
+      "artifact": "earph",
+      "sha256": "02aa06d38c76e4773b5182e80805a132dc61d43178e6a32c8485bbae94fd6c77",
+      "root_unit": "earph-engine@0.1.0/earph#9366e680366df427",
+      "total_distinct_units": 216,
+      "normal_dependency_only": 150,
+      "build_or_proc_macro_dependency_only": 54,
+      "used_in_both_roles": 12,
+      "distinct_external_packages": 177,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": [
+        "objc2-audio-toolbox@0.3.2",
+        "objc2-core-audio-types@0.3.2",
+        "objc2-core-audio@0.3.2",
+        "objc2-core-foundation@0.3.2",
+        "objc2-encode@4.1.0",
+        "objc2-foundation@0.3.2",
+        "objc2@0.6.5"
+      ]
+    },
+    "engine": {
+      "artifact": "earph-engine",
+      "sha256": "6bded22a2e6300726f0af96a1e377d042539aab94c4ab239de7dcee9953cc079",
+      "root_unit": "earph-engine@0.1.0/earph-engine#8efbd9bf30793a38",
+      "total_distinct_units": 216,
+      "normal_dependency_only": 150,
+      "build_or_proc_macro_dependency_only": 54,
+      "used_in_both_roles": 12,
+      "distinct_external_packages": 177,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": [
+        "objc2-audio-toolbox@0.3.2",
+        "objc2-core-audio-types@0.3.2",
+        "objc2-core-audio@0.3.2",
+        "objc2-core-foundation@0.3.2",
+        "objc2-encode@4.1.0",
+        "objc2-foundation@0.3.2",
+        "objc2@0.6.5"
+      ]
+    },
+    "credential_helper": {
+      "artifact": "earph-credential-helper",
+      "sha256": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+      "root_unit": "earph-credentials@0.1.0/earph-credential-helper#d25d3d5f4c939d04",
+      "total_distinct_units": 66,
+      "normal_dependency_only": 46,
+      "build_or_proc_macro_dependency_only": 20,
+      "used_in_both_roles": 0,
+      "distinct_external_packages": 51,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": []
+    },
+    "package_verifier": {
+      "artifact": "earph-harness",
+      "sha256": "0fe741fceb6009a8aad32b061d71996786bce17664bceb364db877772aa1e5ba",
+      "root_unit": "earph-harness@0.1.0/earph-harness#5f27cbb1a946e74d",
+      "total_distinct_units": 36,
+      "normal_dependency_only": 7,
+      "build_or_proc_macro_dependency_only": 17,
+      "used_in_both_roles": 12,
+      "distinct_external_packages": 21,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": []
+    },
+    "desktop_rust_bridge": {
+      "artifact": "libearph_desktop.a",
+      "sha256": "459ef62a86c51e2132a50a028c633105747e93362cd40d0edcc5401e08f0f14d",
+      "root_unit": "earph-desktop@0.1.0/earph_desktop#287cbb59cff85e26",
+      "total_distinct_units": 347,
+      "normal_dependency_only": 235,
+      "build_or_proc_macro_dependency_only": 94,
+      "used_in_both_roles": 18,
+      "distinct_external_packages": 284,
+      "earph_ffi_library_feature_sets": [
+        []
+      ],
+      "inventory_distribution_review_flags_reached": [
+        "block2@0.6.2",
+        "dispatch2@0.3.1",
+        "dispatch@0.2.0",
+        "objc2-app-kit@0.3.2",
+        "objc2-audio-toolbox@0.3.2",
+        "objc2-core-audio-types@0.3.2",
+        "objc2-core-audio@0.3.2",
+        "objc2-core-foundation@0.3.2",
+        "objc2-encode@4.1.0",
+        "objc2-foundation@0.3.2",
+        "objc2@0.6.5"
+      ]
+    }
+  },
+  "swift_desktop": {
+    "script_sha256": "6c6a88ff2788571bd09c0abeae1e16a1d30f4932fb93cf98ce29b68d57c9ef62",
+    "target": "arm64-apple-macosx26.0",
+    "swift_sources": {
+      "ContentView.swift": "f6799bc8a920e54ae31f5776044579a233313ae6c6af5b94c15d462da61ba467",
+      "ControllerStore.swift": "4e7c85193521818d1d73b53f9a7df8f69a8bf1fe148ef614226a7f15e9e6e97b",
+      "CorrectionView.swift": "b20e46045d2f7dda5b2a555ee594d6d34b17b90eb3e6db35196f97b734e6f303",
+      "DiagnosticsView.swift": "92b77fa805f6b3bce897060a203ac5d35bf028afc54f94afd11f58634ebc8175",
+      "EarphApp.swift": "ca1657635e4131317ad630637f228a742c6f342b649fe47acc3667f3e02384a5",
+      "NativeTextEditor.swift": "d825c22c74ca50ef305b1ef585c5a7be74995a051be74f8c764e0f2e127e67e6",
+      "Presentation.swift": "15df4d3c2e303eb75f0d81af91f9497a71bf700f5639e2a6d9e356784edcb2b3",
+      "ProfilesView.swift": "5b19583472ccee2b222725f113b0ab5c9151d22c8a3ab059c5b7ab53247b796a",
+      "WorkflowViews.swift": "3b68d0e596b94caa9d062b2ea596e3eab12bac5d2a462e33bed398ba4055ad31"
+    },
+    "generated_swift": {
+      "earph_desktop.swift": "e2d8b54903ab48a71b26c5de8ef335f1ff6df231c5bfc9081668180167a3a6f1",
+      "earph_ffi.swift": "57a0931d6e7c846814f321410fe8dbc9a0704f2e6400b2e56f412cd69d694c8b"
+    },
+    "binding_module_inputs": {
+      "earph_desktopFFI.h": "d4fd223da91a37fb215db3cfacf91df0e58fa82d424f5e2af01fe9965abb18f2",
+      "earph_desktopFFI.modulemap": "6ab54bd7922a328cf28e65f5f85dc1afcb827b6f1cc16649b88355b93d2280ed",
+      "earph_ffiFFI.h": "ff974b2f9a90b031dd48bbac696bc8cc9ecb52ea3867c9a6597829a507d9be17",
+      "earph_ffiFFI.modulemap": "defae014a523c246523ef0c711015b7e87bee744fd75f2cf357678c779ecc030"
+    },
+    "generator_sha256": "c346f3a9476e64689197b8dad324be4ab4606be3255d40716da629e96d4faa94",
+    "ffi_bridge_static_archive_sha256": "459ef62a86c51e2132a50a028c633105747e93362cd40d0edcc5401e08f0f14d",
+    "ffi_bridge_dynamic_input_to_generator_sha256": "351a87771b03b23ecb990637b9ff42e9eaa1d67f540c034f6af0ce9328937f2c",
+    "compiler_native_link_arguments_sha256": "a252cfd5b599a64b7d2f4bb383139038d7a2b88b9edf2df632f855eec92ef82a",
+    "final_native_link_arguments_sha256": "35d8657e3c7ef29509fc005a345a3f088e67b6302ef5c1f42eac70350b0b3154",
+    "shipped_native_desktop_sha256": "95397135f301983af730f6e6c56812c7dcb653e705e093baaf10e2442c56825a",
+    "shipped_desktop_matches_recipient": true
+  },
+  "records": {
+    "unit_graph": {
+      "path": "unit-graph.json",
+      "sha256": "384106943987998ddf80557685c8dcf7f7960db8f7ae026b05fb68ef55c9d6bd"
+    },
+    "recipient_package": {
+      "path": "package.json",
+      "sha256": "38805bf751be561589c231764b3660ea8271993a511e16d704dbf2d6639590c9"
+    }
+  },
+  "validation": [
+    "The private Cargo wrapper preserved the normal package groups and features. It enabled verbose output and Cargo JSON messages for the generator, desktop library, native products and native link information commands.",
+    "Matched each compilation to its Cargo artifact by package, source, target, selected features and actual output. Compared the event's features with the compiler's feature cfg values. Hashed emitted files before the next Cargo command.",
+    "Joined rustc --extern paths to actual produced units. Joined OUT_DIR to the executed build script and its compiled host dependencies. Resolved every fresh artifact to an earlier unit from the same clean target. The unit graph alone reproduces each closure and role count.",
+    "The generator's Cargo command succeeded before the initial collector encountered verbose build-script text mixed with JSON. Its output had not been overwritten. The collector then read the original complete stream, hashed its artifacts and continued with the other build commands. The generator did not recompile.",
+    "Compared each captured external unit and feature with the locked inventory. The workspace feature union served only as the comparison baseline. The 308 external packages cover all captured phases, including tools.",
+    "Verified the packaged Engine, player and credential helper against their Cargo output bytes. Verified the Swift desktop against its staged product. The native link recipe used the captured static bridge and generated bindings. The generator and package verifier stayed outside the shipped executable set."
+  ],
+  "limits": [
+    "Unit dependencies establish Rust compile and build participation. An optimizer may discard machine code. System SDK libraries and objects compiled by native build scripts have no Rust feature set in this record.",
+    "The recorded checks support this exact uninstalled development candidate on macOS. Signing, notarization, legal approval and physical playback remain separate. The dispatch notice and Apple SDK distribution flags in the reviewed dependency inventory remain open."
+  ]
+}
