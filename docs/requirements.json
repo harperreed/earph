@@ -1689,7 +1689,8 @@
         "evidence/foundation/verification.json",
         "evidence/packaging/candidate-linux-20261121.json",
         "evidence/packaging/simple-player-candidates-20261122.json",
-        "evidence/release/gate-linux-20261123.json"
+        "evidence/release/gate-linux-20261123.json",
+        "evidence/packaging/license-audit.json"
       ]
     },
     {
@@ -2879,7 +2880,8 @@
       "status": "partial",
       "evidence": [
         "evidence/foundation/verification.json",
-        "evidence/release/gate-linux-20261123.json"
+        "evidence/release/gate-linux-20261123.json",
+        "evidence/packaging/license-audit.json"
       ],
       "requirement_ids": [
         "REL-01",

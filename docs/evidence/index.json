@@ -1812,6 +1812,10 @@
       {
         "record": "docs/evidence/release/gate-linux-20261123.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/license-audit.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -2195,6 +2199,10 @@
       },
       {
         "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/license-audit.json",
         "scope": "scoped"
       }
     ],
