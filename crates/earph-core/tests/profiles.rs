@@ -360,3 +360,16 @@ fn resolution_rejects_inconsistent_catalogs_and_limits_before_selection() {
         ErrorCode::ResourceBudgetExceeded
     );
 }
+
+#[test]
+fn exact_pcm_target_survives_profile_serialization_without_changing_older_documents() {
+    let mut value = document();
+    let original = parse(&value).unwrap();
+    assert_eq!(serde_json::to_value(original).unwrap(), value);
+    let target = json!({"sample_rate_hz":96000,"channels":"mono","representation":"signed24"});
+    value["output"]["exact_pcm_target"] = target;
+    let targeted = parse(&value).expect("an explicit PCM target belongs to saved profile intent");
+    assert_eq!(serde_json::to_value(targeted).unwrap(), value);
+    value["output"]["exact_pcm_target"]["sample_rate_hz"] = json!(0);
+    assert!(parse(&value).is_err());
+}

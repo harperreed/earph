@@ -85,6 +85,7 @@ impl Session {
             .volume
             .effective_policy(&self.state.local_volume_policy)?;
         let binding = Arc::new(ProfileApplicationBinding {
+            exact_pcm_target: profile.output.exact_pcm_target,
             profile: reference.clone(),
             device_identity_sha256: self.profile_native_identity(),
             volume_mode: profile.volume.mode,

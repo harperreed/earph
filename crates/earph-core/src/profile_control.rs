@@ -112,6 +112,8 @@ pub struct ProfileCatalogReference {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ProfileApplicationBinding {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exact_pcm_target: Option<crate::audio::PcmFormat>,
     pub profile: ProfileCatalogReference,
     pub device_identity_sha256: Option<ProfileObjectHash>,
     pub volume_mode: VolumeMode,

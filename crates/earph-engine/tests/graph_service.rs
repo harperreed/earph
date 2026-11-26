@@ -345,6 +345,7 @@ fn with_profile(mut request: GraphJobRequest) -> GraphJobRequest {
     use earph_core::{profile_control::*, profiles::*, safety::VolumePolicy};
     let hash = ProfileObjectHash::try_from("c".repeat(64)).unwrap();
     request.profile_application = Some(Arc::new(ProfileApplicationBinding {
+        exact_pcm_target: None,
         volume_mode: earph_core::safety::VolumeMode::Software,
         fidelity: earph_core::safety::FidelityPolicy::CompatibleConversion,
         device_identity_sha256: None,

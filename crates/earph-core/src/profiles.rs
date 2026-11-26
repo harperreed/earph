@@ -75,6 +75,8 @@ pub struct ProfileOutputSelector {
     pub route: OutputRoute,
     pub device_id: DeviceId,
     pub manual_setup: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact_pcm_target: Option<crate::audio::PcmFormat>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
