@@ -13,7 +13,8 @@ The next everyday check is listening through Bluetooth headphones on Orbit and s
 The installed copies stay on hold while the candidate is tested.
 
 DSD is an optional audio format for some DACs. Earph reads DSD files, but the normal player cannot yet play them through a DAC.
-Before listing a supported DSD setup, the release team must test it on real hardware.
+We can use the same DSD-capable DAC on Linux and macOS. List each setup that we actually test.
+If we have no suitable DAC, leave DSD untested and continue work on ordinary playback.
 Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
