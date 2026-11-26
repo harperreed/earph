@@ -263,7 +263,10 @@ Local drafts grant no output authority.
 | Diagnostic review | An explicit capture binds preview identity, owner, digest and destination acknowledgment. | Owner changes, new captures and destination edits clear review. Historical reconciliation does not restore export authority. |
 | Diagnostic pending work | Accepted artifacts release foreground delivery while retaining fair exact-request polling. | Keep inspect and cancellation available. Read filesystem effects from retained receipts without another job queue or automatic publication retry. |
 
-Fixed arming has no State readback.
+The explicit `volume.fixed_arming.get` query reports arming for the selected device and profile.
+The reply binds the observation to the owner, revision and device epoch.
+The desktops discard the displayed reading when that context changes.
+Checkpoints omit arming. A restored fixed output starts unarmed.
 Discovery properties do not prove an opened output or physical presentation.
 See the [desktop checkpoint](superpowers/plans/2026-11-18-desktop-connect-queue.md) for exact evidence and remaining limits.
 

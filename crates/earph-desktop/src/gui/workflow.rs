@@ -1658,6 +1658,9 @@ impl GuiController {
                         );
                     }
                 }
+                if matches!(command, Command::FixedArmingGet {}) {
+                    self.diagnostics.clear_arming();
+                }
                 if matches!(command, Command::DiagnosticsPreview {}) {
                     self.diagnostics.begin_preview();
                 }

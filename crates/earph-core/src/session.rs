@@ -983,7 +983,9 @@ impl Session {
                         Some(QueryResult::Sources(self.sources.snapshot()))
                     }
                     Command::State => Some(QueryResult::State(Box::new(self.snapshot()))),
-                    Command::SignalPathGet {} | Command::MetricsGet {} => {
+                    Command::SignalPathGet {}
+                    | Command::MetricsGet {}
+                    | Command::FixedArmingGet {} => {
                         self.diagnostic_query(&c.payload).ok().flatten()
                     }
                     Command::EventsGet { ref cursor } => self
@@ -1500,6 +1502,7 @@ impl Session {
                 | Command::State
                 | Command::SignalPathGet {}
                 | Command::MetricsGet {}
+                | Command::FixedArmingGet {}
                 | Command::EventsGet { .. }
                 | Command::DiagnosticsPreview {}
                 | Command::DiagnosticsExport { .. }

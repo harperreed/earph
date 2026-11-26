@@ -103,6 +103,12 @@ impl VolumePolicy {
     pub fn hardware_cap_db(&self) -> Option<f64> {
         self.hardware_cap_db
     }
+    pub fn fixed_armed_for(&self, device_id: &DeviceId, profile_id: &ProfileId) -> bool {
+        self.armed_for
+            .as_ref()
+            .is_some_and(|armed| &armed.device_id == device_id && &armed.profile_id == profile_id)
+    }
+
     pub fn arm_fixed(&mut self, context: OutputContext) {
         self.armed_for = Some(context);
     }
@@ -125,7 +131,9 @@ impl VolumePolicy {
             software_gain_db,
             hardware_readback_db,
         )?;
-        if mode == VolumeMode::Fixed && self.armed_for.as_ref() != Some(context) {
+        if mode == VolumeMode::Fixed
+            && !self.fixed_armed_for(&context.device_id, &context.profile_id)
+        {
             return Err(EngineError::new(
                 ErrorCode::SafetyPolicyBlocked,
                 "output volume has not satisfied its safety policy",

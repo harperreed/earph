@@ -150,6 +150,15 @@ pub struct DiagnosticRead<T> {
 }
 pub type SignalPathRead = DiagnosticRead<SignalPathReport>;
 pub type MetricsRead = DiagnosticRead<MetricsReport>;
+pub type FixedArmingRead = DiagnosticRead<FixedOutputArming>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FixedOutputArming {
+    Armed,
+    Unarmed,
+    NotFixed,
+}
 
 pub trait DiagnosticReport: Serialize {
     const MAX_READ_BYTES: usize = MAX_DIAGNOSTIC_READ_BYTES;

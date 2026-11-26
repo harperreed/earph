@@ -182,6 +182,7 @@ pub struct QueueView {
 )]
 pub enum ResultView {
     SignalPath(Arc<earph_core::diagnostics::SignalPathRead>),
+    FixedArming(Arc<earph_core::diagnostics::FixedArmingRead>),
     Metrics(Arc<earph_core::diagnostics::MetricsRead>),
     Events(Arc<earph_core::diagnostics::EventsRead>),
     DiagnosticPreview(Arc<earph_core::diagnostics::PreviewRead>),
@@ -295,6 +296,11 @@ pub fn decode_reply(bytes: Vec<u8>) -> Result<Reply, ProjectionError> {
                         receipt.status == ReplyStatus::Applied
                     }
                     ResultView::SignalPath(value) => diagnostic_matches(value, &receipt),
+                    ResultView::FixedArming(value) => {
+                        receipt.status == ReplyStatus::Applied
+                            && value.binding.validate().is_ok()
+                            && diagnostic_binding_matches(&value.binding, &receipt)
+                    }
                     ResultView::Metrics(value) => diagnostic_matches(value, &receipt),
                     ResultView::Events(value) => diagnostic_matches(value, &receipt),
                     ResultView::DiagnosticPreview(value) => diagnostic_matches(value, &receipt),

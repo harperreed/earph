@@ -216,6 +216,94 @@ fn signal_path_keeps_missing_playback_facts_unknown_after_real_owner_observation
 }
 
 #[test]
+fn fixed_output_arming_is_read_explicitly_and_invalidated_by_an_owner_revision() {
+    use earph_core::{control::Command, ids::RequestId};
+    let owner = Owner::start();
+    let apply = |payload| {
+        let command: Command = serde_json::from_value(payload).unwrap();
+        let request = earph_desktop::Request::mutation(
+            RequestId::new(unique()).unwrap(),
+            &owner.state(),
+            command,
+        )
+        .unwrap();
+        let reply = owner.client().request(&request).unwrap();
+        assert!(
+            matches!(reply, earph_desktop::Reply::Receipt(ref r) if r.status == earph_desktop::ReplyStatus::Applied)
+        );
+    };
+    apply(serde_json::json!({"method":"output.select","output":{
+        "backend":"alsa","route":"system","endpoint":"unopened-arming-fixture","device_id":"dac","profile_id":"phones",
+        "period_frames":64,"buffer_frames":256,"volume_mode":"fixed","fidelity":"strict_preservation"
+    }}));
+    apply(serde_json::json!({"method":"output.consent","device_id":"dac","profile_id":"phones"}));
+    let mut controller = GuiController::new();
+    controller.handle(UiIntent::Attach {
+        runtime: owner.runtime.to_str().unwrap().into(),
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !controller.connected() || controller.busy() {
+        controller.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(2));
+    }
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(controller);
+    let mut frame = eframe::Frame::_new_kittest();
+    let mut draw = |events| {
+        let mut output = context.run_ui(
+            egui::RawInput {
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                eframe::App::ui(&mut app, ui, &mut frame);
+            },
+        );
+        output.textures_delta.clear();
+        output.platform_output.accesskit_update.unwrap()
+    };
+    let mut tree = draw(vec![]);
+    let click = |tree: &egui::accesskit::TreeUpdate, label| {
+        action(
+            tree,
+            named(tree, label),
+            egui::accesskit::Action::Click,
+            None,
+        )
+    };
+    tree = draw(vec![click(&tree, "Output / Safety")]);
+    named(&tree, "Fixed output arming is unknown.");
+    for (button, expected) in [
+        (
+            "Read fixed arming",
+            "The owner last reported this fixed output as unarmed.",
+        ),
+        (
+            "Arm current fixed output",
+            "Fixed output arming is unknown.",
+        ),
+        (
+            "Read fixed arming",
+            "The owner last reported this fixed output as armed.",
+        ),
+    ] {
+        tree = draw(vec![click(&tree, button)]);
+        while !tree
+            .nodes
+            .iter()
+            .any(|(_, node)| node.label().or_else(|| node.value()) == Some(expected))
+        {
+            assert!(Instant::now() < deadline, "missing {expected}");
+            thread::sleep(Duration::from_millis(2));
+            tree = draw(vec![]);
+        }
+    }
+    assert!(owner.state().muted && owner.state().playback.is_none());
+}
+
+#[test]
 fn output_widgets_label_drafts_and_keep_each_signal_action_explicit() {
     let owner = Owner::start();
     let mut controller = GuiController::new();

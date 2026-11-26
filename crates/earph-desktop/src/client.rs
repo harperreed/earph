@@ -236,6 +236,7 @@ impl Request {
                 | Command::ProfilesResolve { .. }
                 | Command::GraphInspect { .. }
                 | Command::SignalPathGet {}
+                | Command::FixedArmingGet {}
                 | Command::MetricsGet {}
                 | Command::EventsGet { .. }
                 | Command::DiagnosticsPreview {}
@@ -331,6 +332,10 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
             receipt.status == ReplyStatus::Rejected && receipt.result.is_none()
         }
         (Command::SignalPathGet {}, Some(ResultView::SignalPath(value))) => {
+            receipt.status == ReplyStatus::Applied
+                && diagnostic_target_matches(&value.binding, envelope)
+        }
+        (Command::FixedArmingGet {}, Some(ResultView::FixedArming(value))) => {
             receipt.status == ReplyStatus::Applied
                 && diagnostic_target_matches(&value.binding, envelope)
         }

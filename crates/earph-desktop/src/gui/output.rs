@@ -269,7 +269,30 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             command = Some(Command::Mute { muted: false });
         }
     });
-    ui.label("Fixed arming has no State readback. Its receipt records a past action only.");
+    if let Some(state) = &state
+        && selected.is_some_and(|output| output.volume_mode == VolumeMode::Fixed)
+    {
+        use earph_core::diagnostics::FixedOutputArming;
+        if ui
+            .add_enabled(
+                app.controller.diagnostic_read_available(),
+                egui::Button::new("Read fixed arming"),
+            )
+            .clicked()
+        {
+            app.controller.handle(UiIntent::DiagnosticAction {
+                basis: std::sync::Arc::new(state.clone()),
+                command: Command::FixedArmingGet {},
+            });
+        }
+        ui.label(match app.controller.diagnostics.arming(state) {
+            Some(FixedOutputArming::Armed) => "The owner last reported this fixed output as armed.",
+            Some(FixedOutputArming::Unarmed) => {
+                "The owner last reported this fixed output as unarmed."
+            }
+            _ => "Fixed output arming is unknown.",
+        });
+    }
     field(
         ui,
         "Software level (millidecibels)",

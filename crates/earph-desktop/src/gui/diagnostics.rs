@@ -9,6 +9,7 @@ use std::{fmt::Display, sync::Arc};
 #[derive(Default)]
 pub(super) struct Views {
     pub signal_path: Option<(RequestId, Arc<SignalPathRead>)>,
+    fixed_arming: Option<Arc<FixedArmingRead>>,
     pub metrics: Option<(RequestId, Arc<MetricsRead>)>,
     pub events: Option<(RequestId, Arc<EventsRead>)>,
     pub preview: Option<(RequestId, Arc<PreviewRead>)>,
@@ -20,10 +21,20 @@ pub(super) struct Views {
 impl Views {
     pub fn clear_owner(&mut self) {
         self.signal_path = None;
+        self.fixed_arming = None;
         self.metrics = None;
         self.events = None;
         self.begin_preview();
         self.after_sequence.clear();
+    }
+    pub fn clear_arming(&mut self) {
+        self.fixed_arming = None;
+    }
+    pub fn arming(&self, state: &StateView) -> Option<FixedOutputArming> {
+        self.fixed_arming
+            .as_ref()
+            .filter(|read| arming_matches(&read.binding, state))
+            .map(|read| read.report)
     }
     pub fn begin_preview(&mut self) {
         self.preview = None;
@@ -79,6 +90,7 @@ impl Views {
     ) -> Result<(), String> {
         let binding = match &result {
             ResultView::SignalPath(value) => &value.binding,
+            ResultView::FixedArming(value) => &value.binding,
             ResultView::Metrics(value) => &value.binding,
             ResultView::Events(value) => &value.binding,
             ResultView::DiagnosticPreview(value) => &value.binding,
@@ -93,6 +105,14 @@ impl Views {
         match (command, result) {
             (Command::SignalPathGet {}, ResultView::SignalPath(value)) => {
                 self.signal_path = Some((id, value))
+            }
+            (Command::FixedArmingGet {}, ResultView::FixedArming(value)) => {
+                if !arming_matches(&value.binding, state) {
+                    return Err(
+                        "The selected output changed before the arming read finished".into(),
+                    );
+                }
+                self.fixed_arming = Some(value);
             }
             (Command::MetricsGet {}, ResultView::Metrics(value)) => {
                 self.metrics = Some((id, value))
@@ -110,6 +130,15 @@ impl Views {
     }
 }
 
+fn arming_matches(binding: &DiagnosticBinding, state: &StateView) -> bool {
+    binding.owner_id.is_some()
+        && binding.owner_id == state.owner_id
+        && binding.zone_id == state.zone_id
+        && binding.session_id == state.session_id
+        && binding.epochs == state.epochs
+        && binding.revision == state.revision
+        && binding.device_epoch == state.device_epoch
+}
 pub(super) fn waiting(ui: &mut egui::Ui, controller: &GuiController) {
     ui.scope_builder(
         egui::UiBuilder::new().scope_id(egui::Id::unique("diagnostic-reconciliation-waiting")),

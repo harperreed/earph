@@ -213,15 +213,23 @@ fn fixed_output_requires_current_context_and_loses_arming_on_restore() {
         check(&policy, &selected).unwrap_err().code,
         ErrorCode::SafetyPolicyBlocked
     );
+    let armed = |policy: &VolumePolicy, ctx: &OutputContext| {
+        policy.fixed_armed_for(&ctx.device_id, &ctx.profile_id)
+    };
+    assert!(!armed(&policy, &selected));
     policy.arm_fixed(selected.clone());
+    assert!(armed(&policy, &selected));
     assert!(check(&policy, &selected).is_ok());
     for changed in [context("dac-b", "profile-a"), context("dac-a", "profile-b")] {
+        assert!(!armed(&policy, &changed));
         assert!(check(&policy, &changed).is_err());
     }
     let restored: VolumePolicy =
         serde_json::from_slice(&serde_json::to_vec(&policy).unwrap()).unwrap();
+    assert!(!armed(&restored, &selected));
     assert!(check(&restored, &selected).is_err());
     policy.disarm();
+    assert!(!armed(&policy, &selected));
     assert!(check(&policy, &selected).is_err());
 }
 

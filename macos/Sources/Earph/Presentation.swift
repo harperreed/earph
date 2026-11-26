@@ -176,6 +176,14 @@ struct NativeSnapshot: Sendable {
     }
     var state: JSONValue { root["state"] }
     func flag(_ name: String) -> Bool { root["flags"][name].bool }
+    var fixedOutputArming: String? {
+        guard state["output"]["volume_mode"].string == "fixed" else { return nil }
+        switch root["diagnostics"]["fixed_arming"].string {
+        case "armed": return "The owner last reported this fixed output as armed."
+        case "unarmed": return "The owner last reported this fixed output as unarmed."
+        default: return "Fixed output arming is unknown."
+        }
+    }
     var showsPlaybackProgress: Bool {
         guard flag("connected") else { return flag("busy") }
         return flag("play_local_pending") || ["preparing", "buffering", "reconfiguring"].contains(state["transport"].string ?? "")

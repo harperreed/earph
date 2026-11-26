@@ -125,6 +125,7 @@ impl NativeState {
                 "package_issue":profiles.package_issue.as_ref().map(|(request_id,issue)|json!({"request_id":request_id,"issue":issue})),"bound":profiles.bound.as_ref().map(|view|&view.value)
             },
             "diagnostics":{
+                "fixed_arming":controller.state().and_then(|state| controller.diagnostics.arming(state)),
                 "signal_path":controller.diagnostic_signal_path(),"metrics":controller.diagnostic_metrics(),
                 "events":controller.diagnostic_events(),"preview":controller.diagnostic_preview(),
                 "directory":controller.diagnostics.directory,"reviewed":controller.diagnostic_preview_reviewed()

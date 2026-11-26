@@ -271,6 +271,11 @@ struct OutputView: View {
                     Button("Inspect Endpoint") { actions.send("discover", fields: ["backend": .string(backend), "endpoint": .string(endpoint)]) }
                     Button("Arm Current Fixed Output") { currentOutput("volume.arm_fixed") }.disabled(state["output"]["volume_mode"].string != "fixed")
                 }.disabled(!actions.flag("control_edit_available"))
+                if let arming = actions.snapshot?.fixedOutputArming {
+                    Button("Read Fixed Arming") { actions.command("diagnostic_action", method: "volume.fixed_arming.get", fields: [:]) }
+                        .disabled(!actions.flag("diagnostic_read_available"))
+                    Text(arming)
+                }
                 TextField("Configured Device ID", text: $device)
                 TextField("Configured Profile ID", text: $profile)
                 TextField("Period frames", text: $geometry.period)
@@ -285,7 +290,7 @@ struct OutputView: View {
                         actions.command("control_edit", method: "volume.caps.set", fields: ["software_millidecibels": .int(try signedNumber(softwareCap, name: "Software cap")), "hardware_millidecibels": hardwareCap.isEmpty ? .null : .int(try signedNumber(hardwareCap, name: "Hardware cap"))])
                     }
                 }.disabled(!actions.flag("control_edit_available"))
-                Text("Hardware volume is unsupported. Fixed arming has no State readback.")
+                Text("Hardware volume is unsupported.")
                 ExactObservation("Device Inventory", value: actions.value("discovery"))
                 ExactObservation("Device Inspection", value: actions.value("inspection"))
                 ExactObservation("Actual State", value: state)

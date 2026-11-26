@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SAFE-01",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-14",
+    "AC-33",
+    "AC-37"
+  ],
+  "source_commit": "d620feeb38d570efb7b71a6eab8d1b3060820dc4",
+  "prior_source_commit": "9068f9da538773604aac9a89feb50fe2d3d446a5",
+  "scope": "Explicit fixed-output arming observation in a private Mac owner and the two desktop presentations. The selected endpoint stayed closed and both owners remained idle and muted.",
+  "command": "volume.fixed_arming.get",
+  "policy": "The owner compares the selected device and profile against its live arming policy. The separate read adds no field to ordinary State replies. The desktops discard readings across an observed owner, zone, session, revision, stream or device-epoch change.",
+  "regressions": [
+    "The previous ordinary State omitted fixed arming even when the exact pair was armed. The first implementation would have broken the older strict desktop decoder. The implemented query leaves that reply shape intact.",
+    "A headless test initially painted frames without polling the dispatcher. The final test runs the eframe event loop and handles its texture updates."
+  ],
+  "native": {
+    "arm64_macos": "27.2.1",
+    "rust_tests_passed": 10,
+    "desktop_stages_passed": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "clippy": "passed with warnings denied for engine, core and desktop, all targets",
+    "gui": "Through actual accessibility controls, read unarmed, arm while muted, observe the earlier sample disappear and request a new armed observation. Neither source nor output opened. The Swift presentation also checked armed, unarmed, unknown and software mode."
+  },
+  "interoperability": {
+    "prior": {
+      "owner_sha256": "8c0d4e4aeffcd64b5d47d6f09288b2601b117d771ba0a424d75ae86a6f9558cb",
+      "samples": [
+        {
+          "phase": "unarmed",
+          "read": "unsupported",
+          "revision": 2,
+          "state_sha256": "279b42e5a6ef212ed7e7849785850a91fbc25cc470961d6cbc2f242e5c7b7bd2"
+        },
+        {
+          "phase": "armed",
+          "read": "unsupported",
+          "revision": 3,
+          "state_sha256": "e4174b5327d16122f01f8c59822394a470ec9cfb9fa144a8fe93f31578183ba5"
+        }
+      ]
+    },
+    "current": {
+      "owner_sha256": "5d41b20bf9d5029767b4aabdb2e4b2f19df00c59a307aaaeafff373c7ee5ee35",
+      "samples": [
+        {
+          "phase": "unarmed",
+          "read": "unarmed",
+          "revision": 2,
+          "state_sha256": "bc47c2e69a26b26dc633f300f3df668589778f400988e536e507f8d03a39b01f"
+        },
+        {
+          "phase": "armed",
+          "read": "armed",
+          "revision": 3,
+          "state_sha256": "e3ad2f6c1b35d79c6d55738d2d8364877c4ef5d69740e3aa0f0e89f82c0d9ec8"
+        }
+      ]
+    }
+  },
+  "prior_decoder_sha256": "daa51dbff1f5884fa89ce9636b8137d6ba8d305791c84e46e56c56f879e4f5f5",
+  "prior_decoder_results": [
+    "decoded prior/unarmed.json at revision 2",
+    "decoded prior/armed.json at revision 3",
+    "decoded current/unarmed.json at revision 2",
+    "decoded current/armed.json at revision 3"
+  ],
+  "reproduction": [
+    "Run observe.py PRIOR_ENGINE CURRENT_ENGINE in a fresh private directory on macOS. It starts two owners in turn and closes each through its own IPC endpoint.",
+    "Compile decode.rs as an example using the prior earph-desktop and earph-core dependencies. Pass prior/unarmed.json, prior/armed.json, current/unarmed.json and current/armed.json. The prior decoder must accept all four."
+  ],
+  "digests": {
+    "observe.py": "86c15ba5ffff4aa99fd98726d1364baf715baf42923a17b5ea0e2b312d3eea9e",
+    "decode.rs": "560e461325091f0f7911623608005bf0ed5f752c734beb5370308df6dbc8dd6a",
+    "checked-results": "379815565fa36fe7f525f9a779a584676f30dd60601348d682ef15aee3a93557"
+  },
+  "limits": [
+    "The Mac test observed software arming policy. This record covers no hardware volume, physical output or acoustic level. The egui accessibility run used the Rust desktop on macOS. The Swift presenter ran with its native suite."
+  ]
+}

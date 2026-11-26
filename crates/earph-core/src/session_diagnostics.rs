@@ -10,6 +10,28 @@ impl Session {
         &self,
         command: &Command,
     ) -> Result<Option<QueryResult>, EngineError> {
+        if matches!(command, Command::FixedArmingGet {}) {
+            let binding = self.diagnostic_binding();
+            binding.validate()?;
+            let report = match &self.state.output {
+                Some(output) if output.volume_mode == VolumeMode::Fixed => {
+                    if self
+                        .state
+                        .volume_policy
+                        .fixed_armed_for(&output.device_id, &output.profile_id)
+                    {
+                        FixedOutputArming::Armed
+                    } else {
+                        FixedOutputArming::Unarmed
+                    }
+                }
+                _ => FixedOutputArming::NotFixed,
+            };
+            return Ok(Some(QueryResult::FixedArming(Arc::new(DiagnosticRead {
+                binding,
+                report,
+            }))));
+        }
         if !matches!(command, Command::SignalPathGet {} | Command::MetricsGet {}) {
             return Ok(None);
         }

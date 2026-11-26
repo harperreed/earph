@@ -1053,9 +1053,17 @@ fn executable_fixed_profiles_require_fresh_arming_and_restore_lower_gain() {
             "strict_preservation"
         };
         select_output(controller, "fixed", fidelity);
+        assert_eq!(
+            controller.query(json!({"method":"volume.fixed_arming.get"}))["report"],
+            "unarmed"
+        );
         controller.apply(json!({"method":"volume.set","millidecibels":0,"ramp_frames":0}));
         consent(controller);
         controller.apply(json!({"method":"volume.arm_fixed","device_id":"acceptance-output","profile_id":"acceptance-profile"}));
+        assert_eq!(
+            controller.query(json!({"method":"volume.fixed_arming.get"}))["report"],
+            "armed"
+        );
         let draft = json!({"name":"Owned fixed intent","source_policy":"local_file","fidelity":fidelity,
             "output":{"backend":"alsa","route":"system","device_id":"acceptance-output","manual_setup":"headphones"},
             "volume":{"mode":"fixed","software_cap_millidecibels":0,"hardware_cap_millidecibels":null},
@@ -1100,6 +1108,10 @@ fn executable_fixed_profiles_require_fresh_arming_and_restore_lower_gain() {
         controller.settled(&apply);
         let installed = controller.state();
         assert_eq!(installed["configured_profile"]["id"], "headphones");
+        assert_eq!(
+            controller.query(json!({"method":"volume.fixed_arming.get"}))["report"],
+            "unarmed"
+        );
         assert_eq!(installed["output_consented"], false);
         assert_eq!(installed["software_gain_db"], 0.0);
         assert_eq!(installed["local_volume_policy"]["software_cap_db"], 0.0);
@@ -1111,6 +1123,10 @@ fn executable_fixed_profiles_require_fresh_arming_and_restore_lower_gain() {
             "SAFETY_POLICY_BLOCKED"
         );
         controller.apply(json!({"method":"volume.arm_fixed","device_id":"acceptance-output","profile_id":"headphones"}));
+        assert_eq!(
+            controller.query(json!({"method":"volume.fixed_arming.get"}))["report"],
+            "armed"
+        );
         controller.apply(json!({"method":"mute.set","muted":false}));
         let done = controller.wait(|s| s["transport"] == "idle" || s["transport"] == "failed");
         assert!(done["error"].is_null(), "{done}");
@@ -1133,6 +1149,12 @@ fn executable_fixed_profiles_require_fresh_arming_and_restore_lower_gain() {
         let mut restarted = Host::start_at(&config, host.controller.runtime.clone());
         let restored = restarted.controller.state();
         assert_eq!(restored["configured_profile"]["revision"], 1);
+        assert_eq!(
+            restarted
+                .controller
+                .query(json!({"method":"volume.fixed_arming.get"}))["report"],
+            "unarmed"
+        );
         assert_eq!(restored["software_gain_db"], -40.0);
         assert_eq!(restored["muted"], true);
         assert_eq!(restored["output_consented"], false);

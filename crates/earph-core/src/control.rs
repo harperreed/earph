@@ -148,6 +148,8 @@ pub enum Command {
     State,
     #[serde(rename = "signal_path.get")]
     SignalPathGet {},
+    #[serde(rename = "volume.fixed_arming.get")]
+    FixedArmingGet {},
     #[serde(rename = "metrics.get")]
     MetricsGet {},
     #[serde(rename = "events.get")]
@@ -522,6 +524,7 @@ impl Command {
                 | Self::DevicesInspect { .. }
                 | Self::State
                 | Self::SignalPathGet {}
+                | Self::FixedArmingGet {}
                 | Self::MetricsGet {}
                 | Self::EventsGet { .. }
                 | Self::DiagnosticsPreview {}
@@ -541,6 +544,7 @@ impl Command {
         matches!(
             self,
             Self::SignalPathGet {}
+                | Self::FixedArmingGet {}
                 | Self::MetricsGet {}
                 | Self::EventsGet { .. }
                 | Self::DiagnosticsPreview {}
@@ -740,6 +744,7 @@ impl CommandEnvelope {
             Command::SourceStageUri { .. }
                 | Command::SourcesGet {}
                 | Command::SignalPathGet {}
+                | Command::FixedArmingGet {}
                 | Command::MetricsGet {}
                 | Command::EventsGet { .. }
                 | Command::DiagnosticsPreview {}
@@ -886,6 +891,7 @@ pub enum ReceiptStatus {
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum QueryResult {
     SignalPath(Arc<crate::diagnostics::SignalPathRead>),
+    FixedArming(Arc<crate::diagnostics::FixedArmingRead>),
     Metrics(Arc<crate::diagnostics::MetricsRead>),
     Events(Arc<crate::diagnostics::EventsRead>),
     DiagnosticPreview(Arc<crate::diagnostics::PreviewRead>),

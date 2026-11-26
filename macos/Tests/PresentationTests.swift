@@ -48,6 +48,17 @@ struct PresentationTests {
     }
 
     static func main() throws {
+        for (mode, sample, expected) in [
+            ("fixed", "armed", "The owner last reported this fixed output as armed."),
+            ("fixed", "unarmed", "The owner last reported this fixed output as unarmed."),
+            ("fixed", "", "Fixed output arming is unknown."),
+            ("software", "armed", nil)
+        ] {
+            let snapshot = try NativeSnapshot(json: """
+            {"version":1,"flags":{},"state":{"output":{"volume_mode":"\(mode)"}},"diagnostics":{"fixed_arming":"\(sample)"}}
+            """)
+            precondition(snapshot.fixedOutputArming == expected)
+        }
         try compiledSignalPath()
         try signalPathFormats()
         try serverJoinFeedback()

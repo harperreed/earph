@@ -16,6 +16,33 @@ fn fixed_profile_fixture() -> Session {
     });
     s
 }
+
+#[test]
+fn arming_query_reports_only_the_selected_fixed_output() {
+    let mut session = fixed_profile_fixture();
+    let observed = |s: &Session| {
+        let read = serde_json::from_value(serde_json::json!({"method": "volume.fixed_arming.get"})).unwrap();
+        let result = s.diagnostic_query(&read).unwrap().unwrap();
+        serde_json::to_value(result).unwrap()["value"]["report"].clone()
+    };
+    assert!(serde_json::to_value(session.snapshot()).unwrap().get("fixed_output_armed").is_none());
+    assert_eq!(observed(&session), "armed");
+    let checkpoint = serde_json::to_value(session.checkpoint()).unwrap();
+    assert!(checkpoint.get("fixed_output_armed").is_none());
+    assert!(checkpoint["volume_policy"].get("armed_for").is_none());
+
+    session.state.output.as_mut().unwrap().profile_id = ProfileId::new("speakers").unwrap();
+    assert_eq!(observed(&session), "unarmed");
+    let output = session.state.output.as_mut().unwrap();
+    output.profile_id = ProfileId::new("profile").unwrap();
+    output.device_id = DeviceId::new("second-dac").unwrap();
+    assert_eq!(observed(&session), "unarmed");
+    session.state.output.as_mut().unwrap().volume_mode = VolumeMode::Software;
+    assert_eq!(observed(&session), "not_fixed");
+    session.state.output = None;
+    assert_eq!(observed(&session), "not_fixed");
+}
+
 #[test]
 fn fixed_profile_prepares_without_target_arming_and_publishes_only_after_persisted_ack() {
     let mut s = fixed_profile_fixture();
