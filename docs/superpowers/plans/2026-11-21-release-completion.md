@@ -262,16 +262,19 @@ Assign one subagent to the [progress dashboard](../../../dashboard/README.md) at
 Doctor Biz requested updates at milestones and hourly during active work. Send the subagent new evidence as it lands.
 Do not create another output owner, credential store, transport, requirement catalog, or progress page.
 
+## Approved product decisions
+
+Doctor Biz approved these boundaries on November 26, 2026.
+
+- Accept local control only when the kernel confirms the peer's effective user matches the owner's. Close other connections before reading commands, including privileged clients from another user.
+- Bind a reviewed Linux USB capture to the same device, port, interface and PCM. Moving the DAC to another port requires a fresh review.
+- If shutdown cannot report a failed DSD output close, retain the latest exact close record in the owner's private runtime directory. Preserve its identifiers, frame counts and native error for recovery.
+- Give the installer’s own `earph quit` helper five seconds. On timeout, stop and reap only that child. Report the timeout and leave the owner and installation untouched. Qualify the timeout in a disposable installation.
+
 ## Open product decisions
 
-These choices affect public behavior or local data retention. Independent release work continues.
-
-- **Local IPC.** Decide whether to require an identical peer UID, including when a privileged peer connects.
 - **Mixed-rate graphs.** Decide how the public node status reports nodes that use different input and output rates.
 - **Diagnostic exports.** Decide whether the caller can explicitly attach exact qualification results to a reviewed redacted export.
-- **USB identity.** Decide whether an existing reviewed capture can follow a serial-numbered DAC to another USB port.
-- **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
-- **Installer shutdown.** The five-second wait starts after the installed quit helper exits. Decide whether the installer may terminate only its own hung helper. The current policy forbids signaling any process.
 
 During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. The ALSA adapter now reads the same two driver values on its open PCM. It returned unknown after unplug and submitted zero audio frames during the read. [Adapter and guest tests](../../evidence/safety/alsa-driver-gain-20261126/verification.json) [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
 
