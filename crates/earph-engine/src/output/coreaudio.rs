@@ -130,39 +130,10 @@ fn backend_observation(
     })
 }
 
-const FAULT_DIAGNOSTICS: usize = 32;
-struct FaultReporter {
-    sender: std::sync::OnceLock<std::sync::mpsc::SyncSender<FaultDiagnostic>>,
-    initialization: std::sync::Mutex<()>,
-}
-impl FaultReporter {
-    const fn new() -> Self {
-        Self {
-            sender: std::sync::OnceLock::new(),
-            initialization: std::sync::Mutex::new(()),
-        }
-    }
-    fn get(&self) -> Option<&std::sync::mpsc::SyncSender<FaultDiagnostic>> {
-        self.sender.get()
-    }
-    fn get_or_start(
-        &self,
-        start: impl FnOnce() -> std::io::Result<std::sync::mpsc::SyncSender<FaultDiagnostic>>,
-    ) -> std::io::Result<&std::sync::mpsc::SyncSender<FaultDiagnostic>> {
-        if let Some(sender) = self.get() {
-            return Ok(sender);
-        }
-        let _initialization = self
-            .initialization
-            .lock()
-            .map_err(|_| std::io::Error::other("native diagnostics initialization lock failed"))?;
-        if let Some(sender) = self.get() {
-            return Ok(sender);
-        }
-        let sender = start()?;
-        Ok(self.sender.get_or_init(|| sender))
-    }
-}
+#[cfg(test)]
+use super::faults::FAULT_DIAGNOSTICS;
+type FaultReporter = super::faults::FaultReporter<FaultDiagnostic>;
+
 #[derive(Debug, Clone, Copy)]
 struct FaultDiagnostic {
     operation: &'static str,
@@ -172,25 +143,9 @@ struct FaultDiagnostic {
 fn spawn_fault_reporter(
     mut writer: impl std::io::Write + Send + 'static,
 ) -> std::io::Result<std::sync::mpsc::SyncSender<FaultDiagnostic>> {
-    let (sender, receiver) = std::sync::mpsc::sync_channel::<FaultDiagnostic>(FAULT_DIAGNOSTICS);
-    // This process-owned writer may block on stderr. Playback never waits for it or joins it.
-    std::thread::Builder::new()
-        .name("earph-native-diagnostics".into())
-        .spawn(move || {
-            for record in receiver {
-                if write_fault_diagnostic(
-                    &mut writer,
-                    record.operation,
-                    record.error,
-                    record.progress,
-                )
-                .is_err()
-                {
-                    break;
-                }
-            }
-        })?;
-    Ok(sender)
+    super::faults::spawn(move |record: FaultDiagnostic| {
+        write_fault_diagnostic(&mut writer, record.operation, record.error, record.progress)
+    })
 }
 
 fn write_fault_diagnostic(

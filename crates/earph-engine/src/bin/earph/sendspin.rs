@@ -242,7 +242,7 @@ fn failure_by_code(code: &str) -> String {
         "AUTH_DENIED" => "access was denied (AUTH_DENIED). Unlock the credential store, then check that --server-key names the server this player is paired with".to_owned(),
         "ASSET_INVALID" => "the connection failed (ASSET_INVALID): the server did not answer, or it sent something this player refuses".to_owned(),
         _ => format!(
-            "the Sendspin stream failed: {code}\nThe Engine prints a device fault as a `backend_fault` line."
+            "the Sendspin stream failed: {code}\nCheck Engine stderr for a `backend_fault` line with native detail."
         ),
     }
 }

@@ -381,7 +381,7 @@ fn failed(link: &mut Link, state: &Value) -> Failure {
             text(&entry["status"]["code"])
         ),
         None => format!(
-            "playback failed: {}\nThe Engine prints the device fault as a `backend_fault` line.",
+            "playback failed: {}\nCheck Engine stderr for a `backend_fault` line with native detail.",
             text(&state["error"])
         ),
     })

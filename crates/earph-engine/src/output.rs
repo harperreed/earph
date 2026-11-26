@@ -11,6 +11,8 @@ use earph_core::{
 use std::sync::Arc;
 #[cfg(any(target_os = "macos", test))]
 mod coreaudio;
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+mod faults;
 mod reservation;
 
 #[derive(Debug, Clone, Copy)]
@@ -110,6 +112,7 @@ impl DsdOutput {
                 earph_core::audio::PcmRepresentation::Signed24,
             )?;
             let reservation = reservation::acquire(config)?;
+            prepare_alsa_fault_reporter();
             let native = earph_alsa::DopOutput::open(
                 earph_alsa::OpenRequest {
                     schema_version: 1,
@@ -259,6 +262,7 @@ pub(crate) fn open_replacing(
             ));
         }
         let reservation = reserve()?;
+        prepare_alsa_fault_reporter();
         let native = earph_alsa::AlsaOutput::open(
             earph_alsa::OpenRequest {
                 schema_version: 1,
@@ -312,15 +316,28 @@ fn verified_output(output: impl Output + 'static) -> Result<Box<dyn Output>, Eng
 }
 
 #[cfg(target_os = "linux")]
-fn error(error: earph_alsa::AlsaError) -> EngineError {
+static ALSA_FAULTS: faults::FaultReporter<earph_alsa::AlsaError> = faults::FaultReporter::new();
+
+#[cfg(target_os = "linux")]
+fn prepare_alsa_fault_reporter() {
     use std::io::Write;
-    // Native failures reach this non-callback boundary after adapter cleanup.
-    if error.native_errno.is_some() {
-        let _ = writeln!(
-            std::io::stderr().lock(),
-            "{}",
-            serde_json::json!({"backend_fault": error})
-        );
+    let _ = ALSA_FAULTS.get_or_start(|| {
+        faults::spawn(|error: earph_alsa::AlsaError| {
+            writeln!(
+                std::io::stderr().lock(),
+                "{}",
+                serde_json::json!({"backend_fault": error})
+            )
+        })
+    });
+}
+
+#[cfg(target_os = "linux")]
+fn error(error: earph_alsa::AlsaError) -> EngineError {
+    if error.native_errno.is_some()
+        && let Some(reporter) = ALSA_FAULTS.get()
+    {
+        let _ = reporter.try_send(error);
     }
     EngineError::new(error.code, error.message)
 }
@@ -531,6 +548,68 @@ mod tests {
         std::fs::remove_dir(directory).unwrap();
     }
     #[test]
+    fn full_stderr_pipe_does_not_hold_an_alsa_failure() {
+        use std::{
+            io::{BufRead, BufReader, Write},
+            process::{Command, Stdio},
+            time::{Duration, Instant},
+        };
+        let name = "output::tests::full_stderr_pipe_does_not_hold_an_alsa_failure";
+        if std::env::var("EARPH_DIAGNOSTIC_TEST_CHILD").as_deref() == Ok(name) {
+            let format = PcmFormat::new(
+                48000,
+                earph_core::audio::ChannelLayout::Stereo,
+                earph_core::audio::PcmRepresentation::Signed16,
+            )
+            .unwrap();
+            let _output = open(&config("null".into()), format, Epochs::default()).unwrap();
+            println!("reporting-native-fault");
+            for _ in 0..64 {
+                let native = earph_alsa::AlsaError {
+                    code: ErrorCode::OutputFault,
+                    message: "ALSA wait failed without recovery or fallback",
+                    native_errno: Some(5),
+                };
+                assert_eq!(error(native).code, ErrorCode::OutputFault);
+            }
+            return;
+        }
+
+        let (mut reader, mut writer) = std::io::pipe().unwrap();
+        rustix::io::ioctl_fionbio(&writer, true).unwrap();
+        loop {
+            match writer.write(&[0; 4096]) {
+                Ok(count) => assert!(count > 0),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) => panic!("fill stderr: {e}"),
+            }
+        }
+        rustix::io::ioctl_fionbio(&writer, false).unwrap();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env("EARPH_DIAGNOSTIC_TEST_CHILD", name)
+            .stdout(Stdio::piped())
+            .stderr(writer)
+            .spawn()
+            .unwrap();
+        let mut stdout = BufReader::new(child.stdout.take().unwrap());
+        assert!(
+            (&mut stdout)
+                .lines()
+                .map_while(Result::ok)
+                .any(|s| s.contains("reporting-native-fault"))
+        );
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while child.try_wait().unwrap().is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let exited = child.try_wait().unwrap().is_some();
+        std::io::copy(&mut reader, &mut std::io::sink()).unwrap();
+        assert!(child.wait().unwrap().success());
+        assert!(exited, "ALSA failure waited for the stderr reader");
+    }
+
+    #[test]
     fn unwritable_diagnostics_preserve_original_backend_error() {
         let name = "output::tests::unwritable_diagnostics_preserve_original_backend_error";
         if std::env::var("EARPH_DIAGNOSTIC_TEST_CHILD").as_deref() != Ok(name) {
@@ -556,6 +635,20 @@ mod tests {
             message: "ALSA wait failed without recovery or fallback",
             native_errno: Some(5),
         };
+        prepare_alsa_fault_reporter();
+        let reporter = ALSA_FAULTS.get().unwrap();
+        assert_eq!(error(original).code, ErrorCode::OutputFault);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !matches!(
+            reporter.try_send(original),
+            Err(std::sync::mpsc::TrySendError::Disconnected(_))
+        ) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "writer did not observe the failed sink"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         let result = error(original);
         assert_eq!(result.code, ErrorCode::OutputFault);
         assert_eq!(

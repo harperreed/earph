@@ -34,7 +34,10 @@ On speakers, try `--volume -10`.
 | the Engine refused a command or is unreachable | 3 |
 | `interrupted` by Control-C or SIGTERM | 130 |
 
-If an output fails, the Engine prints the device detail as a `backend_fault` JSON line on standard error.
+If an output fails, the Engine reports the fault to the controller.
+A background writer sends native detail to standard error as a `backend_fault` JSON line.
+A full diagnostic queue or an unavailable writer can omit native detail.
+Playback fault handling continues while the writer waits.
 
 ## Control a running play from another terminal
 
