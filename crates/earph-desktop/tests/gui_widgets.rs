@@ -233,6 +233,23 @@ fn listening_status_keeps_controls_visible_and_reveals_the_exact_owner_on_reques
     );
     let open = draw_frame(&context, &mut app, vec![click]);
     assert!(has_owner(&open));
+    let click = action(
+        &open,
+        named(&open, "Queue"),
+        egui::accesskit::Action::Click,
+        None,
+    );
+    let queue = draw_frame(&context, &mut app, vec![click]);
+    let play = named(&queue, "Play");
+    assert!(
+        queue
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == play)
+            .unwrap()
+            .1
+            .is_disabled()
+    );
 }
 
 #[test]

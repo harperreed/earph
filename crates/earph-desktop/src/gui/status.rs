@@ -22,8 +22,7 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
         ),
         (TransportView::Failed, Some(code))
             if code == ErrorCode::OutputFault
-                || (local_failure
-                    && matches!(code, ErrorCode::DeviceUnavailable | ErrorCode::SourceBusy)) =>
+                || (local_failure && code == ErrorCode::DeviceUnavailable) =>
         {
             if local_failure && state.session_id.is_some() {
                 Some(
@@ -33,6 +32,13 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
                 Some(
                     "The selected output is unavailable. Reconnect it or choose another output, then approve it if prompted and try again.",
                 )
+            }
+        }
+        (TransportView::Failed, Some(ErrorCode::SourceBusy)) if local_failure => {
+            if state.session_id.is_some() {
+                Some("Playback is busy. Press Stop, then approve the output and try again.")
+            } else {
+                Some("Playback is busy. Wait a moment, then approve the output and try again.")
             }
         }
         (TransportView::Failed, Some(ErrorCode::FormatUnsupported)) if local_failure => {
@@ -210,6 +216,19 @@ mod tests {
         read.error = Some(ErrorCode::DeviceUnavailable);
         read.output_consented = true;
         assert!(recovery_message(&read).is_none());
+    }
+
+    #[test]
+    fn a_busy_decoder_does_not_send_the_listener_to_another_output() {
+        let mut read = state();
+        read.source = Some(SourceKind::LocalFile);
+        read.transport = TransportView::Failed;
+        read.error = Some(ErrorCode::SourceBusy);
+        let message = recovery_message(&read).unwrap();
+        assert!(
+            message.contains("busy") && !message.contains("another output"),
+            "{message}"
+        );
     }
 
     #[test]

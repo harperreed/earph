@@ -521,6 +521,14 @@ impl GuiController {
         }
         let Some(target) = play.target.as_ref() else {
             if matches!(phase, PlayMutation::Select) {
+                // Start uses the owner's selection. Only this exact Select receipt establishes it.
+                if state.revision != minimum_revision {
+                    self.refresh = true;
+                    self.error = Some(
+                        "Playback changed. Check the selected track and press Play again.".into(),
+                    );
+                    return;
+                }
                 self.continue_local_play(play, state, PlayMutation::Start);
                 return;
             }

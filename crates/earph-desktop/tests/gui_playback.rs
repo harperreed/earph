@@ -214,6 +214,87 @@ impl Playback {
 }
 
 #[test]
+fn queue_play_button_outputs_the_highlighted_track() {
+    use eframe::{App, egui};
+    let mut p = Playback::new(true);
+    let original = &p.gui.queue().unwrap().entries[0].path;
+    let mut wav = fs::read(original).unwrap();
+    for frame in wav[44..].as_chunks_mut::<4>().0 {
+        frame.rotate_left(2);
+    }
+    let selected = p.owner.artifacts.join("selected.wav");
+    fs::write(&selected, wav).unwrap();
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueAppend {
+            path: selected.to_str().unwrap().into(),
+        },
+    });
+    settle(&mut p.gui);
+    let id = p.gui.queue().unwrap().entries[1].id.clone();
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueSelect { id: Some(id) },
+    });
+    settle(&mut p.gui);
+
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = earph_desktop::gui::GuiApp::new(std::mem::take(&mut p.gui));
+    let mut frame = eframe::Frame::_new_kittest();
+    let mut draw = |events| {
+        let mut output = context.run_ui(
+            egui::RawInput {
+                events,
+                ..Default::default()
+            },
+            |ui| app.ui(ui, &mut frame),
+        );
+        output.textures_delta.clear();
+        output.platform_output.accesskit_update.unwrap()
+    };
+    let mut tree = draw(vec![]);
+    for label in ["Queue", "Play"] {
+        let target = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| {
+                node.role() != egui::accesskit::Role::TextRun && node.label() == Some(label)
+            })
+            .unwrap_or_else(|| panic!("missing {label}"));
+        assert!(!target.1.is_disabled(), "{label}");
+        tree = draw(vec![egui::Event::AccessKitActionRequest(
+            egui::accesskit::ActionRequest {
+                action: egui::accesskit::Action::Click,
+                target_tree: tree.tree_id,
+                target_node: target.0,
+                data: None,
+            },
+        )]);
+    }
+    let deadline = Instant::now() + Duration::from_secs(12);
+    while fs::metadata(&p.capture).map(|m| m.len()).unwrap_or(0) < u64::from(p.frames) * 4 {
+        draw(vec![]);
+        assert!(
+            Instant::now() < deadline,
+            "Play did not produce the selected track"
+        );
+        thread::sleep(Duration::from_millis(4));
+    }
+    let pcm = fs::read(&p.capture).unwrap();
+    assert_eq!(pcm.len(), p.frames as usize * 4);
+    let samples: Vec<_> = pcm
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|s| i16::from_le_bytes([s[0], s[1]]))
+        .collect();
+    assert!(samples.iter().all(|s| *s <= 0) && samples.iter().any(|s| *s < 0));
+    drop(app);
+    p.owner.stop().unwrap();
+}
+
+#[test]
 fn one_play_starts_the_first_unselected_file_and_unmutes_once_after_preparation() {
     let mut p = Playback::new(true);
     assert!(p.gui.play_local_available());
@@ -387,18 +468,103 @@ fn missing_source_fails_without_an_unmute_or_a_generic_receipt_message() {
     until(&mut p.gui, |g| {
         !g.play_local_pending() && g.error().is_some()
     });
-    assert!(
-        !p.gui
-            .error()
-            .unwrap()
-            .contains("inspect its retained receipt")
-    );
+    let message = p.gui.error().unwrap();
+    assert!(message.contains("File not found"), "{message}");
     assert!(
         !p.gui
             .receipts()
             .any(|r| matches!(r.request.envelope().payload, Command::Mute { muted: false }))
     );
     assert_eq!(fs::metadata(&p.capture).map(|m| m.len()).unwrap_or(0), 0);
+    p.close();
+}
+
+#[test]
+fn another_controller_changing_selection_before_start_cannot_start_its_track() {
+    preflight_must_keep_the_clicked_track(false);
+}
+
+#[test]
+fn another_controller_changing_selection_after_select_cannot_start_its_track() {
+    preflight_must_keep_the_clicked_track(true);
+}
+
+fn preflight_must_keep_the_clicked_track(after_select: bool) {
+    let mut p = Playback::new(true);
+    let first = p.gui.queue().unwrap().entries[0].clone();
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueAppend {
+            path: first.path.clone(),
+        },
+    });
+    settle(&mut p.gui);
+    let rendered = Arc::new(p.gui.state().unwrap().clone());
+    let other = p.gui.queue().unwrap().entries[1].id.clone();
+    let second_controller =
+        earph_desktop::OwnerClient::attach(p.owner.runtime.to_str().unwrap().into()).unwrap();
+    let click = || UiIntent::PlayLocal {
+        basis: rendered.clone(),
+        takeover: false,
+        entry_id: Some(if after_select {
+            other.clone()
+        } else {
+            first.id.clone()
+        }),
+    };
+    if after_select {
+        p.gui.handle(click());
+        until(&mut p.gui, |gui| {
+            gui.receipts().any(|r| matches!(
+            &r.request.envelope().payload, Command::QueueSelect { id: Some(id) } if *id == other
+        ))
+        });
+    }
+    let deadline = Instant::now() + Duration::from_secs(8);
+    let state = loop {
+        let earph_desktop::Reply::Receipt(r) = second_controller
+            .request(&common::query(Command::State))
+            .unwrap()
+        else {
+            panic!("state receipt");
+        };
+        let Some(earph_desktop::ResultView::State(state)) = r.result else {
+            panic!("owner state");
+        };
+        if !after_select || state.revision > rendered.revision {
+            break state;
+        }
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    };
+    let select = earph_desktop::Request::mutation(
+        earph_core::ids::RequestId::new(unique()).unwrap(),
+        &state,
+        Command::QueueSelect {
+            id: Some(if after_select {
+                first.id.clone()
+            } else {
+                other.clone()
+            }),
+        },
+    )
+    .unwrap();
+    assert!(
+        matches!(second_controller.request(&select).unwrap(), earph_desktop::Reply::Receipt(r) if r.status == earph_desktop::ReplyStatus::Applied)
+    );
+    if !after_select {
+        p.gui.handle(click());
+    }
+    until(&mut p.gui, |gui| {
+        !gui.play_local_pending() && gui.error().is_some()
+    });
+    assert!(
+        !p.gui
+            .receipts()
+            .any(|r| matches!(r.request.envelope().payload, Command::Start { .. })),
+        "Opened the other controller’s selection"
+    );
+    assert!(!p.capture.exists());
     p.close();
 }
 

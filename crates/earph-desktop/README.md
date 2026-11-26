@@ -43,12 +43,14 @@ The UI reads bounded startup prefixes; it does not impose a disk quota on owner 
 In the Mac Queue view, use Add Files or Add Folder with the standard system dialog.
 On Linux, enter literal file or folder paths and use the explicit Add buttons.
 Queue edits do not decode media or start playback.
+In the Linux queue, select a track and press Play. With an empty selection, Play resumes the active local track or starts the first one.
+While that track plays, the same button pauses it. Stop and Mute stay visible when you switch views.
 Select, move, and remove use stable entry identities and a captured owner/revision context.
 An external edit requires refreshing and reviewing the draft before another submission.
 Path entry works without a native dialog or shell expansion.
 Unprepared is a real preparation state, not a playable-media claim.
 
-The status strip shows actual state and local observation freshness.
+The status strip shows the next listening step. On Linux, expand Playback details for session IDs, frame counts and observation time.
 Mute and Stop use the existing safety lane independently of ordinary reads.
 Select an output and approve its current device and profile before listening.
 Play, Set Level, fixed arming, and Unmute remain separate explicit actions.

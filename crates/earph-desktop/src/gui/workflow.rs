@@ -3005,6 +3005,14 @@ impl GuiController {
                 let Some(ResultView::State(state)) = receipt.result else {
                     return Err("Edit preflight State unavailable".into());
                 };
+                if matches!(play, Some(PlayMutation::Select | PlayMutation::Start))
+                    && basis.revision != state.revision
+                {
+                    self.refresh = true;
+                    return Err(
+                        "Playback changed. Check the selected track and press Play again.".into(),
+                    );
+                }
                 let context_matches = if play.is_some() {
                     same_review_context(&basis, &state)
                         && basis.output_consented == state.output_consented
