@@ -569,7 +569,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `ARCH-05` | in_progress / partial | The playback worker allocates and locks. Only prepared processing is measured as allocation-free. | a |
 | `ARCH-07` | in_progress / partial | Every schema has one version. No migration path and no older-version fixture exist. | a |
 | `PLAY-01` | implemented / partial | No AC-08 record with source hashes exists. A bad later entry now fails the session at its turn, after the earlier tracks play; the queue stops and does not skip. | a |
-| `PLAY-02` | implemented / partial | No AC-09 timeline record exists. `earph seek` is unverified on a Mac output. | a, b |
+| `PLAY-02` | implemented / partial | The [transport timeline](../../evidence/local-playback/ac09-linux-20261124/transport-timeline.json) verifies pause, resume, seek and position accounting. Run `earph seek` during playback on a named Mac output. | b |
 | `PLAY-03` | implemented / partial | Gapless is exact at the ALSA capture boundary only. Core Audio and hardware joins are unqualified. | b |
 | `PLAY-04` | in_progress / partial | The output reopens in a new stream epoch for a rate or width change without a graph. A configured graph interrupts the queue at the change. A PCM/DSD change fails at that entry. No AC-11 record exists, and Core Audio and hardware reopens are unverified. | a, b |
 | `PLAY-05` | in_progress / partial | Sendspin takeover has owner tests since build 3 and no recorded run. No HTTP or renderer handover with Sendspin runs through a real owner. No AC-12 handoff record exists. | a |
@@ -583,7 +583,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `SRC-06` | in_progress / partial | No fuzz corpus and no single AC-20 run exist. A refused Sendspin authentication over HTTP retries without end. | a |
 | `OUT-01` | in_progress / partial | ALSA discovery reports no native formats and no stable identity. AC-21 needs the named machines and DACs. | a, b |
 | `OUT-02` | in_progress / partial | The system route has run on the host, but never beside another application on a PipeWire desktop. | b |
-| `OUT-03` | in_progress / partial | No measured level, no stored capability record, and no invalidation on a changed environment exist. | a |
+| `OUT-03` | implemented / partial | Earph stores advertised, opened, exercised and reviewed measurements separately. A changed environment or USB port invalidates the relevant record. A named DAC and an independent digital recording remain open. [Environment changes](../../evidence/output/profile-reload-20261126/invalidation-tests.json) · [Capture review](../../evidence/output/reviewed-digital-capture-20261126.json) · [USB port changes](../../evidence/output/usb-port-bound-capture-20261126/verification.json) | b |
 | `OUT-04` | implemented / partial | AC-17 needs independent clocks. Core Audio reports no backend delay. | b |
 | `OUT-05` | in_progress / partial | A fault reports an error code, not recovery choices. Unplug needs two physical outputs. | a, b |
 | `OUT-06` | in_progress / partial | The manual policy has no behavior of its own. A rejected override carries no explanation. | a |

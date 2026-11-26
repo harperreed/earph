@@ -92,18 +92,17 @@ The Core Audio activity counters also restart, because a new output instance own
 
 ### A track that cannot play
 
-When playback starts on PCM, the Engine opens the selected entry first.
-It prepares each next entry while its predecessor plays.
-If the next entry cannot play, its queue status shows the typed code at once.
-The current track still plays to its end and drains.
-Then the session fails with that code, and the queue stops there.
-The Engine does not skip the entry.
+For WAV, FLAC and AIFF playback, Earph checks the next track while the current one plays.
+If that check fails, the queue marks the affected track.
+The current track plays to the end, then the queue stops at the track that needs attention.
 
-| Cause | Code |
-|---|---|
-| The file is missing, damaged, or not supported PCM. | The decoder's code, such as `FORMAT_UNSUPPORTED`. |
-| The output refuses the next format, or the device is gone. | The backend's code, such as `DEVICE_UNAVAILABLE`. |
-| A graph is configured or active, and the next track changes the format. | `FIDELITY_POLICY_CONFLICT` |
+| What happened | What to try | Typical diagnostic code |
+|---|---|---|
+| The file moved after you added it. | Add it again from its new location. | `ASSET_INVALID` |
+| The file is damaged or incomplete. | Try a fresh copy. | `ASSET_INVALID` |
+| Earph cannot decode this file. For example, a WAV can contain six channels. | Choose a mono or stereo WAV, FLAC or AIFF with 16-, 24- or 32-bit integer samples. | `FORMAT_UNSUPPORTED` |
+| Your headphones disconnected, or the output cannot play the track’s format. | Reconnect them or choose a compatible device in **Output**. | Backend code, such as `DEVICE_UNAVAILABLE` |
+| The next track’s format conflicts with your playback profile or DSP settings. | Select a compatible profile or prepare the DSP graph for that track. | `FIDELITY_POLICY_CONFLICT` |
 
 A prepared graph belongs to one source format, and the Engine never replaces it with bypass.
 The graph tail drains once before the session fails.
@@ -111,8 +110,6 @@ Start the queue again at the refused entry, then prepare and commit the graph fo
 A failed open leaves no output open.
 A failed session revokes output consent, as every local source failure does.
 When playback stops muted after an output failure or format conflict, both desktops show recovery choices.
-If a device becomes unavailable, reconnect it or select another output explicitly.
-If the track conflicts with the profile, choose a compatible track or adjust the profile.
 Approve the selected output before starting playback again.
 If PCM playback reaches a DSD entry, the Engine drains the PCM track and reports the unsupported format.
 When playback starts on DSD, the Engine checks the remaining queue before opening output.

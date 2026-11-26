@@ -11,7 +11,7 @@ From a terminal, run `earph play "track.flac"` with the path to your file.
 If you have several outputs, run `earph devices`, then `earph play "track.flac" --output "NAME"` with the name you want.
 
 Earph supports mono and stereo WAV, FLAC and AIFF with signed 16-, 24- or 32-bit samples.
-DSD playback through a DAC is still in development. [Supported files and playback details](docs/local-playback.md)
+DSD playback through a DAC is still in development. [If a track won’t play](docs/local-playback.md#a-track-that-cannot-play)
 
 ## Development
 
