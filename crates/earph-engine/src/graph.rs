@@ -20,11 +20,11 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::{
-        Arc, Condvar, Mutex,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError},
     },
-    thread::{self, JoinHandle, ThreadId},
+    thread::{self, JoinHandle},
     time::Instant,
 };
 
@@ -109,7 +109,7 @@ enum Mode {
 /// This owner never frees graph storage on the playback worker.
 pub struct PreparedPipeline {
     payload: Option<Box<Payload>>,
-    retirement: Arc<Retirement>,
+    handoff: Arc<ReturnSlot>,
     candidate: bool,
 }
 impl PreparedPipeline {
@@ -150,7 +150,7 @@ impl PreparedPipeline {
     pub fn activate(mut self) -> Self {
         if self.candidate {
             self.candidate = false;
-            self.retirement
+            self.handoff
                 .accounting
                 .candidate
                 .store(false, Ordering::Release);
@@ -182,7 +182,7 @@ impl Drop for PreparedPipeline {
             render.cancel();
         }
         // Streaming kernels share source cancellation; retire them by off-thread ownership release.
-        self.retirement
+        self.handoff
             .accounting
             .retiring
             .fetch_add(1, Ordering::AcqRel);
@@ -190,59 +190,26 @@ impl Drop for PreparedPipeline {
             payload,
             candidate: self.candidate,
         };
-        if thread::current().id() == self.retirement.thread_id {
-            retire(retired, &self.retirement.accounting);
-            return;
-        }
-        let mailbox = &self.retirement.mailbox;
-        let mut state = mailbox
-            .state
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        // Two retirement slots cover both permitted owners. Waiting preserves
-        // ownership if that invariant changes; it never frees a graph here.
-        loop {
-            if let Some(slot) = state.retired.iter_mut().find(|slot| slot.is_none()) {
-                *slot = Some(retired);
-                mailbox.wake.notify_one();
-                return;
-            }
-            state = mailbox
-                .wake
-                .wait(state)
-                .unwrap_or_else(|error| error.into_inner());
-        }
+        // Only this pipeline can publish to its reserved slot. Preparation owns the other reference.
+        *self
+            .handoff
+            .value
+            .try_lock()
+            .expect("exclusive retirement publisher") = Some(retired);
+        self.handoff.thread.unpark();
     }
+}
+
+struct ReturnSlot {
+    value: Mutex<Option<Retired>>,
+    thread: thread::Thread,
+    accounting: Arc<Accounting>,
 }
 
 struct Retirement {
     mailbox: Arc<Mailbox>,
-    join: Mutex<Option<JoinHandle<()>>>,
-    thread_id: ThreadId,
+    thread: thread::Thread,
     accounting: Arc<Accounting>,
-}
-impl Drop for Retirement {
-    fn drop(&mut self) {
-        {
-            let mut state = self
-                .mailbox
-                .state
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            state.shutdown = true;
-            self.mailbox.wake.notify_one();
-        }
-        let join = self
-            .join
-            .get_mut()
-            .unwrap_or_else(|error| error.into_inner())
-            .take();
-        if let Some(join) = join
-            && join.thread().id() != thread::current().id()
-        {
-            let _ = join.join();
-        }
-    }
 }
 struct Job {
     request: GraphJobRequest,
@@ -259,16 +226,31 @@ struct Retired {
 #[derive(Default)]
 struct MailboxState {
     pending: Option<Job>,
-    retired: [Option<Retired>; 2],
+    retired: [Option<Arc<ReturnSlot>>; 2],
     shutdown: bool,
 }
 #[derive(Default)]
 struct Mailbox {
     state: Mutex<MailboxState>,
-    wake: Condvar,
+}
+
+impl MailboxState {
+    fn take_retired(&mut self) -> Option<Retired> {
+        self.retired.iter_mut().find_map(|slot| {
+            // A publisher may still be returning from unpark. Keep its slot alive until it releases it.
+            let retired = Arc::get_mut(slot.as_mut()?)?
+                .value
+                .get_mut()
+                .unwrap_or_else(|error| error.into_inner())
+                .take()?;
+            *slot = None;
+            Some(retired)
+        })
+    }
 }
 
 pub struct GraphService {
+    join: Option<JoinHandle<()>>,
     retirement: Arc<Retirement>,
     completions: Receiver<GraphCompletion>,
     cancellation: Option<GraphCancellation>,
@@ -296,14 +278,14 @@ impl GraphService {
                     "graph preparation thread is unavailable",
                 )
             })?;
-        let thread_id = join.thread().id();
+        let thread = join.thread().clone();
         Ok(Self {
             retirement: Arc::new(Retirement {
                 mailbox,
-                join: Mutex::new(Some(join)),
-                thread_id,
+                thread,
                 accounting,
             }),
+            join: Some(join),
             completions,
             cancellation: None,
         })
@@ -351,7 +333,7 @@ impl GraphService {
             started: Instant::now(),
         });
         self.cancellation = Some(cancellation.clone());
-        self.retirement.mailbox.wake.notify_one();
+        self.retirement.thread.unpark();
         Ok(cancellation)
     }
     pub fn try_completion(&mut self) -> Option<GraphCompletion> {
@@ -395,18 +377,13 @@ impl Drop for GraphService {
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
             state.shutdown = true;
-            self.retirement.mailbox.wake.notify_one();
+            self.retirement.thread.unpark();
         }
         let accounting = &self.retirement.accounting;
-        // External pipelines retain the handle and perform this join after retirement.
-        // Separate retirement counters cannot prove that all external owners released their pipelines.
+        // If an external pipeline remains, its reserved receiver keeps preparation alive.
+        // Its renderer can retire the final graph without joining the executor.
         if accounting.owners.load(Ordering::Acquire) == 0
-            && let Some(join) = self
-                .retirement
-                .join
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .take()
+            && let Some(join) = self.join.take()
         {
             let _ = join.join();
         }
@@ -423,10 +400,9 @@ fn run(
             .state
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        if let Some(retired) = state.retired.iter_mut().find_map(Option::take) {
+        if let Some(retired) = state.take_retired() {
             drop(state);
             retire(retired, &accounting);
-            mailbox.wake.notify_all();
             continue;
         }
         if let Some(job) = state.pending.take() {
@@ -474,12 +450,14 @@ fn run(
         if state.shutdown && accounting.owners.load(Ordering::Acquire) == 0 {
             return;
         }
-        drop(
-            mailbox
-                .wake
-                .wait(state)
-                .unwrap_or_else(|error| error.into_inner()),
-        );
+        let publisher_releasing = accounting.retiring.load(Ordering::Acquire) != 0;
+        drop(state);
+        if publisher_releasing {
+            // The executor observed the wake before the renderer released its final reference.
+            thread::park_timeout(std::time::Duration::from_millis(1));
+        } else {
+            thread::park();
+        }
     }
 }
 fn retire(retired: Retired, accounting: &Accounting) {
@@ -1003,12 +981,12 @@ fn prepare(
             }
         }
         check()?;
-        return Ok(retained_pipeline(
+        return retained_pipeline(
             preview,
             request,
             Mode::Streaming(Box::new(render)),
             retirement,
-        ));
+        );
     }
     let plan = earph_dsp::compile_with_assets(&request.intent.graph, &context, &resolved)
         .map_err(diagnostic)?;
@@ -1146,14 +1124,35 @@ fn prepare(
         }
     };
     check()?;
-    Ok(retained_pipeline(preview, request, mode, retirement))
+    retained_pipeline(preview, request, mode, retirement)
 }
 fn retained_pipeline(
     preview: Arc<GraphPreview>,
     request: &GraphJobRequest,
     mode: Mode,
     retirement: &Arc<Retirement>,
-) -> GraphSuccess {
+) -> Result<GraphSuccess, GraphDiagnostic> {
+    let value = Mutex::new(None);
+    // Initialize any platform lock storage on preparation. Only the one publisher calls try_lock.
+    drop(value.try_lock().expect("new graph retirement slot"));
+    let handoff = Arc::new(ReturnSlot {
+        value,
+        thread: retirement.thread.clone(),
+        accounting: retirement.accounting.clone(),
+    });
+    {
+        let mut state = retirement
+            .mailbox
+            .state
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let slot = state
+            .retired
+            .iter_mut()
+            .find(|slot| slot.is_none())
+            .ok_or(BUSY)?;
+        *slot = Some(handoff.clone());
+    }
     let pipeline_bytes = preview.resources.pipeline_bytes;
     let payload = Box::new(Payload {
         preview: preview.clone(),
@@ -1165,14 +1164,14 @@ fn retained_pipeline(
         .resident
         .fetch_add(pipeline_bytes, Ordering::AcqRel);
     retirement.accounting.owners.fetch_add(1, Ordering::AcqRel);
-    GraphSuccess {
+    Ok(GraphSuccess {
         preview,
         pipeline: Some(PreparedPipeline {
             payload: Some(payload),
-            retirement: retirement.clone(),
+            handoff,
             candidate: true,
         }),
-    }
+    })
 }
 fn requested_native_format(
     source: PcmFormat,
