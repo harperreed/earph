@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the packaged listening-profile switch in the existing isolated Ubuntu window fixture.
+# ABOUTME: Bundles the window operator and its shared helpers for the fixture's read-only mount.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+  echo 'Usage: check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY' >&2
+  exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+shared=$here/../packaged-local-playback-20261126
+staging=$(mktemp -d)
+trap 'rm -rf -- "$staging"' EXIT
+mkdir "$staging/case" "$staging/modules"
+ln -s "$(realpath "$here/../linux-queue-visibility")" "$staging/linux-queue-visibility"
+cp "$shared/check-window" "$staging/case/"
+cp "$shared/window.py" "$staging/modules/playback_window.py"
+cp "$here/../linux-queue-visibility/observe.py" "$staging/modules/"
+cp "$here/profile_switch.py" "$staging/modules/__main__.py"
+python3 -m zipapp "$staging/modules" -o "$staging/case/window.py"
+"$staging/case/check-window" "$@"

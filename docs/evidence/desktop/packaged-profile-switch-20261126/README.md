@@ -1,0 +1,7 @@
+# Switch listening profiles in the packaged Ubuntu window
+
+Run `./check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY` from this directory. Use the cached private Xvfb image and the uninstalled Ubuntu package recorded in [the first-launch qualification](../packaged-local-playback-20261126/gui-acceptance.json). The launcher verifies the package manifest and creates a fresh home. It requires a new results directory. Set `TMPDIR` to a private writable directory if the host temporary directory has reached its quota.
+
+The window operator creates two plain profiles for the selected ALSA file endpoint. Both use the default 48 kHz stereo S24 bypass graph. Their software caps are −20 and −30 dB. The operator uses the visible catalog, Load, Prepare and Apply controls for each profile. It checks the owner's exact profile ID, revision, digest and effective cap after Apply. It records the configured profile displayed in Signal Path / Recovery.
+
+The fixture opens a silent stereo file on a private ALSA file-to-null endpoint and keeps the session muted. Applying each profile withdraws output consent. The operator renews consent between the two explicit applications and checks the raw sink after Quit. The observer reads the queue and owner state. The operator invokes Prepare and Apply through the visible buttons’ native accessibility actions. The results directory contains the click sequence, owner snapshots, window captures and process logs.

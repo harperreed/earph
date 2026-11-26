@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "scope": "Full private X server frames. Widget labels and coordinates came from the accessibility tree in the same window.",
+  "screens": {
+    "listening-a": {
+      "file": "listening-a.png",
+      "sha256": "93374d4cacf46736ea76178f7dfb6531fa90852abe5f04073380ec9ca69f3a5c",
+      "widgets": [
+        {
+          "text": "Configured profile intent: Some(ProfileCatalogReference { id: ProfileId(\"listening-a\"), revision: 1, profile_sha256: ProfileObjectHash([55, 56, 98, 98, 54, 53, 51, 57, 51, 101, 48, 55, 99, 51, 56, 102, 99, 53, 48, 52, 56, 52, 102, 98, 102, 50, 99, 101, 53, 56, 101, 56, 55, 99, 101, 57, 49, 50, 98, 55, 102, 54, 101, 98, 54, 50, 100, 98, 49, 98, 97, 48, 57, 56, 99, 98, 57, 50, 49, 50, 48, 56, 55, 51]) })",
+          "bounds": [
+            8,
+            287,
+            1261,
+            30
+          ]
+        },
+        {
+          "text": "Requested output: Some(OutputConfiguration { backend: Alsa, route: System, endpoint: \"gui_sink\", device_id: DeviceId(\"private-file\"), profile_id: ProfileId(\"listening-a\"), period_frames: 256, buffer_frames: 1024, volume_mode: Software, fidelity: CompatibleConversion })",
+          "bounds": [
+            8,
+            254,
+            1208,
+            30
+          ]
+        }
+      ],
+      "xwd_sha256": "1fc7795aa0207a3fa465cc9ceb759d173fcdd6fd95484a94f21c6c76f0ee9ba2"
+    },
+    "listening-b": {
+      "file": "listening-b.png",
+      "sha256": "aad166511cecdac1408b190680c342f59590f6db129d581b222a6b5d1913e233",
+      "widgets": [
+        {
+          "text": "Configured profile intent: Some(ProfileCatalogReference { id: ProfileId(\"listening-b\"), revision: 1, profile_sha256: ProfileObjectHash([55, 97, 55, 49, 57, 48, 55, 102, 52, 101, 54, 51, 97, 52, 102, 101, 54, 51, 53, 53, 100, 49, 49, 102, 101, 99, 98, 53, 100, 56, 97, 57, 52, 50, 54, 99, 50, 98, 51, 55, 53, 100, 97, 55, 57, 54, 49, 49, 99, 100, 98, 98, 55, 48, 50, 52, 101, 101, 98, 48, 55, 54, 102, 55]) })",
+          "bounds": [
+            8,
+            287,
+            1256,
+            30
+          ]
+        },
+        {
+          "text": "Requested output: Some(OutputConfiguration { backend: Alsa, route: System, endpoint: \"gui_sink\", device_id: DeviceId(\"private-file\"), profile_id: ProfileId(\"listening-b\"), period_frames: 256, buffer_frames: 1024, volume_mode: Software, fidelity: CompatibleConversion })",
+          "bounds": [
+            8,
+            254,
+            1208,
+            30
+          ]
+        }
+      ],
+      "xwd_sha256": "038b47b8d594fff1d195576c28c75fde70f474e516ea2ddbcc0b8d8fd2e4b0c3"
+    }
+  }
+}
