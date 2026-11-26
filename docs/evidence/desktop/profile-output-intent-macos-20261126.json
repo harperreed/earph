@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "acceptance_ids": [
+    "AC-35",
+    "AC-37"
+  ],
+  "requirement_ids": [
+    "PROF-01",
+    "CTL-03"
+  ],
+  "scope": "Profile and graph authoring, saved revision readback and presentation on an idle private owner.",
+  "source_commit": "585a1cd97bfcf215ef0b9468bba85c8951e4b69c",
+  "source_provenance": {
+    "desktop_base": "1993d634c1350a6e4aff9a842e75c006770a8dee",
+    "low_latency_editor": "9ba92a6afbe3b68c1dc93771305a7a26f02d7ca2",
+    "exact_profile_editor": "1f989fdd3c69ab6314fcefd3b78070bb35495ec2",
+    "saved_profile_model": "0ed173f06c7c63247ec58ad20bd6253d1ee09639",
+    "qualification": "The final native run combined the desktop source commit with the captured Core and Engine source overlay before integration.",
+    "overlay_file_sha256": {
+      "crates/earph-core/src/graph.rs": "36e8181f5bed459e0bfbe5e35f809c2fb7e560fe02b7e6f0dfd5fb0dfcae8947",
+      "crates/earph-core/src/graph_control.rs": "14b3451eaf11995b85f8e2dfcc4cb4a45727d8be686690db3688f32b7cf6cbdd",
+      "crates/earph-core/src/profile_control.rs": "7c74a87a740e3f498470f8c7a179c51aaf9d4c785f1540ad2c8092ead1d41758",
+      "crates/earph-core/src/profiles.rs": "88361eaa44b8a230e257a323217e491add18a66d06bc802335a181bc6e34fac0",
+      "crates/earph-core/src/session.rs": "24f203618f1cd4acd466e24292c33039b74ed57f39f996049ba701d413c4e068",
+      "crates/earph-core/src/session_graph.rs": "f438acb74c818530a657a71cfd0343043813695b1ddf47333070a95becba5fe6",
+      "crates/earph-core/src/session_profile_associations_tests.rs": "73b9e56115bd4edefa38a680ab55eadccbf037e8670098831dc0b2c08a5de764",
+      "crates/earph-core/src/session_profiles.rs": "f9c712c559bbe43121b6d2f656ccfdfd685b20c2269fcaf4243e0b52d8b32ecb",
+      "crates/earph-engine/src/graph.rs": "977d9dbb58b9d508a8e10624800be0e86763772fd2f013d8682b1f0d8f9f8a92",
+      "crates/earph-engine/src/host.rs": "3db51ea1fe8ba29d843384782cbe9116d7902322387de735ca7c15206330324b",
+      "crates/earph-engine/src/profile_import.rs": "f7c1f12191b25b67029c7d41b8d86334faff3d81f1b9a0e0aa66cce48977b784",
+      "crates/earph-engine/src/worker.rs": "0ebd066cdf6e3f8691535c3e210ae36f00f1736f4db5283e07fb267153670172"
+    }
+  },
+  "native": {
+    "os": "macOS 27.2.1 (26B131)",
+    "architecture": "arm64",
+    "swift": "6.4.2",
+    "rustc": "1.98.1",
+    "swift_warnings_as_errors": true,
+    "uninstalled_product_sha256": {
+      "earph-desktop": "83f99daa7b955da2706f8bafd4caa2a98a789b730268022dcc3ea6f647c40a96",
+      "batch-check": "53bf8a4274b933a194a08a74b28534e6b5b3c37194740e15426195ecee9bba87",
+      "lib/libearph_desktop.a": "848fd1a1e4090d735aa564a9372ccfe49c9cc766d0d788a0cb57c0830edfe13d",
+      "earph-engine": "e380dc568e6ace3ce91a8bcd82510e07ef3815472fabd4c0279f72bf7e214291"
+    }
+  },
+  "baselines": [
+    "The egui accessibility tree lacked the Low Latency activation label and the optional exact PCM rate field.",
+    "The signed-only editor lacked the Float64 choice. Swift rejected a valid Float64 draft before the save.",
+    "The desktop accepted a saved receipt that dropped the requested target.",
+    "The prior graph decoder rejected output_representation. The egui editor lacked a graph destination chooser.",
+    "The early chooser offered Float64 for new quantization and failed to mark an imported float destination unsupported."
+  ],
+  "observed": {
+    "native_scenario": "BatchIntegrationTests.profileRegression",
+    "revision_1": {
+      "profile_target": {
+        "channels": "mono",
+        "representation": "float64",
+        "sample_rate_hz": 96000
+      },
+      "latency": {
+        "max_latency_frames": null,
+        "max_preparation_bytes": 268435456,
+        "max_resident_bytes": 268435456,
+        "mode": "low_latency"
+      },
+      "processing": {
+        "kind": "integer_bypass"
+      },
+      "editor": "A native text field accepted a name edit. Reload restored the saved fields."
+    },
+    "revision_2": {
+      "name": "Renamed native target",
+      "profile_target": {
+        "channels": "mono",
+        "representation": "float64",
+        "sample_rate_hz": 96000
+      }
+    },
+    "revision_3": {
+      "profile_target": {
+        "channels": "mono",
+        "representation": "float64",
+        "sample_rate_hz": 96000
+      },
+      "processing": {
+        "kind": "float64",
+        "output_representation": "signed24",
+        "quantization": "round_ties_away_saturate_no_dither"
+      },
+      "port_representations": [
+        "float64",
+        "float64"
+      ]
+    },
+    "end_condition": "The owner stayed muted without a source or selected output.",
+    "earlier_signed_case": {
+      "channels": "mono",
+      "representation": "signed24",
+      "sample_rate_hz": 96000
+    },
+    "egui": "The shared egui editor exposed all four profile representations. Selecting Float64 processing omitted the optional graph destination. An explicit signed24 destination survived unrelated port edits. A loaded Float64 destination remained visible as unsupported.",
+    "validation": "Zero, fractional and out-of-range rates were refused in Rust. Clearing the rate removed the exact target. Swift refused an out-of-range rate. The receipt validator rejected a missing requested target."
+  },
+  "checks": [
+    "cargo test --locked -p earph-desktop --lib gui::profiles::tests",
+    "cargo test --locked -p earph-desktop --test gui_profiles_widgets --test projection_t12",
+    "cargo test --locked -p earph-desktop --lib gui::workflow::tests::saved_profile_receipt_must_retain_the_requested_pcm_target -- --exact",
+    "cargo test --locked -p earph-desktop --lib gui::graph_editor::tests",
+    "cargo clippy --locked -p earph-desktop --lib --tests -- -D warnings",
+    "Using the uninstalled products and regression binary built by scripts/build-macos-desktop, run tests/regressions PRIVATE_RUNTIME products/earph-engine PRIVATE_ARTIFACT_DIR profile."
+  ],
+  "artifact_sha256": {
+    "editor-output.json": "a0d0a76dd8fcca416e9840dcd6cc43f25d38f9097b6f8ae74fc5559da47b5764",
+    "independent-graph.json": "002e7ed01c533f5328ea9de2c29bf05f93bb753031ccd00ef49d38f5c318d5fc",
+    "reloaded-profile.json": "fe7dee7e47ff244983ff7616e885f572cddc052996105ecd798880ce7aa36f7c",
+    "renamed-profile.json": "4020b820b25323432e0011a57003f4a06fbc59c791efcb231106ff78c30903b7"
+  },
+  "log_sha256": {
+    "latency-red.log": "fc4889784e9f4f254f495419222283185d633010b0a27a26ea2059adbcedd5a2",
+    "target-red.log": "60c650f98a81f0a2bddbc0d3483b54ccd804ffc337e5da3c1fa66f3e1acb9d3f",
+    "float-widget-red.log": "9bdb9b8b92a2d761efc227a2dcbbd868b545c1b122a8d5c786a3ae863d32c244",
+    "float-swift-red.log": "dcdad1d47f2b39bc2d69a3ded5d3ce3d62dcaf2709e88e4b4ae2f69eaaffeabe",
+    "receipt-red.log": "4625a0edadf4a5e840616c3f6a906d6d78cddf9abc1c7013780e2ce1e0e98cd1",
+    "receipt-green.log": "0bc3f017dfb28e68d3c68a5e7a80b4871e8abbafda67065c2337c08875c2fe91",
+    "float-check-profiles.log": "c5225050b536003becd92e938e55291fb1858bcd7d024dd6a2e3e93cee8b7f33",
+    "graph-graph-check-red.log": "dfabb9aa29f2f0d642578523bcb8b48cc723bfe488bdc383184cce640b6f5dc4",
+    "graph-swift-red.log": "a8a9ffe4e842fa9fa4ca3ef5794b1ab0562752eab225b7f74a9d60eb90df2897",
+    "graph-unsupported-graph-check.log": "fb2d1db4cfc1443894f054efcfc34cdf1e49c54fab76722ef9321992efc35b10",
+    "final-graph-check.log": "e0b9f2d32884ea5b8b23ad5f16f70dc7fb165bb84556dc1efad1277d23293c6f",
+    "final-swift.log": "9003d8cbb747ecce662dcb4104e229cea199bf4246648c9821a99ea5e59922b5",
+    "final-strict.log": "8154b4e4a124d40a1781341c23e3f89e4f8c75c6688b7cc08c72d21b3565e229"
+  },
+  "limits": [
+    "The native AppKit and SwiftUI fixture exercised the macOS editor. The egui checks used real accessibility actions on arm64 without a Linux window server.",
+    "The owner stored two independent authored choices. Playback, conversion, hardware negotiation and activation require separate evidence.",
+    "The run used an uninstalled app with a private runtime. It exercised no physical device or installed application."
+  ]
+}
