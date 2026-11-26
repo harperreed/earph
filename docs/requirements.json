@@ -1174,7 +1174,8 @@
         "evidence/profiles/observed-associations-linux-precommit-20261119.json",
         "evidence/profiles/macos-software-profile-association-20261119.json",
         "evidence/profiles/profile-selection-20261124.json",
-        "evidence/profiles/manual-setups-and-verified-association-20261124.json"
+        "evidence/profiles/manual-setups-and-verified-association-20261124.json",
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
       ]
     },
     {
@@ -1313,7 +1314,8 @@
         "evidence/desktop/profile-output-intent-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "evidence/desktop/macos-signal-path-formats-20261126.json",
-        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
       ]
     },
     {
@@ -2594,7 +2596,8 @@
         "evidence/profiles/manual-setups-and-verified-association-20261124.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
-        "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json"
+        "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
       ],
       "requirement_ids": [
         "PROF-01",
@@ -2646,7 +2649,8 @@
         "evidence/desktop/profile-output-intent-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "evidence/desktop/macos-signal-path-formats-20261126.json",
-        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"

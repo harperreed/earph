@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "source_commit": "f4c036869a5bbd5f6ccf01908146c52bfd16e27e",
+  "source_archive_sha256": "3cd9ff84ce91aeb93f65d0b5010c113bffb867778bfe138aa67be5e965413e58",
+  "platform": "arm64 macOS, uninstalled applications and private owners",
+  "requirement_ids": [
+    "PROF-02",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-35",
+    "AC-37"
+  ],
+  "profile_resolution": "Using accessibility clicks against a real idle owner, select a catalog row, get and load it, resolve manually, then find by output with that row still selected. The owner returned Manual followed by NoVerifiedMatch, stayed muted and selected no output.",
+  "change": "Both desktops expose separate automatic and manual lookup actions. Editing a profile does not force the owner to use that profile for an output lookup.",
+  "tests": {
+    "rust_profile_widgets": 2,
+    "engine_lifecycle": 5,
+    "cli": 12,
+    "strict_engine_desktop_clippy": "pass",
+    "native_desktop_check_stages": 23
+  },
+  "log_sha256": {
+    "cli.log": "97d6c563fe7f05e609205d4ae508209519349a3b0ebaf29855ab206b714979f3",
+    "lifecycle.log": "82773cdba86a88edaa89ca5c27835d636b643ecf42b44b3c989e66507b0750e6",
+    "profiles.log": "5cb6eb8f2195a6286b8c6d7d0bf1df664fd61a00247e8fd165c88b3e35920abf",
+    "clippy.log": "3e7b68b1dd87b23b5a5ad13d8d287f7d7c1fb986010bd38126bae1ec49feaee6",
+    "desktop.log": "bc4bc680a526101b842b962d6cde4628178addc40219a1efc194b48bcdeafb35"
+  },
+  "limits": [
+    "The accessibility click test used the Rust egui renderer on macOS. SwiftUI compiled and passed its native suite. This record does not claim a SwiftUI click on a real device.",
+    "Manual and automatic lookup ran on an idle owner. Qualification across multiple physical DAC identities remains open."
+  ]
+}
