@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "source_commit": "479ed0ad1fabb9ffa0d00627510ffa7b9c914e93",
+  "scope": "Serial Linux workspace verification of Low Latency draft, preparation and activation rules.",
+  "verification": {
+    "format": "pass",
+    "strict_workspace_clippy": "pass",
+    "engine_build": "pass",
+    "test_summaries": 209,
+    "passed_test_results": 2231,
+    "failed_test_results": 0,
+    "ignored_test_results": 23,
+    "count_note": "Rust summaries include child test processes.",
+    "cases": [
+      "activation_requires_an_explicit_frame_limit_only_for_low_latency",
+      "low_latency_profile_stays_editable_until_its_frame_limit_is_set",
+      "live_profile_with_known_delay_compares_the_exact_frame_ceiling",
+      "catalog_restores_and_replaces_a_previously_saved_src_latency_ceiling"
+    ],
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 547,
+        "records": 232,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "hashes": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "34bbe4486b42f666bfa7d3f40408c2255056002ee42319ddd7be9993c0756c0b",
+      "build.log": "4fe943d387b57578905dea52ab55b918d0f1990c776565975c22a6b4ff5c8928",
+      "workspace.log": "dd819a84c369cf099d7a89c7a712e3c906dec03b0f0a87ce6444b7014ce21298"
+    }
+  },
+  "qualifications": {
+    "owner": "docs/evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
+    "kotlin_observer": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
+  },
+  "omitted_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": "The shared Linux desktop excludes both installer process-kill sweeps. Physical output qualification remains open."
+}
