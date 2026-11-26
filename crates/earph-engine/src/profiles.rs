@@ -1,6 +1,10 @@
 // ABOUTME: Validates and stores immutable listening intent outside the owner control loop.
 // ABOUTME: Verifies every reachable object before restoring the bounded Session catalog.
-use crate::{assets, runtime};
+use crate::{
+    assets,
+    graph::{GraphMemoryLimits, PROFILE_PREPARATION},
+    runtime,
+};
 use earph_core::{
     EngineError, ErrorCode,
     audio::PcmFormat,
@@ -333,6 +337,10 @@ fn validate_prepared_intent(
         .and_then(|n| n.checked_sub(scratch))
         .and_then(|n| n.checked_sub(holding))
         .ok_or(BUDGET)?;
+    let engine = GraphMemoryLimits {
+        resident: available,
+        preparation: available,
+    };
     let resident = available.min(profile.latency.max_resident_bytes);
     let preparation = available.min(
         profile
@@ -340,18 +348,32 @@ fn validate_prepared_intent(
             .max_preparation_bytes
             .checked_sub(scratch)
             .and_then(|bytes| bytes.checked_sub(holding))
-            .ok_or(BUDGET)?,
+            .ok_or(PROFILE_PREPARATION)?,
     );
-    let resolved = asset_admission.resolve_with(
-        resident.min(preparation),
-        || check(cancel),
-        |reference| {
-            if let Some(source) = inputs.and_then(|inputs| inputs.fir(reference)) {
-                return Ok(source.coefficients().clone());
-            }
-            assets::coefficients(runtime_path, reference)
-        },
-    )?;
+    let limits = GraphMemoryLimits {
+        resident,
+        preparation,
+    };
+    let compiler_error = |failure| {
+        let error = limits.explain(engine, failure);
+        EngineError::new(error.code, error.message)
+    };
+    let resolved = asset_admission
+        .resolve_with(
+            limits.buffers(),
+            || check(cancel),
+            |reference| {
+                if let Some(source) = inputs.and_then(|inputs| inputs.fir(reference)) {
+                    return Ok(source.coefficients().clone());
+                }
+                assets::coefficients(runtime_path, reference)
+            },
+        )
+        .map_err(|error| {
+            let required =
+                earph_dsp::RequiredGraphMemory::Resident(asset_admission.declared_bytes());
+            limits.profile_error(engine, required).unwrap_or(error)
+        })?;
     check(cancel)?;
     let quantum = intent
         .graph
@@ -379,7 +401,7 @@ fn validate_prepared_intent(
             ProcessingPolicy::StrictPreservation
         },
         budget: GraphBudget {
-            max_buffer_bytes: resident.min(preparation),
+            max_buffer_bytes: limits.buffers(),
             max_latency_frames: profile.latency.max_latency_frames.unwrap_or(u64::MAX),
             ..GraphBudget::default()
         },
@@ -396,7 +418,7 @@ fn validate_prepared_intent(
                 "SRC requires float processing",
             ));
         }
-        let plan = earph_dsp::compile_stream(
+        let plan = earph_dsp::compile_stream_with_admission(
             &intent.graph,
             &context,
             &resolved,
@@ -406,18 +428,20 @@ fn validate_prepared_intent(
                 ..earph_dsp::stream::StreamBudget::default()
             },
         )
-        .map_err(|e| EngineError::new(e.code, e.message))?;
+        .map_err(compiler_error)?;
         plan.output_peak_bounds().to_vec()
     } else {
-        let plan = earph_dsp::compile_with_assets(&intent.graph, &context, &resolved)
-            .map_err(|e| EngineError::new(e.code, e.message))?;
+        let plan = earph_dsp::compile_with_asset_admission(&intent.graph, &context, &resolved)
+            .map_err(compiler_error)?;
         let usage = plan.resources();
-        if usage
+        let peak = usage
             .buffer_bytes
             .checked_add(plan.preparation_scratch_bytes())
-            .is_none_or(|n| n > preparation)
-        {
-            return Err(BUDGET);
+            .ok_or(BUDGET)?;
+        if peak > preparation {
+            return Err(limits
+                .profile_error(engine, earph_dsp::RequiredGraphMemory::Preparation(peak))
+                .unwrap_or(BUDGET));
         }
         plan.output_peak_bounds().to_vec()
     };

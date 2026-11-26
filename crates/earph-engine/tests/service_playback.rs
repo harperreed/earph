@@ -1359,6 +1359,79 @@ fn src_reference(bytes: &[u8]) -> Vec<u8> {
 }
 
 #[test]
+fn mixed_rate_profile_renders_at_its_exact_previewed_memory_limits() {
+    let dir = directory();
+    let source = dir.join("mixed.wav");
+    let expected = src_reference(&wave(&source, 0, 1025));
+    let (config, capture) = configuration(&dir);
+    let intent = json!({"graph":graph_fixtures::src_roundtrip(),
+        "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+    let prepare = |draft: &Value| {
+        let host = Host::start(&config);
+        let ctl = &host.controller;
+        select_output(ctl, "software", "compatible_conversion");
+        ctl.apply(json!({"method":"volume.set","millidecibels":-48000,"ramp_frames":0}));
+        consent(ctl);
+        append_selected(ctl, &source);
+        start(ctl);
+        ctl.wait(|state| state["transport"] == "buffering");
+        let save = ctl.document(
+            json!({"method":"profiles.create","id":"phones","draft":draft,"graph":intent}),
+            None,
+        );
+        let digest = ctl.settled(&save)["receipt"]["result"]["value"]["profile_sha256"].clone();
+        let prepare = ctl.document(
+            json!({"method":"profiles.prepare","id":"phones","expected_profile_revision":1,
+                "profile_sha256":digest}),
+            None,
+        );
+        let prepared = ctl.settled(&prepare)["receipt"]["result"]["value"].clone();
+        (host, digest, prepared)
+    };
+
+    let mut draft = headphones_draft();
+    let (mut measuring_host, _, measured) = prepare(&draft);
+    let preview = &measured["preview"];
+    let usage = &preview["resources"];
+    let format: earph_core::audio::PcmFormat =
+        serde_json::from_value(preview["source_format"].clone()).unwrap();
+    let quantum = preview["quantum_frames"].as_u64().unwrap();
+    let source_bytes = format.storage_bytes(quantum).unwrap() as u64;
+    draft["latency"]["max_resident_bytes"] = json!(
+        usage["pipeline_bytes"].as_u64().unwrap()
+            + usage["backend_audio_bytes"].as_u64().unwrap()
+            + source_bytes
+    );
+    draft["latency"]["max_preparation_bytes"] = usage["aggregate_peak_bytes"].clone();
+    measuring_host
+        .controller
+        .apply(json!({"method":"owner.shutdown"}));
+    assert!(measuring_host.child.wait().unwrap().success());
+
+    let (mut host, digest, prepared) = prepare(&draft);
+    let ctl = &host.controller;
+    assert_eq!(&prepared["preview"]["resources"], usage);
+    assert_eq!(
+        prepared["preview"]["profile_application"]["latency"],
+        draft["latency"]
+    );
+    let apply = ctl.document(json!({"method":"profiles.apply","id":"phones","expected_profile_revision":1,
+        "profile_sha256":digest,"token":prepared["token"],"graph_hash":prepared["preview"]["graph_hash"]}), None);
+    assert!(ctl.settled(&apply)["receipt"]["activation_frame"].is_number());
+    assert_no_capture(&capture);
+    ctl.apply(
+        json!({"method":"output.consent","device_id":"acceptance-output","profile_id":"phones"}),
+    );
+    ctl.apply(json!({"method":"mute.set","muted":false}));
+    let done = ctl.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(done["error"].is_null(), "{done}");
+    assert_eq!(done["playback"]["submitted_frames"], expected.len() / 6);
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+    assert_eq!(fs::read(capture).unwrap(), expected);
+}
+
+#[test]
 fn executable_streaming_graph_joins_sources_and_drains_the_actual_src_tail() {
     for lengths in [[0, 0], [1, 0], [63, 1], [64, 65], [4097, 4102]] {
         let directory = directory();

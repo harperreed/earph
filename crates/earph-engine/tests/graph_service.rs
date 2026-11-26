@@ -844,6 +844,21 @@ fn live_profile_preparation_enforces_declared_memory_limits() {
 fn live_profile_limits_admit_the_exact_known_resident_and_preparation_boundary() {
     let state = snapshot();
     let base = with_profile(request(&state, serde_json::json!({"kind":"bypass"})));
+    check_profile_memory_boundaries(state, base);
+}
+
+#[test]
+fn mixed_rate_profile_reports_the_limit_one_byte_below_its_measured_usage() {
+    let mut state = snapshot();
+    state.software_gain_db = -48.0;
+    let mut base = with_profile(request(&state, serde_json::json!({"kind":"bypass"})));
+    Arc::make_mut(base.profile_application.as_mut().unwrap()).software_gain_db = -48.0;
+    Arc::make_mut(&mut base.intent).graph =
+        Arc::new(serde_json::from_value(graph_fixtures::src_roundtrip()).unwrap());
+    check_profile_memory_boundaries(state, base);
+}
+
+fn check_profile_memory_boundaries(state: SessionSnapshot, base: GraphJobRequest) {
     let mut service = GraphService::spawn(None).unwrap();
     service
         .submit(base.clone(), state.clone(), active_source())
@@ -853,10 +868,18 @@ fn live_profile_limits_admit_the_exact_known_resident_and_preparation_boundary()
     let resident = usage.pipeline_bytes + usage.backend_audio_bytes + 256;
     drop(prepared);
     retired(&service);
-    for (resident_limit, preparation_limit, pass) in [
-        (resident, usage.aggregate_peak_bytes, true),
-        (resident - 1, usage.aggregate_peak_bytes, false),
-        (resident, usage.aggregate_peak_bytes - 1, false),
+    for (resident_limit, preparation_limit, expected_message) in [
+        (resident, usage.aggregate_peak_bytes, None),
+        (
+            resident - 1,
+            usage.aggregate_peak_bytes,
+            Some("the graph exceeds this profile's resident memory limit"),
+        ),
+        (
+            resident,
+            usage.aggregate_peak_bytes - 1,
+            Some("preparing the graph exceeds this profile's preparation memory limit"),
+        ),
     ] {
         let mut job = base.clone();
         let application = Arc::make_mut(job.profile_application.as_mut().unwrap());
@@ -864,13 +887,12 @@ fn live_profile_limits_admit_the_exact_known_resident_and_preparation_boundary()
         application.latency.max_preparation_bytes = preparation_limit;
         service.submit(job, state.clone(), active_source()).unwrap();
         let result = completion(&mut service).result;
-        if pass {
-            drop(result.unwrap());
+        if let Some(message) = expected_message {
+            let error = result.err().expect("graph should exceed its profile limit");
+            assert_eq!(error.code, ErrorCode::ResourceBudgetExceeded);
+            assert_eq!(error.message, message);
         } else {
-            assert_eq!(
-                result.err().unwrap().code,
-                ErrorCode::ResourceBudgetExceeded
-            );
+            drop(result.unwrap());
         }
         retired(&service);
     }

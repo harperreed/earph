@@ -141,6 +141,30 @@ pub struct CompileContext {
     pub budget: GraphBudget,
 }
 
+/// Bytes required at the particular memory check that refused the graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequiredGraphMemory {
+    Resident(u64),
+    Preparation(u64),
+}
+
+#[derive(Debug)]
+pub struct GraphAdmissionError {
+    pub diagnostic: GraphError,
+    pub required_memory: Option<RequiredGraphMemory>,
+}
+impl GraphAdmissionError {
+    pub(crate) fn capture<T>(
+        compile: impl FnOnce(&mut Option<RequiredGraphMemory>) -> Result<T, GraphError>,
+    ) -> Result<T, Self> {
+        let mut required_memory = None;
+        compile(&mut required_memory).map_err(|diagnostic| Self {
+            diagnostic,
+            required_memory,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GraphError {
     pub code: ErrorCode,

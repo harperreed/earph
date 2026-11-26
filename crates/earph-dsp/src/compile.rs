@@ -42,13 +42,25 @@ pub fn compile_with_assets(
     context: &CompileContext,
     assets: &[FirCoefficients],
 ) -> Result<CompiledPlan, GraphError> {
-    compile_inner(
-        document,
-        context,
-        assets,
-        &vec![1.0; context.input_format.channels().count()],
-        false,
-    )
+    compile_with_asset_admission(document, context, assets).map_err(|failure| failure.diagnostic)
+}
+
+/// Include the required byte count when a declared memory limit prevents compilation.
+pub fn compile_with_asset_admission(
+    document: &GraphDocument,
+    context: &CompileContext,
+    assets: &[FirCoefficients],
+) -> Result<CompiledPlan, GraphAdmissionError> {
+    GraphAdmissionError::capture(|memory| {
+        compile_inner(
+            document,
+            context,
+            assets,
+            &vec![1.0; context.input_format.channels().count()],
+            false,
+            memory,
+        )
+    })
 }
 
 /// Admit explicit channel bounds for a composed stream island and enforce them during processing.
@@ -58,7 +70,7 @@ pub fn compile_with_input_bounds(
     assets: &[FirCoefficients],
     input_bounds: &[f64],
 ) -> Result<CompiledPlan, GraphError> {
-    compile_inner(document, context, assets, input_bounds, true)
+    compile_inner(document, context, assets, input_bounds, true, &mut None)
 }
 fn compile_inner(
     document: &GraphDocument,
@@ -66,9 +78,10 @@ fn compile_inner(
     assets: &[FirCoefficients],
     input_bounds: &[f64],
     enforce_input_bounds: bool,
+    memory: &mut Option<RequiredGraphMemory>,
 ) -> Result<CompiledPlan, GraphError> {
     validate_input_bounds(context, input_bounds)?;
-    resolve_island(document, context, assets)?.finish(input_bounds, enforce_input_bounds)
+    resolve_island(document, context, assets, memory)?.finish(input_bounds, enforce_input_bounds)
 }
 fn validate_input_bounds(context: &CompileContext, input_bounds: &[f64]) -> Result<(), GraphError> {
     if input_bounds.len() != context.input_format.channels().count()
@@ -244,6 +257,7 @@ pub(crate) fn resolve_island(
     document: &GraphDocument,
     context: &CompileContext,
     assets: &[FirCoefficients],
+    memory: &mut Option<RequiredGraphMemory>,
 ) -> Result<IslandBuilder, GraphError> {
     let ValidatedGraph {
         nodes,
@@ -492,6 +506,7 @@ pub(crate) fn resolve_island(
             .and_then(|v| v.checked_add(asset_bytes))
             .ok_or_else(|| budget().at_node(&id))?;
         if resources.buffer_bytes > context.budget.max_buffer_bytes {
+            *memory = Some(RequiredGraphMemory::Resident(resources.buffer_bytes));
             return Err(budget().at_node(&id));
         }
         indexes.insert(id.clone(), schedule.len());

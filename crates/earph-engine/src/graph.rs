@@ -829,7 +829,7 @@ fn prepare(
             used,
             engine_limit,
             profile.map(|p| p.max_preparation_bytes),
-            "preparing the graph exceeds this profile's preparation memory limit",
+            PROFILE_PREPARATION,
         )
     };
     let resident_room = |used| {
@@ -837,7 +837,7 @@ fn prepare(
             used,
             engine_limit,
             profile.map(|p| p.max_resident_bytes),
-            "the graph exceeds this profile's resident memory limit",
+            PROFILE_RESIDENT,
         )
     };
     let steady_fixed = sum(&[
@@ -848,12 +848,25 @@ fn prepare(
     ])?;
     let preparation_allowance = preparation_room(fixed)?;
     let resident_allowance = resident_room(steady_fixed)?;
-    let kernel_allowance = preparation_allowance.min(resident_allowance);
+    let limits = GraphMemoryLimits {
+        resident: resident_allowance,
+        preparation: preparation_allowance,
+    };
+    let engine = GraphMemoryLimits {
+        resident: engine_limit - steady_fixed,
+        preparation: engine_limit - fixed,
+    };
+    let compiler_error = |failure| diagnostic(limits.explain(engine, failure));
+    let kernel_allowance = limits.buffers();
     let resolved = asset_admission
         .resolve(asset_store, kernel_allowance, || {
             check().map_err(|e| e.error())
         })
-        .map_err(GraphDiagnostic::from)?;
+        .map_err(|error| {
+            let required =
+                earph_dsp::RequiredGraphMemory::Resident(asset_admission.declared_bytes());
+            GraphDiagnostic::from(limits.profile_error(engine, required).unwrap_or(error))
+        })?;
     check()?;
     let latency_ceiling = request
         .profile_application
@@ -875,7 +888,7 @@ fn prepare(
         },
     };
     if let Some(bridge) = stream_bridge {
-        let plan = earph_dsp::compile_stream(
+        let plan = earph_dsp::compile_stream_with_admission(
             &request.intent.graph,
             &context,
             &resolved,
@@ -885,7 +898,7 @@ fn prepare(
                 ..earph_dsp::stream::StreamBudget::default()
             },
         )
-        .map_err(diagnostic)?;
+        .map_err(compiler_error)?;
         check()?;
         check_src_latency(
             latency_ceiling,
@@ -946,6 +959,7 @@ fn prepare(
                 pipeline: None,
             });
         }
+        let render_peak = sum(&[resources.preparation_peak_bytes, bridge.bridge_bytes])?;
         let render = crate::stream_render::PreparedStreamRender::prepare(
             plan.into_stream_plan(),
             crate::stream_render::StreamRenderConfig {
@@ -954,16 +968,13 @@ fn prepare(
                 period_frames: quantum,
                 queue_frames: output.buffer_frames as usize,
                 epochs: request.binding.epochs,
-                budget_bytes: kernel_allowance
-                    .checked_add(bridge.bridge_bytes)
-                    .ok_or(RESOURCE)?,
+                budget_bytes: render_peak,
             },
             source_cancel.clone(),
         )
         .map_err(GraphDiagnostic::from)?;
         if sum(&[render.resources().resident_bytes, metadata])? != pipeline_bytes
-            || render.resources().preparation_peak_bytes
-                != sum(&[resources.preparation_peak_bytes, bridge.bridge_bytes])?
+            || render.resources().preparation_peak_bytes != render_peak
         {
             return Err(RESOURCE.into());
         }
@@ -990,8 +1001,8 @@ fn prepare(
             retirement,
         );
     }
-    let plan = earph_dsp::compile_with_assets(&request.intent.graph, &context, &resolved)
-        .map_err(diagnostic)?;
+    let plan = earph_dsp::compile_with_asset_admission(&request.intent.graph, &context, &resolved)
+        .map_err(compiler_error)?;
     check()?;
     if !float
         && (plan.preservation() != PreservationDecision::RetainInteger
@@ -1363,20 +1374,69 @@ pub(crate) fn check_src_latency(
     }
     Ok(())
 }
+pub(crate) const PROFILE_PREPARATION: EngineError = EngineError::new(
+    ErrorCode::ResourceBudgetExceeded,
+    "preparing the graph exceeds this profile's preparation memory limit",
+);
+const PROFILE_RESIDENT: EngineError = EngineError::new(
+    ErrorCode::ResourceBudgetExceeded,
+    "the graph exceeds this profile's resident memory limit",
+);
+
+#[derive(Clone, Copy)]
+pub(crate) struct GraphMemoryLimits {
+    pub resident: u64,
+    pub preparation: u64,
+}
+impl GraphMemoryLimits {
+    pub(crate) fn buffers(self) -> u64 {
+        self.resident.min(self.preparation)
+    }
+    fn exceeded(self, required: earph_dsp::RequiredGraphMemory) -> Option<EngineError> {
+        use earph_dsp::RequiredGraphMemory::{Preparation, Resident};
+        match required {
+            Preparation(n) | Resident(n) if n > self.preparation => Some(PROFILE_PREPARATION),
+            Resident(n) if n > self.resident => Some(PROFILE_RESIDENT),
+            _ => None,
+        }
+    }
+    pub(crate) fn profile_error(
+        self,
+        engine: Self,
+        required: earph_dsp::RequiredGraphMemory,
+    ) -> Option<EngineError> {
+        if engine.exceeded(required).is_some() {
+            return None;
+        }
+        self.exceeded(required)
+    }
+    pub(crate) fn explain(
+        self,
+        engine: Self,
+        failure: earph_dsp::GraphAdmissionError,
+    ) -> GraphError {
+        let mut diagnostic = failure.diagnostic;
+        if let Some(reason) = failure
+            .required_memory
+            .and_then(|n| self.profile_error(engine, n))
+        {
+            diagnostic.message = reason.message;
+        }
+        diagnostic
+    }
+}
+
 fn graph_memory_remaining(
     used: u64,
     engine_limit: u64,
     profile_limit: Option<u64>,
-    profile_message: &'static str,
+    profile_error: EngineError,
 ) -> Result<u64, EngineError> {
     let engine_room = engine_limit.checked_sub(used).ok_or(RESOURCE)?;
     let Some(profile_limit) = profile_limit else {
         return Ok(engine_room);
     };
-    let profile_room = profile_limit.checked_sub(used).ok_or(EngineError::new(
-        ErrorCode::ResourceBudgetExceeded,
-        profile_message,
-    ))?;
+    let profile_room = profile_limit.checked_sub(used).ok_or(profile_error)?;
     Ok(engine_room.min(profile_room))
 }
 
