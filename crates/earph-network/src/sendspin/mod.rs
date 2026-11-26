@@ -1,5 +1,7 @@
 // ABOUTME: Owns explicitly admitted outbound Sendspin connection profiles.
 // ABOUTME: Keeps credentials, source authority, and output outside application startup.
+#[cfg(target_os = "macos")]
+pub mod bonjour;
 mod clock;
 pub use clock::{ClockConfiguration, ClockObservation, MonotonicDomain};
 mod player;
