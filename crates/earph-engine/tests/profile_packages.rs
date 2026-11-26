@@ -293,22 +293,11 @@ fn real_directory_consumer_rejects_hostile_and_unreachable_inventory() {
                 fs::hard_link(outside, directory.join(&name)).unwrap();
             }
             "socket" => {
-                let socket = Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .parent()
-                    .unwrap()
-                    .parent()
-                    .unwrap()
-                    .join("target")
-                    .join(format!(
-                        "socket-{}-{}",
-                        std::process::id(),
-                        std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .unwrap()
-                            .as_nanos()
-                    ));
-                let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
-                fs::rename(socket, directory.join("socket")).unwrap();
+                // Bind through the short private runtime name. Inspect the real package path below.
+                let alias = runtime.join("package");
+                symlink(&directory, &alias).unwrap();
+                let listener = std::os::unix::net::UnixListener::bind(alias.join("socket")).unwrap();
+                fs::remove_file(alias).unwrap();
                 drop(listener);
             }
             "executable" => {
