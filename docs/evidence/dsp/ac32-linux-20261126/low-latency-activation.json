@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "tested_source_commit": "55ae1f4f535a1578e15ddcede6b52653d66e66b4",
+  "baseline_source_commit": "1993d634c1350a6e4aff9a842e75c006770a8dee",
+  "tests": [
+    "activation_requires_an_explicit_frame_limit_only_for_low_latency",
+    "low_latency_profile_stays_editable_until_its_frame_limit_is_set"
+  ],
+  "baseline": "The real owner prepared an incomplete Low Latency profile and returned applied. The binding accepted an absent ceiling.",
+  "fixed": [
+    "The owner saved revision 1 with no frame limit. Preparing it returned CAPABILITY_UNSUPPORTED and explained how to activate it. The owner retained neither an active profile nor a prepared graph.",
+    "The owner accepted revision 2 with an explicit zero-frame ceiling and applied its zero-delay graph while muted.",
+    "Balanced and Quality Focused bindings accept an absent limit. All three modes accept an explicit zero in the binding. Graph preparation checks the actual graph delay."
+  ],
+  "logs_sha256": {
+    "red": "82f87603f4987c8697794531ea7603e1f63ffb239dde66a9de05f6a5fcaaacc4",
+    "green": "47c5daff91ae5a079538d37e67d13a96d053121ce2c46cbf90ae28941d363ebf",
+    "binding-red": "05c204d1150a503e6a716a241ec9f90d6c7e619719f533f9cb9dc3982892da64",
+    "binding-green": "a349cb1e89a7b3d0c789037ed99f68f00277831444b747b344e1353a82544eb9"
+  },
+  "limits": "Private Linux ALSA software output. Reference-device endurance and physical latency remain open."
+}

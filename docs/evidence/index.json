@@ -1130,6 +1130,10 @@
       {
         "record": "docs/evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -2431,6 +2435,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
         "scope": "scoped"
       }
     ],
