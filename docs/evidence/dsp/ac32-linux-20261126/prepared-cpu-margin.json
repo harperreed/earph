@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scoped_result": "pass",
+  "scope": "Prepared software DSP on the named optimized Linux build, at 48 kHz. Ten cases exercise gain, ten PEQ bands, a 4,096-tap FIR, and responsive and quality round-trip correction at 64 or 256 frames.",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "build": {
+    "commit": "66d130d166c57766bd006e50dace32e2e29e96d4",
+    "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+    "profile": "release",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "schema_version": 1,
+    "source_dirty": false,
+    "source_inputs_sha256": "4d5854dc2b894fd9faf5d36b7c38b176aa079bf9144298f39ab4ad2a9b004442",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "cpu": {
+    "allowed_cpus": "0-7",
+    "cpu0_governor": "powersave",
+    "cpu_model": "Intel(R) Core(TM) i7-8809G CPU @ 3.10GHz",
+    "logical_cpus": 8,
+    "os_kernel_arch": "Linux 7.0.0-44-generic x86_64",
+    "policy_changes": false
+  },
+  "host_load_averages_before": [
+    1.53,
+    1.31,
+    1.61
+  ],
+  "host_load_averages_after": [
+    1.17,
+    1.26,
+    1.55
+  ],
+  "release_test_sha256": "f96094923170340651006183d2d96cc066b45644ef0e8fbf244b860b0605e33a",
+  "harness_source_sha256": "aac446750780e6ba713f31ca154bae3a5e134b62d2242da92d77c13b11847474",
+  "warmup_blocks_per_case": 4096,
+  "measured_blocks": 1000000,
+  "strict_p999_period_limit_percent": 70,
+  "maximum_p999_period_percent": 30.1173,
+  "total_deadline_misses": 0,
+  "cases": [
+    {
+      "name": "same_rate_gain_q64",
+      "graph_hash": "435f3715af0fc3b4d6a065cd717a8cfc1e52077b36a454a8d3473547b03921c2",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 20237,
+      "p999_period_percent": 1.517775,
+      "maximum_ns": 41970,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "4a6cee91bd2aef0ac6abf9603c1096b4a86c7d18d85bed8c56a0998d87e70111",
+      "raw_csv_bytes": 2189311
+    },
+    {
+      "name": "same_rate_gain_q256",
+      "graph_hash": "040dfb3be0f6a8d73bfc2f10fcdfd4d6d02ad5d97e45ef1086c76883be84901f",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 32634,
+      "p999_period_percent": 0.6118875,
+      "maximum_ns": 103083,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "4335e4fd9e4adab22cbc1e5668382cc2ddaab0280cfb337683d425356ab1bc5b",
+      "raw_csv_bytes": 2491394
+    },
+    {
+      "name": "same_rate_peq10_q64",
+      "graph_hash": "2d2d468649932024c8c83253d5d814892f81e8f25c244dd5f0feb5948145fc5c",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 31082,
+      "p999_period_percent": 2.33115,
+      "maximum_ns": 362538,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "e3f63ba2b2d1b0b48d254c458c3441a7d8b4a234118e1f11d2ecb04d22c2ac4b",
+      "raw_csv_bytes": 2191789
+    },
+    {
+      "name": "same_rate_peq10_q256",
+      "graph_hash": "2dfd51a9a4b93d7d720f14a5148aef3f52211f513935024f5a38c3a6093cee7c",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 77366,
+      "p999_period_percent": 1.4506125,
+      "maximum_ns": 415760,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "54a8559181f0fc2bb8e9597533f5ad6f3dc0f2a4f3b2fdd9d55bd76fa2d1cc7e",
+      "raw_csv_bytes": 2588978
+    },
+    {
+      "name": "same_rate_fir4096_q64",
+      "graph_hash": "ede3cbe964409220db63a09c6f11efdc2c027909c30d945d814ce7ccaf3ebf64",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 111272,
+      "p999_period_percent": 8.3454,
+      "maximum_ns": 453112,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "47979c0c00dbf28183358719d2712b225f4af340f631a426973611e1f6c69300",
+      "raw_csv_bytes": 2214494
+    },
+    {
+      "name": "same_rate_fir4096_q256",
+      "graph_hash": "144423da075954f2a72ce30679660d3f6e511cbefbc6b3def3237f16fd8bb997",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 141089,
+      "p999_period_percent": 2.64541875,
+      "maximum_ns": 448835,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "706e86c713491e3ee3b9a7b4ff047437b7c00f993302adc14dd26d7d5bf23e4c",
+      "raw_csv_bytes": 2590914
+    },
+    {
+      "name": "responsive_roundtrip_correction_q64",
+      "graph_hash": "c91280a088d75b9b1c0f4ade239cc0f21f700a8aa95370edf1e4abfebb10b468",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 206234,
+      "p999_period_percent": 15.46755,
+      "maximum_ns": 1039389,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "ad621c4325c354a900e31158653e76997f21dd506c595aeefc350258a63edfc0",
+      "raw_csv_bytes": 2291977
+    },
+    {
+      "name": "responsive_roundtrip_correction_q256",
+      "graph_hash": "76b7383e2a0007fb362ae68556ca3d9be6244e16ce151322e95b54fc1012b55d",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 500128,
+      "p999_period_percent": 9.3774,
+      "maximum_ns": 1752797,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "e66836e16ab0644cfa82292add975d65cbabbbe58066e8b14358982aa001ff35",
+      "raw_csv_bytes": 2681729
+    },
+    {
+      "name": "quality_roundtrip_correction_q64",
+      "graph_hash": "8c63a4d443d24c43c69b1fcaf2c270b25b147d741a1b02c713124667868b8827",
+      "quantum_frames": 64,
+      "samples": 100000,
+      "p999_ns": 401564,
+      "p999_period_percent": 30.1173,
+      "maximum_ns": 700661,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "78af2e7a644afe6d23ce6842c755db8ccdbfb188251b64881c4dc3cd734dc1ed",
+      "raw_csv_bytes": 2381324
+    },
+    {
+      "name": "quality_roundtrip_correction_q256",
+      "graph_hash": "8abdbea54e97b545cd2e39c04b3b9a3abf2ed1bf7bd024e1fa3620a7caf72f7b",
+      "quantum_frames": 256,
+      "samples": 100000,
+      "p999_ns": 1566270,
+      "p999_period_percent": 29.3675625,
+      "maximum_ns": 3201906,
+      "deadline_misses": 0,
+      "margin_pass": true,
+      "raw_csv_sha256": "72ea1b66fb5265d481d90196eaffa9b7caba10ce11428041a886edbeb1395d5a",
+      "raw_csv_bytes": 2690661
+    }
+  ],
+  "method": "One scheduled qualification. A separate parser read all one million CSV rows and checked six integer fields per row, sequential indices, counts, byte lengths, SHA-256, nearest-rank percentiles, minima, maxima, sums, deadline misses and the strict 70-percent margin.",
+  "producer_receipt_sha256": "0b63a2293c1386691cc18a368f36a9131527fa69541b6846789c168d16253509",
+  "verification_script_sha256": "42683c6ccab1a27b7b4a97111612819a7c80dfa7eff94039c6d4fed747664346",
+  "limits": [
+    "The measured interval covers prepared DSP only. It excludes source decoding, audio worker scheduling, native output, device callbacks, and GUI or IPC timing.",
+    "This run used the host's ordinary scheduling and power policy. It covers the named machine and ten workloads. Endurance and policy-switch refusal have separate evidence."
+  ]
+}
