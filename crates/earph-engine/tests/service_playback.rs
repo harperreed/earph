@@ -555,6 +555,31 @@ fn import_stereo_correction(controller: &Controller, correction: &Path) -> (Valu
     (asset, bytes)
 }
 
+fn assert_stereo_correction(samples: &[u8], actual: &[u8]) {
+    let mut expected = vec![[0.0_f64; 2]; samples.len() / 6 + 258];
+    for (i, frame) in samples.as_chunks::<6>().0.iter().enumerate() {
+        for (ch, taps) in [[0.5, -0.25], [0.25, 0.125]].iter().enumerate() {
+            let x = f64::from(integer24(&frame[ch * 3..ch * 3 + 3]));
+            expected[256 + i][ch] += x * taps[0];
+            expected[257 + i][ch] += x * taps[1];
+        }
+    }
+    let expected: Vec<_> = expected
+        .into_iter()
+        .flatten()
+        .flat_map(|x| ((x * 0.01).round() as i32).to_le_bytes()[..3].to_vec())
+        .collect();
+    assert_eq!(actual.len(), expected.len());
+    for (a, b) in actual
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(expected.as_chunks::<3>().0.iter())
+    {
+        assert!((integer24(a) - integer24(b)).abs() <= 1);
+    }
+}
+
 #[test]
 fn split_lossless_tracks_match_unsplit_playback_through_each_graph() {
     let source_dir = directory();
@@ -683,29 +708,7 @@ fn executable_imported_fir_preserves_one_tail_across_a_real_queue_join() {
     assert_eq!(completed["playback"]["source_position_frames"], 70);
     assert_eq!(completed["playback"]["processing"]["saturation_count"], 0);
     assert!(completed["audible_position_frames"].is_null());
-    let mut expected = vec![[0.0_f64; 2]; 393];
-    for (i, frame) in samples.as_chunks::<6>().0.iter().enumerate() {
-        for (ch, taps) in [[0.5, -0.25], [0.25, 0.125]].iter().enumerate() {
-            let x = f64::from(integer24(&frame[ch * 3..ch * 3 + 3]));
-            expected[256 + i][ch] += x * taps[0];
-            expected[257 + i][ch] += x * taps[1];
-        }
-    }
-    let expected: Vec<_> = expected
-        .into_iter()
-        .flatten()
-        .flat_map(|x| ((x * 0.01).round() as i32).to_le_bytes()[..3].to_vec())
-        .collect();
-    let actual = fs::read(&capture).unwrap();
-    assert_eq!(actual.len(), expected.len());
-    for (a, b) in actual
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .zip(expected.as_chunks::<3>().0.iter())
-    {
-        assert!((integer24(a) - integer24(b)).abs() <= 1);
-    }
+    assert_stereo_correction(&samples, &fs::read(&capture).unwrap());
     assert_eq!(fs::read(&correction).unwrap(), bytes);
     controller.apply(json!({"method":"owner.shutdown"}));
 }
@@ -895,6 +898,93 @@ fn low_latency_profile_stays_editable_until_its_frame_limit_is_set() {
     assert_eq!(state["muted"], true);
     ctl.apply(json!({"method":"owner.shutdown"}));
     assert!(host.child.wait().unwrap().success());
+}
+
+#[test]
+fn switching_latency_modes_preserves_the_correction_and_refuses_an_impossible_limit() {
+    let dir = directory();
+    let source = dir.join("listening.wav");
+    let input = wave(&source, 0, 1025);
+    let (config, capture) = configuration(&dir);
+    let mut host = Host::start(&config);
+    let ctl = &host.controller;
+    select_output(ctl, "software", "compatible_conversion");
+    consent(ctl);
+    append_selected(ctl, &source);
+    start(ctl);
+    ctl.wait(|s| s["transport"] == "buffering");
+
+    let (asset, _) = import_stereo_correction(ctl, &dir.join("correction.wav"));
+    let mut graph = delay_gain_graph(0, 1.0);
+    graph["nodes"][1]["kind"] = json!({"kind":"convolution","asset":asset});
+    let intent = json!({"graph":graph,
+        "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+    for (id, mode, frames) in [
+        ("quality", "quality_focused", 1024),
+        ("balanced", "balanced", 512),
+        ("low", "low_latency", 255),
+        ("low", "low_latency", 256),
+    ] {
+        let mut draft = headphones_draft();
+        draft["latency"]["mode"] = json!(mode);
+        draft["latency"]["max_latency_frames"] = json!(frames);
+        let latency = &draft["latency"];
+        let before = ctl.query(json!({"method":"graph.inspect"}));
+        let save = ctl.document(
+            json!({"method":"profiles.create","id":id,"draft":draft,"graph":intent}),
+            None,
+        );
+        if frames == 255 {
+            let error = &ctl.terminal(&save)["receipt"]["error"];
+            assert_eq!(error["code"], "RESOURCE_BUDGET_EXCEEDED", "{error}");
+            assert_eq!(
+                error["message"],
+                "graph path latency exceeds the frame limit"
+            );
+            assert_eq!(ctl.state()["configured_profile"]["id"], "balanced");
+            let after = ctl.query(json!({"method":"graph.inspect"}));
+            assert_eq!(after["graph_epoch"], before["graph_epoch"]);
+            assert_eq!(after["active"], before["active"]);
+            continue;
+        }
+        let saved = &ctl.settled(&save)["receipt"]["result"]["value"];
+        let prepare = ctl.document(
+            json!({"method":"profiles.prepare","id":id,
+            "expected_profile_revision":1,"profile_sha256":saved["profile_sha256"]}),
+            None,
+        );
+        let prepared = &ctl.settled(&prepare)["receipt"]["result"]["value"];
+        let preview = &prepared["preview"];
+        assert_eq!(preview["latency_frames"], 256);
+        assert_eq!(&preview["profile_application"]["latency"], latency);
+        let peak_bytes = preview["resources"]["aggregate_peak_bytes"]
+            .as_u64()
+            .unwrap();
+        assert!((1..=latency["max_preparation_bytes"].as_u64().unwrap()).contains(&peak_bytes));
+        let apply = ctl.document(json!({"method":"profiles.apply","id":id,"expected_profile_revision":1,
+            "profile_sha256":saved["profile_sha256"],"token":prepared["token"],"graph_hash":preview["graph_hash"]}), None);
+        ctl.settled(&apply);
+        let active = &ctl.query(json!({"method":"graph.inspect"}))["active"];
+        assert_eq!(active["graph_hash"], preview["graph_hash"]);
+        let state = ctl.state();
+        assert_eq!(state["configured_profile"]["id"], id);
+        assert_eq!(state["configured_profile"]["revision"], 1);
+        assert_eq!(state["muted"], true);
+        let stored = ctl.query(json!({"method":"profiles.get","id":id}));
+        assert_eq!(stored["graph"], intent);
+        assert_eq!(state["output_consented"], false);
+        ctl.apply(
+            json!({"method":"output.consent","device_id":"acceptance-output","profile_id":id}),
+        );
+    }
+
+    assert_no_capture(&capture);
+    ctl.apply(json!({"method":"mute.set","muted":false}));
+    let done = ctl.wait(|state| state["transport"] == "idle" || state["transport"] == "failed");
+    assert!(done["error"].is_null(), "{done}");
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+    assert_stereo_correction(&input, &fs::read(capture).unwrap());
 }
 
 #[test]
