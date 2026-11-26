@@ -323,7 +323,8 @@
         "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
         "evidence/local-playback/active-graph-queue-transition-20261126.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
-        "evidence/local-playback/ac11-linux-20261126/transition-events.json"
+        "evidence/local-playback/ac11-linux-20261126/transition-events.json",
+        "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json"
       ]
     },
     {
@@ -2168,7 +2169,8 @@
         "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
         "evidence/local-playback/active-graph-queue-transition-20261126.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
-        "evidence/local-playback/ac11-linux-20261126/transition-events.json"
+        "evidence/local-playback/ac11-linux-20261126/transition-events.json",
+        "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json"
       ],
       "requirement_ids": [
         "PLAY-04"

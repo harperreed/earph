@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "source_commit": "d5797765abf5795866c944c1f69b742f624270b2",
+  "scope": "Linux worker refusal of an incompatible successor after a private ALSA file endpoint accepts a DSD prefix.",
+  "inputs": {
+    "first.data": "d3061c6c6cb595ff621008ecd0ea1a71838714757dfc1b22d4350ef913ca4798",
+    "pcm.data": "ba80b0d9671920cd87e5b7cfb6853489efd1e380d7659b07125b1bffa12b2c9f",
+    "other.data": "02ea82218403063bd5d6acbc6c76b6b5cc78300a1f1b0d0e397a539067471639"
+  },
+  "formats": {
+    "first.data": "Stereo 2.8224 MHz DSF",
+    "pcm.data": "Stereo 48 kHz signed 16-bit PCM WAV with one frame",
+    "other.data": "Stereo 5.6448 MHz DFF"
+  },
+  "captures": [
+    {
+      "successor": "pcm.data",
+      "fidelity": "strict_preservation",
+      "carrier_frames": 31,
+      "carrier_bytes": 186,
+      "carrier_sha256": "56d00756003f753e9e0f250c2e7fae346036d4091c757cb3a6eee749de3f9ea5",
+      "source_bits_per_channel": 496,
+      "recovered_bytes": 124,
+      "recovered_sha256": "e16067e76bc3282f635e9101ab19266eacfc6f09a1720d1eb420e780a7130030"
+    },
+    {
+      "successor": "pcm.data",
+      "fidelity": "compatible_conversion",
+      "carrier_frames": 31,
+      "carrier_bytes": 186,
+      "carrier_sha256": "56d00756003f753e9e0f250c2e7fae346036d4091c757cb3a6eee749de3f9ea5",
+      "source_bits_per_channel": 496,
+      "recovered_bytes": 124,
+      "recovered_sha256": "e16067e76bc3282f635e9101ab19266eacfc6f09a1720d1eb420e780a7130030"
+    },
+    {
+      "successor": "other.data",
+      "fidelity": "strict_preservation",
+      "carrier_frames": 31,
+      "carrier_bytes": 186,
+      "carrier_sha256": "56d00756003f753e9e0f250c2e7fae346036d4091c757cb3a6eee749de3f9ea5",
+      "source_bits_per_channel": 496,
+      "recovered_bytes": 124,
+      "recovered_sha256": "e16067e76bc3282f635e9101ab19266eacfc6f09a1720d1eb420e780a7130030"
+    }
+  ],
+  "terminal": "The worker reported FORMAT_UNSUPPORTED for the appended entry. The source failure retained the first entry and its 496-bit accepted position. The output closed. The worker emitted no separate failed native stop.",
+  "cursor_check": "After submitting 31 frames, the worker lost the source mapping in a separate test. Its receipt retained the cursor error. The native stop succeeded. The two scripted stop-failure tests still retained failures for the retiring owner.",
+  "worker_test": "mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefix",
+  "checks": {
+    "red": {
+      "exit": 101,
+      "log_sha256": "e53c13590abcab29190447bf211eff35c75cd119d0132dd7288fdf9f3e17d5ed",
+      "observed": "a source format refusal with a successful close cannot report a failed output close"
+    },
+    "cursor-red": {
+      "exit": 101,
+      "log_sha256": "3b5db7cf2484d6488b58793705e27088739e5a23a0babba8c95c15b5326d471b",
+      "observed": "cursor failure misreported as a failed native stop"
+    },
+    "all-green": {
+      "exit": 0,
+      "log_sha256": "656931e56abaee88887b1e4aad34e643201f402a80a3c193339284483fe1eb6d",
+      "observed": "17 passed; 0 failed"
+    },
+    "owner-green": {
+      "exit": 0,
+      "log_sha256": "c5e5b2c497102181b7f6a6f335e33088db17fa7f66362e5893c20cf98db280ea",
+      "observed": "3 passed; 0 failed"
+    }
+  },
+  "limits": "A test-only authority submits to ALSA file/null. Public playback requires device-specific qualification. This check measures accepted carrier bytes. Audible behavior, a physical mode switch and genuine driver stop faults remain open."
+}

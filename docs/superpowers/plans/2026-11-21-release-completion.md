@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- After 31 accepted DoP frames, a PCM append failed under both fidelity policies. The worker preserved the 496-bit position and correctly reported a successful native stop. [Private carrier captures and failure receipts](../../evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json)
+
 - On the packaged Ubuntu desktop, clicking Attach showed the running owner's ID and revision. Appending an eight-frame WAV with the CLI changed the painted queue from zero entries to one. Playback stayed idle and muted. [Captured window and owner reads](../../evidence/packaging/ubuntu-built-runtime-20261126/attachment.json)
 
 - A Mac correction draft can import or verify only its acknowledged preview. A rejected request left the earlier Rust capture present, but the form refused to use it. A fresh import saved the exact edited report. [Native form and owner checks](../../evidence/desktop/macos-correction-preview-20261126.json)

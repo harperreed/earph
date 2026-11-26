@@ -520,6 +520,10 @@
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/transition-events.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-05": [
@@ -2963,6 +2967,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/transition-events.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
         "scope": "scoped"
       }
     ],
