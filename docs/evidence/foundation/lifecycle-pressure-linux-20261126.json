@@ -22,7 +22,10 @@
   "initial_run": {
     "build_and_test_log_sha256": "7ceaf8c08500e05dc6617a66bc3eaa6ffc741748bb94dfced2d8492a167fb353",
     "result": "Five tests passed and the three software-output cases failed.",
-    "cause": "The initial mount namespace supplied an untrusted root ancestor. The Engine correctly refused the output reservation. The corrected namespace supplied private caller-owned ancestors and disk-backed temporary storage."
+    "cause": "The initial namespace supplied unmapped ancestor owners. Its caller-owned mode-01777 temporary directory also failed the private-ancestor check. The Engine refused the output reservation.",
+    "intermediate_same_binary_log_sha256": "370cf2592e431eedafe2aecc1720cbf5f4f89439ea60bd1f7bb5ee23edb9eb98",
+    "intermediate_result": "A private mode-0700 temporary directory alone still left the root ancestor unmapped. The same three trials failed again.",
+    "correction": "The successful run supplied private caller-owned ancestors and disk-backed temporary storage. The same Engine checks and test executable ran in each namespace."
   },
   "limits": [
     "The Sendspin source remained in preparation with a private listener. This run did not qualify a streaming server, a renderer retirement handshake, a physical output or a playback deadline.",
