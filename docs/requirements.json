@@ -148,7 +148,8 @@
         "evidence/foundation/dsd-queue-reader-linux-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
-        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "evidence/foundation/held-progress-source-retirement-linux-20261126.json"
       ]
     },
     {
@@ -1961,7 +1962,8 @@
         "evidence/foundation/dsd-queue-reader-linux-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
-        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "evidence/foundation/held-progress-source-retirement-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",

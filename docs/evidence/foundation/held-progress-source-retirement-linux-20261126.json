@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "A held host reader during source retirement and canceled local preparation. Native Linux PCM tests also check that an unread retired sample cannot reappear.",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_commit": "33a57de",
+  "source_commit": "df75c2f8cd0bd146e4582f25f732497dc2020a36",
+  "baseline": "The worker remained behind the held diagnostics mutex for the full two-second deadline on source retirement.",
+  "result": "Both source change paths processed Stop and the worker exited while the reader still held the slot. Ordinary PCM and a streaming graph each rejected the retired sample and published a fresh sample. The single worker still checks the native DSD observation for errors before trying to publish.",
+  "verification": {
+    "linux_worker_cases": 156,
+    "strict_engine_clippy": "pass",
+    "workspace_format": "pass",
+    "logs_sha256": {
+      "red.log": "b6b9191e862215b873d91b86addc6b9d7f84bfb598c0f7e2f320bc745106ecac",
+      "worker.log": "f08e4e7f6c529e101ee5480cc341b77749bd63ce09fcee507dd82a9eeea40f8d",
+      "clippy.log": "f4e14d4d698161ea99f2836e0bf184cf89d4e9b9213e93c653bbb7cfe813ac9d",
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "limits": [
+    "One unread metadata sample can remain allocated until the host takes it, the worker replaces it, or the slot drops.",
+    "The lifecycle case used a canceled preparation and a closed source. Whole-engine real-time discipline and physical output behavior remain open."
+  ]
+}
