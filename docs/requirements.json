@@ -1759,7 +1759,8 @@
         "evidence/release/integrated-exercised-capability-and-latency-linux-20261126.json",
         "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
         "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
-        "evidence/release/integrated-low-latency-activation-linux-20261126.json"
+        "evidence/release/integrated-low-latency-activation-linux-20261126.json",
+        "evidence/release/integrated-reviewed-capture-linux-20261126.json"
       ]
     },
     {
@@ -2674,7 +2675,8 @@
         "evidence/release/integrated-exercised-capability-and-latency-linux-20261126.json",
         "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
         "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
-        "evidence/release/integrated-low-latency-activation-linux-20261126.json"
+        "evidence/release/integrated-low-latency-activation-linux-20261126.json",
+        "evidence/release/integrated-reviewed-capture-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "source_commit": "517bd0394e12cd7f19a9a4c66e483987b9f4901e",
+  "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+  "engine_sha256": "4d7b1e5c3935ea463a5f4a07a6a0cfb398cb0942db1c2c071d7fe5ac7e318eb9",
+  "scope": "Serial Linux workspace verification of saved exact PCM targets, graph conversions, native reopens, cancellation, desktop editing, reviewed capture storage and device evidence.",
+  "verification": {
+    "format": "pass",
+    "file_creation_mask": "077",
+    "strict_workspace_clippy": "pass",
+    "engine_build": "pass",
+    "test_summaries": 210,
+    "passed_test_results": 2243,
+    "failed_test_results": 0,
+    "ignored_test_results": 23,
+    "count_note": "Rust summaries include child test processes.",
+    "cases": [
+      "activation_requires_an_explicit_frame_limit_only_for_low_latency",
+      "executable_profile_requires_its_authored_conversion_before_opening_the_exact_target",
+      "executable_profile_exact_reopen_failure_leaves_the_prior_configuration_muted",
+      "exact_target_requires_native_evidence_at_the_promised_boundary",
+      "system_core_audio_rejects_an_integer_client_target_before_reopen",
+      "strict_profile_refuses_an_exact_target_at_a_different_rate",
+      "cancelled_width_change_preserves_the_open_source_until_stop",
+      "exact_pcm_target_survives_profile_serialization_without_changing_older_documents",
+      "saved_profile_receipt_must_retain_the_requested_pcm_target",
+      "reviewed_capture_is_discoverable_without_a_runtime_or_an_output",
+      "a_logical_alsa_name_cannot_authorize_an_external_digital_measurement",
+      "desktop_compares_reviewed_measurements_through_the_real_idle_owner",
+      "diagnostic_parent_permissions_and_symlink_walk_fail_before_staging"
+    ],
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 573,
+        "records": 240,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "hashes": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "e47753b5ad5cded62d27ea534ae4e7fd6a33d1e736a65673c8d779f63212fa32",
+      "build.log": "5e73c9dbb3c43a2569c8bcc4aa7305cada52b7046368b4ed1b549602be45d50a",
+      "workspace.log": "58b402ea0a973250dbd9c4d800657349593f9ddc6609c3a23d2df50eeeecbf26"
+    }
+  },
+  "qualifications": {
+    "owner": "docs/evidence/output/exact-profile-output-20261126.json",
+    "seek_and_resume": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+    "macos": "docs/evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+    "reviewed_capture": "docs/evidence/output/reviewed-digital-capture-20261126.json",
+    "active_graph_queue": "docs/evidence/local-playback/active-graph-queue-transition-20261126.json"
+  },
+  "workspace_retry": {
+    "initial_exit": 143,
+    "intermediate_exit": 101,
+    "intermediate_log_sha256": "b83e5757b34872832e3e363e58cdf77ea4ca986f0f4237b860c69f118d0ae325",
+    "initial_log_sha256": "eca848b2d768ae11c3fcc0f508aa33de5d87101575cb80ec8bddc1b7eab63aca",
+    "detail": "The first run ended on SIGTERM. A second run found one test that relied on the caller\u2019s umask. The same test failed under 077 and passed under 022. Its fixture now sets permissions explicitly. Strict Linux Clippy also identified a macOS-only import, now scoped to its test. The final run used umask 077. The reported counts come only from that run."
+  },
+  "omitted_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": "The shared Linux desktop excludes both installer process-kill sweeps. Physical output qualification remains open."
+}

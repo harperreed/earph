@@ -1857,6 +1857,10 @@
       {
         "record": "docs/evidence/release/integrated-low-latency-activation-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-reviewed-capture-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2076,6 +2080,10 @@
       },
       {
         "record": "docs/evidence/release/integrated-low-latency-activation-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-reviewed-capture-linux-20261126.json",
         "scope": "scoped"
       }
     ],

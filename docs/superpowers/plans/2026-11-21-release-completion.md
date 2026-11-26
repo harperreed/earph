@@ -6,7 +6,7 @@ Its M0–M4 requirements define this release. Requirements marked LATER remain f
 Keep [requirements.json](../../requirements.json) as the canonical requirement catalog.
 Keep exact execution evidence separate from intended behavior and catalog progress labels.
 
-## Current software qualification, November 24
+## Current software qualification
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
@@ -37,7 +37,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - OBS-04 still needs a decision on including qualification records in diagnostic exports.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
 - AC-23 passed. Reloading a saved profile preserved the original records. Changing the engine build or the ALSA library marked all three records stale. The private output emitted no extra frames until explicit unmute. Independent device measurement remains open for OUT-03. [Capability invalidation](../../evidence/output/profile-reload-20261126/invalidation-tests.json)
-- Doctor Biz approved independently measured capability records only for a reviewed capture tied to the exact device and route. Earph now retains the reviewed result and digests. The recording stays outside Earph. Four Mac engine cases and a typed desktop-to-owner test passed with generated inputs. The named DAC and external digital return are still unmeasured. [Review workflow](../../evidence/output/reviewed-digital-capture-20261126.json)
+- Doctor Biz approved independently measured capability records only for a reviewed capture tied to the exact device and route. Earph now retains the reviewed result and digests. The recording stays outside Earph. A real muted ALSA owner declined measurement and emitted zero bytes. Four Mac engine cases and a typed desktop-to-owner test passed with generated inputs. The named DAC and external digital return are still unmeasured. [Review workflow](../../evidence/output/reviewed-digital-capture-20261126.json) · [Combined release checks](../../evidence/release/integrated-reviewed-capture-linux-20261126.json)
 
 Use the [gapless capture record](../../evidence/local-playback/ac10-linux-20261124/gapless-comparison.json),
 [restart record](../../evidence/local-playback/ac09-linux-20261124/recovery-state.json)
