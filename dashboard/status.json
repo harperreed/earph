@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T14:16:05.828Z",
-  "headline": "Local main passed the combined playback checks and the unsigned Mac ZIP trial.",
-  "focus": "Next are profile switching in the Ubuntu package and allocation measurements during DSD track changes. Darwin kernel reporting is being qualified separately at 731c48e.",
-  "summary": "Local main at 04f44dd passes 34 of 59 requirements and 24 of 41 scenarios. Every remaining item has partial evidence. The index covers 337 records and 876 links.",
+  "updated_at": "2026-11-26T14:34:35.802Z",
+  "headline": "The Mac candidate applies only the reviewed profile and reports its running kernel.",
+  "focus": "The packaged Ubuntu two-profile Apply trial and the Linux DSD track-switch optimization are in progress. The DSD baseline delivered all 4,102 carrier frames.",
+  "summary": "Local main at 0e09eea passes 34 of 59 requirements and 24 of 41 scenarios. The remaining items have partial evidence. Candidate bf86353 has the same totals.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Mac Apply checked the selected profile ID, revision and digest",
+      "detail": "All 24 native stages passed. Changing profiles discarded the old preparation. A refused discard kept the current selection and draft. A private owner advanced a saved profile from revision 1 to 2 and the stale catalog row stayed ineligible until refresh."
+    },
+    {
+      "title": "The production AudioQueue callback accepted 32 returns of its registered buffer",
+      "detail": "The test invoked the callback with owned SDK buffers and counted 48 frames with zero Rust allocations or frees. A foreign buffer was refused. Live device callbacks remain unmeasured by this test."
+    },
     {
       "title": "Linux and Mac passed on the same source revision",
       "detail": "Source 91afd2f passed 2,328 top-level Linux Rust tests, two nested results and 39 Sendspin process cases. The two installer interruption sweeps have separate guest evidence. macOS passed 22 focused Rust cases and all 24 native desktop stages."
@@ -1739,6 +1747,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "Mac diagnostics exported the running Darwin release",
+      "detail": "The candidate’s redacted private-owner export reported Darwin 27.2.0, matching the running kernel."
+    },
+    {
+      "title": "Four loader logs traced the unsigned Mac ZIP",
+      "detail": "The extracted package’s startup, status and quit trials loaded only system images and each process’s own executable. The package remained uninstalled."
+    },
     {
       "title": "The extracted recipient ZIP passed its Mac package trial",
       "detail": "The unsigned, uninstalled archive contained 29 members. Its SHA-256 digest was 657d748848eb7d474eee313443d351d7bda8e95369e1221ce35d4eb33942ee85. Signing and installed-copy qualification remain open."
