@@ -219,6 +219,9 @@ struct ProfileRead {
     pages: Option<ProfilePageView>,
     ids: Vec<RequestId>,
 }
+const STATE_POLL_INTERVAL: Duration = Duration::from_millis(100);
+const QUEUE_POLL_INTERVAL: Duration = Duration::from_millis(500);
+
 enum Task {
     PackageFiles {
         basis: Arc<StateView>,
@@ -232,6 +235,7 @@ enum Task {
         request: CorrectionPreviewRequest,
         draft_epoch: u64,
     },
+    Observe,
     Before,
     Capabilities,
     Page(usize),
@@ -319,6 +323,7 @@ pub struct GuiController {
     wait_for_child: bool,
     refresh: bool,
     next_poll: Instant,
+    next_queue_poll: Instant,
     next_replay: Instant,
     replay_cursor: usize,
     connected: bool,
@@ -372,6 +377,7 @@ impl GuiController {
             wait_for_child: false,
             refresh: false,
             next_poll: Instant::now(),
+            next_queue_poll: Instant::now(),
             next_replay: Instant::now(),
             replay_cursor: 0,
             connected: false,
@@ -1304,6 +1310,15 @@ impl GuiController {
     }
     pub fn attached(&self) -> bool {
         self.client.is_some()
+    }
+    pub(super) fn tick_interval(&self) -> Duration {
+        if self.busy() {
+            Duration::from_millis(16)
+        } else if self.connected() {
+            STATE_POLL_INTERVAL
+        } else {
+            Duration::from_millis(250)
+        }
     }
     pub fn busy(&self) -> bool {
         self.model().pause_ack_pending()
@@ -2378,11 +2393,11 @@ impl GuiController {
                     );
                 }
             }
-            if self
-                .queue_basis
-                .as_ref()
-                .is_some_and(|basis| !same_context(basis, &observed))
-            {
+            if self.queue_basis.as_ref().is_some_and(|basis| {
+                !same_context(basis, &observed)
+                    || (observed.source.is_none()
+                        && basis.event_sequence != observed.event_sequence)
+            }) {
                 self.queue_stale = true;
             }
         }
@@ -2464,7 +2479,7 @@ impl GuiController {
                 .clone();
             let background_observation = matches!(
                 task,
-                Task::Before | Task::Capabilities | Task::Page(_) | Task::After
+                Task::Observe | Task::Before | Task::Capabilities | Task::Page(_) | Task::After
             );
             let play_preflight = matches!(&task, Task::Preflight { play: Some(_), .. });
             let holds_read = matches!(task, Task::ProfileResult(_));
@@ -2598,11 +2613,16 @@ impl GuiController {
                     self.error = Some(error);
                 }
             } else if self.refresh || now >= self.next_poll {
+                let task = if self.refresh {
+                    Task::Before
+                } else {
+                    Task::Observe
+                };
                 self.refresh = false;
-                if let Err(e) = self.start_query(Command::State, Task::Before) {
+                if let Err(e) = self.start_query(Command::State, task) {
                     self.error = Some(e);
                 }
-                self.next_poll = now + Duration::from_millis(500);
+                self.next_poll = now + STATE_POLL_INTERVAL;
             }
         }
     }
@@ -2764,11 +2784,25 @@ impl GuiController {
             Task::LocalPreview { .. } => {
                 Err("Local correction preview cannot consume an owner receipt".into())
             }
-            Task::Before => {
+            Task::Before | Task::Observe => {
                 let Some(ResultView::State(state)) = receipt.result else {
                     return Err("State result unavailable".into());
                 };
                 self.connected = true;
+                // Keep explicit refreshes and the regular full queue fence. An unchanged
+                // automatic state read can use the queue we already published.
+                if matches!(task, Task::Observe)
+                    && state.source.is_none()
+                    && state.session_id.is_none()
+                    && !self.queue_stale
+                    && now < self.next_queue_poll
+                    && self.queue_basis.as_ref().is_some_and(|basis| {
+                        same_context(basis, &state) && basis.event_sequence == state.event_sequence
+                    })
+                {
+                    self.next_poll = now + STATE_POLL_INTERVAL;
+                    return Ok(());
+                }
                 self.basis = Some(state);
                 self.candidate = None;
                 if self.capabilities.is_none() {
@@ -2845,22 +2879,23 @@ impl GuiController {
                 let Some(ResultView::State(state)) = receipt.result else {
                     return Err("Queue fence State unavailable".into());
                 };
-                if !self
-                    .basis
-                    .as_ref()
-                    .is_some_and(|basis| same_context(basis, &state))
-                {
+                if !self.basis.as_ref().is_some_and(|basis| {
+                    same_context(basis, &state)
+                        && (state.source.is_some() || basis.event_sequence == state.event_sequence)
+                }) {
                     return Err(
                         "Owner or queue changed during read; previous queue stays stale".into(),
                     );
                 }
                 self.queue = self.candidate.take();
-                self.queue_basis = Some(state);
-                self.basis = None;
+                // Only the start observation predates every page. Playback progress can
+                // advance the final sequence while pages are in flight.
+                self.queue_basis = self.basis.take();
                 self.queue_stale = false;
                 self.observation_error = None;
                 self.connected = true;
-                self.next_poll = now + Duration::from_millis(500);
+                self.next_poll = now + STATE_POLL_INTERVAL;
+                self.next_queue_poll = now + QUEUE_POLL_INTERVAL;
                 Ok(())
             }
             Task::Preflight {

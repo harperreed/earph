@@ -72,6 +72,50 @@ fn rejected_stop_exposes_the_owner_error_in_the_controller() {
 }
 
 #[test]
+fn an_idle_state_poll_reuses_the_queue_until_refresh_or_the_next_full_read() {
+    let owner = Owner::start();
+    let proxy = common::proxy::Proxy::forward(owner.runtime.clone());
+    let mut gui = attached(&proxy.runtime);
+    let reads = || {
+        let mut counts = (0, 0);
+        for bytes in proxy.frames.lock().unwrap().iter() {
+            let frame: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+            match frame["payload"]["method"].as_str() {
+                Some("state.get") => counts.0 += 1,
+                Some("queue.get") => counts.1 += 1,
+                _ => {}
+            }
+        }
+        counts
+    };
+    let settle = |gui: &mut GuiController, at: Instant| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            gui.tick(at);
+            if !gui.busy() {
+                return;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "State or queue read did not settle"
+            );
+            thread::sleep(Duration::from_millis(2));
+        }
+    };
+    let start = Instant::now();
+    let before = reads();
+    settle(&mut gui, start + Duration::from_millis(200));
+    assert_eq!(reads(), (before.0 + 1, before.1));
+    gui.handle(UiIntent::Refresh);
+    settle(&mut gui, start + Duration::from_millis(210));
+    assert_eq!(reads(), (before.0 + 3, before.1 + 1));
+    settle(&mut gui, start + Duration::from_secs(1));
+    assert_eq!(reads(), (before.0 + 5, before.1 + 2));
+    gui.handle(UiIntent::CloseController);
+    until(&mut gui, |g| g.ready_to_close());
+}
+
+#[test]
 fn successful_background_polls_preserve_user_action_receipts() {
     let owner = Owner::start();
     let mut gui = attached(&owner.runtime);

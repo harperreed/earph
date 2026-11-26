@@ -5,10 +5,7 @@ use super::{
     output, packages, profiles, queue, receipts, signal_path, status, transport,
 };
 use eframe::egui;
-use std::{
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::{path::PathBuf, time::Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum View {
@@ -128,11 +125,7 @@ impl eframe::App for GuiApp {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         ui.ctx()
-            .request_repaint_after(Duration::from_millis(if self.controller.busy() {
-                50
-            } else {
-                250
-            }));
+            .request_repaint_after(self.controller.tick_interval());
     }
 }
 pub fn run() -> eframe::Result {

@@ -9,12 +9,12 @@ import SwiftUI
 struct BatchIntegrationTests {
     @MainActor
     static func main() throws {
-        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|all]") }
+        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|control-timing|all]") }
         let runtime = CommandLine.arguments[1]
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "profile", "join", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "profile", "join", "control-timing", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -56,7 +56,9 @@ struct BatchIntegrationTests {
             try require(store.snapshot?.state["owner_id"] == owner, "Automatic connection must keep an attached owner")
             try write(.object(["owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "runtime": .string(runtime)]), to: directory.appendingPathComponent("owned-process.json"))
             try silent(store)
-            if mode == "join" {
+            if mode == "control-timing" {
+                try controlTiming(store, runtime: runtime, engine: executable, directory: directory)
+            } else if mode == "join" {
                 try joinRegression(store, directory: directory)
             } else {
                 if mode != "profile" { try batchRegression(store, runtime: runtime, directory: directory) }
@@ -78,6 +80,60 @@ struct BatchIntegrationTests {
             if let snapshot = store.snapshot { try? write(snapshot.root, to: directory.appendingPathComponent("failure-snapshot.json")) }
             try? Data(String(describing: error).utf8).write(to: directory.appendingPathComponent("failure.txt"))
             throw error
+        }
+    }
+
+    @MainActor
+    static func controlTiming(_ store: ControllerStore, runtime: String, engine: String, directory: URL) throws {
+        let fixture = directory.appendingPathComponent("silence.wav")
+        try silentWAV().write(to: fixture, options: .withoutOverwriting)
+        var rows: [JSONValue] = []
+        for trial in 0..<24 {
+            RunLoop.current.run(until: Date().addingTimeInterval(Double((trial * 73) % 451) / 1000))
+            guard let basis = store.snapshot, let rev = basis.state["revision"].uint else {
+                throw RegressionFailure.message("Missing owner basis")
+            }
+            let envelope = JSONValue.object(["schema_version": .uint(1), "request_id": .string("delay-\(trial)"),
+                "zone_id": basis.state["zone_id"], "owner_id": basis.state["owner_id"], "session_id": .null,
+                "expected_revision": .uint(rev), "payload": .object(["method": .string("queue.append"),
+                "path": .string(fixture.path)])])
+            let reply = Pipe(), input = Pipe()
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: engine)
+            process.arguments = ["request", "--runtime", runtime]
+            process.standardInput = input
+            process.standardOutput = reply
+            let start = DispatchTime.now().uptimeNanoseconds
+            try process.run()
+            try input.fileHandleForWriting.write(contentsOf: Data((envelope.encoded() + "\n").utf8))
+            try input.fileHandleForWriting.close()
+            var acknowledged: UInt64?, observed: UInt64?, rowVisible: UInt64?
+            while acknowledged == nil || observed == nil || rowVisible == nil {
+                let elapsed = DispatchTime.now().uptimeNanoseconds - start
+                if !process.isRunning && acknowledged == nil {
+                    acknowledged = elapsed
+                    let raw = reply.fileHandleForReading.readDataToEndOfFile()
+                    let receipt = try JSONDecoder().decode(JSONValue.self, from: raw)["receipt"]
+                    try require(process.terminationStatus == 0 && receipt["status"] == .string("applied")
+                        && receipt["revision"] == .uint(rev + 1) && receipt["request_id"] == .string("delay-\(trial)"),
+                        "A matching applied receipt must precede the next trial")
+                }
+                if observed == nil && store.snapshot?.state["revision"] == .uint(rev + 1) { observed = elapsed }
+                if rowVisible == nil && !store.flag("queue_stale") && store.value("queue")["entries"].array.count == trial + 1 {
+                    rowVisible = elapsed
+                }
+                try require(elapsed < 10_000_000_000, "Owner or desktop did not publish the queue edit")
+                RunLoop.current.run(until: Date().addingTimeInterval(0.002))
+            }
+            try silent(store)
+            rows.append(.object(["revision": .uint(rev + 1), "command_ns": .uint(acknowledged!),
+                "state_ns": .uint(observed!), "queue_ns": .uint(rowVisible!)]))
+        }
+        try write(.array(rows), to: directory.appendingPathComponent("observations.json"))
+        // The 23rd ordered observation is nearest-rank p95 across these 24 edits.
+        for (key, limit) in [("command_ns", UInt64(100_000_000)), ("state_ns", 250_000_000), ("queue_ns", 250_000_000)] {
+            let times = rows.compactMap { $0[key].uint }.sorted()
+            try require(times.count == 24 && times[22] < limit, "Observed p95 for \(key) exceeds its reference budget")
         }
     }
 

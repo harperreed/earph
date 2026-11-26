@@ -324,7 +324,8 @@ private final class ControllerDriver: @unchecked Sendable {
                 return
             }
             publish(snapshot)
-            queue.asyncAfter(deadline: .now() + (snapshot.flag("busy") ? 0.05 : 0.25)) { [self] in tick() }
+            let interval = Double(snapshot.root["tick_interval_ms"].uint ?? 250) / 1000
+            queue.asyncAfter(deadline: .now() + interval) { [self] in tick() }
         } catch {
             publish(nil, error: error.localizedDescription)
             queue.asyncAfter(deadline: .now() + 0.25) { [self] in tick() }

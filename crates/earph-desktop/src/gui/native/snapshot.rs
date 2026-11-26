@@ -91,6 +91,7 @@ impl NativeState {
         }).collect();
         let view = json!({
             "version":1,"generation":self.generation,
+            "tick_interval_ms":controller.tick_interval().as_millis(),
             "basis_token":basis_token,"queue_basis_token":queue_basis_token,
             "host":controller.host_status(),"runtime":controller.runtime(),
             "flags":{
