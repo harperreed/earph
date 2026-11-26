@@ -818,6 +818,10 @@
       {
         "record": "docs/evidence/network/sendspin-player-transport-20261121.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac20-linux-20261126/network-security-tests.json",
+        "scope": "scoped"
       }
     ],
     "OUT-01": [
@@ -1383,6 +1387,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac20-linux-20261126/network-security-tests.json",
         "scope": "scoped"
       }
     ],
@@ -2841,6 +2849,10 @@
       },
       {
         "record": "docs/evidence/sendspin/pairing-linux-20261120.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac20-linux-20261126/network-security-tests.json",
         "scope": "scoped"
       }
     ],

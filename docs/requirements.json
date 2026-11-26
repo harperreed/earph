@@ -592,7 +592,8 @@
         "evidence/network/upnp-wire-linux-20261120.json",
         "evidence/sendspin/pairing-linux-20261120.json",
         "evidence/sendspin/session-linux-20261120.json",
-        "evidence/network/sendspin-player-transport-20261121.json"
+        "evidence/network/sendspin-player-transport-20261121.json",
+        "evidence/network/ac20-linux-20261126/network-security-tests.json"
       ]
     },
     {
@@ -1123,7 +1124,8 @@
         "evidence/diagnostics/preview-linux-20261119.json",
         "evidence/sendspin/pairing-linux-20261120.json",
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
-        "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json"
+        "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
+        "evidence/network/ac20-linux-20261126/network-security-tests.json"
       ]
     },
     {
@@ -2328,7 +2330,8 @@
       "status": "partial",
       "evidence": [
         "evidence/network/uri-staging-linux-20261119.json",
-        "evidence/sendspin/pairing-linux-20261120.json"
+        "evidence/sendspin/pairing-linux-20261120.json",
+        "evidence/network/ac20-linux-20261126/network-security-tests.json"
       ],
       "requirement_ids": [
         "SRC-06",

@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "SRC-06",
+    "SAFE-05"
+  ],
+  "acceptance_ids": [
+    "AC-20"
+  ],
+  "scope": "Observed network source admission and refusal outcomes in qualified Linux software runs.",
+  "source_commit": "ea25b56bb70e8d9c25bf54a13e51d27227788b5c",
+  "command": "scripts/check --skip-installer-interruptions",
+  "execution_log_sha256": "3bde00852a109b427a9b2d86b4e15bfaf2c0c78e153e4368a176a77b73b14085",
+  "rust_test_groups": [
+    {
+      "file": "crates/earph-core/tests/renderer_control.rs",
+      "sha256": "b79534fa42f67a0dbfd13b24af7118013d209aa1a29f6831837aaffb29915948",
+      "tests": [
+        "wire_peer_cannot_supply_trusted_renderer_ingress",
+        "u4_absent_playback_authorization_cannot_start_a_source"
+      ],
+      "observation": "The core rejected renderer actions submitted without trusted ingress and refused playback when the explicit playback grant was absent."
+    },
+    {
+      "file": "crates/earph-core/tests/session_contracts.rs",
+      "sha256": "b950b101fde014858e509a85e0b4c1a33bfd4fa3c7f4638cecdbf3a0ceb829bb",
+      "tests": [
+        "stale_session_cannot_unmute_and_queries_return_actual_state"
+      ],
+      "observation": "A stale session could not unmute. The state query retained the actual mute state."
+    },
+    {
+      "file": "crates/earph-network/tests/transport.rs",
+      "sha256": "63b17dd7a45f91330e17a812cd67d1385b5e0d3cbcaa4e5786174bd5aedd3fd3",
+      "tests": [
+        "authorized_redirects_revalidate_before_connecting",
+        "pinned_tls_preserves_sni_and_requires_hostname_and_trusted_chain"
+      ],
+      "observation": "The granted redirect fetched a body. The ungranted destination received no connection. The TLS transport checked the pinned route, hostname and trusted chain."
+    },
+    {
+      "file": "crates/earph-network/tests/sendspin_transport.rs",
+      "sha256": "86c489987ccf75d593ccce179842139f4b566e7eae5e2c2b6c2a5135055a726f",
+      "tests": [
+        "rejected_redirect_is_not_followed",
+        "malformed_and_oversized_frames_fail_closed"
+      ],
+      "observation": "The Sendspin client refused the redirect and returned errors for the tested frame cases."
+    },
+    {
+      "file": "crates/earph-engine/tests/owner.rs",
+      "sha256": "7ce38e5ca4ae40588bcb063315d9f030d7e7cdb40de9f37e9770b6a77ef3e7cb",
+      "tests": [
+        "malformed_and_oversized_frames_leave_owner_available"
+      ],
+      "observation": "The resident owner remained available after the local IPC frame refusals."
+    }
+  ],
+  "sendspin_cli": {
+    "cases": [
+      "unpaired",
+      "reconnect_denied",
+      "reconnect_refused"
+    ],
+    "observation": "The CLI terminated after permanent authentication refusal, server unpairing and HTTP upgrade refusal. The real process checks observed no further connections."
+  },
+  "positive_control": {
+    "record": "docs/evidence/network/ac15-linux-20261126/controller-results.json",
+    "record_sha256": "af58109e3e5a16e9977f81b92a6f5672de080b8383577294c15c95a0b26d6f55",
+    "source_commit": "1c14d43e2bec437f2922476c45f29e4a641d7ef3",
+    "setup": "Music Assistant on an isolated internal bridge controlled a real renderer. The generated media played on the private software output.",
+    "accepted_playback_frames": 68448,
+    "captured_bytes": 1419840
+  },
+  "limits": [
+    "The positive controller trial and the refusal tests used the separate revisions identified here. The controller trial used an isolated network.",
+    "The listed regression cases exercise fixed inputs. A parser fuzz campaign, aggregate resource measurements and a corpus-wide disclosure check remain open."
+  ]
+}
