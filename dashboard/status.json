@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T00:29:59.386Z",
-  "headline": "Client programs ran from the unpacked macOS and Linux SDKs.",
-  "focus": "Investigate the PipeWire output fault during shared playback.",
-  "summary": "The integrated candidate at 41e47a3 passes 28 of 59 requirements and 20 of 41 scenarios. Verified local main passes 26 of 59 and 19 of 41. The candidate’s SDK archives are unsigned and retained locally.",
+  "updated_at": "2026-11-26T00:34:41.896Z",
+  "headline": "Two UPnP controllers passed discovery, disconnect and restart checks.",
+  "focus": "Verify the fix for the PipeWire mode discrepancy that interrupted shared playback.",
+  "summary": "The candidate at 130d85a passes 29 of 59 requirements and 21 of 41 scenarios. Verified local main passes 26 of 59 and 19 of 41. UPnP interoperability now passes with Music Assistant 2.10.12 and GUPnP 1.6.9.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -39,14 +39,18 @@
     },
     "M3": {
       "state": "active",
-      "detail": "One of eight requirements and two of eight scenarios pass. The integrated owner passed all six source handoffs. The GUI and API distinguished original, received and opened audio formats. Independent-clock timing, wider interoperability and DSD endpoint carriage remain open."
+      "detail": "Two of eight requirements and three of eight scenarios pass on the candidate. UPnP default discovery, media disconnect and restart passed with two controllers. Audio format reporting and all six source handoff directions also passed. Independent-clock timing and DSD endpoint carriage remain open."
     },
     "M4": {
       "state": "active",
-      "detail": "Four of ten requirements and four of 12 scenarios pass on the candidate. Swift ran from both SDK archives, and Kotlin ran from the Linux archive. Shared playback on a private PipeWire route faulted after 512 frames. AC-22 remains partial. Signing, hardware coverage and broader resource checks remain open."
+      "detail": "Four of ten requirements and four of 12 scenarios pass on the candidate. Swift ran from both SDK archives, and Kotlin ran from the Linux archive. Shared playback on a private PipeWire route faulted after 512 frames. A mode discrepancy was isolated and its fix is under test. AC-22 remains partial. Signing, hardware coverage and broader resource checks remain open."
     }
   },
   "checks": [
+    {
+      "title": "Music Assistant and GUPnP passed the renderer interoperability checks",
+      "detail": "Music Assistant 2.10.12 and GUPnP 1.6.9 used default discovery. After an injected media disconnect, playback failed muted. Restarting the renderer required fresh authorization. The renderer explicitly refused an unsupported next-URI request. SRC-01 and AC-15 pass on the candidate."
+    },
     {
       "title": "The unpacked consumer SDKs passed native client checks",
       "detail": "The macOS arm64 SDK ran Swift. The Linux x86-64 SDK ran Swift and Kotlin. The local unsigned archives qualify CTL-05 on the integrated candidate."
@@ -1495,6 +1499,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "UPnP interoperability advanced to pass",
+      "detail": "Commit 130d85a records the two-controller qualification. The separate PipeWire mode fix remains under verification."
+    },
     {
       "title": "Native SDK delivery passed on the candidate",
       "detail": "Commit 41e47a3 records the native SDK qualification. The candidate still awaits integration into local main."
