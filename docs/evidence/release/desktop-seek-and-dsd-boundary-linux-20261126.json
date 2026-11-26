@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "requirement_ids": [
+    "REL-04",
+    "PLAY-02",
+    "ARCH-05",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05",
+    "AC-37"
+  ],
+  "scope": "Combined Linux and macOS software verification of guarded local seek in both desktops and bounded DSD queue observation.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
+    "earph": "2eff660ab32336f254ae5eee31ae84f435d4b05724d05e39bf35676bd4032275",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "ddd3bb1bd9e79d736a8c5b774b1ada707442319d472dc79a78ad3ddccb9f8c20",
+  "workspace": {
+    "rust_result_summaries": 210,
+    "passed": 2271,
+    "failed": 0,
+    "ignored": 23,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2269,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 620,
+      "records": 257,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "Both installer interruption sweeps remain pending on an isolated host. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "An interrupted provisional seek checkpoint can retain one extra revision. Recovery restores muted with no consent, live session or position."
+  ],
+  "macos": {
+    "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "toolchain": "Rust 1.98.1 and Xcode 27.2 (27B52)",
+    "rust_tests_passed": 72,
+    "checks": "Core, CLI, entry-bound seek, lifecycle pressure, renderer and desktop tests, plus the DSD pending-buffer test. Core, Engine and desktop passed strict Clippy.",
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "products_sha256": {
+      "earph": "02aa06d38c76e4773b5182e80805a132dc61d43178e6a32c8485bbae94fd6c77",
+      "earph-credential-helper": "f64de81a120a069aca77f3252bfb0368d02d72fb24386393b310aa6f2ae47ab2",
+      "earph-desktop": "1125c026691df153c890e5bf795138013b42a226725992faf285e2b6d453774e",
+      "earph-engine": "6bded22a2e6300726f0af96a1e377d042539aab94c4ab239de7dcee9953cc079",
+      "earph-harness": "d70e5a3706cb8e97eb12f6b49f446ccd52ed823830a5a0f3219bdb47c55c008c"
+    },
+    "logs_sha256": {
+      "platform.log": "808b05ae98d68ca59b7833dfa22271483683ea901434491b53446f9b898fcef5",
+      "entry.log": "8d50a41ad5b33d54d460ca0077faa92f29032d021da212ad8fe72384d6d8a28c",
+      "lifecycle.log": "55859c2e8724fcc1d383af363ac498737308687d14187d830ffd421158906790",
+      "dsd_packer.log": "85f502648fd0e603d53e13c36f0621a5e5838b19140d1354ad3c3a9e7749b19e",
+      "renderer.log": "5cd3383a82044528ee5a97f771f940f7a4c9ba93b74956982c2744c054d62ee7",
+      "cli.log": "339cd6b2a165a092b2737afd9137c943abc1908aecb7bcaa360b3c4a19d27170",
+      "core.log": "c0afa28c3655f93ab02bfec5eadc4bfcfd22cd06d72227cb5e1a87b8b5feadbe",
+      "widgets.log": "f0e3b773393338f95f8d8c9a6192d75de72ec9168f9cf2a507d2a4fa8b9f26ec",
+      "clippy.log": "935329f5c01c42f7deab4e6b23b6c02db3c65c720160c1ee60ace90e74850028",
+      "desktop.log": "31a2a8e14900d95d4e30128f63de86cec84da24c311b14e48048b5db6f432bf6"
+    },
+    "limits": "Native Mac actual queue, lifecycle and owner UI checks used private runtimes and closed audio. DSD payload and output contention were exercised only on the private Linux adapter."
+  }
+}

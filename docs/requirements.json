@@ -145,7 +145,8 @@
         "evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "evidence/foundation/sendspin-progress-reader-linux-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
-        "evidence/foundation/dsd-queue-reader-linux-20261126.json"
+        "evidence/foundation/dsd-queue-reader-linux-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ]
     },
     {
@@ -245,7 +246,8 @@
         "evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json",
         "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
-        "evidence/desktop/entry-bound-seek-controls-20261126.json"
+        "evidence/desktop/entry-bound-seek-controls-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ]
     },
     {
@@ -1327,7 +1329,8 @@
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
         "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
-        "evidence/desktop/entry-bound-seek-controls-20261126.json"
+        "evidence/desktop/entry-bound-seek-controls-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ]
     },
     {
@@ -1786,7 +1789,8 @@
         "evidence/release/integrated-low-latency-activation-linux-20261126.json",
         "evidence/release/integrated-reviewed-capture-linux-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
-        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ]
     },
     {
@@ -1938,7 +1942,8 @@
         "evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "evidence/foundation/sendspin-progress-reader-linux-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
-        "evidence/foundation/dsd-queue-reader-linux-20261126.json"
+        "evidence/foundation/dsd-queue-reader-linux-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2678,7 +2683,8 @@
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
         "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
-        "evidence/desktop/entry-bound-seek-controls-20261126.json"
+        "evidence/desktop/entry-bound-seek-controls-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2727,7 +2733,8 @@
         "evidence/release/integrated-low-latency-activation-linux-20261126.json",
         "evidence/release/integrated-reviewed-capture-linux-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
-        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
