@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const inputs = process.argv.slice(2);
@@ -12,7 +13,8 @@ if (inputs.length !== 3 || inputs.some(path => !isAbsolute(path)) || !['darwin',
   throw Error('usage: node qualify.mjs ABS_ENGINE ABS_HELPER ABS_NATIVE_BRIDGE_TEST');
 }
 process.umask(0o077);
-const root = mkdtempSync(join(realpathSync('/tmp'), 'earph-paired-case.'));
+const temporary = process.platform === 'darwin' ? '/tmp' : tmpdir();
+const root = mkdtempSync(join(realpathSync(temporary), 'earph-paired-case.'));
 const bin = join(root, 'bin');
 mkdirSync(bin);
 for (const [i, name] of ['earph-engine','earph-credential-helper','workflow-test'].entries()) {
