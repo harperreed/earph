@@ -23,6 +23,20 @@ pub(super) enum NativeAction {
         runtime: String,
         executable: PathBuf,
     },
+    ReadPaired {
+        read_id: RequestId,
+        runtime: String,
+        keychain: Option<String>,
+    },
+    LaunchPaired {
+        runtime: String,
+        keychain: Option<String>,
+        server: String,
+        server_key: String,
+    },
+    StopIdleForSetup {
+        basis_token: String,
+    },
     Disconnect {},
     Refresh {},
     QueueEdit {
@@ -174,6 +188,29 @@ impl NativeState {
             } => UiIntent::Launch {
                 runtime,
                 executable,
+            },
+            NativeAction::ReadPaired {
+                read_id,
+                runtime,
+                keychain,
+            } => UiIntent::ReadPaired {
+                read_id,
+                runtime,
+                keychain,
+            },
+            NativeAction::LaunchPaired {
+                runtime,
+                keychain,
+                server,
+                server_key,
+            } => UiIntent::LaunchPaired {
+                runtime,
+                keychain,
+                server,
+                server_key,
+            },
+            NativeAction::StopIdleForSetup { basis_token } => UiIntent::StopIdleForSetup {
+                basis: self.basis(&basis_token, false)?.state,
             },
             NativeAction::Disconnect {} => UiIntent::Disconnect,
             NativeAction::Refresh {} => UiIntent::Refresh,

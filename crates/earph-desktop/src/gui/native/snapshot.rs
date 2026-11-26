@@ -89,10 +89,16 @@ impl NativeState {
                 "reply_json":reply_json,"outcome":outcome,"failure":failure
             })
         }).collect();
+        let paired_setup = json!({
+            "servers":controller.paired_servers(),"read_id":controller.paired_read_id(),
+            "configured":controller.paired_setup_configured(),"reading":controller.reading_paired_servers(),
+            "can_stop":controller.state().is_some_and(|s| controller.can_stop_for_setup(s)),
+        });
         let view = json!({
             "version":1,"generation":self.generation,
             "tick_interval_ms":controller.tick_interval().as_millis(),
             "basis_token":basis_token,"queue_basis_token":queue_basis_token,
+            "paired_setup":paired_setup,
             "host":controller.host_status(),"runtime":controller.runtime(),
             "flags":{
                 "connected":controller.connected(),"attached":controller.attached(),"busy":controller.busy(),

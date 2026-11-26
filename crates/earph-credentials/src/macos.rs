@@ -68,6 +68,7 @@ pub(crate) fn execute(path: &Path, action: &Action) -> Result<Vec<u8>, StoreErro
     let keychain = SecKeychain::open(path).map_err(|_| StoreError::Unavailable)?;
     match action {
         Action::Read => read(&keychain),
+        Action::PairedServers => crate::public_server_bytes(&read(&keychain)?),
         Action::Commit(bytes) => {
             match read(&keychain) {
                 Ok(_) => {

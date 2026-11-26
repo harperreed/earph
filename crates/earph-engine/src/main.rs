@@ -1,12 +1,12 @@
 // ABOUTME: Runs the local owner or forwards one shared JSON command.
 // ABOUTME: Emits machine-readable replies and stable command failure statuses.
 #![forbid(unsafe_code)]
-mod sendspin_launch;
 use earph_core::{
     EngineError, ErrorCode,
     control::{Command, CommandEnvelope},
     ids::{RequestId, ZoneId},
 };
+use earph_engine::sendspin_launch;
 use earph_engine::{EngineOwner, RendererListen, SendspinConfiguration, request};
 use std::{
     io::{self, BufRead, Read},

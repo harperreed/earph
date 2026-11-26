@@ -179,6 +179,25 @@ impl CredentialStore {
         }
         self.read(cancel, false)
     }
+    /// The helper returns only current public selectors, each encoded as 32 bytes.
+    pub fn paired_servers(&mut self, cancel: &AtomicBool) -> Result<Vec<[u8; 32]>, StoreError> {
+        if self.uncertain.is_some() {
+            return Err(StoreError::Uncertain);
+        }
+        if cancel.load(Ordering::Acquire) {
+            return Err(StoreError::Cancelled);
+        }
+        let operation = self.operation()?;
+        let bytes = self.call(operation, wire::Action::PairedServers, cancel)?;
+        let (keys, rest) = bytes.as_chunks::<32>();
+        if !rest.is_empty()
+            || keys.len() > earph_sendspin::credentials::CATALOG_CAPACITY
+            || keys.windows(2).any(|pair| pair[0] >= pair[1])
+        {
+            return Err(StoreError::InvalidDocument);
+        }
+        Ok(keys.to_vec())
+    }
     /// Fresh readback is the only operation permitted after an uncertain write.
     /// Reading never proves a timed-out native mutation has reached a terminal state.
     pub fn recover(&mut self, cancel: &AtomicBool) -> Result<CommittedCredentials, StoreError> {
@@ -323,6 +342,21 @@ impl Drop for CredentialStore {
 }
 fn decode(bytes: &[u8]) -> Result<CommittedCredentials, StoreError> {
     CommittedCredentials::decode_secret(bytes).map_err(|_| StoreError::InvalidDocument)
+}
+
+// Runs only inside the credential helper, before a response is framed for the caller.
+fn public_server_bytes(bytes: &[u8]) -> Result<Vec<u8>, StoreError> {
+    let document = decode(bytes)?;
+    let catalog = document.catalog();
+    let mut selectors: Vec<_> = catalog
+        .records()
+        .iter()
+        .filter(|record| !catalog.superseded_ids().contains(&record.psk_id()))
+        .map(|record| record.server_public)
+        .collect();
+    selectors.sort_unstable();
+    selectors.dedup();
+    Ok(selectors.as_flattened().to_vec())
 }
 
 /// Runs one native operation. Use only in the dedicated helper executable.

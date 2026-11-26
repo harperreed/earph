@@ -11,6 +11,7 @@ mod native;
 mod output;
 mod package_files;
 mod packages;
+mod paired;
 mod profile_files;
 mod profiles;
 mod queue;

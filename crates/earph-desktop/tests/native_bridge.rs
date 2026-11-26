@@ -997,3 +997,204 @@ fn native_volume_gesture_outlives_ordinary_tokens_and_keeps_its_original_safety_
             .is_err()
     );
 }
+
+#[test]
+fn paired_server_launch_preserves_the_attached_owner_and_local_queue() {
+    let owner = Owner::start();
+    let controller = NativeController::new();
+    let before = attach(&controller, &owner);
+    let response = controller
+        .send(
+            json!({
+                "version":1, "kind":"launch_paired", "runtime":owner.runtime.to_str().unwrap(),
+                "server":"ws://192.168.1.3:4929/sendspin", "server_key":"unlisted"
+            })
+            .to_string(),
+        )
+        .expect("the paired launch action belongs to the native desktop");
+    let after: Value = serde_json::from_str(&response).unwrap();
+    assert!(
+        after["error"]
+            .as_str()
+            .is_some_and(|text| text.contains("already running"))
+    );
+    assert_eq!(after["state"]["owner_id"], before["state"]["owner_id"]);
+    assert_eq!(owner.state().session_id, None);
+    assert!(owner.state().output.is_none());
+}
+
+/// Run beside the packaged Engine and credential helper. The operator creates and
+/// seeds a private native store and supplies its new private directory.
+#[test]
+#[ignore = "requires a freshly seeded, isolated native store and adjacent packaged binaries"]
+fn use_a_stored_server_from_the_local_engine_window() {
+    use std::os::unix::fs::PermissionsExt;
+    struct TestWindow(std::sync::Arc<NativeController>);
+    impl Drop for TestWindow {
+        fn drop(&mut self) {
+            if !std::thread::panicking() {
+                return;
+            }
+            // This window runs only in the fixture's initially absent runtime.
+            let _ = self.0.send(json!({"version":1,"kind":"quit"}).to_string());
+            let deadline = Instant::now() + Duration::from_secs(8);
+            while Instant::now() < deadline {
+                if self
+                    .0
+                    .tick()
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                    .is_some_and(|s| s["flags"]["ready_to_close"] == true)
+                {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+    let root = std::path::PathBuf::from(std::env::var_os("EARPH_PAIRED_SETUP_FIXTURE").unwrap());
+    assert!(
+        root.is_absolute()
+            && root
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("earph-paired-")
+    );
+    assert_eq!(
+        std::fs::symlink_metadata(&root)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::read(root.join("fixture-kind")).unwrap(),
+        b"paired-desktop-synthetic-v1"
+    );
+    let runtime = root.join("rt");
+    assert!(!runtime.exists());
+    let keychain = if cfg!(target_os = "macos") {
+        Some(root.join("earph-fixture.keychain-db"))
+    } else {
+        None
+    };
+    let executable = std::env::current_exe()
+        .unwrap()
+        .with_file_name("earph-engine");
+    let window = TestWindow(NativeController::new());
+    let controller = &window.0;
+    send(
+        controller,
+        json!({"version":1,"kind":"launch","runtime":runtime,"executable":executable}),
+    );
+    let local = wait(controller, |s| {
+        s["paired_setup"]["can_stop"] == true && s["capabilities"].is_object()
+    });
+    let original = local["state"]["owner_id"].clone();
+    assert!(
+        !local["capabilities"]["sources"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("sendspin"))
+    );
+    send(
+        controller,
+        json!({"version":1,"kind":"read_paired","read_id":"first-read","runtime":runtime,"keychain":keychain}),
+    );
+    let listed = wait(controller, |s| s["paired_setup"]["reading"] == false);
+    assert_eq!(listed["paired_setup"]["read_id"], "first-read");
+    let keys = listed["paired_setup"]["servers"].as_array().unwrap();
+    assert_eq!(
+        keys,
+        &vec![
+            json!("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"),
+            json!("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI")
+        ],
+        "read status {:?}",
+        listed["error"]
+    );
+    assert_eq!(listed["state"]["owner_id"], original);
+    assert!(listed["state"]["source"].is_null() && listed["state"]["output"].is_null());
+    let other = earph_desktop::OwnerClient::attach(runtime.to_str().unwrap().to_owned()).unwrap();
+    let earph_desktop::Reply::Receipt(observation) = other.request(&query(Command::State)).unwrap()
+    else {
+        panic!("expected current state")
+    };
+    let state = observation.state().unwrap();
+    let edit = earph_desktop::Request::mutation(
+        earph_core::ids::RequestId::new(unique()).unwrap(),
+        state,
+        serde_json::from_value(json!({"method":"queue.append","path":"/fixture/unopened.wav"}))
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        matches!(other.request(&edit).unwrap(),earph_desktop::Reply::Receipt(r) if r.status == earph_desktop::ReplyStatus::Applied)
+    );
+    send(controller, json!({"version":1,"kind":"refresh"}));
+    let refreshed = wait(controller, |s| {
+        s["state"]["revision"]
+            .as_u64()
+            .is_some_and(|n| n > state.revision)
+            && s["paired_setup"]["can_stop"] == true
+    });
+    let stale = controller.send(
+        json!({"version":1,"kind":"stop_idle_for_setup","basis_token":listed["basis_token"]})
+            .to_string(),
+    );
+    assert!(
+        stale.is_err()
+            || serde_json::from_str::<Value>(&stale.unwrap()).unwrap()["error"].is_string()
+    );
+    let current = value(controller);
+    assert_eq!(current["state"]["owner_id"], original);
+    assert_eq!(current["state"]["shutdown_requested"], false);
+    send(
+        controller,
+        json!({"version":1,"kind":"stop_idle_for_setup","basis_token":refreshed["basis_token"]}),
+    );
+    let stopped = wait(controller, |s| {
+        s["host"]["kind"] == "exited"
+            && s["flags"]["attached"] == false
+            && s["flags"]["busy"] == false
+    });
+    assert_eq!(stopped["flags"]["ready_to_close"], false);
+    let server = "ws://192.168.12.34:4929/sendspin";
+    let launch = |key: &Value| {
+        send(
+            controller,
+            json!({"version":1,"kind":"launch_paired","runtime":runtime,"server":server,"server_key":key,"keychain":keychain}),
+        )
+    };
+    let refused = launch(&json!("never-stored"));
+    assert!(
+        refused["error"]
+            .as_str()
+            .unwrap()
+            .contains("select a stored identity")
+    );
+    launch(&keys[1]);
+    let configured = wait(controller, |s| {
+        s["flags"]["connected"] == true
+            && s["state"]["owner_id"] != original
+            && s["capabilities"]["sources"]
+                .as_array()
+                .is_some_and(|sources| sources.contains(&json!("sendspin")))
+    });
+    assert_eq!(configured["host"]["kind"], "owned_running");
+    assert_eq!(configured["paired_setup"]["configured"], true);
+    assert!(
+        configured["state"]["session_id"].is_null()
+            && configured["state"]["source"].is_null()
+            && configured["state"]["output"].is_null()
+    );
+    assert_eq!(configured["flags"]["join_sendspin_available"], false);
+    send(
+        controller,
+        json!({"version":1,"kind":"shutdown_and_quit","basis_token":configured["basis_token"]}),
+    );
+    wait(controller, |s| s["flags"]["ready_to_close"] == true);
+}

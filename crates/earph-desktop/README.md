@@ -246,3 +246,17 @@ See `../../docs/local-playback.md` for the owner-defined measurement boundary.
 Use `Request::start` with one caller-chosen Session ID to capture a Start envelope from idle State.
 A muted Start can remain Accepted after output preparation. Read fresh State for readiness instead of claiming Applied.
 Keep the same request bytes for reconciliation. A matching Stop can cancel that pending Start.
+
+## Use a paired Music Assistant server
+
+Open the connection settings. Choose **Use a paired Music Assistant server**. On macOS, choose the existing unlocked keychain used for pairing. On Linux, Earph reads the desktop session’s Secret Service.
+
+Choose **Read paired servers**, then select the stored public identity for the server address you enter. If this window started an idle Engine, choose **Stop this idle Engine for setup**. Wait for its exit. Choose **Start Engine with paired server**. The window keeps this selection until you close it.
+
+After the Engine confirms its Sendspin capability, select and approve an output. Choose **Join configured Sendspin server** to connect. An active or externally started Engine keeps its existing configuration. Pair new servers with the existing CLI.
+
+The private-store qualifier seeds two synthetic identities and exercises the same desktop bridge. Its three arguments are absolute paths to the Engine, credential helper and compiled `native_bridge` test executable. It creates a private keychain or a private Secret Service and keeps the output closed.
+
+```text
+node scripts/paired-desktop/qualify.mjs ABS_ENGINE ABS_HELPER ABS_NATIVE_BRIDGE_TEST
+```

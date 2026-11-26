@@ -29,6 +29,7 @@ struct ConnectView: View {
                     ExactObservation("Host observation", value: actions.value("host"))
                 }
             }
+            PairedServerSetup(store: store, actions: actions)
             Section("Shared Engine") {
                 Button("Stop Engine and Quit…") { shutdownBasis = actions.snapshot; confirmShutdown = true }.disabled(!actions.flag("connected"))
             }

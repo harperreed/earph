@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 const DOCUMENT_BYTES: usize = 65536;
-const CATALOG_CAPACITY: usize = 5;
+pub const CATALOG_CAPACITY: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CredentialError {

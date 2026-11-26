@@ -1,9 +1,9 @@
 // ABOUTME: Validates the Sendspin peer and selects a native credential store for both launchers.
-// ABOUTME: Builds launch configuration without opening a connection or reading any credentials.
+// ABOUTME: Projects only public server selectors from the native store for desktop setup.
+use crate::sendspin_credentials::StoreConfiguration;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earph_core::{EngineError, ErrorCode, ids::OwnerId};
 use earph_credentials::NativeConfig;
-use earph_engine::sendspin_credentials::StoreConfiguration;
 use earph_network::sendspin::SendspinConnectPermit;
 use std::{
     net::IpAddr,
@@ -97,4 +97,48 @@ pub fn store(
         lock_path,
         operation_timeout: Duration::from_secs(10),
     })
+}
+
+/// Explicit desktop store read. Only current public identities leave this function.
+pub fn paired_servers(
+    runtime: &Path,
+    keychain: Option<&str>,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<Vec<String>, String> {
+    use earph_credentials::CredentialStore;
+
+    if !cfg!(target_os = "macos") && keychain.is_some() {
+        return Err("Use the current desktop Secret Service session".into());
+    }
+    let runtime =
+        crate::runtime::directory(runtime, true).map_err(|_| "Choose a private Engine runtime")?;
+    let configuration = store(&runtime, None, keychain, None).map_err(|e| e.message.to_owned())?;
+    let mut store = CredentialStore::open(
+        configuration.helper,
+        configuration.native,
+        &configuration.lock_path,
+        configuration.operation_timeout,
+    )
+    .map_err(store_read_error)?;
+    Ok(store
+        .paired_servers(cancelled)
+        .map_err(store_read_error)?
+        .into_iter()
+        .map(|key| URL_SAFE_NO_PAD.encode(key))
+        .collect())
+}
+
+fn store_read_error(error: earph_credentials::StoreError) -> String {
+    use earph_credentials::StoreError::*;
+    match error {
+        Missing => "This store has no Earph identity. Choose the store used for pairing.",
+        Locked => "Unlock the selected credential store and read paired servers again.",
+        Unavailable => "The selected credential store is unavailable.",
+        Ambiguous => "The store holds multiple Earph identities. Resolve them before continuing.",
+        InvalidDocument => "The stored Earph identity cannot be read.",
+        Uncertain => "An earlier credential change is unconfirmed. Reconcile it before setup.",
+        Busy => "The credential store is busy. Wait for its current operation to finish.",
+        Cancelled => "The paired server read was cancelled.",
+    }
+    .into()
 }
