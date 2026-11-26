@@ -7,6 +7,7 @@ type Record = Arc<(CommandEnvelope, Receipt)>;
 #[derive(Clone)]
 struct Pending {
     job: DeviceQueryJob,
+    exercise: Option<AlsaExercise>,
     record: Option<Record>,
 }
 #[derive(Clone, Default)]
@@ -21,6 +22,13 @@ impl Session {
     }
     pub fn device_query_job(&self) -> Option<DeviceQueryJob> {
         self.devices.pending.as_ref().map(|p| p.job.clone())
+    }
+    pub fn device_query_exercise(&self, job: &DeviceQueryJob) -> Option<AlsaExercise> {
+        self.devices
+            .pending
+            .as_ref()
+            .filter(|pending| &pending.job == job)
+            .and_then(|pending| pending.exercise)
     }
     pub(super) fn device_capabilities(&self) -> DeviceCapabilities {
         DeviceCapabilities::new(self.devices.backend.into_iter().collect())
@@ -87,16 +95,16 @@ impl Session {
         }
         let action = match &command.payload {
             Command::DevicesEvidence { action, .. } => {
-                let record_opened = matches!(action, DeviceEvidenceAction::RecordOpened { .. });
+                let record_native = action.record_device_epoch().is_some();
                 if command.owner_id.is_none()
-                    || (record_opened
+                    || (record_native
                         && (command.session_id.is_none()
                             || command.session_id != self.state.session_id))
-                    || (!record_opened && command.session_id.is_some())
+                    || (!record_native && command.session_id.is_some())
                 {
                     return Err(STALE);
                 }
-                if (record_opened || *action == DeviceEvidenceAction::Record)
+                if (record_native || *action == DeviceEvidenceAction::Record)
                     && command.expected_revision != Some(self.state.revision)
                 {
                     return Err(EngineError::new(
@@ -138,18 +146,41 @@ impl Session {
         let opened = action
             .and_then(DeviceEvidenceAction::opened_route)
             .and_then(|route| self.current_opened_output(&query, route));
-        if let Some(DeviceEvidenceAction::RecordOpened {
-            expected_device_epoch,
-            ..
-        }) = action
+        let exercised = action.is_some_and(DeviceEvidenceAction::exercised);
+        if exercised && query.backend != OutputBackend::Alsa {
+            return Err(EngineError::new(
+                ErrorCode::CapabilityUnsupported,
+                "exercised evidence requires an ALSA client progress observation",
+            ));
+        }
+        let exercise = if exercised
+            && self.state.transport == TransportState::Playing
+            && self.state.output_consented
+            && !self.state.muted
         {
-            if expected_device_epoch != self.state.device_epoch {
+            opened
+                .as_deref()
+                .zip(self.state.observation.pcm())
+                .and_then(|(output, pcm)| {
+                    AlsaExercise::capture(
+                        output,
+                        pcm.submitted_frames,
+                        pcm.consumed_frames,
+                        pcm.consumption_basis,
+                        pcm.load.underruns,
+                    )
+                })
+        } else {
+            None
+        };
+        if let Some(epoch) = action.and_then(DeviceEvidenceAction::record_device_epoch) {
+            if epoch != self.state.device_epoch {
                 return Err(STALE);
             }
-            if opened.is_none() {
+            if opened.is_none() || (exercised && exercise.is_none()) {
                 return Err(EngineError::new(
                     ErrorCode::DeviceUnavailable,
-                    "selected output has no current local PCM negotiation",
+                    "selected local PCM output lacks the required native observation",
                 ));
             }
         }
@@ -162,6 +193,9 @@ impl Session {
                     Some(QueryResult::DeviceEvidence(_)) => Some(size_of::<DeviceEvidenceRead>()),
                     Some(QueryResult::OpenedDeviceEvidence(_)) => {
                         Some(size_of::<OpenedDeviceRead>())
+                    }
+                    Some(QueryResult::ExercisedDeviceEvidence(_)) => {
+                        Some(size_of::<ExercisedDeviceRead>())
                     }
                     _ => None,
                 })
@@ -182,6 +216,7 @@ impl Session {
                             QueryResult::Devices(_)
                                 | QueryResult::DeviceEvidence(_)
                                 | QueryResult::OpenedDeviceEvidence(_)
+                                | QueryResult::ExercisedDeviceEvidence(_)
                         )
                     )
                 })
@@ -196,6 +231,7 @@ impl Session {
                 evidence_action: action,
                 opened,
             },
+            exercise,
             record: None,
         });
         Ok(ReceiptStatus::Accepted)
@@ -287,6 +323,38 @@ impl Session {
             ReceiptStatus::Applied,
             None,
             QueryResult::OpenedDeviceEvidence(Arc::new(read)),
+        )
+    }
+    pub fn complete_exercised_device_evidence(
+        &mut self,
+        job: &DeviceQueryJob,
+        read: ExercisedDeviceRead,
+    ) -> Result<(), EngineError> {
+        let pending = self
+            .devices
+            .pending
+            .as_ref()
+            .and_then(|p| p.record.as_ref())
+            .ok_or(STALE)?;
+        let action = job.evidence_action.ok_or(DEVICE_INVALID)?;
+        if !read.matches_exercise_admission(
+            action,
+            job.opened.as_deref(),
+            self.device_query_exercise(job),
+        ) || !read.matches_exercise_query(
+            action,
+            job.query.backend,
+            job.query.endpoint.as_deref().ok_or(DEVICE_INVALID)?,
+            Some(&job.owner_id),
+            pending.0.session_id.as_ref(),
+        ) {
+            return Err(DEVICE_INVALID);
+        }
+        self.settle_device_read(
+            job,
+            ReceiptStatus::Applied,
+            None,
+            QueryResult::ExercisedDeviceEvidence(Arc::new(read)),
         )
     }
     fn settle_device_read(

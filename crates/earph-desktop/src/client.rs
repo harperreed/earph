@@ -59,7 +59,8 @@ impl Request {
         if matches!(
             payload,
             Command::DevicesEvidence {
-                action: earph_core::devices::DeviceEvidenceAction::RecordOpened { .. },
+                action: earph_core::devices::DeviceEvidenceAction::RecordOpened { .. }
+                    | earph_core::devices::DeviceEvidenceAction::RecordExercised { .. },
                 ..
             }
         ) {
@@ -416,16 +417,29 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                 endpoint,
                 action,
             },
-            Some(ResultView::OpenedDeviceEvidence(read)),
+            Some(
+                result @ (ResultView::OpenedDeviceEvidence(_)
+                | ResultView::ExercisedDeviceEvidence(_)),
+            ),
         ) => {
             receipt.status == ReplyStatus::Applied
-                && read.matches_query(
-                    *action,
-                    *backend,
-                    endpoint,
-                    envelope.owner_id.as_ref(),
-                    envelope.session_id.as_ref(),
-                )
+                && match result {
+                    ResultView::OpenedDeviceEvidence(read) => read.matches_query(
+                        *action,
+                        *backend,
+                        endpoint,
+                        envelope.owner_id.as_ref(),
+                        envelope.session_id.as_ref(),
+                    ),
+                    ResultView::ExercisedDeviceEvidence(read) => read.matches_exercise_query(
+                        *action,
+                        *backend,
+                        endpoint,
+                        envelope.owner_id.as_ref(),
+                        envelope.session_id.as_ref(),
+                    ),
+                    _ => false,
+                }
         }
         (Command::DevicesEvidence { backend, .. }, Some(ResultView::Devices(value))) => {
             matches!(receipt.status, ReplyStatus::Failed | ReplyStatus::Cancelled)
@@ -442,7 +456,8 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
             Some(
                 ResultView::DeviceEvidence(_)
                 | ResultView::DeviceEvidenceCapabilities(_)
-                | ResultView::OpenedDeviceEvidence(_),
+                | ResultView::OpenedDeviceEvidence(_)
+                | ResultView::ExercisedDeviceEvidence(_),
             ),
         ) => false,
         (

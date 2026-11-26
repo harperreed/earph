@@ -190,6 +190,7 @@ pub fn run_helper(input: &mut impl Read, output: &mut impl Write) -> Result<(), 
 
 struct Work {
     job: DeviceQueryJob,
+    exercise: Option<AlsaExercise>,
     cancel: Arc<AtomicBool>,
 }
 impl Work {
@@ -215,9 +216,7 @@ impl Work {
             .is_some()
         {
             self.check_cancelled()?;
-            return Ok(DeviceRead::Opened(Box::new(opened::inspect(
-                directory, &self.job,
-            )?)));
+            return Ok(opened::inspect(directory, &self.job, self.exercise)?);
         }
         let observation = supervise(
             helper.command()?,
@@ -242,6 +241,7 @@ enum DeviceRead {
     Native(DeviceObservation),
     Evidence(DeviceEvidenceRead),
     Opened(Box<OpenedDeviceRead>),
+    Exercised(Box<ExercisedDeviceRead>),
 }
 struct Completion {
     job: DeviceQueryJob,
@@ -310,6 +310,7 @@ impl DeviceJobs {
             .as_ref()
             .ok_or(IO)?
             .try_send(Work {
+                exercise: session.device_query_exercise(&job),
                 job: job.clone(),
                 cancel: cancel.clone(),
             })
@@ -333,6 +334,9 @@ impl DeviceJobs {
                 }
                 DeviceRead::Opened(read) => {
                     session.complete_opened_device_evidence(&completion.job, *read)
+                }
+                DeviceRead::Exercised(read) => {
+                    session.complete_exercised_device_evidence(&completion.job, *read)
                 }
                 DeviceRead::Evidence(evidence) => {
                     session.complete_device_evidence(&completion.job, evidence)

@@ -196,6 +196,7 @@ pub enum ResultView {
     Devices(Arc<DeviceQueryResultView>),
     DeviceEvidence(Arc<earph_core::devices::DeviceEvidenceRead>),
     OpenedDeviceEvidence(Arc<earph_core::devices::OpenedDeviceRead>),
+    ExercisedDeviceEvidence(Arc<earph_core::devices::ExercisedDeviceRead>),
     DeviceEvidenceCapabilities(Arc<earph_core::devices::DeviceEvidenceCapabilities>),
     GraphPreview(Arc<GraphPreviewView>),
     GraphPrepared(GraphPreparedView),

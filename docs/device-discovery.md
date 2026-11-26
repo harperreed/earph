@@ -157,3 +157,21 @@ A changed device identity or device format for the same negotiated client format
 If the matching format is no longer open, the owner returns the saved record with `unknown` freshness.
 Comparison preserves the record. A later explicit record replaces that format's baseline.
 These actions confer no playback consent. Exercised and independently measured evidence require separate observations.
+
+## Exercised ALSA client evidence
+
+While the selected local PCM session plays with current output consent, send `record_exercised`.
+Use the same envelope, route and device epoch as `record_opened`.
+The owner requires positive ALSA client consumption and zero observed native underruns.
+It records the submitted and estimated consumed frame counts at admission.
+The result kind is `exercised_device_evidence`.
+The `device` object holds the opened record and its `format_sha256`.
+The `exercise` object binds the counts and test method to that negotiation and session with `observation_sha256`.
+This operation reads existing playback observations. It grants no consent and starts no playback.
+
+Use `compare_exercised` with the route and saved format digest to read the private record.
+A matching healthy observation must belong to the same session binding and cover the recorded counts.
+After a stop or restart, the record remains available with unknown freshness.
+An observed change in the recorded environment returns stale.
+The exercised ledger retains up to 64 records in 64 KiB and leaves the other evidence levels intact.
+The method describes the ALSA client boundary. Physical delivery and payload preservation require independent measurements.

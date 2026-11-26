@@ -7,6 +7,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+mod exercised;
+pub use exercised::*;
 mod opened;
 pub use opened::*;
 
@@ -66,15 +68,45 @@ pub enum DeviceEvidenceAction {
         route: crate::control::OutputRoute,
         expected_device_epoch: u64,
     },
+    RecordExercised {
+        route: crate::control::OutputRoute,
+        expected_device_epoch: u64,
+    },
+    CompareExercised {
+        route: crate::control::OutputRoute,
+        format_sha256: crate::profiles::ProfileObjectHash,
+    },
     CompareOpened {
         route: crate::control::OutputRoute,
         format_sha256: crate::profiles::ProfileObjectHash,
     },
 }
 impl DeviceEvidenceAction {
+    pub fn exercised(self) -> bool {
+        matches!(
+            self,
+            Self::RecordExercised { .. } | Self::CompareExercised { .. }
+        )
+    }
+    pub fn record_device_epoch(self) -> Option<u64> {
+        match self {
+            Self::RecordOpened {
+                expected_device_epoch,
+                ..
+            }
+            | Self::RecordExercised {
+                expected_device_epoch,
+                ..
+            } => Some(expected_device_epoch),
+            _ => None,
+        }
+    }
     pub fn opened_route(self) -> Option<crate::control::OutputRoute> {
         match self {
-            Self::RecordOpened { route, .. } | Self::CompareOpened { route, .. } => Some(route),
+            Self::RecordOpened { route, .. }
+            | Self::CompareOpened { route, .. }
+            | Self::RecordExercised { route, .. }
+            | Self::CompareExercised { route, .. } => Some(route),
             _ => None,
         }
     }
@@ -85,6 +117,7 @@ impl DeviceEvidenceAction {
 pub enum DeviceEvidenceLevel {
     Advertised,
     Opened,
+    Exercised,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,6 +168,7 @@ pub enum EvidenceReason {
     AdvertisementChanged,
     EndpointNoLongerAdvertised,
     AdvertisementMatches,
+    ExerciseMatches,
     NegotiationMatches,
     NegotiationChanged,
 }
@@ -143,7 +177,9 @@ impl EvidenceReason {
     pub fn freshness(self) -> EvidenceFreshness {
         match self {
             Self::NoRecord | Self::IncompleteObservation => EvidenceFreshness::Unknown,
-            Self::AdvertisementMatches | Self::NegotiationMatches => EvidenceFreshness::Current,
+            Self::AdvertisementMatches | Self::ExerciseMatches | Self::NegotiationMatches => {
+                EvidenceFreshness::Current
+            }
             Self::NegotiationChanged
             | Self::EnvironmentChanged
             | Self::AdvertisementChanged
@@ -170,7 +206,9 @@ impl DeviceEvidenceRead {
         if action.opened_route().is_some()
             || matches!(
                 self.reason,
-                EvidenceReason::NegotiationMatches | EvidenceReason::NegotiationChanged
+                EvidenceReason::ExerciseMatches
+                    | EvidenceReason::NegotiationMatches
+                    | EvidenceReason::NegotiationChanged
             )
             || self.freshness != self.reason.freshness()
             || (action == DeviceEvidenceAction::Record

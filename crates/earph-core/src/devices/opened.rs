@@ -69,6 +69,7 @@ impl OpenedNegotiation {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct OpenedOutputObservation {
     pub binding_sha256: ProfileObjectHash,
     pub epochs: Epochs,
@@ -112,18 +113,21 @@ impl OpenedDeviceRecord {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct OpenedDeviceRead {
+pub struct NativeEvidenceRead<R> {
     pub freshness: EvidenceFreshness,
     pub reason: EvidenceReason,
-    pub record: Option<OpenedDeviceRecord>,
+    pub record: Option<R>,
 }
+pub type OpenedDeviceRead = NativeEvidenceRead<OpenedDeviceRecord>;
+pub type ExercisedDeviceRead = NativeEvidenceRead<ExercisedDeviceRecord>;
+
 impl OpenedDeviceRead {
     pub(crate) fn matches_admission(
         &self,
         action: DeviceEvidenceAction,
         admitted: Option<&OpenedOutputObservation>,
     ) -> bool {
-        let saved = self.record.as_ref().map(|record| &record.observation);
+        let saved = self.record.as_ref().map(|r| &r.observation);
         match action {
             DeviceEvidenceAction::RecordOpened { .. } => admitted.is_some() && saved == admitted,
             DeviceEvidenceAction::CompareOpened { .. }
@@ -145,13 +149,46 @@ impl OpenedDeviceRead {
         owner: Option<&OwnerId>,
         session: Option<&SessionId>,
     ) -> bool {
+        !action.exercised()
+            && self
+                .as_ref()
+                .matches_native_query(action, backend, endpoint, owner, session)
+    }
+}
+impl<R> NativeEvidenceRead<R> {
+    fn as_ref(&self) -> NativeEvidenceRead<&R> {
+        NativeEvidenceRead {
+            freshness: self.freshness,
+            reason: self.reason,
+            record: self.record.as_ref(),
+        }
+    }
+}
+impl NativeEvidenceRead<&OpenedDeviceRecord> {
+    pub(super) fn matches_native_query(
+        &self,
+        action: DeviceEvidenceAction,
+        backend: OutputBackend,
+        endpoint: &str,
+        owner: Option<&OwnerId>,
+        session: Option<&SessionId>,
+    ) -> bool {
         if owner.is_none() || self.freshness != self.reason.freshness() {
             return false;
         }
         let Some(record) = &self.record else {
             return session.is_none()
-                && matches!(action, DeviceEvidenceAction::CompareOpened { .. })
+                && matches!(
+                    action,
+                    DeviceEvidenceAction::CompareOpened { .. }
+                        | DeviceEvidenceAction::CompareExercised { .. }
+                )
                 && self.reason == EvidenceReason::NoRecord;
+        };
+        let matching = if action.exercised() {
+            EvidenceReason::ExerciseMatches
+        } else {
+            EvidenceReason::NegotiationMatches
         };
         if !record.valid()
             || record.backend != backend
@@ -163,8 +200,12 @@ impl OpenedDeviceRead {
             DeviceEvidenceAction::RecordOpened {
                 route,
                 expected_device_epoch,
+            }
+            | DeviceEvidenceAction::RecordExercised {
+                route,
+                expected_device_epoch,
             } => {
-                self.reason == EvidenceReason::NegotiationMatches
+                self.reason == matching
                     && route == record.route
                     && expected_device_epoch == record.observation.device_epoch
                     && owner.zip(session).is_some_and(|(owner, session)| {
@@ -180,33 +221,34 @@ impl OpenedDeviceRead {
             DeviceEvidenceAction::CompareOpened {
                 route,
                 format_sha256,
+            }
+            | DeviceEvidenceAction::CompareExercised {
+                route,
+                format_sha256,
             } => {
                 session.is_none()
                     && record.route == route
                     && record.format_sha256 == format_sha256
-                    && matches!(
-                        self.reason,
-                        EvidenceReason::NegotiationMatches
-                            | EvidenceReason::NegotiationChanged
-                            | EvidenceReason::EnvironmentChanged
-                            | EvidenceReason::IncompleteObservation
-                    )
+                    && (self.reason == matching
+                        || matches!(
+                            self.reason,
+                            EvidenceReason::NegotiationChanged
+                                | EvidenceReason::EnvironmentChanged
+                                | EvidenceReason::IncompleteObservation
+                        ))
             }
             _ => false,
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::session::ObservedSampleRepresentation;
 
-    #[test]
-    fn record_completion_must_match_the_native_observation_captured_at_admission() {
-        let digest = ProfileObjectHash::digest(b"fixture");
-        let admitted = OpenedOutputObservation {
-            binding_sha256: digest,
+    fn admitted_output() -> OpenedOutputObservation {
+        OpenedOutputObservation {
+            binding_sha256: ProfileObjectHash::digest(b"fixture"),
             epochs: Epochs::default(),
             device_epoch: 1,
             negotiation: OpenedNegotiation {
@@ -221,7 +263,13 @@ mod tests {
                 device_format: None,
                 device_identity_sha256: None,
             },
-        };
+        }
+    }
+
+    #[test]
+    fn record_completion_must_match_the_native_observation_captured_at_admission() {
+        let admitted = admitted_output();
+        let digest = admitted.binding_sha256;
         let mut other = admitted.clone();
         other.negotiation.client_format.sample_rate_hz = 44100.0;
         let result = OpenedDeviceRead {
@@ -243,5 +291,108 @@ mod tests {
             expected_device_epoch: 1,
         };
         assert!(!result.matches_admission(record, Some(&admitted)));
+    }
+
+    #[test]
+    fn exercise_progress_requires_the_native_healthy_boundary_and_correlated_counts() {
+        use crate::diagnostics::{Metric, MetricScope};
+        let scope = MetricScope::LastPlaybackObservation;
+        let zero = Metric::observed(Some(0), scope);
+        let opened = admitted_output();
+        let capture = |submitted, consumed, basis, underruns| {
+            AlsaExercise::capture(&opened, submitted, consumed, basis, underruns)
+        };
+        let basis = "alsa_client_estimate";
+        for (consumed, method, underruns) in [
+            (None, basis, zero),
+            (Some(0), basis, zero),
+            (Some(11), basis, zero),
+            (Some(8), "unobserved", zero),
+            (Some(8), basis, Metric::observed(None, scope)),
+            (Some(8), basis, Metric::observed(Some(1), scope)),
+        ] {
+            assert!(capture(10, consumed, method, underruns).is_none());
+        }
+        let live = capture(10, Some(8), basis, zero).unwrap();
+        assert!(live.valid(&opened));
+        let mut changed = live;
+        changed.consumed_frames -= 1;
+        assert!(!changed.valid(&opened));
+        let mut other_open = opened.clone();
+        other_open.epochs.stream += 1;
+        assert!(!live.valid(&other_open));
+        let later = capture(12, Some(9), basis, zero).unwrap();
+        assert!(later.covers(live));
+        assert!(!live.covers(later));
+    }
+
+    #[test]
+    fn opened_and_exercised_records_require_their_own_wire_shapes() {
+        use crate::diagnostics::{Metric, MetricScope};
+        let observation = admitted_output();
+        let digest = observation.binding_sha256;
+        let opened = OpenedDeviceRecord {
+            level: DeviceEvidenceLevel::Opened,
+            backend: OutputBackend::Alsa,
+            endpoint_sha256: digest,
+            route: OutputRoute::System,
+            format_sha256: observation.negotiation.format_digest(),
+            environment_sha256: digest,
+            observed_at_unix_ms: 1,
+            observation,
+        };
+        let wire = serde_json::to_value(&opened).unwrap();
+        assert_eq!(
+            serde_json::from_value::<OpenedDeviceRecord>(wire.clone()).unwrap(),
+            opened
+        );
+        assert!(serde_json::from_value::<ExercisedDeviceRecord>(wire.clone()).is_err());
+        let mut malformed = wire;
+        malformed["consumed_frames"] = serde_json::json!("unknown");
+        assert!(serde_json::from_value::<OpenedDeviceRecord>(malformed.clone()).is_err());
+        assert!(serde_json::from_value::<ExercisedDeviceRecord>(malformed).is_err());
+        let exercise = AlsaExercise::capture(
+            &opened.observation,
+            10,
+            Some(8),
+            "alsa_client_estimate",
+            Metric::observed(Some(0), MetricScope::LastPlaybackObservation),
+        )
+        .unwrap();
+        let exercised = ExercisedDeviceRecord {
+            level: DeviceEvidenceLevel::Exercised,
+            device: opened,
+            exercise,
+        };
+        let current = &exercised.device.observation;
+        assert!(exercised.matches_live(current, Some(exercise)));
+        let mut reopened = current.clone();
+        reopened.binding_sha256 = ProfileObjectHash::digest(b"another native session");
+        assert!(!exercised.matches_live(&reopened, Some(exercise)));
+        let saved = ExercisedDeviceRead {
+            freshness: EvidenceFreshness::Current,
+            reason: EvidenceReason::ExerciseMatches,
+            record: Some(exercised.clone()),
+        };
+        let action = DeviceEvidenceAction::RecordExercised {
+            route: OutputRoute::System,
+            expected_device_epoch: 1,
+        };
+        assert!(saved.matches_exercise_admission(action, Some(current), Some(exercise)));
+        let later = AlsaExercise::capture(
+            current,
+            12,
+            Some(9),
+            "alsa_client_estimate",
+            Metric::observed(Some(0), MetricScope::LastPlaybackObservation),
+        )
+        .unwrap();
+        assert!(!saved.matches_exercise_admission(action, Some(current), Some(later)));
+        let wire = serde_json::to_value(&exercised).unwrap();
+        assert_eq!(
+            serde_json::from_value::<ExercisedDeviceRecord>(wire.clone()).unwrap(),
+            exercised
+        );
+        assert!(serde_json::from_value::<OpenedDeviceRecord>(wire).is_err());
     }
 }

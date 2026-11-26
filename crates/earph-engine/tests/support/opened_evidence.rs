@@ -161,3 +161,148 @@ fn opened_evidence_requires_current_negotiation_and_reloads_without_output() {
     )
     .unwrap();
 }
+
+#[test]
+fn exercised_evidence_requires_healthy_native_progress_and_survives_restart() {
+    let dir = directory();
+    let source = dir.join("exercise.wav");
+    let expected = wave(&source, 0, 32_768);
+    let (config, capture) = configuration(&dir);
+    let gate = CaptureGate::new(&capture);
+    let runtime = support::runtime();
+    let mut host = Host::start_at(&config, runtime.clone());
+    let ctl = &host.controller;
+    select_fixed(ctl);
+    append_selected(ctl, &source);
+    start(ctl);
+    let prepared = ctl.wait(|s| s["playback"]["backend"]["client_format"].is_object());
+    let epoch = prepared["device_epoch"].as_u64().unwrap();
+    let record = |ctl: &Controller| {
+        ctl.document(
+            json!({
+                "method":"devices.evidence","backend":"alsa","endpoint":ctl.endpoint,
+                "action":{"record_exercised":{"route":"system","expected_device_epoch":epoch}}
+            }),
+            None,
+        )
+    };
+    let refused = ctl.send(&record(ctl));
+    assert_eq!(
+        refused["receipt"]["error"]["code"], "DEVICE_UNAVAILABLE",
+        "{refused}"
+    );
+    let opened = ctl.settled(&request(
+        ctl,
+        &ctl.endpoint,
+        json!({"record_opened":{"route":"system","expected_device_epoch":epoch}}),
+    ));
+    let negotiated = &opened["receipt"]["result"]["value"]["record"];
+    let key = &negotiated["format_sha256"];
+    let compare = json!({"compare_exercised":{"route":"system","format_sha256":key}});
+    let read = |ctl: &Controller, action: Value| {
+        ctl.settled(&request(ctl, &ctl.endpoint, action))["receipt"]["result"]["value"].clone()
+    };
+    assert_eq!(read(ctl, compare.clone())["reason"], "no_record");
+
+    ctl.apply(json!({"method":"mute.set","muted":false}));
+    gate.wait_full();
+    let live = ctl.wait(|s| {
+        s["transport"] == "playing" && s["playback"]["consumed_frames"].as_u64().unwrap_or(0) > 0
+    });
+    let preview = ctl.query(json!({"method":"diagnostics.preview"}));
+    let diagnostic: Value =
+        serde_json::from_str(preview["report"]["bytes"].as_str().unwrap()).unwrap();
+    let command = record(ctl);
+    for (pointer, replacement) in [
+        ("/owner_id", json!("different-owner")),
+        ("/session_id", json!("different-session")),
+        ("/expected_revision", json!(0)),
+        ("/payload/endpoint", json!("different-output")),
+        (
+            "/payload/action/record_exercised/expected_device_epoch",
+            json!(epoch + 1),
+        ),
+        (
+            "/payload/action/record_exercised/route",
+            json!("direct_hardware"),
+        ),
+    ] {
+        let mut invalid = record(ctl);
+        *invalid.pointer_mut(pointer).unwrap() = replacement;
+        let reply = ctl.send(&invalid);
+        assert_eq!(reply["receipt"]["status"], "rejected", "{reply}");
+    }
+    let reply = ctl.settled(&command);
+    assert_eq!(ctl.settled(&command), reply);
+    let saved = &reply["receipt"]["result"]["value"];
+    assert_eq!(saved["freshness"], "current");
+    let fact = &saved["record"];
+    assert_eq!(
+        reply["receipt"]["result"]["kind"],
+        "exercised_device_evidence"
+    );
+    assert_eq!(fact["level"], "exercised");
+    assert_eq!(fact["device"]["format_sha256"], *key);
+    assert_eq!(fact["exercise"]["method"], "alsa_client_estimate");
+    assert_eq!(fact["exercise"]["underruns"], 0);
+    assert!(fact["exercise"]["consumed_frames"].as_u64().unwrap() > 0);
+    assert!(
+        fact["exercise"]["consumed_frames"].as_u64()
+            <= fact["exercise"]["submitted_frames"].as_u64()
+    );
+    assert_eq!(read(ctl, compare.clone()), *saved);
+    assert_eq!(ctl.state()["revision"], live["revision"]);
+    let prior = read(
+        ctl,
+        json!({"compare_opened":{"route":"system","format_sha256":key}}),
+    );
+    assert_eq!(prior["record"], *negotiated);
+
+    let evidence_file = runtime.join("exercised-device-evidence.json");
+    let initial_bytes = fs::read(&evidence_file).unwrap();
+    assert!(!String::from_utf8_lossy(&initial_bytes).contains(&ctl.endpoint));
+    assert!(!String::from_utf8_lossy(&initial_bytes).contains("acceptance-session"));
+    let mut gate = gate;
+    gate.release();
+    ctl.wait(|s| s["transport"] == "idle");
+    let captured = gate.finish();
+    assert_eq!(captured, expected);
+    let historical = read(ctl, compare.clone());
+    assert_eq!(historical["record"], *fact);
+    assert_eq!(historical["freshness"], "unknown");
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+    let mut restarted = Host::start_at(&config, runtime.clone());
+    assert_eq!(read(&restarted.controller, compare.clone()), historical);
+    assert!(restarted.controller.state()["session_id"].is_null());
+    restarted
+        .controller
+        .apply(json!({"method":"owner.shutdown"}));
+    assert!(restarted.child.wait().unwrap().success());
+
+    let ledger = evidence_file;
+    assert_eq!(fs::read(&ledger).unwrap(), initial_bytes);
+    let mut changed: Value = serde_json::from_slice(&initial_bytes).unwrap();
+    changed["records"][0]["device"]["environment_sha256"] = json!("1".repeat(64));
+    let historical_bytes = serde_json::to_vec(&changed).unwrap();
+    fs::write(&ledger, &historical_bytes).unwrap();
+    let mut changed_host = Host::start_at(&config, runtime);
+    let stale = read(&changed_host.controller, compare);
+    assert_eq!(stale["reason"], "environment_changed");
+    assert_eq!(stale["freshness"], "stale");
+    assert_eq!(fs::read(&ledger).unwrap(), historical_bytes);
+    changed_host
+        .controller
+        .apply(json!({"method":"owner.shutdown"}));
+    assert!(changed_host.child.wait().unwrap().success());
+    let result = json!({
+        "running_build": diagnostic["running_build"],
+        "opened": negotiated, "exercised": saved, "after_restart": historical,
+        "after_environment_change": stale, "compared_pcm_bytes": captured.len(),
+    });
+    fs::write(
+        dir.join("exercised-evidence-result.json"),
+        serde_json::to_vec_pretty(&result).unwrap(),
+    )
+    .unwrap();
+}
