@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-26",
+  "status": "pass",
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance": {
+    "AC-05": "partial"
+  },
+  "requirements": {
+    "ARCH-05": "partial"
+  },
+  "scope": "Owned Core Audio HAL callback buffers, AudioQueue slot accounting and prepared renderer diagnostics on arm64 macOS.",
+  "build": {
+    "clean_commit": "6a8bc79db97bb76093db4cd95d4816681ac83d33",
+    "macos": "27.2.1 (26B131)",
+    "sdk": "macOS 27.2 (26B118)",
+    "xcode": "27.2 (27B52)",
+    "target": "aarch64-apple-darwin",
+    "deployment_target": "26.0",
+    "rustc": "1.98.1 (48a229cea 2026-09-01)",
+    "profile": "Unoptimized Cargo test, two build jobs, incremental compilation disabled. The test executions each used one test thread.",
+    "coreaudio_libtest_sha256": "3b54d5fbd828d6f9c6c9cec6e78dfb7ff3a485712b41b10f817923f1e02265d3",
+    "renderer_libtest_sha256": "93e68ff86ceebe611e6f4f5f1bd8d0691a39ae461a123617efd72743d9ff2ac7",
+    "cargo_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "measurement_files_sha256": {
+      "crates/earph-coreaudio/src/playback/native.rs": "b1704929facc2b04f508a0fb95c994de152fb6e963e58810a0eefd631b196ccb",
+      "crates/earph-coreaudio/src/playback/native/tests.rs": "2470e357875be14c87a04eba27fec2c75a9154d271218f74d9d24b6970211ad3",
+      "crates/earph-coreaudio/src/playback/native/timing.rs": "a9c36fcecae862240f20476e9f89e6d5d80ffacab846d1fd0ab98ded0ba3f7dd",
+      "crates/earph-coreaudio/src/playback/system.rs": "5b13bd2dad08b799956243df1722a666e39334335bc5ef9238004021dfa6c5df",
+      "crates/earph-coreaudio/src/playback/system/native.rs": "dd901d6732092043781f6cb63c82a1116992274f9d5c6f7dcc48b65787d2cbce",
+      "crates/earph-coreaudio/src/playback/system/tests.rs": "c98e10d357d79a2f7080cccca65f0ce13e36fe9ed95ff8f3a0067bf1c47145c7",
+      "crates/earph-coreaudio/src/playback/tests.rs": "c80f6ef8da64c22fa3e65dd32cb03a4b61921a8f9e7cb2f2067a27e34b2cf001",
+      "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4",
+      "crates/earph-engine/tests/render_bridge.rs": "aa2339598e8e0036ee35bddb674f950f6d0ac4b0ad627570d1bfb3c352f3ffe0",
+      "crates/earph-engine/src/render.rs": "e479f02587dbcd925dee278be2647c9424612229fb39908f04e42a377c64ec32"
+    }
+  },
+  "baseline": {
+    "source_commit": "7853cdb78852bdf85394cf511c20046e29c81aae",
+    "same_coreaudio_sources_as_parent": true,
+    "observation": "The exact AudioQueue allocation test selected zero tests on Mac because its test had a non-macOS condition.",
+    "change": "The native HAL fixtures now use the existing shared test allocator. The same slot and clock test runs on Mac. Three test source files changed.",
+    "build_note": "The baseline emitted a toolchain warning while stripping debug information. Both final test binaries built with stripping explicitly disabled and no warnings."
+  },
+  "allocator": {
+    "kind": "Rust global allocator wrapping System. Thread-local counters measure only the marked closure. A reallocation counts as one allocation and one free.",
+    "preparation": "The fixtures create and populate the ring, PCM samples, AudioBufferList and slot tables before enabling counters.",
+    "positive_control": "The prepared renderer test observed a positive allocation count for a deliberately allocated Vec and a positive free count when it dropped."
+  },
+  "measured": {
+    "hal_io_proc": {
+      "boundary": "Production HAL callback ABI invoked synchronously with SDK AudioTimeStamp and AudioBufferList structures backed by test-owned memory.",
+      "invocations_from_fixture_cases": {
+        "timestamp_flags_and_invalidation": 3,
+        "reentrant_guard_already_held": 1,
+        "stereo_payload_then_underrun": 2,
+        "invalid_buffer_shapes": 6,
+        "channel_change": 1
+      },
+      "total_invocations": 13,
+      "allocations_per_call": 0,
+      "frees_per_call": 0,
+      "readback": "The first call delivered two exact packed 24-bit stereo frames. Underrun silenced the output. Reentry produced silence without advancing consumption or publishing a payload timestamp."
+    },
+    "hal_observers": {
+      "zero_count_windows": 5,
+      "allocations_per_window": 0,
+      "frees_per_window": 0,
+      "operations": [
+        "Two reads of actual ring storage, 24 and 32 bytes on the two routes.",
+        "One recording of the current timing generation.",
+        "One property-listener invocation after underrun and one after the old ring was freed."
+      ]
+    },
+    "audioqueue": {
+      "boundary": "The production Slots::release routine and Clock::observe ran together in the marked closure.",
+      "allocations": 0,
+      "frees": 0,
+      "claimed_and_acquired_frames": 2,
+      "observed_queue_time": 1.5,
+      "observed_integer_position": 1,
+      "limits": "The test calls slot accounting directly. It does not enter the full AudioQueue release trampoline or query a running queue."
+    },
+    "prepared_renderer": {
+      "zero_count_windows": 2,
+      "allocations_per_window": 0,
+      "frees_per_window": 0,
+      "operations": [
+        "After preparation, process and pack PCM, drain the delay, change generations and cancel.",
+        "After one silent warmup frame, reject an out-of-bound input and preserve the exact diagnostic on finish and a repeated process call."
+      ]
+    }
+  },
+  "other_native_assertions": [
+    "HAL and AudioQueue reservations survived uncertain teardown and released after confirmed teardown. These tests used already settled fixture outcomes.",
+    "Duplicate slot release and counter exhaustion latched faults. Partial slot reuse preserved its acquisition frontier.",
+    "A notified device change rejected future submission. A late notification left the new generation usable."
+  ],
+  "tests": {
+    "earph-coreaudio": [
+      "playback::native::tests::actual_ring_audio_storage_is_observable_without_sdk_calls_or_heap_work",
+      "playback::native::tests::sdk_output_timestamps_require_valid_flags_and_are_invalidated_between_starts",
+      "playback::native::tests::only_the_current_generation_last_payload_buffer_controls_scheduled_completion",
+      "playback::native::tests::overlapping_sdk_callbacks_fault_without_publishing_delivery_or_timestamps",
+      "playback::native::tests::sdk_callback_delivers_owned_frames_and_silences_after_underflow",
+      "playback::native::tests::sdk_callback_shape_errors_retain_their_actual_first_reason",
+      "playback::native::tests::sdk_callback_rejects_planar_or_changed_channels_with_silence",
+      "playback::native::tests::observed_device_changes_disable_callbacks_and_reject_future_submission",
+      "playback::native::tests::late_notification_outlives_freed_ring_and_cannot_fault_a_new_generation",
+      "playback::native::tests::hal_reservation_survives_uncertain_teardown_and_releases_after_confirmed_teardown",
+      "playback::system::tests::slot_callback_accounting_and_clock_observation_allocate_nothing",
+      "playback::system::tests::partial_slots_reuse_only_after_acquisition_and_do_not_advance_restart_clock",
+      "playback::system::tests::duplicate_release_and_counter_overflow_latch_faults",
+      "playback::system::native::tests::queue_reservation_survives_uncertain_disposal_and_releases_after_confirmed_disposal"
+    ],
+    "earph-engine_render_bridge": [
+      "prepared_numeric_spans_and_native_packing_allocate_and_free_nothing",
+      "input_bound_failure_and_repeated_diagnostics_allocate_and_free_nothing"
+    ],
+    "passed": 16,
+    "failed": 0,
+    "coreaudio_transcript_sha256": "f8e6719c332869ad7eaaf663a5e7057fc6a6b1aedd0008e8f3756a05d153f553",
+    "renderer_transcript_sha256": "c0ac5d510b6d4a664d7c8f799e785a3db0736b929e5da89d7b47f72d03d2400a"
+  },
+  "reproduce": {
+    "checkout": "6a8bc79db97bb76093db4cd95d4816681ac83d33",
+    "environment": {
+      "MACOSX_DEPLOYMENT_TARGET": "26.0",
+      "CARGO_BUILD_JOBS": "2",
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_DEV_STRIP": "none",
+      "CARGO_PROFILE_TEST_STRIP": "none"
+    },
+    "setup": "Use the recorded Apple SDK and Rust toolchain. Populate the locked Cargo dependencies for offline use.",
+    "commands_per_test": [
+      "For each name in tests.earph-coreaudio, run cargo test --locked --offline -p earph-coreaudio --lib NAME -- --exact --test-threads=1.",
+      "For each name in tests.earph-engine_render_bridge, run cargo test --locked --offline -p earph-engine --test render_bridge NAME -- --exact --test-threads=1."
+    ],
+    "check": "Each command must report exactly one passed test. A zero-test filter does not qualify."
+  },
+  "limits": [
+    "The allocator covers Rust operations on the marked calling thread. No native heap interposition, syscall trace, lock-wait measurement, callback duration or deadline measurement ran.",
+    "Reentry used an already-held callback guard. Teardown used recorded success or uncertainty. The tests neither registered hardware nor started an audio queue.",
+    "The renderer diagnostic case repeats one fault in memory. A slow or disconnected foreign observer, saturated diagnostics, graph replacement and a complete playback/seek session remain unqualified here.",
+    "No real-time scheduling, physical device, native Core Audio service dispatch, or synthetic system load participated."
+  ]
+}
