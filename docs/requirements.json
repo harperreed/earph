@@ -1405,7 +1405,8 @@
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
-        "evidence/safety/fixed-arming-read-macos-20261126/verification.json"
+        "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "evidence/desktop/rust-compiled-node-details-20261126.json"
       ]
     },
     {
@@ -1547,7 +1548,8 @@
         "evidence/diagnostics/signal-path-comparison-20261124.json",
         "evidence/diagnostics/native-signal-path-20261124.json",
         "evidence/desktop/macos-signal-path-formats-20261126.json",
-        "evidence/desktop/macos-compiled-signal-path-20261126.json"
+        "evidence/desktop/macos-compiled-signal-path-20261126.json",
+        "evidence/desktop/rust-compiled-node-details-20261126.json"
       ]
     },
     {
@@ -2859,7 +2861,8 @@
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
-        "evidence/safety/fixed-arming-read-macos-20261126/verification.json"
+        "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "evidence/desktop/rust-compiled-node-details-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2880,7 +2883,8 @@
         "evidence/diagnostics/signal-path-comparison-20261124.json",
         "evidence/diagnostics/native-signal-path-20261124.json",
         "evidence/desktop/macos-signal-path-formats-20261126.json",
-        "evidence/desktop/macos-compiled-signal-path-20261126.json"
+        "evidence/desktop/macos-compiled-signal-path-20261126.json",
+        "evidence/desktop/rust-compiled-node-details-20261126.json"
       ],
       "requirement_ids": [
         "OBS-01",
