@@ -19,6 +19,7 @@ pub struct GuiApp {
     pub(super) controller: GuiController,
     pub(super) runtime: String,
     pub(super) executable: String,
+    pub(super) native_executable: Option<PathBuf>,
     pub(super) file: String,
     pub(super) folder: String,
     pub(super) output: output::Draft,
@@ -39,11 +40,8 @@ impl GuiApp {
         controller.wake_on_reply = Some(std::sync::Arc::new(move || context.request_repaint()));
         let mut app = Self::new(controller);
         if let Some(runtime) = runtime.and_then(|path| path.into_os_string().into_string().ok()) {
-            app.runtime.clone_from(&runtime);
-            app.controller.handle(UiIntent::Launch {
-                runtime,
-                executable: executable(&app.executable),
-            });
+            app.runtime = runtime;
+            app.launch_owner();
             if app.controller.error().is_none() {
                 app.view = View::Queue;
             }
@@ -51,16 +49,19 @@ impl GuiApp {
         app
     }
     pub fn new(controller: GuiController) -> Self {
-        let executable = std::env::current_exe()
+        let path = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|p| p.join("earph-engine")))
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+            .unwrap_or_default();
+        let (executable, native_executable) = match path.into_os_string().into_string() {
+            Ok(text) => (text, None),
+            Err(path) => (String::new(), Some(PathBuf::from(path))),
+        };
         Self {
             controller,
             runtime: String::new(),
             executable,
+            native_executable,
             file: String::new(),
             folder: String::new(),
             output: output::Draft::default(),
@@ -74,6 +75,16 @@ impl GuiApp {
             applied_theme: None,
             confirm_shutdown: false,
         }
+    }
+    pub(super) fn launch_owner(&mut self) {
+        let executable = match &self.native_executable {
+            Some(path) if self.executable.is_empty() => path.clone(),
+            _ => PathBuf::from(&self.executable),
+        };
+        self.controller.handle(UiIntent::Launch {
+            runtime: self.runtime.clone(),
+            executable,
+        });
     }
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         if self.applied_theme != Some(self.dark) {
@@ -172,9 +183,6 @@ pub(super) fn field(ui: &mut egui::Ui, label: &str, id: &str, text: &mut String,
             .desired_width(f32::INFINITY),
     )
     .labelled_by(label.id);
-}
-pub(super) fn executable(text: &str) -> PathBuf {
-    PathBuf::from(text)
 }
 
 #[cfg(test)]

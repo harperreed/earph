@@ -1,9 +1,6 @@
 // ABOUTME: Presents explicit owner attachment, launch, disconnect, and shutdown controls.
 // ABOUTME: Keeps runtime paths and executable drafts separate from connection observations.
-use super::{
-    GuiApp, UiIntent,
-    app::{executable, field},
-};
+use super::{GuiApp, UiIntent, app::field};
 use eframe::egui;
 
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
@@ -25,6 +22,9 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         &mut app.executable,
         4096,
     );
+    if app.native_executable.is_some() {
+        ui.label("Leave the executable blank to use the engine beside this app.");
+    }
     ui.label(
         "Start local engine launches this exact executable. Attachment never starts an engine.",
     );
@@ -42,10 +42,7 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             .add_enabled(can_attach, egui::Button::new("Start local engine"))
             .clicked()
         {
-            app.controller.handle(UiIntent::Launch {
-                runtime: app.runtime.clone(),
-                executable: executable(&app.executable),
-            });
+            app.launch_owner();
         }
         if ui
             .add_enabled(
