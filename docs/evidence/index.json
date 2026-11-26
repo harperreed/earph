@@ -1484,6 +1484,10 @@
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/listening-mode-switch.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -4177,6 +4181,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/listening-mode-switch.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
         "scope": "scoped"
       }
     ],

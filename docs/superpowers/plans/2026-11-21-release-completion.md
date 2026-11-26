@@ -22,6 +22,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- A track that Earph wrongly refused now plays through a mixed-rate profile at its exact memory limits. The private Linux output matched all 2,296 expected stereo frames. [Playback regression](../../evidence/dsp/ac32-linux-20261126/profile-memory-admission.json)
+
 - The same imported room correction stayed selected across three latency modes. A 255-frame limit left Balanced active. At 256 frames, Low Latency played all 1,283 output frames as expected. [Profile switch and captured audio](../../evidence/dsp/ac32-linux-20261126/listening-mode-switch.json)
 
 - The Mac and Linux inspectors show formats and reported delays for each conversion. Both rendered two recorded paths. Mixed-rate per-node details remain open. [Stage formats and timing](../../evidence/desktop/inspector-stage-timing-20261126.json)
