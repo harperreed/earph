@@ -4,6 +4,7 @@ use super::dsd_reader::{Opening, Packet, Reader};
 use super::*;
 use earph_core::dop::*;
 
+const SHARED_ENTRY_BYTES: usize = size_of::<QueueEntry>() + 2 * size_of::<usize>();
 const INVALID: EngineError =
     EngineError::new(ErrorCode::AssetInvalid, "invalid DSD source frontier");
 pub(super) const INCOMPATIBLE: EngineError = EngineError::new(
@@ -26,7 +27,7 @@ fn public_submission_authority(_: &SessionSnapshot) -> Result<SubmissionAuthorit
     Err(UNQUALIFIED)
 }
 struct Track {
-    entry: QueueEntry,
+    entry: Arc<QueueEntry>,
     file: Reader,
     format: DsdSourceFormat,
     total: u64,
@@ -80,12 +81,12 @@ struct SourceFiles {
     limit: usize,
 }
 impl SourceFiles {
-    fn opening(&self, entry: QueueEntry, epochs: Epochs, position: Option<u64>) -> Opening {
+    fn opening(&self, entry: Arc<QueueEntry>, epochs: Epochs, position: Option<u64>) -> Opening {
         Opening::new(entry, epochs, self.cancel.clone(), self.limit, position)
     }
     fn open(
         &self,
-        entry: QueueEntry,
+        entry: Arc<QueueEntry>,
         epochs: Epochs,
         position: Option<u64>,
         events: &SyncSender<Event>,
@@ -122,14 +123,14 @@ enum QueueAccess {
 }
 
 pub(super) struct EntrySpan {
-    entry: QueueEntry,
+    entry: Arc<QueueEntry>,
     total: u64,
     start_frame: u64,
     source_start: u64,
     end_frame: u64,
 }
 struct SourceCursor {
-    entry: QueueEntry,
+    entry: Arc<QueueEntry>,
     total: u64,
     position: u64,
 }
@@ -215,7 +216,11 @@ impl DsdPlayback {
             .iter()
             .position(|e| &e.id == selected)
             .ok_or(FAILED)?;
+        // The selected entry, the submitted entry and one acknowledged job on each
+        // of the two decoder lanes can outlive their slots in the input vector.
+        let header_entries = (entries.len() - index).min(4);
         let metadata = PlanView::storage_bytes(&entries, entries.capacity())
+            .and_then(|n| n.checked_add(header_entries * SHARED_ENTRY_BYTES))
             .and_then(|n| n.checked_add(size_of::<Self>()))
             .ok_or(INVALID)? as u64;
         let spans = Vec::with_capacity(256);
@@ -239,14 +244,16 @@ impl DsdPlayback {
             cancel: cancel.clone(),
             limit: 4096.min(period.checked_mul(2).ok_or(INVALID)?),
         };
+        let mut remaining = entries.into_iter().skip(index);
+        let selected = Arc::new(remaining.next().ok_or(FAILED)?);
         let mut expected = None;
-        for entry in &entries[index..] {
-            let track = files.open(entry.clone(), epochs, None, events)?;
+        for entry in std::iter::once(selected.clone()).chain(remaining.map(Arc::new)) {
+            let track = files.open(entry, epochs, None, events)?;
             if expected.is_some_and(|format| format != track.format) {
                 item(
                     events,
                     epochs,
-                    &entry.id,
+                    &track.entry.id,
                     PreparationStatus::Failed {
                         code: INCOMPATIBLE.code,
                     },
@@ -255,7 +262,7 @@ impl DsdPlayback {
             }
             expected = Some(track.format);
         }
-        let current = files.open(entries[index].clone(), epochs, Some(0), events)?;
+        let current = files.open(selected, epochs, Some(0), events)?;
         let format = current.format;
         let accepted = SourceCursor {
             entry: current.entry.clone(),
@@ -338,8 +345,10 @@ impl DsdPlayback {
             .chain(std::iter::once(&self.accepted.entry))
             .chain(self.spans.iter().map(|span| &span.entry));
         for entry in entries {
+            // Charge the shared allocation even when another retained span also owns it.
             metadata = metadata
-                .checked_add(entry.path.capacity())
+                .checked_add(SHARED_ENTRY_BYTES)
+                .and_then(|n| n.checked_add(entry.path.capacity()))
                 .and_then(|n| n.checked_add(entry.id.capacity_bytes()))
                 .ok_or(INVALID)?;
         }
@@ -411,7 +420,7 @@ impl DsdPlayback {
                     Err(std::sync::TryLockError::Poisoned(_)) => return Err(FAILED),
                 },
             };
-            let next = view.following(&self.current.entry.id);
+            let next = view.following_shared(&self.current.entry.id);
             let active = &self.current.entry.id;
             let reserved = next.as_ref().map(|entry| &entry.id);
             let active_changed = view.active.as_ref() != Some(active);
@@ -909,7 +918,9 @@ mod tests {
             .unwrap();
         let held = entries[1].clone();
         view.lock().unwrap().replace_entries(entries);
-        let mut opening = current.files.opening(held, current.epochs(), Some(0));
+        let mut opening = current
+            .files
+            .opening(held.into(), current.epochs(), Some(0));
         let (entered, release, exited) = opening.hold_open();
         current.opening = Some(opening);
         let deadline = Instant::now() + Duration::from_secs(2);
@@ -951,6 +962,83 @@ mod tests {
         );
         release.send(()).unwrap();
         exited.recv_timeout(Duration::from_secs(2)).unwrap();
+    }
+
+    #[test]
+    fn header_scan_accounts_for_both_occupied_lanes_before_opening_a_source() {
+        let Some(directory) = isolate(
+            "worker::dsd::tests::header_scan_accounts_for_both_occupied_lanes_before_opening_a_source",
+        ) else {
+            return;
+        };
+        let path = directory.join("unopened.dff");
+        let (mut settings, entries, view) =
+            fixture(&[path.clone(), path.clone(), path.clone(), path], "capture");
+        let insufficient = PlanView::storage_bytes(&entries, entries.capacity()).unwrap()
+            + size_of::<DsdPlayback>()
+            + 256 * size_of::<EntrySpan>()
+            + DSD_WORKING_BYTES
+            + local_decode::STORAGE_BYTES as usize
+            + 3 * SHARED_ENTRY_BYTES;
+        settings.snapshot.profile_storage_bytes = ((256 << 20) - insufficient) as u64;
+        let (events, receiver) = mpsc::sync_channel(16);
+        let mut pool = None;
+        let result = DsdPlayback::prepare_with_decoders(
+            settings,
+            entries,
+            Arc::default(),
+            view,
+            Arc::default(),
+            &events,
+            &mut pool,
+        );
+        assert_eq!(
+            result.err().unwrap().code,
+            ErrorCode::ResourceBudgetExceeded
+        );
+        assert!(pool.is_none());
+        assert!(receiver.try_iter().next().is_none());
+        assert!(!directory.join("capture.dop").exists());
+    }
+
+    #[test]
+    fn active_dsd_budget_includes_the_shared_queue_entry_allocation() {
+        let Some(directory) = isolate(
+            "worker::dsd::tests::active_dsd_budget_includes_the_shared_queue_entry_allocation",
+        ) else {
+            return;
+        };
+        let path = directory.join("one.dff");
+        std::fs::write(&path, containers::dff(&[0x69; 256], 2_822_400)).unwrap();
+        let (settings, entries, view) = fixture(&[path], "capture");
+        let (events, _receiver) = mpsc::sync_channel(16);
+        let mut owner = DsdPlayback::prepare(
+            settings,
+            entries,
+            Arc::default(),
+            view,
+            Arc::default(),
+            &events,
+        )
+        .unwrap();
+        let span = &owner.spans[0];
+        assert!(Arc::ptr_eq(&span.entry, &owner.current.entry));
+        assert!(Arc::ptr_eq(&span.entry, &owner.accepted.entry));
+        assert!(owner.settings.snapshot.observation.dsd().is_none());
+        let held_text = span.entry.path.capacity() + span.entry.id.capacity_bytes();
+        let inline_and_text = size_of::<DsdPlayback>()
+            + owner.spans.capacity() * size_of::<EntrySpan>()
+            + 3 * held_text
+            + DSD_WORKING_BYTES
+            + local_decode::STORAGE_BYTES as usize;
+        owner.settings.snapshot.profile_storage_bytes = ((256 << 20) - inline_and_text) as u64;
+        assert_eq!(
+            owner.admit_memory(0).unwrap_err().code,
+            ErrorCode::ResourceBudgetExceeded
+        );
+        owner.settings.snapshot.profile_storage_bytes -= 1024;
+        assert!(owner.admit_memory(0).is_ok());
+        assert!(!directory.join("capture.dop").exists());
     }
 
     #[test]

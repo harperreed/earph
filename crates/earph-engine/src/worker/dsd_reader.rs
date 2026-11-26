@@ -78,7 +78,7 @@ enum Reply {
 }
 
 pub(super) struct Job {
-    entry: QueueEntry,
+    entry: Arc<QueueEntry>,
     epochs: Epochs,
     position: Option<u64>,
     limit: usize,
@@ -158,7 +158,7 @@ pub(super) struct Reader {
 }
 
 pub(super) struct Opening {
-    pub(super) entry: QueueEntry,
+    pub(super) entry: Arc<QueueEntry>,
     job: Option<Box<Job>>,
     reader: Option<Reader>,
     deadline: Option<Instant>,
@@ -166,7 +166,7 @@ pub(super) struct Opening {
 
 impl Opening {
     pub(super) fn new(
-        entry: QueueEntry,
+        entry: Arc<QueueEntry>,
         epochs: Epochs,
         cancel: Arc<AtomicBool>,
         limit: usize,
@@ -305,7 +305,7 @@ mod tests {
         let (settings, entries, _) = fixture(&[path], "capture");
         let cancelled = Arc::new(AtomicBool::new(false));
         let mut opening = Opening::new(
-            entries[0].clone(),
+            Arc::new(entries[0].clone()),
             settings.snapshot.epochs,
             cancelled.clone(),
             2,
