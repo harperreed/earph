@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "evidence_id": "renderer-progress-pressure-macos-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": ["ARCH-05"],
+  "acceptance_ids": ["AC-05"],
+  "status": "partial",
+  "scope": "The HTTP PCM worker publishes period observations and lifecycle transitions to a bounded internal FIFO.",
+  "baseline": {
+    "source_commit": "0fba9767795f3950ddf904902472e3e59462b338",
+    "setup": "The regression extracted the existing blocking event publication into NetworkEvents::publish without changing its behavior.",
+    "result": "An undrained channel blocked the producer before it could enqueue its cancellation outcome. The two-second watchdog expired.",
+    "test_output_sha256": "b1f0033c5828d4813e0bf17c42cd3eadc3c5d8d48a13ec96c114800eb569a53a"
+  },
+  "fixed": {
+    "source_commit": "8f2b74fce2bed3047f5bb94142fc37d9b4aba5e8",
+    "platform": "arm64 macOS",
+    "command": "cargo test --locked -p earph-engine --lib worker::network::tests",
+    "test_log_sha256": "1ba0f9f29fe0761e29c8308e710ed184f242db6155c7cabe06e2562e2fee23b3",
+    "test_log_includes": "Three passing tests and cargo clippy --locked -p earph-engine --all-targets -- -D warnings.",
+    "held_receiver": "With capacity two and no reads, the publisher returned after 64 progress reports and one typed lifecycle failure. The queue contained the first progress sample followed by that exact failure.",
+    "full_lifecycle_fifo": "With capacity one, a queued Started event survived a progress attempt. After the host took Started, it received a newer progress sample. Disconnect returned an error.",
+    "counter_accounting": "Source inspection traced the HTTP worker through stream_progress to refresh_network_counters. Native counters and DSP positions update before testing whether the previous sample is still queued."
+  },
+  "limits": [
+    "These tests drive the actual worker publication path with typed observations. They open no output, connect no controller and render no samples.",
+    "A FIFO full of distinct reliable lifecycle events is outside this telemetry result.",
+    "The run did not instrument allocation, thread deadlines, native callbacks or the entire worker."
+  ]
+}
