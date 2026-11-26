@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "source_commit": "c2f0a74b5ade84ace5c6e4a2d534b8f6031889c4",
+  "scope": "Serial Linux workspace verification of exercised ALSA capability reporting and explicit DSP latency ceilings.",
+  "verification": {
+    "format": "pass",
+    "strict_workspace_clippy": "pass",
+    "engine_build": "pass",
+    "test_summaries": 208,
+    "passed_test_results": 2223,
+    "failed_test_results": 0,
+    "ignored_test_results": 23,
+    "count_note": "Rust summaries include child test processes.",
+    "cases": [
+      "offline_src_validation_enforces_declared_preparation_and_latency_limits",
+      "live_profile_with_known_delay_compares_the_exact_frame_ceiling",
+      "catalog_restores_and_replaces_a_previously_saved_src_latency_ceiling",
+      "opened_and_exercised_records_require_their_own_wire_shapes",
+      "exercised_evidence_requires_healthy_native_progress_and_survives_restart"
+    ],
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 519,
+        "records": 218,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "hashes": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "b8ce148ab5b6d56d2ccff4ea173cea6b6d5560722e5a93e569f206da4172e8ff",
+      "build.log": "d289f225411a94348a9157ba151e0f0fb7c2c6e1b811c8baae4bd8b55f05317f",
+      "workspace.log": "88df88e6bd6c702967422b3c33c181b898bc410e1a84737fe333d341cb76cc22"
+    }
+  },
+  "mac_cross_check": {
+    "source_commit": "cb960060c1b7d63f5f7656aa9617660ca68eb65d",
+    "checked": "earph-core, earph-engine and earph-desktop libraries and binaries",
+    "native_callback": "One in-memory CoreAudio callback case passed.",
+    "log_sha256": "d00835963a9112eeafd748b74c57931974ff746a93abdef49618d01dea2c754d"
+  },
+  "omitted_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": "The shared Linux desktop excludes both installer process-kill sweeps. Physical output qualification remains open."
+}
