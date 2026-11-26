@@ -93,5 +93,36 @@
     "Apple TN3179 documents automatic local-network access for command-line tools launched in Terminal or over SSH. Other launch contexts use their own privacy state."
   ],
   "platform_reference": "https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy",
-  "native_scope_status": "pass"
+  "native_scope_status": "pass",
+  "clean_integrated_rerun": {
+    "source_commit": "84fbc16cde076492bf67dd5956eccab2a3246f73",
+    "source_dirty": false,
+    "cli_sha256": "0b0cc0de126cd572913885f50c09d820f6769d722681701877d658e920ccd3df",
+    "target": "aarch64-apple-darwin",
+    "macos": "27.2.1",
+    "rustc": "1.98.1",
+    "tests_passed": [
+      "only_one_complete_path_is_usable",
+      "browse_callbacks_keep_only_current_services_on_the_requested_interface",
+      "selected_loopback_resolves_the_owned_service_and_respects_cancellation",
+      "txt_requires_one_complete_case_insensitive_path"
+    ],
+    "strict_clippy": "pass",
+    "locked_offline_build": "pass",
+    "cli_observations": {
+      "missing_interface_exit": 2,
+      "unavailable_interface_exit": 3,
+      "elapsed_ms": 5010,
+      "urls": [
+        "ws://10.77.0.41:39171/owned",
+        "ws://[fd74:6573:7400::41]:39171/owned-v6"
+      ],
+      "sigint_exit": 130,
+      "sigint_ms": 3,
+      "runtime_created": false,
+      "loopback_registrations": 7
+    },
+    "build_and_test_log_sha256": "eca44c6823f174bb3203c20d3b8d993a5f6d712e48e1e0a32b2aff5eac51f5c2",
+    "cli_observation_log_sha256": "f5d7bfc8a67bdbdd0ef4c2e311e790b03febe06f9337136c56c3a0a835db1957"
+  }
 }
