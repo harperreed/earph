@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "scope": "Standalone live object owners in the four linker maps of the previously verified unsigned arm64 macOS package.",
+  "declared_source_commit": "bb72df02372530d1bda6e40c0a4c52d094a895d7",
+  "package_manifest_sha256": "f7857aeed23aa162078bf0de08264d93ef3876ce02147b2c82cc6597f16f1c51",
+  "frozen_inventory": {
+    "path": "verification.json",
+    "sha256": "48249a0883e5fe8d004b8122f4090b55e8979082980e4919c178cafa42e78789"
+  },
+  "products": {
+    "earph": {
+      "standalone": 7,
+      "product_codegen_units": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "compiler_allocator_shims": 1,
+      "serde_names_in_codegen_symbols": [
+        "serde_core",
+        "serde_json"
+      ]
+    },
+    "earph-engine": {
+      "standalone": 3,
+      "product_codegen_units": [
+        0,
+        1
+      ],
+      "compiler_allocator_shims": 1,
+      "serde_names_in_codegen_symbols": [
+        "serde_core",
+        "serde_json"
+      ]
+    },
+    "earph-desktop": {
+      "standalone": 12,
+      "authored_swift_sources": [
+        "ContentView.swift",
+        "ControllerStore.swift",
+        "CorrectionView.swift",
+        "DiagnosticsView.swift",
+        "EarphApp.swift",
+        "NativeTextEditor.swift",
+        "PairedServerSetup.swift",
+        "Presentation.swift",
+        "ProfilesView.swift",
+        "WorkflowViews.swift"
+      ],
+      "generated_swift_sources": [
+        "earph_desktop.swift",
+        "earph_ffi.swift"
+      ]
+    },
+    "earph-credential-helper": {
+      "standalone": 3,
+      "product_codegen_units": [
+        0,
+        1
+      ],
+      "compiler_allocator_shims": 1,
+      "serde_names_in_codegen_symbols": [
+        "serde_core",
+        "serde_json"
+      ]
+    }
+  },
+  "origin_evidence": [
+    "The three Rust binaries name 10 product code-generation units and three compiler allocator shim objects. Each shim owns five live allocator entries. Serde names appear in all three products’ code-generation units.",
+    "Ten desktop object basenames match all ten Swift files under macos/Sources/Earph at the declared source revision. The objects have live Swift symbols.",
+    "The other two desktop object basenames match the Earph desktop and FFI binding modules. Their live symbols include RustBuffer. Both crates invoke uniffi::setup_scaffolding!() in src/lib.rs.",
+    "scripts/build-macos-desktop builds earph-bindgen, generates Swift bindings from the desktop library and passes both generated and authored Swift files to swiftc. crates/earph-ffi/src/bin/earph-bindgen.rs invokes uniffi::uniffi_bindgen_main().",
+    "Cargo.lock pins uniffi and uniffi_bindgen to 0.32.2. The dependency inventory also lists uniffi_bindgen 0.32.2, serde_core 1.0.229 and serde_json 1.0.154."
+  ],
+  "verification": {
+    "reader": "read-standalone.mjs",
+    "reader_sha256": "47eaff75e774104e1c76b266598bfd66783ba954f08b2f014b364411fbaed92d",
+    "command": "node docs/evidence/packaging/macos-static-objects-20261126/read-standalone.mjs PRIVATE_MAP_DIRECTORY",
+    "inputs": [
+      "earph.map",
+      "earph-engine.map",
+      "desktop.map",
+      "earph-credential-helper.map"
+    ],
+    "procedure": "Provide the four retained maps. The reader checks all map digests, positive-sized symbol ranges in __TEXT,__text and live-owner counts against verification.json before printing the per-product classification.",
+    "stdout_sha256": "9b82da8ff0881a81d860729823d9ed5e5879970aefef4d13e348e5f9a4aa2b6b",
+    "standalone_owner_count": 25,
+    "temporary_object_files_available_at_recorded_paths": 0,
+    "negative_control": "Substituting the intact Engine map for the CLI map produced a digest error and no classification output."
+  },
+  "limits": [
+    "Map names and symbols identify compiler output categories. None of the 25 original temporary object files remained at the recorded paths for byte comparison.",
+    "A product code-generation unit can include dependency code. A Serde name in a symbol does not identify every source of its machine instructions.",
+    "The Swift binding categories follow from filenames, live bridge symbols and the source build recipe. This record does not attribute every generated instruction to a template or dependency.",
+    "The separate archived-member inventory retains its own byte comparisons. The two inventories cover live text owners for this candidate. Non-text sections, dynamic components, release candidates and legal notice decisions retain their separate checks."
+  ]
+}
