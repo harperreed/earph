@@ -366,7 +366,8 @@ fn output_widgets_label_drafts_and_keep_each_signal_action_explicit() {
         named(&tree, label);
     }
     for text in [
-        "Hardware volume: unsupported; readback unknown",
+        "Hardware volume control is unavailable.",
+        "Sampled driver gain unknown",
         "Selected output intent: none",
         "Opened backend: unknown",
         "Consent observed: false",

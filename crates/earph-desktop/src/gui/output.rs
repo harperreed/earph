@@ -230,6 +230,7 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     } else {
         ui.label("Selected output intent: unknown; no owner observation");
     }
+    ui.label("Hardware volume control is unavailable.");
     ui.label(app.controller.driver_gain_text());
     if ui
         .add_enabled(
