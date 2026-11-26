@@ -181,7 +181,7 @@ pub(super) struct DsdPlayback {
     finished: bool,
     started: bool,
     view: Arc<Mutex<PlanView>>,
-    progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+    progress: Arc<LocalProgress>,
     reservation: QueueReservation,
 }
 impl Drop for DsdPlayback {
@@ -195,7 +195,7 @@ impl DsdPlayback {
         entries: Vec<QueueEntry>,
         cancel: Arc<AtomicBool>,
         view: Arc<Mutex<PlanView>>,
-        progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+        progress: Arc<LocalProgress>,
         events: &SyncSender<Event>,
     ) -> Result<Self, EngineError> {
         if cancel.load(Ordering::Acquire) {
@@ -735,10 +735,9 @@ impl DsdPlayback {
                     if complete {
                         self.pending = None;
                     }
-                    let observation = LocalPlaybackObservation::from(self.observe()?);
-                    if let Ok(mut latest) = self.progress.try_lock() {
-                        *latest = Some((self.epochs(), observation));
-                    }
+                    let observation = self.observe()?;
+                    self.progress
+                        .publish(|| (self.epochs(), observation.into()));
                 }
                 None => output.wait()?,
             }

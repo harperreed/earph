@@ -18,7 +18,7 @@ fn rate_change() -> (Playback, SyncSender<Event>, Receiver<Event>) {
         entries,
         Arc::new(AtomicBool::new(false)),
         view,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();

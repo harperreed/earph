@@ -257,6 +257,28 @@ impl SourceTerminalToken {
     }
 }
 
+// One worker publishes and invalidates samples. The host only takes them.
+#[derive(Default)]
+pub(crate) struct LocalProgress {
+    slot: Mutex<Option<(Epochs, LocalPlaybackObservation)>>,
+    valid: AtomicBool,
+}
+impl LocalProgress {
+    fn publish(&self, sample: impl FnOnce() -> (Epochs, LocalPlaybackObservation)) {
+        if let Ok(mut slot) = self.slot.try_lock() {
+            *slot = Some(sample());
+            self.valid.store(true, Ordering::Release);
+        }
+    }
+    fn invalidate(&self) {
+        self.valid.store(false, Ordering::Release);
+    }
+    pub(crate) fn take(&self) -> Option<(Epochs, LocalPlaybackObservation)> {
+        let mut slot = self.slot.try_lock().ok()?;
+        slot.take().filter(|_| self.valid.load(Ordering::Acquire))
+    }
+}
+
 pub(crate) struct Worker {
     sender: SyncSender<(Action, u64)>,
     pub events: event_delivery::HostEvents,
@@ -269,7 +291,7 @@ pub(crate) struct Worker {
     shutting_down: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
     pub view: Arc<Mutex<PlanView>>,
-    pub progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+    pub progress: Arc<LocalProgress>,
 }
 impl Worker {
     pub fn spawn() -> Self {
@@ -281,7 +303,7 @@ impl Worker {
         let queued = Arc::new(AtomicUsize::new(0));
         let retiring = Arc::new(AtomicBool::new(false));
         let view = Arc::new(Mutex::new(PlanView::default()));
-        let progress = Arc::new(Mutex::new(None));
+        let progress = Arc::new(LocalProgress::default());
         let observations = progress.clone();
         let q = queued.clone();
         let v = view.clone();
@@ -589,7 +611,7 @@ struct Playback {
     input_peak: Option<f64>,
     output_peak: Option<f64>,
     modified: bool,
-    progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+    progress: Arc<LocalProgress>,
     // This last field retires the exact reservation after the output and source resources.
     reservation: QueueReservation,
 }
@@ -631,7 +653,7 @@ impl Playback {
         entries: Vec<QueueEntry>,
         cancel: Arc<AtomicBool>,
         view: Arc<Mutex<PlanView>>,
-        progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+        progress: Arc<LocalProgress>,
         events: &SyncSender<Event>,
     ) -> Result<Self, EngineError> {
         let profile_bytes = settings.snapshot.profile_storage_bytes;
@@ -711,7 +733,7 @@ impl Playback {
         current: &mut Option<Track>,
         cancel: Arc<AtomicBool>,
         view: Arc<Mutex<PlanView>>,
-        progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+        progress: Arc<LocalProgress>,
         events: &SyncSender<Event>,
         base: u64,
     ) -> Result<Self, EngineError> {
@@ -1760,9 +1782,8 @@ impl Playback {
     fn publish_local_progress(&mut self) -> Result<(), EngineError> {
         // The output and graph need their restart frontiers even when the host holds a sample.
         let counters = self.refresh_local_counters()?;
-        if let Ok(mut latest) = self.progress.try_lock() {
-            *latest = Some((self.epochs(), self.observation(counters).into()));
-        }
+        self.progress
+            .publish(|| (self.epochs(), self.observation(counters).into()));
         Ok(())
     }
     fn stage_stream(&mut self) -> Result<(), EngineError> {
@@ -2626,7 +2647,7 @@ fn run(
     (events, mut delivery): (SyncSender<Event>, event_delivery::Delivery),
     queued: Arc<AtomicUsize>,
     view: Arc<Mutex<PlanView>>,
-    progress: Arc<Mutex<Option<(Epochs, LocalPlaybackObservation)>>>,
+    progress: Arc<LocalProgress>,
     (retiring, shutting_down, pressure): (
         Arc<AtomicBool>,
         Arc<AtomicBool>,
@@ -2947,9 +2968,7 @@ fn run(
                         clear_reservation(&view, context);
                         clear_reservation(&view, current);
                     }
-                    if let Ok(mut latest) = progress.lock() {
-                        *latest = None;
-                    }
+                    progress.invalidate();
                     Ok(())
                 }
                 Action::StopSendspin => {
@@ -3137,9 +3156,7 @@ fn run(
                         retain_source_failure(&mut terminal, &attempted, error, None, &events);
                         continue;
                     }
-                    if let Ok(mut latest) = progress.lock() {
-                        *latest = None;
-                    }
+                    progress.invalidate();
                     if cancel.load(Ordering::Acquire) {
                         retain_source_failure(
                             &mut terminal,
@@ -3586,6 +3603,47 @@ pub(crate) mod tests {
         }
     }
     #[test]
+    fn local_start_and_retirement_can_finish_with_the_progress_reader_held() {
+        for start in [false, true] {
+            let mut worker = Worker::with_event_capacity(16);
+            let progress = worker.progress.clone();
+            let reader = progress.slot.lock().unwrap();
+            let action = if start {
+                Action::Start {
+                    settings: settings(true),
+                    entries: vec![],
+                    cancel: Arc::new(AtomicBool::new(true)),
+                }
+            } else {
+                Action::RetireSource
+            };
+            worker.send(action).unwrap();
+            worker
+                .send(Action::Stop(StopRequest {
+                    request_id: RequestId::new("stop-held-reader").unwrap(),
+                    settings: settings(true),
+                }))
+                .unwrap();
+            worker.send(Action::Shutdown).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !worker.join.as_ref().unwrap().is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(1));
+            }
+            let exited = worker.join.as_ref().unwrap().is_finished();
+            drop(reader);
+            assert!(
+                exited,
+                "source change held the worker behind a progress reader, start={start}"
+            );
+            assert!(
+                std::iter::from_fn(|| worker.events.try_recv().ok())
+                    .any(|event| matches!(event, Event::Stopped { .. })),
+                "Stop did not finish, start={start}"
+            );
+        }
+    }
+
+    #[test]
     fn held_lifecycle_fifo_preserves_order_and_accepts_stop_before_drain() {
         let mut worker = Worker::with_event_capacity(1);
         for stream in 1..=3 {
@@ -3840,7 +3898,7 @@ pub(crate) mod tests {
                 shutting_down: Arc::new(AtomicBool::new(false)),
                 join: None,
                 view: Arc::new(Mutex::new(PlanView::default())),
-                progress: Arc::new(Mutex::new(None)),
+                progress: Arc::default(),
             },
             receiver,
         )
@@ -3949,7 +4007,7 @@ pub(crate) mod tests {
             entries.clone(),
             Arc::new(AtomicBool::new(false)),
             view.clone(),
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events,
         )
         .unwrap();
@@ -4017,7 +4075,7 @@ pub(crate) mod tests {
             entries,
             Arc::new(AtomicBool::new(false)),
             view,
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events,
         )
         .unwrap();
@@ -4096,7 +4154,7 @@ pub(crate) mod tests {
             queue.snapshot().entries,
             Arc::new(AtomicBool::new(false)),
             Arc::new(Mutex::new(PlanView::default())),
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events,
         );
         assert_eq!(
@@ -4788,7 +4846,7 @@ pub(crate) mod tests {
             entries,
             Arc::new(AtomicBool::new(false)),
             view.clone(),
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events,
         )
         .unwrap();
@@ -5870,7 +5928,7 @@ pub(crate) mod tests {
             entries,
             Arc::new(AtomicBool::new(false)),
             view,
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events,
         )
         .unwrap();
@@ -6226,7 +6284,7 @@ pub(crate) mod tests {
                 current.settings.snapshot.muted = false;
                 current.set_gain().unwrap();
                 let progress = current.progress.clone();
-                let reader = progress.lock().unwrap();
+                let reader = progress.slot.lock().unwrap();
                 for _ in 0..256 {
                     assert!(!current.step(&events).unwrap());
                     if current.last_counters.submitted > 0 {
@@ -6250,9 +6308,8 @@ pub(crate) mod tests {
                         break;
                     }
                 }
-                let latest = progress.lock().unwrap();
-                let (_, LocalPlaybackObservation::Pcm(observation)) = latest.as_ref().unwrap()
-                else {
+                let latest = progress.take().unwrap();
+                let (_, LocalPlaybackObservation::Pcm(observation)) = latest else {
                     panic!("expected resumed PCM progress");
                 };
                 assert!(observation.submitted_frames > submitted);
@@ -6261,6 +6318,17 @@ pub(crate) mod tests {
                     current.last_counters.submitted
                 );
                 assert!(reads.get() > 0);
+                let sample_epochs = current.epochs();
+                progress.publish(|| (sample_epochs, (*observation).clone().into()));
+                let held = progress.slot.lock().unwrap();
+                progress.invalidate();
+                drop(held);
+                assert!(
+                    progress.take().is_none(),
+                    "retired sample was still visible"
+                );
+                progress.publish(|| (sample_epochs, LocalPlaybackObservation::Pcm(observation)));
+                assert!(progress.take().is_some(), "fresh sample was discarded");
             }
         }
         #[test]
@@ -6603,7 +6671,7 @@ pub(crate) mod tests {
             entries,
             Arc::new(AtomicBool::new(false)),
             view.clone(),
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events,
         )
         .unwrap();

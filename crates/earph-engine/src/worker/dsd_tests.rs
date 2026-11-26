@@ -129,7 +129,7 @@ fn steady_dsd_prefetch_keeps_the_published_active_identifier() {
         entries,
         Arc::new(AtomicBool::new(false)),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -203,7 +203,7 @@ fn held_queue_view_keeps_reserved_dsd_playing_and_adopts_a_late_append() {
         entries,
         Arc::new(AtomicBool::new(false)),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -259,7 +259,7 @@ fn held_queue_view_defers_muted_dsd_completion_until_the_empty_queue_is_confirme
         entries,
         Arc::new(AtomicBool::new(false)),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -297,7 +297,7 @@ fn friendly_entry_seek_cannot_reposition_the_next_dsd_track() {
         entries,
         Arc::new(AtomicBool::new(false)),
         view,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -362,7 +362,7 @@ fn real_worker_capture_preserves_both_rates_orders_short_periods_and_queue_joins
                 entries,
                 Arc::new(AtomicBool::new(false)),
                 view,
-                Arc::new(Mutex::new(None)),
+                Arc::default(),
                 &events,
             )
             .unwrap();
@@ -426,7 +426,7 @@ fn close_pause_seek_mute_cancel_and_failure_keep_accepted_bits_separate_from_dec
         entries,
         cancel.clone(),
         view,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -469,7 +469,7 @@ fn close_pause_seek_mute_cancel_and_failure_keep_accepted_bits_separate_from_dec
         entries,
         cancel.clone(),
         view,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -529,7 +529,7 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
                 entries,
                 Arc::new(AtomicBool::new(false)),
                 view,
-                Arc::new(Mutex::new(None)),
+                Arc::default(),
                 &events
             )
             .err()
@@ -548,7 +548,7 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
                 entries,
                 Arc::new(AtomicBool::new(false)),
                 view,
-                Arc::new(Mutex::new(None)),
+                Arc::default(),
                 &events
             )
             .err()
@@ -565,7 +565,7 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
             entries,
             Arc::new(AtomicBool::new(false)),
             view,
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             &events
         )
         .err()
@@ -580,7 +580,7 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
         entries,
         Arc::new(AtomicBool::new(false)),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -635,7 +635,7 @@ fn independent_streams_mute_and_cancellation_keep_distinct_native_boundaries() {
         entries_a,
         cancel.clone(),
         view_a,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -644,7 +644,7 @@ fn independent_streams_mute_and_cancellation_keep_distinct_native_boundaries() {
         entries_b,
         Arc::new(AtomicBool::new(false)),
         view_b,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -729,7 +729,7 @@ fn cancellation_after_read_discards_pending_carrier_before_native_open() {
         entries,
         cancel.clone(),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -772,7 +772,7 @@ fn a_cancelled_dsd_control_still_acknowledges_the_matching_stop_as_closed() {
         entries,
         cancel.clone(),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -838,7 +838,7 @@ fn stale_settings_do_not_retire_a_replacement_dsd_owner() {
         entries,
         Arc::new(AtomicBool::new(false)),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -1026,7 +1026,7 @@ fn scripted_takeover_close_failure_keeps_the_old_dsd_prefix_and_source_identity(
         entries.clone(),
         Arc::new(AtomicBool::new(false)),
         view.clone(),
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();
@@ -1239,7 +1239,7 @@ fn cancelled_dsd_close_failure_survives_before_the_queued_start_is_read() {
         entries,
         cancel.clone(),
         view,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         &events,
     )
     .unwrap();

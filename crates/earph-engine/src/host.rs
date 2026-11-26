@@ -237,11 +237,7 @@ pub(crate) fn serve(
                 return Ok(());
             }
         }
-        let progress = worker
-            .progress
-            .try_lock()
-            .ok()
-            .and_then(|mut latest| latest.take());
+        let progress = worker.progress.take();
         if let Some((epochs, observation)) = progress {
             advance(
                 &mut session,
