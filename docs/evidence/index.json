@@ -234,6 +234,10 @@
       {
         "record": "docs/evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/compatible-queue-join-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1773,6 +1777,10 @@
     "AC-05": [
       {
         "record": "docs/evidence/foundation/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/compatible-queue-join-linux-20261126.json",
         "scope": "scoped"
       }
     ],

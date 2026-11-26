@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": ["ARCH-05"],
+  "acceptance_ids": ["AC-05"],
+  "scope": "A compatible local PCM track joins while a control thread holds the queue lock. The native Linux ALSA file output uses a null slave.",
+  "test": "worker::tests::compatible_playback_uses_its_reserved_track_while_the_queue_is_locked",
+  "command": "cargo test --offline --locked -p earph-engine --lib worker::tests::compatible_playback_uses_its_reserved_track_while_the_queue_is_locked -- --exact",
+  "baseline": {
+    "product_source_commit": "574b83a33ae501b3442bdb836adc7982ad3da596",
+    "failure": "The worker waited for the queue lock before submitting any frame of the reserved second track. The test released the lock after its five-second watchdog expired.",
+    "test_output_sha256": "213df9da30a87e403b31c220a44db644112e851c25216c883e649900e7ad9371"
+  },
+  "fixed": {
+    "tested_source_commit": "3ec14f9201f54391716c960193c257bb561c8ea1",
+    "integrated_commit": "7957b696629fd74138419561276b473a3aaa4fbf",
+    "frames_per_track": [65, 65, 65],
+    "submitted_frames": 195,
+    "while_locked": "Playback advanced into track two and announced it as active without reserving track three.",
+    "after_unlock": "The worker reserved track three, reported its transition with no successor and finished all three tracks.",
+    "focused_test_output_sha256": "504a8c64f94c0fecccec79a3ab23feaf6cd15ba03eff604ba43ee2c3e20555b3",
+    "engine_library_tests": {
+      "passed": 333,
+      "failed": 0,
+      "ignored": 1,
+      "test_output_sha256": "a86d15b021803fe03631e04fac81f9ee63199fdbed0c9618c86019ee97f02525",
+      "scope": "Same production change. The final focused run also asserted the reservation event during the held lock."
+    }
+  },
+  "limits": "This test exercises the compatible, already reserved track. Worker allocation, event-channel pressure, other lock sites and physical output timing require separate evidence."
+}
