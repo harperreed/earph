@@ -164,6 +164,16 @@ Assign one subagent to the [progress dashboard](../../../dashboard/README.md) at
 Doctor Biz requested updates at milestones and hourly during active work. Send the subagent new evidence as it lands.
 Do not create another output owner, credential store, transport, requirement catalog, or progress page.
 
+## Open product decisions
+
+These choices affect public behavior or local data retention. Independent release work continues.
+
+- **Local IPC.** Decide whether to require an identical peer UID, including when a privileged peer connects.
+- **Mixed-rate graphs.** Decide how the public node status reports nodes that use different input and output rates.
+- **Diagnostic exports.** Decide whether the caller can explicitly attach exact qualification results to a reviewed redacted export.
+- **USB identity.** Decide whether an existing reviewed capture can follow a serial-numbered DAC to another USB port.
+- **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
+
 ## Gates that implementation cannot manufacture
 
 DSD requires endpoint-specific qualification before physical submission.
