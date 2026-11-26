@@ -4,6 +4,10 @@
   Use SPEC.md section 19 as the completion boundary and continue independent work around physical-evidence gates.
   See the [release execution plan](docs/superpowers/plans/2026-11-21-release-completion.md).
 
+- Use a fresh Cargo target for release qualification after switching revisions in a shared build directory.
+  Clippy once resolved older `earph-core` metadata and reported a missing `DriverGainLevels` type.
+  The same source passed workspace Clippy in a fresh target. Keep the original build log when this happens.
+
 - Core Audio System uses AudioQueue conversion; DirectHardware keeps strict HAL format and callback requirements.
   Map queue time through actual buffer schedules before retiring payload; raw queue time is not a payload count.
   In native qualification, a 256-frame client window fed slowly against the 48 kHz/512-frame device.
