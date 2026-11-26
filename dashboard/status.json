@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T10:17:33.699Z",
-  "headline": "The current unsigned Linux desktop cannot start on Ubuntu 24.04 or Debian 13.6.",
-  "focus": "A replacement package build is being staged on the Ubuntu 24.04 CI baseline. The decoder candidate passed native Mac checks. Its full scoped Linux run is still in progress.",
-  "summary": "Local main at 936577e passes 34 of 59 requirements and 24 of 41 scenarios. The frozen desktop requires a glibc symbol unavailable on two tested distributions. It opened on a supplemented Ubuntu 26.04 environment. The evidence index covers 301 records and 750 links.",
+  "updated_at": "2026-11-26T10:25:13.914Z",
+  "headline": "Local PCM decoding moved off the render thread. Joining two tracks still allocates there.",
+  "focus": "The Ubuntu 24.04 reference package is building. The frozen desktop still fails to load on Ubuntu 24.04 and Debian 13.6. Real-time qualification remains open at compatible track changes.",
+  "summary": "Local main at c2eec1f passes 34 of 59 requirements and 24 of 41 scenarios. A single-track run measured zero render-thread allocations, frees or source reads across 1,540 calls. The evidence index covers 303 records and 756 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Linux and macOS verified the decoder handoff",
+      "detail": "Linux passed 2,295 top-level Rust tests, two nested results and 39 Sendspin process checks. macOS passed the decoder tests and all 23 native desktop stages on the same code. The shared Linux run excluded the two installer interruption sweeps already qualified in disposable guests."
+    },
     {
       "title": "The frozen Linux package showed different startup results across distributions",
       "detail": "The desktop opened a verified 1024 × 768 Earph window on Ubuntu 26.04 with extra libraries. Ubuntu 22.04 refused all four candidate binaries. These results apply to the tested packages and runtime environments."
@@ -1679,6 +1683,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Two compatible tracks reached the private output sample for sample",
+      "detail": "The capture matched all 98,305 stereo frames. Reserving the second track took 11 render-thread allocations. The call that retired the first track and began writing the second took six allocations and five frees. All eight waiting calls had zero allocations and frees."
+    },
     {
       "title": "Playback stopped after 64 submitted frames when the lifecycle queue filled",
       "detail": "Of the 4,096 nonzero source frames, exactly 64 reached the private output (256 bytes). All five transitions arrived in order, including both failures for the same token. Filling the queue before submission yielded zero output bytes."
