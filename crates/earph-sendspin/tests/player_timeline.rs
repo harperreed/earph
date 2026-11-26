@@ -532,3 +532,122 @@ fn moved_storage_keeps_credits_and_identity_through_partial_full_clear_and_cance
         audio(&mut t, 3000, 1).unwrap();
     }
 }
+
+#[path = "../../earph-engine/tests/support/allocations.rs"]
+mod allocations;
+
+#[test]
+fn repeated_decoded_chunks_read_and_return_their_storage_without_heap_traffic() {
+    let frames = 1_200;
+    let mut timeline = timeline(TimelineLimits::new(20_000, frames * 2, 2).unwrap());
+    start(&mut timeline);
+    let first = [0x01, 0x80, 0xfe, 0x7f].repeat(frames);
+    let second = [0x17, 0x00, 0xcd, 0xff].repeat(frames);
+    let arrival = ReceiveStamp::new(100).unwrap();
+    let mut timestamp = 1_000;
+    let mut batch = |bytes: &[u8], expected: [i16; 2]| {
+        for _ in 0..2 {
+            let event = PlayerEvent::Audio {
+                frame: earph_sendspin::PlayerAudioFrame {
+                    server_timestamp_us: timestamp,
+                    send_ahead_us: 150_000,
+                    payload: bytes,
+                },
+                arrival,
+            };
+            assert_eq!(
+                timeline.apply(event, binding(), true, None).unwrap(),
+                TimelineAction::Queued
+            );
+            timestamp += 25_000;
+        }
+        for _ in 0..2 {
+            let chunk = timeline.take_chunk().unwrap();
+            assert_eq!(chunk.samples().len(), 2 * frames);
+            assert!(
+                chunk
+                    .samples()
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .all(|pair| *pair == expected)
+            );
+            timeline.release_chunk(chunk).unwrap();
+        }
+        assert_eq!(timeline.usage().allocated_bytes, 0);
+        assert_eq!(timeline.usage().wire_bytes, 2 * (4 * frames + 13));
+        timeline
+            .advance_server_time(ServerPosition::new(timestamp, 0).unwrap(), 0)
+            .unwrap();
+        assert_eq!(timeline.usage(), TimelineUsage::default());
+    };
+    batch(&first, [-32_767, 32_766]);
+    let (_, counts) = allocations::tracked(|| batch(&second, [23, -51]));
+    assert_eq!(counts, allocations::AllocationCounts::default());
+}
+
+#[test]
+fn a_geometry_change_reclaims_spares_and_revoked_storage_returns_without_reuse() {
+    let mut t = timeline(TimelineLimits::new(1000, 10, 3).unwrap());
+    start(&mut t);
+    audio(&mut t, 1000, 5).unwrap();
+    audio(&mut t, 2000, 5).unwrap();
+    let first = t.take_chunk().unwrap();
+    let second = t.take_chunk().unwrap();
+    t.release_chunk(first).unwrap();
+    t.release_chunk(second).unwrap();
+    t.advance_server_time(ServerPosition::new(3000, 0).unwrap(), 0)
+        .unwrap();
+
+    // A full-budget replacement must remain admissible after smaller buffers return.
+    let payload = [0; 40];
+    let event = PlayerEvent::Audio {
+        frame: earph_sendspin::PlayerAudioFrame {
+            server_timestamp_us: 4000,
+            send_ahead_us: 150_000,
+            payload: &payload,
+        },
+        arrival: ReceiveStamp::new(100).unwrap(),
+    };
+    let (result, resize) = allocations::tracked(|| t.apply(event, binding(), true, None));
+    assert_eq!(result.unwrap(), TimelineAction::Queued);
+    assert_eq!(
+        resize,
+        allocations::AllocationCounts {
+            allocations: 1,
+            frees: 2
+        }
+    );
+    let last = t.take_chunk().unwrap();
+    t.cancel().unwrap();
+    assert_eq!(t.usage().allocated_frames, 10);
+    let (release, cancelled) = allocations::tracked(|| t.release_chunk(last));
+    release.unwrap();
+    assert_eq!(
+        cancelled,
+        allocations::AllocationCounts {
+            allocations: 0,
+            frees: 1
+        }
+    );
+    assert_eq!(t.usage(), TimelineUsage::default());
+}
+
+#[test]
+fn same_binding_timelines_only_accept_their_own_leases() {
+    let mut small = timeline(TimelineLimits::new(1000, 1, 2).unwrap());
+    let mut large = timeline(TimelineLimits::new(1000, 100, 2).unwrap());
+    start(&mut small);
+    start(&mut large);
+    audio(&mut small, 1000, 1).unwrap();
+    audio(&mut large, 1000, 100).unwrap();
+    let local = small.take_chunk().unwrap();
+    let foreign = large.take_chunk().unwrap();
+    let usage = small.usage();
+    assert_eq!(small.release_chunk(foreign), Err(PlayerError::UnknownChunk));
+    assert_eq!(small.usage(), usage);
+    assert!(small.is_current(&local));
+    assert!(!large.is_current(&local));
+    small.release_chunk(local).unwrap();
+    assert_eq!(small.usage().allocated_frames, 0);
+}

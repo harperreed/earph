@@ -3,6 +3,9 @@
 use super::*;
 use crate::timing::Binding;
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_TIMELINE: AtomicU64 = AtomicU64::new(1);
 
 /// Identity facts supplied by the sole source owner. Output epochs remain Engine-owned.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -133,6 +136,7 @@ pub struct TimelineUsage {
 /// One PCM allocation and its nonclone release lease.
 /// After moving samples, retain this lease until all downstream storage is released.
 pub struct PcmChunk {
+    timeline_id: u64,
     id: u64,
     binding: PlayerBinding,
     generation: u64,
@@ -245,6 +249,7 @@ pub enum TimelineAction {
 
 /// One serialized source timeline. It owns neither output nor an independently updated clock.
 pub struct PlayerTimeline {
+    timeline_id: u64,
     binding: PlayerBinding,
     limits: TimelineLimits,
     participating: bool,
@@ -254,6 +259,7 @@ pub struct PlayerTimeline {
     generation: u64,
     serial: u64,
     entries: VecDeque<Entry>,
+    returned_pcm: Vec<Vec<i16>>,
     previous_end: Option<ServerPosition>,
     replacement_floor: Option<ServerPosition>,
     last_arrival: Option<ReceiveStamp>,
@@ -272,6 +278,7 @@ impl fmt::Debug for PlayerTimeline {
 impl PlayerTimeline {
     pub fn new(binding: PlayerBinding, limits: TimelineLimits) -> Self {
         Self {
+            timeline_id: 0,
             binding,
             limits,
             participating: false,
@@ -281,6 +288,7 @@ impl PlayerTimeline {
             generation: 0,
             serial: 0,
             entries: VecDeque::with_capacity(limits.chunks),
+            returned_pcm: Vec::with_capacity(limits.chunks),
             previous_end: None,
             replacement_floor: None,
             last_arrival: None,
@@ -303,7 +311,9 @@ impl PlayerTimeline {
     /// Include this retained descriptor storage in the output owner's preparation budget.
     pub fn metadata_capacity_bytes(&self) -> usize {
         self.entries.capacity() * std::mem::size_of::<Entry>()
+            + self.returned_pcm.capacity() * std::mem::size_of::<Vec<i16>>()
     }
+    /// Counts outstanding protocol and consumer credits. Returned buffers hold no lease.
     pub fn usage(&self) -> TimelineUsage {
         let mut usage = TimelineUsage {
             descriptors: self.entries.len(),
@@ -357,6 +367,12 @@ impl PlayerTimeline {
                     .format_revision
                     .checked_add(1)
                     .ok_or(PlayerError::CounterOverflow)?;
+                // Equal public bindings may belong to independent consumers with different budgets.
+                if self.timeline_id == 0 {
+                    self.timeline_id = NEXT_TIMELINE
+                        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                        .map_err(|_| PlayerError::CounterOverflow)?;
+                }
                 if !self.active {
                     self.reset()?;
                 }
@@ -455,9 +471,20 @@ impl PlayerTimeline {
             .ok_or(PlayerError::CounterOverflow)?;
         let mut samples = Vec::new();
         if retained_frames > 0 {
-            samples
-                .try_reserve_exact(retained_frames * 2)
-                .map_err(|_| PlayerError::LocalBudget)?;
+            let scalars = retained_frames * 2;
+            if self
+                .returned_pcm
+                .last()
+                .is_some_and(|pcm| pcm.capacity() == scalars)
+            {
+                samples = self.returned_pcm.pop().expect("matching returned PCM");
+            } else {
+                // Drop spare storage before charging a different geometry against the same ceiling.
+                self.returned_pcm.clear();
+                samples
+                    .try_reserve_exact(scalars)
+                    .map_err(|_| PlayerError::LocalBudget)?;
+            }
             // Charge allocator capacity before filling the allocation or transferring it.
             if samples.capacity().div_ceil(2) > self.limits.decoded_frames - usage.allocated_frames
             {
@@ -474,6 +501,7 @@ impl PlayerTimeline {
         let allocation_frames = samples.capacity().div_ceil(2);
         let allocation_bytes = samples.capacity() * 2;
         let pending = (retained_frames > 0).then_some(PcmChunk {
+            timeline_id: self.timeline_id,
             id,
             binding: self.binding,
             generation: self.generation,
@@ -524,14 +552,18 @@ impl PlayerTimeline {
     /// A clear revokes only discarded chunks. Earlier straddling chunks remain current.
     pub fn is_current(&self, chunk: &PcmChunk) -> bool {
         chunk.binding == self.binding
+            && chunk.timeline_id == self.timeline_id
             && self.entries.iter().any(|entry| {
                 entry.id == chunk.id && entry.generation == chunk.generation && entry.valid
             })
     }
     /// Return the nonclone lease only after moved downstream sample storage has been released.
-    pub fn release_chunk(&mut self, chunk: PcmChunk) -> Result<(), PlayerError> {
+    pub fn release_chunk(&mut self, mut chunk: PcmChunk) -> Result<(), PlayerError> {
         if chunk.binding != self.binding {
             return Err(PlayerError::BindingMismatch);
+        }
+        if chunk.timeline_id != self.timeline_id {
+            return Err(PlayerError::UnknownChunk);
         }
         let entry = self
             .entries
@@ -543,7 +575,17 @@ impl PlayerTimeline {
         }
         entry.allocation_bytes = 0;
         entry.allocation_frames = 0;
-        drop(chunk);
+        if entry.valid
+            && let Some(mut pcm) = chunk.samples.take()
+            && self
+                .returned_pcm
+                .last()
+                .is_none_or(|spare| spare.capacity() == pcm.capacity())
+            && self.returned_pcm.len() < self.limits.chunks
+        {
+            pcm.clear();
+            self.returned_pcm.push(pcm);
+        }
         self.prune();
         Ok(())
     }
@@ -644,6 +686,7 @@ impl PlayerTimeline {
             Self::discard(entry);
         }
         self.prune();
+        self.returned_pcm.clear();
         self.previous_end = None;
         self.replacement_floor = None;
         self.generation = generation;

@@ -214,10 +214,9 @@ enum Span {
     Idle,
 }
 
-/// One timeline chunk whose samples moved here. The lease returns after the last sample.
+/// The worker borrows samples from this lease until the last frame leaves for output.
 struct Held {
     lease: PcmChunk,
-    samples: Vec<i16>,
     /// The scalar index of the first sample that has not left for the output period.
     offset: usize,
     /// Whether the scheduler decided to write the samples from `offset` on.
@@ -847,7 +846,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                 held.offset -= unwritten * 2;
             }
             // A chunk without samples left stays scheduled, so the scheduler releases it.
-            held.scheduled = held.offset == held.samples.len();
+            held.scheduled = held.offset == held.lease.samples().len();
         }
         self.unanchor();
         Ok(())
@@ -867,8 +866,6 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         };
         // No frame of a chunk that leaves here with skipped frames reached the output, so none counts.
         self.pending_drop = 0;
-        // The lease returns only after its sample storage is gone.
-        drop(held.samples);
         self.reducer
             .timeline
             .release_chunk(held.lease)
@@ -931,7 +928,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             .position()
             .add_frames(held.offset / 2)
             .map_err(player_error)?;
-        let frames = (held.samples.len() - held.offset) as u64 / 2;
+        let frames = (held.lease.samples().len() - held.offset) as u64 / 2;
         let now_us = self.clock.now_us()?;
         let target = match mapping.port_target(
             position.microseconds_floor(),
@@ -987,19 +984,17 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     fn schedule(&mut self, mapping: Option<UsableMapping>) -> Result<bool, EngineError> {
         loop {
             if self.held.as_ref().is_some_and(|held| {
-                (held.scheduled && held.offset == held.samples.len())
+                (held.scheduled && held.offset == held.lease.samples().len())
                     || !self.reducer.timeline.is_current(&held.lease)
             }) {
                 self.release()?;
             }
             if self.held.is_none() {
-                let Some(mut lease) = self.reducer.timeline.take_chunk() else {
+                let Some(lease) = self.reducer.timeline.take_chunk() else {
                     return Ok(false);
                 };
-                let samples = lease.take_samples().ok_or(FAILED)?;
                 self.held = Some(Held {
                     lease,
-                    samples,
                     offset: 0,
                     scheduled: false,
                 });
@@ -1069,7 +1064,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         } else if self.span == Span::Repeat {
             let held = self.held.as_ref().ok_or(FAILED)?;
             let frame = held
-                .samples
+                .lease
+                .samples()
                 .get(held.offset..held.offset + 2)
                 .ok_or(FAILED)?;
             let frames = usize::try_from(self.repeat).map_or(capacity, |left| left.min(capacity));
@@ -1081,8 +1077,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             frames
         } else {
             let held = self.held.as_mut().ok_or(FAILED)?;
-            let scalars = (held.samples.len() - held.offset).min(capacity * 2);
-            let span = &held.samples[held.offset..held.offset + scalars];
+            let scalars = (held.lease.samples().len() - held.offset).min(capacity * 2);
+            let span = &held.lease.samples()[held.offset..held.offset + scalars];
             for (index, sample) in span.iter().enumerate() {
                 self.period.set_integer_sample(index, i64::from(*sample))?;
             }

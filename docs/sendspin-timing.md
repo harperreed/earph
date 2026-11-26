@@ -97,6 +97,10 @@ The existing time filter remains the only mapping authority.
 `PcmChunk::take_samples` transfers its allocation once and keeps the chunk as a release lease.
 Consumers must drop all downstream sample storage before calling `release_chunk`.
 Clear and cancellation retain allocation charges until that lease returns.
+The playback worker reads samples through the lease and returns it intact.
+The timeline reuses returned storage for equally sized chunks within the decoded frame budget.
+It releases spare buffers before allocating for another size, and on full clear, stream end or cancellation.
+Timeline usage reports outstanding wire and decoded lease credits.
 
 The [timeline evidence](evidence/network/sendspin-player-timeline-20261121.json) records focused tests, actual Core ownership tests, and independent review.
 This pure component does not connect Network admission to native output or establish synchronized playback.
