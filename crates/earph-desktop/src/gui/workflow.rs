@@ -309,6 +309,7 @@ pub struct GuiController {
     queue: Option<QueueView>,
     queue_basis: Option<Arc<StateView>>,
     queue_stale: bool,
+    retried_queue_fence: bool,
     candidate: Option<QueueView>,
     basis: Option<Arc<StateView>>,
     pending: Option<(RequestId, Task)>,
@@ -364,6 +365,7 @@ impl GuiController {
             queue: None,
             queue_basis: None,
             queue_stale: true,
+            retried_queue_fence: false,
             candidate: None,
             basis: None,
             pending: None,
@@ -2061,6 +2063,7 @@ impl GuiController {
         self.connected = false;
         self.capabilities = None;
         self.queue_stale = true;
+        self.retried_queue_fence = false;
         self.refresh = true;
         self.next_poll = Instant::now();
         Ok(())
@@ -2495,9 +2498,21 @@ impl GuiController {
             {
                 self.retain_package_issue(id.clone(), &command, issue.clone());
             }
-            if presentation == Presentation::Applied {
+            // A shrink can make a previously valid next offset disappear at the owner.
+            let page_disappeared = matches!((&task, presentation, &reply),
+                (Task::Page(offset), Presentation::Rejected, Some(Ok(Reply::Receipt(receipt))))
+                if *offset > 0
+                    && receipt.error.as_ref().is_some_and(|e| e.code == earph_core::ErrorCode::AssetInvalid)
+                    && self.basis.as_ref().is_some_and(|basis| receipt.revision > basis.revision));
+            if presentation == Presentation::Applied || page_disappeared {
                 if let Some(Ok(Reply::Receipt(receipt))) = reply {
-                    match self.complete(task, receipt, now, &id, &command) {
+                    let result = if page_disappeared {
+                        self.retry_changed_queue_fence();
+                        Err("Queue changed before its next page; previous queue stays stale".into())
+                    } else {
+                        self.complete(task, receipt, now, &id, &command)
+                    };
+                    match result {
                         Ok(()) => {
                             if !holds_read && let Some(client) = self.client.as_mut() {
                                 client.retire_observation(&id);
@@ -2768,6 +2783,13 @@ impl GuiController {
             break;
         }
     }
+    fn retry_changed_queue_fence(&mut self) {
+        // Keep the failed read stale. Only a completed fresh fence rearms the fast retry.
+        if !self.retried_queue_fence {
+            self.retried_queue_fence = true;
+            self.refresh = true;
+        }
+    }
     fn complete(
         &mut self,
         task: Task,
@@ -2837,14 +2859,24 @@ impl GuiController {
                     return Err("Queue result unavailable".into());
                 };
                 let basis = self.basis.as_ref().ok_or("Missing queue read context")?;
-                if receipt.revision != basis.revision
-                    || page.offset != offset
+                if page.offset != offset
                     || page.total > 256
                     || page.entries.len() > 64
                     || offset + page.entries.len() > page.total
                     || (page.entries.is_empty() && offset < page.total)
                 {
-                    return Err("Queue changed or returned an invalid page; refresh again".into());
+                    return Err("Queue returned an invalid page; refresh again".into());
+                }
+                if page.entries.iter().enumerate().any(|(index, entry)| {
+                    page.entries[..index]
+                        .iter()
+                        .any(|prior| prior.id == entry.id)
+                }) {
+                    return Err("Queue repeated an entry identity".into());
+                }
+                if receipt.revision != basis.revision {
+                    self.retry_changed_queue_fence();
+                    return Err("Queue changed during page read; previous queue stays stale".into());
                 }
                 let candidate = self.candidate.get_or_insert_with(|| QueueView {
                     entries: Vec::new(),
@@ -2858,12 +2890,14 @@ impl GuiController {
                 {
                     return Err("Queue changed between pages".into());
                 }
-                for entry in page.entries {
-                    if candidate.entries.iter().any(|old| old.id == entry.id) {
-                        return Err("Queue repeated an entry identity".into());
-                    }
-                    candidate.entries.push(entry);
+                if page
+                    .entries
+                    .iter()
+                    .any(|entry| candidate.entries.iter().any(|prior| prior.id == entry.id))
+                {
+                    return Err("Queue repeated an entry identity".into());
                 }
+                candidate.entries.extend(page.entries);
                 let next = candidate.entries.len();
                 if next == candidate.total {
                     self.start_query(Command::State, Task::After)
@@ -2881,10 +2915,11 @@ impl GuiController {
                 let Some(ResultView::State(state)) = receipt.result else {
                     return Err("Queue fence State unavailable".into());
                 };
-                if !self.basis.as_ref().is_some_and(|basis| {
-                    same_context(basis, &state)
-                        && (state.source.is_some() || basis.event_sequence == state.event_sequence)
-                }) {
+                let basis = self.basis.as_ref().ok_or("Missing queue read context")?;
+                if !same_context(basis, &state)
+                    || (state.source.is_none() && basis.event_sequence != state.event_sequence)
+                {
+                    self.retry_changed_queue_fence();
                     return Err(
                         "Owner or queue changed during read; previous queue stays stale".into(),
                     );
@@ -2894,6 +2929,7 @@ impl GuiController {
                 // advance the final sequence while pages are in flight.
                 self.queue_basis = self.basis.take();
                 self.queue_stale = false;
+                self.retried_queue_fence = false;
                 self.observation_error = None;
                 self.connected = true;
                 self.next_poll = now + STATE_POLL_INTERVAL;
@@ -3546,6 +3582,38 @@ mod tests {
     use super::*;
     use crate::OwnerClient;
     use crate::network_fixture;
+
+    #[test]
+    fn malformed_page_with_a_different_revision_does_not_trigger_an_immediate_retry() {
+        let owner = test_common::Owner::start();
+        let mut gui = GuiController::new();
+        gui.basis = Some(Arc::new(owner.state()));
+        let command = Command::QueueGet {
+            offset: 0,
+            limit: 64,
+        };
+        let request = test_common::query(command.clone());
+        let Reply::Receipt(mut receipt) = owner.client().request(&request).unwrap() else {
+            panic!("expected a queue receipt");
+        };
+        receipt.revision += 1;
+        let Some(ResultView::Queue(page)) = &mut receipt.result else {
+            panic!("expected a queue page");
+        };
+        page.total = 257;
+        let error = gui
+            .complete(
+                Task::Page(0),
+                receipt,
+                Instant::now(),
+                &request.envelope().request_id,
+                &command,
+            )
+            .unwrap_err();
+        assert!(error.contains("invalid page"));
+        assert!(!gui.refresh);
+        assert!(gui.queue_stale());
+    }
 
     #[test]
     fn network_graph_validation_matches_received_facts_without_a_local_observation() {
