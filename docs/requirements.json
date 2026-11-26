@@ -1303,7 +1303,8 @@
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
         "evidence/desktop/configured-sendspin-join-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
-        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+        "evidence/desktop/macos-signal-path-formats-20261126.json"
       ]
     },
     {
@@ -1443,7 +1444,8 @@
         "evidence/diagnostics/reads-linux-20261119.json",
         "evidence/desktop/signal-path-linux-20261119.json",
         "evidence/diagnostics/signal-path-comparison-20261124.json",
-        "evidence/diagnostics/native-signal-path-20261124.json"
+        "evidence/diagnostics/native-signal-path-20261124.json",
+        "evidence/desktop/macos-signal-path-formats-20261126.json"
       ]
     },
     {
@@ -2620,7 +2622,8 @@
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
         "evidence/desktop/configured-sendspin-join-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
-        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+        "evidence/desktop/macos-signal-path-formats-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2639,7 +2642,8 @@
       "status": "partial",
       "evidence": [
         "evidence/diagnostics/signal-path-comparison-20261124.json",
-        "evidence/diagnostics/native-signal-path-20261124.json"
+        "evidence/diagnostics/native-signal-path-20261124.json",
+        "evidence/desktop/macos-signal-path-formats-20261126.json"
       ],
       "requirement_ids": [
         "OBS-01",

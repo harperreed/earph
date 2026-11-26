@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "Native desktop signal-path format presentation and observation boundaries",
+  "source_commit": "c6c6fa96e256df051003f2d6f56ee80756c6a950",
+  "source_provenance": {
+    "base": "85104b7d645c3b55a278e01392ee1e33dd81a304",
+    "four_swift_files_archive_sha256": "9ef57ff0ed06fe06f46faed1ed9901d23aad73c212d93e3f301668b7a7597dbf"
+  },
+  "requirement_ids": [
+    "CTL-03",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-38"
+  ],
+  "canonical": {
+    "command": "scripts/check-macos-desktop --output NEW_PRIVATE_DIRECTORY",
+    "exit_code": 0,
+    "stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "log_sha256": "4e22b283fe53ba4453c7c0c6c6bc5fcb9d91682d0a5ae6c35e4a9c052b123d76",
+    "executable_sha256": {
+      "desktop": "43ccb09993094e949f4e8610e93b2aa721102d2d838059228742a2d5e4b9dc3a",
+      "owner": "59b6e91b5f67c15177cebb4081f71a5791c7b1eeb031ad0f0dcfa6a782eebee6"
+    }
+  },
+  "real_owner": {
+    "stored_profile": "96000 Hz mono Float64",
+    "authored_quantizer": "signed24",
+    "requested_output": null,
+    "muted": true,
+    "resolved": null,
+    "observed": null,
+    "displayed": {
+      "source": "Unknown",
+      "graph_destination": "Unknown",
+      "observed_client": "Unknown",
+      "observed_device": "Unknown"
+    },
+    "private_full_report_sha256": "eef0e202b2d227956cca11e533da716c994d982d1103894fa73da625d6be0a0d",
+    "private_owned_window_png_sha256": "6318fbecb36baa2d3bd42f948c741ba4adc90b198e7dc7b33568bbeb29fdb689",
+    "window_size_pixels": [
+      760,
+      680
+    ]
+  },
+  "presentation_cases": [
+    "Distinct source, graph destination and client representations; unobserved device stays Unknown.",
+    "Fractional device rate and eight channels are preserved; the missing client stays Unknown."
+  ],
+  "limits": [
+    "The native owner stayed idle without selecting an output. Populated format rows used presentation cases.",
+    "Node-level mixed-rate diagnostics and physical output remain separate qualifications."
+  ]
+}

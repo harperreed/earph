@@ -1490,6 +1490,10 @@
       {
         "record": "docs/evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -1663,6 +1667,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2023,6 +2031,10 @@
       },
       {
         "record": "docs/evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2563,6 +2575,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
         "scope": "scoped"
       }
     ],
