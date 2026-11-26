@@ -2126,6 +2126,14 @@
       {
         "record": "docs/evidence/local-playback/simple-player-20261121.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/ac33-linux-20261126/volume-policy-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/ac33-linux-20261126/gain-ledger.json",
+        "scope": "scoped"
       }
     ],
     "AC-37": [

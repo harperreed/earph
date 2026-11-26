@@ -2559,7 +2559,9 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/local-playback/simple-player-20261121.json"
+        "evidence/local-playback/simple-player-20261121.json",
+        "evidence/safety/ac33-linux-20261126/volume-policy-tests.json",
+        "evidence/safety/ac33-linux-20261126/gain-ledger.json"
       ],
       "requirement_ids": [
         "SAFE-01",
