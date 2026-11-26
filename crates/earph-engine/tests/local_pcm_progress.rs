@@ -28,6 +28,7 @@ fn sample(source: &Arc<QueueEntry>, audible: Option<&Arc<QueueEntry>>, n: u64) -
     let format =
         PcmFormat::new(48_000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
     PcmProgress {
+        processing: None,
         source: (&source.id).into(),
         source_position: n + 16,
         audible: audible.map(|entry| ((&entry.id).into(), n)),
@@ -119,7 +120,7 @@ fn replacement_period_does_not_reclaim_retired_progress_or_cleared_spans() {
     let (_, after_reset) =
         tracked(|| progress.publish_pcm(epochs, || sample(&next, Some(&next), 12)));
 
-    let prior_owned = sample(&next, Some(&next), 17).into_observation(None).into();
+    let prior_owned = sample(&next, Some(&next), 17).into_observation().into();
     progress.publish(|| (epochs, prior_owned));
     progress.invalidate();
     let (_, after_owned) =
@@ -128,4 +129,75 @@ fn replacement_period_does_not_reclaim_retired_progress_or_cleared_spans() {
         [after_retirement, after_reset, after_owned],
         [AllocationCounts::default(); 3]
     );
+}
+
+#[test]
+fn graph_progress_keeps_the_exact_hash_failure_node_timing_and_boundary() {
+    use earph_core::{
+        graph_control::PlaybackTiming, ids::NodeId, session::StreamingReplacementBoundary,
+    };
+    use local_progress::ProcessingProgress;
+    let slot = LocalProgress::default();
+    let entry = track("source");
+    let node = NodeId::new("é".repeat(64)).unwrap();
+    let hash = "a0".repeat(32);
+    let epochs = Epochs {
+        session: 1,
+        stream: 3,
+    };
+    let boundary = Arc::new(StreamingReplacementBoundary {
+        source_entry_id: entry.id.clone(),
+        source_position_frames: 124,
+        source_epochs: Epochs {
+            session: 1,
+            stream: 2,
+        },
+        discarded_output_frames: 7,
+    });
+    let publish = |n| {
+        slot.publish_pcm(epochs, || {
+            let mut pcm = sample(&entry, Some(&entry), n);
+            pcm.processing = Some(ProcessingProgress {
+                graph_hash: hash.as_str().into(),
+                failure_node: Some(node.as_str().into()),
+                timing: PlaybackTiming::SameRate {
+                    latency_frames: 12,
+                    tail_frames: 30,
+                },
+                resident_bytes: 2048,
+                audio_payload_bytes: Some(512),
+                streaming: None,
+                source_boundary: Some(boundary.clone()),
+                saturation_count: n,
+                graph_peak: Some(0.75),
+                prequantization_peak: Some(0.6),
+            });
+            pcm
+        })
+    };
+    let (_, first) = tracked(|| publish(24));
+    let (_, overwritten) = tracked(|| publish(27));
+    let (actual_epochs, observation) = slot.take().unwrap();
+    assert_eq!(actual_epochs, epochs);
+    let processing = observation.pcm().unwrap().processing.as_ref().unwrap();
+    assert_eq!(processing.graph_hash, hash);
+    assert_eq!(processing.failure_node.as_ref(), Some(&node));
+    assert_eq!(
+        processing.timing,
+        PlaybackTiming::SameRate {
+            latency_frames: 12,
+            tail_frames: 30
+        }
+    );
+    assert_eq!(processing.resident_bytes, 2048);
+    assert_eq!(processing.audio_payload_bytes, Some(512));
+    assert_eq!(processing.saturation_count, 27);
+    assert_eq!(processing.graph_peak, Some(0.75));
+    assert_eq!(processing.prequantization_peak, Some(0.6));
+    assert!(Arc::ptr_eq(
+        processing.source_boundary.as_ref().unwrap(),
+        &boundary
+    ));
+    assert!(processing.streaming.is_none());
+    assert_eq!([first, overwritten], [AllocationCounts::default(); 2]);
 }

@@ -2,52 +2,94 @@
 // ABOUTME: Keeps progress publication and retirement independent of a held reader.
 use earph_core::{
     audio::PcmFormat,
-    ids::{Epochs, QueueEntryId},
+    graph_control::PlaybackTiming,
+    ids::{Epochs, NodeId, QueueEntryId},
     session::{
         BackendObservation, LocalPlaybackObservation, OutputActivity, PlaybackLoad,
-        PlaybackObservation, PlaybackProcessingObservation,
+        PlaybackObservation, PlaybackProcessingObservation, StreamingReplacementBoundary,
+        StreamingRuntimeObservation,
     },
 };
 use std::sync::{
-    Mutex,
+    Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
 
-// The inline storage covers every ID currently admitted by Core, including UTF-8.
-pub(super) enum SampledEntryId {
-    Inline { bytes: [u8; 128], len: usize },
-    Owned(QueueEntryId),
+// Core admits at most 128 UTF-8 bytes per ID. The graph compiler emits 64-byte SHA-256 text.
+pub(super) enum SampledText<const N: usize> {
+    Inline { bytes: [u8; N], len: usize },
+    Owned(String),
 }
-impl From<&QueueEntryId> for SampledEntryId {
-    fn from(id: &QueueEntryId) -> Self {
-        let text = id.as_str().as_bytes();
-        let mut bytes = [0; 128];
+impl<const N: usize> From<&str> for SampledText<N> {
+    fn from(text: &str) -> Self {
+        let mut bytes = [0; N];
         let Some(dest) = bytes.get_mut(..text.len()) else {
-            return Self::Owned(id.clone());
+            return Self::Owned(text.to_owned());
         };
-        dest.copy_from_slice(text);
+        dest.copy_from_slice(text.as_bytes());
         Self::Inline {
             bytes,
             len: text.len(),
         }
     }
 }
-impl SampledEntryId {
-    fn into_id(self) -> QueueEntryId {
+impl<const N: usize> SampledText<N> {
+    fn into_string(self) -> String {
         match self {
-            Self::Owned(id) => id,
-            Self::Inline { bytes, len } => {
-                let text = std::str::from_utf8(&bytes[..len]).expect("copied queue ID is UTF-8");
-                QueueEntryId::new(text).expect("sampled an admitted queue ID")
-            }
+            Self::Owned(text) => text,
+            Self::Inline { bytes, len } => std::str::from_utf8(&bytes[..len])
+                .expect("copied UTF-8")
+                .to_owned(),
+        }
+    }
+}
+impl From<&QueueEntryId> for SampledText<128> {
+    fn from(id: &QueueEntryId) -> Self {
+        id.as_str().into()
+    }
+}
+impl SampledText<128> {
+    fn into_id(self) -> QueueEntryId {
+        QueueEntryId::new(self.into_string()).expect("sampled an admitted queue ID")
+    }
+}
+
+pub(super) struct ProcessingProgress {
+    pub graph_hash: SampledText<64>,
+    pub failure_node: Option<SampledText<128>>,
+    pub timing: PlaybackTiming,
+    pub resident_bytes: u64,
+    pub audio_payload_bytes: Option<usize>,
+    pub streaming: Option<StreamingRuntimeObservation>,
+    pub source_boundary: Option<Arc<StreamingReplacementBoundary>>,
+    pub saturation_count: u64,
+    pub graph_peak: Option<f64>,
+    pub prequantization_peak: Option<f64>,
+}
+impl ProcessingProgress {
+    pub(super) fn into_observation(self) -> PlaybackProcessingObservation {
+        PlaybackProcessingObservation {
+            graph_hash: self.graph_hash.into_string(),
+            failure_node: self
+                .failure_node
+                .map(|n| NodeId::new(n.into_string()).expect("sampled an admitted node ID")),
+            timing: self.timing,
+            resident_bytes: self.resident_bytes,
+            audio_payload_bytes: self.audio_payload_bytes,
+            streaming: self.streaming,
+            source_boundary: self.source_boundary,
+            saturation_count: self.saturation_count,
+            graph_peak: self.graph_peak,
+            prequantization_peak: self.prequantization_peak,
         }
     }
 }
 
 pub(super) struct PcmProgress {
-    pub source: SampledEntryId,
+    pub processing: Option<ProcessingProgress>,
+    pub source: SampledText<128>,
     pub source_position: u64,
-    pub audible: Option<(SampledEntryId, u64)>,
+    pub audible: Option<(SampledText<128>, u64)>,
     pub format: PcmFormat,
     pub submitted_frames: u64,
     pub consumed_frames: Option<u64>,
@@ -61,16 +103,13 @@ pub(super) struct PcmProgress {
     pub backend: BackendObservation,
 }
 impl PcmProgress {
-    pub(super) fn into_observation(
-        self,
-        processing: Option<PlaybackProcessingObservation>,
-    ) -> PlaybackObservation {
+    pub(super) fn into_observation(self) -> PlaybackObservation {
         let (audible_entry_id, audible_source_position_frames) = self
             .audible
             .map(|(id, position)| (id.into_id(), position))
             .unzip();
         PlaybackObservation {
-            processing,
+            processing: self.processing.map(ProcessingProgress::into_observation),
             source_entry_id: self.source.into_id(),
             source_position_frames: self.source_position,
             audible_entry_id,
@@ -97,7 +136,7 @@ impl PcmProgress {
 )]
 pub(super) enum Sample {
     Owned(LocalPlaybackObservation),
-    PlainPcm(PcmProgress),
+    Pcm(PcmProgress),
 }
 
 // One worker publishes and invalidates samples. The host only takes them.
@@ -124,7 +163,7 @@ impl LocalProgress {
         });
     }
     pub(super) fn publish_pcm(&self, epochs: Epochs, sample: impl FnOnce() -> PcmProgress) {
-        self.replace(|| (epochs, Sample::PlainPcm(sample())));
+        self.replace(|| (epochs, Sample::Pcm(sample())));
     }
     fn replace(&self, sample: impl FnOnce() -> (Epochs, Sample)) {
         if let Ok(mut slot) = self.slot.try_lock() {
@@ -146,7 +185,7 @@ impl LocalProgress {
         };
         let observation = match sample {
             Sample::Owned(observation) => observation,
-            Sample::PlainPcm(progress) => progress.into_observation(None).into(),
+            Sample::Pcm(progress) => progress.into_observation().into(),
         };
         Some((epochs, observation))
     }
