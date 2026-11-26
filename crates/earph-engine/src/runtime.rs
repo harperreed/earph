@@ -80,10 +80,14 @@ fn sync_directory(directory: &Path) -> std::io::Result<()> {
     File::open(directory)?.sync_all()
 }
 pub(crate) fn digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let digest = Sha256::digest(bytes);
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+        encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    }
+    encoded
 }
 fn encode_record(record: &RecoveryRecord) -> Result<Vec<u8>, EngineError> {
     let bytes = serde_json::to_vec(record).map_err(|_| INVALID)?;
@@ -619,6 +623,18 @@ mod tests {
         fs::create_dir_all(&path).unwrap();
         path
     }
+    #[test]
+    fn endpoint_and_binary_record_digests_keep_their_exact_spelling() {
+        assert_eq!(
+            digest(b"hw:CARD=Earph,DEV=0"),
+            "7f9765bf0780eb4c06bc311950ba7404f723907fe9af1a2cd81817244f2a1035"
+        );
+        assert_eq!(
+            digest(&[0x00, 0x80, 0xff]),
+            "5240672d7b51756b829ad0ef8d9468b7a078afa2f410484fd3892dab47becb72"
+        );
+    }
+
     #[test]
     fn failed_atomic_replacement_releases_only_its_own_temp_for_retry() {
         let dir = fixture();
