@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "evidence_id": "integrated-session-handoffs-and-package-linux-20261125",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "source_commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+  "execution": "Six local WAV, UPnP/HTTP FLAC and authenticated Sendspin handoffs on an isolated Linux bridge. Each owner opened a private ALSA file-over-null endpoint. The scripted upstream delivered retired data and replayed the retired Stop command after takeover.",
+  "qualification_command": "scripts/qualify-network-handoff ENGINE SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "inputs": {
+    "owner_sha256": "26eb3896e4cacde5d2a4dd27edd1e8ab28df279200f6ca74f943a6b70eb44336",
+    "driver_sha256": "e8d3596b489e55606da7ff68bc77f745cec4f02a27a5b84e923c465e1c9cb467",
+    "flac_sha256": "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+    "decoded_pcm_sha256": "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+  },
+  "cases": [
+    {
+      "direction": "http-first",
+      "outgoing": "http_flac",
+      "incoming": "sendspin",
+      "receipt_sha256": "35f71fc9ac347291a378dd507618d9811e427b0abf6e974e18747a372042720c",
+      "capture": {
+        "captured_frames": 78614,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 35414,
+        "http_frames": 19264,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0,
+        "sendspin_frames": 43200
+      },
+      "late_delivery": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_transport_accepted_write": true
+      }
+    },
+    {
+      "direction": "sendspin-first",
+      "outgoing": "sendspin",
+      "incoming": "http_flac",
+      "receipt_sha256": "681af1b64e873599f28527188b76872593fe2b2c1d07e4aacecc9f1a5d129365",
+      "capture": {
+        "captured_frames": 256185,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 59577,
+        "http_frames": 196608,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0,
+        "sendspin_frames": 43200
+      },
+      "late_delivery": {
+        "goodbye": {
+          "reason": "user_request"
+        },
+        "retired_frames_attempted_after_takeover": 1200,
+        "retired_frames_scheduled_before_takeover": 1200,
+        "retired_transport_accepted_write": true
+      }
+    },
+    {
+      "direction": "local-to-http",
+      "outgoing": "local_file",
+      "incoming": "http_flac",
+      "receipt_sha256": "101bdd22fdbab39fb7fd8c381ffd3e86d82feb89d7f5a5fa81f9ec5aad803b44",
+      "capture": {
+        "captured_frames": 212064,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 15456,
+        "http_frames": 196608,
+        "local_frames": 15456,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0
+      },
+      "late_delivery": {
+        "old_output_bytes_held_at_takeover": 52224,
+        "retired_file_frames_written_after_takeover": 7200,
+        "retired_file_tail_start_frame": 36000
+      }
+    },
+    {
+      "direction": "http-to-local",
+      "outgoing": "http_flac",
+      "incoming": "local_file",
+      "receipt_sha256": "919e127f600be3b7f757137c94a5ecfe2de9eff0d35d2e6090d1d671092fa767",
+      "capture": {
+        "captured_frames": 59584,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 16384,
+        "http_frames": 16384,
+        "local_frames": 43200,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0
+      },
+      "late_delivery": {
+        "http_tail_bytes_attempted_after_takeover": 186863,
+        "retired_soap_pause_fault": 701,
+        "retired_transport_accepted_write": true
+      }
+    },
+    {
+      "direction": "local-to-sendspin",
+      "outgoing": "local_file",
+      "incoming": "sendspin",
+      "receipt_sha256": "b106e4261ddcb6c72c5afeb8b733b7974ae0fa4d066844adb8b1597efd584db9",
+      "capture": {
+        "captured_frames": 74903,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 31703,
+        "local_frames": 15456,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0,
+        "sendspin_frames": 43200
+      },
+      "late_delivery": {
+        "old_output_bytes_held_at_takeover": 52224,
+        "retired_file_frames_written_after_takeover": 7200,
+        "retired_file_tail_start_frame": 36000
+      }
+    },
+    {
+      "direction": "sendspin-to-local",
+      "outgoing": "sendspin",
+      "incoming": "local_file",
+      "receipt_sha256": "5617c497075615dc4917d0f30ce46e8fdf71b9ab14855a5c36050d0855b91150",
+      "capture": {
+        "captured_frames": 103247,
+        "different_samples_in_compared_frames": 0,
+        "first_replacement_frame": 60047,
+        "local_frames": 43200,
+        "old_frames_after_fresh": 0,
+        "retired_tags": 0,
+        "sendspin_frames": 43200
+      },
+      "late_delivery": {
+        "goodbye": {
+          "reason": "user_request"
+        },
+        "retired_frames_attempted_after_takeover": 1200,
+        "retired_frames_scheduled_before_takeover": 1200,
+        "retired_transport_accepted_write": true
+      }
+    }
+  ],
+  "cli_control": {
+    "failed_before": [
+      "An interrupted player stopped a replacement that was already playing on the resident owner.",
+      "A losing setup changed the competing player gain from -24 dB to -41 dB."
+    ],
+    "fixed_behavior": "The interrupt preserved the replacement session. The overlapping setup returned STALE_REVISION and preserved the queue and gain.",
+    "limitation": "When a concurrent write intervenes before append readback, the player preserves the entry whose ownership it cannot prove."
+  },
+  "integrated_check": {
+    "format": "pass",
+    "strict_workspace_clippy": "pass",
+    "binary_build": "pass",
+    "workspace_test_summaries": 208,
+    "passed_test_results": 2210,
+    "ignored_test_results": 23,
+    "selected_tests": [
+      "interrupting_a_replaced_player_leaves_its_successor_playing",
+      "competing_play_during_setup_keeps_its_session_gain_and_queue",
+      "helper_must_be_readable_and_executable_by_its_owner_and_safe_to_pin",
+      "overlarge_helper_is_refused_before_copying",
+      "install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files"
+    ],
+    "workspace_log_sha256": "3cb098cbb7aeaeff758d7e6a521dc323de5a6e812b2a3425a0e4c520458211ff",
+    "release_validators": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 461,
+        "records": 190,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "excluded": [
+      "killed_changes_recover_across_every_phase",
+      "recovery_killed_at_every_step_finishes_on_the_next_run"
+    ]
+  },
+  "scope": "The Linux suite excludes two installer interruption sweeps on the shared desktop. No physical or acoustic output participated in these handoffs."
+}

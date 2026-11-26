@@ -154,5 +154,11 @@
     "The rollback distinguished manifest and build-record bytes. Both candidates carried identical helper bytes.",
     "The native GUI was compiled. This run did not open a window, use Core Audio, connect to a Sendspin peer, or invoke a Keychain operation.",
     "Both candidates remain unsigned development artifacts. Existing installations and user settings stayed untouched. Full release acceptance remains separate."
-  ]
+  ],
+  "requirements": {
+    "REL-03": "partial"
+  },
+  "acceptance": {
+    "AC-50": "partial"
+  }
 }

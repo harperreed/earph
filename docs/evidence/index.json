@@ -112,9 +112,6 @@
     "REL-04": [
       "software_record",
       "physical_setup"
-    ],
-    "PLAY-05": [
-      "software_record"
     ]
   },
   "links": {
@@ -452,6 +449,18 @@
       {
         "record": "docs/evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/tagged-output-analysis.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json",
+        "scope": "complete"
       }
     ],
     "PLAY-06": [
@@ -761,6 +770,14 @@
       },
       {
         "record": "docs/evidence/output/capability-20261124/invalidation-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261125/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261125/invalidation-tests.json",
         "scope": "scoped"
       }
     ],
@@ -1638,6 +1655,10 @@
       {
         "record": "docs/evidence/packaging/installer-recovery-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-helper-package-20261125.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -1820,6 +1841,10 @@
       {
         "record": "docs/evidence/packaging/installer-recovery-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/macos-helper-package-20261125.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-08": [],
@@ -1948,6 +1973,18 @@
       {
         "record": "docs/evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/tagged-output-analysis.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json",
+        "scope": "complete"
       }
     ],
     "AC-15": [
@@ -2015,6 +2052,14 @@
       },
       {
         "record": "docs/evidence/output/capability-20261124/invalidation-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261125/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-20261125/invalidation-tests.json",
         "scope": "scoped"
       }
     ],

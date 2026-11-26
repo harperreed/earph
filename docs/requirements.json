@@ -300,8 +300,8 @@
       "depends_on": [
         "ARCH-03"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-core/tests/session_contracts.rs",
         "crates/earph-core/tests/sendspin_control.rs",
@@ -317,7 +317,10 @@
         "evidence/network/ac12-linux-20261125/tagged-output-analysis.json",
         "evidence/network/ac12-linux-20261125/clean-owner.json",
         "evidence/local-playback/ac12-local-soap-linux-20261125/handoff-events.json",
-        "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json"
+        "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
+        "evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json",
+        "evidence/local-playback/ac12-all-sources-linux-20261125/tagged-output-analysis.json",
+        "evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json"
       ]
     },
     {
@@ -628,7 +631,9 @@
         "evidence/output/backend-20261124/backend-negotiation.json",
         "evidence/output/backend-20261124/hardware-matrix.json",
         "evidence/output/capability-20261124/capability-provenance.json",
-        "evidence/output/capability-20261124/invalidation-tests.json"
+        "evidence/output/capability-20261124/invalidation-tests.json",
+        "evidence/output/capability-20261125/capability-provenance.json",
+        "evidence/output/capability-20261125/invalidation-tests.json"
       ]
     },
     {
@@ -1677,7 +1682,8 @@
         "evidence/packaging/macos-user-install-20261121.json",
         "evidence/packaging/macos-player-delivery-20261122.json",
         "evidence/packaging/macos-attach-only-delivery-20261122.json",
-        "evidence/packaging/installer-recovery-linux-20261124.json"
+        "evidence/packaging/installer-recovery-linux-20261124.json",
+        "evidence/packaging/macos-helper-package-20261125.json"
       ]
     },
     {
@@ -1982,7 +1988,7 @@
         "handoff-events.json",
         "tagged-output-analysis.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac12-linux-20261124/handoff-events.json",
@@ -1993,7 +1999,10 @@
         "evidence/network/ac12-linux-20261125/tagged-output-analysis.json",
         "evidence/network/ac12-linux-20261125/clean-owner.json",
         "evidence/local-playback/ac12-local-soap-linux-20261125/handoff-events.json",
-        "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json"
+        "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
+        "evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json",
+        "evidence/local-playback/ac12-all-sources-linux-20261125/tagged-output-analysis.json",
+        "evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json"
       ],
       "requirement_ids": [
         "PLAY-05"
@@ -2221,7 +2230,9 @@
       "status": "partial",
       "evidence": [
         "evidence/output/capability-20261124/capability-provenance.json",
-        "evidence/output/capability-20261124/invalidation-tests.json"
+        "evidence/output/capability-20261124/invalidation-tests.json",
+        "evidence/output/capability-20261125/capability-provenance.json",
+        "evidence/output/capability-20261125/invalidation-tests.json"
       ],
       "requirement_ids": [
         "OUT-03"
@@ -2761,7 +2772,8 @@
         "evidence/packaging/packaged-gui-linux-20261120.json",
         "evidence/packaging/simple-player-candidates-20261122.json",
         "evidence/packaging/macos-player-delivery-20261122.json",
-        "evidence/packaging/installer-recovery-linux-20261124.json"
+        "evidence/packaging/installer-recovery-linux-20261124.json",
+        "evidence/packaging/macos-helper-package-20261125.json"
       ],
       "requirement_ids": [
         "REL-03",
