@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- All 139 warmed renderer calls across a two-track DSD join used zero Rust allocations or frees. The 4,102-frame capture matched both distinct source tracks and preserved every marker. The first native write used 64 allocations and 50 frees. Terminal cleanup used eight frees. [Matched carrier and per-call heap counts](../../evidence/foundation/dsd-mailbox-switch-20261126/verification.json)
+
 - The Linux Signal Path inspector displayed the selected USB mixer at −0.50 dB on both channels. It labeled the sample separately from the earlier signal-path report. Reopening the output made the sample stale. Unplugging the virtual DAC during a fresh read returned unknown. [Inspector and two-device guest](../../evidence/desktop/inspector-driver-gain-20261126.json)
 
 - The combined DSD entry, Mac profile selection and kernel diagnostic changes passed 2,330 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same revision passed four targeted Mac Rust tests and all 24 native desktop stages. [Combined checks](../../evidence/release/mac-profile-selection-and-dsd-entries-20261126.json)

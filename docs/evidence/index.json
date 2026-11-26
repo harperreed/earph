@@ -376,6 +376,10 @@
       {
         "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-mailbox-switch-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2767,6 +2771,10 @@
       },
       {
         "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-mailbox-switch-20261126/verification.json",
         "scope": "scoped"
       }
     ],
