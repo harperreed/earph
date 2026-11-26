@@ -23,7 +23,18 @@ struct DiagnosticsView: View {
                     Button("Read Metrics") { read("metrics.get") }
                     Button("Read Recovery Events") { read("events.get", fields: ["cursor": .null]) }
                 }.disabled(!actions.flag("diagnostic_read_available"))
-                ExactObservation("Signal Path", value: diagnostic["signal_path"])
+                if diagnostic["signal_path"] != .null {
+                    let formats = SignalPathFormats(diagnostic["signal_path"])
+                    GroupBox("Signal Path") {
+                        VStack(alignment: .leading) {
+                            LabeledContent("Source PCM", value: formats.source)
+                            LabeledContent("Graph destination", value: formats.destination)
+                            LabeledContent("Observed output client", value: formats.client)
+                            LabeledContent("Observed device", value: formats.device)
+                        }
+                    }
+                    ExactObservation("Full signal path report", value: diagnostic["signal_path"])
+                }
                 ExactObservation("Metrics", value: diagnostic["metrics"])
                 ExactObservation("Recovery Events", value: diagnostic["events"])
                 HStack {

@@ -301,6 +301,13 @@ struct BatchIntegrationTests {
                     "The owner must preserve profile target and graph quantization as independent choices")
         try silent(store)
         try write(withGraph, to: directory.appendingPathComponent("independent-graph.json"))
+        try require(store.command("diagnostic_action", method: "signal_path.get"), "Read the signal path from the same owner")
+        try waitStore(store) { store.value("diagnostics")["signal_path"]["report"]["schema_version"].uint == 1 }
+        let read = store.value("diagnostics")["signal_path"]
+        let formats = SignalPathFormats(read)
+        try require([formats.source, formats.destination, formats.client, formats.device].allSatisfy { $0 == "Unknown" },
+                    "A saved, inactive profile cannot establish an observed or resolved PCM format")
+        try write(read, to: directory.appendingPathComponent("inactive-signal-path.json"))
     }
 
     @MainActor

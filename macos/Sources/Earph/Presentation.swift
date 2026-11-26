@@ -56,6 +56,43 @@ enum JSONValue: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+struct SignalPathFormats {
+    let source: String
+    let destination: String
+    let client: String
+    let device: String
+
+    init(_ read: JSONValue) {
+        let report = read["report"]
+        let observed = report["observed"]
+        source = Self.describe(observed["playback_format"])
+        destination = Self.describe(report["resolved"]["native_output_format"])
+        client = Self.describe(observed["backend"]["client_format"])
+        device = Self.describe(observed["backend"]["device_format"])
+    }
+
+    private static func describe(_ format: JSONValue) -> String {
+        guard format["sample_rate_hz"] != .null, let representation = format["representation"].string else { return "Unknown" }
+        let layout: String
+        switch format["channels"] {
+        case .string("mono"), .uint(1): layout = "Mono"
+        case .string("stereo"), .uint(2): layout = "Stereo"
+        case .uint(let count): layout = "\(count) channels"
+        default: return "Unknown"
+        }
+        let sample: String
+        switch representation {
+        case "signed16": sample = "Signed 16-bit"
+        case "signed24": sample = "Signed 24-bit"
+        case "signed32": sample = "Signed 32-bit"
+        case "float32": sample = "Float32"
+        case "float64": sample = "Float64"
+        default: sample = "Unknown representation"
+        }
+        return "\(format["sample_rate_hz"].text) Hz · \(layout) · \(sample)"
+    }
+}
+
 enum ServerQueueCommand {
     case play, pause, next, seek(UInt64)
 }

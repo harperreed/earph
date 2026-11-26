@@ -4,7 +4,28 @@ import Foundation
 
 @main
 struct PresentationTests {
+    static func signalPathFormats() throws {
+        let read = try JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"report":{
+          "resolved":{"native_output_format":{"sample_rate_hz":96000,"channels":"stereo","representation":"signed24"}},
+          "observed":{"playback_format":{"sample_rate_hz":44100,"channels":"mono","representation":"signed16"},
+            "backend":{"client_format":{"sample_rate_hz":96000,"channels":2,"representation":"float32"},"device_format":null}}
+        }}
+        """.utf8))
+        let formats = SignalPathFormats(read)
+        precondition(formats.source == "44100 Hz · Mono · Signed 16-bit")
+        precondition(formats.destination == "96000 Hz · Stereo · Signed 24-bit")
+        precondition(formats.client == "96000 Hz · Stereo · Float32")
+        precondition(formats.device == "Unknown")
+        let multichannel = SignalPathFormats(.object(["report": .object(["observed": .object([
+            "backend": .object(["device_format": .object(["sample_rate_hz": .double(47999.5), "channels": .uint(8), "representation": .string("signed32")])])
+        ])])]))
+        precondition(multichannel.device == "47999.5 Hz · 8 channels · Signed 32-bit")
+        precondition(multichannel.client == "Unknown")
+    }
+
     static func main() throws {
+        try signalPathFormats()
         try serverJoinFeedback()
         try serverQueueControls()
         let snapshot = try NativeSnapshot(json: """
