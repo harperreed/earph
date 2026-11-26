@@ -840,6 +840,14 @@
       {
         "record": "docs/evidence/output/exercised-capability-20261126/capability-provenance.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/profile-reload-20261126/capability-provenance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/profile-reload-20261126/invalidation-tests.json",
+        "scope": "scoped"
       }
     ],
     "OUT-04": [
@@ -2302,6 +2310,14 @@
       {
         "record": "docs/evidence/output/exercised-capability-20261126/capability-provenance.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/profile-reload-20261126/capability-provenance.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/output/profile-reload-20261126/invalidation-tests.json",
+        "scope": "complete"
       }
     ],
     "AC-24": [

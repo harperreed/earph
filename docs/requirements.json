@@ -652,7 +652,9 @@
         "evidence/output/capability-20261125/invalidation-tests.json",
         "evidence/output/opened-capability-20261125/capability-provenance.json",
         "evidence/output/opened-capability-20261125/invalidation-tests.json",
-        "evidence/output/exercised-capability-20261126/capability-provenance.json"
+        "evidence/output/exercised-capability-20261126/capability-provenance.json",
+        "evidence/output/profile-reload-20261126/capability-provenance.json",
+        "evidence/output/profile-reload-20261126/invalidation-tests.json"
       ]
     },
     {
@@ -2278,7 +2280,7 @@
         "capability-provenance.json",
         "invalidation-tests.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/output/capability-20261124/capability-provenance.json",
         "evidence/output/capability-20261124/invalidation-tests.json",
@@ -2286,7 +2288,9 @@
         "evidence/output/capability-20261125/invalidation-tests.json",
         "evidence/output/opened-capability-20261125/capability-provenance.json",
         "evidence/output/opened-capability-20261125/invalidation-tests.json",
-        "evidence/output/exercised-capability-20261126/capability-provenance.json"
+        "evidence/output/exercised-capability-20261126/capability-provenance.json",
+        "evidence/output/profile-reload-20261126/capability-provenance.json",
+        "evidence/output/profile-reload-20261126/invalidation-tests.json"
       ],
       "requirement_ids": [
         "OUT-03"

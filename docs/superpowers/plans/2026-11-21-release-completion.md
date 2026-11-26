@@ -35,6 +35,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - The PCM worker can play its reserved compatible track while a queue edit holds the lock. All 195 frames reached the test output. Other worker locks, allocations and observer pressure still need qualification. [Queue contention test](../../evidence/foundation/compatible-queue-join-linux-20261126.json)
 - OBS-04 still needs a decision on including qualification records in diagnostic exports.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
+- AC-23 passed. Reloading a saved profile preserved the original records. Changing the engine build or the ALSA library marked all three records stale. The private output emitted no extra frames until explicit unmute. Independent device measurement remains open for OUT-03. [Capability invalidation](../../evidence/output/profile-reload-20261126/invalidation-tests.json)
 
 Use the [gapless capture record](../../evidence/local-playback/ac10-linux-20261124/gapless-comparison.json),
 [restart record](../../evidence/local-playback/ac09-linux-20261124/recovery-state.json)
