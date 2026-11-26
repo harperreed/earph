@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "engine_sha256": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
+  "evidence_id": "linux-direct-usb-guest-endurance-20261126",
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "requirement_ids": [
+    "OBS-03",
+    "DSP-08"
+  ],
+  "scope": "Two hours of uninterrupted local PCM playback in one x86_64 Linux guest. The real owner used direct ALSA on a QEMU USB DAC with its silent audio backend.",
+  "execution": {
+    "platform": "Ubuntu kernel 7.0.0-44-generic, QEMU 10.2.1 under KVM, one vCPU",
+    "start_utc": "2026-11-26T07:14:09Z",
+    "finish_utc": "2026-11-26T09:14:22Z",
+    "binary_reference": "../../release/desktop-seek-and-dsd-boundary-linux-20261126.json",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs_sha256": "5123b71c65bc4bf936c32415e5f66a6f9f6dee4cf0daae69bde5b02d2fadd199",
+    "wav_header_sha256": "2e9b90ea0be8672f0290f31319a2b2168d3c64e8892b2911195341193863b50e",
+    "guest_setup": "Both runs created the same 1,405,440,044-byte sparse WAV from the same header and zero-filled extent. The owner ran as guest UID 1000. The VM had no NIC, host filesystem, or audio passthrough."
+  },
+  "workload": {
+    "wave": "122 minutes of signed 16-bit little-endian stereo silence at 48000 Hz",
+    "bytes": 1405440044,
+    "allocated_blocks_512": 8,
+    "endpoint": "hw:0,0,0",
+    "fidelity": "strict_preservation",
+    "gain_mode": "fixed",
+    "source": "one sparse WAV",
+    "dsp": "no active graph",
+    "period_frames": 2048,
+    "buffer_frames": 32768,
+    "virtual_ram_mib": 896,
+    "other_guest_clients": "one private request process per owner read; state and RSS at 30-second intervals; fresh metrics at first, each tenth minute and final sample",
+    "duration_target_s": 7200,
+    "consumed_target_frames": 345600000,
+    "prepared_before_unmute": true
+  },
+  "preflight": {
+    "elapsed_s": 8.13,
+    "submitted_frames": 423440,
+    "consumed_frames": 389904,
+    "owner_clean_stop": true,
+    "serial_sha256": "3c4ae443b456d28f97b04abbe34eac361e69baa2ddea81212541f37e41ff33af"
+  },
+  "measurement": {
+    "timeline": "The owner received consent to open the device, prepared while muted, then received a second consent, fixed-unity arming and explicit unmute. Monotonic elapsed time starts after the unmute receipt.",
+    "state": "Every 30 seconds state.get supplied the public playback state and frame counts. The guest sampled owner VmRSS from procfs at the same interval.",
+    "metrics": "metrics.get supplied fresh cumulative counters at the first interval, every twentieth interval thereafter and the final interval. Empty CSV cells mean unmeasured. Each binding matched the same owner, session 1, stream 0, device epoch 1 and graph epoch 0.",
+    "counters": "The ALSA adapter counts underruns encountered by native calls since the output opened. The PCM worker accumulates deadline misses. Both counters were monotone across the 13 measurements.",
+    "completion": "The final public state and metrics preceded an explicit Stop. The controller observed idle before requesting owner shutdown. Both the owner and guest exited zero."
+  },
+  "observed": {
+    "elapsed_from_unmute_s": 7209.5,
+    "sample_count": 240,
+    "metrics_reads": 13,
+    "same_native_epoch": true,
+    "monotone_cumulative_metrics": true,
+    "submitted_frames": 345863696,
+    "consumed_frames": 345830256,
+    "consumption_basis": "alsa_client_estimate",
+    "estimated_delay_frames": 33440,
+    "max_underruns": 0,
+    "max_worker_deadline_misses": 1,
+    "monotone_frontiers": true,
+    "healthy_observations": true,
+    "owner_clean_stop": true,
+    "rss_kib": {
+      "first": 25428,
+      "last": 26172,
+      "minimum": 25428,
+      "maximum": 26172,
+      "end_minus_first": 744
+    },
+    "final_sample": {
+      "monotonic_s": 7211.18,
+      "elapsed_s": 7209.5,
+      "rss_kib": 26172,
+      "transport": "playing",
+      "error": null,
+      "session_id": "endurance",
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "muted": false,
+      "entry": "local-1",
+      "submitted": 345863696,
+      "consumed": 345830256,
+      "consumption_basis": "alsa_client_estimate",
+      "delay": 33440,
+      "metrics_sampled": true,
+      "underruns": 0,
+      "deadline_misses": 1,
+      "cpu_load": 0.21875935236918326,
+      "depth_frames": 33536,
+      "input_peak": 0.0,
+      "output_peak": 0.0
+    }
+  },
+  "trace": {
+    "file": "memory-trace.csv",
+    "sha256": "b6bb0c392d38d25be1094dc8bf3766eb4f345fc4d66ca2e6ad1ec15fb24e01fc"
+  },
+  "prior_attempt": {
+    "file": "observer-budget-first-attempt.json",
+    "sha256": "03072101230d3e554865340df3d88e4d824ca0d3ce48cbe7072692da93228369"
+  },
+  "raw_serial_sha256": "45eb112327c8b4d5dfd81d376a491b00c027b3632a6a8da6c54af98429c98dd7",
+  "limits": [
+    "Consumed frames are ALSA client estimates. The QEMU backend discards audio. No physical DAC or acoustic timing was measured.",
+    "One worker deadline miss occurred. This test used bypass and silent PCM. It does not measure the processing-time percentiles of reference DSP graphs, other workloads or the macOS endurance case.",
+    "RSS spans the owner process, including libraries. Its sampled range does not establish a bound on all configurations."
+  ]
+}

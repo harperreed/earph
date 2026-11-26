@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "partial",
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "engine_sha256": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
+  "evidence_id": "endurance-observer-budget-linux-20261126",
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "requirement_ids": [
+    "OBS-03"
+  ],
+  "scope": "First attempt at two hours of local PCM playback. Each 30-second sample requested fresh state and metrics from the owner.",
+  "observed": {
+    "completed_metrics": 31,
+    "last_success_elapsed_s": 931.43,
+    "worker_deadline_misses": 0,
+    "observed_alsa_underruns": 0,
+    "rss_kib": {
+      "first": 25588,
+      "last": 25788,
+      "minimum": 25588,
+      "maximum": 25788
+    },
+    "clean_owner_stop": false
+  },
+  "rejected_receipt": {
+    "activation_frame": null,
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "error": {
+      "code": "RESOURCE_BUDGET_EXCEEDED",
+      "message": "diagnostic read exceeds its bound"
+    },
+    "request_id": "duration-81",
+    "result": null,
+    "revision": 10,
+    "session_id": null,
+    "status": "rejected",
+    "zone_id": "main"
+  },
+  "state_after_last_successful_metrics_read": {
+    "transport": "playing",
+    "error": null,
+    "muted": false,
+    "output_consented": true,
+    "playback": {
+      "submitted_frames": 46164752,
+      "consumed_frames": 46131216
+    }
+  },
+  "last_success": {
+    "monotonic_s": 933.16,
+    "elapsed_s": 931.43,
+    "rss_kib": 25788,
+    "transport": "playing",
+    "error": null,
+    "session_id": "endurance",
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "muted": false,
+    "entry": "local-1",
+    "submitted": 44722688,
+    "consumed": 44689200,
+    "consumption_basis": "alsa_client_estimate",
+    "delay": 33488,
+    "underruns": 0,
+    "deadline_misses": 0,
+    "cpu_load": 0.22675356103769603,
+    "depth_frames": 33536,
+    "input_peak": 0.0,
+    "output_peak": 0.0
+  },
+  "budget_bytes": {
+    "metric_result_bound": 65536,
+    "per_receipt_metadata_charge": 65536,
+    "retained_ceiling": 8388608,
+    "concurrent_copies_charged": 2,
+    "explanation": "With 32 full successful metrics receipts, the charge reaches 8 MiB before running-build metadata. The observed fresh owner admitted 31 unique reads."
+  },
+  "classification": "The 32nd distinct metrics read reached the documented diagnostic retention limit. The owner still reported playing. The monitor stopped the guest when it received the rejection.",
+  "source_contract": "crates/earph-core/src/session_diagnostics.rs, validate_diagnostic_admission and aggregate_budget_refusal_keeps_the_prior_candidate_and_receipt.",
+  "trace": {
+    "file": "observer-budget-first-attempt.csv",
+    "sha256": "8b7d5a16066d5549248ff3725ae948dfd467a528d870c903ea67a3baafa8fd4b"
+  },
+  "raw_serial_sha256": "154713c9b0d8b0b1e925dc9817b03d14a2f5bf49bb697078774c3fc62525deff",
+  "limits": [
+    "The last successful metrics read reported zero underruns and zero worker deadline misses. This attempt ended before the two-hour target."
+  ]
+}

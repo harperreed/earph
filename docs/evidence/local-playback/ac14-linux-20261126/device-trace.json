@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "engine_sha256": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
+  "evidence_id": "two-emulated-usb-dacs-linux-20261126",
+  "acceptance_ids": [
+    "AC-14",
+    "AC-21"
+  ],
+  "requirement_ids": [
+    "OUT-05",
+    "OUT-01",
+    "SAFE-03"
+  ],
+  "scope": "Two emulated DACs shared the same USB ID pair. The running Linux kernel exported separate serials, ports and direct playback nodes. Format observations cover the active DAC.",
+  "usb_ancestors": [
+    "USB_INTERFACE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0 number=00 driver=snd-usb-audio",
+    "USB_DEVICE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1 port=1 bus=1 device=2 vid=46f4 pid=0002 serial=EARPH-SYNTH-A",
+    "USB_INTERFACE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0 number=00 driver=snd-usb-audio",
+    "USB_DEVICE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2 port=2 bus=1 device=3 vid=46f4 pid=0002 serial=EARPH-SYNTH-B"
+  ],
+  "kernel_advertised_stream": [
+    "QEMU QEMU USB Audio at usb-0000:00:01.0-1, full speed : USB Audio",
+    "",
+    "Playback:",
+    "  Status: Running",
+    "    Interface = 1",
+    "    Altset = 1",
+    "    Packet Size = 192",
+    "    Momentary freq = 48000 Hz (0x30.0000)",
+    "  Interface 1",
+    "    Altset 1",
+    "    Format: S16_LE",
+    "    Channels: 2",
+    "    Endpoint: 0x01 (1 OUT) (SYNC)",
+    "    Rates: 48000",
+    "    Bits: 16",
+    "    Channel map: FL FR"
+  ],
+  "running_alsa_hw_params": [
+    "access: RW_INTERLEAVED",
+    "format: S16_LE",
+    "subformat: STD",
+    "channels: 2",
+    "rate: 48000 (48000/1)",
+    "period_size: 2048",
+    "buffer_size: 32768"
+  ],
+  "prepared_source": {
+    "id": "local-1",
+    "status": {
+      "format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "state": "ready",
+      "total_frames": 351360000
+    }
+  },
+  "owner_negotiation": {
+    "selected": {
+      "backend": "alsa",
+      "buffer_frames": 32768,
+      "device_id": "synthetic-a",
+      "endpoint": "hw:0,0,0",
+      "fidelity": "strict_preservation",
+      "period_frames": 2048,
+      "profile_id": "silent",
+      "route": "direct_hardware",
+      "volume_mode": "fixed"
+    },
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "device_epoch": 1,
+    "graph_epoch": 0,
+    "source": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "observed": {
+      "audio_storage_bytes": 8192,
+      "backend": "alsa",
+      "client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "device_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "device_identity_sha256": null,
+      "measurement_boundary": "alsa_client_negotiation",
+      "preservation": "unverified"
+    }
+  },
+  "signal_path": {
+    "cut": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "event_sequence": 481,
+      "graph_epoch": 0,
+      "monotonic_ns": 2229264581,
+      "revision": 10
+    },
+    "observed": {
+      "backend": {
+        "backend": "alsa",
+        "client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "device_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "measurement_boundary": "alsa_client_negotiation",
+        "preservation": "unverified"
+      },
+      "modified": false,
+      "playback_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "protective_alteration": "none",
+      "sample_epochs": null,
+      "sample_monotonic_ns": null
+    },
+    "requested": {
+      "gain_ramp_frames": 0,
+      "graph_configured": false,
+      "hardware_cap_db": null,
+      "muted": false,
+      "output": {
+        "backend": "alsa",
+        "buffer_frames": 32768,
+        "fidelity": "strict_preservation",
+        "period_frames": 2048,
+        "route": "direct_hardware",
+        "volume_mode": "fixed"
+      },
+      "software_cap_db": 0.0,
+      "software_gain_db": 0.0,
+      "software_gain_zero": false,
+      "source": "local_file"
+    },
+    "resolved": null,
+    "schema_version": 1,
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ]
+  },
+  "kernel_mixer_descriptors": {
+    "0": [
+      "USB Mixer: usb_id=0x46f40002, ctrlif=0, ctlerr=0",
+      "Card: QEMU QEMU USB Audio at usb-0000:00:01.0-1, full speed",
+      "  Unit: 2",
+      "    Control: name=\"Audio Output Volume Control Playback Volume\", index=0",
+      "    Info: id=2, control=2, cmask=0x3, channels=2, type=\"S16\"",
+      "    Volume: min=-32767, max=2048, dBmin=-12799, dBmax=800",
+      "  Unit: 2",
+      "    Control: name=\"Audio Output Volume Control Playback Switch\", index=0",
+      "    Info: id=2, control=1, cmask=0x0, channels=1, type=\"INV_BOOLEAN\"",
+      "    Volume: min=0, max=1, dBmin=0, dBmax=0"
+    ],
+    "1": [
+      "USB Mixer: usb_id=0x46f40002, ctrlif=0, ctlerr=0",
+      "Card: QEMU QEMU USB Audio at usb-0000:00:01.0-2, full speed",
+      "  Unit: 2",
+      "    Control: name=\"Audio Output Volume Control Playback Volume\", index=0",
+      "    Info: id=2, control=2, cmask=0x3, channels=2, type=\"S16\"",
+      "    Volume: min=-32767, max=2048, dBmin=-12799, dBmax=800",
+      "  Unit: 2",
+      "    Control: name=\"Audio Output Volume Control Playback Switch\", index=0",
+      "    Info: id=2, control=1, cmask=0x0, channels=1, type=\"INV_BOOLEAN\"",
+      "    Volume: min=0, max=1, dBmin=0, dBmax=0"
+    ]
+  },
+  "observation": "The card parent is USB control interface 00. The kernel reported running USB streaming interface 1, alternate setting 1. Stereo S16_LE at 48000 Hz matches the source, ALSA hw_params and owner client/device formats.",
+  "mixer_scope": "The kernel described a two-channel signed volume and one inverted Boolean playback switch on each virtual output. Only the guest procfs descriptors were read. These data establish neither product mixer control nor level readback.",
+  "limits": [
+    "The kernel negotiated against a QEMU model. Earph reported the ALSA client negotiation boundary and unverified preservation. No named physical hardware or signal-integrity result is claimed."
+  ],
+  "raw_serial_sha256": "ed61cc4e730756feb2cac9f5d40ae5819f5cb7983cca7b62bb96c88b00fe0b5d",
+  "raw_qmp_sha256": "6e7de50921cf841c108e314de28db0bc5fa6dd60bb2b811a5e08a8df30ddea65",
+  "guest_devices": {
+    "A": {
+      "pcm": "hw:0,0,0",
+      "port": 1,
+      "synthetic_serial": "EARPH-SYNTH-A"
+    },
+    "B": {
+      "pcm": "hw:1,0,0",
+      "port": 2,
+      "synthetic_serial": "EARPH-SYNTH-B"
+    },
+    "vid_pid": "46f4:0002"
+  }
+}
