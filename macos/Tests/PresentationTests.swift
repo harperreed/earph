@@ -68,6 +68,12 @@ struct PresentationTests {
         {"version":1,"flags":{},"state":{"owner_id":"owner-a","transport":"playing","muted":true,"active_entry_id":"track-a"}}
         """)
         precondition(!muted.pausesPlayback(selectedEntry: .string("track-a"), selectionOwner: .string("owner-a")))
+        let serverPlaying = try NativeSnapshot(json: """
+        {"version":1,"flags":{"connected":true,"control_edit_available":true},"state":{
+         "source":"sendspin","session_id":"owned","transport":"playing","muted":false}}
+        """)
+        precondition(!serverPlaying.pausesPlayback(selectedEntry: .null, selectionOwner: .null),
+                     "A server stream must never select sessions.pause in the native toolbar")
         let firstPlay = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let secondPlay = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
         let queuedSelection = PlaybackSelection(entryID: "track-a", owner: .string("owner-a"), phase: .queued(firstPlay))
@@ -165,6 +171,16 @@ struct PresentationTests {
         precondition(seek == .object(["method": .string("sources.sendspin.command"), "command": .string("seek"), "position_ms": .uint(12000)]))
         precondition(active.action("control_edit", fields: ["command": seek!])["basis_token"] == .string("current-session"))
         precondition(active.serverQueueCommand(.seek(12001)) == nil)
+        let playOnly = try snapshot(commands: #"["play"]"#)
+        precondition(playOnly.hasServerQueue && playOnly.serverQueueCommand(.pause) == nil)
+        precondition(playOnly.serverQueueCommand(.play) == .object(["method": .string("sources.sendspin.command"), "command": .string("play")]))
+        let pauseOnly = try snapshot(commands: #"["pause"]"#)
+        precondition(pauseOnly.serverQueueCommand(.play) == nil)
+        precondition(pauseOnly.serverQueueCommand(.pause) == .object(["method": .string("sources.sendspin.command"), "command": .string("pause")]))
+        let held = try snapshot(commands: "[]")
+        precondition(held.hasServerQueue && held.serverQueueCommand(.play) == nil && held.serverQueueCommand(.pause) == nil)
+        let disconnected = try snapshot(commands: #"["play","pause"]"#, editable: false)
+        precondition(disconnected.hasServerQueue && disconnected.serverQueueCommand(.play) == nil && disconnected.serverQueueCommand(.pause) == nil)
         let withoutRange = try snapshot(maximum: "null")
         precondition(withoutRange.serverQueueCommand(.seek(0)) == nil)
         precondition(withoutRange.serverQueueCommand(.next) != nil)

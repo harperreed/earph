@@ -12,6 +12,7 @@ struct ViewPresentationTests {
         guard path.hasPrefix("/"), !FileManager.default.fileExists(atPath: path) else { throw ViewCheckFailure.message("Use a new absolute PNG path") }
         _ = NSApplication.shared
         try pressServerQueueControls()
+        try pressServerPlaybackControls()
         let store = ControllerStore()
         let deadline = Date().addingTimeInterval(5)
         while store.snapshot == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
@@ -67,23 +68,64 @@ struct ViewPresentationTests {
         let fieldRect = field.convert(field.bounds, to: nil)
         let row = hosting.convert(hosting.bounds, to: nil)
         for x in [(row.minX + fieldRect.minX) / 2, (fieldRect.maxX + row.maxX) / 2] {
-            let point = NSPoint(x: x, y: fieldRect.midY)
-            let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
-                NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                   windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
-            }
-            guard events.count == 2 else { throw ViewCheckFailure.message("Cannot create the owned click") }
-            NSApplication.shared.postEvent(events[1], atStart: true)
-            window.sendEvent(events[0])
-            if let release = NSApplication.shared.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true),
-               release.windowNumber == window.windowNumber { window.sendEvent(release) }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            try click(window, at: NSPoint(x: x, y: fieldRect.midY))
         }
         guard sent == [
             .object(["method": .string("sources.sendspin.command"), "command": .string("next")]),
             .object(["method": .string("sources.sendspin.command"), "command": .string("seek"), "position_ms": .uint(0)])
         ] else { throw ViewCheckFailure.message("The server queue buttons sent unexpected commands: \(sent)") }
         print("PASS owned SwiftUI Next and Seek clicks submit only server controls")
+    }
+
+    @MainActor
+    static func pressServerPlaybackControls() throws {
+        for (phase, offers, editable, expected) in [
+            ("streaming", #"["play","pause"]"#, true, ["play", "pause"]),
+            ("awaiting_stream", #"["play"]"#, true, ["play"]),
+            ("reconnecting", "[]", true, []),
+            ("streaming", #"["play","pause"]"#, false, [])
+        ] {
+            let snapshot = try NativeSnapshot(json: """
+            {"version":1,"flags":{"control_edit_available":\(editable)},"state":{"source":"sendspin",
+             "session_id":"owned","sendspin_playback":{"phase":"\(phase)","upstream":{
+             "controller":true,"commands":\(offers),"seek_max_ms":null}}}}
+            """)
+            var sent = [JSONValue]()
+            let buttons = HStack(spacing: 0) {
+                ServerPlaybackButton(snapshot: snapshot, pause: false) { sent.append($0) }.frame(width: 160)
+                ServerPlaybackButton(snapshot: snapshot, pause: true) { sent.append($0) }.frame(width: 160)
+            }.fixedSize()
+            let hosting = NSHostingView(rootView: buttons)
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = hosting
+            window.makeKeyAndOrderFront(nil)
+            defer { window.orderOut(nil) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            hosting.layoutSubtreeIfNeeded()
+            let row = hosting.convert(hosting.bounds, to: nil)
+            for x in [row.width / 4, 3 * row.width / 4] {
+                try click(window, at: NSPoint(x: row.minX + x, y: row.midY))
+            }
+            guard sent == expected.map({ .object(["method": .string("sources.sendspin.command"), "command": .string($0)]) }) else {
+                throw ViewCheckFailure.message("Unexpected server playback commands for \(phase): \(sent)")
+            }
+        }
+        print("PASS native server Play and Pause clicks follow the offer through hold and disconnect")
+    }
+
+    @MainActor
+    static func click(_ window: NSWindow, at point: NSPoint) throws {
+        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+        }
+        guard events.count == 2 else { throw ViewCheckFailure.message("Cannot create the owned click") }
+        NSApplication.shared.postEvent(events[1], atStart: true)
+        window.sendEvent(events[0])
+        if let release = NSApplication.shared.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true),
+           release.windowNumber == window.windowNumber { window.sendEvent(release) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     }
 
 }

@@ -54,10 +54,8 @@ struct QueueView: View {
     }
     var body: some View {
         VStack(alignment: .leading) {
-            if let snapshot = actions.snapshot, snapshot.state["source"].string == "sendspin" {
-                ServerQueueControls(snapshot: snapshot) { command in
-                    actions.send("control_edit", fields: ["command": command])
-                }
+            if let snapshot = actions.snapshot, snapshot.hasServerQueue {
+                ServerQueueControls(snapshot: snapshot, submit: actions.sendServerCommand)
                 Text("Local queue").font(.headline)
             }
             HStack {
@@ -67,7 +65,9 @@ struct QueueView: View {
             }
             if rows.isEmpty {
                 ContentUnavailableView("Open some music", systemImage: "music.note",
-                                       description: Text("Choose Open to add audio files, then press Play."))
+                                       description: Text(actions.snapshot?.hasServerQueue == true
+                                                         ? "Choose Open to add local audio files."
+                                                         : "Choose Open to add audio files, then press Play."))
             } else {
                 Table(rows, selection: Binding(get: { selected }, set: { id in
                     store.selectTrack(id, owner: actions.snapshot?.state["owner_id"] ?? .null)
@@ -92,13 +92,22 @@ struct QueueView: View {
                     HStack {
                         Button("Prepare Engine Selection") { actions.send("start_local", fields: ["takeover": .bool(takeover)]) }
                             .disabled(!actions.flag("queue_edit_available") || actions.value("queue")["selected"] == .null)
-                        Button("Resume") { actions.command("control_edit", method: "sessions.resume") }.disabled(!actions.flag("control_edit_available"))
+                        if let snapshot = actions.snapshot, snapshot.hasServerQueue {
+                            ServerPlaybackButton(snapshot: snapshot, pause: false, submit: actions.sendServerCommand)
+                        } else {
+                            Button("Resume") { actions.command("control_edit", method: "sessions.resume") }
+                                .disabled(!actions.flag("control_edit_available"))
+                        }
                         Button("Refresh") { actions.send("refresh") }.disabled(!actions.flag("attached"))
                     }
-                    Text("Prepare uses the retained Engine selection shown below and leaves audio muted. Use Play for the highlighted track.")
+                    if actions.snapshot?.hasServerQueue == true {
+                        Text("To switch to local music, allow takeover and prepare the retained Engine selection. Playback starts muted.")
+                    } else {
+                        Text("Prepare uses the retained Engine selection shown below and leaves audio muted. Use Play for the highlighted track.")
+                    }
                     LabeledContent("Engine selection", value: rows.first { $0.id == actions.value("queue")["selected"].string }?.name ?? "None")
                     Toggle("Allow takeover of the retained session", isOn: $takeover)
-                    if actions.snapshot?.state["source"].string != "sendspin" {
+                    if actions.snapshot?.hasServerQueue != true {
                         HStack {
                             TextField("Source frame", text: $seek)
                             Button("Seek") {
@@ -132,6 +141,21 @@ struct QueueView: View {
     private func move(_ delta: Int) {
         guard let selected, let index = rows.firstIndex(where: { $0.id == selected }), canMove(delta) else { return }
         actions.command("queue_edit", method: "queue.reorder", fields: ["id": .string(selected), "new_index": .uint(UInt64(index + delta))])
+    }
+}
+
+struct ServerPlaybackButton: View {
+    let snapshot: NativeSnapshot
+    let pause: Bool
+    let submit: (JSONValue) -> Void
+
+    var body: some View {
+        let command = snapshot.serverQueueCommand(pause ? .pause : .play)
+        Button {
+            if let command { submit(command) }
+        } label: {
+            Label(pause ? "Pause on server" : "Play on server", systemImage: pause ? "pause.fill" : "play.fill")
+        }.disabled(command == nil)
     }
 }
 

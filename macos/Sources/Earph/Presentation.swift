@@ -57,7 +57,7 @@ enum JSONValue: Codable, Equatable, Hashable, Sendable {
 }
 
 enum ServerQueueCommand {
-    case next, seek(UInt64)
+    case play, pause, next, seek(UInt64)
 }
 
 struct NativeSnapshot: Sendable {
@@ -75,19 +75,21 @@ struct NativeSnapshot: Sendable {
         guard flag("connected") else { return flag("busy") }
         return flag("play_local_pending") || ["preparing", "buffering", "reconfiguring"].contains(state["transport"].string ?? "")
     }
+    var hasServerQueue: Bool { state["source"].string == "sendspin" }
     func pausesPlayback(selectedEntry: JSONValue, selectionOwner: JSONValue) -> Bool {
-        guard state["transport"].string == "playing", !state["muted"].bool else { return false }
+        guard !hasServerQueue, state["transport"].string == "playing", !state["muted"].bool else { return false }
         guard selectedEntry != .null else { return true }
         return selectionOwner == state["owner_id"] && selectedEntry == state["active_entry_id"]
     }
     func serverQueueCommand(_ command: ServerQueueCommand) -> JSONValue? {
         let offer = state["sendspin_playback"]["upstream"]
-        guard flag("control_edit_available"), state["source"].string == "sendspin",
+        guard flag("control_edit_available"), hasServerQueue,
               state["session_id"].string != nil, offer["controller"].bool else { return nil }
         var payload = ["method": JSONValue.string("sources.sendspin.command")]
         switch command {
-        case .next:
-            payload["command"] = .string("next")
+        case .play: payload["command"] = .string("play")
+        case .pause: payload["command"] = .string("pause")
+        case .next: payload["command"] = .string("next")
         case .seek(let position):
             guard let maximum = offer["seek_max_ms"].uint, position <= maximum else { return nil }
             payload["command"] = .string("seek")

@@ -97,13 +97,19 @@ struct ContentView: View {
                 ToolbarItemGroup {
                     Button { store.chooseFiles() } label: { Label("Open…", systemImage: "folder") }
                         .disabled(!store.flag("queue_edit_available"))
-                    Button {
-                        if playing { actions.command("control_edit", method: "sessions.pause") }
-                        else { store.play(captured: actions.snapshot) }
-                    } label: { Label(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") }
-                        .disabled(playing ? !store.flag("control_edit_available") : !store.flag("play_local_available"))
-                    Button { store.send("stop") } label: { Label("Stop", systemImage: "stop.fill") }
-                        .disabled(!store.flag("attached"))
+                    if let snapshot = actions.snapshot, snapshot.hasServerQueue {
+                        ServerPlaybackButton(snapshot: snapshot, pause: false, submit: actions.sendServerCommand)
+                        ServerPlaybackButton(snapshot: snapshot, pause: true, submit: actions.sendServerCommand)
+                    } else {
+                        Button {
+                            if playing { actions.command("control_edit", method: "sessions.pause") }
+                            else { store.play(captured: actions.snapshot) }
+                        } label: { Label(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") }
+                            .disabled(playing ? !store.flag("control_edit_available") : !store.flag("play_local_available"))
+                    }
+                    Button { store.send("stop") } label: {
+                        Label(actions.snapshot?.hasServerQueue == true ? "Leave server session" : "Stop", systemImage: "stop.fill")
+                    }.disabled(!store.flag("attached"))
                     Button {
                         if store.snapshot?.state["muted"].bool == true {
                             actions.command("control_edit", method: "mute.set", fields: ["muted": .bool(false)])
@@ -155,6 +161,9 @@ struct NativeActions {
     func flag(_ key: String) -> Bool { snapshot?.flag(key) ?? false }
     @discardableResult
     func send(_ kind: String, fields: [String: JSONValue] = [:]) -> Bool { store.send(kind, fields: fields, captured: snapshot) }
+    func sendServerCommand(_ command: JSONValue) {
+        send("control_edit", fields: ["command": command])
+    }
     func command(_ kind: String, method: String, fields: [String: JSONValue] = [:]) {
         var payload = fields
         payload["method"] = .string(method)
