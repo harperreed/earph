@@ -1,7 +1,8 @@
 # Local playback integration
 
 The owner keeps `Session` authoritative for commands, queue configuration, revisions, receipts, epochs, and volume admission.
-The decoder and native output live on one worker thread.
+The playback worker owns the native output.
+Two bounded decoder lanes read local PCM files and reclaim decoded packets.
 The IPC parser lives on a separate thread.
 A slow frame read cannot hold the playback control actor.
 
@@ -15,7 +16,9 @@ Progress uses one coalesced observation slot.
 Preparation and compatible transitions can emit at most three events per admitted queue entry before control catches up.
 A transition that reopens the output for another format can emit seven.
 The worker holds the closed output until settings arrive in the next stream epoch.
-A full event queue only delays the worker until control reads it.
+If the host queue has no room for a playback transition, the worker retains it and stops the source.
+The host can drain recorded transitions and accepted Stop receipts in order, even after worker shutdown.
+See the [state machine](../../docs/state-machines.md) for the reported errors.
 The queue admits at most 256 entries.
 The worker holds the current decoder and one prefetched decoder.
 Decoded packets remain subject to the media adapter's fixed packet and frame budgets.
