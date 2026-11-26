@@ -30,7 +30,20 @@
     "presentation_green_sha256": "37c8ffc94f4837cbce4b710927cfff617f47c90c77f64c5d6b290cf7e88b35a0",
     "earlier_attempt": "Apple Vision failed to initialize on both the candidate and the prior executable. The unchanged candidate later passed on the default recognition revision.",
     "prior_control_log_sha256": "5e507c9f0f24787752c4b42ef30b82b190907d9ba3a72168198465f1b4b6dc47",
-    "initial_view_log_sha256": "8278f4120f279ee776b310431a674304958b98e6ab1b2ddb7937fe562ff31cfb"
+    "initial_view_log_sha256": "8278f4120f279ee776b310431a674304958b98e6ab1b2ddb7937fe562ff31cfb",
+    "four_stage_window_test": {
+      "source_commit": "20b53e064933deb9b4d0adbc260acc000fe3e48d",
+      "test_source_sha256": "6b4bec10a94d0d6f616546f0969baf8920c356dd98b0c905d92a1b542c2fb3fa",
+      "view_binary_sha256": "ba2211569ee91b62e6982653fdded9d43c03fa7c16b3ddb99b7724c4cb473245",
+      "passed": 7,
+      "run_sha256": "f32a8ecad3ca298da0a26b463eee84e7d67d22b604eeb2cda10b92dff1e2c804",
+      "pixel_check": {
+        "fixed_rate_labels": 5,
+        "mixed_rate_labels": 12,
+        "log_sha256": "91e56284c5114d0b955a5ce20b257261ec173b7f0b9d6361da20d85cf5681c73"
+      },
+      "limit": "Apple Vision intermittently returned E5RT error 13 before the test assertions. The same executable later passed all seven checks. No test helper change was required."
+    }
   },
   "limits": [
     "Stage latency and tail apply within the stage. The converter reports a truncated delay in output frames. Whole-path latency across rates and mixed-rate per-node details remain unknown.",
@@ -45,6 +58,15 @@
     "baseline_log_sha256": "90f955b478a3f233e4f06d985e0c4cb25edad53503253bcf9b9cf4baf4bd3427",
     "widget_log_sha256": "a23e4af42bb2e7e9ff91dcadd51adb516428fdadb6bd7cb9956787aa66e7af38",
     "clippy_sha256": "e4c95c16111a5e4f77fa7789177fbd00c93bdf630f91fe69104dc8f2e2fbef16",
-    "test_revision_limit": "The focused run used the same product source. Two additional assertions for the third and fourth stage titles were added afterward."
+    "test_revision_limit": "The focused run used the same product source. Two additional assertions for the third and fourth stage titles were added afterward.",
+    "integrated_check": {
+      "source_commit": "20b53e064933deb9b4d0adbc260acc000fe3e48d",
+      "command": "scripts/check --skip-installer-interruptions",
+      "exit": 0,
+      "sha256": "77336c16f95aff2c9a7dfd9b08758a017bf44580e0d266d72e984217cc96b509",
+      "checks": "All four stage headings, both converter delays and the tail appeared in the accessible Linux widget. The real owner also passed the three-mode correction test. All 13 Sendspin owner and 26 CLI cases and all four release validators passed.",
+      "earlier_failure": "The previous Linux run stopped after one Sendspin peer reset. Its exact owner test executable passed all 13 cases on replay.",
+      "limits": "The shared-machine check excludes the two installer interruption cases."
+    }
   }
 }

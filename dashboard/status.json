@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T20:04:03.747Z",
-  "headline": "Earph kept the local volume limit when a network controller asked for maximum volume.",
+  "updated_at": "2026-11-26T21:02:09.785Z",
+  "headline": "Switching listening modes kept the same room correction in the Linux playback test.",
   "focus": "Normal PCM playback works in software tests. You can choose an output without looking it up in a DAC catalog. The Bluetooth headphone skip check and recovery across two physical outputs still need listening tests. Earph cannot yet play DSD to a real DAC.",
-  "summary": "In a muted Linux test, Earph refused a request for 0 dB because the local limit was −20 dB. The output stayed muted at its previous setting. The controller then asked for −30 dB, and Earph confirmed that setting. Actual listening levels and recovery after switching between two physical outputs still need a device test.",
+  "summary": "The test switched from Quality Focused to Balanced and then Low Latency. At a 255-frame limit, Earph kept Balanced active. At 256 frames, it applied Low Latency and all 2,566 recorded samples matched. On Linux and Mac, the optional inspector now shows the format and delay at each processing stage.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The Linux playback and Mac window checks passed",
+      "detail": "Linux passed 2,376 top-level tests, two nested tests, all 39 Sendspin cases and four release checks. The two installer interruption tests have separate guest results. The same Mac binary passed seven native window tests, and an independent screenshot check found all 17 labels. Earlier connection and text-recognition failures remain recorded."
+    },
     {
       "title": "Both desktop controllers selected a previously paired server",
       "detail": "The Linux and Mac controller tests used private stores and left the configured player idle. The Mac window displayed the failed track’s reason and recovery guidance. The Linux Sendspin test reached first audio while a status reader was still busy."
@@ -1795,6 +1799,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "Listening modes and inspector details landed on local main",
+      "detail": "Main now includes the correction playback checks, stage formats and latency details, and a startup change that avoids unnecessary device endpoint hashing. The release gate remains at 34 of 59 requirements and 24 of 41 scenarios."
+    },
+    {
+      "title": "Candidate playback kept the imported stereo correction",
+      "detail": "The private Linux candidate capture verified all 2,566 samples across the three modes. The Sendspin cases passed after an earlier connection reset. Physical switching and elapsed device latency still need measurement."
+    },
     {
       "title": "The network controller respected the local volume limit",
       "detail": "The real UPnP commands left the selected output, gain and mute intact after the rejected request. The release check passed. Local main passes 34 of 59 requirements and 24 of 41 scenarios, with 369 records linked in 995 places."
