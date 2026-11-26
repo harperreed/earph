@@ -12,6 +12,8 @@ struct ViewPresentationTests {
         guard path.hasPrefix("/"), !FileManager.default.fileExists(atPath: path) else { throw ViewCheckFailure.message("Use a new absolute PNG path") }
         _ = NSApplication.shared
         try readCompiledPaths(at: URL(fileURLWithPath: CommandLine.arguments[2]))
+        try changeProfileSelection()
+        try pressPreparedProfile()
         try pressServerJoin()
         try pressServerQueueControls()
         try pressServerPlaybackControls()
@@ -67,6 +69,67 @@ struct ViewPresentationTests {
             }
         }
         print("PASS compiled path details and unavailable reasons rendered from both recorded owner paths")
+    }
+
+    @MainActor
+    static func changeProfileSelection() throws {
+        var selected: String? = "phones"
+        let original = JSONValue.object(["id": .string("phones")])
+        var loaded = original
+        var admitted = false
+        var calls = 0
+        let binding = profileSelection(Binding(get: { selected }, set: { selected = $0 }),
+                                       loaded: Binding(get: { loaded }, set: { loaded = $0 })) {
+            calls += 1
+            return admitted
+        }
+        binding.wrappedValue = "speakers"
+        guard selected == "phones", loaded == original, calls == 1 else {
+            throw ViewCheckFailure.message("A refused discard changed the selected profile or loaded draft")
+        }
+        admitted = true
+        binding.wrappedValue = "speakers"
+        binding.wrappedValue = "speakers"
+        binding.wrappedValue = "phones"
+        guard selected == "phones", loaded == .null, calls == 3 else {
+            throw ViewCheckFailure.message("Every row change must discard its preparation once")
+        }
+        print("PASS profile selection changes only after its discard is admitted")
+    }
+
+    @MainActor
+    static func pressPreparedProfile() throws {
+        func reference(_ id: String, revision: UInt64 = 1, digest: String = "a") -> JSONValue {
+            .object(["id": .string(id), "revision": .uint(revision),
+                     "profile_sha256": .string(String(repeating: digest, count: 64))])
+        }
+        let saved = reference("phones")
+        let prepared: JSONValue = .object(["token": .string("prepared-1"), "preview": .object([
+            "graph_hash": .string("graph-1"), "profile_application": .object(["profile": saved])])])
+        let selections: [JSONValue] = [saved, reference("speakers"), reference("phones", revision: 2),
+                                       reference("phones", digest: "b"), .null]
+        for selected in selections {
+            var sent = [[String: JSONValue]]()
+            let button = ApplyPreparedProfileButton(prepared: prepared, selected: selected) { sent.append($0) }
+            let hosting = NSHostingView(rootView: button.fixedSize())
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = hosting
+            window.makeKeyAndOrderFront(nil)
+            defer { window.orderOut(nil) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let rect = hosting.convert(hosting.bounds, to: nil)
+            try clickOwnedWindow(window, at: NSPoint(x: rect.midX, y: rect.midY))
+            let expected: [[String: JSONValue]] = selected == saved ? [
+                ["id": saved["id"], "expected_profile_revision": saved["revision"],
+                 "profile_sha256": saved["profile_sha256"], "token": .string("prepared-1"),
+                 "graph_hash": .string("graph-1")]
+            ] : []
+            guard sent == expected else {
+                throw ViewCheckFailure.message("Apply sent an unexpected profile command for selection " + selected.text)
+            }
+        }
+        print("PASS native Apply requires the selected profile ID, revision and digest")
     }
 
     @MainActor

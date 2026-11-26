@@ -27,15 +27,13 @@ struct ProfilesView: View {
                     Button("Load Saved Draft") { actions.send("profile_draft_load"); actions.send("graph_load_profile") }
                         .disabled(record == .null || record["profile"]["id"].string != selected)
                 }
-                Table(rows, selection: $selected) {
+                Table(rows, selection: profileSelection($selected, loaded: $loadedReference) {
+                    actions.send("discard_prepared_graph")
+                }) {
                     TableColumn("Name", value: \.name)
                     TableColumn("Profile ID", value: \.id)
                     TableColumn("Revision", value: \.revision)
                 }.frame(height: 180)
-                .onChange(of: selected) { _, value in
-                    if value != store.drafts["profile_selected"]?.string { actions.send("discard_prepared_graph") }
-                    if value != loadedReference["id"].string { loadedReference = .null }
-                }
                 Form {
                     Section("Profile Draft") {
                         TextField("Name", text: field("name"))
@@ -86,7 +84,7 @@ struct ProfilesView: View {
                 }
                 ExactObservation("Saved Profile and Correction Documents", value: record)
                 ExactObservation("Profile Resolution", value: profiles["resolution"])
-                GraphView(store: store, actions: actions, selectedReference: reference)
+                GraphView(store: store, actions: actions, selectedReference: reviewedProfileReference(selected))
                 CorrectionView(store: store, actions: actions, profileDraft: { try profileDraftDocument(fields) }, profileID: fields["id"] ?? "", loadedReference: loadedReference)
                 PackageView(store: store, actions: actions, selectedReference: reference)
             }.padding()
@@ -118,6 +116,13 @@ struct ProfilesView: View {
     var reference: JSONValue {
         guard record["profile"]["id"].string == selected else { return .null }
         return .object(["id": record["profile"]["id"], "revision": record["profile"]["revision"], "profile_sha256": record["profile_sha256"]])
+    }
+    func reviewedProfileReference(_ selected: String?) -> JSONValue {
+        guard let selected,
+              let entry = profiles["catalog"]["entries"].array.first(where: { $0["id"].string == selected }),
+              entry["id"] == record["profile"]["id"], entry["revision"] == record["profile"]["revision"],
+              entry["profile_sha256"] == record["profile_sha256"] else { return .null }
+        return .object(["id": entry["id"], "revision": entry["revision"], "profile_sha256": entry["profile_sha256"]])
     }
     func field(_ key: String) -> Binding<String> {
         Binding(get: { fields[key] ?? "" }, set: { value in
@@ -178,6 +183,15 @@ func profileOutputSelector(_ fields: [String: String]) throws -> JSONValue {
     return .object(selector)
 }
 
+func profileSelection(_ selected: Binding<String?>, loaded: Binding<JSONValue>,
+                      discard: @escaping () -> Bool) -> Binding<String?> {
+    Binding(get: { selected.wrappedValue }, set: { value in
+        guard value != selected.wrappedValue, discard() else { return }
+        selected.wrappedValue = value
+        if value != loaded.wrappedValue["id"].string { loaded.wrappedValue = .null }
+    })
+}
+
 struct ProfileRow: Identifiable {
     let id: String
     let name: String
@@ -226,7 +240,9 @@ struct GraphView: View {
                     Button("Commit Prepared Graph") {
                         actions.command("profile_action", method: "graph.commit", fields: ["token": prepared["token"], "graph_hash": prepared["preview"]["graph_hash"]])
                     }.disabled(prepared["preview"]["profile_application"] != .null)
-                    Button("Apply Prepared Profile") { applyProfile() }.disabled(prepared["preview"]["profile_application"] == .null)
+                    ApplyPreparedProfileButton(prepared: prepared, selected: selectedReference) { fields in
+                        actions.command("profile_action", method: "profiles.apply", fields: fields)
+                    }
                 }.disabled(dirty || !actions.flag("prepared_action_available"))
                 Text("Activation stays muted. Review the actual State and receipt before separate consent, arming, or unmute.")
                 DisclosureGroup("Common Graph Nodes") {
@@ -258,9 +274,20 @@ struct GraphView: View {
     func prepareProfile() {
         actions.command("profile_action", method: "profiles.prepare", fields: ["id": selectedReference["id"], "expected_profile_revision": selectedReference["revision"], "profile_sha256": selectedReference["profile_sha256"]])
     }
-    func applyProfile() {
-        let ref = prepared["preview"]["profile_application"]["profile"]
-        actions.command("profile_action", method: "profiles.apply", fields: ["id": ref["id"], "expected_profile_revision": ref["revision"], "profile_sha256": ref["profile_sha256"], "token": prepared["token"], "graph_hash": prepared["preview"]["graph_hash"]])
-    }
     func move(_ from: Int, to: Int) { actions.send("graph_chain_edit", fields: ["operation": .string("move"), "from": .uint(UInt64(from)), "to": .uint(UInt64(to))]) }
+}
+
+struct ApplyPreparedProfileButton: View {
+    let prepared: JSONValue
+    let selected: JSONValue
+    let apply: ([String: JSONValue]) -> Void
+
+    var body: some View {
+        let ref = prepared["preview"]["profile_application"]["profile"]
+        Button("Apply Prepared Profile") {
+            apply(["id": ref["id"], "expected_profile_revision": ref["revision"],
+                   "profile_sha256": ref["profile_sha256"], "token": prepared["token"],
+                   "graph_hash": prepared["preview"]["graph_hash"]])
+        }.disabled(selected == .null || selected != ref)
+    }
 }

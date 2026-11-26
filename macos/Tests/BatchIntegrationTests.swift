@@ -550,6 +550,21 @@ struct BatchIntegrationTests {
             "latency": .object(["mode": .string("low_latency"), "max_resident_bytes": .uint(268435456), "max_preparation_bytes": .uint(268435456), "max_latency_frames": .null]), "corrections": .array([])
         ]), "graph": store.value("local_draft")["graph"]])
         try waitStore(store) { store.flag("control_edit_available") && store.value("profiles")["record"]["profile"]["id"].string == "native-reload" }
+        func reviewedReference() -> JSONValue {
+            ProfilesView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+                .reviewedProfileReference("native-reload")
+        }
+        func refreshRow(_ revision: UInt64) throws {
+            store.command("profile_action", method: "profiles.list", fields: ["offset": .uint(0), "limit": .uint(16)])
+            try waitStore(store) {
+                store.flag("control_edit_available") && store.value("profiles")["catalog"]["entries"].array.contains {
+                    $0["id"].string == "native-reload" && $0["revision"].uint == revision
+                }
+            }
+        }
+        try refreshRow(1)
+        try require(reviewedReference()["profile_sha256"] == store.value("profiles")["record"]["profile_sha256"],
+                    "The saved profile and listed revision must identify the same object")
         let latency = store.value("profiles")["record"]["profile"]["latency"]
         try require(latency["mode"].string == "low_latency" && latency["max_latency_frames"] == .null,
                     "A Low Latency draft must stay editable without an automatic frame limit")
@@ -597,6 +612,11 @@ struct BatchIntegrationTests {
         try require(updated["revision"].uint == (reference["revision"].uint ?? 0) + 1 && updated["output"] == output,
                     "Renaming the loaded native profile must preserve its exact Float64 target")
         try silent(store)
+        try require(reviewedReference() == .null, "The previous catalog row cannot authorize the updated profile")
+        try refreshRow(2)
+        try require(reviewedReference()["revision"].uint == 2 &&
+                    reviewedReference()["profile_sha256"] == store.value("profiles")["record"]["profile_sha256"],
+                    "Refreshing the selected row must restore the exact reviewed revision")
         try write(updated, to: directory.appendingPathComponent("renamed-profile.json"))
         guard let savedRevision = store.value("receipts").array.last(where: {
             $0["method"].string == "profiles.update" && $0["presentation"].string == "applied"
