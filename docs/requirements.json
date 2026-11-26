@@ -1741,7 +1741,8 @@
         "evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
         "evidence/release/integrated-server-queue-and-track-join-linux-20261126.json",
         "evidence/release/integrated-exercised-capability-and-latency-linux-20261126.json",
-        "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json"
+        "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
+        "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json"
       ]
     },
     {
@@ -2637,7 +2638,8 @@
         "evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
         "evidence/release/integrated-server-queue-and-track-join-linux-20261126.json",
         "evidence/release/integrated-exercised-capability-and-latency-linux-20261126.json",
-        "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json"
+        "evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
+        "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

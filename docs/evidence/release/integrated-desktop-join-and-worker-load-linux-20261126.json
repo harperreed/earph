@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "source_commit": "b2df663773afc9fd7dc42035453d21bc20c9de0d",
+  "scope": "Serial Linux workspace verification of desktop Sendspin join and native worker load reporting.",
+  "verification": {
+    "format": "pass",
+    "strict_workspace_clippy": "pass",
+    "engine_build": "pass",
+    "test_summaries": 209,
+    "passed_test_results": 2229,
+    "failed_test_results": 0,
+    "ignored_test_results": 23,
+    "count_note": "Rust summaries include child test processes.",
+    "cases": [
+      "native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal",
+      "an_expired_play_cannot_dispatch_start_when_its_fresh_preflight_reply_is_already_delivered",
+      "a_period_misses_its_deadline_only_when_processing_outlasts_it",
+      "the_real_thread_clock_measures_this_thread"
+    ],
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 532,
+        "records": 225,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "hashes": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "648424b660a0d4c075d7829ce011b3a5316c3deb287c359f0454c040b2b047f4",
+      "build.log": "39cacea8dfe0876e749b2be5e6d6c3d27306642adbc59aa2c1fde3758e428079",
+      "workspace.log": "3c5bd4734bde635add11923a39c3becd7458334c0064a03529aa741652b79959"
+    }
+  },
+  "native_qualification": {
+    "darwin_source_commit": "b2df663773afc9fd7dc42035453d21bc20c9de0d",
+    "darwin_receipt": "docs/evidence/desktop/configured-sendspin-join-macos-20261126.json",
+    "linux_receipt": "docs/evidence/desktop/configured-sendspin-join-linux-20261126.json",
+    "worker_receipt": "docs/evidence/diagnostics/macos-pcm-worker-load-20261126.json"
+  },
+  "omitted_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": "The shared Linux desktop excludes both installer process-kill sweeps. Physical output qualification remains open."
+}

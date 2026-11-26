@@ -1790,6 +1790,10 @@
       {
         "record": "docs/evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -1965,6 +1969,10 @@
       },
       {
         "record": "docs/evidence/release/integrated-sendspin-discovery-and-queue-storage-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
         "scope": "scoped"
       }
     ],
