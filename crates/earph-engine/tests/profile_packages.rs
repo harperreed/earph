@@ -296,7 +296,8 @@ fn real_directory_consumer_rejects_hostile_and_unreachable_inventory() {
                 // Bind through the short private runtime name. Inspect the real package path below.
                 let alias = runtime.join("package");
                 symlink(&directory, &alias).unwrap();
-                let listener = std::os::unix::net::UnixListener::bind(alias.join("socket")).unwrap();
+                let listener =
+                    std::os::unix::net::UnixListener::bind(alias.join("socket")).unwrap();
                 fs::remove_file(alias).unwrap();
                 drop(listener);
             }
