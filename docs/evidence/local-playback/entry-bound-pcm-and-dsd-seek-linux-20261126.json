@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "evidence_id": "entry-bound-pcm-and-dsd-seek-linux-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "PLAY-02"
+  ],
+  "acceptance_ids": [
+    "AC-09"
+  ],
+  "scope": "Guard the friendly seek against compatible PCM and DSD queue transitions; scoped software evidence for PLAY-02 / AC-09.",
+  "source": "3ec911246661d8ab428da02cbe59c629f0f16a0c",
+  "target": "x86_64-unknown-linux-gnu",
+  "status": "pass",
+  "results": {
+    "worker_and_host": {
+      "passed": 6,
+      "log": "engine-lib-final.log",
+      "covers": [
+        "PCM and DSD two-entry transition, wrong-entry refusal and uninterrupted completion",
+        "installed PCM graph epoch versus requested epoch",
+        "withdraw an unclaimed seek before subsequent Stop",
+        "orderly checkpoint byte restoration, absent checkpoint and refusal replay"
+      ]
+    },
+    "muted_actual_cli_and_owner": {
+      "passed": 2,
+      "log": "cli-e2e-final.log",
+      "source_seconds": 2,
+      "seek_seconds": 1,
+      "observed_pcm_frames": 48000,
+      "observed_dsd_source_bits_per_channel": 2822400,
+      "beyond_extent_exit_code": 1,
+      "epochs_after_refusal": "unchanged",
+      "pcm_capture_size_bytes": 0,
+      "dsd_output": "closed; no capture file"
+    },
+    "two_track_dop": {
+      "captured_bytes": 24612,
+      "capture_sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5",
+      "verification": "Private file/null test authorization. The independent consumer removed carrier framing and matched both original generated payloads."
+    },
+    "regression_sets": {
+      "player_cli": 16,
+      "core_local_control": 28,
+      "core_dsd_session": 7,
+      "engine_runtime": 32,
+      "source": "Run before final installed-graph correction; focused worker/host plus CLI tests and strict Clippy cover the final change."
+    },
+    "clippy": "Core and Engine, all targets, warnings denied, passed"
+  },
+  "limits": [
+    "No physical PCM or DSD endpoint was used.",
+    "A crash after provisional checkpoint settlement and before withdrawal may preserve one extra revision. Restore does not persist a session, source seek position or playback consent. The test invokes the restore path with the provisional checkpoint; it does not kill a live owner."
+  ],
+  "logs_sha256": {
+    "installed-graph-red.log": "0a38e1b4d01bae82dd1e9d2e16c869327bf4802ea6f8c53dff73742cb25446d3",
+    "prior-bytes-red.log": "6b4507e95bb3b48f71efdc07947582b70bbbd93f0c8d3e172c74ade5eb405e08",
+    "engine-lib-final.log": "a215444988348998e6ef0ef081fc6934d7071e7b0a122a6a640915a620dc04c3",
+    "cli-e2e-final.log": "195952e3a1960c4fd86421c4fc024c9be4a234eeb3da9551fe85d1d8313590fe",
+    "clippy-clean.log": "4c4d143fe74777dbdbbed4c140493c45741231c0256fa13dd8175603f7e71335",
+    "core.log": "b3f36b66d174d9b2b7021605e8006ac12b7a171464eccd01e63d23fd823d605d",
+    "runtime.log": "51e0a9f0a72dc340c2215c62e5a4b0f9530f064ad3dcdb47dba99b3c658d7ce7",
+    "player-cli.log": "364505bab6737778320b3440f1a3eba51265917627a36f9f06501092dd6a3ede"
+  }
+}
