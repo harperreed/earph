@@ -10,7 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
-- A stalled installer quit helper timed out after five seconds in a disposable Linux installation. The helper was reaped, the same owner stayed alive and the prefix retained its original files. Dry-run started no helper. A responsive quit allowed uninstall. [Linux installer checks](../../evidence/packaging/installer-quit-helper-deadline-linux-20261126.json)
+- The installer stopped only its own hung quit helper on Linux and macOS. The same owner stayed alive on each platform. The Mac timeout took 5.061 seconds. All 33 installed files and six directories retained their identities, modes and contents. Dry-run and responsive quit also passed. [Linux result](../../evidence/packaging/installer-quit-helper-deadline-linux-20261126.json) [macOS result](../../evidence/packaging/installer-quit-helper-deadline-macos-20261126.json)
 
 - The combined Linux inspector and DSD mailbox changes passed 2,334 top-level Rust tests, two nested cases and 39 Sendspin process cases. macOS passed nine targeted Rust tests and 24 native desktop stages. The two installer interruption tests remain qualified separately in a disposable Linux guest. [Combined checks](../../evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json)
 

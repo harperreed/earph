@@ -2471,6 +2471,10 @@
       {
         "record": "docs/evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -3384,6 +3388,10 @@
       },
       {
         "record": "docs/evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
         "scope": "scoped"
       }
     ],
