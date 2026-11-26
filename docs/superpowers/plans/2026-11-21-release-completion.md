@@ -10,6 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The combined Linux check passed 2,266 top-level Rust cases and all 39 Sendspin command-line and owner cases. Two nested cases also passed. The shared desktop skipped both installer interruption sweeps. [Scoped release check](../../evidence/release/entry-seek-and-sendspin-linux-20261126.json)
 - Both unsigned packages contain the checked notice text for all 533 locked dependencies and the 15 matching MPL source archives. The dispatch notice and Apple SDK distribution still need legal review. [Package contents and checksums](../../evidence/packaging/license-audit.json)
 - Local queue playback and transport recovery passed on private Linux output. The restored owner kept both tracks paused and muted.
 - Split and continuous recordings matched through bypass, EQ and convolution, including final tails. Core Audio and physical joins stay open for PLAY-03. PLAY-04 passed after the active graph drained its exact tail and refused the next incompatible track. [Queue transition](../../evidence/local-playback/active-graph-queue-transition-20261126.json)

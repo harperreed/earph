@@ -143,7 +143,8 @@
         "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
         "evidence/foundation/lifecycle-pressure-macos-20261126.json",
-        "evidence/foundation/sendspin-progress-reader-linux-20261126.json"
+        "evidence/foundation/sendspin-progress-reader-linux-20261126.json",
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
       ]
     },
     {
@@ -241,7 +242,8 @@
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
         "evidence/local-playback/entry-bound-pcm-and-dsd-seek-linux-20261126.json",
-        "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json"
+        "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
       ]
     },
     {
@@ -1777,7 +1779,8 @@
         "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
         "evidence/release/integrated-low-latency-activation-linux-20261126.json",
         "evidence/release/integrated-reviewed-capture-linux-20261126.json",
-        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json"
+        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
       ]
     },
     {
@@ -1927,7 +1930,8 @@
         "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
         "evidence/foundation/lifecycle-pressure-macos-20261126.json",
-        "evidence/foundation/sendspin-progress-reader-linux-20261126.json"
+        "evidence/foundation/sendspin-progress-reader-linux-20261126.json",
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2710,7 +2714,8 @@
         "evidence/release/integrated-desktop-join-and-worker-load-linux-20261126.json",
         "evidence/release/integrated-low-latency-activation-linux-20261126.json",
         "evidence/release/integrated-reviewed-capture-linux-20261126.json",
-        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json"
+        "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
+        "evidence/release/entry-seek-and-sendspin-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

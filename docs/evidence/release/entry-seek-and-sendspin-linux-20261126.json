@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "47709dba04d5d3d903c5bc3071386bcaad471dcc",
+  "requirement_ids": [
+    "REL-04",
+    "PLAY-02",
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05"
+  ],
+  "scope": "Scoped Linux workspace qualification on private outputs, including target-bound local seek, Sendspin progress during reader contention, and lifecycle queue pressure.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "86e3574949d9f1c41007149dbef60749a89aae72bc55866d9674b76cfb626f0b",
+    "earph": "ed04e9bcf722211f46f13a5b1c033bb06a918fc14bf05931ed4ded315d0706e5",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "850a0112920a1d25c30c3b86a11b9ee64f17b99468f50f6968a59c15dcd1caf9",
+  "workspace": {
+    "rust_result_summaries": 210,
+    "passed": 2268,
+    "failed": 0,
+    "ignored": 23,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The 210 summaries include two nested subprocess tests. Those two test runs selected one case each and reported 9 and 20 other cases filtered, respectively. The parent targets ran those suites. Only the installer target filtered two top-level cases.",
+    "top_level_passed": 2266,
+    "nested_passed": 2,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 602,
+      "records": 250,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "Both installer interruption sweeps remain pending on an isolated host. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "An interrupted provisional seek checkpoint can retain one extra revision. Recovery restores muted with no consent, live session or position."
+  ]
+}

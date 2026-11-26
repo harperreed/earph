@@ -248,6 +248,10 @@
       {
         "record": "docs/evidence/foundation/sendspin-progress-reader-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/entry-seek-and-sendspin-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -347,6 +351,10 @@
       },
       {
         "record": "docs/evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1926,6 +1934,10 @@
       {
         "record": "docs/evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/entry-seek-and-sendspin-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2023,6 +2035,10 @@
       },
       {
         "record": "docs/evidence/foundation/sendspin-progress-reader-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2189,6 +2205,10 @@
       },
       {
         "record": "docs/evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "scope": "scoped"
       }
     ],
