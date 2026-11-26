@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- An emulated Linux USB output played for 7,209.50 seconds. ALSA estimated 345,830,256 consumed frames with zero underruns. The worker recorded one deadline miss and the owner exited cleanly. [Endurance and memory trace](../../evidence/dsp/ac32-linux-20261126/endurance.json)
+- Removing the active emulated DAC muted the owner and revoked consent. The second DAC remained connected and its playback node had zero opens through shutdown. [Unplug and recovery](../../evidence/local-playback/ac14-linux-20261126/safety-event-log.json)
 - Sendspin reused its decoded buffer for successive 25 ms stereo chunks. The measured interval had zero allocations and frees after warmup. An authenticated local peer produced bit-exact private ALSA output and both clear operations passed. [Sendspin buffer reuse](../../evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json)
 - The prepared-graph and notice build passed 2,285 top-level Linux Rust tests, two nested cases and 39 Sendspin cases. The same source passed 18 targeted Mac tests and all 23 native desktop stages. [Integrated qualification](../../evidence/release/prepared-graph-and-native-notices-linux-20261126.json)
 - Both platforms imported 192 generated EQ presets and reproduced all 674 filter settings. All 192 incomplete presets received a typed refusal. [Cross-platform correction corpus](../../evidence/safety/generated-correction-roundtrips-20261126.json)

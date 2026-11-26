@@ -627,7 +627,8 @@
         "evidence/profiles/device-discovery-linux-20261119.json",
         "evidence/profiles/macos-device-discovery-20261119.json",
         "evidence/output/backend-20261124/backend-negotiation.json",
-        "evidence/output/backend-20261124/hardware-matrix.json"
+        "evidence/output/backend-20261124/hardware-matrix.json",
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json"
       ]
     },
     {
@@ -741,7 +742,9 @@
         "evidence/alsa/hardware-ownership.json",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
-        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json",
+        "evidence/local-playback/ac14-linux-20261126/safety-event-log.json"
       ]
     },
     {
@@ -980,7 +983,8 @@
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
-        "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json"
+        "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
+        "evidence/dsp/ac32-linux-20261126/endurance.json"
       ]
     },
     {
@@ -1025,7 +1029,8 @@
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/network/software-zero-linux-20261120.json",
         "evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
-        "evidence/desktop/native-zero-linux-20261120.json"
+        "evidence/desktop/native-zero-linux-20261120.json",
+        "evidence/local-playback/ac14-linux-20261126/safety-event-log.json"
       ]
     },
     {
@@ -1075,7 +1080,8 @@
         "crates/earph-core/tests/local_control.rs",
         "crates/earph-engine/PLAYBACK.md",
         "evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
-        "evidence/network/software-zero-linux-20261120.json"
+        "evidence/network/software-zero-linux-20261120.json",
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json"
       ]
     },
     {
@@ -1525,7 +1531,9 @@
         "evidence/diagnostics/reads-linux-20261119.json",
         "docs/diagnostics.md",
         "evidence/diagnostics/macos-pcm-worker-load-20261126.json",
-        "evidence/diagnostics/active-pcm-metrics-linux-20261126.json"
+        "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
+        "evidence/dsp/ac32-linux-20261126/endurance.json",
+        "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json"
       ]
     },
     {
@@ -2205,7 +2213,9 @@
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
-        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json",
+        "evidence/local-playback/ac14-linux-20261126/safety-event-log.json"
       ],
       "requirement_ids": [
         "PLAY-06",
@@ -2363,7 +2373,8 @@
         "evidence/output/backend-20261124/hardware-matrix.json",
         "evidence/output/exact-profile-output-20261126.json",
         "evidence/output/exact-pcm-seek-linux-20261126.json",
-        "evidence/output/reviewed-digital-capture-20261126.json"
+        "evidence/output/reviewed-digital-capture-20261126.json",
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json"
       ],
       "requirement_ids": [
         "OUT-01",
@@ -2612,7 +2623,9 @@
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
-        "evidence/desktop/window-surface-feasibility-macos-20261126.json"
+        "evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "evidence/dsp/ac32-linux-20261126/endurance.json",
+        "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json"
       ],
       "requirement_ids": [
         "DSP-08",
