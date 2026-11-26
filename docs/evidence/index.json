@@ -352,6 +352,10 @@
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-submit-progress-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2607,6 +2611,10 @@
       },
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/dsd-submit-progress-20261126/verification.json",
         "scope": "scoped"
       }
     ],

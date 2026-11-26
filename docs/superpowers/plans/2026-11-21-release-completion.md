@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- Native DSD submission and progress used zero Rust allocations or frees on all 32 warmed writes. A held progress reader did not stop submission. All 999 stereo carrier frames matched the earlier capture. Packing still freed one decoded packet per period. [Warmed writes and exact carrier bytes](../../evidence/foundation/dsd-submit-progress-20261126/verification.json)
+
 - The Linux Output form read both driver channels at −0.50 dB and displayed the switch and sample time. Reopening the virtual DAC marked the sample stale. Unplugging it during a second read displayed unknown. The peer DAC stayed closed. [USB guest and desktop controls](../../evidence/desktop/driver-gain-form-20261126/verification.json)
 
 - The Rust inspector displays the format, bypass, gain and path latency of each fixed-rate compiled node. Two recorded Linux paths exercised the accessible view on Mac. The streaming path reported that its per-node details were unavailable. [Compiler facts in the inspector](../../evidence/desktop/rust-compiled-node-details-20261126.json)
