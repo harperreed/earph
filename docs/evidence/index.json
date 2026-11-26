@@ -399,6 +399,10 @@
       {
         "record": "docs/evidence/foundation/sendspin-period-poll-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/listener-and-sendspin-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2045,6 +2049,10 @@
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/listener-and-sendspin-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2621,6 +2629,10 @@
       {
         "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/listener-and-sendspin-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2870,6 +2882,10 @@
       },
       {
         "record": "docs/evidence/foundation/sendspin-period-poll-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/listener-and-sendspin-release-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3223,6 +3239,10 @@
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/listener-and-sendspin-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -3328,6 +3348,10 @@
       },
       {
         "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/listener-and-sendspin-release-20261126.json",
         "scope": "scoped"
       }
     ],
