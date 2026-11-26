@@ -452,20 +452,33 @@ fn compiled_schedule(
     nodes: Option<&[DiagnosticNode]>,
 ) {
     if let DiagnosticTiming::Streaming { stages } = timing {
-        ui.strong("Sample rate by stage");
+        ui.strong("Formats and timing by stage");
         for stage in stages {
-            let input = stage.input_format.sample_rate_hz();
-            let label = match stage.kind {
+            let input = super::signal_path::pcm_format(stage.input_format);
+            match stage.kind {
                 DiagnosticStageKind::SameRateIsland => {
-                    format!("Stage {} processes at {input} Hz", stage.alias)
+                    ui.label(format!("Stage {} processes {input}", stage.alias));
+                    if let (Some(latency), Some(tail)) = (stage.latency_frames, stage.tail_frames) {
+                        ui.label(format!(
+                            "Stage latency {latency} frames · Tail {tail} frames"
+                        ));
+                    } else {
+                        ui.label("Stage timing unknown");
+                    }
                 }
-                DiagnosticStageKind::Src => format!(
-                    "Stage {} resamples {input} Hz to {} Hz",
-                    stage.alias,
-                    stage.output_format.sample_rate_hz()
-                ),
-            };
-            ui.label(label);
+                DiagnosticStageKind::Src => {
+                    let output = super::signal_path::pcm_format(stage.output_format);
+                    ui.label(format!(
+                        "Stage {} resamples {input} → {output}",
+                        stage.alias
+                    ));
+                    if let Some(delay) = stage.truncated_library_output_delay_frames {
+                        ui.label(format!("Converter delay {delay} output frames (truncated)"));
+                    } else {
+                        ui.label("Converter delay unknown");
+                    }
+                }
+            }
         }
     }
     let Some(nodes) = nodes else {
@@ -878,10 +891,13 @@ mod tests {
             (
                 "resampling_and_eq",
                 &[
-                    "Stage 1 processes at 48000 Hz",
-                    "Stage 2 resamples 48000 Hz to 44100 Hz",
-                    "Stage 3 resamples 44100 Hz to 48000 Hz",
-                    "Stage 4 processes at 48000 Hz",
+                    "Stage 1 processes 48000 Hz, 2 ch, 64-bit float PCM",
+                    "Stage 2 resamples 48000 Hz, 2 ch, 64-bit float PCM → 44100 Hz, 2 ch, 64-bit float PCM",
+                    "Stage 3 resamples 44100 Hz, 2 ch, 64-bit float PCM → 48000 Hz, 2 ch, 64-bit float PCM",
+                    "Stage 4 processes 48000 Hz, 2 ch, 64-bit float PCM",
+                    "Converter delay 117 output frames (truncated)",
+                    "Converter delay 139 output frames (truncated)",
+                    "Stage latency 3 frames · Tail 293 frames",
                     "Per-node compiler details were not observed.",
                 ][..],
             ),
