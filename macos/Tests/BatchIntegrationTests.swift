@@ -11,12 +11,12 @@ import Vision
 struct BatchIntegrationTests {
     @MainActor
     static func main() throws {
-        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|control-timing|diagnostics|all]") }
+        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|control-timing|diagnostics|fixed-arming|all]") }
         let runtime = CommandLine.arguments[1]
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "profile", "join", "control-timing", "diagnostics", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "profile", "join", "control-timing", "diagnostics", "fixed-arming", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -58,7 +58,9 @@ struct BatchIntegrationTests {
             try require(store.snapshot?.state["owner_id"] == owner, "Automatic connection must keep an attached owner")
             try write(.object(["owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "runtime": .string(runtime)]), to: directory.appendingPathComponent("owned-process.json"))
             try silent(store)
-            if mode == "diagnostics" {
+            if mode == "fixed-arming" {
+                try fixedArmingControls(store, directory: directory)
+            } else if mode == "diagnostics" {
                 try diagnosticControls(store, directory: directory)
             } else if mode == "control-timing" {
                 try controlTiming(store, runtime: runtime, engine: executable, directory: directory)
@@ -92,6 +94,83 @@ struct BatchIntegrationTests {
     }
 
     @MainActor
+    static func pressVisibleControl(_ label: String, in hosting: NSView, window: NSWindow) throws {
+        let lines = try recognizedText(in: hosting)
+        for line in lines {
+            guard let range = line.string.range(of: label, options: .caseInsensitive),
+                  let bounds = try line.boundingBox(for: range)?.boundingBox else { continue }
+            let point = NSPoint(x: bounds.midX * hosting.bounds.width,
+                                y: (hosting.isFlipped ? 1 - bounds.midY : bounds.midY) * hosting.bounds.height)
+            try clickOwnedWindow(window, at: hosting.convert(point, to: nil))
+            return
+        }
+        throw RegressionFailure.message("Missing visible control \(label) among \(lines.map(\.string))")
+    }
+
+    @MainActor
+    static func fixedArmingControls(_ store: ControllerStore, directory: URL) throws {
+        let output = JSONValue.object([
+            "backend": .string("core_audio"), "route": .string("system"), "endpoint": .string("unopened-test-output"),
+            "device_id": .string("test-dac"), "profile_id": .string("test-fixed"), "period_frames": .uint(64),
+            "buffer_frames": .uint(256), "volume_mode": .string("fixed"), "fidelity": .string("strict_preservation")
+        ])
+        try require(store.command("control_edit", method: "output.select", fields: ["output": output]), "Select the private fixed output")
+        try waitStore(store) { store.snapshot?.state["output"]["profile_id"].string == "test-fixed" && store.flag("control_edit_available") }
+        let hosting = NSHostingView(rootView: FixedArmingRegressionHost(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 1020),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        func press(_ label: String) throws {
+            try pressVisibleControl(label, in: hosting, window: window)
+        }
+        func readLabel(_ label: String) throws {
+            let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            try require(text.localizedCaseInsensitiveContains(label), "Missing visible arming state \(label): \(text)")
+        }
+        try waitStore(store) {
+            store.flag("control_edit_available") && store.value("receipts").array.contains {
+                $0["method"].string == "devices.list" && $0["presentation"].string == "applied"
+            }
+        }
+        try press("Approve Audio Output")
+        try waitStore(store) { store.snapshot?.state["output_consented"].bool == true && store.flag("control_edit_available") }
+        let disclosure = "Advanced Output and Safety"
+        let rows = try recognizedText(in: hosting)
+        guard let title = rows.first(where: { $0.string.contains(disclosure) }),
+              let range = title.string.range(of: disclosure),
+              let chevron = title.string.rangeOfCharacter(from: CharacterSet(charactersIn: ">›"), range: title.string.startIndex..<range.lowerBound),
+              let mark = try title.boundingBox(for: chevron)?.boundingBox else {
+            throw RegressionFailure.message("Missing advanced output disclosure")
+        }
+        // The native disclosure toggles at its chevron. The label itself leaves it collapsed.
+        let toggle = NSPoint(x: mark.midX * hosting.bounds.width,
+                             y: (hosting.isFlipped ? 1 - mark.midY : mark.midY) * hosting.bounds.height)
+        try clickOwnedWindow(window, at: hosting.convert(toggle, to: nil))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        try readLabel("Fixed output arming is unknown")
+        try press("Read Fixed Arming")
+        try waitStore(store) { store.value("diagnostics")["fixed_arming"].string == "unarmed" }
+        try readLabel("reported this fixed output as unarmed")
+        let before = store.value("diagnostics")["fixed_arming"]
+        let prior = store.snapshot?.state["revision"].uint
+        try press("Arm Current Fixed Output")
+        try waitStore(store) { store.snapshot?.state["revision"].uint != prior && store.flag("diagnostic_read_available") }
+        try readLabel("Fixed output arming is unknown")
+        try press("Read Fixed Arming")
+        try waitStore(store) { store.value("diagnostics")["fixed_arming"].string == "armed" }
+        try readLabel("reported this fixed output as armed")
+        guard let state = store.snapshot?.state else { throw RegressionFailure.message("Missing owner state") }
+        try require(state["muted"].bool && state["transport"].string == "idle" && state["source"] == .null && state["playback"] == .null,
+                    "Reading and arming must leave the owner idle and muted")
+        try write(.object(["before": before, "after": store.value("diagnostics")["fixed_arming"], "transport": state["transport"],
+                           "muted": state["muted"], "revision_before": prior.map(JSONValue.uint) ?? .null,
+                           "revision_after": state["revision"]]), to: directory.appendingPathComponent("fixed-arming.json"))
+    }
+
+    @MainActor
     static func diagnosticControls(_ store: ControllerStore, directory: URL) throws {
         let hosting = NSHostingView(rootView: DiagnosticRegressionHost(store: store))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 980),
@@ -100,18 +179,8 @@ struct BatchIntegrationTests {
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
 
-        // Capture only the test window. Recognized labels locate real rendered controls.
         func press(_ label: String) throws {
-            let lines = try recognizedText(in: hosting)
-            for line in lines {
-                guard let range = line.string.range(of: label, options: .caseInsensitive),
-                      let bounds = try line.boundingBox(for: range)?.boundingBox else { continue }
-                let point = NSPoint(x: bounds.midX * hosting.bounds.width,
-                                    y: (hosting.isFlipped ? 1 - bounds.midY : bounds.midY) * hosting.bounds.height)
-                try clickOwnedWindow(window, at: hosting.convert(point, to: nil))
-                return
-            }
-            throw RegressionFailure.message("Missing visible diagnostic control \(label) among \(lines.map(\.string))")
+            try pressVisibleControl(label, in: hosting, window: window)
         }
         func enter(_ text: String, placeholder: String) throws {
             guard let field = textFields(hosting).first(where: { $0.placeholderString == placeholder }),
@@ -635,5 +704,12 @@ private struct DiagnosticRegressionHost: View {
     @ObservedObject var store: ControllerStore
     var body: some View {
         DiagnosticsView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+    }
+}
+
+private struct FixedArmingRegressionHost: View {
+    @ObservedObject var store: ControllerStore
+    var body: some View {
+        OutputView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
     }
 }

@@ -154,6 +154,7 @@ if $check; then
   printf '%s\n' "$regression_parent" > "$output/regression-runtime-parent.txt"
   run regressions "$output/tests/regressions" "$regression_parent/owner" "$output/products/earph-engine" "$regression_parent/artifacts" all
   run server-join "$output/tests/regressions" "$regression_parent/join-owner" "$output/products/earph-engine" "$regression_parent/join-artifacts" join
+  run fixed-arming "$output/tests/regressions" "$regression_parent/fixed-owner" "$output/products/earph-engine" "$regression_parent/fixed-artifacts" fixed-arming
   shasum -a 256 "$output"/tests/* macos/Tests/*.swift > "$output/test.hashes"
 fi
 printf 'Native Mac products are ready: %s/products\n' "$output"
