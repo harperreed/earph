@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SAFE-01"
+  ],
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "tested_scope": "A local GUI volume gesture overlaps a friendly CLI mute during live PCM playback on one owner.",
+  "test_source": "9595e7c5fdd4665c2d273aa5fbbeffa3b41dafdf",
+  "product_source": "1f404b7c2df57f99e6f7138eb11998d362f03427",
+  "products_sha256": {
+    "earph-engine": "cec66a85ef809a6dc3cd87f89db2babfa8e963d45e9aff5fc1b7034df3e7e5f4",
+    "earph": "70d7d92aed67bf862fe56b020e949d64c77d9abcdfcf0795eb6a4ce6cd541092"
+  },
+  "reproduce": [
+    "cargo build --locked -p earph-engine --bin earph-engine --bin earph",
+    "cargo test --locked -p earph-desktop --test gui_playback friendly_cli_mute_preserves_the_cap_during_a_live_gui_volume_gesture -- --exact --nocapture"
+  ],
+  "fixture": "An isolated Linux runtime used ALSA file output to a paced FIFO with a null slave. The queued 48 kHz stereo signed16 WAV contained (+1000, -1000) each frame. Play started with consent, -40 dB gain and a -20 dB cap.",
+  "overlap": "The relay held the real GUI volume.set_guarded request before forwarding it. A separate earph process sent mute to the same owner and returned success. The relay then delivered the original request.",
+  "guarded_volume": {
+    "requested_millidecibels": -26000,
+    "expected_revision": 8,
+    "receipt_revision": 10,
+    "status": "rejected",
+    "error": {
+      "code": "STALE_REVISION",
+      "message": "volume context changed; review the current output"
+    }
+  },
+  "above_cap": "earph volume 0 returned exit 3 with the cap refusal. A fresh earph status --json showed mute on, -40 dB software gain and the -20 dB cap.",
+  "muted_observation": {
+    "source_position_frames": 14976,
+    "submitted_frames": 13888,
+    "consumed_frames": 13888,
+    "audible_source_position_frames": 13888,
+    "backend_delay_frames": 0,
+    "consumption_basis": "alsa_client_estimate"
+  },
+  "capture": {
+    "frames": 13888,
+    "bytes": 55552,
+    "sha256": "13c4b0d2146e0f7124f23c43557bd62702d410690eb87eb2a5194c8b355bb2bf",
+    "all_stereo_pairs": [
+      10,
+      -10
+    ],
+    "comparison": "After Stop, owner shutdown and FIFO reader join, the complete capture ended at the muted ALSA estimated output position. The decoder had already read ahead."
+  },
+  "test_log_sha256": "b26b5ba42a2f1013daef151337abe5cc18df75b4dc29fe8122da209f78dc2d2a",
+  "limits": [
+    "Frame counts describe this run on the file/null plugin. Buffered PCM may still reach the FIFO after the control receipt. Physical or acoustic timing and other controllers are outside this comparison."
+  ]
+}

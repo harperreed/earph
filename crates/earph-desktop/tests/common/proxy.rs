@@ -25,6 +25,7 @@ pub struct Proxy {
     gate: Arc<(Mutex<bool>, Condvar)>,
     terminal_held: Arc<AtomicBool>,
     hold_state_reply: Arc<AtomicBool>,
+    hold_volume_request: Arc<AtomicBool>,
     pub entered: Receiver<()>,
     join: Option<JoinHandle<()>>,
 }
@@ -105,6 +106,8 @@ impl Proxy {
         let holding_terminal = terminal_held.clone();
         let hold_state_reply = Arc::new(AtomicBool::new(false));
         let holding_state = hold_state_reply.clone();
+        let hold_volume_request = Arc::new(AtomicBool::new(false));
+        let holding_volume = hold_volume_request.clone();
         let (entered_tx, entered) = mpsc::sync_channel(1);
         let stopping = stop.clone();
         let captured = frames.clone();
@@ -129,6 +132,7 @@ impl Proxy {
                         let accepted_export = accepted_export.clone();
                         let terminal_held = holding_terminal.clone();
                         let hold_state_reply = holding_state.clone();
+                        let hold_volume_request = holding_volume.clone();
                         let retained = retained.clone();
                         handlers.push(thread::spawn(move || {
                             stream
@@ -147,8 +151,8 @@ impl Proxy {
                             };
                             fs::write(retained.join(format!("request-{index}.json")), &bytes)
                                 .unwrap();
-                            if method == "capabilities.get"
-                                && first_capabilities.swap(false, Ordering::AcqRel)
+                            if (method == "capabilities.get" && first_capabilities.swap(false, Ordering::AcqRel))
+                                || (method == "volume.set_guarded" && hold_volume_request.swap(false, Ordering::AcqRel))
                             {
                                 entered.send(()).unwrap();
                                 let (lock, changed) = &*waiting;
@@ -241,6 +245,7 @@ impl Proxy {
             gate,
             terminal_held,
             hold_state_reply,
+            hold_volume_request,
             entered,
             join: Some(join),
         }
@@ -248,6 +253,10 @@ impl Proxy {
     pub fn release(&self) {
         *self.gate.0.lock().unwrap() = true;
         self.gate.1.notify_all();
+    }
+    pub fn hold_next_guarded_volume(&self) {
+        *self.gate.0.lock().unwrap() = false;
+        self.hold_volume_request.store(true, Ordering::Release);
     }
     pub fn hold_next_state_reply(&self) {
         *self.gate.0.lock().unwrap() = false;
