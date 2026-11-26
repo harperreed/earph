@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "PLAY-01",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-08",
+    "AC-37"
+  ],
+  "source_commit": "e625e9dc1f00cf10debaef9aa1e6e3faf6e2d3ab",
+  "swift_test_and_fixture_commit": "959d8114776192c84fc4d79f915c8f96b647b559",
+  "description": "Show the embedded song title and artist in local queue rows when the decoder opens the file. Retain the filename as fallback.",
+  "linux": {
+    "owner_case": "queued_track_displays_its_embedded_title_and_artist_during_playback",
+    "desktop_case": "prepared_local_track_displays_embedded_title_and_artist_in_queue",
+    "observed": [
+      "The preceding owner refused the new read. The preceding Linux desktop displayed the filename and failed the title assertion.",
+      "The real owner prepared track01.wav. Its queue read returned Night Ferry and Harbor Trio. The ordinary queue page matched the page inside that read.",
+      "The ALSA file output remained empty while muted. After approval it matched all 1,025 stereo frames at 48 kHz, signed 24-bit.",
+      "The actual egui Queue screen exposed Signal at dawn and Night crew in its accessibility tree for a second tagged WAV."
+    ],
+    "artifact_sha256": {
+      "track01.wav": "b722903633cab7d461fbf16aa1e1bd0b1c547540c71f31b9a39467189b5ef824",
+      "capture.pcm": "8f2f8b7538b6afada836f331d10a456782fc53d5b652c44d7c42a0c0028725e8",
+      "queue-display.json": "caba3b956c8147cb3de275f9f34e17717c1cdfb4b12c119644e1c624bdb64e76"
+    },
+    "output_bytes": 6150,
+    "owner_baseline_log_sha256": "c0e1c4b85bea44d3f9b2b86942c5a0dd4c8794d17eba16638b541eb1f71a76c9",
+    "owner_log_sha256": "a24f043de4b0e286e7db47a062d9aa25551a1aea0c1ee1a998997e9b0fd75ff1",
+    "desktop_baseline_log_sha256": "60ef13bdf4d4cf2222273a8c58575a48abd20c8ec2f7ebfc0df372e3654fd9ef",
+    "desktop_log_sha256": "ee24b8f7704b3fb055cdf5d36a554d46e4a0ce9f6d0f4394cbae36131c63891d"
+  },
+  "macos": {
+    "observed": [
+      "Tagged WAV, FLAC and AIFF decoded with exact audio samples. The selected track took precedence over container tags.",
+      "A WAV with trailing INFO returned the expected title and artist. A damaged trailing tag allowed every original sample to decode.",
+      "Actual FLAC and WAV files with repeated tags selected the first usable title and artist independently.",
+      "The preceding Mac row failed the title assertion. The candidate rendered Night Ferry and Harbor Trio in the native table from the recorded Linux reply."
+    ],
+    "decoder_cases_passed": 15,
+    "separate_track_scope_case_passed": 1,
+    "core_unit_cases_passed": 118,
+    "repeated_tag_log_sha256": "dc446ed054f2b18fcd664ddceefbed34bbf1add2dfebe3aebdf8684ddb39d5a7",
+    "core_and_trailing_tag_log_sha256": "11f5ded784260989d5d473de5519022c297bf3f55beba642e1d4786446b4c44a",
+    "fixture": "macos/Tests/fixtures/local-track-display.json",
+    "fixture_sha256": "10c93da4090b68bfa341c419cd7f2b4327e1cba54bc1f9a7cd0d4fb2e43dc45d",
+    "fixture_normalization": "Replaced the generated request ID and the one private file path.",
+    "screenshot": "track-and-artist.png",
+    "screenshot_sha256": "55f97987fa80daf3b7a402c0748fb783248cff4154d7f2a2862d5d3673a8495b",
+    "swift_baseline_log_sha256": "9ecb91bd1d71a1f86317ea2ba8666f4e1f26c698ef81c470678e20c227eb419e",
+    "swift_batch_log_sha256": "7995acf2a833106db40c2f530ef19dcdaed850d9c14aed347e7e0b97d1fb7852"
+  },
+  "limits": [
+    "Unopened entries use their filenames. Embedded artwork remains open under SPEC section 6.1.",
+    "The Mac table used a recorded Linux reply. Its fixture omitted action flags and the status-label mapping. The screenshot verifies the Track and Artist columns only.",
+    "The audio capture used a software output. Packaged end-to-end GUI qualification remains separate."
+  ]
+}

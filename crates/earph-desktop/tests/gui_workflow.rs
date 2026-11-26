@@ -82,7 +82,7 @@ fn an_idle_state_poll_reuses_the_queue_until_refresh_or_the_next_full_read() {
             let frame: serde_json::Value = serde_json::from_slice(bytes).unwrap();
             match frame["payload"]["method"].as_str() {
                 Some("state.get") => counts.0 += 1,
-                Some("queue.get") => counts.1 += 1,
+                Some("queue.display") => counts.1 += 1,
                 _ => {}
             }
         }
@@ -148,7 +148,7 @@ fn successful_background_polls_preserve_user_action_receipts() {
             .any(|r| r.presentation == Presentation::Applied
                 && matches!(
                     r.request.envelope().payload,
-                    Command::State | Command::Capabilities | Command::QueueGet { .. }
+                    Command::State | Command::Capabilities | Command::QueueDisplay { .. }
                 ))
     );
     gui.handle(UiIntent::CloseController);
@@ -634,7 +634,7 @@ fn controlled_receipt_producer_polls_two_accepted_safety_requests_without_ordina
     });
     until(&mut gui, |g| {
         g.receipts().any(|r| {
-            matches!(r.request.envelope().payload, Command::QueueGet { .. })
+            matches!(r.request.envelope().payload, Command::QueueDisplay { .. })
                 && r.presentation == Presentation::Accepted
         })
     });
@@ -732,7 +732,7 @@ fn controlled_accepted_safety_stops_replay_after_real_owner_change_without_losin
     });
     until(&mut gui, |g| {
         g.receipts().any(|r| {
-            matches!(r.request.envelope().payload, Command::QueueGet { .. })
+            matches!(r.request.envelope().payload, Command::QueueDisplay { .. })
                 && r.presentation == Presentation::Accepted
         })
     });

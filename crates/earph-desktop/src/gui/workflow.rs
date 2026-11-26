@@ -12,7 +12,7 @@ use crate::{
     CapabilitiesView, DeliveryFailure, DesktopClient, DeviceQueryResultView, DispatchError,
     GraphDiagnosticView, GraphInspectionView, GraphPreparedView, GraphPreviewView, Lane,
     Presentation, PresentationModel, ProfilePageView, ProfileRecordView, ProfileResolutionView,
-    QueueView, Reply, Request, RequestRecord, ResultView, StateView, SubmitError,
+    QueueDisplayView, QueueView, Reply, Request, RequestRecord, ResultView, StateView, SubmitError,
 };
 use earph_core::{
     control::{Command, LocalSeekPosition, OutputBackend, SourceKind},
@@ -330,12 +330,12 @@ pub struct GuiController {
     client: Option<DesktopClient>,
     disconnected: Option<PresentationModel>,
     capabilities: Option<CapabilitiesView>,
-    queue: Option<QueueView>,
+    queue: Option<QueueDisplayView>,
     queue_basis: Option<Arc<StateView>>,
     queue_stale: bool,
     dropped_files: queue_drop::DroppedFiles,
     retried_queue_fence: bool,
-    candidate: Option<QueueView>,
+    candidate: Option<QueueDisplayView>,
     basis: Option<Arc<StateView>>,
     pending: Option<(RequestId, Task)>,
     waiting_edit: Option<Task>,
@@ -921,7 +921,10 @@ impl GuiController {
         }
     }
     pub fn queue(&self) -> Option<&QueueView> {
-        self.queue.as_ref()
+        self.queue.as_ref().map(|read| &read.queue)
+    }
+    pub fn current_queue_display(&self) -> Option<&QueueDisplayView> {
+        self.queue.as_ref().filter(|_| !self.queue_stale)
     }
     pub fn profile_catalog(&self) -> Option<&ProfilePageView> {
         self.profiles.catalog.as_ref().map(|o| &o.value)
@@ -1953,12 +1956,7 @@ impl GuiController {
                             .into(),
                     );
                 }
-                if self
-                    .queue
-                    .as_ref()
-                    .and_then(|q| q.selected.as_ref())
-                    .is_none()
-                {
+                if self.queue().and_then(|q| q.selected.as_ref()).is_none() {
                     return Err("Select a local queue entry first".into());
                 }
                 let device_id = basis
@@ -2142,8 +2140,7 @@ impl GuiController {
             return None;
         }
         let entry = self
-            .queue
-            .as_ref()?
+            .queue()?
             .entries
             .iter()
             .find(|entry| &entry.id == active)?;
@@ -3007,7 +3004,7 @@ impl GuiController {
                     self.start_query(Command::Capabilities, Task::Capabilities)
                 } else {
                     self.start_query(
-                        Command::QueueGet {
+                        Command::QueueDisplay {
                             offset: 0,
                             limit: 64,
                         },
@@ -3021,7 +3018,7 @@ impl GuiController {
                 };
                 self.capabilities = Some(caps);
                 self.start_query(
-                    Command::QueueGet {
+                    Command::QueueDisplay {
                         offset: 0,
                         limit: 64,
                     },
@@ -3029,9 +3026,10 @@ impl GuiController {
                 )
             }
             Task::Page(offset) => {
-                let Some(ResultView::Queue(page)) = receipt.result else {
+                let Some(ResultView::QueueDisplay(read)) = receipt.result else {
                     return Err("Queue result unavailable".into());
                 };
+                let page = read.queue;
                 let basis = self.basis.as_ref().ok_or("Missing queue read context")?;
                 if page.offset != offset
                     || page.total > 256
@@ -3052,12 +3050,16 @@ impl GuiController {
                     self.retry_changed_queue_fence();
                     return Err("Queue changed during page read; previous queue stays stale".into());
                 }
-                let candidate = self.candidate.get_or_insert_with(|| QueueView {
-                    entries: Vec::new(),
-                    selected: page.selected.clone(),
-                    offset: 0,
-                    total: page.total,
+                let display = self.candidate.get_or_insert_with(|| QueueDisplayView {
+                    queue: QueueView {
+                        entries: Vec::new(),
+                        selected: page.selected.clone(),
+                        offset: 0,
+                        total: page.total,
+                    },
+                    labels: Default::default(),
                 });
+                let candidate = &mut display.queue;
                 if candidate.total != page.total
                     || candidate.selected != page.selected
                     || candidate.entries.len() != offset
@@ -3071,13 +3073,14 @@ impl GuiController {
                 {
                     return Err("Queue repeated an entry identity".into());
                 }
+                display.labels.extend(read.labels);
                 candidate.entries.extend(page.entries);
                 let next = candidate.entries.len();
                 if next == candidate.total {
                     self.start_query(Command::State, Task::After)
                 } else {
                     self.start_query(
-                        Command::QueueGet {
+                        Command::QueueDisplay {
                             offset: next,
                             limit: 64,
                         },
@@ -3772,7 +3775,7 @@ mod tests {
         let owner = test_common::Owner::start();
         let mut gui = GuiController::new();
         gui.basis = Some(Arc::new(owner.state()));
-        let command = Command::QueueGet {
+        let command = Command::QueueDisplay {
             offset: 0,
             limit: 64,
         };
@@ -3781,10 +3784,10 @@ mod tests {
             panic!("expected a queue receipt");
         };
         receipt.revision += 1;
-        let Some(ResultView::Queue(page)) = &mut receipt.result else {
+        let Some(ResultView::QueueDisplay(read)) = &mut receipt.result else {
             panic!("expected a queue page");
         };
-        page.total = 257;
+        read.queue.total = 257;
         let error = gui
             .complete(
                 Task::Page(0),

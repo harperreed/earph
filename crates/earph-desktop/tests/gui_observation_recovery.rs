@@ -237,7 +237,7 @@ fn shrinking_below_the_next_page_restarts_a_fenced_read_with_the_previous_rows_s
                 r.in_flight
                     && matches!(
                         r.request.envelope().payload,
-                        Command::QueueGet { offset: 0, .. }
+                        Command::QueueDisplay { offset: 0, .. }
                     )
             })
         },
@@ -272,7 +272,7 @@ fn shrinking_below_the_next_page_restarts_a_fenced_read_with_the_previous_rows_s
                 r.presentation == earph_desktop::Presentation::Rejected
                     && matches!(
                         r.request.envelope().payload,
-                        Command::QueueGet { offset: 64, .. }
+                        Command::QueueDisplay { offset: 64, .. }
                     )
             })
         },
@@ -284,11 +284,16 @@ fn shrinking_below_the_next_page_restarts_a_fenced_read_with_the_previous_rows_s
     assert!(!gui.queue_edit_available());
     assert_eq!(gui.queue().unwrap().total, 65);
     assert!(
+        gui.current_queue_display().is_none(),
+        "stale rows cannot supply track labels"
+    );
+    assert!(
         gui.busy(),
         "the newer owner revision must trigger a fresh read"
     );
     tick_until(&mut gui, || now, |g| !g.queue_stale() && !g.busy());
     assert_eq!(gui.queue().unwrap().total, 63);
+    assert_eq!(gui.current_queue_display().unwrap().queue.total, 63);
     assert_eq!(gui.queue().unwrap().entries[0].path, "/entry-2.wav");
     assert!(gui.error().is_none());
 }

@@ -1003,6 +1003,11 @@ impl Session {
                     Command::DiagnosticsCancel { .. } => {
                         self.diagnostic_cancel_reply(&c.request_id)
                     }
+                    Command::QueueDisplay { offset, limit } => self
+                        .queue
+                        .display_page(offset, limit)
+                        .ok()
+                        .map(QueryResult::QueueDisplay),
                     Command::QueueGet { offset, limit } => {
                         self.queue.page(offset, limit).ok().map(QueryResult::Queue)
                     }
@@ -1556,6 +1561,7 @@ impl Session {
                 | Command::DevicesList { .. }
                 | Command::DevicesInspect { .. }
                 | Command::QueueGet { .. }
+                | Command::QueueDisplay { .. }
                 | Command::SourcesGet { .. }
                 | Command::RendererGet {}
                 | Command::RendererGrantsReplace { .. }
@@ -1611,7 +1617,9 @@ impl Session {
                 return self.admit_device_query(command);
             }
             self.profile_query(&command.payload, alsa_identity)?;
-            if let Command::QueueGet { offset, limit } = command.payload {
+            if let Command::QueueGet { offset, limit } | Command::QueueDisplay { offset, limit } =
+                command.payload
+            {
                 self.queue.page(offset, limit)?;
             }
             return Ok(ReceiptStatus::Applied);
@@ -2522,14 +2530,27 @@ impl Session {
         id: &QueueEntryId,
         status: crate::queue::PreparationStatus,
     ) -> Result<(), EngineError> {
+        self.set_queue_preparation_with_labels(epochs, id, status, None)
+    }
+
+    pub fn set_queue_preparation_with_labels(
+        &mut self,
+        epochs: Epochs,
+        id: &QueueEntryId,
+        status: crate::queue::PreparationStatus,
+        labels: Option<Arc<crate::queue::LocalTrackLabels>>,
+    ) -> Result<(), EngineError> {
         if epochs != self.state.epochs {
             return Err(STALE);
         }
-        if self.defer_graph_readiness(id, status)? {
+        if self.defer_graph_readiness(id, status, &labels)? {
             return Ok(());
         }
         let sequence = self.next_session_event_sequence(false)?;
         self.queue.update_status(id, status)?;
+        if matches!(status, crate::queue::PreparationStatus::Ready { .. }) {
+            self.queue.set_labels(id, labels);
+        }
         if self.state.source == Some(SourceKind::LocalFile)
             && self.state.active_entry_id.as_ref() == Some(id)
         {

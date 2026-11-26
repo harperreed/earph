@@ -199,6 +199,7 @@ pub(crate) enum Event {
     Item {
         epochs: Epochs,
         id: QueueEntryId,
+        labels: Option<Arc<earph_core::queue::LocalTrackLabels>>,
         status: PreparationStatus,
     },
     Ready {
@@ -462,6 +463,7 @@ fn item(
             epochs,
             id: id.clone(),
             status,
+            labels: None,
         },
     )
 }
@@ -510,14 +512,22 @@ impl Opening {
         };
         let opening = slot.take().ok_or(FAILED)?;
         match ready {
-            Ok((format, total_frames, first)) => {
-                item(
+            Ok(local_decode::Ready {
+                format,
+                total_frames,
+                first,
+                labels,
+            }) => {
+                emit(
                     events,
-                    epochs,
-                    &opening.entry.id,
-                    PreparationStatus::Ready {
-                        format,
-                        total_frames,
+                    Event::Item {
+                        epochs,
+                        id: opening.entry.id.clone(),
+                        status: PreparationStatus::Ready {
+                            format,
+                            total_frames,
+                        },
+                        labels,
                     },
                 )?;
                 Ok(Some(Track {
@@ -7574,7 +7584,9 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
                 .unwrap();
             assert!(cancel.load(Ordering::Acquire));
             match event {
-                Event::Item { epochs, id, status } => {
+                Event::Item {
+                    epochs, id, status, ..
+                } => {
                     assert_eq!(epochs, settings.snapshot.epochs);
                     assert_eq!(id, entry);
                     assert_eq!(

@@ -349,6 +349,67 @@ fn assert_no_capture(capture: &Path) {
 }
 
 #[test]
+fn queued_track_displays_its_embedded_title_and_artist_during_playback() {
+    let dir = directory();
+    let raw = dir.join("source.wav");
+    let tagged = dir.join("track01.wav");
+    let expected = wave(&raw, 0, 1025);
+    let encode = Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(raw)
+        .args([
+            "-c:a",
+            "copy",
+            "-metadata",
+            "title=Night Ferry",
+            "-metadata",
+            "artist=Harbor Trio",
+        ])
+        .arg(&tagged)
+        .output()
+        .unwrap();
+    assert!(
+        encode.status.success(),
+        "{}",
+        String::from_utf8_lossy(&encode.stderr)
+    );
+    let (config, capture) = configuration(&dir);
+    let mut host = Host::start(&config);
+    let ctl = &host.controller;
+    select_fixed(ctl);
+    append_selected(ctl, &tagged);
+    start(ctl);
+    ctl.wait(|state| state["transport"] == "buffering");
+    let display = ctl.send(&ctl.document(
+        json!({"method":"queue.display","offset":0,"limit":64}),
+        None,
+    ));
+    let result = &display["receipt"]["result"];
+    assert_eq!(result["kind"], "queue_display", "{display}");
+    let page = &result["value"]["queue"];
+    let id = page["entries"][0]["id"].as_str().unwrap();
+    assert_eq!(
+        result["value"]["labels"][id],
+        json!({"title":"Night Ferry","artist":"Harbor Trio"})
+    );
+    assert_eq!(
+        page,
+        &ctl.query(json!({"method":"queue.get","offset":0,"limit":64}))
+    );
+    fs::write(
+        dir.join("queue-display.json"),
+        serde_json::to_vec_pretty(&display).unwrap(),
+    )
+    .unwrap();
+    assert_no_capture(&capture);
+    ctl.apply(json!({"method":"mute.set","muted":false}));
+    ctl.wait(|state| state["transport"] == "idle");
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+    assert_eq!(fs::read(capture).unwrap(), expected);
+}
+
+#[test]
 fn executable_zero_and_factory_defaults_keep_the_canonical_gain_contract() {
     let directory = directory();
     let (config, capture) = configuration(&directory);

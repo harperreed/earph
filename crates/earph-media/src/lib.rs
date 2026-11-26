@@ -8,9 +8,11 @@ pub mod correction_text;
 pub mod dsd;
 mod fir;
 mod fir_manifest;
+mod labels;
 mod pcm;
 mod render;
 mod streaming_flac;
+pub use earph_core::queue::LocalTrackLabels;
 use earph_core::{
     EngineError, ErrorCode,
     audio::{BlockHeader, ChannelLayout, PcmBlock, PcmFormat, PcmRepresentation, TimeDomain},
@@ -45,12 +47,14 @@ const BUDGET: EngineError = EngineError::new(
     "local media packet budget exceeded",
 );
 const MAX_FRAMES: usize = 65536;
+const MAX_TAG_BYTES: usize = 64 * 1024;
 
 /// A worker-side reader. Never call this API from an output callback.
 pub struct LocalFile {
     reader: Box<dyn FormatReader>,
     decoder: Box<dyn AudioDecoder>,
     track_id: u32,
+    track_labels: LocalTrackLabels,
     pcm: PcmState,
     epochs: Epochs,
     pending: Option<PcmBlock>,
@@ -67,12 +71,12 @@ enum ReadState {
 
 impl LocalFile {
     pub fn open(path: &Path, epochs: Epochs) -> Result<Self, EngineError> {
-        let file = admission::open(path)?;
+        let (file, wave_labels) = admission::open(path)?;
         let stream = MediaSourceStream::new(Box::new(file), Default::default());
         let metadata = MetadataOptions::default()
-            .limit_tag_bytes(Limit::Maximum(64 * 1024))
+            .limit_tag_bytes(Limit::Maximum(MAX_TAG_BYTES))
             .limit_visual_bytes(Limit::Maximum(0));
-        let reader = symphonia::default::get_probe()
+        let mut reader = symphonia::default::get_probe()
             .probe(&Hint::new(), stream, Default::default(), metadata)
             .map_err(|_| UNSUPPORTED)?;
         let track = reader.default_track(TrackType::Audio).ok_or(UNSUPPORTED)?;
@@ -123,10 +127,12 @@ impl LocalFile {
             .make_audio_decoder(params, &Default::default())
             .map_err(|_| UNSUPPORTED)?;
         let track_id = track.id;
+        let track_labels = labels::read(reader.metadata(), track_id, wave_labels);
         let mut file = Self {
             reader,
             decoder,
             track_id,
+            track_labels,
             pcm: PcmState::new(format, Some(total_frames)),
             epochs,
             pending: None,
@@ -134,6 +140,9 @@ impl LocalFile {
         };
         file.pending = file.decode_block()?;
         Ok(file)
+    }
+    pub fn track_labels(&self) -> &LocalTrackLabels {
+        &self.track_labels
     }
     pub fn format(&self) -> PcmFormat {
         self.pcm.format

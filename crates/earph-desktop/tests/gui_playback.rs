@@ -214,6 +214,60 @@ impl Playback {
 }
 
 #[test]
+fn prepared_local_track_displays_embedded_title_and_artist_in_queue() {
+    let mut p = Playback::new(true);
+    let entry = p.gui.queue().unwrap().entries[0].clone();
+    let mut wav = fs::read(&entry.path).unwrap();
+    let mut info = b"INFO".to_vec();
+    for (key, value) in [(b"INAM", "Signal at dawn"), (b"IART", "Night crew")] {
+        info.extend(key);
+        let bytes = value.as_bytes();
+        info.extend_from_slice(&((bytes.len() + 1) as u32).to_le_bytes());
+        info.extend_from_slice(bytes);
+        info.push(0);
+        if !info.len().is_multiple_of(2) {
+            info.push(0);
+        }
+    }
+    let chunk = [
+        b"LIST".as_slice(),
+        &(info.len() as u32).to_le_bytes(),
+        &info,
+    ]
+    .concat();
+    wav.splice(36..36, chunk);
+    let size = (wav.len() - 8) as u32;
+    wav[4..8].copy_from_slice(&size.to_le_bytes());
+    fs::write(&entry.path, wav).unwrap();
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueSelect { id: Some(entry.id) },
+    });
+    settle(&mut p.gui);
+    p.gui.handle(UiIntent::StartLocal {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        takeover: false,
+    });
+    until(&mut p.gui, |gui| {
+        !gui.queue_stale()
+            && gui.queue().is_some_and(|queue| {
+                matches!(
+                    queue.entries[0].status,
+                    earph_core::queue::PreparationStatus::Ready { .. }
+                )
+            })
+    });
+    let labels = common::widgets::view_labels(p.owner.runtime.to_str().unwrap(), "Queue");
+    for text in ["1. Signal at dawn", "Night crew"] {
+        assert!(
+            labels.iter().any(|label| label == text),
+            "missing queue label {text}"
+        );
+    }
+    p.close();
+}
+
+#[test]
 fn queue_play_button_outputs_the_highlighted_track() {
     use eframe::{App, egui};
     let mut p = Playback::new(true);

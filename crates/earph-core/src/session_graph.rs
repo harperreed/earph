@@ -31,7 +31,7 @@ struct Activation {
     request: GraphActivationRequest,
     intent: Arc<GraphIntent>,
     record: Option<Record>,
-    readiness: Arc<BTreeMap<QueueEntryId, crate::queue::PreparationStatus>>,
+    readiness: Arc<BTreeMap<QueueEntryId, DeferredReadiness>>,
 }
 #[derive(Clone, Default)]
 pub(super) struct GraphControl {
@@ -67,11 +67,18 @@ impl InstalledSourceObservation {
     }
 }
 
+#[derive(Debug, Clone)]
+struct DeferredReadiness {
+    status: crate::queue::PreparationStatus,
+    labels: Option<Arc<crate::queue::LocalTrackLabels>>,
+}
+
 impl Session {
     pub(super) fn defer_graph_readiness(
         &mut self,
         id: &QueueEntryId,
         status: crate::queue::PreparationStatus,
+        labels: &Option<Arc<crate::queue::LocalTrackLabels>>,
     ) -> Result<bool, EngineError> {
         if !matches!(status, crate::queue::PreparationStatus::Ready { .. })
             || self.graph.activation.is_none()
@@ -88,7 +95,13 @@ impl Session {
         let activation = self.graph.activation.as_mut().ok_or(STALE)?;
         let readiness = Arc::make_mut(&mut activation.readiness);
         readiness.retain(|id, _| entries.iter().any(|entry| &entry.id == id));
-        readiness.insert(id.clone(), status);
+        readiness.insert(
+            id.clone(),
+            DeferredReadiness {
+                status,
+                labels: labels.clone(),
+            },
+        );
         Ok(true)
     }
     pub(super) fn next_session_event_sequence(&self, terminal: bool) -> Result<u64, EngineError> {
@@ -956,12 +969,13 @@ impl Session {
             total_frames,
         } = &installed
         {
-            for (entry, status) in &*activation.readiness {
-                if staged.queue.entries().iter().any(|item| &item.id == entry)
-                    && let Err(error) = staged.queue.update_status(entry, *status)
-                {
-                    self.fail_source_graph_activation(id, error, failure_fence.as_ref())?;
-                    return Err(error);
+            for (entry, ready) in &*activation.readiness {
+                if staged.queue.entries().iter().any(|item| &item.id == entry) {
+                    if let Err(error) = staged.queue.update_status(entry, ready.status) {
+                        self.fail_source_graph_activation(id, error, failure_fence.as_ref())?;
+                        return Err(error);
+                    }
+                    staged.queue.set_labels(entry, ready.labels.clone());
                 }
             }
             if let Err(error) = staged.queue.update_status(
@@ -3359,19 +3373,25 @@ mod tests {
             let before = s.queue_snapshot();
             let snapshot = s.snapshot();
             let format = s.state.observation.pcm().unwrap().format;
+            let titles = Arc::new(crate::queue::LocalTrackLabels::new(
+                Some("Night Ferry"),
+                None,
+            ));
             for (id, total_frames) in [(&current, 48000), (&next, 12000)] {
-                s.set_queue_preparation(
+                s.set_queue_preparation_with_labels(
                     s.state.epochs,
                     id,
                     crate::queue::PreparationStatus::Ready {
                         format,
                         total_frames,
                     },
+                    Some(titles.clone()),
                 )
                 .unwrap();
             }
             assert_eq!(s.queue_snapshot(), before);
             assert_eq!(s.snapshot(), snapshot);
+            assert!(s.queue.display_page(0, 2).unwrap().labels.is_empty());
             let result = s.complete_graph_activation(
                 GraphActivationAck {
                     source_total_frames: 48000,
@@ -3383,6 +3403,10 @@ mod tests {
                 },
                 22,
                 |staged| {
+                    assert_eq!(
+                        staged.queue.display_page(1, 1).unwrap().labels.get(&next),
+                        Some(&titles)
+                    );
                     assert!(staged.queue_snapshot().entries.iter().all(|e| matches!(
                         e.status,
                         crate::queue::PreparationStatus::Ready { .. }
@@ -3398,10 +3422,15 @@ mod tests {
                 },
             );
             if fail {
+                assert!(s.queue.display_page(0, 2).unwrap().labels.is_empty());
                 assert!(result.is_err());
                 assert_eq!(s.queue_snapshot(), before);
             } else {
                 result.unwrap();
+                assert_eq!(
+                    s.queue.display_page(0, 1).unwrap().labels.get(&current),
+                    Some(&titles)
+                );
                 assert!(matches!(
                     s.queue_snapshot().entries[1].status,
                     crate::queue::PreparationStatus::Ready {
@@ -3419,6 +3448,7 @@ mod tests {
                 },
             )
             .unwrap();
+            assert!(s.queue.display_page(1, 1).unwrap().labels.is_empty());
             assert!(matches!(
                 s.queue_snapshot().entries[1].status,
                 crate::queue::PreparationStatus::Ready {
@@ -3570,7 +3600,13 @@ mod tests {
             assert_eq!(s.queue_snapshot(), before);
             assert_eq!(s.state.event_sequence, sequence);
             assert_eq!(
-                s.graph.activation.as_ref().unwrap().readiness.get(&next),
+                s.graph
+                    .activation
+                    .as_ref()
+                    .unwrap()
+                    .readiness
+                    .get(&next)
+                    .map(|ready| &ready.status),
                 Some(&status)
             );
             s.complete_graph_activation(

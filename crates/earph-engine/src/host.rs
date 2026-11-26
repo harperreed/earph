@@ -1241,8 +1241,13 @@ fn observation(
         Event::Sendspin(_) => {
             unreachable!("Sendspin events route through their runtime in the owner loop")
         }
-        Event::Item { epochs, id, status } => {
-            let _ = session.set_queue_preparation(epochs, &id, status);
+        Event::Item {
+            epochs,
+            id,
+            status,
+            labels,
+        } => {
+            let _ = session.set_queue_preparation_with_labels(epochs, &id, status, labels);
         }
         Event::Ready {
             epochs,

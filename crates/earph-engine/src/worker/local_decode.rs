@@ -18,7 +18,13 @@ const BUDGET: EngineError = EngineError::new(
     "local decoder handoff exceeds its budget",
 );
 
-type Ready = (PcmFormat, u64, Option<Arc<PcmBlock>>);
+#[derive(Debug)]
+pub(super) struct Ready {
+    pub format: PcmFormat,
+    pub total_frames: u64,
+    pub first: Option<Arc<PcmBlock>>,
+    pub labels: Option<Arc<earph_core::queue::LocalTrackLabels>>,
+}
 
 pub(super) enum Poll {
     Pending,
@@ -101,7 +107,15 @@ impl Job {
                 return;
             }
         };
-        let mut reply = Some(Reply::Ready((file.format(), file.total_frames(), first)));
+        let labels = file.track_labels();
+        let labels =
+            (labels.title.is_some() || labels.artist.is_some()).then(|| Arc::new(labels.clone()));
+        let mut reply = Some(Reply::Ready(Ready {
+            format: file.format(),
+            total_frames: file.total_frames(),
+            first,
+            labels,
+        }));
         let mut finished = false;
         while self.live(retired) {
             if let Ok((frame, epochs)) = seeks.try_recv() {

@@ -48,8 +48,9 @@ struct QueueView: View {
     @State private var takeover = false
     @State private var seek = "0"
     var rows: [QueueRow] {
-        let labels = actions.value("queue_status_labels")
-        return actions.value("queue")["entries"].array.compactMap { QueueRow($0, labels: labels) }
+        let statuses = actions.value("queue_status_labels")
+        let tags = actions.value("queue_track_labels")
+        return actions.value("queue")["entries"].array.compactMap { QueueRow($0, statuses: statuses, tags: tags) }
     }
     var selected: String? {
         guard !actions.flag("queue_stale") else { return nil }
@@ -84,6 +85,7 @@ struct QueueView: View {
                     store.selectTrack(id, owner: actions.snapshot?.state["owner_id"] ?? .null)
                 })) {
                     TableColumn("Track", value: \.name)
+                    TableColumn("Artist", value: \.artist)
                     TableColumn("Status", value: \.status)
                 }.frame(minHeight: 220)
                 .disabled(!actions.flag("queue_edit_available"))
@@ -209,12 +211,14 @@ struct ServerQueueControls: View {
 struct QueueRow: Identifiable {
     let id: String
     let name: String
+    let artist: String
     let status: String
-    init?(_ value: JSONValue, labels: JSONValue) {
+    init?(_ value: JSONValue, statuses: JSONValue, tags: JSONValue) {
         guard let id = value["id"].string, let path = value["path"].string else { return nil }
         self.id = id
-        self.name = URL(fileURLWithPath: path).lastPathComponent
-        self.status = labels[id].string ?? "Unknown"
+        self.name = tags[id]["title"].string ?? URL(fileURLWithPath: path).lastPathComponent
+        self.artist = tags[id]["artist"].string ?? ""
+        self.status = statuses[id].string ?? "Unknown"
     }
 }
 

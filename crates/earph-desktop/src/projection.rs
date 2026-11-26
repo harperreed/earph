@@ -10,7 +10,7 @@ use earph_core::{
     queue::QueueEntry,
 };
 use serde::{Deserialize, Deserializer, Serialize};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 mod devices;
 mod graph;
 mod packages;
@@ -173,6 +173,13 @@ pub struct QueueView {
     pub total: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueDisplayView {
+    pub queue: QueueView,
+    pub labels: BTreeMap<QueueEntryId, Arc<earph_core::queue::LocalTrackLabels>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(
     tag = "kind",
@@ -194,6 +201,7 @@ pub enum ResultView {
     State(Arc<StateView>),
     Capabilities(CapabilitiesView),
     Queue(QueueView),
+    QueueDisplay(Box<QueueDisplayView>),
     Devices(Arc<DeviceQueryResultView>),
     DeviceDriverGain(Arc<earph_core::devices::DeviceDriverGain>),
     DeviceEvidence(Arc<earph_core::devices::DeviceEvidenceRead>),

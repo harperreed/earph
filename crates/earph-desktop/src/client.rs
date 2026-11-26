@@ -229,6 +229,7 @@ impl Request {
                 | Command::Capabilities
                 | Command::DevicesEvidenceCapabilities {}
                 | Command::QueueGet { .. }
+                | Command::QueueDisplay { .. }
                 | Command::NetworkGet {}
                 | Command::RendererGet {}
                 | Command::ProfilesList { .. }
@@ -484,6 +485,21 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                 && value.backend == *backend
                 && matches!(value.observation, DeviceObservationView::Failed { .. })
         }
+        (Command::QueueDisplay { offset, limit }, Some(ResultView::QueueDisplay(read))) => {
+            receipt.status == ReplyStatus::Applied
+                && read.queue.offset == *offset
+                && read.queue.entries.len() <= *limit
+                && read.labels.iter().all(|(id, labels)| {
+                    read.queue.entries.iter().any(|entry| entry.id == *id)
+                        && (labels.title.is_some() || labels.artist.is_some())
+                        && **labels
+                            == earph_core::queue::LocalTrackLabels::new(
+                                labels.title.as_deref(),
+                                labels.artist.as_deref(),
+                            )
+                })
+        }
+        (_, Some(ResultView::QueueDisplay(_))) => false,
         (
             Command::DevicesEvidenceCapabilities {},
             Some(ResultView::DeviceEvidenceCapabilities(_)),

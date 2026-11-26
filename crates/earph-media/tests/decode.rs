@@ -492,3 +492,157 @@ fn one_flac_packet_can_publish_two_blocks_without_counting_eof_as_a_packet() {
     assert!(decoder.next_frame().unwrap().is_none());
     assert_eq!(decoder.decoded_packets(), 1);
 }
+
+#[test]
+fn track_labels_follow_the_admitted_lossless_file_without_changing_samples() {
+    let source = wave("track-label-source.wav", 16, 2, 257);
+    let cases = [
+        (source.clone(), false),
+        (source.with_file_name("named.wav"), true),
+        (source.with_extension("flac"), true),
+        (source.with_extension("aiff"), true),
+    ];
+    for (path, tagged) in cases {
+        if tagged {
+            let mut command = std::process::Command::new("ffmpeg");
+            command
+                .args(["-nostdin", "-v", "error", "-y", "-i"])
+                .arg(&source);
+            command.args([
+                "-metadata",
+                "title=  First Light  ",
+                "-metadata",
+                "artist=Zöe",
+            ]);
+            if path.extension().unwrap() == "aiff" {
+                command.args(["-write_id3v2", "1"]);
+            }
+            let encode = command.arg(&path).output().unwrap();
+            assert!(
+                encode.status.success(),
+                "{}",
+                String::from_utf8_lossy(&encode.stderr)
+            );
+        }
+        let mut file = LocalFile::open(&path, Epochs::default()).unwrap();
+        assert_eq!(
+            file.track_labels().title.as_deref(),
+            tagged.then_some("First Light"),
+            "{path:?}"
+        );
+        assert_eq!(
+            file.track_labels().artist.as_deref(),
+            tagged.then_some("Zöe"),
+            "{path:?}"
+        );
+        let mut index = 0;
+        while let Some(block) = file.next_block().unwrap() {
+            for i in 0..block.header().frame_count as usize * 2 {
+                assert_eq!(block.integer_sample(i), Some(i64::from(sample(index, 16))));
+                index += 1;
+            }
+        }
+        assert_eq!(index, 514);
+    }
+}
+
+#[test]
+fn wave_info_after_audio_labels_the_track_and_incomplete_optional_tags_do_not_block_playback() {
+    for incomplete in [false, true] {
+        let path = wave(&format!("trailing-{incomplete}.wav"), 16, 2, 8199);
+        let mut bytes = fs::read(&path).unwrap();
+        let mut tags = b"INFO".to_vec();
+        for (id, value) in [
+            (b"INAM", " "),
+            (b"IART", "\u{2066}"),
+            (b"INAM", "After the song"),
+            (b"IART", "Júlia"),
+            (b"INAM", "Alternate title"),
+            (b"IART", "Other artist"),
+        ] {
+            tags.extend(id);
+            tags.extend((value.len() as u32).to_le_bytes());
+            tags.extend(value.as_bytes());
+            if value.len() % 2 == 1 {
+                tags.push(0);
+            }
+        }
+        bytes.extend(b"LIST");
+        bytes.extend((tags.len() as u32).to_le_bytes());
+        if incomplete {
+            tags.truncate(6);
+        }
+        bytes.extend(tags);
+        let riff_len = (bytes.len() - 8) as u32;
+        bytes[4..8].copy_from_slice(&riff_len.to_le_bytes());
+        fs::write(&path, bytes).unwrap();
+
+        let mut file = LocalFile::open(&path, Epochs::default()).unwrap();
+        let labels = file.track_labels();
+        assert_eq!(
+            labels.title.as_deref(),
+            (!incomplete).then_some("After the song")
+        );
+        assert_eq!(labels.artist.as_deref(), (!incomplete).then_some("Júlia"));
+        let mut index = 0;
+        while let Some(block) = file.next_block().unwrap() {
+            for i in 0..block.header().frame_count as usize * 2 {
+                assert_eq!(block.integer_sample(i), Some(i64::from(sample(index, 16))));
+                index += 1;
+            }
+        }
+        assert_eq!(index, 8199 * 2);
+    }
+}
+
+#[test]
+fn flac_selects_the_first_usable_title_and_artist_independently() {
+    let wav = wave("repeated-labels.wav", 16, 2, 257);
+    let mut flac = marker_flac(&wav);
+    // Replace the encoder's Vorbis comment block. Encoders can collapse repeated keys.
+    let fields = [
+        "TITLE=   ",
+        "ARTIST=\u{202e}",
+        "ARTIST=Ella",
+        "TITLE=First light",
+        "TITLE=Alternate",
+        "ARTIST=Other artist",
+    ];
+    let mut comments = Vec::from(0u32.to_le_bytes()); // Empty vendor string.
+    comments.extend((fields.len() as u32).to_le_bytes());
+    for field in fields {
+        comments.extend((field.len() as u32).to_le_bytes());
+        comments.extend(field.as_bytes());
+    }
+    let mut offset = 4; // Skip the fLaC marker.
+    loop {
+        let last = flac[offset] & 0x80;
+        let end = offset
+            + 4
+            + u32::from_be_bytes([0, flac[offset + 1], flac[offset + 2], flac[offset + 3]])
+                as usize;
+        if flac[offset] & 0x7f == 4 {
+            let len = (comments.len() as u32).to_be_bytes();
+            flac[offset + 1..offset + 4].copy_from_slice(&len[1..]);
+            flac.splice(offset + 4..end, comments);
+            break;
+        }
+        assert_eq!(last, 0, "encoder omitted the Vorbis comment block");
+        offset = end;
+    }
+    let path = wav.with_extension("flac");
+    fs::write(&path, flac).unwrap();
+    let mut file = LocalFile::open(&path, Epochs::default()).unwrap();
+    assert_eq!(
+        file.track_labels(),
+        &earph_media::LocalTrackLabels::new(Some("First light"), Some("Ella"))
+    );
+    let mut index = 0;
+    while let Some(block) = file.next_block().unwrap() {
+        for i in 0..block.header().frame_count as usize * 2 {
+            assert_eq!(block.integer_sample(i), Some(i64::from(sample(index, 16))));
+            index += 1;
+        }
+    }
+    assert_eq!(index, 514);
+}

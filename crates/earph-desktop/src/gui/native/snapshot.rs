@@ -135,7 +135,7 @@ impl NativeState {
             "output_recovery":super::super::status::output_recovery(controller),
             "observed_age_ms":controller.observed_at().map(|at|u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX)),
             "state":controller.state(),"capabilities":controller.capabilities(),"queue":controller.queue(),
-            "queue_status_labels":queue_status_labels,
+            "queue_status_labels":queue_status_labels,"queue_track_labels":controller.current_queue_display().map(|read| &read.labels),
             "discovery":controller.discovery(),"inspection":controller.inspection(),
             "profiles":{
                 "catalog":controller.profile_catalog(),"record":controller.profile_record(),"resolution":controller.profile_resolution(),
