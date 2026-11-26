@@ -10,6 +10,10 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- On the packaged Ubuntu desktop, clicking Attach showed the running owner's ID and revision. Appending an eight-frame WAV with the CLI changed the painted queue from zero entries to one. Playback stayed idle and muted. [Captured window and owner reads](../../evidence/packaging/ubuntu-built-runtime-20261126/attachment.json)
+
+- A Mac correction draft can import or verify only its acknowledged preview. A rejected request left the earlier Rust capture present, but the form refused to use it. A fresh import saved the exact edited report. [Native form and owner checks](../../evidence/desktop/macos-correction-preview-20261126.json)
+
 - The same two-track fixture now records zero renderer allocations or frees in all 1,547 calls, including the switch. Its 393,220 output bytes matched the earlier capture. All source reads ran on decoder threads. [Compatible join after the fix](../../evidence/foundation/local-pcm-join-ownership-20261126/verification.json)
 
 - The Ubuntu 24.04 build opened on Ubuntu 24.04.5, Debian 13.6 and Ubuntu 26.04.1. On each, the packaged CLI observed one idle, muted owner and confirmed clean Quit. The desktop’s default window stayed disconnected. [Build inputs](../../evidence/packaging/ubuntu-built-runtime-20261126/build.json) · [Packaged startup and shutdown](../../evidence/packaging/ubuntu-built-runtime-20261126.json)

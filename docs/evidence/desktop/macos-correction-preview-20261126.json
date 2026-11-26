@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "evidence_id": "macos-correction-preview-20261126",
+  "status": "partial",
+  "scope_status": "pass",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "scope": "Native Mac correction form actions, serial controller and an isolated real owner. Synthetic pasted AutoEq and a generated mono float32 FIR.",
+  "source_commit": "6c5723da1e487323e82ae322fbcbdfdd0c03a7c1",
+  "rust_native_products_source": "813db321940f9b234a5eea451037bc9371701ebc",
+  "prior_behavior": "The earlier form kept the -6 dB AutoEq preview current when an edited draft arrived from a display that had not yet received that preview.",
+  "results": [
+    "Editing invalidated the original capture. Redisplaying the same draft kept its review.",
+    "Local submission of an out-of-range rate could not enable import. Rust rejected it before invalidating the old capture. Neither a pending request nor its rejection allowed stale native import or verification.",
+    "A fresh -9 dB AutoEq preview imported one correction. The saved document matched the complete reviewed report.",
+    "A fresh one-channel float32 impulse preview allowed actual FIR verification after both stale verification attempts were refused. The owner remained muted without a selected source or output."
+  ],
+  "actual_artifacts": {
+    "edited_source_sha256": "cdb4947f66178625feb6e2477dcb33a55b1aed4a0ac481700eee00b27423b56b",
+    "semantic_sha256": "7d9173373bc3ef444c436f50b889c8a60e1a05328196e91099ddfd97d71f6ee5",
+    "preamp_db": -9,
+    "artifacts_sha256": {
+      "edited-correction-preview.json": "32629d6f545ab3f935d6fd4285dbd65943570b8fbb4fe5f478b4479e1e7295fb",
+      "saved-correction.json": "1ad7a80f4472fc1980fb994aca8f15ab465acc7461d16581f1ff413a6a9d21cc",
+      "owned-impulse.wav": "9975cc5fd815749238789cdf9aaa7805dd36bd3abf5cccf0462bd7fbe643c7d1",
+      "verified-correction-fir.json": "ae704d4ec5bc13a57e35b17cee2c880ba5101e43d7ebbfacabc4a60be7ce245f"
+    },
+    "fir_fields": [
+      "channels",
+      "purpose",
+      "sample_rate_hz",
+      "sha256",
+      "taps_per_channel"
+    ]
+  },
+  "log_hashes": {
+    "prior": "7c33252b2884f09b51394615bed319c3c140d04a95d4bd3ea2f09bf8148a50c2",
+    "verified": "d0d5d064be20af537e35692623f957b928891e70fda6a4825cfcbba4cba48956"
+  },
+  "limits": [
+    "The native form action methods exercised the same guards as the buttons. This run did not automate typing and clicking every field.",
+    "This bounds review identity inside the controller. FIR paths remain advisory until the owner rereads and verifies the file.",
+    "Two first FIR test attempts exposed a stale test-owner revision and an unsupported integer input. The final fixture waited for the applied revision and used a supported float32 impulse."
+  ]
+}

@@ -1380,7 +1380,8 @@
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "evidence/desktop/linux-queue-visibility/active-playback.json",
-        "evidence/desktop/macos-compiled-signal-path-20261126.json"
+        "evidence/desktop/macos-compiled-signal-path-20261126.json",
+        "evidence/desktop/macos-correction-preview-20261126.json"
       ]
     },
     {
@@ -1821,7 +1822,8 @@
         "evidence/packaging/guest-restart-20261126/verification.json",
         "evidence/packaging/linux-package-runtime-abi-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
-        "evidence/packaging/ubuntu-built-runtime-20261126.json"
+        "evidence/packaging/ubuntu-built-runtime-20261126.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126/attachment.json"
       ]
     },
     {
@@ -2802,7 +2804,8 @@
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "evidence/desktop/linux-queue-visibility/active-playback.json",
-        "evidence/desktop/macos-compiled-signal-path-20261126.json"
+        "evidence/desktop/macos-compiled-signal-path-20261126.json",
+        "evidence/desktop/macos-correction-preview-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -3072,7 +3075,8 @@
         "evidence/packaging/guest-restart-20261126/verification.json",
         "evidence/packaging/linux-package-runtime-abi-20261126.json",
         "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
-        "evidence/packaging/ubuntu-built-runtime-20261126.json"
+        "evidence/packaging/ubuntu-built-runtime-20261126.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126/attachment.json"
       ],
       "requirement_ids": [
         "REL-03",
