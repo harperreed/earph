@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "evidence_id": "sendspin-period-poll-linux-macos-20261126",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "base_source": "4cac1aa7bf758c0dd8fc22a9f8ebcc82e73b788c",
+  "product_source": "075d423e5ade6d3fbc277979088da07f7c18a6d2",
+  "mac_overlay_files_sha256": {
+    "crates/earph-engine/src/worker/sendspin.rs": "727188043565d238cee64ef5eefb37a89c90ae5dd4de745c88eb654f6382fcd2",
+    "crates/earph-engine/src/worker/sendspin_drift_fixture.rs": "f7e91db54448dfedab5023ea556390a1c929a706d74aee0f44211968c775c1af",
+    "crates/earph-network/src/sendspin/mod.rs": "3ba2ed4998acd32f11f5e3fb52345ba0b4fa9cf8fe63a0f19b98ccc2ba869479",
+    "crates/earph-network/src/sendspin/worker.rs": "30fe5df6ac7dc900871ea0b373494de99945e42e6f58751672f9a866192addd1",
+    "crates/earph-network/src/sendspin/worker/player_tests.rs": "f7c35d0c9951f3421155329233e36e1c7dc10e47efbb5670852135f265b80069"
+  },
+  "result": "An available playback poll consumes the next ordered lease or returns the current mapping and player state at an empty FIFO. A held producer or exhausted period budget leaves the next event queued. A busy worker tick returns to control after its existing one-millisecond idle sleep. A requested close retains the first cancellation or goodbye reason and never needs the producer lock.",
+  "cases": {
+    "held_producer": "With one charged network event and the actual shared state mutex held, the production playback poll returned Busy before unlock. After release, the same event was available, with its entry credit held until lease drop.",
+    "bounded_fifo": "At one admitted slot, two successive payloads retained byte order when the producer refilled the slot mid-period. The old tick returned Busy, the next tick received the second payload. An empty queue remained readable after exhausting the allowance. The default network budget is 32 events.",
+    "cancellation": "The holder received a completion signal from a thread that called shutdown leave and dropped the actual network handle before releasing the producer mutex. After unlock the public state preserved the first reason. A stopping player withheld rendering until the transport exposed its actual terminal cause.",
+    "activation": "An authenticated peer supplied a real activation. Cancellation before publication refused it. Filling all network event slots before publication returned Budget and preserved the prior participation and generation.",
+    "allocation": "The existing thread-local Rust allocator observed zero peak newly allocated bytes and no registry overflow across period setup, one leased input, the empty observation and a contended poll. The lease left the measured operation before payload destruction.",
+    "owner": "A private Linux owner connected to the authenticated peer, streamed, stopped with user_request on the wire, connected again at generation 2 and preserved the generated stereo PCM pattern and counted silence.",
+    "drift": "The Linux deterministic clock fixture consumed the same bounded input handoff for start, chunk and full clear. It compared six seconds of uncorrected generated PCM and checked the clear at the scheduled output boundary."
+  },
+  "reds": {
+    "blocking_poll_and_close": "3496f808c1f1c19bf8c7ea467f4fddc637c83a1fb44536e47529a2190f84743e",
+    "unpublished_cancelled_activation": "cce28a6df3eed99c57ca3d8a5cf19e322daa8352091313e8b5dda7656d903565",
+    "unadmitted_activation": "a8568b170597d6a6240b2d5e7bbe4264831d230195b2a3b1216b8e21a7aaebb9",
+    "setup": "The first Mac test called the prior shared-state and event-read operations through the proposed poll entry point. The local shutdown test called the existing handle directly. Both failed the 500 ms held-lock assertion. The separate activation regressions used the real authenticated Rust session producer."
+  },
+  "mac": {
+    "resource": 16,
+    "player_transport": 24,
+    "engine_sendspin": 5,
+    "strict_clippy": true,
+    "log_sha256": "082cabe5ad7b3f97600c6252101f4a808435ef873a20e13ab7a78b67a702c03f"
+  },
+  "linux_log_sha256": {
+    "linux-network": "154306cb0193d2c49c486e6467109fd984107a9983685bc5edd1851cca560215",
+    "linux-budget": "184a2850c6d6c0e3f3262f9f731c37c92f2b5cf24fbd9455e375191a7788f5fd",
+    "linux-drift": "21bd09e85d8ecfed7d660479d9cb01ae43671bda571f6fd2ad21afbc2292956c",
+    "linux-clear": "49f85e747d4429cb62b01082bc452ec15fd3675f9f89ea17376c1b95c88309b8",
+    "linux-owner": "4761377ac328df91673b6b5950f713c4c7b9d1fc0f2782bc847cfb1a994ffa77",
+    "linux-lint": "bec5109b77082868c32457fa53d85d66109287a0d78e672b0aa510ed26ef9c86",
+    "linux-fmt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "linux_test_executables_sha256": {
+    "linux-network": "aa71543884a31203af46d8284630da921c54de5000c3e7106856370802cb6028",
+    "linux-drift": "8965fd611c4a7917d26137659178f194590212958441fe5c4a793df97dc8686e",
+    "linux-owner": "995e598c74d0c5e8d55b908cb54edc95f1a51cc45177bbcf153f0068b1cdf6da"
+  },
+  "owner_entrypoint": "A separate fixture process bound and served the production EngineOwner. A loopback server supplied the stream. The named ALSA file device captured it over a null sink.",
+  "measured_private_linux_captures": {
+    "drift": {
+      "capture_bytes": 1205736,
+      "sha256": "c35401af11111696103ba4e8451078e019af393260010503b33b837238647e4b",
+      "checked_source_frames": 288000,
+      "exact_nonzero_pcm_sha256": "2dc2b2f19cf0df4ad07d45e744a95e136e065896235ae9356de76b92f1f4f568",
+      "silent_frames": 13434
+    },
+    "clear": {
+      "capture_bytes": 39360,
+      "sha256": "f715bd06e2d0e6d01a199f60bc4153a9bdfc7a0e7808b15cc79fa75a1dc32275",
+      "checked_source_frames": 1200,
+      "exact_nonzero_pcm_sha256": "b82dd15d1ae333350883cf1545ce6fc499e2bbd39d24a4220f8862cdca4c3959",
+      "silent_frames": 8640
+    }
+  },
+  "reconnect_capture_handling": "The owner fixture compared the full generated 43,200-frame stereo pattern with the in-process capture after the second Stop. It then retired its disposable files.",
+  "limits": [
+    "Only the playback period and its close request use the nonwaiting path. Network retirement, reliable host phase reporting, native I/O, and scheduling have separate bounds.",
+    "The held-lock case exercised the same poll called from the engine. The real software-output owner ran separately.",
+    "The allocation probe measures newly allocated Rust bytes on the polling thread. It excludes destruction of the previously allocated wire payload and device or OS heap activity."
+  ]
+}
