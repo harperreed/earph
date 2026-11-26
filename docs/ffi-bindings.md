@@ -108,6 +108,26 @@ The ordinary library still uses UniFFI without default or CLI features.
 Reviewed source licenses retain exact published VCS identities and content hashes.
 The generated notices remain the Cargo dependency license authority.
 
+## Compare active playback controls on Linux
+
+Build the Rust request example with `cargo build --locked -p earph-ffi --example request`.
+Generate and compile the Swift smoke client with `scripts/check-ffi --language swift`.
+Use a clean Engine build so each run can report its source revision.
+Supply absolute paths and a new results directory.
+
+```sh
+node scripts/ffi-active-playback.mjs \
+  --engine "$CARGO_TARGET_DIR/debug/earph-engine" \
+  --rust "$CARGO_TARGET_DIR/debug/examples/request" \
+  --swift "$SWIFT_CHECK_OUTPUT/smoke" \
+  --library "$CARGO_TARGET_DIR/debug/libearph_ffi.so" \
+  --output "$NEW_RESULT_DIRECTORY"
+```
+
+The check starts a fresh owner for each client. All four use the same generated WAV and private ALSA file output.
+It compares normalized receipts, graph and profile hashes, the paused seek position, and two typed refusals.
+It retains the individual transcripts and executable hashes in the results directory.
+
 ## Hosted Swift software check
 
 The Mac software workflow runs this same generated Swift gate on its arm64 runner.

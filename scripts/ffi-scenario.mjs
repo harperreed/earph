@@ -63,7 +63,8 @@ function consumerCommand(directory, commands) {
     fs.writeFileSync(path.join(directory, 'dispatcher-private.json'), JSON.stringify({ ...native, loaded_path_assertion: dispatcher }) + '\n', { flag: 'wx', mode: 0o600 });
   } else {
     assert(options.program, 'missing --program'); program = options.program; args = [runtime, commands];
-    env.DYLD_LIBRARY_PATH = [path.dirname(path.resolve(options.library)), env.DYLD_LIBRARY_PATH].filter(Boolean).join(':');
+    const searchPath = process.platform === 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
+    env[searchPath] = [path.dirname(path.resolve(options.library)), env[searchPath]].filter(Boolean).join(path.delimiter);
   }
   return { program, args, env };
 }
