@@ -1085,7 +1085,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/profiles/fixed-preparation-linux-precommit-20261119.json",
         "evidence/network/software-zero-linux-20261120.json",
-        "evidence/local-playback/ac14-linux-20261126/device-trace.json"
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json",
+        "evidence/safety/usb-mixer-topology-20261126/verification.json"
       ]
     },
     {
@@ -2659,7 +2660,8 @@
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/safety/ac33-linux-20261126/volume-policy-tests.json",
-        "evidence/safety/ac33-linux-20261126/gain-ledger.json"
+        "evidence/safety/ac33-linux-20261126/gain-ledger.json",
+        "evidence/safety/usb-mixer-topology-20261126/verification.json"
       ],
       "requirement_ids": [
         "SAFE-01",

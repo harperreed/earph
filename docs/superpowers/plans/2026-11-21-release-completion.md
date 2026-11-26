@@ -182,7 +182,7 @@ These choices affect public behavior or local data retention. Independent releas
 - **USB identity.** Decide whether an existing reviewed capture can follow a serial-numbered DAC to another USB port.
 - **Failed DSD close.** Decide whether an unwritable close record must survive process exit. The work branch keeps the exact record during the owner's lifetime. Its private Linux and Mac tests cover blocked writes and retries.
 
-The emulated USB mixers advertise a stereo volume and a playback switch. Earph still needs per-channel readback bound to the open PCM and its device epoch. An advertised range cannot authorize hardware gain. [Kernel descriptors and selected route](../../evidence/local-playback/ac14-linux-20261126/device-trace.json)
+Two emulated USB mixers each reported −0.50 dB on both channels through read-only control handles. Each playback interface led to its own volume control through its USB descriptors. Unplugging the selected device invalidated its handle and left the second device readable. Earph still needs to bind hardware gain to the open PCM and its current device epoch. [Kernel descriptors and selected route](../../evidence/local-playback/ac14-linux-20261126/device-trace.json) · [Mixer readback and unplug](../../evidence/safety/usb-mixer-topology-20261126/verification.json)
 
 ## Gates that implementation cannot manufacture
 
