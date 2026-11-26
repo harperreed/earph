@@ -425,12 +425,20 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
             },
             Some(
                 result @ (ResultView::OpenedDeviceEvidence(_)
+                | ResultView::MeasuredDeviceEvidence(_)
                 | ResultView::ExercisedDeviceEvidence(_)),
             ),
         ) => {
             receipt.status == ReplyStatus::Applied
                 && match result {
                     ResultView::OpenedDeviceEvidence(read) => read.matches_query(
+                        *action,
+                        *backend,
+                        endpoint,
+                        envelope.owner_id.as_ref(),
+                        envelope.session_id.as_ref(),
+                    ),
+                    ResultView::MeasuredDeviceEvidence(read) => read.matches_query(
                         *action,
                         *backend,
                         endpoint,
@@ -463,6 +471,7 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                 ResultView::DeviceEvidence(_)
                 | ResultView::DeviceEvidenceCapabilities(_)
                 | ResultView::OpenedDeviceEvidence(_)
+                | ResultView::MeasuredDeviceEvidence(_)
                 | ResultView::ExercisedDeviceEvidence(_),
             ),
         ) => false,

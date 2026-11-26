@@ -175,3 +175,66 @@ After a stop or restart, the record remains available with unknown freshness.
 An observed change in the recorded environment returns stale.
 The exercised ledger retains up to 64 records in 64 KiB and leaves the other evidence levels intact.
 The method describes the ALSA client boundary. Physical delivery and payload preservation require independent measurements.
+
+## Review an independent digital capture
+
+Use this procedure to compare one short interval of captured PCM with a device-bound reference.
+It currently supports an explicitly selected Core Audio direct route with an observed native UID.
+The opened client and device formats must agree on packed, interleaved signed 16-, 24- or 32-bit mono or stereo PCM.
+ALSA client negotiations and file/null plugins lack the required native identity.
+
+1. Save the native opening with `record_opened`. Retain its `binding_sha256` and `format_sha256`.
+2. Identify the independent digital recorder, return port and transport. Include the firmware revision when known.
+   Use the same capture-point description throughout. Earph retains only its digest.
+3. Create a reference WAV at an absolute path outside the runtime. Supply the two hashes from step 1.
+
+```sh
+earph-engine measure-capture reference \
+  --runtime "$runtime" --binding "$binding" --format "$format" \
+  --capture-point "$point" --wav "$reference_wav"
+```
+
+The reference contains 1,031 frames and its peak is at most −60 dBFS.
+The opening, capture point and measurement method determine its samples.
+The command writes the WAV and returns its PCM digest. It starts no playback.
+
+4. With explicit signal permission, play the reference through the identified route and capture the independent digital return.
+   Export precisely that interval as headerless signed little-endian PCM at the reported geometry.
+   Keep the recording outside Earph. Check the recorder, transport, channel order and connection yourself.
+5. Preview the comparison. Inspect its binding, format, frame count, reference digest and capture digest.
+
+```sh
+earph-engine measure-capture preview \
+  --runtime "$runtime" --binding "$binding" --format "$format" \
+  --capture-point "$point" --pcm "$recording"
+```
+
+6. After reviewing the wiring and recording provenance, stop the owner. Supply the preview's `review_sha256`.
+
+```sh
+earph-engine measure-capture record \
+  --runtime "$runtime" --binding "$binding" --format "$format" \
+  --capture-point "$point" --pcm "$recording" --reviewed-digital-loopback "$review_sha256"
+```
+
+Earph rereads the capture and checks every sample before saving the reviewed result.
+Replacing or rewriting the capture requires fresh review, even when its payload digest matches.
+The review also binds the original opening and capture point.
+Matching bytes establish equality for this reference and interval. The operator attests the external recording's origin.
+A copy of the generated reference contains identical bytes and cannot establish an independent measurement.
+The private ledger retains at most 64 summaries in 64 KiB. It stores hashes, facts, method and timestamps.
+The recording, reference, paths and recorder description stay outside the ledger.
+
+To compare the saved measurement, send the current owner ID, a null session ID and the original endpoint.
+Replace the example digest with the one you reviewed.
+
+```json
+{"method":"devices.evidence","backend":"core_audio","endpoint":"selected","action":{"compare_measured":{"route":"direct_hardware","review_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}
+```
+
+The result kind is `measured_device_evidence`. A later session can match the same observed native identity, route, format and environment.
+A closed output gives `unknown`. A changed build or OS/backend environment gives `stale`, including while closed.
+A known change to the observed identity or format also gives `stale`. Other endpoints and routes cannot inherit this receipt.
+Comparison reads existing observations and leaves output, consent and gain untouched.
+Live comparisons cannot inspect the external wiring or device firmware. Repeat the measurement when either changes.
+This measured property covers only digital payload equality at the reviewed capture point. Analog output remains unmeasured.

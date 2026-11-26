@@ -191,6 +191,9 @@ impl Session {
                 .filter_map(|record| match &record.1.result {
                     Some(QueryResult::Devices(result)) => Some(result.retained_bytes),
                     Some(QueryResult::DeviceEvidence(_)) => Some(size_of::<DeviceEvidenceRead>()),
+                    Some(QueryResult::MeasuredDeviceEvidence(_)) => {
+                        Some(size_of::<MeasuredDeviceRead>())
+                    }
                     Some(QueryResult::OpenedDeviceEvidence(_)) => {
                         Some(size_of::<OpenedDeviceRead>())
                     }
@@ -215,6 +218,7 @@ impl Session {
                         Some(
                             QueryResult::Devices(_)
                                 | QueryResult::DeviceEvidence(_)
+                                | QueryResult::MeasuredDeviceEvidence(_)
                                 | QueryResult::OpenedDeviceEvidence(_)
                                 | QueryResult::ExercisedDeviceEvidence(_)
                         )
@@ -323,6 +327,29 @@ impl Session {
             ReceiptStatus::Applied,
             None,
             QueryResult::OpenedDeviceEvidence(Arc::new(read)),
+        )
+    }
+    pub fn complete_measured_device_evidence(
+        &mut self,
+        job: &DeviceQueryJob,
+        mut read: MeasuredDeviceRead,
+    ) -> Result<(), EngineError> {
+        if !read.matches(job) {
+            return Err(DEVICE_INVALID);
+        }
+        if read.reason == EvidenceReason::MeasurementMatches {
+            let record = read.record.as_ref().ok_or(DEVICE_INVALID)?;
+            let opened = &record.binding.opened;
+            let live = self.current_opened_output(&job.query, opened.route);
+            read.reason =
+                record.comparison_reason(Some(opened.environment_sha256), live.as_deref());
+            read.freshness = read.reason.freshness();
+        }
+        self.settle_device_read(
+            job,
+            ReceiptStatus::Applied,
+            None,
+            QueryResult::MeasuredDeviceEvidence(Arc::new(read)),
         )
     }
     pub fn complete_exercised_device_evidence(

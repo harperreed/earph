@@ -8,6 +8,7 @@ pub mod assets;
 mod build_provenance;
 pub use build_provenance::build_provenance;
 mod devices;
+pub use devices::measured::command as review_capture;
 mod directory;
 pub use devices::{DeviceDiscoveryHelper, run_helper as run_device_query_helper};
 mod graph;

@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 mod exercised;
 pub use exercised::*;
+mod measured;
+pub use measured::*;
 mod opened;
 pub use opened::*;
 
@@ -76,6 +78,10 @@ pub enum DeviceEvidenceAction {
         route: crate::control::OutputRoute,
         format_sha256: crate::profiles::ProfileObjectHash,
     },
+    CompareMeasured {
+        route: crate::control::OutputRoute,
+        review_sha256: crate::profiles::ProfileObjectHash,
+    },
     CompareOpened {
         route: crate::control::OutputRoute,
         format_sha256: crate::profiles::ProfileObjectHash,
@@ -104,6 +110,7 @@ impl DeviceEvidenceAction {
     pub fn opened_route(self) -> Option<crate::control::OutputRoute> {
         match self {
             Self::RecordOpened { route, .. }
+            | Self::CompareMeasured { route, .. }
             | Self::CompareOpened { route, .. }
             | Self::RecordExercised { route, .. }
             | Self::CompareExercised { route, .. } => Some(route),
@@ -118,6 +125,7 @@ pub enum DeviceEvidenceLevel {
     Advertised,
     Opened,
     Exercised,
+    Measured,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,6 +177,7 @@ pub enum EvidenceReason {
     EndpointNoLongerAdvertised,
     AdvertisementMatches,
     ExerciseMatches,
+    MeasurementMatches,
     NegotiationMatches,
     NegotiationChanged,
 }
@@ -177,9 +186,10 @@ impl EvidenceReason {
     pub fn freshness(self) -> EvidenceFreshness {
         match self {
             Self::NoRecord | Self::IncompleteObservation => EvidenceFreshness::Unknown,
-            Self::AdvertisementMatches | Self::ExerciseMatches | Self::NegotiationMatches => {
-                EvidenceFreshness::Current
-            }
+            Self::MeasurementMatches
+            | Self::AdvertisementMatches
+            | Self::ExerciseMatches
+            | Self::NegotiationMatches => EvidenceFreshness::Current,
             Self::NegotiationChanged
             | Self::EnvironmentChanged
             | Self::AdvertisementChanged
@@ -207,6 +217,7 @@ impl DeviceEvidenceRead {
             || matches!(
                 self.reason,
                 EvidenceReason::ExerciseMatches
+                    | EvidenceReason::MeasurementMatches
                     | EvidenceReason::NegotiationMatches
                     | EvidenceReason::NegotiationChanged
             )

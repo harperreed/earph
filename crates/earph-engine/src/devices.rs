@@ -18,6 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 mod evidence;
+pub(crate) mod measured;
 mod native;
 mod opened;
 const HELPER_ROLE: &str = "device-query-helper";
@@ -209,6 +210,19 @@ impl Work {
         helper: &DeviceDiscoveryHelper,
         directory: &Path,
     ) -> Result<DeviceRead, DeviceQueryError> {
+        if let Some(DeviceEvidenceAction::CompareMeasured {
+            route,
+            review_sha256,
+        }) = self.job.evidence_action
+        {
+            self.check_cancelled()?;
+            return Ok(measured::compare(
+                directory,
+                &self.job,
+                route,
+                review_sha256,
+            )?);
+        }
         if self
             .job
             .evidence_action
@@ -240,6 +254,7 @@ impl Work {
 enum DeviceRead {
     Native(DeviceObservation),
     Evidence(DeviceEvidenceRead),
+    Measured(Box<MeasuredDeviceRead>),
     Opened(Box<OpenedDeviceRead>),
     Exercised(Box<ExercisedDeviceRead>),
 }
@@ -331,6 +346,9 @@ impl DeviceJobs {
             let settled = match completion.read {
                 DeviceRead::Native(observation) => {
                     session.complete_device_query(&completion.job, now, observation)
+                }
+                DeviceRead::Measured(read) => {
+                    session.complete_measured_device_evidence(&completion.job, *read)
                 }
                 DeviceRead::Opened(read) => {
                     session.complete_opened_device_evidence(&completion.job, *read)

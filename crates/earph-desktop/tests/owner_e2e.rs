@@ -827,3 +827,39 @@ fn standalone_owner_diagnostic_reads_remain_muted_and_reconcile_exact_bytes() {
     );
     owner.stop().unwrap();
 }
+
+#[test]
+fn desktop_compares_reviewed_measurements_through_the_real_idle_owner() {
+    let mut owner = ProcessOwner::start();
+    let mut client = DesktopClient::attach(owner.runtime.to_str().unwrap().into()).unwrap();
+    let before = refresh(&mut client);
+    let action = earph_core::devices::DeviceEvidenceAction::CompareMeasured {
+        route: earph_core::control::OutputRoute::DirectHardware,
+        review_sha256: earph_core::profiles::ProfileObjectHash::digest(b"absent measurement"),
+    };
+    let request = Request::device_query(
+        RequestId::new(unique()).unwrap(),
+        &before,
+        Command::DevicesEvidence {
+            backend: if cfg!(target_os = "macos") {
+                earph_core::control::OutputBackend::CoreAudio
+            } else {
+                earph_core::control::OutputBackend::Alsa
+            },
+            endpoint: "unknown-endpoint".into(),
+            action,
+        },
+    )
+    .unwrap();
+    let receipt = terminal(&mut client, request);
+    assert_eq!(receipt.status, earph_desktop::ReplyStatus::Applied);
+    let result = serde_json::to_value(receipt.result.unwrap()).unwrap();
+    assert_eq!(result["kind"], "measured_device_evidence");
+    assert_eq!(result["value"]["reason"], "no_record");
+    let after = refresh(&mut client);
+    assert!(after.muted && after.output.is_none() && !after.output_consented);
+    assert_eq!(before.revision, after.revision);
+    let (_, shutdown) = client.disconnect();
+    shutdown.join().unwrap();
+    owner.stop().unwrap();
+}

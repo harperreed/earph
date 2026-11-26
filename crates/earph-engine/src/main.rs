@@ -20,6 +20,7 @@ const USAGE: &str = "\
 usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-listen IPV4:PORT [--renderer-discovery]] [--sendspin-server URL --server-key KEY [CREDENTIAL_OPTIONS]]
        earph-engine request --runtime ABSOLUTE_PRIVATE_DIRECTORY
        earph-engine import-fir --runtime ABSOLUTE_PRIVATE_DIRECTORY FILE
+       earph-engine measure-capture --help
        earph-engine render-graph --help
 
   --renderer-listen IPV4:PORT
@@ -81,6 +82,11 @@ fn execute() -> Result<u8, EngineError> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() == 1 && args[0] == "device-query-helper" {
         earph_engine::run_device_query_helper(&mut io::stdin().lock(), &mut io::stdout().lock())?;
+        return Ok(0);
+    }
+    if args.first().is_some_and(|arg| arg == "measure-capture") {
+        let report = earph_engine::review_capture(&args[1..])?;
+        earph_engine::offline_render::write_json_report(&report, &mut io::stdout().lock())?;
         return Ok(0);
     }
     if args.first().is_some_and(|arg| arg == "render-graph") {
