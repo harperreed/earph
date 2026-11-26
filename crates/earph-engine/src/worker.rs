@@ -23,6 +23,8 @@ use earph_core::{
 };
 use earph_media::LocalFile;
 mod dsd;
+#[cfg(all(test, target_os = "linux"))]
+mod dsd_event_tests;
 mod dsd_reader;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/dsd_tests.rs"]
@@ -55,6 +57,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+const HOST_EVENT_CAPACITY: usize = 1024;
 const ORDINARY_COMMANDS: usize = 32;
 pub(crate) const COMMANDS: usize = ORDINARY_COMMANDS + 32;
 const FAILED: EngineError =
@@ -281,7 +284,7 @@ pub(crate) struct Worker {
 }
 impl Worker {
     pub fn spawn() -> Self {
-        Self::with_event_capacity(1024)
+        Self::with_event_capacity(HOST_EVENT_CAPACITY)
     }
     fn with_event_capacity(capacity: usize) -> Self {
         Self::with_decoders(capacity, None)
