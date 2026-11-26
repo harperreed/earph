@@ -140,7 +140,9 @@
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
         "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
-        "evidence/foundation/renderer-progress-pressure-macos-20261126.json"
+        "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
+        "evidence/foundation/lifecycle-pressure-linux-20261126.json",
+        "evidence/foundation/lifecycle-pressure-macos-20261126.json"
       ]
     },
     {
@@ -1470,12 +1472,13 @@
       "depends_on": [
         "ARCH-05"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/diagnostics/reads-linux-20261119.json",
         "docs/diagnostics.md",
-        "evidence/diagnostics/macos-pcm-worker-load-20261126.json"
+        "evidence/diagnostics/macos-pcm-worker-load-20261126.json",
+        "evidence/diagnostics/active-pcm-metrics-linux-20261126.json"
       ]
     },
     {
@@ -1911,7 +1914,10 @@
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
         "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
-        "evidence/foundation/renderer-progress-pressure-macos-20261126.json"
+        "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
+        "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
+        "evidence/foundation/lifecycle-pressure-linux-20261126.json",
+        "evidence/foundation/lifecycle-pressure-macos-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2515,7 +2521,8 @@
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/ac32-macos-20261126/explicit-profile-latency.json",
-        "evidence/dsp/ac32-linux-20261126/low-latency-activation.json"
+        "evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
+        "evidence/diagnostics/active-pcm-metrics-linux-20261126.json"
       ],
       "requirement_ids": [
         "DSP-08",

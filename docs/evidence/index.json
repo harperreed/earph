@@ -75,9 +75,6 @@
     "OBS-02": [
       "software_record"
     ],
-    "OBS-03": [
-      "software_record"
-    ],
     "OBS-04": [
       "software_record"
     ],
@@ -238,6 +235,14 @@
       },
       {
         "record": "docs/evidence/foundation/renderer-progress-pressure-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/lifecycle-pressure-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1709,6 +1714,10 @@
       {
         "record": "docs/evidence/diagnostics/macos-pcm-worker-load-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
+        "scope": "complete"
       }
     ],
     "OBS-04": [
@@ -1962,6 +1971,18 @@
       },
       {
         "record": "docs/evidence/foundation/renderer-progress-pressure-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/lifecycle-pressure-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2570,6 +2591,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
         "scope": "scoped"
       }
     ],

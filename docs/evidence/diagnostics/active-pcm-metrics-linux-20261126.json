@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OBS-03"
+  ],
+  "acceptance_ids": [
+    "AC-05",
+    "AC-32"
+  ],
+  "requirements": {
+    "OBS-03": "pass"
+  },
+  "acceptance": {
+    "AC-05": "partial",
+    "AC-32": "partial"
+  },
+  "source_commit": "c216dfcb97b1ccbaf5139b25e195cd1aea85b0b4",
+  "scope": "Playback metrics at a public Linux owner with an active sample-rate conversion graph. Earlier scoped results cover positive saturation, a held observer and native Mac worker accounting.",
+  "fixture": {
+    "engine_sha256": "c81936045b2550eeac4c558414ab8da58768ca204c016b1546255baa13c2a7b2",
+    "fixture_sha256": "41caa66f5b3d1cc8e3051a5091977e3b797fb6afa219b918dfd67481ffadc19c",
+    "profile_sha256": "d0832f44d66e71c0cb7c54203b1d6a19db5b8062dc9bcb5bbe6d91409a486c19",
+    "graph_sha256": "4681fe3e8d3db55e698408bf881c39b09af05b4cfdf358efac748003aa5800eb",
+    "frames": 529200,
+    "submitted_before": 128,
+    "submitted_after": 13440,
+    "capture_bytes": 82176,
+    "source_rate_hz": 44100,
+    "output_rate_hz": 96000
+  },
+  "procedure": [
+    "Start a private owner with a generated signed 16-bit stereo WAV and a private ALSA file-to-null output. Apply the saved graph with 44.1 to 48 to 96 kHz conversion and explicit 24-bit quantization.",
+    "Approve the selected output and unmute. Read a playing state, query metrics until the CPU window has a value, read the signal path, then read a later playing state with additional submitted frames.",
+    "Check read epochs, graph epoch and positive frame progress. Stop, shut down and verify the owner exit."
+  ],
+  "observations": {
+    "playing_before": {
+      "transport": "playing",
+      "session_id": "source-track",
+      "source_entry_id": "local-1",
+      "graph_epoch": 1,
+      "source_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "output_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "submitted_frames": 128
+    },
+    "metrics_get_report": {
+      "backend_delay_frames": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      },
+      "cpu_load": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0.6351071555161099
+      },
+      "cut": {
+        "device_epoch": 1,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "event_sequence": 134,
+        "graph_epoch": 1,
+        "monotonic_ns": 1319993487,
+        "revision": 12
+      },
+      "deadline_misses": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 106
+      },
+      "input_peak": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0.45758056640625
+      },
+      "output_peak": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0.005568981170654297
+      },
+      "queue_depth_frames": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      },
+      "saturation_count": {
+        "scope": "graph_processing_since_reset",
+        "unavailable_reason": null,
+        "value": 0
+      },
+      "schema_version": 1,
+      "underruns": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      }
+    },
+    "signal_path_cut": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "event_sequence": 135,
+      "graph_epoch": 1,
+      "monotonic_ns": 1325557239,
+      "revision": 12
+    },
+    "resolved_graph_timing": {
+      "kind": "streaming",
+      "stages": [
+        {
+          "alias": 1,
+          "input_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 44100
+          },
+          "kind": "same_rate_island",
+          "latency_frames": 0,
+          "output_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 44100
+          },
+          "tail_frames": 0,
+          "truncated_library_output_delay_frames": null
+        },
+        {
+          "alias": 2,
+          "input_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 44100
+          },
+          "kind": "src",
+          "latency_frames": null,
+          "output_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "tail_frames": null,
+          "truncated_library_output_delay_frames": 139
+        },
+        {
+          "alias": 3,
+          "input_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "kind": "src",
+          "latency_frames": null,
+          "output_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 96000
+          },
+          "tail_frames": null,
+          "truncated_library_output_delay_frames": 256
+        },
+        {
+          "alias": 4,
+          "input_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 96000
+          },
+          "kind": "same_rate_island",
+          "latency_frames": 0,
+          "output_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 96000
+          },
+          "tail_frames": 0,
+          "truncated_library_output_delay_frames": null
+        }
+      ]
+    },
+    "playing_after": {
+      "transport": "playing",
+      "session_id": "source-track",
+      "source_entry_id": "local-1",
+      "graph_epoch": 1,
+      "source_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "output_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "submitted_frames": 13440
+    },
+    "full_observations_sha256": "fbc2491031f118ca8ac75f957942fa29f2b3cd279a29cfbf7e5698f82d9ed76d"
+  },
+  "independent_checks": {
+    "positive_clipping": {
+      "observed_after_drain": {
+        "scope": "graph_processing_since_reset",
+        "unavailable_reason": null,
+        "value": 2
+      },
+      "capture_record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
+      "raw_observations_sha256": "f0f8036be995269d013a13cbf5bfe2df8a43bc27da3cf7aa771b7e590cf94c86"
+    },
+    "during_held_observer": {
+      "submitted_before": 24832,
+      "submitted_while_held": 43776,
+      "pcm_bytes_while_held": 131072,
+      "differing_bytes": 0
+    },
+    "worker_publication": "Local PCM uses try_lock to publish period observations. The load meter reads thread CPU at the window boundary. A busy observation slot skips publication for that period.",
+    "native_mac": "The native worker measured CPU and deadline misses. Core Audio queue depth and underruns have no supported hardware count in this adapter."
+  },
+  "linked_evidence": [
+    {
+      "path": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
+      "sha256": "398af41f2c4a8719bd3b31bb28b1b58cbb19aa1ec6e5159c7de9d48c401b608a"
+    },
+    {
+      "path": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
+      "sha256": "c1f2c367e5b03c152c83ebdc6be3994ca95630099ce249b2f4aace21f47d462e"
+    },
+    {
+      "path": "docs/evidence/diagnostics/macos-pcm-worker-load-20261126.json",
+      "sha256": "5f51e9c12bd68449286d2f3bcb7d5c5166ce3acf7137e361e6d3c99fc525e6ed"
+    }
+  ],
+  "limits": [
+    "The read cut identifies the owner snapshot. An individual retained metric has no original sample timestamp.",
+    "The private debug run recorded deadline misses. AC-32 still requires reference-hardware performance and endurance results. AC-05 still requires full real-time path qualification."
+  ]
+}
