@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "evidence_id": "ubuntu-packaged-controller-attachment-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "status": "partial",
+  "scope": "Attach the packaged Linux desktop to a running private Ubuntu owner. Observe one externally submitted queue edit while audio stays idle.",
+  "candidate": {
+    "source_commit": "dabbc477f14f5882f341c7896cef8ed132dc4fa6",
+    "manifest_sha256": "ed171dc684aeb1bb5008697b4ba9f3f69858eab533514c6060386aa5abfe48d0",
+    "products": {
+      "earph": "1a6defcde0a56c8f0735891be3e3bf106aa17c202f01f6101cbd5751b211646b",
+      "earph-credential-helper": "1c951d87321fcf3b7e659c1f036532b523671c1a4b609cbd49144946d20b6942",
+      "earph-desktop": "8ce9d0554a253d45ce09018de70957da6164b9a47642a49e2b1998c178e4a7f1",
+      "earph-engine": "b02511f711bd674a53847b5e75fab906dd024f51704ac4c19145e994dd3f5685"
+    }
+  },
+  "results": [
+    "The packaged GUI started disconnected. A real X11 click on its native Attach button connected it to the owner already serving friendly CLI state reads. The GUI showed the same owner ID, zone and revision as the CLI.",
+    "The painted status read Connected, Transport: Idle, Source: None and Muted: true. The displayed runtime was /tmp/owner. The GUI first showed zero queue entries.",
+    "The packaged engine request CLI committed one fenced queue.append for a generated eight-frame mono 48 kHz signed-16 WAV. An independent queue.get read returned the same entry ID and path. The desktop showed revision 1, one entry and the filename.",
+    "All three friendly CLI state reads returned the same owner ID with no playback, selected output, source or consent. Each observation found one packaged engine process in the private PID namespace. The friendly Quit acknowledged shutdown and the original engine process exited zero."
+  ],
+  "observations": {
+    "clicked_attach_bounds": [
+      8,
+      277,
+      54,
+      20
+    ],
+    "native_attach_role": "push button",
+    "same_owner_in_three_cli_reads": true,
+    "gui_matched_owner_id_and_revision_before_and_after_append": true,
+    "engine_process_counts": [
+      1,
+      1,
+      1
+    ],
+    "cli_idle_muted_without_consent": true,
+    "revisions": [
+      0,
+      0,
+      1
+    ],
+    "file_sha256": "4929228311b9f52b3ee22219a490688420dcc0ca1c8021198d5a8ab6e2d4c364",
+    "queue_append_status": "applied",
+    "cli_readback_row": "1: Packaging proof.wav (local-1)",
+    "x11_window_pid_matched_packaged_gui": true,
+    "cli_quit_acknowledged_and_owner_exit_zero": true
+  },
+  "framebuffer": {
+    "captures": {
+      "connected": {
+        "widgets": [
+          {
+            "label": "Connected: last observed owner state",
+            "bounds": [
+              8,
+              32,
+              219,
+              15
+            ]
+          },
+          {
+            "label": "Transport: Idle · Source: None · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+            "bounds": [
+              8,
+              86,
+              581,
+              15
+            ]
+          },
+          {
+            "label": "Attached path: /tmp/owner",
+            "bounds": [
+              8,
+              413,
+              158,
+              15
+            ]
+          }
+        ],
+        "frame_sha256": "3fbd4cb1ae35b130dfa93d746a9efe17a47f2cd03c547b3640ce6023ca9a3640"
+      },
+      "empty": {
+        "widgets": [
+          {
+            "label": "0 entries. Selected: none",
+            "bounds": [
+              8,
+              400,
+              142,
+              15
+            ]
+          }
+        ],
+        "frame_sha256": "685cc2310cbe65116b9de5124fa62f2c30cb1cc8ca745315256f417480a36b3e"
+      },
+      "queue": {
+        "widgets": [
+          {
+            "label": "1 entries. Selected: none",
+            "bounds": [
+              8,
+              400,
+              142,
+              15
+            ]
+          },
+          {
+            "label": "1: Packaging proof.wav (local-1)",
+            "bounds": [
+              15,
+              425,
+              181,
+              15
+            ]
+          },
+          {
+            "label": "Transport: Idle · Source: None · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+            "bounds": [
+              8,
+              86,
+              581,
+              15
+            ]
+          }
+        ],
+        "frame_sha256": "c69c5443b8eccc81eeaf5a6dea5793e2aa656f0e787c17fd5672dac9cf3bba38"
+      }
+    },
+    "painted_label_crops": "attachment-pixels.png",
+    "crop_png_sha256": "f7b7187c70cd1f1b2dd87a8eb44ac46603718051c457a03c0330a3f056977671",
+    "method": "Xvfb exported its private 1350 by 950 screen. Each XWD hash covers a full screen. The PNG stacks six unscaled crops using the recorded native widget bounds with a two-pixel border. The connected, idle, attached-path, empty-count, updated-count and filename glyphs were visually verified."
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "libc": "glibc 2.39",
+    "previous_root": "sha256:82a1f2c3ee6c47cfd1da8ae8ab2d572b4471f16f25db677254ff9f0aa623a298",
+    "input_manifest": "attach-tools.json",
+    "packages_added_without_upgrades": 39,
+    "verified_archive_bytes": 10905282,
+    "tool_manifest_sha256": "56b72d58b0866fcc8a49a44f3ce55381b3ce81f41b40c051123055726eea5b53",
+    "tool_payload_tar_sha256": "97353af82888cd0001151c390564f110a96cd2d8d56fb1c2c227caa576d39985",
+    "local_image_id": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "archive_signature_fingerprint": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+    "isolation": "Fresh non-root, read-only, capability-dropped container with networking disabled. Xvfb disabled TCP. D-Bus and AT-SPI used a new private session. The operator exposed only the read-only candidate, read-only test scripts and a new private result directory."
+  },
+  "operators": {
+    "attach-window": "dad0ad7fc121615c31c8161ee19c516137af534df4d25c9cc19adf552df73981",
+    "attach.py": "7e653081d12cc1a490ffde88eb00300edddb292edad173a7de374714e68d9b5c",
+    "../../desktop/linux-queue-visibility/observe.py": "7e1367549f73a074e1be2ac80977f203297ed43a80128ae7fa3e82e528e697ac"
+  },
+  "raw_result_sha256": {
+    "observation.json": "32b38509533180a52f6cc61be75633b270aaa4bcf1b047e963ee878848d38231",
+    "operator.log": "d16b3546f2ef42eb8d143810d9b3f3b37a55bbc2a7f3455dd6a5d57cfc6856f6",
+    "desktop.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "owner.log": "ffe12477d79bc330b671011e990dca1f45f555c292c6fe7c27fbdbd99a40c4ef",
+    "xvfb.log": "f644181789ace904746106de1e297ce04089af2ef0864b14645bb404dd2a0036"
+  },
+  "initial_attempts": [
+    {
+      "result": "The first operator searched for an accessibility role named button. Ubuntu exposed the native Attach role as push button. The lookup timed out before it could click Attach. The final operator checks the AT-SPI role enum.",
+      "log_sha256": "c4959a1d43a90f8d400bfc6ce3b54b7f0a2d29d3699c41362926682472a995a5",
+      "observer_sha256": "ba0ba0600c51ead8bcfd26852af7928e3e79c7f7f781435e1641776dc4a676f6"
+    },
+    {
+      "result": "The next trial started the GUI immediately after endpoint publication. The first friendly CLI status exited 3 before any Attach click. Its error text was not retained. The final operator obtains an actual successful idle read before launching the GUI. That read succeeded on its first attempt in the completed trial.",
+      "log_sha256": "26e79f9b99b8407ac5e7df082e6e20af99432eac7b935e13acaddbe1dc5579b8",
+      "accessible_tree_sha256": "4676765050bfe2db0987fdd29b8efdb625f435b83f79e6e2cd6f9afcc3847688",
+      "observer_sha256": "c6ea7376b05dc1e1e883b611a6eacda2af685755d4fee502a6dfa27027f63ba0"
+    }
+  ],
+  "reproduction": [
+    "Use ubuntu24.json to recreate the base of the previous Linux startup qualification. Add the verified Ubuntu archive payloads in attach-tools.json with the same build-root operator.",
+    "Run attach-window IMAGE CANDIDATE_DIRECTORY NEW_PRIVATE_RESULT_DIRECTORY. The operator invokes the Ubuntu system Python interpreter for the matching native GI/AT-SPI bindings. Inspect observation.json and connected.xwd, empty.xwd and queue.xwd."
+  ],
+  "limits": [
+    "The test covers one Linux package and one Ubuntu userspace. It records one edit and makes no timing or endurance claim.",
+    "The test exercised a private software display, an idle owner and a queue append. Installation, signing, rollback, native macOS control, physical graphics and audio operation remain separate."
+  ]
+}

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# ABOUTME: Drive the packaged desktop through Attach on a private X11 and accessibility bus.
+# ABOUTME: Keep the visible before/after frames and public receipts for a queue edit without playback.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+  echo 'Usage: attach-window IMAGE CANDIDATE_DIRECTORY NEW_PRIVATE_RESULT_DIRECTORY' >&2
+  exit 2
+fi
+operator=$(realpath "$(dirname "$0")")
+observer=$(realpath "$operator/../../desktop/linux-queue-visibility/observe.py")
+candidate=$(realpath "$2")
+mkdir -m 700 "$3"
+result=$(realpath "$3")
+docker run --pull=never --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --cpus 1 --memory 640m --pids-limit 128 --user "$(id -u):$(id -g)" \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=128m \
+  --mount "type=bind,src=$candidate,dst=/binset,readonly" \
+  --mount "type=bind,src=$operator/attach.py,dst=/operator/attach.py,readonly" \
+  --mount "type=bind,src=$observer,dst=/operator/observe.py,readonly" \
+  --mount "type=bind,src=$result,dst=/results" --entrypoint /bin/sh "$1" -ec '
+    umask 077
+    export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/xdg XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache XDG_DATA_HOME=/tmp/data
+    export DISPLAY=:82 WINIT_UNIX_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+    export GTK_A11Y=1 QT_ACCESSIBILITY=1 ACCESSKIT_BACKEND=unix LC_ALL=C.UTF-8
+    unset WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK
+    test ! -e /dev/snd && test ! -e /dev/dri
+    mkdir -m 700 /tmp/home /tmp/xdg /tmp/owner /tmp/fb /tmp/.X11-unix
+    export GSETTINGS_SCHEMA_DIR=/tmp/schemas
+    mkdir -m 700 "$GSETTINGS_SCHEMA_DIR"
+    /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas --targetdir="$GSETTINGS_SCHEMA_DIR" /usr/share/glib-2.0/schemas
+    Xvfb "$DISPLAY" -screen 0 1350x950x24 -nolisten tcp -fbdir /tmp/fb > /results/xvfb.log 2>&1 &
+    xvfb=$!
+    trap "kill $xvfb 2>/dev/null || true" EXIT
+    i=0
+    until xdpyinfo >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 80 ]; then cat /results/xvfb.log; exit 1; fi; sleep .1; done
+    dbus-run-session -- /usr/bin/python3 -B /operator/attach.py
+' > "$result/operator.log" 2>&1
+cat "$result/operator.log"

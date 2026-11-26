@@ -1,0 +1,319 @@
+{
+  "base_image": "sha256:82a1f2c3ee6c47cfd1da8ae8ab2d572b4471f16f25db677254ff9f0aa623a298",
+  "packages": [
+    {
+      "name": "libpython3.12-minimal",
+      "version": "3.12.3-1ubuntu0.17",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3.12/libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb",
+      "bytes": 838536,
+      "sha256": "d646ad7112b5adec21ba0e1af015f04ae8ca7f5efdc619622547dd6673c4c14b"
+    },
+    {
+      "name": "python3.12-minimal",
+      "version": "3.12.3-1ubuntu0.17",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3.12/python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb",
+      "bytes": 2334634,
+      "sha256": "d452689b9660845345a4c3e05e4ad82c082d5474e04031b7aa47f1a6d5610a6e"
+    },
+    {
+      "name": "python3-minimal",
+      "version": "3.12.3-0ubuntu2.1",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3-defaults/python3-minimal_3.12.3-0ubuntu2.1_amd64.deb",
+      "bytes": 27442,
+      "sha256": "9ba5dd55cdcf6121c147dc5cb87403169b5933e3a56da0de57774f2ce819cf06"
+    },
+    {
+      "name": "media-types",
+      "version": "10.1.0",
+      "architecture": "all",
+      "path": "pool/main/m/media-types/media-types_10.1.0_all.deb",
+      "bytes": 27474,
+      "sha256": "31bfb7eec55ab6d34a50ba995150e1498d4cb897714085d8025e330d3b529747"
+    },
+    {
+      "name": "netbase",
+      "version": "6.4",
+      "architecture": "all",
+      "path": "pool/main/n/netbase/netbase_6.4_all.deb",
+      "bytes": 13112,
+      "sha256": "8cdbc9c3dca01e660759bf9d840f72e45ac72faf5d19ca1faecacaf6a60c1a87"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026f-0ubuntu0.24.04.1",
+      "architecture": "all",
+      "path": "pool/main/t/tzdata/tzdata_2026f-0ubuntu0.24.04.1_all.deb",
+      "bytes": 283204,
+      "sha256": "9e6592d18ebbe2ac04f931089bb1d01836fc9702eb2514e3ad4a65eac5b50ca3"
+    },
+    {
+      "name": "readline-common",
+      "version": "8.2-4build1",
+      "architecture": "all",
+      "path": "pool/main/r/readline/readline-common_8.2-4build1_all.deb",
+      "bytes": 56484,
+      "sha256": "879bfd7f8a9bc4c0f7cdc777cdd8bc6de5f8c4a2ac80c060322a1b22f13504bb"
+    },
+    {
+      "name": "libreadline8t64",
+      "version": "8.2-4build1",
+      "architecture": "amd64",
+      "path": "pool/main/r/readline/libreadline8t64_8.2-4build1_amd64.deb",
+      "bytes": 152856,
+      "sha256": "563977a16df03b611f5239cc1e9a0426e86479fcc616b5c9e200ea32063119e5"
+    },
+    {
+      "name": "libsqlite3-0",
+      "version": "3.45.1-1ubuntu2.11",
+      "architecture": "amd64",
+      "path": "pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.11_amd64.deb",
+      "bytes": 701924,
+      "sha256": "5e7d8882716a8751fb19475b6a30e30d39f403e4da21799a6ab3d4ab360b174b"
+    },
+    {
+      "name": "libpython3.12-stdlib",
+      "version": "3.12.3-1ubuntu0.17",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3.12/libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb",
+      "bytes": 2070530,
+      "sha256": "45d3f530ba1f9d6e879ad46b92046fabab13fe50a82450e4f65557a3bbad1489"
+    },
+    {
+      "name": "python3.12",
+      "version": "3.12.3-1ubuntu0.17",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3.12/python3.12_3.12.3-1ubuntu0.17_amd64.deb",
+      "bytes": 650732,
+      "sha256": "6745c9463432e619d7402b117ad4ac86c31dcd3999ba20daa9e395f6f9909d86"
+    },
+    {
+      "name": "libpython3-stdlib",
+      "version": "3.12.3-0ubuntu2.1",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3-defaults/libpython3-stdlib_3.12.3-0ubuntu2.1_amd64.deb",
+      "bytes": 10080,
+      "sha256": "57ebb378c59d2f9ef479bee0abc933c560878cc10e2c3af8e05d6fdb2ed63da4"
+    },
+    {
+      "name": "python3",
+      "version": "3.12.3-0ubuntu2.1",
+      "architecture": "amd64",
+      "path": "pool/main/p/python3-defaults/python3_3.12.3-0ubuntu2.1_amd64.deb",
+      "bytes": 23004,
+      "sha256": "e691b9cc40841c41bbdc50bd794c876cb1b1801306ea27b06e9a1458180df1e9"
+    },
+    {
+      "name": "libdbus-1-3",
+      "version": "1.14.10-4ubuntu4.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dbus/libdbus-1-3_1.14.10-4ubuntu4.1_amd64.deb",
+      "bytes": 209734,
+      "sha256": "5d630480f04b4b442300ce847a3fa705ea4d14d80ba6de91f99b51a4e4953b08"
+    },
+    {
+      "name": "dbus-bin",
+      "version": "1.14.10-4ubuntu4.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dbus/dbus-bin_1.14.10-4ubuntu4.1_amd64.deb",
+      "bytes": 39310,
+      "sha256": "0d2c7e425967039594ea099f6128231769e1ed2cc2f6fd7d895fea135c9e1964"
+    },
+    {
+      "name": "dbus-session-bus-common",
+      "version": "1.14.10-4ubuntu4.1",
+      "architecture": "all",
+      "path": "pool/main/d/dbus/dbus-session-bus-common_1.14.10-4ubuntu4.1_all.deb",
+      "bytes": 80550,
+      "sha256": "aa88bf2f2107e7d948d0e01001b447fc6cae81b285a6e7daf33dcb62737de62f"
+    },
+    {
+      "name": "libapparmor1",
+      "version": "4.0.1really4.0.1-0ubuntu0.24.04.9",
+      "architecture": "amd64",
+      "path": "pool/main/a/apparmor/libapparmor1_4.0.1really4.0.1-0ubuntu0.24.04.9_amd64.deb",
+      "bytes": 51476,
+      "sha256": "75b570d7517e24c3693c4503b4691ac1fd82934d93faa91460309f22104c5617"
+    },
+    {
+      "name": "dbus-daemon",
+      "version": "1.14.10-4ubuntu4.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dbus/dbus-daemon_1.14.10-4ubuntu4.1_amd64.deb",
+      "bytes": 118148,
+      "sha256": "785ad36aafc8912300e44a1cea438e28ea36fb94c631f5849408aea85d2ab2bf"
+    },
+    {
+      "name": "libglib2.0-0t64",
+      "version": "2.80.0-6ubuntu3.10",
+      "architecture": "amd64",
+      "path": "pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.10_amd64.deb",
+      "bytes": 1547558,
+      "sha256": "ff1b650f655b36dfe202fdbae6bb02b363c7257b6dd23e4f95ab61f716190df3"
+    },
+    {
+      "name": "gir1.2-glib-2.0",
+      "version": "2.80.0-6ubuntu3.10",
+      "architecture": "amd64",
+      "path": "pool/main/g/glib2.0/gir1.2-glib-2.0_2.80.0-6ubuntu3.10_amd64.deb",
+      "bytes": 183412,
+      "sha256": "8fea23cc31ce22d9623049b966a1c6cda2c08da7ef7fedc9b51ffcb9602fdd3d"
+    },
+    {
+      "name": "libgirepository-1.0-1",
+      "version": "1.80.1-1",
+      "architecture": "amd64",
+      "path": "pool/main/g/gobject-introspection/libgirepository-1.0-1_1.80.1-1_amd64.deb",
+      "bytes": 81920,
+      "sha256": "67ab4f3dc402229519f36f63b24a987a123a611e21cbef71ed4a110ed339e547"
+    },
+    {
+      "name": "gir1.2-girepository-2.0",
+      "version": "1.80.1-1",
+      "architecture": "amd64",
+      "path": "pool/main/g/gobject-introspection/gir1.2-girepository-2.0_1.80.1-1_amd64.deb",
+      "bytes": 24530,
+      "sha256": "fde3d3a4ef2b997bda1904ccd340f0c82abd7cae5c3e96a1519326b91caac19a"
+    },
+    {
+      "name": "python3-gi",
+      "version": "3.48.2-1",
+      "architecture": "amd64",
+      "path": "pool/main/p/pygobject/python3-gi_3.48.2-1_amd64.deb",
+      "bytes": 232016,
+      "sha256": "2a69ad9d8ab3b5801725480986b9abbf83bd4a06c38450fe143f6689d19d4bd8"
+    },
+    {
+      "name": "at-spi2-common",
+      "version": "2.52.0-1build1",
+      "architecture": "all",
+      "path": "pool/main/a/at-spi2-core/at-spi2-common_2.52.0-1build1_all.deb",
+      "bytes": 8674,
+      "sha256": "7e05959b067031468f21ae46c6653a6813f1dccd994ef12a0b5f75de0ed346b6"
+    },
+    {
+      "name": "libatspi2.0-0t64",
+      "version": "2.52.0-1build1",
+      "architecture": "amd64",
+      "path": "pool/main/a/at-spi2-core/libatspi2.0-0t64_2.52.0-1build1_amd64.deb",
+      "bytes": 80548,
+      "sha256": "d686ace4080eca9c2d6ce8de69392a5ac56c846701894c0858922d4ce341a1d7"
+    },
+    {
+      "name": "dbus-x11",
+      "version": "1.14.10-4ubuntu4.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dbus/dbus-x11_1.14.10-4ubuntu4.1_amd64.deb",
+      "bytes": 23292,
+      "sha256": "6fce42d69d92882fff7bcfd12708d2b7aea110d36f9828d9f7137fbe59521d9b"
+    },
+    {
+      "name": "libdconf1",
+      "version": "0.40.0-4ubuntu0.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dconf/libdconf1_0.40.0-4ubuntu0.1_amd64.deb",
+      "bytes": 39588,
+      "sha256": "86bf3825fbaec0d5159c5e6bd88f10ade991a086c821aeef15631c510c6d9904"
+    },
+    {
+      "name": "dconf-service",
+      "version": "0.40.0-4ubuntu0.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dconf/dconf-service_0.40.0-4ubuntu0.1_amd64.deb",
+      "bytes": 27576,
+      "sha256": "49bf5473474228d48373da639bbe3e77157b03d4467bfa2deb56168c2c03cd81"
+    },
+    {
+      "name": "dconf-gsettings-backend",
+      "version": "0.40.0-4ubuntu0.1",
+      "architecture": "amd64",
+      "path": "pool/main/d/dconf/dconf-gsettings-backend_0.40.0-4ubuntu0.1_amd64.deb",
+      "bytes": 22074,
+      "sha256": "2e6801f955d5960380b6240be3886162343e770b1c17c919674cbcb3d13be732"
+    },
+    {
+      "name": "session-migration",
+      "version": "0.3.9build1",
+      "architecture": "amd64",
+      "path": "pool/main/s/session-migration/session-migration_0.3.9build1_amd64.deb",
+      "bytes": 9034,
+      "sha256": "b8be9382fba445a345d8d311240f68d7772deea6a7f6a57c2a04db8492617728"
+    },
+    {
+      "name": "gsettings-desktop-schemas",
+      "version": "46.1-0ubuntu1",
+      "architecture": "all",
+      "path": "pool/main/g/gsettings-desktop-schemas/gsettings-desktop-schemas_46.1-0ubuntu1_all.deb",
+      "bytes": 35644,
+      "sha256": "4d15441e9197f95b29c0d2845d8fcdbf63fa4ac0c68fb221820ccd24131e3436"
+    },
+    {
+      "name": "at-spi2-core",
+      "version": "2.52.0-1build1",
+      "architecture": "amd64",
+      "path": "pool/main/a/at-spi2-core/at-spi2-core_2.52.0-1build1_amd64.deb",
+      "bytes": 56650,
+      "sha256": "ea2d24a3219ba639f72dadf92b896fe31dd2ffd8659432e0cee2362726b63ff4"
+    },
+    {
+      "name": "libxcb-render0",
+      "version": "1.15-1ubuntu2",
+      "architecture": "amd64",
+      "path": "pool/main/libx/libxcb/libxcb-render0_1.15-1ubuntu2_amd64.deb",
+      "bytes": 16230,
+      "sha256": "7d83a0668b1a693b5ea2e496206e8371fb6beda4c54a2b4b3902005915c272c5"
+    },
+    {
+      "name": "libcairo2",
+      "version": "1.18.0-3build1",
+      "architecture": "amd64",
+      "path": "pool/main/c/cairo/libcairo2_1.18.0-3build1_amd64.deb",
+      "bytes": 566292,
+      "sha256": "96950b306889ff6e4248bb937b0a3b56e72dacf643fe732214ce375f0f6bbb36"
+    },
+    {
+      "name": "libcairo-gobject2",
+      "version": "1.18.0-3build1",
+      "architecture": "amd64",
+      "path": "pool/main/c/cairo/libcairo-gobject2_1.18.0-3build1_amd64.deb",
+      "bytes": 126788,
+      "sha256": "f5483cbe43455fc9e9cba7f0e166bd0a731c02db2902ba562719848f72e8c403"
+    },
+    {
+      "name": "gir1.2-freedesktop",
+      "version": "1.80.1-1",
+      "architecture": "amd64",
+      "path": "pool/main/g/gobject-introspection/gir1.2-freedesktop_1.80.1-1_amd64.deb",
+      "bytes": 49680,
+      "sha256": "49944f1fc427b839b55b01c3764ea1c01affa44cacdafdd67f30d31363b178e7"
+    },
+    {
+      "name": "gir1.2-atspi-2.0",
+      "version": "2.52.0-1build1",
+      "architecture": "amd64",
+      "path": "pool/main/a/at-spi2-core/gir1.2-atspi-2.0_2.52.0-1build1_amd64.deb",
+      "bytes": 19788,
+      "sha256": "a30c955c8d81e3d2a2f74d52c3447e412117cc514560fcf7acae74d8b09f05cb"
+    },
+    {
+      "name": "libxdo3",
+      "version": "1:3.20160805.1-5build1",
+      "architecture": "amd64",
+      "path": "pool/universe/x/xdotool/libxdo3_3.20160805.1-5build1_amd64.deb",
+      "bytes": 22202,
+      "sha256": "3506c2824a74255439813f824a1629387452d52c6efd6d7916b8b54e458175e8"
+    },
+    {
+      "name": "xdotool",
+      "version": "1:3.20160805.1-5build1",
+      "architecture": "amd64",
+      "path": "pool/universe/x/xdotool/xdotool_3.20160805.1-5build1_amd64.deb",
+      "bytes": 42556,
+      "sha256": "58a202c74bce31ca2d72d4d514942a5ab6191932696adc5d21d909c9216b13cb"
+    }
+  ],
+  "archive": "https://archive.ubuntu.com/ubuntu/",
+  "base_recipe": "Recreate the ubuntu24.json root with ../linux-runtime-abi-20261126/build-root. If Docker assigned a different local ID to those identical inputs, use that image as this layer’s base."
+}
