@@ -1416,6 +1416,10 @@
       {
         "record": "docs/evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-02": [
@@ -1881,6 +1885,10 @@
       },
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "scope": "scoped"
       }
     ],
@@ -2650,6 +2658,10 @@
       {
         "record": "docs/evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "AC-21": [
@@ -2717,6 +2729,10 @@
       },
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "scope": "scoped"
       }
     ],
@@ -2839,6 +2855,10 @@
       },
       {
         "record": "docs/evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "scope": "scoped"
       }
     ],

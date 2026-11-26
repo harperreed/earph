@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- On Mac, an explicit read reported the selected fixed output as unarmed, then armed after approval. The previous desktop decoder accepted State replies from both owners in both states. The UI discarded the old sample after arming and stayed muted. [Native readback and compatibility checks](../../evidence/safety/fixed-arming-read-macos-20261126/verification.json)
+
 - The combined owner gain and DSD changes passed 2,316 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same revision passed 19 targeted Rust tests and all 23 native desktop stages on Mac. [Combined software qualification](../../evidence/release/owner-gain-dsd-carrier-linux-20261126.json)
 
 - With the host reader stalled, the Linux worker retained 1,285 ordered events through shutdown. These included all 256 DSD queue entries and the matching Stop failure. Pressure stopped preparation before output opened. [Production queue test](../../evidence/foundation/dsd-queue-pressure-linux-20261126.json)
