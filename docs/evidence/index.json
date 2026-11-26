@@ -2352,6 +2352,10 @@
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/relocated-macos-zip-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -3149,6 +3153,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/relocated-macos-zip-20261126.json",
         "scope": "scoped"
       }
     ],

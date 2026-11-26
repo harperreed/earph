@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The unsigned Mac ZIP passed verification after extraction under `Écoute Room`. The GUI and CLI reached one private owner. It remained idle and muted and quit cleanly. A second reader checked all 29 manifest members in the archived copy. [Archive digest and packaged startup](../../evidence/packaging/relocated-macos-zip-20261126.json)
+
 - Returning decoded DSD payloads to their decoder removed the last renderer free from all 32 warmed packet fills. The 32 native writes also allocated and freed nothing. Source cancellation and reader retirement each stopped further reads. Six two-entry captures matched the original payloads. Track-switch allocation and startup costs remain open. [Allocator counts and exact captures](../../evidence/foundation/dsd-packet-return-20261126/verification.json)
 
 - The native Mac Output form showed unknown before its first read, then unarmed at owner revision 2. Clicking Arm cleared the sample. A second read showed armed at revision 3. The private owner stayed idle and muted. [Native controls and all 24 Mac desktop stages](../../evidence/safety/fixed-arming-read-macos-20261126/native-controls.json)

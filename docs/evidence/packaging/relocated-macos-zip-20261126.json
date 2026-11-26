@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "scope": "Unsigned arm64 macOS ZIP archive after extraction into a directory containing an accented character and a space.",
+  "archive": {
+    "filename": "Earph-macOS-arm64.zip",
+    "sha256": "657d748848eb7d474eee313443d351d7bda8e95369e1221ce35d4eb33942ee85",
+    "bytes": 59888327,
+    "manifest_sha256": "8fdda17b63046a12c276bedf0397b47ea908c1e96220b758cbda6032986e0d62",
+    "verified_files": 29,
+    "source_archives": 15,
+    "products": {
+      "desktop": "f89f199d65ab35316b3eabb33d0a3339a08f20a52654be5cd40db357f43fb291",
+      "engine": "82f4048a19e46052b59cd52472b14b7f20fd69a55802e99e4ffcfcd1e0ed5516",
+      "player": "a444562b49e283ec131daef578032890ec5ba4a3516d8667244d8e7851d0075b",
+      "credential_helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766"
+    }
+  },
+  "procedure": [
+    "Build and verify the schema 2 candidate directory with the qualified native products. Match the four product digests against the retained Mac desktop run.",
+    "Create the ZIP with ditto -c -k. Extract with ditto -x -k under Écoute Room. Verify the extracted candidate with earph-harness package-verify.",
+    "Run both the extracted app and CLI with a fresh private Foundation home and EARPH_RUNTIME. Match the CLI owner ID to the app child process and lock. Quit through the packaged CLI.",
+    "Read back the ZIP to the Linux workspace. Check its SHA-256 and verify the length and SHA-256 of every manifest member in the archive."
+  ],
+  "owner": {
+    "runtime_choice": "environment",
+    "foundation_private_home": true,
+    "matching_packaged_engine_children": 1,
+    "matching_owner_log_and_cli": true,
+    "transport": "idle",
+    "muted": true,
+    "consent": false,
+    "source": null,
+    "output": null,
+    "quit_exit": 0,
+    "owner_reaped": true,
+    "gui_alive_until_owner_quit": true,
+    "gui_teardown_exit": -15
+  },
+  "package_verify": {
+    "status": "pass",
+    "authenticated": false
+  },
+  "log_sha256": "7880a6db9ed4e519bdab8303c479757bcacd4d923d8d94653ce398aa0a7c64be",
+  "limits": [
+    "The unsigned debug package has no release signature or notarization. The test used an uninstalled copy. It did not exercise Gatekeeper quarantine, installer replacement or rollback.",
+    "The owner stayed idle and muted with no selected audio device. The observer terminated only its own remaining window after the packaged CLI shut down the owner."
+  ]
+}

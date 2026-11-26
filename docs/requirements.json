@@ -1862,7 +1862,8 @@
         "evidence/packaging/ubuntu-built-runtime-20261126/attachment.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
-        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "evidence/packaging/relocated-macos-zip-20261126.json"
       ]
     },
     {
@@ -3160,7 +3161,8 @@
         "evidence/packaging/ubuntu-built-runtime-20261126/attachment.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
-        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json"
+        "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
+        "evidence/packaging/relocated-macos-zip-20261126.json"
       ],
       "requirement_ids": [
         "REL-03",
