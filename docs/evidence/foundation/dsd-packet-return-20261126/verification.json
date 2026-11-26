@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-decoded-packet-return-linux-20261126",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "0dc8da67921c549a5ce727279fdf2ce28418891e",
+  "product_source": "2ceda7529d6bbd060829d296c44209ee71ac224f",
+  "baseline_receipt": {
+    "path": "docs/evidence/foundation/dsd-submit-progress-20261126/verification.json",
+    "sha256": "f83a5d2711004e749af37eb33175bd7a98daf96d9f5826483685fe04508b9f5b"
+  },
+  "outcome": "All 32 warmed DSD source-packet fills and all 32 following native submissions used zero renderer-thread Rust allocations and frees. The previous source freed one decoded Vec per warmed fill. The complete 999-frame carrier capture remained byte-identical.",
+  "operator": "The original Linux file/null worker fixture measures each completed fill_pending, then step_authorized with the pending carrier. It checks two marker channels and the nonzero decoded payload. A thread-local Rust counter excludes the decoder thread and native-library allocation.",
+  "prior": {
+    "intervals": [
+      {
+        "kind": "first",
+        "frames": 31,
+        "fill": [
+          1,
+          1
+        ],
+        "submit": [
+          63,
+          50
+        ],
+        "periods": 1
+      },
+      {
+        "kind": "short",
+        "frames": 7,
+        "fill": [
+          0,
+          1
+        ],
+        "submit": [
+          0,
+          0
+        ],
+        "periods": 1
+      },
+      {
+        "kind": "steady",
+        "frames": 31,
+        "fill": [
+          0,
+          1
+        ],
+        "submit": [
+          0,
+          0
+        ],
+        "periods": 31
+      }
+    ],
+    "capture_sha256": "5a14fb11eb0674aea65865ac87ca536a4ae95cace7543e89c0b21ab5b6c3c1ee",
+    "source_dff_sha256": "313d426e75213a5a4a46cc1277ce8c9f59569b246ba3e472c9cebd9933801879",
+    "stdout_sha256": "890078d9e01b70397e4da68f55c1a82d9ad07d80c78d04718f6c07376f471895",
+    "run_log_sha256": "e7a06cc0441057aac19e54951a30a332cc1c13f5dff95f76ae609e1f3b4d17ca"
+  },
+  "candidate": {
+    "intervals": [
+      {
+        "kind": "first",
+        "frames": 31,
+        "fill": [
+          1,
+          0
+        ],
+        "submit": [
+          63,
+          50
+        ],
+        "periods": 1
+      },
+      {
+        "kind": "short",
+        "frames": 7,
+        "fill": [
+          0,
+          0
+        ],
+        "submit": [
+          0,
+          0
+        ],
+        "periods": 1
+      },
+      {
+        "kind": "steady",
+        "frames": 31,
+        "fill": [
+          0,
+          0
+        ],
+        "submit": [
+          0,
+          0
+        ],
+        "periods": 31
+      }
+    ],
+    "capture_sha256": "5a14fb11eb0674aea65865ac87ca536a4ae95cace7543e89c0b21ab5b6c3c1ee",
+    "source_dff_sha256": "313d426e75213a5a4a46cc1277ce8c9f59569b246ba3e472c9cebd9933801879",
+    "stdout_sha256": "dca4cb57f15f05716275c4adaf88c82ba35cdec0df55489559943c6510a3f3c7",
+    "run_log_sha256": "2b54653fca01a0e2fbebbf26d421024951e84318fe949c45847d3bd54b362fa2"
+  },
+  "packet_ownership": "Each decoder lane can lend three decoded frames. An issued frame reserves room for its returned Vec. The decoder reclaims all issued buffers before accepting another job. It checks reader and source cancellation after waiting for a credit.",
+  "retirement": "The one-frame owner kept the decoder job active until the consumer returned its final payload after End. Both full-credit tests held three borrowed packets, retired the reader or source, and returned credits. The lane completed after the last return. The decoder performed zero further read syscalls in each case.",
+  "retirement_decoder_read_syscalls": {
+    "dropped_reader": {
+      "at_cancel": 21,
+      "after_retirement": 21,
+      "stdout_sha256": "128820ab7c5dffa3571d126b45e363782c10c9fe6f699cadf8696707a24c7829"
+    },
+    "source_cancellation": {
+      "at_cancel": 21,
+      "after_retirement": 21,
+      "stdout_sha256": "884496ceec9bf47438f7654f71d2dbf8422869cf118d11bcd4aa77c706482c0c"
+    }
+  },
+  "compatible_two_entry_joins": [
+    {
+      "source": "dff",
+      "rate_hz": 2822400,
+      "frames": 4102,
+      "sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+    },
+    {
+      "source": "lsb",
+      "rate_hz": 2822400,
+      "frames": 4102,
+      "sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+    },
+    {
+      "source": "msb",
+      "rate_hz": 2822400,
+      "frames": 4102,
+      "sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+    },
+    {
+      "source": "dff",
+      "rate_hz": 5644800,
+      "frames": 4102,
+      "sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+    },
+    {
+      "source": "lsb",
+      "rate_hz": 5644800,
+      "frames": 4102,
+      "sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+    },
+    {
+      "source": "msb",
+      "rate_hz": 5644800,
+      "frames": 4102,
+      "sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+    }
+  ],
+  "checks": {
+    "worker": {
+      "passed": 25,
+      "log_sha256": "611cbf71c60bbcb40e5fa373d9aae0475717ee682d68f3c73de24746b3d0c5f8"
+    },
+    "pcm": {
+      "passed": 6,
+      "log_sha256": "6603d037aa7997430ac52da8e553a25f0e67b2facb1736e36232b6a9b95ad204"
+    },
+    "dop_output": {
+      "passed": 2,
+      "log_sha256": "a054915c5f29690d239a3be54357e7a00e1ebcfc136249c82c57c60275131f22"
+    },
+    "owner": {
+      "passed": 3,
+      "log_sha256": "c43e73b3f1dc51d805ee98cd359855c1fba3f256e42c72e23cd60e439d6d498a"
+    }
+  },
+  "baseline_regressions": "The baseline issued a fourth outstanding frame and released the job before the consumer returned its final payload. The first return-queue draft preserved its credits but made an additional reader-cancelled read (syscr 21 to 22). Its whole-source cancellation case timed out waiting for the job to finish.",
+  "red_lifecycle_log_sha256": "c0d6fb6334e0a787937911fb42e5f60863b9fb8e142cbedfb71f68a987970a4d",
+  "red_post_cancel_read_log_sha256": "37f1a174b638f7bcfee4ad5be1bd6d4e37e5c2d1b45bbc9c1fc435d6fbd7bb81",
+  "strict_engine_all_targets_clippy_log_sha256": "4e48dbeb106f49d4c16e6a5d2e04a599a3f54001b0b200d159d894263e4f2586",
+  "format_check": "pass",
+  "reproduce": [
+    "Configure the serialized offline Linux runner and execute docs/evidence/foundation/dsd-carrier-storage-20261126/qualify PRODUCT_COMMIT NEW_DIRECTORY.",
+    "Run node docs/evidence/foundation/dsd-packet-return-20261126/check-refills.mjs NEW_DIRECTORY/source/target/dsd-worker/*/stdout.log. The same command rejects the previous measured source."
+  ],
+  "limits": [
+    "The observed zero counts cover warmed, completed single-track packet fills and their native submissions. Startup and terminal teardown are separate.",
+    "Two-track captures establish correct bytes, source IDs and terminal accounting. They do not measure allocations in queue reservation, span growth or the actual track switch.",
+    "The decoder still allocates and reclaims payload Vecs on its own thread. This run does not measure scheduling, native-library heap traffic or a physical output."
+  ]
+}
