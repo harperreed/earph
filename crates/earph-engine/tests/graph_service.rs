@@ -854,9 +854,12 @@ fn live_profile_with_known_delay_compares_the_exact_frame_ceiling() {
             .unwrap();
         let result = completion(&mut service).result;
         if limit < 8 {
+            let diagnostic = result.err().unwrap();
+            assert_eq!(diagnostic.code, ErrorCode::ResourceBudgetExceeded);
+            assert_eq!(diagnostic.node.unwrap().as_str(), "effect");
             assert_eq!(
-                result.err().unwrap().code,
-                ErrorCode::ResourceBudgetExceeded
+                diagnostic.message,
+                "graph path latency exceeds the frame limit"
             );
         } else {
             assert_eq!(result.unwrap().preview.timing.latency_frames(), Some(8));
