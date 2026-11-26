@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date_utc": "2026-11-26",
-  "status": "pass",
+  "status": "partial",
   "source_commit": "8fad23c5a563e74eb1ed3a7ef403d6aebc0d4575",
   "requirement_ids": [
     "REL-04",
@@ -99,6 +99,17 @@
       "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "clippy.log": "6ede1ae439870ef6b67105c6fdac68566347e07949498a17fe63dd32a24461b3",
       "build.log": "137eea6e54ffebedf1571178a569cf171dd660302b33dfecc67b5823b4ec8b64"
+    },
+    "custom_test_targets": {
+      "sendspin_cli": {
+        "cases_run": 0,
+        "default_cases": 26
+      },
+      "sendspin_owner": {
+        "cases_run": 0,
+        "default_cases": 13
+      },
+      "cause": "The workspace passed --skip to each executable. Both custom test programs read that first argument as a case name. Their success messages had no case count. These programs contribute no Rust summaries to the reported total."
     }
   },
   "earlier_attempt": {
