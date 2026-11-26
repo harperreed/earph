@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "acceptance_ids": [
+    "AC-15"
+  ],
+  "requirement_ids": [
+    "SRC-01"
+  ],
+  "scope": "Real Music Assistant DLNA playback and concurrent event teardown inside one isolated Linux bridge.",
+  "products": {
+    "music_assistant": {
+      "version": "2.10.12",
+      "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+      "unchanged_release_image": true,
+      "entry": "MusicAssistant.start with safe mode, followed by the normal DLNA provider setup flow."
+    },
+    "engine": {
+      "sha256": "8e0be004e9c8ded2d79a4f0c081765d022bcc46e71b1e0dddb5ecab9dc9ffc8d",
+      "embedded_commit": "2c675b37b4b13511c3e334675c404306afd91460",
+      "embedded_source_dirty": true,
+      "input_set_version": 1,
+      "source_inputs_sha256": "1533f4009a19c636d21a86ce1c38e711c65e0552f4f405c60bc036dfa19cd7e8",
+      "target": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "setup": {
+    "network": "Docker internal bridge, separate renderer and controller containers, no published ports or physical sound devices.",
+    "fixture": {
+      "kind": "Generated stereo FLAC",
+      "sample_rate_hz": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 44,
+      "sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae"
+    },
+    "controller": "MA's built-in provider parsed the fixture as TRACK. The queue sent its stream through the real DLNA provider. A local API granted the named stream origin and notification destination.",
+    "discovery": "The bridge has no default route. The upstream SSDP client sent M-SEARCH from its assigned interface and forwarded the genuine discovery response to MA's DLNA provider. The default-interface attempt did not discover the renderer.",
+    "services": [
+      "urn:schemas-upnp-org:service:AVTransport:1",
+      "urn:schemas-upnp-org:service:ConnectionManager:1",
+      "urn:schemas-upnp-org:service:RenderingControl:1"
+    ],
+    "capture": "Paced ALSA file FIFO feeding a software null sink."
+  },
+  "observations": {
+    "http_200_actions": [
+      "GetCurrentTransportActions",
+      "GetDeviceCapabilities",
+      "GetMediaInfo",
+      "GetMute",
+      "GetPositionInfo",
+      "GetProtocolInfo",
+      "GetTransportInfo",
+      "GetTransportSettings",
+      "GetVolume",
+      "Pause",
+      "Play",
+      "SetAVTransportURI",
+      "SetMute",
+      "SetVolume",
+      "Stop"
+    ],
+    "source": "http_flac",
+    "received_and_alsa_client_format": {
+      "sample_rate_hz": 48000,
+      "representation": "signed24",
+      "channels": 2
+    },
+    "original_format_from_owner": "not_declared",
+    "same_session_through_resume": true,
+    "owner_observations": {
+      "command-play": {
+        "transport": "buffering",
+        "muted": true,
+        "software_gain_db": 0.0,
+        "progress": 0,
+        "position": 0
+      },
+      "playing": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": 0.0,
+        "progress": 68448,
+        "position": 68448
+      },
+      "command-volume": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "progress": 105984,
+        "position": 105984
+      },
+      "paused": {
+        "transport": "paused",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "progress": 0,
+        "position": 116160
+      },
+      "resumed": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "progress": 75552,
+        "position": 191712
+      },
+      "stopped": {
+        "transport": "idle",
+        "muted": true,
+        "software_gain_db": -45.602,
+        "progress": null,
+        "position": 241248
+      }
+    },
+    "volume_request_percent": 62,
+    "ma_volume_readback_fraction": 0.62,
+    "seek": {
+      "ma_can_seek": false,
+      "device_received_seek": false,
+      "previous_independent_fault": "The native GUPnP receipt records Seek 710 and Next 711."
+    },
+    "subscribe_http_status": {
+      "avt": 200,
+      "rcs": 200,
+      "cm": 200
+    },
+    "unsubscribe_http_status": {
+      "cm": 503,
+      "avt": 200,
+      "rcs": 200
+    },
+    "sdk_subscribed_after_unsubscribe": false,
+    "observed_notifications": 11,
+    "observed_event_changes": [
+      {
+        "sequence": 0,
+        "fields": [
+          [
+            "TransportState",
+            "NO_MEDIA_PRESENT"
+          ]
+        ]
+      },
+      {
+        "sequence": 0,
+        "fields": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "sequence": 1,
+        "fields": [
+          [
+            "TransportState",
+            "STOPPED"
+          ]
+        ]
+      },
+      {
+        "sequence": 1,
+        "fields": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "sequence": 2,
+        "fields": [
+          [
+            "TransportState",
+            "TRANSITIONING"
+          ]
+        ]
+      },
+      {
+        "sequence": 2,
+        "fields": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "sequence": 3,
+        "fields": [
+          [
+            "TransportState",
+            "PLAYING"
+          ]
+        ]
+      },
+      {
+        "sequence": 3,
+        "fields": [
+          [
+            "Mute",
+            "0"
+          ],
+          [
+            "Volume",
+            "19034"
+          ]
+        ]
+      }
+    ],
+    "captured_bytes": 1447488,
+    "guarded_shutdown": "applied",
+    "retirement": {
+      "peers": 0,
+      "renderer_running": false,
+      "ma_running": false
+    }
+  },
+  "related_receipts": {
+    "ma_track_pcm": "docs/evidence/network/music-assistant-track-linux-20261121.json",
+    "independent_controller": "docs/evidence/network/upnp-muted-transport-20261122.json"
+  },
+  "limits": [
+    "Unsubscribe returned 503 for ConnectionManager. The MA client cleared its local list before the concurrent HTTP requests finished.",
+    "The isolated topology needed explicit multicast interface selection. Automatic discovery with the unmodified default OS route remains open.",
+    "The independent GUPnP seek and next-URI evidence uses an earlier renderer fixture. This run did not add a fault proxy or restart the renderer.",
+    "No physical output, audio-content comparison or third-party certification. The frozen Engine reports a dirty source tree."
+  ],
+  "evidence": {
+    "controller_sha256": "6f079d881562c6726e080bdc6aab5dc795cf4abef7aefff2648a599b6f1d6d5a",
+    "outer_sha256": "a555d635a0a4293173eebafbc0583f9f3a5e1df182f6574c128896239afb7851",
+    "paced_reader_sha256": "b658c3255cdbd343354df32d66f2433287c030fd3322fe2939c6e628031036af",
+    "private_file_sha256": {
+      "provenance-preview.json": "7f5af9cd8fc4d72b98db2447694f34785932d4f829f7b8284e0d2726f8dcdb01",
+      "steps.jsonl": "ab445fd6fb10fa6ddf6705367bcd705d41a0c1428f0aeb286679f01ef1781924",
+      "ma-events.json": "2df2fecd1eb2ab4b7710abd5f2a4f1104894721b9c4d1ceb26aff0a348b58f96",
+      "actual-paused.json": "e1c346da1b5d6182e55932aa858ce511758a9cf63d78a587283f97b010386478",
+      "actual-resumed.json": "63252d4905e7cf8ef0da75377edf1226b89d2f670e615d09bfdfbfdf7fe8bfe2",
+      "actual-stopped.json": "f5192c94db1187049030e45dcd744bf16711bf61c43f14c733676016098b244e",
+      "retirement.json": "7d0f848b9546d836b7bf8c74875be3794d0b423e3bebdc88f2d137fc1fb84838"
+    }
+  }
+}
