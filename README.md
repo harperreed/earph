@@ -1,15 +1,24 @@
 # Earph
 
-An inspectable, local-first audio renderer and DSP engine in Rust.
+Earph plays local music on macOS and Linux. You can inspect the audio path and adjust EQ when you want to.
 
-The foundation checks schemas and generates deterministic offline fixtures.
-The Linux ALSA spike adds explicit output discovery and exact format negotiation.
-The local source adds exact integer WAV, FLAC, and AIFF decoding and offline track concatenation.
-The private owner service adds queue control and paused, muted crash recovery.
-HTTP FLAC uses the same owner, graph activation, mute and retirement rules as local playback.
-Network protocol startup, DSD playback and broader native acceptance remain unfinished.
+## Play a track
+
+On Mac, open **Music** and choose **Open**. On Linux, use **Add file** in **Queue**.
+Choose and approve your headphones or speakers in **Output**. Select a track and press **Play**.
+
+From a terminal, run `earph play "track.flac"` with the path to your file.
+If you have several outputs, run `earph devices`, then `earph play "track.flac" --output "NAME"` with the name you want.
+
+Earph supports mono and stereo WAV, FLAC and AIFF with signed 16-, 24- or 32-bit samples.
+DSD playback through a DAC is still in development. [Supported files and playback details](docs/local-playback.md)
+
+## Development
+
+The Rust engine owns the queue, audio output and DSP graph. The desktop and CLI control the same engine.
+After a crash, the player restores the queue muted.
 The full product contract lives in [the specification](docs/SPEC.md).
-Follow [the local playback plan](docs/superpowers/plans/2026-11-17-local-playback.md) for current progress.
+Follow the [release plan](docs/superpowers/plans/2026-11-21-release-completion.md) for current progress.
 See [local decoding](docs/local-playback.md) for supported files and offline commands.
 See [the state-machine map](docs/state-machines.md) for state owners, transitions, and recovery actions.
 See [renderer ownership](docs/renderer-control.md) and [UPnP wire handling](docs/upnp-protocol-surface.md) for the disabled protocol foundation.
