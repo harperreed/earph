@@ -1,0 +1,27 @@
+#!/bin/bash
+# ABOUTME: Assemble an offline qualification root from the pinned Ubuntu image and verified packages.
+# ABOUTME: Extract only public distro files and leave package-maintainer scripts unexecuted.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+  echo 'Usage: build-root ROOT_MANIFEST.json DEB_DIRECTORY NEW_PRIVATE_OUTPUT' >&2
+  exit 2
+fi
+manifest=$(realpath "$1")
+debs=$(realpath "$2")
+mkdir -m 700 "$3"
+out=$(realpath "$3")
+mkdir "$out/files" "$out/context"
+jq -er '.packages[]|[.sha256,.path]|@tsv' "$manifest" > "$out/expected"
+for deb in "$debs"/*.deb; do sha256sum "$deb"; done > "$out/available"
+while IFS=$'\t' read -r digest filename; do
+  path=$(awk -v wanted="$digest" '$1==wanted {sub(/^[^ ]+  /,"");print;exit}' "$out/available")
+  if [[ -z $path ]]; then echo "Missing verified package $filename" >&2; exit 1; fi
+  dpkg-deb -x "$path" "$out/files"
+done < "$out/expected"
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$out/files" -cf "$out/context/packages.tar" .
+base=$(jq -er '.base_image' "$manifest")
+printf 'FROM %s\nADD packages.tar /\n' "$base" > "$out/context/Dockerfile"
+DOCKER_BUILDKIT=0 docker build --network none --pull=false --iidfile "$out/image-id" "$out/context"
+sha256sum "$out/context/packages.tar"
+cat "$out/image-id"

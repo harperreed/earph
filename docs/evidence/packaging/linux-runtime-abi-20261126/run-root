@@ -1,0 +1,110 @@
+#!/bin/sh
+# ABOUTME: Start each packaged Linux executable offline in a fresh, read-only container.
+# ABOUTME: Report loader resolutions, real exit statuses and any private X11 window.
+set -eu
+if [ "$#" -ne 2 ]; then
+  echo "Usage: run-root IMAGE_ID_OR_DIGEST CANDIDATE_DIRECTORY" >&2
+  exit 2
+fi
+candidate=$(realpath "$2")
+exec docker run --rm -i --pull=never --network none --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges --pids-limit 96 --memory 512m --cpus 1 \
+  --tmpfs /tmp:rw,nosuid,nodev,size=128m --tmpfs /data:rw,nosuid,nodev,size=1m \
+  --user "$(id -u):$(id -g)" --mount "type=bind,source=$candidate,target=/candidate,readonly" \
+  --entrypoint /bin/sh "$1" -s <<'GUEST'
+set -eu
+umask 077
+mkdir -p /tmp/home /tmp/runtime
+export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/runtime XDG_CONFIG_HOME=/tmp/home/config XDG_CACHE_HOME=/tmp/home/cache XDG_DATA_HOME=/tmp/home/data
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK
+cat /etc/os-release
+getconf GNU_LIBC_VERSION
+dpkg-query -W libc6
+sha256sum /etc/os-release /lib64/ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/libc.so.6 /usr/lib/x86_64-linux-gnu/libm.so.6
+printf 'AUDIO_OR_HOST_DISPLAY_DEVICES '
+ls /dev/snd /dev/dri /tmp/.X11-unix 2>/dev/null || true
+echo END_ISOLATION
+run() {
+  echo "BEGIN $1 $2"
+  step=$1
+  shift
+  result=0
+  if [ "$step" = loader ]; then
+    /lib64/ld-linux-x86-64.so.2 --list "/candidate/bin/$1" > /tmp/result 2>&1 || result=$?
+  else
+    printf '' | timeout 8 env LD_DEBUG=libs LD_DEBUG_OUTPUT="/tmp/entry-$1" "/candidate/bin/$@" > /tmp/result 2>&1 || result=$?
+    if grep -Fh "transferring control: /candidate/bin/$1" /tmp/entry-"$1".* >/dev/null 2>&1; then
+      echo "PRODUCT_ENTRY $1 reached"
+    else
+      echo "PRODUCT_ENTRY $1 unseen"
+    fi
+  fi
+  cat /tmp/result
+  if [ "$step" = loader ]; then
+    awk '$2=="=>" && $3 ~ /^\// {print $3} $1 ~ /^\// && $2 ~ /^\(/ {print $1}' /tmp/result | sort -u | while IFS= read -r library; do
+      printf 'RESOLVED %s ' "$library"
+      sha256sum "$(readlink -f "$library")"
+    done
+  fi
+  echo "END $step $1 $result"
+}
+for name in earph earph-engine earph-credential-helper earph-desktop; do
+  sha256sum "/candidate/bin/$name"
+  run loader "$name"
+  case "$name" in
+    earph) run start "$name" --help ;;
+    earph-engine) run start "$name" render-graph --help ;;
+    earph-credential-helper) run start "$name" credential-helper ;;
+    earph-desktop) run start "$name" ;;
+  esac
+done
+if ! command -v Xvfb >/dev/null || ! command -v xwininfo >/dev/null; then echo PRIVATE_X11_UNAVAILABLE; exit 0; fi
+export DISPLAY=:91 WINIT_UNIX_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+mkdir -p /tmp/.X11-unix
+Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/xvfb.log 2>&1 &
+xvfb=$!
+desktop=
+trap 'if [ -n "$desktop" ]; then kill "$desktop" 2>/dev/null || true; fi; kill "$xvfb" 2>/dev/null || true' EXIT
+n=0
+until xdpyinfo >/dev/null 2>&1; do
+  n=$((n+1))
+  if [ "$n" -ge 50 ]; then cat /tmp/xvfb.log; echo PRIVATE_X11_START_FAILED; exit 1; fi
+  sleep .1
+done
+/candidate/bin/earph-desktop > /tmp/desktop.log 2>&1 &
+desktop=$!
+n=0
+window=
+while kill -0 "$desktop" 2>/dev/null; do
+  window=$(xwininfo -root -children | sed -n '/"Earph"/p' | head -n 1)
+  if [ -n "$window" ]; then
+    wid=$(printf '%s\n' "$window" | awk '{print $1}')
+    if xwininfo -id "$wid" | grep -q 'Map State: IsViewable'; then break; fi
+    window=
+  fi
+  n=$((n+1)); [ "$n" -lt 80 ] || break
+  sleep .1
+done
+cat /tmp/desktop.log
+if [ -z "$window" ]; then
+  xwininfo -root -children
+  if ! kill -0 "$desktop" 2>/dev/null; then result=0; wait "$desktop" || result=$?; desktop=; echo "PRIVATE_DESKTOP_EXIT $result"; fi
+  echo PRIVATE_WINDOW_MISSING
+  exit 1
+fi
+wid=$(printf '%s\n' "$window" | awk '{print $1}')
+echo PRIVATE_WINDOW
+xwininfo -id "$wid" | sed -n -e '/Window id:/p' -e '/Width:/p' -e '/Height:/p' -e '/Map State:/p'
+xprop -id "$wid" _NET_WM_PID WM_CLASS
+owner=$(xprop -id "$wid" _NET_WM_PID | awk '{print $NF}')
+test "$owner" = "$desktop"
+awk '$6 ~ /^\/(usr\/)?lib\// {print $6}' "/proc/$desktop/maps" | sort -u | while IFS= read -r library; do
+  printf 'WINDOW_LIBRARY '
+  sha256sum "$library"
+done
+xwininfo -id "$wid" | grep -q 'Map State: IsViewable'
+kill "$desktop"
+wait "$desktop" || true
+desktop=
+echo PRIVATE_WINDOW_VERIFIED
+GUEST
