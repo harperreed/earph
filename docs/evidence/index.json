@@ -752,6 +752,10 @@
       {
         "record": "docs/evidence/output/backend-20261124/linux-route-test.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "scope": "scoped"
       }
     ],
     "OUT-03": [
@@ -1708,6 +1712,10 @@
       {
         "record": "docs/evidence/release/gate-linux-20261123.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -1851,6 +1859,10 @@
     "AC-39": [
       {
         "record": "docs/evidence/release/gate-linux-20261123.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/integrated-shared-output-and-controls-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2113,6 +2125,10 @@
     "AC-22": [
       {
         "record": "docs/evidence/output/backend-20261124/linux-route-test.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-linux-20261126/linux-route-test.json",
         "scope": "scoped"
       }
     ],

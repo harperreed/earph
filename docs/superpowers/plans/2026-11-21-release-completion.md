@@ -70,6 +70,10 @@ The [combined Linux verification](../../evidence/release/integrated-output-owner
 All three corrected Engine fixtures passed in isolation and in the workspace run.
 The gate records 24 of 59 requirements and 15 of 41 scenarios passing.
 
+The [private PipeWire recording](../../evidence/output/pipewire-linux-20261126/linux-route-test.json) contains both Earph and a second application at 48 and 44.1 kHz. The server stayed up when direct output failed. Earph now retains downstream delay beyond its first submitted frames. Physical desktop playback remains open for OUT-02 and AC-22.
+
+The [combined Linux run](../../evidence/release/integrated-shared-output-and-controls-linux-20261126.json) recorded 2,215 passing test results, 23 ignored results and four matching control clients. Both shared-desktop interruption sweeps remain excluded.
+
 ## Completion rule
 
 A passing unit, review, commit, or package is a checkpoint.

@@ -610,7 +610,8 @@
         "alsa-spike.md",
         "evidence/alsa/host-system.json",
         "evidence/alsa/matrix.json",
-        "evidence/output/backend-20261124/linux-route-test.json"
+        "evidence/output/backend-20261124/linux-route-test.json",
+        "evidence/output/pipewire-linux-20261126/linux-route-test.json"
       ]
     },
     {
@@ -1719,7 +1720,8 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
-        "evidence/release/gate-linux-20261123.json"
+        "evidence/release/gate-linux-20261123.json",
+        "evidence/release/integrated-shared-output-and-controls-linux-20261126.json"
       ]
     },
     {
@@ -2229,7 +2231,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/output/backend-20261124/linux-route-test.json"
+        "evidence/output/backend-20261124/linux-route-test.json",
+        "evidence/output/pipewire-linux-20261126/linux-route-test.json"
       ],
       "requirement_ids": [
         "OUT-02"
@@ -2598,7 +2601,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/release/gate-linux-20261123.json"
+        "evidence/release/gate-linux-20261123.json",
+        "evidence/release/integrated-shared-output-and-controls-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

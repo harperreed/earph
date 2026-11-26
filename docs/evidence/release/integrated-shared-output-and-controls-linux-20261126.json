@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "requirement_status": "partial",
+  "acceptance_status": "partial",
+  "source_commit": "f9d11da67c63dcbd9a55d55c799e86e9e7f894fd",
+  "scope": "Serialized Linux check of the integrated PCM, output-evidence, UPnP and SDK changes. Private software outputs only.",
+  "verification": {
+    "format": "pass",
+    "strict_workspace_clippy": "pass",
+    "engine_build": "pass",
+    "test_summaries": 208,
+    "passed_test_results": 2215,
+    "ignored_test_results": 23,
+    "failed_test_results": 0,
+    "count_note": "Rust summary totals may include child test processes.",
+    "cases": [
+      "downstream_latency_can_exceed_the_stream_prefix",
+      "all_service_unsubscribes_queue_together_and_stop_still_runs_first",
+      "opened_evidence_requires_current_negotiation_and_reloads_without_output",
+      "opened_actions_cannot_replay_an_advertisement_as_negotiation"
+    ],
+    "omitted_interruptions": [
+      "killed_changes_recover_across_every_phase",
+      "recovery_killed_at_every_step_finishes_on_the_next_run"
+    ],
+    "checks": {
+      "catalog": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      },
+      "evidence-index": {
+        "links": 495,
+        "records": 206,
+        "status": "pass"
+      },
+      "dependency": {
+        "status": "pass"
+      },
+      "sbom": {
+        "status": "pass"
+      }
+    },
+    "hashes": {
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "clippy.log": "209725eed22ff59294f2eb51de1a3e268f45407ea11070d5cf4549e053504ba7",
+      "build.log": "1a9ecaf7de3cadc4697f888e52596a53dd320a63519c5b9597c80c6f1e1b2113",
+      "workspace.log": "607ea0a01a0f711930dd362e79bfd0184a5f0b710c9d695cd1500f8f63990f24",
+      "clean-engine": "78db9b17e1e7a14d8a917a7286a98b36762abe52c9d29d9bd147299ed3e9241a"
+    }
+  },
+  "four_client_playback": {
+    "description": "The compiled Rust example, engine CLI, raw Unix client and generated Swift client matched across live playback, graph and profile commands on the integrated owner.",
+    "control_receipts": 20,
+    "clients": {
+      "api": "10bb52c1c6aad6dc08eb343f7ac8613596c8d8d74d9dd54ade462f51d8a5e545",
+      "cli": "10bb52c1c6aad6dc08eb343f7ac8613596c8d8d74d9dd54ade462f51d8a5e545",
+      "rust": "10bb52c1c6aad6dc08eb343f7ac8613596c8d8d74d9dd54ade462f51d8a5e545",
+      "swift": "10bb52c1c6aad6dc08eb343f7ac8613596c8d8d74d9dd54ade462f51d8a5e545"
+    },
+    "fixture_sha256": "41349ca39481d214bba05cdef0c728f53976f6af79e2c12c643dc8245c9d265e",
+    "summary_sha256": "fd53123d0bc62cf9227d2ce718d3b3edbdf78c41953c54bf5f7339647649b89a"
+  },
+  "scope_limits": [
+    "The broad installer interruption sweeps remain excluded on the shared desktop.",
+    "Physical coverage, signing and legal review retain separate release gates."
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "OUT-02"
+  ],
+  "acceptance_ids": [
+    "AC-22"
+  ],
+  "scope": "Shared playback on the distribution PipeWire server with WirePlumber desktop policy and a virtual stereo sink. The host audio server and sound devices were outside the namespace.",
+  "source_commit": "f9d11da67c63dcbd9a55d55c799e86e9e7f894fd",
+  "owner_sha256": "78db9b17e1e7a14d8a917a7286a98b36762abe52c9d29d9bd147299ed3e9241a",
+  "engine_source_inputs_sha256": "4d3fc02414339a747acadff6d18b80d6a0aea8c6d3144efcc78bd4486e5b6d94",
+  "tool_versions": {
+    "pipewire": "1.6.2",
+    "wireplumber": "0.5.13",
+    "alsa": "1.2.15.3",
+    "architecture": "x86_64",
+    "kernel": "7.0.0-44-generic",
+    "distribution": "Ubuntu 26.04.1 LTS"
+  },
+  "procedure": "scripts/qualify-pipewire ENGINE_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "cause": "The original adapter treated native delay beyond the accepted prefix as an output failure. ALSA includes downstream latency in its playback delay.",
+  "alsa_reference": "https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m.html",
+  "baseline": {
+    "owner_commit": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+    "accepted_frames": 512,
+    "terminal_code": "OUTPUT_FAULT",
+    "muted": true,
+    "peer_continued": true,
+    "instrumented_reproduction": {
+      "native_delay_frames": 1013,
+      "submitted_frames": 512,
+      "native_errno": null,
+      "trace_sha256": "4fb5c33157692724467239bfd43f053933764a5bcaad27e819b51ff2b959c5a8"
+    },
+    "state_sha256": "8607fd7549f1125c509de93e165aec1678bd751ba6e2c23dba7e90822e9d0612"
+  },
+  "fix": "Preserve the reported nonnegative delay. Bound the estimated number of consumed frames at zero before the stream prefix reaches that delay. Native errors retain their prior failure and recovery behavior.",
+  "signal": {
+    "fixtures": {
+      "engine": "93a757fe3243c91dc3f650eada8bfa0a09726fb9a67b5b21378e7f5f191fde20",
+      "peer": "29ca9ad7980dcad7b2a01bdb8abca10c808184defbe4ec0eaf794b7defb92df2"
+    },
+    "monitor_rate_hz": 48000,
+    "window_frames": 9600,
+    "scale": "S16 amplitude from integer-cycle tone projections; Earph 440 Hz left at -40 dB and peer 660 Hz right at unity.",
+    "peer_before": {
+      "left440": 0,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "both_at_48000": {
+      "left440": 115,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "both_at_44100": {
+      "left440": 120,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "peer_after_direct_refusal": {
+      "left440": 0,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    }
+  },
+  "owner": {
+    "same_session_across_rate_change": true,
+    "submitted_before": 18944,
+    "submitted_after": 70144,
+    "client_format": {
+      "bytes_per_frame": 4,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "device_format": null,
+    "preservation": "unverified",
+    "measurement_boundary": "alsa_client_negotiation",
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ],
+    "direct_result": {
+      "code": "DEVICE_UNAVAILABLE",
+      "muted": true,
+      "route": "direct_hardware"
+    },
+    "owner_exit": 0
+  },
+  "receipts_sha256": {
+    "48000-top.txt": "97658d248ad9a7a505c40c9dd86a69e42c9f5b4e328f2fe7f0ee7c1ced11f1c0",
+    "44100-top.txt": "dc082554bbce5de31abc25061144faf21544df75f10b0c478b810e618029aade",
+    "48000-graph.json": "30504c5bdf46869f45c9cb7b538296f63ee7e961ac36793ffc6f68c0e23eba9f",
+    "44100-graph.json": "26d19d860420fb8d487cbcd5db1f1aa7f07fc784934c6a214e7e6c230f9e3941",
+    "before.json": "5b6ca2070e1eec9d9133e231cab127a4bee6f116296441a422f786a2018d349b",
+    "after.json": "250101cebf18fa84732508a0fb03dde142675775103daccd061f20800c661139",
+    "monitor.raw": "ffe08d54c2cb713857ab49dfe749ceabdeab006f0a8902b0799cdf28e44023f7",
+    "signal-path.json": "02cfb146e4d09a44bcda11500ab5026026783477a23467ca13a5b9f402fb1389",
+    "direct-refusal.json": "1ec6a5d3922f3e813ed733ddb75649d3474fe8abf88331bd2015d5a97e07dfcd",
+    "result.json": "2d166118a2e77fe374237f4af4ae729c04ea79dc7664ee84786c1c0d715445c0"
+  },
+  "remaining": "Qualification of the selected physical desktop route and an actual direct device contended by that server remains open. No acoustic or DAC measurement was taken."
+}
