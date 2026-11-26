@@ -57,7 +57,11 @@ final class ControllerStore: ObservableObject {
     var graphDirty: Bool { graphText != canonicalGraph }
 
     init() {
-        runtime = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".earph").path
+        if let selected = getenv("EARPH_RUNTIME") {
+            runtime = String(validatingCString: selected) ?? ""
+        } else {
+            runtime = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".earph").path
+        }
         executable = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("earph-engine").path ?? ""
         driver = ControllerDriver { [weak self] snapshot, error, completed in self?.adopt(snapshot, error: error, completed: completed) }
     }

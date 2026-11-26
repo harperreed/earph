@@ -15,6 +15,7 @@ struct OwnerIntegrationTests {
         let output = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let manager = FileManager.default
         try check(runtime.hasPrefix("/") && runtime.utf8.count <= 60, "Use a short absolute fresh runtime")
+        try check(setenv("EARPH_RUNTIME", runtime, 1) == 0, "Set the private test runtime")
         try check(!manager.fileExists(atPath: runtime), "Runtime must not exist before this test")
         try check(executable.hasPrefix("/") && manager.isExecutableFile(atPath: executable), "Engine must be an existing absolute executable")
         try check(!manager.fileExists(atPath: output.path), "Artifact directory must be new")
@@ -89,7 +90,7 @@ struct OwnerIntegrationTests {
             _ = try wait(second) { $0.flag("ready_to_close") }
             // Application termination calls Store close. It must stop the attached Engine.
             let quitting = ControllerStore()
-            quitting.runtime = runtime
+            try check(quitting.runtime == runtime, "Quit must use the selected private runtime")
             quitting.executable = executable
             let quitDeadline = Date().addingTimeInterval(15)
             while quitting.snapshot == nil && Date() < quitDeadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
@@ -121,7 +122,7 @@ struct OwnerIntegrationTests {
     @MainActor
     static func attachOnly(runtime: String, executable: String, ownerID: JSONValue, output: URL) throws {
         let store = ControllerStore()
-        store.runtime = runtime
+        try check(store.runtime == runtime, "A new window must select the explicit EARPH_RUNTIME")
         store.executable = executable
         defer {
             // Store close is Quit, which stops an attached Engine. Detach first; this probe must leave it running.

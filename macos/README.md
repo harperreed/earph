@@ -18,6 +18,9 @@ The volume control respects the observed cap and retains the configured ramp.
 Mute and Stop cancel an unfinished Play action.
 Play preserves the observed volume level.
 Connection details, runtime paths, and exact observations sit under **Advanced**.
+If you set `EARPH_RUNTIME` when launching the app, it uses that private directory.
+Use the same setting for the CLI to control the same owner.
+Without the setting, the Mac app uses `~/.earph`.
 
 Quit stops playback and shuts down the Engine. Closing the window quits Earph.
 Earph offers no background playback. See [the quit decision](../docs/adr/0007-quit-stops-playback.md).
