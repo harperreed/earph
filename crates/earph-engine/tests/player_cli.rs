@@ -353,7 +353,13 @@ fn unreadable_and_invalid_files_fail_with_distinct_statuses() {
     fs::write(&garbage, b"this is not audio").unwrap();
     let invalid = bench.run(&["play", garbage.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(invalid.status.code(), Some(1), "{}", text(&invalid.stderr));
-    assert!(text(&invalid.stderr).contains("cannot play"));
+    let message = text(&invalid.stderr);
+    assert!(message.contains("garbage.wav"), "{message}");
+    assert!(
+        message.contains("Try a copy in one of those formats.")
+            && message.contains("FORMAT_UNSUPPORTED"),
+        "{message}"
+    );
     assert!(!bench.capture.exists());
     // A rejected file leaves nothing behind that blocks the next play.
     let tone = bench.tone("tone.wav", 4800);
@@ -361,6 +367,28 @@ fn unreadable_and_invalid_files_fail_with_distinct_statuses() {
     assert_eq!(next.status.code(), Some(0), "{}", text(&next.stderr));
     let empty = bench.run(&["play", tone.to_str().unwrap(), "--output", ""]);
     assert_eq!(empty.status.code(), Some(2));
+}
+
+#[test]
+fn later_unreadable_track_names_the_file_and_how_to_recover() {
+    let (bench, _) = Bench::new(false);
+    let first = bench.tone("first.wav", 4800);
+    let truncated = bench.directory.join("truncated.wav");
+    fs::write(&truncated, b"RI").unwrap();
+    let failed = bench.run(&[
+        "play",
+        first.to_str().unwrap(),
+        truncated.to_str().unwrap(),
+        "-o",
+        &bench.endpoint,
+    ]);
+    let message = text(&failed.stderr);
+    assert_eq!(failed.status.code(), Some(1), "{message}");
+    assert!(
+        message.contains("truncated.wav") && message.contains("ASSET_INVALID"),
+        "{message}"
+    );
+    assert!(message.contains("try a fresh copy"), "{message}");
 }
 
 #[test]

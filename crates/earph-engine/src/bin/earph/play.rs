@@ -299,7 +299,7 @@ fn play(
     let takeover = !state["session_id"].is_null()
         && state["session_id"] == incumbent["session_id"]
         && idle(&state);
-    setup.apply(
+    let start_request = setup.apply(
         link,
         json!({
             "method": "sessions.start",
@@ -318,13 +318,14 @@ fn play(
             if interrupted.load(Ordering::Relaxed) {
                 return Ok(Some(false));
             }
-            if state["transport"] == "failed" {
-                return Err(failed(link, &state));
-            }
             if state["session_id"] != session {
                 return Err(Failure::playback(
                     "another controller replaced this playback",
                 ));
+            }
+            if state["transport"] == "failed" {
+                let receipt = link.exchange(&start_request).ok();
+                return Err(failed(link, &state, receipt.as_ref()));
             }
             let ready = state["transport"] == "playing"
                 || state["transport"] == "buffering"
@@ -367,24 +368,44 @@ pub fn announce_output(link: &mut Link, state: &Value) {
     }
 }
 
-/// Names the file the Engine rejected, or reports the output fault code.
-fn failed(link: &mut Link, state: &Value) -> Failure {
-    let rejected = queue(link).ok().and_then(|entries| {
-        entries
-            .into_iter()
-            .find(|entry| entry["status"]["state"] == "failed")
+/// Names a track only if it uniquely explains the failure in the observed queue.
+fn failed_track(link: &mut Link, state: &Value) -> Option<Value> {
+    let basis = SetupRevision::from_state(state).ok()?;
+    let entries = queue(link).ok()?;
+    basis.state(link).ok()?;
+    let mut matching = entries.into_iter().filter(|entry| {
+        entry["status"]["state"] == "failed" && entry["status"]["code"] == state["error"]
     });
-    Failure::playback(match rejected {
-        Some(entry) => format!(
-            "cannot play {}: {}",
-            text(&entry["path"]),
-            text(&entry["status"]["code"])
-        ),
-        None => format!(
-            "playback failed: {}\nCheck Engine stderr for a `backend_fault` line with native detail.",
-            text(&state["error"])
-        ),
-    })
+    let entry = matching.next()?;
+    matching.next().is_none().then_some(entry)
+}
+
+/// Uses the decoder's reason when the start failed, or the queue's failure code for a later track.
+fn failed(link: &mut Link, state: &Value, start_receipt: Option<&Value>) -> Failure {
+    let code = &state["error"];
+    let detail = start_receipt
+        .filter(|receipt| receipt["status"] == "failed" && receipt["error"]["code"] == *code)
+        .and_then(|receipt| receipt["error"]["message"].as_str());
+    let reason = detail.unwrap_or_else(|| match code.as_str() {
+        Some("ASSET_INVALID") => {
+            "Earph couldn't read this file. Check its location or try a fresh copy."
+        }
+        Some("FORMAT_UNSUPPORTED") => {
+            "Earph can't play this format here. Try a compatible version of the track."
+        }
+        Some("FIDELITY_POLICY_CONFLICT") => {
+            "The track conflicts with your playback settings. Choose a compatible profile."
+        }
+        Some("DEVICE_UNAVAILABLE" | "OUTPUT_FAULT") => {
+            "Check the selected output. Reconnect it or choose another output."
+        }
+        _ => "Check Engine stderr for the failure details.",
+    });
+    let context = failed_track(link, state).map_or_else(
+        || "playback failed".to_owned(),
+        |entry| format!("cannot play {}", text(&entry["path"])),
+    );
+    Failure::playback(format!("{context}: {reason} ({})", text(code)))
 }
 
 /// Prints progress until this session ends, fails, or the user interrupts it.
@@ -410,7 +431,7 @@ fn follow(link: &mut Link, session: &str, interrupted: &AtomicBool) -> Outcome<u
         if state["session_id"] == session {
             if state["transport"] == "failed" {
                 finish(&line);
-                return Err(failed(link, &state));
+                return Err(failed(link, &state, None));
             }
             if state["active_entry_id"] != shown.0 {
                 queued = queue(link)?;

@@ -71,7 +71,13 @@ impl SetupRevision {
         }
         Ok(state)
     }
-    pub fn apply(&mut self, link: &mut Link, payload: Value, session: Option<&str>) -> Outcome<()> {
+    /// Returns the exact request so its caller can read the final receipt.
+    pub fn apply(
+        &mut self,
+        link: &mut Link,
+        payload: Value,
+        session: Option<&str>,
+    ) -> Outcome<Vec<u8>> {
         let method = text(&payload["method"]);
         let envelope = link.envelope(Some(&self.owner), session, Some(self.revision), payload);
         let receipt = link.exchange(&envelope)?;
@@ -79,7 +85,7 @@ impl SetupRevision {
         self.revision = receipt["revision"]
             .as_u64()
             .ok_or_else(|| Failure::engine("missing Engine receipt revision"))?;
-        Ok(())
+        Ok(envelope)
     }
 }
 
