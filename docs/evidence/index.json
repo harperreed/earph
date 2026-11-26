@@ -472,6 +472,10 @@
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/local-track-labels-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-02": [
@@ -2124,6 +2128,10 @@
       {
         "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/local-track-labels-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3032,6 +3040,10 @@
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/local-track-labels-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "AC-13": [
@@ -3393,6 +3405,10 @@
       },
       {
         "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/local-track-labels-20261126/verification.json",
         "scope": "scoped"
       }
     ],
