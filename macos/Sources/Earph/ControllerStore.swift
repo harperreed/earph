@@ -20,8 +20,7 @@ final class ControllerStore: ObservableObject {
     private var closeCallbacks: [() -> Void] = []
     private var pendingFiles: [URL] = []
     private var pendingFileOwner: JSONValue = .null
-    private var fileInFlight = false
-    private var activeFilePath: String?
+    private var activeAppend: (method: String, path: String)?
     private var activeFileRequestIDs: Set<String> = []
     private var filePendingObserved = false
     private var canonicalGraph: String?
@@ -144,7 +143,7 @@ final class ControllerStore: ObservableObject {
             return completion.kind
         }
         if let error {
-            self.error = error; pendingFiles.removeAll(); fileInFlight = false
+            self.error = error; pendingFiles.removeAll(); finishFileAppend()
         }
         if let snapshot {
             if self.snapshot?.state["owner_id"] != snapshot.state["owner_id"] {
@@ -198,11 +197,11 @@ final class ControllerStore: ObservableObject {
             NSApplication.shared.terminate(nil)
             return
         }
-        if fileInFlight {
+        if let activeAppend {
             if completedKinds.contains("queue_edit") || flag("queue_edit_pending") { filePendingObserved = true }
             if filePendingObserved {
                 let receipt = value("receipts").array.last {
-                    $0["method"].string == "queue.append" && $0["command"]["path"].string == activeFilePath
+                    $0["method"].string == activeAppend.method && $0["command"]["path"].string == activeAppend.path
                         && $0["request_id"].string.map { !activeFileRequestIDs.contains($0) } == true
                 }
                 let status = receipt?["presentation"].string ?? ""
@@ -217,9 +216,8 @@ final class ControllerStore: ObservableObject {
         appendNextFile()
     }
     private func finishFileAppend() {
-        fileInFlight = false
+        activeAppend = nil
         filePendingObserved = false
-        activeFilePath = nil
         activeFileRequestIDs.removeAll()
     }
     private func failFileBatch(_ receipt: JSONValue?) {
@@ -230,20 +228,21 @@ final class ControllerStore: ObservableObject {
         finishFileAppend()
     }
     private func appendNextFile() {
-        guard !closing, !fileInFlight, !pendingFiles.isEmpty, flag("queue_edit_available") else { return }
+        guard !closing, activeAppend == nil, !pendingFiles.isEmpty, flag("queue_edit_available") else { return }
         guard snapshot?.state["owner_id"] == pendingFileOwner else {
             pendingFiles.removeAll()
             error = "The Engine changed while adding files. Choose the remaining files again."
             return
         }
         let url = pendingFiles.removeFirst()
-        activeFilePath = url.path
+        let isFolder = url.hasDirectoryPath || (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        let method = isFolder ? "queue.append_directory" : "queue.append"
+        activeAppend = (method, url.path)
         activeFileRequestIDs = Set(value("receipts").array.compactMap { $0["request_id"].string })
-        fileInFlight = true
         filePendingObserved = false
-        if !command("queue_edit", method: "queue.append", fields: ["path": .string(url.path)]) {
+        if !command("queue_edit", method: method, fields: ["path": .string(url.path)]) {
             pendingFiles.insert(url, at: 0)
-            fileInFlight = false
+            finishFileAppend()
         }
     }
     func appendFiles(_ urls: [URL]) {
@@ -255,7 +254,11 @@ final class ControllerStore: ObservableObject {
             error = "Choose at most 1024 pending files at once."
             return
         }
-        if pendingFiles.isEmpty && !fileInFlight { pendingFileOwner = owner }
+        guard urls.allSatisfy({ $0.isFileURL && [nil, "", "localhost"].contains($0.host?.lowercased()) && $0.path.hasPrefix("/") }) else {
+            error = "Choose local files or folders to add to Music."
+            return
+        }
+        if pendingFiles.isEmpty && activeAppend == nil { pendingFileOwner = owner }
         guard pendingFileOwner == owner else {
             error = "The Engine changed during this file batch. Finish or reconnect before adding more files."
             return

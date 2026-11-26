@@ -72,8 +72,8 @@ struct QueueView: View {
             if rows.isEmpty {
                 ContentUnavailableView("Open some music", systemImage: "music.note",
                                        description: Text(actions.snapshot?.hasServerQueue == true
-                                                         ? "Choose Open to add local audio files."
-                                                         : "Choose Open to add audio files, then press Play."))
+                                                         ? "Drop local files or folders here, or choose Open."
+                                                         : "Drop files or folders here, or choose Open. Press Play when you’re ready."))
             } else {
                 Table(rows, selection: Binding(get: { selected }, set: { id in
                     store.selectTrack(id, owner: actions.snapshot?.state["owner_id"] ?? .null)
@@ -132,6 +132,9 @@ struct QueueView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding()
+        .dropDestination(for: URL.self, isEnabled: actions.flag("connected")) { urls, _ in
+            store.appendFiles(urls)
+        }
         .onAppear {
             takeover = store.drafts["queue"]?["takeover"].bool ?? false
             seek = store.drafts["queue"]?["seek"].string ?? "0"
