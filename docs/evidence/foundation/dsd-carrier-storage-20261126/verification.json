@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-carrier-storage-linux-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "product_source": "9aea7260dc07d82440eae12b8d040238b20ae36c",
+  "baseline_source": "2e083699e91023a19d04b6d5db7a4eed8be9df35",
+  "outcome": "The typed packer and retirement of its submitted block used zero Rust allocations and frees after warmup. Across 32 warmed periods, the actual owner eliminated one allocation in packing and one free after native submission per period.",
+  "setup": {
+    "platform": "Linux x86_64, Rust 1.98.1",
+    "rate_hz": 2822400,
+    "carrier_rate_hz": 176400,
+    "layout": "stereo packed signed 24-bit DoP",
+    "native_sink": "private ALSA file over null",
+    "period_frames": 31,
+    "full_periods": 32,
+    "short_final_frames": 7,
+    "total_carrier_frames": 999,
+    "total_carrier_bytes": 5994,
+    "source_payload_bytes": 3996
+  },
+  "packer_and_retirement": {
+    "case": "steady_carrier_packing_and_retirement_reuse_storage_across_native_writes",
+    "measured_warmed_periods": 32,
+    "baseline": {
+      "alloc": 32,
+      "free": 32
+    },
+    "candidate": {
+      "alloc": 0,
+      "free": 0
+    },
+    "baseline_and_candidate_capture_sha256": "deafe108273ba458aa2f7bd6d4a392327b2ca308f7d27787d0665a96418be521",
+    "method": "One explicit calibration allocation and free validate the thread-local counter. The fixture counts pack and release independently around native writes of at most five frames each. It compares the complete reconstructed source and both marker channels."
+  },
+  "actual_worker": {
+    "case": "worker::dsd::tests::measure_carrier_periods_in_the_dsd_owner",
+    "baseline": {
+      "total_completed_periods": 33,
+      "groups": [
+        {
+          "kind": "first",
+          "carrier_frames": 31,
+          "pack_alloc": 1,
+          "pack_free": 1,
+          "submit_alloc": 67,
+          "submit_free": 54,
+          "calls": 1
+        },
+        {
+          "kind": "short",
+          "carrier_frames": 7,
+          "pack_alloc": 1,
+          "pack_free": 1,
+          "submit_alloc": 4,
+          "submit_free": 5,
+          "calls": 1
+        },
+        {
+          "kind": "steady",
+          "carrier_frames": 31,
+          "pack_alloc": 1,
+          "pack_free": 1,
+          "submit_alloc": 4,
+          "submit_free": 5,
+          "calls": 31
+        }
+      ],
+      "raw_output_sha256": "5a14fb11eb0674aea65865ac87ca536a4ae95cace7543e89c0b21ab5b6c3c1ee",
+      "unpacked_source_sha256": "82bc4f0922ed61adc3b13be693b6a06810c93d0b0a8e1c8333394068d9ffdbfe",
+      "source_dff_sha256": "313d426e75213a5a4a46cc1277ce8c9f59569b246ba3e472c9cebd9933801879",
+      "probe_source_sha256": "c7b46650f53f6792272a29aff71805f5abc61f4ce1ab1b28c2ddcfd3f30588ed",
+      "test_stdout_sha256": "dd73e6241bbf0ac2597210988c9ff77438da1d2aea819276930d8e2f5f531ff4",
+      "private_build_and_run_log_sha256": "db44bca9f3e9cb57aba4ef4a52bb8122ebc271d4bf420c5f28c784d727eadadb"
+    },
+    "candidate": {
+      "total_completed_periods": 33,
+      "groups": [
+        {
+          "kind": "first",
+          "carrier_frames": 31,
+          "pack_alloc": 1,
+          "pack_free": 1,
+          "submit_alloc": 67,
+          "submit_free": 53,
+          "calls": 1
+        },
+        {
+          "kind": "short",
+          "carrier_frames": 7,
+          "pack_alloc": 0,
+          "pack_free": 1,
+          "submit_alloc": 4,
+          "submit_free": 4,
+          "calls": 1
+        },
+        {
+          "kind": "steady",
+          "carrier_frames": 31,
+          "pack_alloc": 0,
+          "pack_free": 1,
+          "submit_alloc": 4,
+          "submit_free": 4,
+          "calls": 31
+        }
+      ],
+      "raw_output_sha256": "5a14fb11eb0674aea65865ac87ca536a4ae95cace7543e89c0b21ab5b6c3c1ee",
+      "unpacked_source_sha256": "82bc4f0922ed61adc3b13be693b6a06810c93d0b0a8e1c8333394068d9ffdbfe",
+      "source_dff_sha256": "313d426e75213a5a4a46cc1277ce8c9f59569b246ba3e472c9cebd9933801879",
+      "probe_source_sha256": "f8d502eb7c978fa9c71fe3f5877523ea77ff1493be6592c35dee3cf5ee7c61c1",
+      "test_stdout_sha256": "a6b1b41d87e0fc4fd81b1a5e7e938f3d5429297f61bb4c058cffa69fd530451c",
+      "private_build_and_run_log_sha256": "575b374a74cd54b0c676f0c04860ac752b42be93ad900e96ca2d646182eb699a"
+    },
+    "method": "Each period measures DsdPlayback::fill_pending and then step_authorized on the same thread using the frozen production worker. Finished periods are counted. Decoder reads, source-pending polls, terminal cleanup and post-run capture checks are outside the histogram.",
+    "interpretation": "The first period allocates the carrier buffer. The remaining one free in each warmed fill call includes release of the decoded source packet. The subsequent four allocations and four frees cover native submission with cursor and progress projection in this case. The measurements do not attribute those four individually."
+  },
+  "checks": {
+    "earph_core_dop": 7,
+    "earph_engine_dsd_worker": 21,
+    "earph_engine_dsd_output": 2,
+    "owner_cli_dsd_processes": 3,
+    "rustfmt": "pass",
+    "strict_core_and_engine_all_targets_clippy": "pass",
+    "core_owner_storage_identity": "An outstanding block remains intact while a returned allocation survives a one-byte remainder across calls."
+  },
+  "reproduce": [
+    "cargo test --locked --offline -p earph-engine --test dsd_output",
+    "Configure the private Linux Cargo runner, then run docs/evidence/foundation/dsd-carrier-storage-20261126/qualify COMMIT NEW_OUTPUT_DIRECTORY. The owner assertion expects zero warmed packing allocations and fails on the baseline."
+  ],
+  "limits": [
+    "The two fixtures use different generated nonzero inputs. Baseline and candidate captures match within each fixture.",
+    "This counter observes Rust allocations on the rendering thread. Native-library allocation, other threads, timing and physical output remain unmeasured.",
+    "The source packet and the owner progress path still exercise the rendering-thread allocator. ARCH-05 and AC-05 remain partial."
+  ]
+}

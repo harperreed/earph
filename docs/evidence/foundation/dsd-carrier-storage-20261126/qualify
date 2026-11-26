@@ -1,0 +1,39 @@
+#!/bin/bash
+# ABOUTME: Run the existing thread-local allocation counter against the real DSD owner's private software fixture.
+# ABOUTME: Add the measurement only to a frozen private source stage.
+set -euo pipefail
+umask 077
+if [[ $# != 2 ]]; then
+    echo "Usage: qualify COMMIT NEW_OUTPUT_DIRECTORY (set the private Cargo runner and offline target first)" >&2
+    exit 2
+fi
+fixture=$(cd "$(dirname "$0")" && pwd)
+
+rev=$(git rev-parse "${1:?require tested revision}^{commit}")
+mkdir "$2"
+out=$(cd "$2" && pwd)
+mkdir "$out/source"
+git archive "$rev" | tar -xf - -C "$out/source"
+cd "$out/source"
+cp "$fixture/whole_step.rs" crates/earph-engine/whole_dsd_step.rs
+python3 - <<'PY'
+from pathlib import Path
+p=Path("crates/earph-engine/src/worker/dsd.rs")
+s=p.read_text()
+marker="    #[test]\n    fn unmapped_cursor_with_a_successful_stop_reports_the_cursor_error()"
+assert s.count(marker)==1
+p.write_text(s.replace(marker,'    include!("../../whole_dsd_step.rs");\n\n'+marker))
+PY
+rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib crates/earph-engine/tests/support/allocations.rs -o "$out/libcounter.rlib"
+cat > "$out/wrapper" <<'WRAPPER'
+#!/bin/bash
+set -eu
+if [[ " $* " == *" --crate-name earph_engine "* && " $* " == *" --test "* ]]; then
+    exec "$@" --extern "earph_step_allocations=$EARPH_STEP_ALLOCATOR"
+fi
+exec "$@"
+WRAPPER
+chmod 700 "$out/wrapper"
+export EARPH_STEP_ALLOCATOR="$out/libcounter.rlib" RUSTC_WRAPPER="$out/wrapper"
+cargo test --offline --locked -p earph-engine --lib worker::dsd::tests::measure_carrier_periods_in_the_dsd_owner -- --exact --nocapture > "$out/run.log" 2>&1
+rg -N --no-heading --no-filename --no-ignore --glob stdout.log 'DSD_OWNER_PERIOD' "$out/source/target/dsd-worker"
