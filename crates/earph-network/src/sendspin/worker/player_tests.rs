@@ -403,6 +403,40 @@ mod player_flush_tests {
             .unwrap()
     }
     #[test]
+    fn a_busy_player_state_retries_without_consuming_command_credit() {
+        let (mut pump, mut peer) = pump();
+        activate(&mut pump, &mut peer);
+        let mapping = mapping(&mut pump, &mut peer);
+        let handle = SendspinHandle {
+            shared: pump.shared.clone(),
+        };
+        let state = PlayerState::new(0, 100, 50).unwrap();
+        let submit = || handle.try_player_state(1, mapping, state, true);
+        let (done, completion) = mpsc::channel();
+        let (ready, started) = mpsc::channel();
+        let result = thread::scope(|scope| {
+            let held = pump.shared.lock();
+            scope.spawn(|| {
+                ready.send(()).unwrap();
+                done.send(submit()).unwrap();
+            });
+            started.recv().unwrap();
+            let result = completion.recv_timeout(Duration::from_secs(1));
+            drop(held);
+            result
+        });
+        assert_eq!(result, Ok(Err(DriverError::Busy)));
+        assert_eq!(pump.shared.lock().observation.command_entries, 0);
+        submit().unwrap();
+        let queued = pump.shared.lock();
+        assert_eq!(queued.observation.command_entries, 1);
+        assert!(matches!(
+            queued.commands.front(),
+            Some(Command::PlayerState(_))
+        ));
+    }
+
+    #[test]
     fn fragmented_state_opens_audio_only_after_the_final_actual_flush() {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             let (mut p,mut peer)=pump();
