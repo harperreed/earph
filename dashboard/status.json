@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T07:32:29.201Z",
-  "headline": "Linux showed fresh queue rows in 232 ms at p95 on a private framebuffer.",
-  "focus": "Finish combined Linux and native Mac checks. The silent guest endurance retry began at 07:14:09 UTC with less frequent cumulative metrics. The first run stopped after 16 minutes at its diagnostics budget.",
-  "summary": "All 24 queue edits applied. Candidate 57db7a7 retries a changed queue read once and keeps stale rows unavailable for edits. Local main at 6efa065 and the candidate each pass 34 of 59 requirements and 24 of 41 scenarios.",
+  "updated_at": "2026-11-26T07:56:05.697Z",
+  "headline": "Local main now includes the Linux queue fix and verified Mac diagnostics controls.",
+  "focus": "The silent guest endurance retry is still running. The earlier 16-minute attempt stopped at its diagnostics budget. The retry collects cumulative metrics less frequently.",
+  "summary": "Local main at 81da18a passes 34 of 59 requirements and 24 of 41 scenarios. The remaining requirements and scenarios are partial. Fresh queue rows met the Linux framebuffer target at p95, with one of 24 updates taking 258.08 ms. The evidence index has 278 records and 685 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The merged queue and fault-handling checks passed on Linux and macOS",
+      "detail": "Linux passed 2,280 top-level Rust tests, two nested results and both custom Sendspin suites (26 CLI cases and 13 owner cases), with zero failures and 23 ignored. On the same source, macOS passed 76 targeted Rust tests and 23 native stages."
+    },
     {
       "title": "Framebuffer and accessibility measurements ended at different points",
       "detail": "On the private Linux framebuffer, p95 was 82.36 ms for commands, 191.85 ms for state and 232.24 ms for fresh queue rows. One update took 258.08 ms. Returning the queue through the AT-SPI accessibility interface took 580.93 ms at p95."
@@ -1615,6 +1619,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Mac diagnostics controls exported exactly the reviewed 3,373 bytes",
+      "detail": "The native screen required review before export and displayed the exact preview. Inspection matched the correct digest and reported a conflict for a wrong digest. Both files remained byte-identical. The owner stayed muted with no output selected."
+    },
     {
       "title": "Playback passed two focused Linux checks with blocked readers",
       "detail": "The worker finished retiring a local source while a reader held its progress slot. ALSA fault handling returned the original error when the native detail writer could not deliver a message."
