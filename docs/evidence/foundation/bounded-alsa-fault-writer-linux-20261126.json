@@ -12,7 +12,7 @@
   "source_commit": "c0a11ec",
   "baseline_commit": "92ae023",
   "baseline": "On a full stderr pipe the original error handler did not return before the two-second deadline. Draining the pipe allowed the child to finish.",
-  "result": "After opening a private ALSA null output, a child delivered all 64 fault results to the caller while its stderr pipe remained full. A failed /dev/full write disconnected the reporter. A subsequent error still retained the native error code and message in the Rust result. The real owner revoked consent and muted after an actual native write failure. With a readable stderr, its JSON retained the operation detail and OS error number.",
+  "result": "After opening a private ALSA null output, a child delivered all 64 fault results to the caller while its stderr pipe remained full. A failed /dev/full write disconnected the reporter. A subsequent error still returned the original OUTPUT_FAULT and its message to the Rust caller. The real owner revoked consent and muted after an actual native write failure. With a readable stderr, its JSON retained the operation detail and OS error number.",
   "checks": {
     "linux_output_tests": 19,
     "ignored": 1,
