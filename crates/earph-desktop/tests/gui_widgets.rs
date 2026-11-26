@@ -194,6 +194,178 @@ fn action(
 }
 
 #[test]
+fn dropping_files_and_a_folder_appends_their_tracks_in_order_without_starting_audio() {
+    check_drop(ImportChange::None);
+}
+
+#[test]
+fn dropping_music_tolerates_an_applied_volume_edit_between_items() {
+    check_drop(ImportChange::ChangeVolume);
+}
+
+#[test]
+fn dropping_music_stops_after_the_owner_refuses_a_moved_folder() {
+    check_drop(ImportChange::MoveFolder);
+}
+
+#[test]
+fn dropping_music_stops_after_a_lost_append_receipt() {
+    check_drop(ImportChange::LoseReply);
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ImportChange {
+    None,
+    ChangeVolume,
+    MoveFolder,
+    LoseReply,
+}
+
+fn check_drop(change: ImportChange) {
+    use earph_core::control::Command;
+    use eframe::App;
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+        sync::Arc,
+    };
+    #[derive(Debug)]
+    struct LocalDrop(PathBuf);
+    impl egui::DroppedFile for LocalDrop {
+        fn path(&self) -> &Path {
+            &self.0
+        }
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            panic!("Queue imports use paths")
+        }
+    }
+    let owner = Owner::start();
+    let proxy = (change == ImportChange::LoseReply)
+        .then(|| proxy::Proxy::drop_first_append(owner.runtime.clone()));
+    let folder = owner.runtime.join("album");
+    fs::create_dir(&folder).unwrap();
+    let expected = [
+        owner.runtime.join("first.wav"),
+        folder.join("second.flac"),
+        owner.runtime.join("third.aiff"),
+    ];
+    for path in &expected {
+        fs::write(path, []).unwrap();
+    }
+    let mut controller = GuiController::new();
+    controller.handle(UiIntent::Attach {
+        runtime: proxy
+            .as_ref()
+            .map_or(&owner.runtime, |p| &p.runtime)
+            .to_str()
+            .unwrap()
+            .into(),
+    });
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !controller.queue_edit_available() {
+        controller.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(2));
+    }
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(controller);
+    let first = draw_frame(&context, &mut app, vec![]);
+    let open = action(
+        &first,
+        named(&first, "Queue"),
+        egui::accesskit::Action::Click,
+        None,
+    );
+    draw_frame(&context, &mut app, vec![open]);
+
+    let mut input = egui::RawInput {
+        dropped_files: [expected[0].clone(), folder.clone(), expected[2].clone()]
+            .into_iter()
+            .map(|path| Arc::new(LocalDrop(path)) as egui::DroppedFileHandle)
+            .collect(),
+        ..Default::default()
+    };
+    let mut frame = eframe::Frame::_new_kittest();
+    let client = owner.client();
+    let mut changed = false;
+    loop {
+        let mut rendered = context.run_ui(std::mem::take(&mut input), |ui| app.ui(ui, &mut frame));
+        rendered.textures_delta.clear();
+        let earph_desktop::Reply::Receipt(receipt) = client
+            .request(&query(Command::QueueGet {
+                offset: 0,
+                limit: 16,
+            }))
+            .unwrap()
+        else {
+            panic!("queue receipt");
+        };
+        let Some(earph_desktop::ResultView::Queue(queue)) = receipt.result else {
+            panic!("queue");
+        };
+        if queue.total == 1 && !changed {
+            match change {
+                ImportChange::ChangeVolume => {
+                    let request = earph_desktop::Request::mutation(
+                        earph_core::ids::RequestId::new(unique()).unwrap(),
+                        &owner.state(),
+                        Command::VolumeCaps {
+                            software_millidecibels: -3000,
+                            hardware_millidecibels: None,
+                        },
+                    )
+                    .unwrap();
+                    assert!(matches!(client.request(&request).unwrap(),
+                        earph_desktop::Reply::Receipt(r) if r.status == earph_desktop::ReplyStatus::Applied));
+                }
+                ImportChange::MoveFolder => {
+                    fs::rename(&folder, owner.runtime.join("moved")).unwrap()
+                }
+                _ => {}
+            }
+            changed = true;
+        }
+        if matches!(change, ImportChange::MoveFolder | ImportChange::LoseReply) {
+            let error_visible = rendered
+                .platform_output
+                .accesskit_update
+                .as_ref()
+                .is_some_and(|tree| {
+                    tree.nodes.iter().any(|(_, node)| {
+                        node.label().or_else(|| node.value()).is_some_and(|s| {
+                            s.contains("Queue import stopped")
+                                || s.contains("Remaining dropped paths")
+                                || s.contains("last dropped path")
+                        })
+                    })
+                });
+            if error_visible {
+                assert_eq!(queue.total, 1, "The last path must remain unsubmitted");
+                assert_eq!(Path::new(&queue.entries[0].path), expected[0]);
+                break;
+            }
+        } else if queue.total == expected.len() {
+            let actual: Vec<_> = queue
+                .entries
+                .iter()
+                .map(|entry| Path::new(&entry.path))
+                .collect();
+            assert_eq!(actual, expected);
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "The queue contains {} of the dropped tracks",
+            queue.total
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    let state = owner.state();
+    assert!(state.session_id.is_none() && state.muted && !state.output_consented);
+}
+
+#[test]
 fn listening_status_keeps_controls_visible_and_reveals_the_exact_owner_on_request() {
     let owner = Owner::start();
     let mut controller = GuiController::new();

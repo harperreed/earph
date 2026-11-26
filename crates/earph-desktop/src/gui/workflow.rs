@@ -28,6 +28,8 @@ use std::{
 mod gain;
 #[path = "workflow_playback.rs"]
 mod playback;
+#[path = "workflow_drop.rs"]
+mod queue_drop;
 use playback::{LocalPlay, PlayMutation, StopTarget};
 
 pub enum UiIntent {
@@ -246,6 +248,7 @@ enum Task {
     Page(usize),
     After,
     Preflight {
+        mutation_id: RequestId,
         basis: Arc<StateView>,
         command: Command,
         session: Option<SessionId>,
@@ -316,6 +319,7 @@ pub struct GuiController {
     queue: Option<QueueView>,
     queue_basis: Option<Arc<StateView>>,
     queue_stale: bool,
+    dropped_files: queue_drop::DroppedFiles,
     retried_queue_fence: bool,
     candidate: Option<QueueView>,
     basis: Option<Arc<StateView>>,
@@ -372,6 +376,7 @@ impl GuiController {
             queue: None,
             queue_basis: None,
             queue_stale: true,
+            dropped_files: Default::default(),
             retried_queue_fence: false,
             candidate: None,
             basis: None,
@@ -1726,18 +1731,7 @@ impl GuiController {
                     self.capture(basis, command)
                 }
             }
-            UiIntent::QueueEdit { basis, command } => {
-                validate_queue(&command)?;
-                if self.queue_edit_pending() {
-                    return Err(
-                        "A queue edit is already waiting or pending; inspect its progress".into(),
-                    );
-                }
-                if !self.queue_edit_available() {
-                    return Err("Observe a fresh published queue context before editing".into());
-                }
-                self.capture(basis, command)
-            }
+            UiIntent::QueueEdit { basis, command } => self.queue_edit(basis, command).map(drop),
             UiIntent::ControlEdit { basis, command } => {
                 if !matches!(
                     command,
@@ -1931,21 +1925,33 @@ impl GuiController {
             }
         }
     }
-    fn capture(&mut self, basis: Arc<StateView>, command: Command) -> Result<(), String> {
+    fn queue_edit(&mut self, basis: Arc<StateView>, command: Command) -> Result<RequestId, String> {
+        validate_queue(&command)?;
+        if self.queue_edit_pending() {
+            return Err("A queue edit is already waiting or pending; inspect its progress".into());
+        }
+        if !self.queue_edit_available() {
+            return Err("Observe a fresh published queue context before editing".into());
+        }
         self.capture_mutation(basis, command, None)
+    }
+    fn capture(&mut self, basis: Arc<StateView>, command: Command) -> Result<(), String> {
+        self.capture_mutation(basis, command, None).map(drop)
     }
     fn capture_mutation(
         &mut self,
         basis: Arc<StateView>,
         command: Command,
         play: Option<PlayMutation>,
-    ) -> Result<(), String> {
+    ) -> Result<RequestId, String> {
+        let mutation_id = request_id()?;
         let session = if crate::client::starts_session(&command) {
             Some(SessionId::new(request_id()?.as_str()).map_err(|e| e.to_string())?)
         } else {
             None
         };
         let task = Task::Preflight {
+            mutation_id: mutation_id.clone(),
             basis,
             command,
             session,
@@ -1954,10 +1960,10 @@ impl GuiController {
         };
         if self.pending.is_some() || self.ordinary_in_flight() {
             self.waiting_edit = Some(task);
-            Ok(())
         } else {
-            self.start_query(Command::State, task)
+            self.start_query(Command::State, task)?;
         }
+        Ok(mutation_id)
     }
     fn validate_diagnostic_export(
         &self,
@@ -2360,6 +2366,7 @@ impl GuiController {
         }
     }
     fn disconnect(&mut self, close: bool) {
+        self.dropped_files.cancel();
         self.cancel_local_play();
         self.invalidate_correction();
         self.diagnostics.clear_owner();
@@ -2389,6 +2396,7 @@ impl GuiController {
         }
     }
     pub fn tick(&mut self, now: Instant) {
+        self.poll_dropped_files();
         self.expire_local_play(now);
         self.poll_local();
         if let Some(runtime) = self.host.poll()
@@ -2988,6 +2996,7 @@ impl GuiController {
                 Ok(())
             }
             Task::Preflight {
+                mutation_id,
                 basis,
                 command,
                 session,
@@ -3045,11 +3054,11 @@ impl GuiController {
                 }
                 self.validate_diagnostic_export(&state, &command)?;
                 let request = match session {
-                    Some(session) => Request::start(super::request_id()?, &state, session, command),
+                    Some(session) => Request::start(mutation_id, &state, session, command),
                     None if command.is_diagnostic_artifact() => {
-                        Request::diagnostic_artifact(super::request_id()?, &state, command)
+                        Request::diagnostic_artifact(mutation_id, &state, command)
                     }
-                    None => Request::mutation(super::request_id()?, &state, command),
+                    None => Request::mutation(mutation_id, &state, command),
                 }
                 .map_err(|e| format!("{e:?}"))?;
                 let target_session = request.envelope().session_id.clone();
@@ -3933,6 +3942,7 @@ mod tests {
         };
         let mut gui = GuiController::new();
         gui.waiting_edit = Some(Task::Preflight {
+            mutation_id: request_id().unwrap(),
             basis: basis.clone(),
             command: queue.clone(),
             session: None,

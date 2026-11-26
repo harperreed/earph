@@ -8,6 +8,11 @@ use std::{path::Path, sync::Arc};
 
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ui.heading("Local queue");
+    ui.label("Drop music files or folders here to add them to the queue.");
+    let files = ui.input_mut(|input| std::mem::take(&mut input.raw.dropped_files));
+    if !files.is_empty() {
+        app.controller.drop_music(files);
+    }
     if app
         .controller
         .capabilities()
