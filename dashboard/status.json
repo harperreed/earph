@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T06:29:23.997Z",
-  "headline": "Desktop guarded seeks and the three-track DSD queue fix landed on local main.",
-  "focus": "Continue qualifying the desktop scheduling and volume gesture candidate. Screen-frame timing, physical output and endurance remain open.",
-  "summary": "Local main at 9186d3b passes 34 of 59 requirements and 24 of 41 scenarios. Linux and macOS verified the merged changes. The separate Mac timing candidate reached the queue row in the desktop model in 206.599 ms at p95.",
+  "updated_at": "2026-11-26T06:49:50.012Z",
+  "headline": "Both Linux installer interruption suites passed in disposable guests.",
+  "focus": "Finish the combined Linux check and measure Linux display timing. The guest evidence awaits integration. Power-loss recovery, signing and physical output remain open.",
+  "summary": "Evidence commit 22bbd3c records separate guest runs for interrupted changes and interrupted recovery. The ordinary installer lifecycle also passed. Local main at 9186d3b and candidate 2bcb927 still pass 34 of 59 requirements and 24 of 41 scenarios.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Isolated Linux guests recovered from interrupted package changes",
+      "detail": "The changes suite passed in 14.89 seconds. The first recovery run filled its 512 MiB scratch space. A fresh guest with more space passed in 34.35 seconds. Each guest ran offline with private storage and no host devices."
+    },
+    {
+      "title": "The Linux build used the listed external package features",
+      "detail": "The capture identified 492 compiled units and 342 external packages. It found no unlisted feature."
+    },
     {
       "title": "Linux and macOS passed the combined seek and DSD checks",
       "detail": "Linux passed 2,269 top-level Rust tests, two nested results, 26 Sendspin CLI cases and 13 Sendspin owner cases. It reported 23 ignored tests and omitted two installer interruption sweeps. All validators passed. macOS passed 72 targeted tests and the native desktop checks on the same candidate."
@@ -1595,6 +1603,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The Mac candidate passed 92 targeted Rust tests and the native desktop checks",
+      "detail": "Candidate 2bcb927 includes the desktop scheduling and gesture fixes, a correction-limit fix, and a PCM worker change that skips building a progress report while a reader holds the slot."
+    },
     {
       "title": "Local main now contains the verified seek and DSD changes",
       "detail": "The evidence index contains 261 records and 635 links. The three-track DSD result covers the software worker. Physical output, legal review and signing remain open."
