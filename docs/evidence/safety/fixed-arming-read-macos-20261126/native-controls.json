@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "SAFE-01",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-14",
+    "AC-33",
+    "AC-37"
+  ],
+  "scope": "Fixed arming changes through the production SwiftUI Output view attached to a private macOS owner.",
+  "source_commit": "986162362c8ec497039b00d33ea109b95ccbc307",
+  "procedure": "Run scripts/check-macos-desktop --output NEW_ABSOLUTE_DIRECTORY on the Mac. The fixed-arming stage selects a private fixed output. It clicks the visible approval, disclosure, Read, Arm and Read controls. Vision reads the test window after each change.",
+  "observations": {
+    "after": "armed",
+    "before": "unarmed",
+    "muted": true,
+    "revision_after": 3,
+    "revision_before": 2,
+    "transport": "idle"
+  },
+  "observations_sha256": "2cd36e357e3f1e534693f4170095756e8d6eb126ce684614378308e4b15edb9b",
+  "unknown_states": [
+    "Before the first read",
+    "After arming changed the owner revision and before the second read"
+  ],
+  "verification": {
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join",
+      "fixed-arming"
+    ],
+    "product_sha256": {
+      "earph": "780585ae7a6d2c5745b0663ac59c26fdb9d3d0d8459cb9b2e891d7252ec31055",
+      "earph-credential-helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766",
+      "earph-desktop": "a4305cce8b0d66816b005645dd075ea8b81325424af41670762c272383661cb4",
+      "earph-engine": "612c015e9176dc3ff3cf7a5c43fe107ff69d7298bf971df1f89371c4dbbab21c",
+      "earph-harness": "fc9aa1c02199771a7b2d79e1429269c4dab467cc6db029ab96d328c264ad9f8e"
+    },
+    "desktop_log_sha256": "151b1324de42879237d87b4967d9a06af5532af9bd3c2f5e48f4e5bb01f3fb2d"
+  },
+  "limits": [
+    "The selected endpoint was synthetic. The owner stayed idle and muted and opened no playback route. The test used in-process AppKit mouse events and captured only its own window.",
+    "This test covers fixed arming in the native Swift view. The Linux driver-gain reading is a separate workflow."
+  ]
+}
