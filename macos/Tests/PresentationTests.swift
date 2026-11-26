@@ -5,6 +5,7 @@ import Foundation
 @main
 struct PresentationTests {
     static func main() throws {
+        try serverJoinFeedback()
         try serverQueueControls()
         let snapshot = try NativeSnapshot(json: """
         {"version":1,"generation":9007199254740993,"basis_token":"captured-a","queue_basis_token":"captured-q","flags":{"connected":true,"control_edit_available":false},"state":{"revision":18446744073709551615},"receipts":[]}
@@ -25,6 +26,9 @@ struct PresentationTests {
         let decoded = try JSONDecoder().decode(JSONValue.self, from: Data(control.encoded().utf8))
         precondition(decoded["basis_token"].string == "captured-a")
         precondition(decoded["command"]["position_frames"].uint == UInt64.max)
+        precondition(snapshot.action("join_sendspin") == .object([
+            "version": .uint(1), "kind": .string("join_sendspin"), "basis_token": .string("captured-a")
+        ]), "Join must carry only the displayed owner basis")
         precondition(snapshot.action("mute")["basis_token"] == .null)
         precondition(snapshot.action("shutdown_and_quit")["basis_token"].string == "captured-a")
         precondition(snapshot.action("play_local", fields: ["takeover": .bool(false)])["basis_token"].string == "captured-a",
@@ -153,6 +157,23 @@ struct PresentationTests {
         print("PASS exact counters, captured actions, output geometry, availability, and malformed snapshots")
     }
 
+    static func serverJoinFeedback() throws {
+        for (status, changedOwner, connected, expected): (String, Bool, Bool, String?) in [
+            ("accepted", false, true, "Join request pending"),
+            ("failed", false, true, "Join failed: Server unavailable"),
+            ("uncertain", false, true, "Join outcome unknown. Check Requests."),
+            ("applied", false, true, nil),
+            ("accepted", true, true, nil),
+            ("accepted", false, false, nil)
+        ] {
+            let snapshot = try NativeSnapshot(json: """
+            {"version":1,"flags":{"connected":\(connected)},"receipts":[
+             {"method":"sources.sendspin.start","presentation":"\(status)","owner_changed":\(changedOwner),
+              "outcome":{"error":{"message":"Server unavailable"}}}]}
+            """)
+            precondition(snapshot.serverJoinStatus == expected)
+        }
+    }
     static func serverQueueControls() throws {
         func snapshot(source: String = "sendspin", controller: Bool = true,
                       commands: String = #"["next","seek"]"#, maximum: String = "12000",

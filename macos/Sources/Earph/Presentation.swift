@@ -76,6 +76,20 @@ struct NativeSnapshot: Sendable {
         return flag("play_local_pending") || ["preparing", "buffering", "reconfiguring"].contains(state["transport"].string ?? "")
     }
     var hasServerQueue: Bool { state["source"].string == "sendspin" }
+    var serverJoinStatus: String? {
+        guard flag("connected"),
+              let receipt = root["receipts"].array.last(where: { $0["method"].string == "sources.sendspin.start" }),
+              !receipt["owner_changed"].bool, let status = receipt["presentation"].string else { return nil }
+        switch status {
+        case "queued", "accepted": return "Join request pending"
+        case "uncertain": return "Join outcome unknown. Check Requests."
+        case "failed", "rejected", "owner_error", "cancelled":
+            let detail = receipt["outcome"]["error"]["message"].string ?? receipt["failure"]["detail"].string
+            let label = status == "owner_error" ? "failed" : status
+            return "Join \(label)" + (detail.map { ": " + $0 } ?? "")
+        default: return nil
+        }
+    }
     func pausesPlayback(selectedEntry: JSONValue, selectionOwner: JSONValue) -> Bool {
         guard !hasServerQueue, state["transport"].string == "playing", !state["muted"].bool else { return false }
         guard selectedEntry != .null else { return true }
@@ -102,7 +116,7 @@ struct NativeSnapshot: Sendable {
         var fields = fields
         fields["version"] = .uint(1)
         fields["kind"] = .string(kind)
-        let basisKinds = ["control_edit", "start_local", "play_local", "set_volume", "profile_action", "diagnostic_action", "preview_correction", "graph_load_profile", "profile_draft_load", "graph_add_fir", "review_diagnostic_preview", "mark_package_object_reviewed", "package_acknowledgments", "export_reviewed_package", "read_package_object", "shutdown_and_quit"]
+        let basisKinds = ["control_edit", "start_local", "play_local", "join_sendspin", "set_volume", "profile_action", "diagnostic_action", "preview_correction", "graph_load_profile", "profile_draft_load", "graph_add_fir", "review_diagnostic_preview", "mark_package_object_reviewed", "package_acknowledgments", "export_reviewed_package", "read_package_object", "shutdown_and_quit"]
         if kind == "queue_edit" { fields["basis_token"] = root["queue_basis_token"] }
         else if basisKinds.contains(kind) { fields["basis_token"] = root["basis_token"] }
         return .object(fields)

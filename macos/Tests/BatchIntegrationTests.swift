@@ -1,4 +1,4 @@
-// ABOUTME: Tests native batch admission and repeated profile loading against a real standalone Engine.
+// ABOUTME: Tests native queue, profile, and server controls against a real standalone Engine.
 // ABOUTME: Uses actual Store publications and native field editing without output, mocks, or global clipboard access.
 import AppKit
 import Combine
@@ -9,12 +9,12 @@ import SwiftUI
 struct BatchIntegrationTests {
     @MainActor
     static func main() throws {
-        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|all]") }
+        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|all]") }
         let runtime = CommandLine.arguments[1]
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "profile", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "profile", "join", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -56,9 +56,13 @@ struct BatchIntegrationTests {
             try require(store.snapshot?.state["owner_id"] == owner, "Automatic connection must keep an attached owner")
             try write(.object(["owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "runtime": .string(runtime)]), to: directory.appendingPathComponent("owned-process.json"))
             try silent(store)
-            if mode != "profile" { try batchRegression(store, runtime: runtime, directory: directory) }
-            if mode != "batch" { try profileRegression(store, directory: directory) }
-            try silent(store)
+            if mode == "join" {
+                try joinRegression(store, directory: directory)
+            } else {
+                if mode != "profile" { try batchRegression(store, runtime: runtime, directory: directory) }
+                if mode != "batch" { try profileRegression(store, directory: directory) }
+                try silent(store)
+            }
             let cleanup = NativeController()
             _ = try cleanup.send(actionJson: action("attach", fields: ["runtime": .string(runtime)]).encoded())
             let observed = try waitNative(cleanup) { $0.flag("control_edit_available") }
@@ -68,13 +72,64 @@ struct BatchIntegrationTests {
             try waitStore(store) { store.value("host")["kind"].string == "exited" }
             try require(store.value("host")["pid"].uint == ownedPID && store.value("host")["success"].bool, "Explicit shutdown must retire the successful owned process")
             launched = false
-            try write(.object(["status": .string("pass"), "mode": .string(mode), "owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "output_selected": .bool(false), "source_started": .bool(false)]), to: directory.appendingPathComponent("result.json"))
+            try write(.object(["status": .string("pass"), "mode": .string(mode), "owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "output_selected": .bool(observed.state["output"] != .null), "source_started": .bool(false)]), to: directory.appendingPathComponent("result.json"))
             print("PASS real native \(mode) regression; retained: \(directory.path)")
         } catch {
             if let snapshot = store.snapshot { try? write(snapshot.root, to: directory.appendingPathComponent("failure-snapshot.json")) }
             try? Data(String(describing: error).utf8).write(to: directory.appendingPathComponent("failure.txt"))
             throw error
         }
+    }
+
+    @MainActor
+    static func joinRegression(_ store: ControllerStore, directory: URL) throws {
+        try require(!store.flag("join_sendspin_available"), "Join requires an approved output")
+        let device = JSONValue.string("join-test-device")
+        let profile = JSONValue.string("join-test-profile")
+        _ = store.command("control_edit", method: "output.select", fields: ["output": .object([
+            "backend": .string("core_audio"), "route": .string("system"), "endpoint": .string("unopened-join-fixture"),
+            "device_id": device, "profile_id": profile, "period_frames": .uint(64), "buffer_frames": .uint(256),
+            "volume_mode": .string("software"), "fidelity": .string("compatible_conversion")
+        ])])
+        try waitStore(store) { store.snapshot?.state["output"]["device_id"] == device && store.flag("control_edit_available") }
+        try require(!store.flag("join_sendspin_available"), "Selecting the fixture must not grant consent")
+        _ = store.command("control_edit", method: "output.consent", fields: ["device_id": device, "profile_id": profile])
+        try waitStore(store) { store.flag("join_sendspin_available") }
+        _ = store.send("set_volume", fields: ["millidecibels": .int(-23000), "ramp_frames": .uint(0)])
+        try waitStore(store) { PlaybackVolume(snapshot: store.snapshot).decibels == -23 && store.flag("join_sendspin_available") }
+        guard let before = store.snapshot else { throw RegressionFailure.message("Missing approved output basis") }
+        let actions = NativeActions(store: store, snapshot: before)
+        var admitted = false
+        let button = ServerJoinButton(snapshot: before) { kind in admitted = actions.send(kind) }
+        let hosting = NSHostingView(rootView: button.fixedSize())
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        hosting.layoutSubtreeIfNeeded()
+        let rect = hosting.convert(hosting.bounds, to: nil)
+        try clickOwnedWindow(window, at: NSPoint(x: rect.midX, y: rect.midY))
+        try waitStore(store) { admitted }
+        try waitStore(store) {
+            store.value("receipts").array.contains { $0["method"].string == "sources.sendspin.start"
+                && $0["outcome"]["error"]["code"].string == "CAPABILITY_UNSUPPORTED" }
+        }
+        guard let after = store.snapshot else { throw RegressionFailure.message("Missing Join refusal") }
+        let joins = after.root["receipts"].array.filter { $0["method"].string == "sources.sendspin.start" }
+        try require(joins.count == 1, "A single click must submit one Join")
+        let command = joins[0]["command"]
+        try require(command["device_id"] == device && ["takeover", "controller", "drift_correction"].allSatisfy {
+            command[$0] == .bool(false)
+        }, "Join must use only the selected player output")
+        let reason = joins[0]["outcome"]["error"]["message"].string
+        try require(reason.map { after.serverJoinStatus?.contains($0) == true } == true, "Show the unconfigured owner's exact refusal")
+        try require(after.state["source"] == .null && after.state["session_id"] == .null && after.state["muted"].bool,
+                    "The unconfigured owner must remain idle and muted")
+        try require(after.state["output"] == before.state["output"] && after.state["output_consented"].bool
+                    && PlaybackVolume(snapshot: after).decibels == -23, "Join must preserve approved output and volume")
+        try write(after.root, to: directory.appendingPathComponent("join-refused.json"))
     }
 
     @MainActor

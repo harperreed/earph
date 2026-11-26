@@ -60,8 +60,14 @@ struct QueueView: View {
             }
             HStack {
                 Button("Add Folder…") { store.chooseFolder() }.disabled(!actions.flag("queue_edit_available"))
+                if let snapshot = actions.snapshot, !snapshot.hasServerQueue {
+                    ServerJoinButton(snapshot: snapshot) { kind in actions.send(kind) }
+                }
                 Spacer()
                 Text("\(actions.value("queue")["total"].uint ?? 0) tracks")
+            }
+            if let status = actions.snapshot?.serverJoinStatus {
+                Text(status).textSelection(.enabled)
             }
             if rows.isEmpty {
                 ContentUnavailableView("Open some music", systemImage: "music.note",
@@ -141,6 +147,16 @@ struct QueueView: View {
     private func move(_ delta: Int) {
         guard let selected, let index = rows.firstIndex(where: { $0.id == selected }), canMove(delta) else { return }
         actions.command("queue_edit", method: "queue.reorder", fields: ["id": .string(selected), "new_index": .uint(UInt64(index + delta))])
+    }
+}
+
+struct ServerJoinButton: View {
+    let snapshot: NativeSnapshot
+    let submit: (String) -> Void
+
+    var body: some View {
+        Button("Join configured Sendspin server") { submit("join_sendspin") }
+            .disabled(!snapshot.flag("join_sendspin_available"))
     }
 }
 

@@ -140,7 +140,7 @@ if $check; then
     if [[ "$source" != */EarphApp.swift ]]; then view_sources+=("$source"); fi
   done
   run view-build compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
-    "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/ViewPresentationTests.swift \
+    "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift macos/Tests/ViewPresentationTests.swift \
     -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/view"
   run view "$output/tests/view" "$output/tests/native-window.png"
   # Keep the socket path short and retain this private runtime after the check.
@@ -148,11 +148,12 @@ if $check; then
   printf '%s\n' "$test_parent" > "$output/test-runtime-parent.txt"
   run owner-integration "$output/tests/OwnerIntegration" "$test_parent/owner" "$output/products/earph-engine" "$test_parent/artifacts" --attach-only
   run regression-build compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
-    "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/BatchIntegrationTests.swift \
+    "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift macos/Tests/BatchIntegrationTests.swift \
     -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/regressions"
   regression_parent=$(mktemp -d /private/tmp/earph-native.XXXXXX)
   printf '%s\n' "$regression_parent" > "$output/regression-runtime-parent.txt"
   run regressions "$output/tests/regressions" "$regression_parent/owner" "$output/products/earph-engine" "$regression_parent/artifacts" all
+  run server-join "$output/tests/regressions" "$regression_parent/join-owner" "$output/products/earph-engine" "$regression_parent/join-artifacts" join
   shasum -a 256 "$output"/tests/* macos/Tests/*.swift > "$output/test.hashes"
 fi
 printf 'Native Mac products are ready: %s/products\n' "$output"

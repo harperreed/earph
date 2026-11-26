@@ -11,6 +11,7 @@ struct ViewPresentationTests {
         let path = CommandLine.arguments[1]
         guard path.hasPrefix("/"), !FileManager.default.fileExists(atPath: path) else { throw ViewCheckFailure.message("Use a new absolute PNG path") }
         _ = NSApplication.shared
+        try pressServerJoin()
         try pressServerQueueControls()
         try pressServerPlaybackControls()
         let store = ControllerStore()
@@ -41,6 +42,33 @@ struct ViewPresentationTests {
         print("PASS owned ContentView construction and controller cleanup; diagnostic PNG: \(path)")
     }
     @MainActor
+    static func pressServerJoin() throws {
+        for available in [true, false] {
+            let snapshot = try NativeSnapshot(json: """
+            {"version":1,"basis_token":"displayed-owner","flags":{"join_sendspin_available":\(available)}}
+            """)
+            var sent = [JSONValue]()
+            let button = ServerJoinButton(snapshot: snapshot) { kind in sent.append(snapshot.action(kind)) }
+            let hosting = NSHostingView(rootView: button.fixedSize())
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = hosting
+            window.makeKeyAndOrderFront(nil)
+            defer { window.orderOut(nil) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            hosting.layoutSubtreeIfNeeded()
+            guard sent.isEmpty else { throw ViewCheckFailure.message("Rendering sent a Join request") }
+            let rect = hosting.convert(hosting.bounds, to: nil)
+            try clickOwnedWindow(window, at: NSPoint(x: rect.midX, y: rect.midY))
+            let expected: [JSONValue] = available ? [
+                .object(["version": .uint(1), "kind": .string("join_sendspin"), "basis_token": .string("displayed-owner")])
+            ] : []
+            guard sent == expected else { throw ViewCheckFailure.message("Unexpected Join request: \(sent)") }
+        }
+        print("PASS native Join clicks use the displayed eligibility and owner basis")
+    }
+
+    @MainActor
     static func pressServerQueueControls() throws {
         let snapshot = try NativeSnapshot(json: """
         {"version":1,"flags":{"control_edit_available":true},"basis_token":"visible-owner",
@@ -68,7 +96,7 @@ struct ViewPresentationTests {
         let fieldRect = field.convert(field.bounds, to: nil)
         let row = hosting.convert(hosting.bounds, to: nil)
         for x in [(row.minX + fieldRect.minX) / 2, (fieldRect.maxX + row.maxX) / 2] {
-            try click(window, at: NSPoint(x: x, y: fieldRect.midY))
+            try clickOwnedWindow(window, at: NSPoint(x: x, y: fieldRect.midY))
         }
         guard sent == [
             .object(["method": .string("sources.sendspin.command"), "command": .string("next")]),
@@ -105,7 +133,7 @@ struct ViewPresentationTests {
             hosting.layoutSubtreeIfNeeded()
             let row = hosting.convert(hosting.bounds, to: nil)
             for x in [row.width / 4, 3 * row.width / 4] {
-                try click(window, at: NSPoint(x: row.minX + x, y: row.midY))
+                try clickOwnedWindow(window, at: NSPoint(x: row.minX + x, y: row.midY))
             }
             guard sent == expected.map({ .object(["method": .string("sources.sendspin.command"), "command": .string($0)]) }) else {
                 throw ViewCheckFailure.message("Unexpected server playback commands for \(phase): \(sent)")
@@ -113,21 +141,6 @@ struct ViewPresentationTests {
         }
         print("PASS native server Play and Pause clicks follow the offer through hold and disconnect")
     }
-
-    @MainActor
-    static func click(_ window: NSWindow, at point: NSPoint) throws {
-        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                               windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
-        }
-        guard events.count == 2 else { throw ViewCheckFailure.message("Cannot create the owned click") }
-        NSApplication.shared.postEvent(events[1], atStart: true)
-        window.sendEvent(events[0])
-        if let release = NSApplication.shared.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true),
-           release.windowNumber == window.windowNumber { window.sendEvent(release) }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-    }
-
 }
 
 enum ViewCheckFailure: Error { case message(String) }
