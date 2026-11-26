@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T11:54:11.890Z",
-  "headline": "The DSD renderer delivered exact carrier bytes without reading source files.",
-  "focus": "The combined Linux and native Mac checks are running on the candidate. Work continues on the owner's read-only device gain query.",
-  "summary": "Candidate 084d3c1 and local main 5f2705d both pass 34 of 59 requirements and 24 of 41 scenarios. The candidate index covers 317 records and 796 links. Main covers 314 records and 788 links.",
+  "updated_at": "2026-11-26T12:16:32.447Z",
+  "headline": "Packaged desktop startup and DSD source staging are on local main.",
+  "focus": "The owner’s device gain readback is being tested in a guest. A separate test is checking whether the worker preserves every DSD preparation event and the final Stop when the host queue is full.",
+  "summary": "Local main at 3e6543f passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. The index covers 321 records and 813 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The combined Linux and Mac checks passed on source 084d3c1",
+      "detail": "Linux passed 2,310 top-level Rust tests, two nested results and 39 Sendspin process cases. There were 24 ignored tests. The two shared-host installer interruption sweeps were excluded. macOS passed ten focused Rust tests and all 23 native desktop stages."
+    },
+    {
+      "title": "The loopback analyzer measured a 100 ppm test clock at 99.99 ppm",
+      "detail": "All 16 portable analyzer tests passed on each platform. Repeated or backward input callback times invalidated the recording."
+    },
     {
       "title": "The private DSD capture matched all 12,288 carrier bytes",
       "detail": "The baseline renderer made four and 81 source reads in the measured intervals. The staged decoder reduced both counts to zero. The capture preserves the source bytes across the join. Physical playback and timing remain open."
@@ -1690,8 +1698,8 @@
   ],
   "pending": [
     {
-      "title": "Finish combined qualification of packaged startup and the DSD changes",
-      "detail": "The unsigned Linux package passed automatic and manual launch from a path containing non-UTF-8 bytes. On Mac, the packaged owner and CLI Quit passed. Mac GUI Quit still needs a direct check."
+      "title": "Physical timing and Mac GUI Quit still need direct checks",
+      "detail": "Private software captures verified Sendspin drift correction. The unsigned Linux desktop returned to paused and muted on the second cold launch. The Mac package repeat recorded its build revision and verified owner shutdown through the CLI."
     },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
@@ -1703,6 +1711,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Five software-output captures checked Sendspin drift correction",
+      "detail": "The corrected −500 ppm capture omitted 149 frames. The corrected +500 ppm capture repeated 150 frames. Neither control capture changed any frames. Physical clock drift still needs measurement."
+    },
     {
       "title": "Unsigned package trials confirmed startup and shutdown",
       "detail": "The separately rebuilt Linux desktop opened idle and restarted paused. Playback stayed muted, and no engines remained after Quit. The Mac trial used the packaged owner and CLI to check shutdown."
