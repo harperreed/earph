@@ -569,7 +569,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `ARCH-05` | in_progress / partial | The playback worker allocates and locks. Only prepared processing is measured as allocation-free. | a |
 | `ARCH-07` | in_progress / partial | Every schema has one version. No migration path and no older-version fixture exist. | a |
 | `PLAY-01` | implemented / partial | No AC-08 record with source hashes exists. A bad later entry now fails the session at its turn, after the earlier tracks play; the queue stops and does not skip. | a |
-| `PLAY-02` | implemented / partial | No AC-09 timeline record exists. `earph seek` is unverified on a Mac output. | a, b |
+| `PLAY-02` | implemented / partial | The [transport timeline](../../evidence/local-playback/ac09-linux-20261124/transport-timeline.json) verifies pause, resume, seek and position accounting. Run `earph seek` during playback on a named Mac output. | b |
 | `PLAY-03` | implemented / partial | Gapless is exact at the ALSA capture boundary only. Core Audio and hardware joins are unqualified. | b |
 | `PLAY-04` | in_progress / partial | The output reopens in a new stream epoch for a rate or width change without a graph. A configured graph interrupts the queue at the change. A PCM/DSD change fails at that entry. No AC-11 record exists, and Core Audio and hardware reopens are unverified. | a, b |
 | `PLAY-05` | in_progress / partial | Sendspin takeover has owner tests since build 3 and no recorded run. No HTTP or renderer handover with Sendspin runs through a real owner. No AC-12 handoff record exists. | a |

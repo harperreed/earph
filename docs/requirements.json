@@ -278,6 +278,7 @@
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/desktop/native-output-transport-linux-20261119.json",
+        "evidence/local-playback/ac09-linux-20261124/transport-timeline.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "evidence/output/exact-pcm-seek-linux-20261126.json",
         "evidence/desktop/output-recovery-and-cli-position-20261126.json",
