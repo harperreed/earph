@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "evidence_id": "prepared-dff-late-pcm-linux-20261126",
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "scope": "A standalone Linux owner prepares a DFF under fixed unity output. A second public request appends a PCM track after the DSD preparation is visible.",
+  "platform": "Linux x86_64; private ALSA file endpoint over null, private Unix owner endpoint, RAM-backed scratch directory.",
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "assessed_revision": "9186d3b2a8bc600682598bb9fe24587cb990029d",
+  "source_comparison": "The Engine and Core trees match at both revisions.",
+  "engine_sha256": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
+  "operator": "late-successor.rb",
+  "operator_sha256": "54b3fb595a6ed551d73f567d071f69e83de690d4ca5998b57ff17c23a17e1224",
+  "raw_stdout_sha256": "c8f18e1c19f0755e1990896d84bc31ce84d910dc371cfa45b1277be28681ede4",
+  "reproduce": "ruby docs/evidence/local-playback/ac11-linux-20261126/late-successor.rb PATH_TO_UNINSTALLED_EARPH_ENGINE",
+  "observed": "Both owners prepared the same stereo DFF at zero source bits. Each refused unmute, accepted the PCM append and failed on the appended track with consent revoked. Both exited cleanly. Neither capture file was created.",
+  "runs": [
+    {
+      "policy": "strict_preservation",
+      "dff_sha256": "56a203fe08270c96600e995a9f9de3309ee7f1189a2ef1fabbbc970fe5f562f8",
+      "wav_sha256": "d6000edba5190f5499d0fb774ddbbb47f60e4214dcbb4380b3a904e7eff2a26a",
+      "prepared_transport": "buffering",
+      "prepared": {
+        "source_format": {
+          "bit_rate_hz": 2822400,
+          "channels": "stereo"
+        },
+        "source_entry_id": "local-1",
+        "source_position_bits": 0,
+        "total_source_bits": 32768,
+        "qualification": "unverified",
+        "output": null
+      },
+      "unmute": {
+        "status": "rejected",
+        "error": {
+          "code": "SAFETY_POLICY_BLOCKED",
+          "message": "DSD endpoint qualification is unavailable"
+        }
+      },
+      "append": {
+        "status": "applied",
+        "revision": 8
+      },
+      "terminal": {
+        "transport": "failed",
+        "muted": true,
+        "error": "FORMAT_UNSUPPORTED",
+        "output_consented": false,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        }
+      },
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "bit_rate_hz": 2822400,
+              "channels": "stereo"
+            },
+            "state": "dsd_ready",
+            "total_source_bits": 32768
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "code": "FORMAT_UNSUPPORTED",
+            "state": "failed"
+          }
+        }
+      ],
+      "capture_created": false,
+      "owner_exit": 0
+    },
+    {
+      "policy": "compatible_conversion",
+      "dff_sha256": "56a203fe08270c96600e995a9f9de3309ee7f1189a2ef1fabbbc970fe5f562f8",
+      "wav_sha256": "d6000edba5190f5499d0fb774ddbbb47f60e4214dcbb4380b3a904e7eff2a26a",
+      "prepared_transport": "buffering",
+      "prepared": {
+        "source_format": {
+          "bit_rate_hz": 2822400,
+          "channels": "stereo"
+        },
+        "source_entry_id": "local-1",
+        "source_position_bits": 0,
+        "total_source_bits": 32768,
+        "qualification": "unverified",
+        "output": null
+      },
+      "unmute": {
+        "status": "rejected",
+        "error": {
+          "code": "SAFETY_POLICY_BLOCKED",
+          "message": "DSD endpoint qualification is unavailable"
+        }
+      },
+      "append": {
+        "status": "applied",
+        "revision": 8
+      },
+      "terminal": {
+        "transport": "failed",
+        "muted": true,
+        "error": "FORMAT_UNSUPPORTED",
+        "output_consented": false,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        }
+      },
+      "queue": [
+        {
+          "id": "local-1",
+          "status": {
+            "format": {
+              "bit_rate_hz": 2822400,
+              "channels": "stereo"
+            },
+            "state": "dsd_ready",
+            "total_source_bits": 32768
+          }
+        },
+        {
+          "id": "local-2",
+          "status": {
+            "code": "FORMAT_UNSUPPORTED",
+            "state": "failed"
+          }
+        }
+      ],
+      "capture_created": false,
+      "owner_exit": 0
+    }
+  ],
+  "limits": [
+    "The new observations cover live successor validation while held muted, before DSD submission. The two requests used earph-engine request.",
+    "The PCM reopen delay applies when the backend replaces an open output. The DSD source never obtained submission authority and never opened an output to replace.",
+    "The November 24 transition records cover prequeued DSD-to-PCM refusal and delayed PCM rate/layout reopening in each policy. The November 26 PCM-to-DFF record covers the other direction after actual PCM submission.",
+    "An audible or submitted DSD-to-PCM or PCM-to-DSD transition, a native mode switch, and hardware relock remain unobserved. No DSD conversion was requested."
+  ]
+}
