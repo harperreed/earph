@@ -154,7 +154,8 @@
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
         "evidence/release/plain-pcm-progress-linux-20261126.json",
-        "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json"
+        "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
       ]
     },
     {
@@ -1733,7 +1734,8 @@
         "evidence/packaging/compiled-features-linux-20261126/verification.json",
         "evidence/packaging/embedded-font-assets-20261126.json",
         "evidence/packaging/native-package-linkage-20261126.json",
-        "evidence/packaging/nested-native-notices-20261126.json"
+        "evidence/packaging/nested-native-notices-20261126.json",
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
       ]
     },
     {
@@ -1826,7 +1828,8 @@
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
-        "evidence/release/plain-pcm-progress-linux-20261126.json"
+        "evidence/release/plain-pcm-progress-linux-20261126.json",
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
       ]
     },
     {
@@ -1987,7 +1990,8 @@
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
         "evidence/release/plain-pcm-progress-linux-20261126.json",
-        "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json"
+        "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2799,7 +2803,8 @@
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
-        "evidence/release/plain-pcm-progress-linux-20261126.json"
+        "evidence/release/plain-pcm-progress-linux-20261126.json",
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
@@ -2975,7 +2980,8 @@
         "evidence/packaging/compiled-features-linux-20261126/verification.json",
         "evidence/packaging/embedded-font-assets-20261126.json",
         "evidence/packaging/native-package-linkage-20261126.json",
-        "evidence/packaging/nested-native-notices-20261126.json"
+        "evidence/packaging/nested-native-notices-20261126.json",
+        "evidence/release/prepared-graph-and-native-notices-linux-20261126.json"
       ],
       "requirement_ids": [
         "REL-01",

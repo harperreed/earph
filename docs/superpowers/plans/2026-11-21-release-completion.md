@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The prepared-graph and notice build passed 2,285 top-level Linux Rust tests, two nested cases and 39 Sendspin cases. The same source passed 18 targeted Mac tests and all 23 native desktop stages. [Integrated qualification](../../evidence/release/prepared-graph-and-native-notices-linux-20261126.json)
+- Both platforms imported 192 generated EQ presets and reproduced all 674 filter settings. All 192 incomplete presets received a typed refusal. [Cross-platform correction corpus](../../evidence/safety/generated-correction-roundtrips-20261126.json)
 - The native Mac and Linux packages now include four nested notices from the locked AWS-LC and ring archives. Both package verifiers passed, and the recipient notice bytes matched the archives. [Native code and recipient notices](../../evidence/packaging/nested-native-notices-20261126.json)
 - The PCM progress change passed 2,283 top-level Linux Rust tests and 39 Sendspin cases. On Mac, the first update still allocated until the owner prepared its progress mutex before spawning the worker. The corrected Mac source passed 17 targeted Rust tests and all 23 desktop stages. [PCM progress qualification](../../evidence/release/plain-pcm-progress-linux-20261126.json)
 - The Mac queue trial measured controller adoption. An AppKit probe found no readable pixels in the natural draw. Measuring painted-window latency remains open. [Mac draw observation](../../evidence/desktop/window-surface-feasibility-macos-20261126.json)
