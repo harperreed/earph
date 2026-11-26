@@ -316,3 +316,50 @@ fn body_deadline_expires_and_queued_tickets_cannot_reply_after_shutdown() {
     assert!(!pending.is_live());
     assert!(!pending.respond(Ok(&[])));
 }
+
+#[test]
+fn all_service_unsubscribes_queue_together_and_stop_still_runs_first() {
+    use earph_network::upnp::{IncomingRequest, Service};
+
+    let server = server();
+    let mut unsubscribes = Vec::new();
+    for service in Service::ALL {
+        let mut socket = connect(&server);
+        let slug = service.slug();
+        write!(socket, "UNSUBSCRIBE /upnp/{slug}/events HTTP/1.1\r\nHost: fixture\r\nSID: uuid:{slug}\r\nContent-Length: 0\r\n\r\n").unwrap();
+        unsubscribes.push(socket);
+    }
+    let mut stop = connect(&server);
+    stop.write_all(&post("Stop", "<InstanceID>0</InstanceID>"))
+        .unwrap();
+
+    // The owner has not polled while the controller closes its three subscriptions.
+    let expected = unsubscribes.len() + 1;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while server.stats().queued < expected && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(
+        server.stats().queued,
+        expected,
+        "pending unsubscribes and Stop"
+    );
+    let Some(IncomingRequest::Action(action)) = server.try_recv_incoming() else {
+        panic!("expected priority Stop");
+    };
+    assert_eq!(action.request().name(), "Stop");
+    assert!(action.respond(Ok(&[])));
+    assert!(read(stop).starts_with("HTTP/1.1 200"));
+
+    for _ in &unsubscribes {
+        let Some(IncomingRequest::Subscription(ticket)) = server.try_recv_incoming() else {
+            panic!("expected queued unsubscribe");
+        };
+        // These synthetic SIDs have no owner subscription.
+        assert!(ticket.respond(Err(412)));
+    }
+    for socket in unsubscribes {
+        assert!(read(socket).starts_with("HTTP/1.1 412"));
+    }
+    shutdown(server);
+}

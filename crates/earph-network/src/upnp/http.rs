@@ -175,7 +175,9 @@ impl HttpSurface {
             .build()?;
         let (stop, budget) = (Arc::new(AtomicBool::new(false)), Budget::new());
         let (subscriptions_tx, subscriptions) = mpsc::sync_channel(4);
-        let (subscription_lifecycle_tx, subscription_lifecycle) = mpsc::sync_channel(2);
+        // A controller can unsubscribe from every advertised service in one batch.
+        let (subscription_lifecycle_tx, subscription_lifecycle) =
+            mpsc::sync_channel(Service::ALL.len());
         let (completions_tx, completions) = mpsc::sync_channel(16);
         let completion_credits = Arc::new(AtomicUsize::new(0));
         let (general_tx, general) = mpsc::sync_channel(14);
