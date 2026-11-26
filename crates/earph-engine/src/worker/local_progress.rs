@@ -101,10 +101,20 @@ pub(super) enum Sample {
 }
 
 // One worker publishes and invalidates samples. The host only takes them.
-#[derive(Default)]
 pub(crate) struct LocalProgress {
     pub(super) slot: Mutex<Option<(Epochs, Sample)>>,
     valid: AtomicBool,
+}
+impl Default for LocalProgress {
+    fn default() -> Self {
+        let slot = Mutex::new(None);
+        // Darwin allocates the native mutex on first lock. Prepare it before the worker starts.
+        drop(slot.try_lock().expect("new progress slot is uncontended"));
+        Self {
+            slot,
+            valid: AtomicBool::new(false),
+        }
+    }
 }
 impl LocalProgress {
     pub(super) fn publish(&self, sample: impl FnOnce() -> (Epochs, LocalPlaybackObservation)) {
