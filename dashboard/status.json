@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T13:43:04.200Z",
-  "headline": "The packaged Ubuntu player recovered the selected track and played all 384,000 frames.",
-  "focus": "The same candidate is undergoing a fresh Linux build and workspace check after an existing Rust type failed to resolve in the reused build cache. DSD allocations at startup and track changes still need measurement.",
-  "summary": "Integration candidate fc99838 and local main 2b3f5b0 both pass 34 of 59 requirements and 24 of 41 scenarios. The Ubuntu package trial used the earlier b5fed78 build and a private ALSA software output.",
+  "updated_at": "2026-11-26T14:16:05.828Z",
+  "headline": "Local main passed the combined playback checks and the unsigned Mac ZIP trial.",
+  "focus": "Next are profile switching in the Ubuntu package and allocation measurements during DSD track changes. Darwin kernel reporting is being qualified separately at 731c48e.",
+  "summary": "Local main at 04f44dd passes 34 of 59 requirements and 24 of 41 scenarios. Every remaining item has partial evidence. The index covers 337 records and 876 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Linux and Mac passed on the same source revision",
+      "detail": "Source 91afd2f passed 2,328 top-level Linux Rust tests, two nested results and 39 Sendspin process cases. The two installer interruption sweeps have separate guest evidence. macOS passed 22 focused Rust cases and all 24 native desktop stages."
+    },
     {
       "title": "All 32 warmed DSD packet fills and 32 native submissions recorded zero renderer allocations or frees",
       "detail": "The Linux test measured the renderer during warmed playback. Decoder work, startup and track changes have separate costs."
@@ -1735,6 +1739,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The extracted recipient ZIP passed its Mac package trial",
+      "detail": "The unsigned, uninstalled archive contained 29 members. Its SHA-256 digest was 657d748848eb7d474eee313443d351d7bda8e95369e1221ce35d4eb33942ee85. Signing and installed-copy qualification remain open."
+    },
     {
       "title": "The Ubuntu window kept its selected track after Stop",
       "detail": "The operator recovered from an unavailable output, selected and approved the private software route, and played all 384,000 frames. The measured package predates the newer gain and arming controls."
