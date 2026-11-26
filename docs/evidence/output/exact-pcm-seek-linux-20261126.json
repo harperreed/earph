@@ -8,7 +8,8 @@
   ],
   "acceptance_ids": [
     "AC-09",
-    "AC-21"
+    "AC-21",
+    "AC-04"
   ],
   "source_commit": "9d643437b230b8523eefba07d3d63a9861a4dad8",
   "scope": "Private Linux ALSA file-to-null client. Exact stereo PCM conversion with a source-domain seek while paused.",
@@ -93,5 +94,89 @@
     "The captures use the same DSP implementation through two distinct paths.",
     "The file plugin exposes the ALSA client format. Device mode and audible position remain unknown.",
     "The result includes the graph startup and tail. The source and output frame counts have different time bases."
-  ]
+  ],
+  "expert_override": {
+    "source_commit": "85104b7d645c3b55a278e01392ee1e33dd81a304",
+    "engine_sha256": "ce142976cc576ad6ae68ca7a46e0cdf834bbb7d41b33f000c9fa0cadde2808d2",
+    "profile_sha256": "06fce1d5d4917c953de22701d091dba1ae51c9daac403e0f5a3384884f4ba26b",
+    "policy": "expert_override",
+    "refusal_without_authored_conversion": {
+      "code": "FORMAT_UNSUPPORTED",
+      "message": "authored graph output sample rate differs from the exact PCM target"
+    },
+    "approved_graph_sha256": "4681fe3e8d3db55e698408bf881c39b09af05b4cfdf358efac748003aa5800eb",
+    "signal_path": {
+      "source": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 44100
+      },
+      "destination": {
+        "channels": "stereo",
+        "representation": "signed24",
+        "sample_rate_hz": 96000
+      },
+      "client": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 96000
+      },
+      "device": null,
+      "conversions": [
+        {
+          "dither": null,
+          "kind": "sample_format",
+          "reason": "float64_graph_processing"
+        },
+        {
+          "dither": null,
+          "kind": "sample_rate",
+          "reason": "authored_graph_node"
+        },
+        {
+          "dither": null,
+          "kind": "sample_rate",
+          "reason": "authored_graph_node"
+        },
+        {
+          "dither": "none_by_quantization_policy",
+          "kind": "sample_format",
+          "reason": "integer_native_output"
+        }
+      ]
+    },
+    "submitted_frames": 18172,
+    "capture_sha256": "50390d6db222b4ebc03232af1755ae839ca5433235b9755c0686bd16f51195f1",
+    "differences_from_reference": 0
+  },
+  "requirements": {
+    "OUT-06": "pass",
+    "PLAY-02": "partial"
+  },
+  "acceptance": {
+    "AC-04": "partial",
+    "AC-09": "partial",
+    "AC-21": "partial"
+  },
+  "policy_qualification": {
+    "strict": {
+      "outcome": "The strict profile refused a changed sample rate with FIDELITY_POLICY_CONFLICT. Direct output requires an observed matching hardware mode.",
+      "tests": [
+        "strict_profile_refuses_an_exact_target_at_a_different_rate",
+        "exact_target_requires_native_evidence_at_the_promised_boundary"
+      ],
+      "evidence": "docs/evidence/output/exact-profile-output-20261126.json"
+    },
+    "compatible": {
+      "outcome": "A generic quantizer did not authorize a width change. The authored conversions delivered the requested rate and width. A failed reopen retained the prior profile, revoked consent and emitted no PCM.",
+      "evidence": "docs/evidence/output/exact-profile-output-20261126.json"
+    },
+    "expert": {
+      "outcome": "The owner explained the rejected manual target. Its signal path identified the two authored rate changes and the output quantizer. The independent file comparison covered every sample after seek.",
+      "observations": "expert_override"
+    },
+    "boundary": "OUT-06 covers software negotiation policy. Physical preservation and the real device matrix under AC-04 and AC-21 remain partial."
+  }
 }
