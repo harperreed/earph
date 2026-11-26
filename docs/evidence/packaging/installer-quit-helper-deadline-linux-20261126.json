@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "scope": "The Linux installer applies its five-second deadline to the installed quit helper it starts in a disposable prefix.",
+  "source_commit": "88427f67ab8c4c9738ab5889160c62a2975cb304",
+  "baseline_commit": "ed31f20553437af8bfcf6b7239a82f3b99e2f253",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": ["REL-03"],
+  "acceptance_ids": ["AC-50"],
+  "platform": "Linux x86-64, Rust 1.98.1",
+  "tests": [
+    "cargo test --offline --locked -p earph-harness --test package_install a_stalled_player_is_reaped_and_the_running_owner_and_prefix_survive -- --exact --test-threads=1",
+    "cargo test --offline --locked -p earph-harness --test package_install command_line_prints_plans_results_and_structured_refusals -- --exact --test-threads=1"
+  ],
+  "fixture": "A package with runnable fixture binaries was installed in a new private prefix. A separate fixture owner waited for the player to request shutdown. The stalled player recorded its own PID outside the prefix and would expire after nine seconds.",
+  "observations": [
+    "The baseline returned only the generic running-owner error after the helper expired. The regression failed on that diagnostic.",
+    "A CLI uninstall dry-run with --stop-owner returned planned. It never started the helper.",
+    "A real uninstall through the installer library refused with a helper timeout after at least five seconds. The calling process remained alive and the helper PID was absent from /proc, including zombie state.",
+    "The same owner process was still running after refusal. Every file in the prefix had the original digest. The comparison excludes the empty installer lock file.",
+    "After the fixture allowed a normal quit, CLI uninstall succeeded and the same fixture owner exited successfully.",
+    "The separate real CLI check passed its install, dry-run, refusal and uninstall cases."
+  ],
+  "digests_sha256": {
+    "installer_source": "39c13891cdab43d7c7a3d73f1fd7c93fab371e8276462ec1ea64a48ec84cee5e",
+    "integration_test_source": "1df779c069dbf83987c6a520e5aea723259f134d693fd0c4e9033af54d618108",
+    "failing_regression_log": "7eb032a55f3e68d3126389ff2888c13fe52a82010b87815c44ea1ce1a6172c99",
+    "passing_regression_log": "5f5b8dcf1c23ba2213943a84c5b73b2bf57224afa0130d652244ba4ae87e74b9",
+    "passing_cli_log": "37afa92d48ea534001963952d1549cc3eda527352a76c207598f9c8666600678"
+  },
+  "limits": [
+    "This test used disposable fixture executables and an isolated Linux prefix. Real user installations and packaged macOS behavior remain separate.",
+    "The deadline covers the helper. A responsive helper is followed by the existing five-second wait for installed processes to exit.",
+    "The regression did not exercise storage power loss or either guest interruption suite."
+  ]
+}
