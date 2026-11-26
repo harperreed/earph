@@ -986,6 +986,62 @@ mod tests {
     use super::*;
 
     #[test]
+    fn audioqueue_release_callback_counts_only_its_registered_buffer_without_heap_work() {
+        use crate::playback::tests::allocations::{AllocationCounts, tracked};
+
+        let producer = crate::playback::tests::producer(PlaybackRoute::Float32Compatibility);
+        let mut samples = [0_f32; 4];
+        let mut buffer = aq::AudioQueueBuffer {
+            mAudioDataBytesCapacity: size_of_val(&samples) as u32,
+            mAudioData: NonNull::from(&mut samples).cast(),
+            mAudioDataByteSize: size_of_val(&samples) as u32,
+            mUserData: ptr::without_provenance_mut(1),
+            mPacketDescriptionCapacity: 0,
+            mPacketDescriptions: ptr::null(),
+            mPacketDescriptionCount: 0,
+        };
+        let context = Context {
+            ring: producer.ring.clone(),
+            slots: Slots::new(2, 2, producer.ring.fault),
+            buffers: Box::new([AtomicPtr::new(&mut buffer)]),
+            drain: Drain::new(),
+        };
+        let return_buffer = |returned: &mut aq::AudioQueueBuffer| {
+            let (_, counts) = tracked(|| {
+                // SAFETY: Both objects live through the call. The release callback ignores the queue.
+                unsafe {
+                    released(
+                        ptr::from_ref(&context).cast_mut().cast(),
+                        ptr::null_mut(),
+                        returned,
+                    )
+                }
+            });
+            assert_eq!(counts, AllocationCounts::default());
+        };
+        for cycle in 0..32 {
+            let frames = 1 + cycle % 2;
+            assert!(context.slots.claim(0, frames).unwrap());
+            return_buffer(&mut buffer);
+        }
+        assert_eq!(context.slots.acquired.load(Ordering::Acquire), 48);
+        assert_eq!(context.slots.callbacks.load(Ordering::Acquire), 32);
+        assert!(!context.ring.fault.is_set());
+
+        // The copied SDK metadata names the same slot, but this buffer was never registered.
+        assert!(context.slots.claim(0, 2).unwrap());
+        let mut foreign = buffer;
+        return_buffer(&mut foreign);
+        assert_eq!(
+            context.ring.fault.detail().unwrap().reason,
+            OutputFaultReason::CallbackBufferPointer
+        );
+        assert_eq!(context.slots.acquired.load(Ordering::Acquire), 48);
+        assert_eq!(context.slots.callbacks.load(Ordering::Acquire), 32);
+        assert!(!context.slots.claim(0, 2).unwrap());
+    }
+
+    #[test]
     fn queue_reservation_survives_uncertain_disposal_and_releases_after_confirmed_disposal() {
         for closed in [true, false] {
             let (producer, reservation) =
