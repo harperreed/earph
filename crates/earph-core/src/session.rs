@@ -2510,6 +2510,34 @@ impl Session {
         Ok(())
     }
     pub fn advance(&mut self, event: EngineEvent) -> Result<(), EngineError> {
+        self.advance_event(
+            event,
+            "local playback failed; explicit recovery is required",
+        )
+    }
+
+    /// Retain the worker's reason in the failed request while applying the normal safety transition.
+    pub fn fail_local_playback(
+        &mut self,
+        epochs: Epochs,
+        monotonic_ns: u64,
+        error: EngineError,
+    ) -> Result<(), EngineError> {
+        self.advance_event(
+            EngineEvent {
+                epochs,
+                monotonic_ns,
+                kind: EngineEventKind::LocalFailed { code: error.code },
+            },
+            error.message,
+        )
+    }
+
+    fn advance_event(
+        &mut self,
+        event: EngineEvent,
+        failure_message: &'static str,
+    ) -> Result<(), EngineError> {
         if matches!(
             self.state.source,
             Some(SourceKind::HttpFlac | SourceKind::Sendspin)
@@ -2710,8 +2738,7 @@ impl Session {
                 completion = Some((ReceiptStatus::Applied, None, None));
             }
             EngineEventKind::LocalFailed { code } => {
-                let error =
-                    EngineError::new(code, "local playback failed; explicit recovery is required");
+                let error = EngineError::new(code, failure_message);
                 graph_completion_error = Some(error);
                 next.device_epoch = next_counter(next.device_epoch)?;
                 next.audible_position_frames = None;

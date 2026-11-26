@@ -2105,6 +2105,13 @@ fn executable_missing_source_publishes_an_item_failure_and_stays_muted() {
     assert_eq!(status["code"], "ASSET_INVALID", "{status}");
     let receipt = controller.send(&request);
     assert_eq!(receipt["receipt"]["status"], "failed", "{receipt}");
+    assert!(
+        receipt["receipt"]["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("File not found"),
+        "{receipt}"
+    );
     assert_no_capture(&capture);
     controller.apply(json!({"method":"owner.shutdown"}));
 }

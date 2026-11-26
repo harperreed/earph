@@ -83,13 +83,18 @@ fn wav_integer_samples_frames_and_seek_are_exact() {
 
 #[test]
 fn missing_truncated_and_multichannel_files_fail_with_typed_errors() {
-    assert_eq!(
-        LocalFile::open(&directory().join("absent"), Epochs::default())
-            .err()
-            .unwrap()
-            .code,
-        ErrorCode::AssetInvalid
-    );
+    let missing = LocalFile::open(&directory().join("absent"), Epochs::default())
+        .err()
+        .unwrap();
+    assert_eq!(missing.code, ErrorCode::AssetInvalid);
+    assert!(missing.message.contains("File not found"), "{missing}");
+    let unreadable = wave("empty.wav", 16, 2, 4);
+    std::fs::write(&unreadable, []).unwrap();
+    let invalid = LocalFile::open(&unreadable, Epochs::default())
+        .err()
+        .unwrap();
+    assert_eq!(invalid.code, ErrorCode::AssetInvalid);
+    assert_ne!(missing.message, invalid.message);
     let multi = wave("six-channel.wav", 24, 6, 40);
     assert_eq!(
         LocalFile::open(&multi, Epochs::default())

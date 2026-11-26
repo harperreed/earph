@@ -194,6 +194,65 @@ fn action(
 }
 
 #[test]
+fn listening_status_keeps_controls_visible_and_reveals_the_exact_owner_on_request() {
+    let owner = Owner::start();
+    let mut controller = GuiController::new();
+    controller.handle(UiIntent::Attach {
+        runtime: owner.runtime.to_str().unwrap().into(),
+    });
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !controller.queue_edit_available() {
+        controller.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(2));
+    }
+    let owner_id = owner.state().owner_id.unwrap();
+    let has_owner = |tree: &egui::accesskit::TreeUpdate| {
+        tree.nodes.iter().any(|(_, node)| {
+            node.label()
+                .or_else(|| node.value())
+                .is_some_and(|s| s.starts_with("Owner: ") && s.contains(owner_id.as_str()))
+        })
+    };
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(controller);
+    let first = draw_frame(&context, &mut app, vec![]);
+    assert!(
+        !has_owner(&first),
+        "The listening view exposes internal IDs"
+    );
+    for control in ["Add a track to play", "Mute", "Stop"] {
+        named(&first, control);
+    }
+    let click = action(
+        &first,
+        named(&first, "Playback details"),
+        egui::accesskit::Action::Click,
+        None,
+    );
+    let open = draw_frame(&context, &mut app, vec![click]);
+    assert!(has_owner(&open));
+    let click = action(
+        &open,
+        named(&open, "Queue"),
+        egui::accesskit::Action::Click,
+        None,
+    );
+    let queue = draw_frame(&context, &mut app, vec![click]);
+    let play = named(&queue, "Play");
+    assert!(
+        queue
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == play)
+            .unwrap()
+            .1
+            .is_disabled()
+    );
+}
+
+#[test]
 fn signal_path_keeps_missing_playback_facts_unknown_after_real_owner_observation() {
     let owner = Owner::start();
     let before = owner.state();

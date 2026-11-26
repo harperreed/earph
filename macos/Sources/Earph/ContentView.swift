@@ -83,19 +83,23 @@ struct ContentView: View {
                 }
                 Divider()
                 HStack {
-                    if !store.flag("connected") { Text(store.flag("busy") ? "Connecting…" : "Not connected") }
-                    if let status = store.value("playback_action_status").string, !status.isEmpty {
+                    if !store.flag("connected") {
+                        Text(store.flag("busy") ? "Connecting…" : "Not connected")
+                    } else if let status = store.value("playback_action_status").string, !status.isEmpty {
                         Text(status)
                     } else if let transport = store.snapshot?.state["transport"].string {
                         Text(transport.capitalized)
                     }
-                    if store.snapshot?.showsPlaybackProgress == true { ProgressView().controlSize(.small) }
+                    if store.flag("connected"), store.snapshot?.showsPlaybackProgress == true { ProgressView().controlSize(.small) }
                     if let warning = store.value("observation_error").string {
                         Text("Refreshing music…").help(warning)
                     }
                     Spacer()
-                    if store.snapshot?.state["muted"].bool == true { Text("Muted") }
-                    else if store.snapshot?.state["software_gain_zero"].bool == true { Text("Silent") }
+                    if store.flag("connected"), let state = store.snapshot?.state {
+                        if state["muted"].bool {
+                            if store.value("playback_action_status").string != "Muted" { Text("Muted") }
+                        } else if state["software_gain_zero"].bool { Text("Silent") }
+                    }
                     if !store.flag("attached"), !store.flag("busy") {
                         Button("Retry Connection") { store.connectAutomatically() }
                     }

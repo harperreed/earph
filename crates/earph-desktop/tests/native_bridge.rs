@@ -68,9 +68,43 @@ fn native_product_play_reports_missing_setup_without_granting_output_or_starting
             .is_some_and(|s| s.contains("approve an output"))
     );
     assert_eq!(after["flags"]["play_local_pending"], false);
-    assert!(after["playback_action_status"].is_string());
+    assert_eq!(after["playback_action_status"], "Add a track to play");
     assert!(owner.state().session_id.is_none());
     assert!(owner.state().output.is_none());
+    for (command, expected) in [
+        (
+            json!({"method":"queue.append", "path":"/example/song.wav"}),
+            "Choose an audio output",
+        ),
+        (
+            json!({"method":"output.select","output":{
+                "backend":"alsa","route":"system","endpoint":"unopened","device_id":"test-output","profile_id":"phones",
+                "period_frames":64,"buffer_frames":256,"volume_mode":"software","fidelity":"strict_preservation"
+            }}),
+            "Approve your audio output",
+        ),
+        (
+            json!({"method":"output.consent","device_id":"test-output","profile_id":"phones"}),
+            "Ready to play",
+        ),
+    ] {
+        let request = earph_desktop::Request::mutation(
+            earph_core::ids::RequestId::new(unique()).unwrap(),
+            &owner.state(),
+            serde_json::from_value(command).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            matches!(owner.client().request(&request).unwrap(), earph_desktop::Reply::Receipt(r) if r.status == earph_desktop::ReplyStatus::Applied)
+        );
+        send(&controller, json!({"version":1,"kind":"refresh"}));
+        let revision = owner.state().revision;
+        let read = wait(&controller, |s| {
+            s["state"]["revision"] == revision && s["flags"]["queue_edit_available"] == true
+        });
+        assert_eq!(read["playback_action_status"], expected);
+    }
+    assert!(owner.state().muted && owner.state().session_id.is_none());
     send(&controller, json!({"version":1,"kind":"close_controller"}));
     wait(&controller, |s| s["flags"]["ready_to_close"] == true);
     owner.stop();

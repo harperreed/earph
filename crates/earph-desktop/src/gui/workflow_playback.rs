@@ -189,6 +189,9 @@ impl GuiController {
         self.local_play.is_some()
     }
     pub fn playback_action_status(&self) -> &'static str {
+        let Some(state) = self.state().filter(|_| self.connected()) else {
+            return "Not connected";
+        };
         match self.local_play.as_ref().map(|play| &play.stage) {
             Some(
                 PlayStage::Preflight(PlayMutation::Unmute)
@@ -205,16 +208,29 @@ impl GuiController {
                 },
             ) => "Resuming playback",
             Some(_) => "Preparing playback",
-            None => match self.state().map(|state| (state.transport, state.muted)) {
-                Some((TransportView::Playing, true)) => "Muted",
-                Some((TransportView::Playing, false)) => "Playing",
-                Some((TransportView::Paused, _)) => "Paused",
-                Some((TransportView::Failed, _)) => "Playback unavailable",
-                Some((TransportView::Preparing | TransportView::Buffering, _)) => {
-                    "Preparing playback"
+            None => match (state.transport, state.muted) {
+                (TransportView::Playing, true) => "Muted",
+                (TransportView::Playing, false) => "Playing",
+                (TransportView::Paused, _) => "Paused",
+                (TransportView::Failed, _) => "Playback unavailable",
+                (TransportView::Preparing | TransportView::Buffering, _) => "Preparing playback",
+                (TransportView::Suspended, _) => "Playback interrupted",
+                (TransportView::Reconfiguring, _) => "Changing audio settings",
+                (TransportView::Draining, _) => "Finishing playback",
+                (TransportView::Idle, _) => {
+                    let Some(queue) = self.queue().filter(|_| !self.queue_stale()) else {
+                        return "Loading queue";
+                    };
+                    if queue.entries.is_empty() {
+                        "Add a track to play"
+                    } else if state.output.is_none() {
+                        "Choose an audio output"
+                    } else if !state.output_consented {
+                        "Approve your audio output"
+                    } else {
+                        "Ready to play"
+                    }
                 }
-                Some(_) => "Ready to play",
-                None => "Not connected",
             },
         }
     }
@@ -505,6 +521,14 @@ impl GuiController {
         }
         let Some(target) = play.target.as_ref() else {
             if matches!(phase, PlayMutation::Select) {
+                // Start uses the owner's selection. Only this exact Select receipt establishes it.
+                if state.revision != minimum_revision {
+                    self.refresh = true;
+                    self.error = Some(
+                        "Playback changed. Check the selected track and press Play again.".into(),
+                    );
+                    return;
+                }
                 self.continue_local_play(play, state, PlayMutation::Start);
                 return;
             }

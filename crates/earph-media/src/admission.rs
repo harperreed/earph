@@ -25,7 +25,7 @@ pub fn is_dsd(path: &Path) -> Result<bool, EngineError> {
 }
 
 pub(crate) fn open_regular(path: &Path) -> Result<File, EngineError> {
-    if !std::fs::metadata(path).map_err(|_| INVALID)?.is_file() {
+    if !std::fs::metadata(path).map_err(open_error)?.is_file() {
         return Err(INVALID);
     }
     let fd = rustix::fs::open(
@@ -33,13 +33,24 @@ pub(crate) fn open_regular(path: &Path) -> Result<File, EngineError> {
         rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::CLOEXEC,
         rustix::fs::Mode::empty(),
     )
-    .map_err(|_| INVALID)?;
+    .map_err(|error| open_error(error.into()))?;
     let file = File::from(fd);
     let metadata = file.metadata().map_err(|_| INVALID)?;
     if !metadata.is_file() {
         return Err(INVALID);
     }
     Ok(file)
+}
+
+fn open_error(error: std::io::Error) -> EngineError {
+    if error.kind() == std::io::ErrorKind::NotFound {
+        EngineError::new(
+            INVALID.code,
+            "File not found. Locate the file and add it to the queue again.",
+        )
+    } else {
+        INVALID
+    }
 }
 
 fn preflight(file: &mut File, file_len: u64) -> Result<(), EngineError> {
