@@ -26,14 +26,18 @@ fn held_lane_leaves_other_pcm_seekable_and_skips_a_cancelled_successor() {
     let live = Arc::new(AtomicBool::new(false));
     let epochs = Epochs::default().next_session().unwrap();
     let mut held = pool.open(0, impulse(), epochs, live.clone());
-    let (_, frames, first) = until(|| held.ready().unwrap());
+    let local_decode::Ready {
+        total_frames: frames,
+        first,
+        ..
+    } = until(|| held.ready().unwrap());
     assert_eq!(frames, 8);
     assert_eq!(first.unwrap().integer_sample(0), Some(4096));
     let cancelled = Arc::new(AtomicBool::new(false));
     let mut stale = pool.open(0, impulse(), epochs, cancelled.clone());
     assert!(stale.ready().unwrap().is_none());
     let mut current = pool.open(1, impulse(), epochs, live.clone());
-    let (_, _, first) = until(|| current.ready().unwrap());
+    let first = until(|| current.ready().unwrap()).first;
     assert_eq!(first.unwrap().integer_sample(1), Some(-2048));
     until(|| matches!(current.poll().unwrap(), Poll::End).then_some(()));
     let sought = epochs.next_stream().unwrap();
@@ -62,7 +66,7 @@ fn held_lane_leaves_other_pcm_seekable_and_skips_a_cancelled_successor() {
     let mut replacement = pool.open(0, impulse(), sought, live);
     assert!(replacement.ready().unwrap().is_none());
     drop(held);
-    let (_, _, first) = until(|| replacement.ready().unwrap());
+    let first = until(|| replacement.ready().unwrap()).first;
     let block = first.unwrap();
     assert_eq!(
         (block.header().epochs, block.integer_sample(0)),
@@ -270,7 +274,7 @@ fn retired_reader_leaves_no_unread_reply_in_the_next_lanes_epoch() {
     let first_epoch = Epochs::default().next_session().unwrap();
     let cancel = Arc::new(AtomicBool::new(false));
     let mut retired = pool.open(0, impulse(), first_epoch, cancel.clone());
-    let (_, _, first) = until(|| retired.ready().unwrap());
+    let first = until(|| retired.ready().unwrap()).first;
     let held = first.unwrap();
 
     let second_epoch = first_epoch.next_stream().unwrap();
@@ -282,7 +286,7 @@ fn retired_reader_leaves_no_unread_reply_in_the_next_lanes_epoch() {
     drop(pending);
     drop(held);
 
-    let (_, _, first) = until(|| replacement.ready().unwrap());
+    let first = until(|| replacement.ready().unwrap()).first;
     let first = first.unwrap();
     assert_eq!(first.header().epochs, second_epoch);
     assert_eq!(first.header().frame_count, 8);

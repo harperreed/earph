@@ -90,6 +90,18 @@ The worker then opens the output in that epoch: a pause holds the next track, a 
 A cancel or Stop that arrives while the output is closed opens no new output.
 The Core Audio activity counters also restart, because a new output instance owns them.
 
+### Track titles and artists
+
+When Earph opens a local PCM track, it reads the embedded title and artist.
+This also applies to the next track when Earph prepares it.
+The queue shows the filename until a title is available.
+Track details retain the file path.
+
+Controllers can request `queue.display` with the same offset and limit as `queue.get`.
+The reply contains the queue page and a `labels` map keyed by entry ID.
+Each label contains a nullable `title` and `artist`, each limited to 256 UTF-8 bytes.
+Restarting clears the observed tags. Earph reads them again when it opens the file.
+
 ### A track that cannot play
 
 For WAV, FLAC and AIFF playback, Earph checks the next track while the current one plays.
@@ -100,6 +112,7 @@ The current track plays to the end, then the queue stops at the track that needs
 |---|---|---|
 | The file moved after you added it. | Add it again from its new location. | `ASSET_INVALID` |
 | The file is damaged or incomplete. | Try a fresh copy. | `ASSET_INVALID` |
+| The track is a local MP3 or AAC file. Earph’s local player currently supports WAV, FLAC and AIFF for ordinary playback. | Open a supported copy of the track. | `FORMAT_UNSUPPORTED` |
 | Earph cannot decode this file. For example, a WAV can contain six channels. | Choose a mono or stereo WAV, FLAC or AIFF with 16-, 24- or 32-bit integer samples. | `FORMAT_UNSUPPORTED` |
 | Your headphones disconnected, or the output cannot play the track’s format. | Reconnect them or choose a compatible device in **Output**. | Backend code, such as `DEVICE_UNAVAILABLE` |
 | The next track’s format conflicts with your playback profile or DSP settings. | Select a compatible profile or prepare the DSP graph for that track. | `FIDELITY_POLICY_CONFLICT` |
