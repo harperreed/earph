@@ -30,3 +30,7 @@ Run `/usr/bin/python3 observe-macos.py` in that directory.
 The probe must confirm the private Foundation home before the package starts.
 The operator checks the engine's executable and its locked runtime file, then uses the packaged CLI to quit.
 It terminates only its own GUI after checking the owner's exit. The result is in `observation.json`.
+
+For the explicit runtime trial, run the same observer with `--explicit-runtime` in a fresh directory.
+The native app and packaged CLI then receive the same `EARPH_RUNTIME`.
+The observer checks that the default owner directory was never created.

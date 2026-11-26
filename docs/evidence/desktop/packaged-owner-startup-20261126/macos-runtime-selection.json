@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-50"
+  ],
+  "source_commit": "3f15ec0c5be027b67d9cbc213406c7074f967a30",
+  "scope": "The native Mac application selects an explicitly configured private runtime. Its default remains the existing Foundation home path.",
+  "macos": "arm64 macOS 27.2.1",
+  "package": {
+    "manifest_sha256": "a013039cb54370d9982fc037a71e26ebce0de534b2e7723fd4d9ba74e9a11d6c",
+    "products_sha256": {
+      "desktop": "cf9f81c7b43cf097f7352c9d4a3a9abb015dab88b9cd432fa0d277fe4a5cabcc",
+      "engine": "42aaf600d49aeb61faca244ca525ccf30678c76fff192e7d88d84941ca18db7c",
+      "player": "eccf0217d0adb73857dc1389d4172448dfc20935a802a1bb826525281366f00a",
+      "credential_helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766"
+    },
+    "files": 29,
+    "signing": "unsigned"
+  },
+  "trials": {
+    "selected": {
+      "observation_sha256": "844d14dee0f089316caf887ad98981176792ddc8fd47e05ebbcc6a7e254ec2ba",
+      "choice": "environment",
+      "cli_routing": "EARPH_RUNTIME alone",
+      "matching_engine_children": 1,
+      "transport": "idle",
+      "revision": 0,
+      "muted": true,
+      "output": null,
+      "output_consent": false,
+      "owner_quit_confirmed": true
+    },
+    "default": {
+      "observation_sha256": "a97ca521ed2f7e52c87c18ffb9cb3d944e0e10bf610ebe4cf61d388e4ad42326",
+      "choice": "app_default",
+      "cli_routing": "explicit --runtime to the app default",
+      "matching_engine_children": 1,
+      "transport": "idle",
+      "revision": 0,
+      "muted": true,
+      "output": null,
+      "output_consent": false,
+      "owner_quit_confirmed": true
+    }
+  },
+  "operator_sha256": "4f8f89288c1159e6932e5abf6e8c5e1751fc226e48bb2dc63ab33fce0f3c8be4",
+  "native": {
+    "desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "owner_integration": "A window in attach-only mode observed the exact existing owner ID through the environment path. Store Quit stopped that owner. The integration case formerly assigned its runtime field by hand.",
+    "red_log_sha256": "3de1d1965e9b2ee7e1d994ed370fcc0174d25f2216880d6902d0fa033233c5ab",
+    "green_artifacts_sha256": "21a6b30ae864d1e6b8b19ee44f74bea4c0d9c7779120e902475f4f3bb97137b6",
+    "native_results_sha256": "d4a1ba3903f250e73515cdec0f89cfe6e35ea5ddc25a86f64c60d6b4754ff44b"
+  },
+  "limits": [
+    "The installed player and user homes stayed outside both private package trials. Neither trial selected an output.",
+    "The packaged CLI stopped its owner, and the observer then terminated only its own idle window. The separate native controller test exercised window Quit.",
+    "When EARPH_RUNTIME is unset, the standalone CLI retains ~/.earph-cli and the native Mac application retains ~/.earph."
+  ]
+}
