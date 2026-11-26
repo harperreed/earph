@@ -137,7 +137,8 @@
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
-        "evidence/foundation/compatible-queue-join-linux-20261126.json"
+        "evidence/foundation/compatible-queue-join-linux-20261126.json",
+        "evidence/coreaudio/ac05-macos-20261126/allocation-report.json"
       ]
     },
     {
@@ -1869,7 +1870,8 @@
       "status": "partial",
       "evidence": [
         "evidence/foundation/verification.json",
-        "evidence/foundation/compatible-queue-join-linux-20261126.json"
+        "evidence/foundation/compatible-queue-join-linux-20261126.json",
+        "evidence/coreaudio/ac05-macos-20261126/allocation-report.json"
       ],
       "requirement_ids": [
         "ARCH-05",
