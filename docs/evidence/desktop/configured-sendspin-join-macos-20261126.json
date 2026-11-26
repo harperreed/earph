@@ -93,5 +93,29 @@
     "Swift classified pending states from receipt fixtures. The real owner produced a terminal rejection.",
     "This run used an uninstalled native build. It does not qualify packaged first-run setup, discovery, pairing, or hardware.",
     "The AppKit tests clicked native buttons within their own windows. They did not exercise VoiceOver or system accessibility permissions."
-  ]
+  ],
+  "integrated_verification": {
+    "source_commit": "b2df663773afc9fd7dc42035453d21bc20c9de0d",
+    "source_checkout": "Verified clean before and after the native run.",
+    "build_target": "arm64-apple-macosx26.0",
+    "passed": [
+      "The native bridge admitted only the idle, approved player target and retained the owner's refusal.",
+      "The pure Swift presentation and owned AppKit click tests passed.",
+      "The SwiftUI click reached the unconfigured owner with the same request and result recorded above.",
+      "The in-memory Mac worker reported one deadline miss and a finite CPU load after a complete period. Queue depth and underruns stayed unsupported."
+    ],
+    "products_sha256": {
+      "presentation": "13fe95eecea904c88851173dd254780932b9198b78bfb71a1806633a3050b95f",
+      "earph-desktop": "7da8281273c91e9c87310f4d488f21406a844ce850ecd21607bae14b706a338e",
+      "view-check": "bdc58cf87a0fc3a48219d8534558098bf936bbb4f3a1e5b13ef2c89a69d7ba56",
+      "batch-check": "4d698c22fd708cab7ce603d39d331d6a0d5020b4048704090f2c5ed161b2ff54",
+      "lib/libearph_desktop.a": "aab86cc697b1e92a5c22a59831b3bafb3502658351fb5bc131dc34505235a3e9",
+      "earph-engine": "f22de6b416a207c4f6b070935f7beeb40bb37a4ab6281d6f910d4f47c199aa13"
+    },
+    "owner_snapshot_sha256": "d7f915ee5ef987a09c265f7ecfb4c1848d586cef58ae2eaec9a26cd16128eba9",
+    "log_sha256": {
+      "rust": "876706f3454ec022ce59bc515892fd8837a9c8f5c72c0c58894d83e346726016",
+      "swift": "b308a3de7cd5348891ae572d9f411924cd62b8b640a3050b516ce00125af6e7d"
+    }
+  }
 }
