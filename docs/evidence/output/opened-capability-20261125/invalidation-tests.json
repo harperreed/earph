@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-25",
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "status": "partial",
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "evidence_id": "opened-pcm-reload-20261125",
+  "provenance": "capability-provenance.json",
+  "findings": {
+    "while_48000_open": {
+      "freshness": "current",
+      "reason": "negotiation_matches",
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "environment_sha256": "f56550cc6b28ca6b471ef544ff73f3d95351b58b05192e34bc80c18ae2978dcf"
+    },
+    "after_stop": {
+      "freshness": "unknown",
+      "reason": "incomplete_observation",
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "environment_sha256": "f56550cc6b28ca6b471ef544ff73f3d95351b58b05192e34bc80c18ae2978dcf"
+    },
+    "while_only_44100_open": {
+      "freshness": "unknown",
+      "reason": "incomplete_observation",
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "environment_sha256": "f56550cc6b28ca6b471ef544ff73f3d95351b58b05192e34bc80c18ae2978dcf"
+    },
+    "after_owner_restart_with_no_output": {
+      "freshness": "unknown",
+      "reason": "incomplete_observation",
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "environment_sha256": "f56550cc6b28ca6b471ef544ff73f3d95351b58b05192e34bc80c18ae2978dcf"
+    },
+    "after_simulated_environment_change": {
+      "freshness": "stale",
+      "reason": "environment_changed",
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "environment_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  },
+  "procedure": [
+    "The owner saved an ALSA advertisement and negotiated 48 kHz with a muted local session. Recording the open pinned the current owner, session, revision and device epoch.",
+    "Separate record requests supplied a different endpoint, route, session or epoch. The owner rejected each. A comparison for an unrecorded format returned no_record.",
+    "After Stop, a new record request was rejected. Muted playback then negotiated 44.1 kHz. Both format receipts survived under different keys for the same endpoint.",
+    "After orderly restart, an idle owner returned the original receipt with incomplete_observation. The advertisement remained current.",
+    "With the owner stopped, the test substituted a fixture digest for the saved 48 kHz environment. A fresh owner reported environment_changed. Comparison preserved the fixture bytes."
+  ],
+  "validation": {
+    "core_level_and_scope": {
+      "passed": 8,
+      "log_sha256": "417836561bc238bc27262b01fa4256cd41ca1352a1df7e1adfe84be8f1e64b3b"
+    },
+    "engine_native_and_advertised": {
+      "passed": 4,
+      "log_sha256": "a9a99382f548696c888f3c4a477272e6cdaede4f9579eaf46583e2995a12651d"
+    },
+    "desktop_bound_compare": {
+      "passed": 1,
+      "log_sha256": "e0549391721eadca270eac5e3bdc3e8c2cfc52d5e869e4a7dadcb6f7c822ebe5"
+    },
+    "desktop_default_and_projection": {
+      "passed": 7,
+      "log_sha256": "274e26c8bf50efe167fa4c9571107bf29ca2e5a5cf4dce5d106b421e5a140635"
+    },
+    "pinned_completion": {
+      "passed": 1,
+      "log_sha256": "1f79a3ee957ca09a018b4515f4a70d4872f5711dd19f3dbc691715630be618fc"
+    },
+    "private_owner_formats_and_reload": {
+      "passed": 1,
+      "log_sha256": "b0e5f93824c510d7c0dc78eb2f46e93baa26c44f0125c0cfb54349f10c6421e4"
+    }
+  },
+  "baseline_failure": "On fc3fe61, the same real muted owner exposed the negotiated format and rejected the new record action with ASSET_INVALID.",
+  "baseline_log_sha256": "e75bea9bb0c5f2b823870a0c1fc8c402d5cde5bbbab3bf50a43d6981d433545e",
+  "strict_clippy_log_sha256": "57fc5e6c40a10588f7bc88c7d591c142a88a65ffdc88d65ea3a8c202495ad64a",
+  "limits": [
+    "The test changed the saved environment digest. It did not change the running OS, driver or device. It reloaded evidence storage without activating a saved profile.",
+    "A matching environment alone does not establish a live open. Idle readback reported unknown freshness and retained the prior observation."
+  ]
+}

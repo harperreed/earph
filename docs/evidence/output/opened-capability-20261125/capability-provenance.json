@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-25",
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "status": "partial",
+  "acceptance": {
+    "AC-23": "partial"
+  },
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "evidence_id": "opened-pcm-owner-20261125",
+  "code_commit": "663e356a5117f31cbae02066aea11c5d5f94b696",
+  "test": "earph-engine --test service_playback opened_evidence_requires_current_negotiation_and_reloads_without_output",
+  "producer": "An uninstalled Linux owner negotiated two local stereo 24-bit WAV files through ALSA file-to-null. The owner stayed muted throughout.",
+  "compiled_build": {
+    "cargo_profile_class": {
+      "unavailable_reason": null,
+      "value": "debug"
+    },
+    "commit": {
+      "unavailable_reason": null,
+      "value": "fc3fe614a9da629ed2beca510b428cde548e0ef7"
+    },
+    "compiler": {
+      "unavailable_reason": null,
+      "value": {
+        "channel": "stable",
+        "commit": {
+          "unavailable_reason": null,
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985"
+        },
+        "major": 1,
+        "minor": 98,
+        "patch": 1
+      }
+    },
+    "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+    "input_set_version": 1,
+    "producer": "engine_package",
+    "source_dirty": {
+      "unavailable_reason": null,
+      "value": true
+    },
+    "source_inputs_sha256": "5d234676979b0ca1ad33b2ba6fa1d8e6a0dd24ed8f8771280ea68b65dee46687",
+    "target": {
+      "unavailable_reason": null,
+      "value": "x86_64-unknown-linux-gnu"
+    }
+  },
+  "executable_sha256": "bb4db5644ea5a7917202f04cf1ed355dd349c4f41232f4ce63e4a71e63f799a8",
+  "provenance_note": "The receipt identifies the dirty pre-commit Linux build. The committed source includes the same changes and a formatter-only module ordering edit.",
+  "advertised": {
+    "backend": "alsa",
+    "endpoint_sha256": "8a392e1796357202d26cceaf4ceba468e7f1d13346fe9b561727c35cf6a3967c",
+    "environment_sha256": "36bd696869f6d8f8df0d64ee4cc99046bf1c94d0dbcdef5bdb4066ce76488d4f",
+    "level": "advertised",
+    "observation_sha256": "a542724110f2be3bea633fa0cdc0f4b663c6dc177699c7cb2b4613e0535cc6d6",
+    "observed_at_unix_ms": 1795652089564,
+    "read_boundary": "alsa_pcm_hints"
+  },
+  "opened_formats": [
+    {
+      "backend": "alsa",
+      "binding_sha256": "c2d7100cc98c90d9a906b02cb0fb9c1d524de37d5a673afc75d01c8243164725",
+      "client_format": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000
+      },
+      "device_epoch": 1,
+      "device_format": null,
+      "device_identity_sha256": null,
+      "endpoint_sha256": "8a392e1796357202d26cceaf4ceba468e7f1d13346fe9b561727c35cf6a3967c",
+      "environment_sha256": "f56550cc6b28ca6b471ef544ff73f3d95351b58b05192e34bc80c18ae2978dcf",
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "level": "opened",
+      "observed_at_unix_ms": 1795652089634,
+      "read_boundary": "alsa_client_negotiation",
+      "route": "system"
+    },
+    {
+      "backend": "alsa",
+      "binding_sha256": "d29f6285973335eee9dba3a223b50704501754b5d617c5936cf1e7b8d74a7750",
+      "client_format": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 44100
+      },
+      "device_epoch": 2,
+      "device_format": null,
+      "device_identity_sha256": null,
+      "endpoint_sha256": "8a392e1796357202d26cceaf4ceba468e7f1d13346fe9b561727c35cf6a3967c",
+      "environment_sha256": "f56550cc6b28ca6b471ef544ff73f3d95351b58b05192e34bc80c18ae2978dcf",
+      "epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "format_sha256": "4f88e2ed591823f5c16e037bb2c8f45254517790f329e8f67a1043afd189915c",
+      "level": "opened",
+      "observed_at_unix_ms": 1795652090248,
+      "read_boundary": "alsa_client_negotiation",
+      "route": "system"
+    }
+  ],
+  "capture_bytes": 0,
+  "negotiation_boundary": "ALSA client format; the system route reported no device format or native identity.",
+  "receipt_bundle_sha256": "66d2d1bf514e1453139e04ad2bd468dc267732050a00f04448746a8a8830e7e0",
+  "limits": [
+    "The owner retained advertised and native-opened facts separately. A record action consumed the owner observation without opening or exercising the endpoint.",
+    "The test covered locally opened PCM on a Linux software endpoint. It provides no exercised or independently measured signal evidence. Physical devices, CoreAudio, DSD and network playback were outside this run."
+  ]
+}
