@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T10:25:13.914Z",
-  "headline": "Local PCM decoding moved off the render thread. Joining two tracks still allocates there.",
-  "focus": "The Ubuntu 24.04 reference package is building. The frozen desktop still fails to load on Ubuntu 24.04 and Debian 13.6. Real-time qualification remains open at compatible track changes.",
-  "summary": "Local main at c2eec1f passes 34 of 59 requirements and 24 of 41 scenarios. A single-track run measured zero render-thread allocations, frees or source reads across 1,540 calls. The evidence index covers 303 records and 756 links.",
+  "updated_at": "2026-11-26T10:55:08.791Z",
+  "headline": "The Ubuntu-built desktop opened on all three tested Linux distributions.",
+  "focus": "The next distribution check is attaching the packaged GUI to the running owner. The compatible PCM join still needs whole-step verification of its allocation fix.",
+  "summary": "Local main at 84f6386 passes 34 of 59 requirements and 24 of 41 scenarios. The replacement package resolves the earlier glibc startup failure on the tested roots. The evidence index covers 308 records and 768 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Fixed-rate graph latency refusals passed on Linux and macOS",
+      "detail": "The checks cover refusing an over-limit graph before allocation or profile activation. Linux passed 2,295 top-level Rust tests, two nested results and 39 Sendspin process checks. macOS passed two focused latency tests and all 23 native desktop stages."
+    },
     {
       "title": "Linux and macOS verified the decoder handoff",
       "detail": "Linux passed 2,295 top-level Rust tests, two nested results and 39 Sendspin process checks. macOS passed the decoder tests and all 23 native desktop stages on the same code. The shared Linux run excluded the two installer interruption sweeps already qualified in disposable guests."
@@ -1670,8 +1674,8 @@
   ],
   "pending": [
     {
-      "title": "The frozen desktop package requires glibc 2.43",
-      "detail": "The desktop imports atan2f@GLIBC_2.43. It failed to load on Ubuntu 24.04 and Debian 13.6. Rebuilding and checking the actual recipient package on the intended Linux baselines remains a distribution blocker."
+      "title": "Verify that the packaged GUI attaches to the owner",
+      "detail": "Ubuntu 24.04.5, Debian 13.6 and Ubuntu 26.04.1 each displayed an Earph window. Separate CLI reads confirmed one idle, muted owner on each system. Each owner quit cleanly. GUI attachment remains open."
     },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
@@ -1683,6 +1687,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "A package built on Ubuntu 24.04 cleared the desktop startup blocker",
+      "detail": "The previous desktop needed glibc 2.43 for atan2f. The replacement uses the older symbol available on all three tested systems. The checks used private windows and silent owners."
+    },
     {
       "title": "Two compatible tracks reached the private output sample for sample",
       "detail": "The capture matched all 98,305 stereo frames. Reserving the second track took 11 render-thread allocations. The call that retired the first track and began writing the second took six allocations and five frees. All eight waiting calls had zero allocations and frees."
