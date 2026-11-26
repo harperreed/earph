@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-02"
+  ],
+  "acceptance_ids": [],
+  "scope": "The first-party pinned player advertised and exercised its single format and both supported player controls against the named server. AC-16 remains partial in the linked transcript.",
+  "protocol": "Sendspin/spec@9d2f15ee8f172c67ce00dc0d9f6603c3b1030d9f",
+  "peer_reference": "Sendspin/aiosendspin@692831b07bc453a38d5a39a16ee566141547bfa1",
+  "peer_version_observed": "10.2.1",
+  "rust_sdk_comparison_only": "Sendspin/sendspin-rs@fce4c78e0833e8046f333f978fb972d31548a6c7",
+  "server_version_observed": "2.10.12",
+  "server_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+  "private_client_image": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+  "earph": {
+    "source_commit": "1c14d43e2bec437f2922476c45f29e4a641d7ef3",
+    "source_inputs_sha256": "c50a81ee59ae7206fb7c1ea5f146442af01fbd1a4ccd5e53d06d50c70b469bed",
+    "owner_sha256": "89c616711e6c73d41aa9032daa039a3b62d95af778c00a55f98e6844beaa80da",
+    "cli_sha256": "7d2545bd6f8235fc1654f84cc89e8c3538c4a5e07dcb6ae333893a7ee5d029e7",
+    "helper_sha256": "a2190d109707dd036e44e3f69fa40bd692ce59c62e77ffc2ecbc88d05867ea61"
+  },
+  "tested_offer": [
+    {
+      "codec": "pcm",
+      "channels": 2,
+      "sample_rate": 48000,
+      "bit_depth": 16
+    }
+  ],
+  "tested_controls": [
+    "volume",
+    "mute"
+  ],
+  "outcome": "Four stream starts used the sole offer. Earph applied volume 65 and mute true, then mute false and volume 100.",
+  "references": [
+    {
+      "path": "docs/evidence/network/ac16-linux-20261126/sendspin-transcript.json",
+      "sha256": "5647d12b749b8f06d9f3e2ec5e4c3502d5d8335d15fda9046520ab6c436be841"
+    },
+    {
+      "path": "docs/evidence/release/dependency-protocol-pins-20261124.json",
+      "sha256": "566f411cdbc8b150c94741e12a62434c91b54b72b78e8888c76aea5c204be083"
+    },
+    {
+      "path": "crates/earph-sendspin/src/lib.rs",
+      "sha256": "8e0187929432ca70c0c3bc74c332977acd4c4645bc081b776ffc6a62c1e72674"
+    },
+    {
+      "path": "crates/earph-sendspin/src/player.rs",
+      "sha256": "a309bd311795035584180faf44bb6497b5df14092b9c7be185b81d2e3356f6c6"
+    },
+    {
+      "path": "docs/evidence/network/ac19-linux-20261126/queue-authority-events.json",
+      "sha256": "7921fb22e90a5e95ab4051a6b2867db12e0ae357e201c9a71ac361339aff5a20"
+    }
+  ]
+}

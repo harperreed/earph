@@ -1,0 +1,444 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": [
+    "SRC-02",
+    "SRC-05"
+  ],
+  "acceptance_ids": [
+    "AC-16"
+  ],
+  "scope": "Real Linux owner, pinned Music Assistant server and generated media. Earph took an explicit numeric URL. An independent DNS-SD browser measured the server announcement.",
+  "topology": "Disposable isolated internal bridge, no published ports, read-only containers and no device mounts. A new private D-Bus and Secret Service held synthetic pairing data in tmpfs. The paced ALSA file-over-null route fed the capture.",
+  "peer": {
+    "name": "server",
+    "version": "2.10.12",
+    "aiosendspin": "10.2.1"
+  },
+  "discovery": {
+    "service": "_sendspin-server._tcp.local.",
+    "matches_private_server": true,
+    "port": 8927,
+    "path": "/sendspin"
+  },
+  "pairing": {
+    "method": "Native earph sendspin init, token and pair with explicit server URL. The provider paired the test player. Earph explicitly started the source.",
+    "server_confirmed": true,
+    "reconnect": {
+      "name": "reconnected",
+      "same_player": true,
+      "paired": true
+    }
+  },
+  "hello": {
+    "name": "hello",
+    "roles": [
+      "player@v1",
+      "controller@v1"
+    ],
+    "active_roles": [
+      "player@v1",
+      "controller@v1"
+    ],
+    "formats": [
+      {
+        "codec": "pcm",
+        "channels": 2,
+        "sample_rate": 48000,
+        "bit_depth": 16
+      }
+    ],
+    "paired": true,
+    "hello_player_commands": null,
+    "player_state_commands": []
+  },
+  "client_state_commands": [
+    "volume",
+    "mute"
+  ],
+  "source_fixtures": [
+    {
+      "file": "a.wav",
+      "codec": "pcm_s16le",
+      "hz": 44100,
+      "channels": 2,
+      "depth": 16,
+      "seconds": 32,
+      "marker_hz": [
+        750
+      ],
+      "sha256": "33e628bd74195ce9b112b6f618a01b992aecd1f6472c23e3dafa2d658a79bf41"
+    },
+    {
+      "file": "b.flac",
+      "codec": "flac",
+      "hz": 96000,
+      "channels": 2,
+      "depth": 24,
+      "seconds": 32,
+      "marker_hz": [
+        1500,
+        2250
+      ],
+      "sha256": "7f176b283414afc9c77dd0031656149a13535fd8b1d046135dab8deec5c50897"
+    },
+    {
+      "file": "c.wav",
+      "codec": "pcm_s16le",
+      "hz": 48000,
+      "channels": 2,
+      "depth": 16,
+      "seconds": 32,
+      "marker_hz": [
+        3000
+      ],
+      "sha256": "02b186385818a7559fb9bc71f78673717b5262387020f16fe9c38ec21ecc25bd"
+    }
+  ],
+  "source_boundary": "The FLAC frequency changed at 8 s. Music Assistant sought to 12 s. Earph reported original_format.unknown_reason=not_declared. It reported received and output as 48000 Hz, stereo, signed16 for all three files.",
+  "protocol_observation": "Captured after the real aiosendspin send completed. Omitted unrelated payload fields. Music Assistant Next and Seek used end/start. The explicit clear invoked PushStream.clear() on the active provider stream.",
+  "ordered_protocol": [
+    {
+      "type": "server/activate",
+      "active_roles": []
+    },
+    {
+      "type": "server/activate",
+      "active_roles": []
+    },
+    {
+      "type": "server/activate",
+      "active_roles": [
+        "player@v1",
+        "controller@v1"
+      ]
+    },
+    {
+      "type": "stream/start",
+      "server_transmitted": 472888216619,
+      "player": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "type": "server/command",
+      "player": {
+        "command": "volume",
+        "volume": 65
+      }
+    },
+    {
+      "type": "server/command",
+      "player": {
+        "command": "mute",
+        "mute": true
+      }
+    },
+    {
+      "type": "server/command",
+      "player": {
+        "command": "mute",
+        "mute": false
+      }
+    },
+    {
+      "type": "server/command",
+      "player": {
+        "command": "volume",
+        "volume": 100
+      }
+    },
+    {
+      "type": "stream/end",
+      "roles": [
+        "player"
+      ]
+    },
+    {
+      "type": "stream/start",
+      "server_transmitted": 472891243166,
+      "player": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "type": "stream/clear",
+      "server_transmitted": 472891999298,
+      "roles": [
+        "player"
+      ]
+    },
+    {
+      "type": "stream/end",
+      "roles": [
+        "player"
+      ]
+    },
+    {
+      "type": "stream/start",
+      "server_transmitted": 472892630060,
+      "player": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "type": "stream/end",
+      "roles": [
+        "player"
+      ]
+    },
+    {
+      "type": "server/activate",
+      "active_roles": [
+        "player@v1",
+        "controller@v1"
+      ]
+    },
+    {
+      "type": "stream/start",
+      "server_transmitted": 472902118678,
+      "player": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "type": "stream/end",
+      "roles": [
+        "player"
+      ]
+    }
+  ],
+  "owner_snapshots": [
+    {
+      "stage": "wav",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 79622,
+      "capture_frames": 82622,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 1,
+      "clear_held_frames": null
+    },
+    {
+      "stage": "server-muted",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 95462,
+      "capture_frames": 97862,
+      "reconnects": 0,
+      "server_volume": 65,
+      "server_muted": true,
+      "anchors": 1,
+      "clear_held_frames": null
+    },
+    {
+      "stage": "server-unmuted",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 108662,
+      "capture_frames": 111542,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 1,
+      "clear_held_frames": null
+    },
+    {
+      "stage": "flac",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 216527,
+      "capture_frames": 207809,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 2,
+      "clear_held_frames": null
+    },
+    {
+      "stage": "cleared-flac",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 251525,
+      "capture_frames": 243725,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 3,
+      "clear_held_frames": 0
+    },
+    {
+      "stage": "seeked-flac",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 361767,
+      "capture_frames": 362885,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 4,
+      "clear_held_frames": 0
+    },
+    {
+      "stage": "ended-flac",
+      "transport": "buffering",
+      "source_phase": "preparing",
+      "submitted_frames": 372567,
+      "capture_frames": 372567,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 4,
+      "clear_held_frames": 0
+    },
+    {
+      "stage": "reconnected-idle",
+      "transport": "buffering",
+      "source_phase": "reconnecting",
+      "submitted_frames": 0,
+      "capture_frames": 372567,
+      "reconnects": 0,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 0,
+      "clear_held_frames": null
+    },
+    {
+      "stage": "reconnected-playing",
+      "transport": "playing",
+      "source_phase": "streaming",
+      "submitted_frames": 108979,
+      "capture_frames": 484426,
+      "reconnects": 1,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 1,
+      "clear_held_frames": null
+    },
+    {
+      "stage": "retired",
+      "transport": "idle",
+      "source_phase": "closed",
+      "submitted_frames": 119779,
+      "capture_frames": 492346,
+      "reconnects": 1,
+      "server_volume": 100,
+      "server_muted": false,
+      "anchors": 1,
+      "clear_held_frames": null
+    }
+  ],
+  "capture": {
+    "bytes": 1969384,
+    "sha256": "3e1eff46257a757c81132b036bb7b90be2194d58e2d730b8344ee0d1a4fceea8",
+    "source_and_export_match": true,
+    "channel": "left, from stereo interleaved S16LE",
+    "frequency_method": "Nonoverlapping 1024-frame windows. Classify a marker if its normalized DFT energy is at least 80%. Count exact zero separately. Align each span to the previous snapshot frame.",
+    "windows": [
+      {
+        "stage": "wav",
+        "first_frame": 0,
+        "exclusive_end_frame": 82622,
+        "counts": {
+          "silence": 36,
+          "other": 1,
+          "750": 43
+        }
+      },
+      {
+        "stage": "flac",
+        "first_frame": 82622,
+        "exclusive_end_frame": 207809,
+        "counts": {
+          "750": 69,
+          "other": 3,
+          "silence": 23,
+          "1500": 27
+        }
+      },
+      {
+        "stage": "seeked-flac",
+        "first_frame": 207809,
+        "exclusive_end_frame": 362885,
+        "counts": {
+          "1500": 20,
+          "other": 2,
+          "2250": 118,
+          "silence": 11
+        }
+      },
+      {
+        "stage": "ended-flac",
+        "first_frame": 362885,
+        "exclusive_end_frame": 372567,
+        "counts": {
+          "2250": 9
+        }
+      },
+      {
+        "stage": "reconnected-idle",
+        "first_frame": 372567,
+        "exclusive_end_frame": 372567,
+        "counts": {}
+      },
+      {
+        "stage": "reconnected-playing",
+        "first_frame": 372567,
+        "exclusive_end_frame": 484426,
+        "counts": {
+          "silence": 11,
+          "other": 1,
+          "3000": 97
+        }
+      },
+      {
+        "stage": "retired",
+        "first_frame": 484426,
+        "exclusive_end_frame": 492346,
+        "counts": {
+          "3000": 7
+        }
+      }
+    ]
+  },
+  "result": "The first stream contained 750 Hz. The FLAC produced 1500 Hz before seek and 2250 Hz after seek. No new samples appeared between the ended-stream and reconnected-idle snapshots. The resumed stream produced 97 windows at 3000 Hz. No analyzed resume window matched a previous marker.",
+  "controls_and_queue": {
+    "changed_indices": [
+      1,
+      1,
+      2
+    ],
+    "server_order_unchanged": true,
+    "upstream_gui_and_cli": {
+      "path": "docs/evidence/network/ac19-linux-20261126/queue-authority-events.json",
+      "sha256": "7921fb22e90a5e95ab4051a6b2867db12e0ae357e201c9a71ac361339aff5a20"
+    }
+  },
+  "limits": [
+    "Earph does not yet provide its own service browse command. The independent DNS-SD observation cannot qualify that product feature.",
+    "The input files changed format. The sole negotiated wire format stayed PCM, 48000 Hz, stereo, signed16. FLAC and Opus transport were neither offered nor exercised.",
+    "At the explicit clear the backend reported zero held frames. One reconnect boundary window fell below the 80% threshold.",
+    "The sink was a software file. The owner reported no physical timing qualification."
+  ],
+  "raw_artifact_hashes": {
+    "server_events": "536caebcf9347c4d6ac5e6003058425fccbb21658b8cb3cb42e55ba0cbb8b6a3",
+    "owner_events": "8a3a8d0d1df72524ab228fe00c5970d7fd215df23a587502d6f2924b63d0599f",
+    "marker_analysis": "ec0644dcc04ac810bc172f0144382d3cfce858631f54805157e20b77e0ef6c1f"
+  },
+  "qualification_source": "2a1aa0bde75a75fc5766c8c726329e127f192164"
+}
