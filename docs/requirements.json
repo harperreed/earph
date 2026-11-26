@@ -176,7 +176,8 @@
         "evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json",
         "evidence/foundation/dsd-track-switch-20261126/verification.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
-        "evidence/foundation/dsd-mailbox-switch-20261126/verification.json"
+        "evidence/foundation/dsd-mailbox-switch-20261126/verification.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ]
     },
     {
@@ -1126,7 +1127,8 @@
         "evidence/desktop/driver-gain-form-20261126/verification.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ]
     },
     {
@@ -1433,7 +1435,8 @@
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
         "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ]
     },
     {
@@ -1578,7 +1581,8 @@
         "evidence/desktop/macos-compiled-signal-path-20261126.json",
         "evidence/desktop/rust-compiled-node-details-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/inspector-driver-gain-20261126.json"
+        "evidence/desktop/inspector-driver-gain-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ]
     },
     {
@@ -1932,7 +1936,8 @@
         "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ]
     },
     {
@@ -2115,7 +2120,8 @@
         "evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json",
         "evidence/foundation/dsd-track-switch-20261126/verification.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
-        "evidence/foundation/dsd-mailbox-switch-20261126/verification.json"
+        "evidence/foundation/dsd-mailbox-switch-20261126/verification.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2787,7 +2793,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-01",
@@ -2928,7 +2935,8 @@
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
         "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2952,7 +2960,8 @@
         "evidence/desktop/macos-compiled-signal-path-20261126.json",
         "evidence/desktop/rust-compiled-node-details-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/desktop/inspector-driver-gain-20261126.json"
+        "evidence/desktop/inspector-driver-gain-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ],
       "requirement_ids": [
         "OBS-01",
@@ -2995,7 +3004,8 @@
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/diagnostics/macos-kernel-release-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
