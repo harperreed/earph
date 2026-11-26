@@ -139,7 +139,8 @@
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
-        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
+        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
+        "evidence/foundation/renderer-progress-pressure-macos-20261126.json"
       ]
     },
     {
@@ -233,7 +234,8 @@
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/desktop/native-output-transport-linux-20261119.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
-        "evidence/output/exact-pcm-seek-linux-20261126.json"
+        "evidence/output/exact-pcm-seek-linux-20261126.json",
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
       ]
     },
     {
@@ -713,7 +715,8 @@
         "crates/earph-engine/PLAYBACK.md",
         "evidence/alsa/hardware-ownership.json",
         "evidence/local-playback/linux-canonical-20261118.json",
-        "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json"
+        "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
       ]
     },
     {
@@ -1306,7 +1309,8 @@
         "evidence/desktop/configured-sendspin-join-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
-        "evidence/desktop/macos-signal-path-formats-20261126.json"
+        "evidence/desktop/macos-signal-path-formats-20261126.json",
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
       ]
     },
     {
@@ -1905,7 +1909,8 @@
         "evidence/foundation/verification.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
-        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
+        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
+        "evidence/foundation/renderer-progress-pressure-macos-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -1988,7 +1993,8 @@
       "evidence": [
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
-        "evidence/output/exact-pcm-seek-linux-20261126.json"
+        "evidence/output/exact-pcm-seek-linux-20261126.json",
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-02",
@@ -2109,7 +2115,8 @@
       "status": "partial",
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-06",
@@ -2629,7 +2636,8 @@
         "evidence/desktop/configured-sendspin-join-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
-        "evidence/desktop/macos-signal-path-formats-20261126.json"
+        "evidence/desktop/macos-signal-path-formats-20261126.json",
+        "evidence/desktop/output-recovery-and-cli-position-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"

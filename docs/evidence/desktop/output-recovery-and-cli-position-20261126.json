@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "partial",
+  "requirement_ids": [
+    "OUT-05",
+    "CTL-03",
+    "PLAY-02"
+  ],
+  "acceptance_ids": [
+    "AC-14",
+    "AC-37",
+    "AC-09"
+  ],
+  "linux_source_commit": "64e37079e59b3732ac505f9feb8ca1b0de810f8f",
+  "macos_source_commit": "9565b605caba779dfebabb73075de460e2fd6514",
+  "linux": {
+    "output_recovery": "The actual owner failed to open an absent private ALSA endpoint. It retained the selection, revoked consent, stayed muted and wrote zero bytes. The attached native controller offered output selection and approval. The baseline failed to present recovery choices.",
+    "cli_position": "A second terminal read labeled PCM progress and paused and stopped a real player using private output.",
+    "renderer": "The real SOAP control test passed through the shared worker with a pinned graph."
+  },
+  "macos": {
+    "focused_tests": {
+      "cli": 11,
+      "desktop_recovery": 2,
+      "worker_network": 3
+    },
+    "desktop_stages": 23,
+    "checks": "Strict engine and desktop Clippy and the uninstalled native desktop suite passed. Recovery advice distinguished an output fault from a Sendspin credential failure. CLI tests withheld a stale position when the active queue entry changed."
+  },
+  "limits": [
+    "The tests used private software endpoints. Physical unplug, DAC observation and audio latency remain open.",
+    "The CLI position checks cover local PCM. The native Mac check compiled the shared recovery display. The real failed-open desktop flow ran on Linux."
+  ],
+  "log_sha256": {
+    "recovery.log": "45daa67d3bbce12ec66c04a3ad1df3546a58c1730f79a806008dd0a29461bc14",
+    "cli.log": "aab3bff8c15668fc4ff3fe994623ccd1929ecdbb53e6c2941bbe430565501a84",
+    "renderer.log": "44c9fcb5dd4c6f53e89a9fda49c1bb5a529e9410e1f5a92dc7a33bca0f7066ff",
+    "red.log": "71b5e27938355db8e82a72b7040b6c990ff9291ba46471fea40cca370bed1919",
+    "tests.log": "528c6df4bb7f3a06ab7b591a3717bcd86a016e44794e431501a030d1e5ded2b8",
+    "desktop.log": "b963613adfdd91c90bfa41583949ae2d17e615a57a07a86e3845ef520adc2b96"
+  }
+}

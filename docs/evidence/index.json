@@ -235,6 +235,10 @@
       {
         "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/renderer-progress-pressure-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -318,6 +322,10 @@
       },
       {
         "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -919,6 +927,10 @@
       {
         "record": "docs/evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "scope": "scoped"
       }
     ],
     "OUT-06": [
@@ -1497,6 +1509,10 @@
       {
         "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -1939,6 +1955,10 @@
       {
         "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/renderer-progress-pressure-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -1988,6 +2008,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2050,6 +2074,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-signal-path-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2202,6 +2230,10 @@
       },
       {
         "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/output-recovery-and-cli-position-20261126.json",
         "scope": "scoped"
       }
     ],
