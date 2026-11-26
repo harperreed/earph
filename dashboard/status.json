@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T05:57:02.776Z",
-  "headline": "The corrected Linux check passed with all 39 Sendspin cases.",
-  "focus": "Check the desktop seek controls on Linux. Swift presentation tests and the native macOS check already passed on the next candidate.",
-  "summary": "Local main at 8f33ef1 passes 34 of 59 requirements and 24 of 41 scenarios. Linux verified that a seek stays tied to its queue entry and Sendspin reports progress while a reader holds a reply. macOS verified guarded seeks and playback lifecycle handling.",
+  "updated_at": "2026-11-26T06:06:24.190Z",
+  "headline": "The candidate played all three DSD tracks through a queue edit.",
+  "focus": "Finish the combined Linux and native checks. Physical DSD playback and the PCM/DSD transition scenario remain open.",
+  "summary": "Candidate 7b3ec7a produced all 186 expected carrier frames on a private software output. Both desktop clients sought within the intended entry using PCM frames or DSD bits. Local main at 8f33ef1 and the candidate each pass 34 of 59 requirements and 24 of 41 scenarios.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "A late queue append preserved every expected DSD carrier frame",
+      "detail": "The software worker reproduced the queue lock stall before the fix. With the fix, all three source tracks, including the late append, produced an exact 186-frame capture."
+    },
+    {
+      "title": "Two earlier owner trials finished PCM before refusing DFF",
+      "detail": "On 47709db, each trial delivered all 8,192 PCM frames byte-for-byte, then refused DFF, muted and cleared consent. A separate muted DFF trial prepared 32,816 source bits per channel."
+    },
     {
       "title": "Linux completed the corrected workspace check",
       "detail": "The run exited successfully with 2,266 passing top-level Rust tests, two nested subprocess results and 23 ignored. Both custom Sendspin suites passed all 26 CLI and 13 owner cases. The two installer interruption sweeps still need an isolated host."
@@ -1579,6 +1587,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Desktop seek checks passed and volume controls gained evidence",
+      "detail": "Both desktop clients passed entry-bound PCM and DSD seeks. Separate checks covered concurrent volume and mute controls and preservation of an imported gain cap."
+    },
     {
       "title": "Linux and macOS package contents passed inspection",
       "detail": "Verification covered 28 Linux package entries and 29 macOS entries. The inventory includes 533 notices and 15 MPL archives. Legal review and signing remain open."
