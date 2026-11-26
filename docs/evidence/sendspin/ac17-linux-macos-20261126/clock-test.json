@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "SRC-03"
+  ],
+  "acceptance_ids": [
+    "AC-17"
+  ],
+  "source_commit": "084d3c1e15571cc05991a2cc54f9e62d95e068cd",
+  "executable_sha256": "d833b02d0574ef006a5a949f0a7626a7ce8d8b9075e01ccc9441d2a3d654ff61",
+  "sample_rate_hz": 48000,
+  "timing": "The worker uses a simulated device clock and a paced Sendspin peer. The ALSA file output contains the actual rendered stereo samples.",
+  "method": "Skip stereo zero frames. Interpret each remaining frame as two little-endian u16 values. Its source index equals right \u00d7 65,535 + left \u2212 1. Require nondecreasing indices, the first and last source frames and the complete captured frame count. The native tests also compare the missing and repeated frames against the worker timing counters.",
+  "cases": {
+    "a_source_that_was_not_asked_to_correct_reports_the_drift_and_changes_no_frame": {
+      "clock_ppm": -500,
+      "media_seconds": 6,
+      "correction_requested": false,
+      "sent_frames": 288000,
+      "captured_frames_including_silence": 301434,
+      "silent_frames": 13434,
+      "missing_source_frames": 0,
+      "repeated_source_frames": 0,
+      "capture_sha256": "c35401af11111696103ba4e8451078e019af393260010503b33b837238647e4b",
+      "test_log_sha256": "b9ef9547747f78f7f87be553781ffb8479243613cb5d0d89a773c852d1218473"
+    },
+    "an_output_without_drift_plays_every_frame_unchanged_even_when_asked_to_correct": {
+      "clock_ppm": 0,
+      "media_seconds": 5,
+      "correction_requested": true,
+      "sent_frames": 240000,
+      "captured_frames_including_silence": 253440,
+      "silent_frames": 13440,
+      "missing_source_frames": 0,
+      "repeated_source_frames": 0,
+      "capture_sha256": "5405bc4d99710d24fbbcc57582ad610f6e1db893194e5757d0828a7d99bc19e3",
+      "test_log_sha256": "da7599f7ca583670152a82d8326270a0b4bf20e6c2b36eed7efd58b488aecd62"
+    },
+    "a_slightly_slow_output_is_corrected_after_its_drift_leaves_the_band": {
+      "clock_ppm": -100,
+      "media_seconds": 12,
+      "correction_requested": true,
+      "sent_frames": 576000,
+      "captured_frames_including_silence": 589404,
+      "silent_frames": 13438,
+      "missing_source_frames": 34,
+      "repeated_source_frames": 0,
+      "capture_sha256": "c627b3082ff2f78f25c820b07636d733cea660af37c2942b625988ab9a5a80ba",
+      "test_log_sha256": "3868d9e3482848572d75b62e1b429ebc8513adc285480b02e9794eec1e34923b"
+    },
+    "a_slow_output_drops_single_frames_when_the_start_asked_for_correction": {
+      "clock_ppm": -500,
+      "media_seconds": 8,
+      "correction_requested": true,
+      "sent_frames": 384000,
+      "captured_frames_including_silence": 397285,
+      "silent_frames": 13434,
+      "missing_source_frames": 149,
+      "repeated_source_frames": 0,
+      "capture_sha256": "e4389e7d25350fc6434f0fa8feb1b2491a7f4a7b7a76e63f71314fb14707e83e",
+      "test_log_sha256": "c60d3c2f4d5aa145815c82b45a1c520f4522ac215bab116e7342807e80d2dc0a"
+    },
+    "a_fast_output_repeats_single_frames_when_the_start_asked_for_correction": {
+      "clock_ppm": 500,
+      "media_seconds": 8,
+      "correction_requested": true,
+      "sent_frames": 384000,
+      "captured_frames_including_silence": 397595,
+      "silent_frames": 13445,
+      "missing_source_frames": 0,
+      "repeated_source_frames": 150,
+      "capture_sha256": "09f95a73c4bdad764df02583dbe02b486bf318b8bab8b65647e0484497646480",
+      "test_log_sha256": "c2f45f150f57a75f777a82e95d18c4fd72984f45f3a38b589559e7022353e744"
+    }
+  },
+  "limits": "These are five separate software clock trials. No two physical outputs were recorded simultaneously. The file sink proves frame content and order. It does not measure acoustic offsets, native underruns or the hardware relock interval."
+}

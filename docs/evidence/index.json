@@ -788,6 +788,10 @@
       {
         "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/clock-test.json",
+        "scope": "scoped"
       }
     ],
     "SRC-04": [
@@ -3175,6 +3179,10 @@
       },
       {
         "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ac17-linux-macos-20261126/clock-test.json",
         "scope": "scoped"
       }
     ],

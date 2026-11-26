@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- At −500 and +500 ppm, enabled Sendspin correction dropped 149 and repeated 150 frames respectively. The uncorrected slow clock and corrected zero-drift clock preserved every source frame. Five private ALSA captures matched the worker counters. [Software clocks and captured samples](../../evidence/sendspin/ac17-linux-macos-20261126/clock-test.json)
+
 - The loopback analyzer rejected repeated and backward recorder timestamps on Linux and Mac. It measured 99.99 microseconds per second for a generated +100 ppm clock. Independent output clocks still need a simultaneous capture. [Recorder clock checks](../../evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json)
 
 - In a Linux package directory containing a non-UTF-8 byte, both automatic and manual startup found the adjacent engine. The second owner restored paused and muted. Clicking Quit left zero engines. [Ubuntu operator result](../../evidence/desktop/packaged-owner-startup-20261126/native-package-path.json)

@@ -524,7 +524,8 @@
         "evidence/network/sendspin-player-timeline-20261121.json",
         "docs/sendspin-runtime.md",
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json"
+        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
+        "evidence/sendspin/ac17-linux-macos-20261126/clock-test.json"
       ]
     },
     {
@@ -2335,7 +2336,8 @@
       "status": "partial",
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json"
+        "evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json",
+        "evidence/sendspin/ac17-linux-macos-20261126/clock-test.json"
       ],
       "requirement_ids": [
         "SRC-03",
