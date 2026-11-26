@@ -1455,7 +1455,8 @@
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/desktop/stored-sendspin-server-setup-20261126.json"
       ]
     },
     {
@@ -2983,7 +2984,8 @@
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/desktop/stored-sendspin-server-setup-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
