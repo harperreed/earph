@@ -446,7 +446,28 @@ fn origin(ui: &mut egui::Ui, id: &RequestId, binding: &DiagnosticBinding) {
     ));
     cut(ui, "Observation cut", binding.cut());
 }
-fn compiled_nodes(ui: &mut egui::Ui, nodes: Option<&[DiagnosticNode]>) {
+fn compiled_schedule(
+    ui: &mut egui::Ui,
+    timing: &DiagnosticTiming,
+    nodes: Option<&[DiagnosticNode]>,
+) {
+    if let DiagnosticTiming::Streaming { stages } = timing {
+        ui.strong("Sample rate by stage");
+        for stage in stages {
+            let input = stage.input_format.sample_rate_hz();
+            let label = match stage.kind {
+                DiagnosticStageKind::SameRateIsland => {
+                    format!("Stage {} processes at {input} Hz", stage.alias)
+                }
+                DiagnosticStageKind::Src => format!(
+                    "Stage {} resamples {input} Hz to {} Hz",
+                    stage.alias,
+                    stage.output_format.sample_rate_hz()
+                ),
+            };
+            ui.label(label);
+        }
+    }
     let Some(nodes) = nodes else {
         ui.label("Per-node compiler details were not observed.");
         return;
@@ -515,7 +536,7 @@ fn signal_path(ui: &mut egui::Ui, report: &SignalPathReport) {
                 }
             ));
         }
-        compiled_nodes(ui, resolved.compiled_nodes.as_deref());
+        compiled_schedule(ui, &resolved.timing, resolved.compiled_nodes.as_deref());
         ui.label("Compiler schedule facts do not establish per-node execution.");
         ui.collapsing("Exact resolved compiler facts", |ui| {
             ui.label(serde_json::to_string_pretty(resolved).expect("typed resolved report"));
@@ -856,7 +877,13 @@ mod tests {
             ),
             (
                 "resampling_and_eq",
-                &["Per-node compiler details were not observed."][..],
+                &[
+                    "Stage 1 processes at 48000 Hz",
+                    "Stage 2 resamples 48000 Hz to 44100 Hz",
+                    "Stage 3 resamples 44100 Hz to 48000 Hz",
+                    "Stage 4 processes at 48000 Hz",
+                    "Per-node compiler details were not observed.",
+                ][..],
             ),
         ] {
             let observed = recording["cases"]
@@ -867,8 +894,10 @@ mod tests {
                 .unwrap();
             let nodes: Option<Vec<DiagnosticNode>> =
                 serde_json::from_value(observed["resolved"]["compiled_nodes"].clone()).unwrap();
+            let timing: DiagnosticTiming =
+                serde_json::from_value(observed["resolved"]["timing"].clone()).unwrap();
             let mut output = context.run_ui(egui::RawInput::default(), |ui| {
-                compiled_nodes(ui, nodes.as_deref())
+                compiled_schedule(ui, &timing, nodes.as_deref())
             });
             output.textures_delta.clear();
             let tree = output.platform_output.accesskit_update.unwrap();

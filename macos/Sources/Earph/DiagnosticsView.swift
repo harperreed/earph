@@ -98,6 +98,11 @@ struct SignalPathView: View {
                 ForEach(compiled.conversions.indices, id: \.self) { index in
                     Text(compiled.conversions[index])
                 }
+                if !compiled.rateStages.isEmpty {
+                    Divider()
+                    Text("Sample rate by stage").font(.headline)
+                    ForEach(compiled.rateStages, id: \.self) { Text($0) }
+                }
                 Divider()
                 Text("Compiled nodes").font(.headline)
                 if let status = compiled.nodeStatus { Text(status) }

@@ -116,8 +116,11 @@ struct CompiledSignalPath {
     let nodeStatus: String?
     let conversions: [String]
     let conversionStatus: String?
+    let rateStages: [String]
 
     init(_ resolved: JSONValue) {
+        let timing = resolved["timing"]
+        rateStages = timing["kind"].string == "streaming" ? timing["stages"].array.map(Self.rateStage) : []
         if case .array(let items) = resolved["compiled_nodes"], !items.isEmpty {
             nodes = items.map(Node.init)
             nodeStatus = nil
@@ -135,6 +138,17 @@ struct CompiledSignalPath {
         } else {
             conversions = []
             conversionStatus = "Unknown"
+        }
+    }
+
+    private static func rateStage(_ stage: JSONValue) -> String {
+        let title = "Stage \(stage["alias"].text)"
+        guard let input = stage["input_format"]["sample_rate_hz"].uint,
+              let output = stage["output_format"]["sample_rate_hz"].uint else { return "\(title) rate unknown" }
+        switch stage["kind"].string {
+        case "same_rate_island" where input == output: return "\(title) processes at \(input) Hz"
+        case "src": return "\(title) resamples \(input) Hz to \(output) Hz"
+        default: return "\(title) rate unknown"
         }
     }
 
