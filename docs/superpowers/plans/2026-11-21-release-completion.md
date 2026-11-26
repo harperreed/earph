@@ -10,11 +10,15 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Ubuntu 24.04 build opened on Ubuntu 24.04.5, Debian 13.6 and Ubuntu 26.04.1. On each, the packaged CLI observed one idle, muted owner and confirmed clean Quit. The desktop’s default window stayed disconnected. [Build inputs](../../evidence/packaging/ubuntu-built-runtime-20261126/build.json) · [Packaged startup and shutdown](../../evidence/packaging/ubuntu-built-runtime-20261126.json)
+
+- The graph service rejected an eight-frame delay at a seven-frame limit and accepted it at eight. The refusal names the latency limit and the node. A Linux owner preserved the profile revision on refusal. [Linux and Mac checks](../../evidence/dsp/ac32-linux-20261126/known-latency-refusal.json)
+
 - A two-track join preserved all 98,305 stereo frames. The renderer allocated 11 times to reserve the next track. It allocated six times and freed five during the switch. Eight waits for the decoder had zero heap operations. [Compatible PCM join trace](../../evidence/foundation/compatible-pcm-render-steps-20261126/verification.json)
 
 - The decoder handoff build passed 2,295 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed both native Mac decoder tests and 23 desktop stages. [Combined software qualification](../../evidence/release/local-decoder-handoff-linux-20261126.json)
 
-- The Linux candidate’s desktop imports `atan2f@GLIBC_2.43`. It failed to load on Ubuntu 24.04 and Debian 13.6. With the runtime libraries present on Ubuntu 26.04, the candidate displayed its window. The Linux CI build uses Ubuntu 24.04. [Packaged startup matrix](../../evidence/packaging/linux-package-runtime-abi-20261126.json)
+- The previous Linux candidate’s desktop imports `atan2f@GLIBC_2.43`. It failed to load on Ubuntu 24.04 and Debian 13.6. With the runtime libraries present on Ubuntu 26.04, the candidate displayed its window. The Linux CI build uses Ubuntu 24.04. [Packaged startup matrix](../../evidence/packaging/linux-package-runtime-abi-20261126.json)
 
 - The local PCM decoder handed 98,305 frames to the renderer. Across 1,540 measured steps the renderer made zero Rust allocations, frees or source-file reads. All 393,220 captured bytes matched. [Decoder handoff and full-step trace](../../evidence/foundation/local-pcm-decoder-handoff-20261126.json)
 

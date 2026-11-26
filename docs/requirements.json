@@ -992,7 +992,8 @@
         "evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
         "evidence/dsp/ac32-linux-20261126/endurance.json",
         "evidence/desktop/linux-queue-visibility/active-playback.json",
-        "evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json"
+        "evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
+        "evidence/dsp/ac32-linux-20261126/known-latency-refusal.json"
       ]
     },
     {
@@ -1815,7 +1816,9 @@
         "evidence/packaging/native-v2-20261126/installation-matrix.json",
         "evidence/packaging/installer-interruptions-kvm-linux-20261126.json",
         "evidence/packaging/guest-restart-20261126/verification.json",
-        "evidence/packaging/linux-package-runtime-abi-20261126.json"
+        "evidence/packaging/linux-package-runtime-abi-20261126.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126.json"
       ]
     },
     {
@@ -2649,7 +2652,8 @@
         "evidence/dsp/ac32-linux-20261126/endurance.json",
         "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json",
         "evidence/desktop/linux-queue-visibility/active-playback.json",
-        "evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json"
+        "evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
+        "evidence/dsp/ac32-linux-20261126/known-latency-refusal.json"
       ],
       "requirement_ids": [
         "DSP-08",
@@ -3058,7 +3062,9 @@
         "evidence/packaging/native-v2-20261126/installation-matrix.json",
         "evidence/packaging/installer-interruptions-kvm-linux-20261126.json",
         "evidence/packaging/guest-restart-20261126/verification.json",
-        "evidence/packaging/linux-package-runtime-abi-20261126.json"
+        "evidence/packaging/linux-package-runtime-abi-20261126.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "evidence/packaging/ubuntu-built-runtime-20261126.json"
       ],
       "requirement_ids": [
         "REL-03",

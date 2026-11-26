@@ -1326,6 +1326,10 @@
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -2164,6 +2168,14 @@
       {
         "record": "docs/evidence/packaging/linux-package-runtime-abi-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -2774,6 +2786,14 @@
       {
         "record": "docs/evidence/packaging/linux-package-runtime-abi-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126/build.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/ubuntu-built-runtime-20261126.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-08": [],
@@ -3251,6 +3271,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/prepared-cpu-margin.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
         "scope": "scoped"
       }
     ],

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scope_status": "pass",
+  "evidence_id": "known-latency-refusal-20261126",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "scope": "Actionable fixed-rate graph latency refusal before allocation or profile activation.",
+  "linux": {
+    "source_commit": "dabbc477f14f5882f341c7896cef8ed132dc4fa6",
+    "platform": "Ubuntu 24.04.5 LTS, glibc 2.39, GCC 13.3.0, ALSA development files 1.2.11, xkbcommon 1.6.0",
+    "tests": {
+      "compiler": {
+        "case": "rejects_node_edge_quantum_memory_and_latency_budgets_before_allocation",
+        "sha256": "8a8f2c523ce2a7845375dfadc4c9785b7b09dec16c853808a6a7b69e1b917977"
+      },
+      "graph-service": {
+        "case": "live_profile_with_known_delay_compares_the_exact_frame_ceiling",
+        "sha256": "6e040bd8f881bb312ecbe7741b8f9536b7143bf709d6d9e5282468b2f1f01647"
+      },
+      "profile-owner": {
+        "case": "low_latency_profile_stays_editable_until_its_frame_limit_is_set",
+        "sha256": "1ba76d1f111f53ee0d2ac70d9261adce2a35884247d83c8e4dea809006b43f8e"
+      }
+    }
+  },
+  "macos": {
+    "source_commit": "8e869b64345899ba6db1bf02112c0a8d07f6567c",
+    "platform": "macOS arm64",
+    "logs_sha256": {
+      "platform.log": "c9a4e23203dce00375004d391312842eb9ce0ae728ef683237fb0875d15a2dbe",
+      "compiler.log": "a78008deb42615162059239e5a6552a8417de59483d3f90cbbf31ce7061e197b",
+      "graph.log": "2125ea4d69ee421347a16c9c7ecaa06031d317496f2576bbcb9262b6b4e73fb6",
+      "clippy.log": "a3e81c57abc45f359579526b3e5e2fdb1789abec2b8455b3821e417f3116ca0c",
+      "desktop.log": "045e8861c9f0e2113c8135beffb36ff9b442e503f0e2db333068ca946c801083"
+    },
+    "prior_failure_log_sha256": "532106cf14a653e5b96be41494964d3c97f3a8c083541e4036ec95b2f3284253",
+    "focused_tests_passed": 2,
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ]
+  },
+  "observed": [
+    "An eight-frame delay exceeded the seven-frame profile ceiling. The compiler and graph service identified the offending node and retained RESOURCE_BUDGET_EXCEEDED.",
+    "The graph service accepted the same delay at its exact eight-frame limit.",
+    "The private Linux owner preserved the editable profile revision after the over-budget update. The operator then applied the valid zero-delay graph."
+  ],
+  "limits": [
+    "This compares the known delay in a fixed-rate graph with the saved frame budget. It does not measure device latency or sustained playback."
+  ]
+}

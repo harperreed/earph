@@ -93,7 +93,7 @@ The [reference build](evidence/packaging/ubuntu-built-runtime-20261126/README.md
 
 Check the packaged desktop on a fresh target installation.
 The tested X11 setup needed ALSA, Xcursor, Xfixes and the other libraries listed in the [startup matrix](evidence/packaging/linux-package-runtime-abi-20261126.json).
-A glibc version check alone cannot establish that the window opens.
+The [Ubuntu-built candidate](evidence/packaging/ubuntu-built-runtime-20261126.json) opened its desktop in all three tested X11 environments.
 
 macOS places the same four executables in `Earph.app/Contents/MacOS/`.
 Resources live under `Earph.app/Contents/Resources`.
