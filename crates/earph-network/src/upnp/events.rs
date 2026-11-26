@@ -701,17 +701,19 @@ mod tests {
         entries: [(usize, usize); 512],
         live: usize,
         peak: usize,
+        frees: usize,
         overflow: bool,
     }
-    thread_local! {static ALLOCATIONS:std::cell::RefCell<AllocationTrace>=const{std::cell::RefCell::new(AllocationTrace{enabled:false,entries:[(0,0);512],live:0,peak:0,overflow:false})};}
+    thread_local! {static ALLOCATIONS:std::cell::RefCell<AllocationTrace>=const{std::cell::RefCell::new(AllocationTrace{enabled:false,entries:[(0,0);512],live:0,peak:0,frees:0,overflow:false})};}
     /// Measure only the current thread, after constructing producer and transport fixtures.
-    pub(crate) fn trace_allocations<T>(operation: impl FnOnce() -> T) -> (T, usize, bool) {
+    pub(crate) fn trace_allocations<T>(operation: impl FnOnce() -> T) -> (T, usize, usize, bool) {
         ALLOCATIONS.with(|trace| {
             let mut trace = trace.borrow_mut();
             assert!(!trace.enabled);
             trace.entries.fill((0, 0));
             trace.live = 0;
             trace.peak = 0;
+            trace.frees = 0;
             trace.overflow = false;
             trace.enabled = true;
         });
@@ -724,11 +726,11 @@ mod tests {
         let guard = Disable;
         let result = operation();
         drop(guard);
-        let (peak, overflow) = ALLOCATIONS.with(|trace| {
+        let (peak, frees, overflow) = ALLOCATIONS.with(|trace| {
             let trace = trace.borrow();
-            (trace.peak, trace.overflow)
+            (trace.peak, trace.frees, trace.overflow)
         });
-        (result, peak, overflow)
+        (result, peak, frees, overflow)
     }
     impl AllocationTrace {
         fn remove(&mut self, pointer: usize) {
@@ -777,6 +779,7 @@ mod tests {
             let _ = ALLOCATIONS.try_with(|trace| {
                 let mut t = trace.borrow_mut();
                 if t.enabled {
+                    t.frees += 1;
                     t.remove(pointer as usize);
                 }
             });

@@ -182,6 +182,8 @@ impl DriverLimits {
             self.producer_bytes,
             self.producer_bytes,
             self.event_bytes,
+            // Each admitted event reserves a return slot until Network destroys its payload.
+            self.events * std::mem::size_of::<earph_sendspin::session::SessionEvent>(),
             2 * 100000,
             131072,
             4096,

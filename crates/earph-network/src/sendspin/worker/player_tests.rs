@@ -81,9 +81,8 @@ mod player_tests {
                 }
             }
         }
-        let mut shared = resource_tests::shared();
+        let mut shared = resource_tests::shared_with_limits(DriverLimits::default());
         let inner = Arc::get_mut(&mut shared).unwrap();
-        inner.limits = DriverLimits::default();
         inner.state.get_mut().unwrap().observation.player = Some(PlayerObservation::default());
         let clock = ClockDriver::new(ClockConfiguration {
             domain: crate::sendspin::MonotonicDomain::new(1).unwrap(),
@@ -395,7 +394,8 @@ mod player_tests {
         barrier.wait();
         let mut max_peak = 0;
         for reader in readers {
-            let (seen, peak, overflow) = reader.join().unwrap();
+            let (seen, peak, frees, overflow) = reader.join().unwrap();
+            assert_eq!(frees, 0);
             max_peak = max_peak.max(peak);
             assert_eq!(seen, 8);
             assert!(!overflow);

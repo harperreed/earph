@@ -305,7 +305,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex, MutexGuard, TryLockError,
-        atomic::{AtomicU8, AtomicU64, Ordering},
+        atomic::{AtomicU8, Ordering},
         mpsc,
     },
     thread::{self, JoinHandle},
@@ -395,6 +395,7 @@ struct State {
     observation: Observation,
     commands: VecDeque<Command>,
     events: VecDeque<QueuedEvent>,
+    returned_events: mpsc::Receiver<SessionEvent>,
     cancelled: bool,
     /// The goodbye that the cancelled connection sends before it closes.
     farewell: Option<Farewell>,
@@ -449,27 +450,18 @@ impl Drop for ProducerAdmission<'_> {
         }
     }
 }
-// DriverLimits caps all outstanding leases at 32 entries and one MiB in total.
-// Each return adds one entry in the high half and its bytes in the low half.
-const RETURNED_EVENT: u64 = 1 << 32;
-
 const CLOSE_WITHOUT_GOODBYE: u8 = 1;
 const CLOSE_FOR_USER: u8 = 2;
 const CLOSE_FOR_SHUTDOWN: u8 = 3;
 
 struct Shared {
     requested_close: AtomicU8,
-    returned_event_credits: AtomicU64,
+    return_event: mpsc::SyncSender<SessionEvent>,
     state: Mutex<State>,
     limits: DriverLimits,
     domain: super::MonotonicDomain,
 }
 impl Shared {
-    fn account_event_returns(&self, state: &mut State) {
-        let returned = self.returned_event_credits.swap(0, Ordering::Acquire);
-        state.observation.event_entries -= (returned >> 32) as usize;
-        state.observation.event_bytes -= (returned as u32) as usize;
-    }
     fn lock(&self) -> MutexGuard<'_, State> {
         let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
         if !state.cancelled {
@@ -484,17 +476,19 @@ impl Shared {
                 state.revoke_player();
             }
         }
-        self.account_event_returns(&mut state);
+        // Only the network and control paths take this blocking lock.
+        while let Ok(event) = state.returned_events.try_recv() {
+            state.observation.event_entries -= 1;
+            state.observation.event_bytes -= event_bytes(&event);
+        }
         state
     }
     fn try_lock(&self) -> Result<MutexGuard<'_, State>, DriverError> {
-        let mut state = match self.state.try_lock() {
-            Ok(state) => state,
-            Err(TryLockError::Poisoned(error)) => error.into_inner(),
-            Err(TryLockError::WouldBlock) => return Err(DriverError::Busy),
-        };
-        self.account_event_returns(&mut state);
-        Ok(state)
+        match self.state.try_lock() {
+            Ok(state) => Ok(state),
+            Err(TryLockError::Poisoned(error)) => Ok(error.into_inner()),
+            Err(TryLockError::WouldBlock) => Err(DriverError::Busy),
+        }
     }
     fn request_close(&self, close: u8) {
         // The first caller owns the reason, including cancellation without a goodbye.
@@ -512,11 +506,9 @@ impl Shared {
         });
     }
     fn lease(self: &Arc<Self>, queued: QueuedEvent) -> EventLease {
-        let bytes = event_bytes(&queued.event);
         EventLease {
             event: queued.event,
             shared: self.clone(),
-            bytes,
             player: queued.player,
             player_metadata: queued.player_metadata,
         }
@@ -651,11 +643,12 @@ fn event_bytes(e: &SessionEvent) -> usize {
         _ => 0,
     }
 }
-/// Payload credits remain charged until this lease drops, including while held by a consumer.
+/// Keeps its payload charged until a network or control caller collects the returned event.
+/// The live player owns an observer across each render period, so returning a lease cannot free its payload there.
+/// After retirement, the last owner also destroys the connection and any remaining events.
 pub struct EventLease {
     event: SessionEvent,
     shared: Arc<Shared>,
-    bytes: usize,
     player: Option<PlayerObservation>,
     player_metadata: Option<PlayerMetadata>,
 }
@@ -692,9 +685,12 @@ impl std::fmt::Debug for EventLease {
 }
 impl Drop for EventLease {
     fn drop(&mut self) {
+        // Each admitted event owns one return slot. Shared keeps its receiver alive.
+        let event = std::mem::replace(&mut self.event, SessionEvent::Closed);
         self.shared
-            .returned_event_credits
-            .fetch_add(RETURNED_EVENT + self.bytes as u64, Ordering::Release);
+            .return_event
+            .try_send(event)
+            .expect("a charged event always has a return slot");
     }
 }
 #[derive(Debug)]
@@ -828,14 +824,16 @@ impl SendspinWorker {
         config.protected = config.protected.into_boxed_slice().into_vec();
         let session =
             ClientSession::new(config, clock.domain.milliseconds()).map_err(session_error)?;
+        let (return_event, returned_events) = mpsc::sync_channel(limits.events);
         let shared = Arc::new(Shared {
             requested_close: AtomicU8::new(0),
-            returned_event_credits: AtomicU64::new(0),
+            return_event,
             limits,
             domain: clock.domain.clone(),
             state: Mutex::new(State {
                 commands: VecDeque::new(),
                 events,
+                returned_events,
                 cancelled: false,
                 farewell: None,
                 observation: Observation {
@@ -2091,18 +2089,23 @@ async fn run(
 mod resource_tests {
     use super::*;
     pub(super) fn shared() -> Arc<Shared> {
+        shared_with_limits(DriverLimits {
+            events: 1,
+            event_bytes: 4,
+            ..DriverLimits::default()
+        })
+    }
+    pub(super) fn shared_with_limits(limits: DriverLimits) -> Arc<Shared> {
+        let (return_event, returned_events) = mpsc::sync_channel(limits.events);
         Arc::new(Shared {
             requested_close: AtomicU8::new(0),
-            returned_event_credits: AtomicU64::new(0),
+            return_event,
             domain: super::super::MonotonicDomain::new(1).unwrap(),
-            limits: DriverLimits {
-                events: 1,
-                event_bytes: 4,
-                ..DriverLimits::default()
-            },
+            limits,
             state: Mutex::new(State {
                 commands: VecDeque::new(),
                 events: VecDeque::new(),
+                returned_events,
                 cancelled: false,
                 farewell: None,
                 observation: Observation {
@@ -2342,7 +2345,7 @@ mod resource_tests {
             shared: shared.clone(),
         };
         shared.publish(event()).unwrap();
-        let (_, peak, overflow) = crate::upnp::trace_allocations(|| {
+        let (_, peak, frees, overflow) = crate::upnp::trace_allocations(|| {
             let mut period = observer.player_period();
             let Ok(PlayerPoll::Event(lease)) = period.poll() else {
                 panic!("expected an event")
@@ -2350,11 +2353,15 @@ mod resource_tests {
             assert!(matches!(period.poll(), Ok(PlayerPoll::Ready { .. })));
             let held = shared.lock();
             assert!(matches!(period.poll(), Err(DriverError::Busy)));
+            drop(lease);
             drop(held);
-            lease
         });
         assert_eq!(peak, 0);
+        assert_eq!(frees, 0, "the playback thread freed an event");
         assert!(!overflow);
+        let (observation, _, frees, _) = crate::upnp::trace_allocations(|| observer.observation());
+        assert_eq!((observation.event_entries, observation.event_bytes), (0, 0));
+        assert_eq!(frees, 1, "the network must release the returned body");
     }
     #[test]
     fn player_period_leaves_new_arrivals_in_order_after_its_budget() {
@@ -2478,11 +2485,45 @@ mod resource_tests {
     }
 
     #[test]
+    fn a_lease_remains_readable_after_the_network_owner_joins() {
+        let shared = shared();
+        let connection = Arc::downgrade(&shared);
+        let observer = SendspinObserver {
+            shared: shared.clone(),
+        };
+        let producer = shared.clone();
+        let (finished, done) = mpsc::channel();
+        let (issued, outstanding) = mpsc::channel();
+        let thread = thread::spawn(move || {
+            producer.publish(event()).unwrap();
+            issued.send(observer.next_event().unwrap()).unwrap();
+            finished.send(()).unwrap();
+        });
+        let mut worker = SendspinWorker {
+            active: Some(Job {
+                shared,
+                thread,
+                done,
+            }),
+            ..Default::default()
+        };
+        let lease = outstanding.recv().unwrap();
+        worker.retire().unwrap();
+        let SessionEvent::Unsent(message) = lease.event() else {
+            panic!("expected the queued payload");
+        };
+        assert_eq!(message.body, [42; 4]);
+        drop(lease);
+        assert!(connection.upgrade().is_none());
+    }
+
+    #[test]
     fn multiple_event_returns_keep_entry_and_byte_credit_together() {
-        let mut shared = shared();
-        let limits = &mut Arc::get_mut(&mut shared).unwrap().limits;
-        limits.events = 3;
-        limits.event_bytes = 12;
+        let shared = shared_with_limits(DriverLimits {
+            events: 3,
+            event_bytes: 12,
+            ..DriverLimits::default()
+        });
         let observer = SendspinObserver {
             shared: shared.clone(),
         };
