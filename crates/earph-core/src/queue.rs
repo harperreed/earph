@@ -6,6 +6,7 @@ use crate::{
     ids::{QueueEntryId, increment},
 };
 use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, sync::Arc};
 
 const INVALID: EngineError = EngineError::new(ErrorCode::AssetInvalid, "invalid queue entry");
 const FULL: EngineError =
@@ -36,6 +37,50 @@ pub struct QueueEntry {
     pub status: PreparationStatus,
 }
 
+/// Display text from the selected audio track's embedded tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalTrackLabels {
+    #[serde(deserialize_with = "crate::serde_helpers::nullable")]
+    pub title: Option<String>,
+    #[serde(deserialize_with = "crate::serde_helpers::nullable")]
+    pub artist: Option<String>,
+}
+
+impl LocalTrackLabels {
+    pub fn new(title: Option<&str>, artist: Option<&str>) -> Self {
+        Self {
+            title: title.and_then(display_tag),
+            artist: artist.and_then(display_tag),
+        }
+    }
+}
+
+fn display_tag(raw: &str) -> Option<String> {
+    let mut text = String::new();
+    let mut space = false;
+    for ch in raw.chars() {
+        if ch.is_whitespace() {
+            space = !text.is_empty();
+            continue;
+        }
+        if ch.is_control()
+            || matches!(ch, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        {
+            continue;
+        }
+        if text.len() + usize::from(space) + ch.len_utf8() > 256 {
+            break;
+        }
+        if space {
+            text.push(' ');
+            space = false;
+        }
+        text.push(ch);
+    }
+    (!text.is_empty()).then_some(text)
+}
+
 /// A portable view. Restore it through `LocalQueue::restore` before use.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,8 +98,15 @@ pub struct QueuePage {
     pub total: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QueueDisplayPage {
+    pub queue: QueuePage,
+    pub labels: BTreeMap<QueueEntryId, Arc<LocalTrackLabels>>,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct LocalQueue {
+    labels: Arc<BTreeMap<QueueEntryId, Arc<LocalTrackLabels>>>,
     entries: Vec<QueueEntry>,
     selected: Option<QueueEntryId>,
     counter: u64,
@@ -73,6 +125,32 @@ impl LocalQueue {
             total: self.entries.len(),
         })
     }
+    pub(crate) fn display_page(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<QueueDisplayPage, EngineError> {
+        let queue = self.page(offset, limit)?;
+        let labels = queue
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                self.labels
+                    .get(&entry.id)
+                    .map(|labels| (entry.id.clone(), labels.clone()))
+            })
+            .collect();
+        Ok(QueueDisplayPage { queue, labels })
+    }
+
+    pub(crate) fn set_labels(&mut self, id: &QueueEntryId, labels: Option<Arc<LocalTrackLabels>>) {
+        if let Some(labels) = labels {
+            Arc::make_mut(&mut self.labels).insert(id.clone(), labels);
+        } else if self.labels.contains_key(id) {
+            Arc::make_mut(&mut self.labels).remove(id);
+        }
+    }
+
     pub fn snapshot(&self) -> QueueSnapshot {
         QueueSnapshot {
             entries: self.entries.clone(),
@@ -120,6 +198,7 @@ impl LocalQueue {
             .collect();
         Ok(Self {
             entries,
+            labels: Arc::default(),
             selected: snapshot.selected,
             counter: snapshot.counter,
         })
@@ -153,6 +232,7 @@ impl LocalQueue {
     pub fn remove(&mut self, id: &QueueEntryId) -> Result<(), EngineError> {
         let index = self.index(id)?;
         self.entries.remove(index);
+        self.set_labels(id, None);
         if self.selected.as_ref() == Some(id) {
             self.selected = None;
         }
@@ -185,6 +265,9 @@ impl LocalQueue {
     ) -> Result<(), EngineError> {
         let index = self.index(id)?;
         self.entries[index].status = status;
+        if !matches!(status, PreparationStatus::Ready { .. }) {
+            self.set_labels(id, None);
+        }
         Ok(())
     }
 
@@ -207,6 +290,52 @@ pub(crate) fn validate_path(path: &str) -> Result<(), EngineError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_track_labels_fit_a_single_line_at_utf8_boundaries() {
+        let long = format!("{}é🎵", "a".repeat(254));
+        let labels = LocalTrackLabels::new(Some(&long), Some(" \u{202e}Ella\nFitzgerald \t"));
+        assert_eq!(labels.title.as_deref(), Some(&long[..256]));
+        assert_eq!(labels.artist.as_deref(), Some("Ella Fitzgerald"));
+        assert_eq!(
+            LocalTrackLabels::new(Some(" \u{2067}\0 "), None),
+            LocalTrackLabels::default()
+        );
+    }
+
+    #[test]
+    fn displayed_tags_require_both_fields_and_accept_an_unknown_artist() {
+        let labels = LocalTrackLabels::new(Some("Night Ferry"), None);
+        assert_eq!(
+            serde_json::from_value::<LocalTrackLabels>(serde_json::to_value(&labels).unwrap())
+                .unwrap(),
+            labels
+        );
+        assert!(
+            serde_json::from_value::<LocalTrackLabels>(serde_json::json!({"title":"Night Ferry"}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn track_labels_follow_queue_identity_and_stay_out_of_checkpoints() {
+        let mut queue = LocalQueue::default();
+        let first = queue.append("a.wav").unwrap();
+        let next = queue.append("b.wav").unwrap();
+        let labels = Arc::new(LocalTrackLabels::new(Some("First track"), None));
+        queue.set_labels(&first, Some(labels.clone()));
+        queue.move_entry(&first, 1).unwrap();
+        assert!(queue.display_page(0, 1).unwrap().labels.is_empty());
+        assert_eq!(
+            queue.display_page(1, 1).unwrap().labels.get(&first),
+            Some(&labels)
+        );
+        let restored = LocalQueue::restore(queue.snapshot()).unwrap();
+        assert!(restored.display_page(0, 2).unwrap().labels.is_empty());
+        queue.remove(&next).unwrap();
+        queue.remove(&first).unwrap();
+        assert!(queue.labels.is_empty());
+    }
 
     #[test]
     fn restored_entries_require_fresh_preparation() {

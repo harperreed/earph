@@ -188,6 +188,8 @@ pub enum Command {
     },
     #[serde(rename = "queue.get")]
     QueueGet { offset: usize, limit: usize },
+    #[serde(rename = "queue.display")]
+    QueueDisplay { offset: usize, limit: usize },
     #[serde(rename = "sources.get")]
     SourcesGet {},
     #[serde(rename = "renderer.get")]
@@ -530,6 +532,7 @@ impl Command {
                 | Self::DiagnosticsPreview {}
                 | Self::DiagnosticsInspect { .. }
                 | Self::QueueGet { .. }
+                | Self::QueueDisplay { .. }
                 | Self::SourcesGet { .. }
                 | Self::RendererGet {}
                 | Self::NetworkGet {}
@@ -911,6 +914,7 @@ pub enum QueryResult {
     State(Box<crate::session::SessionSnapshot>),
     Capabilities(Capabilities),
     Queue(crate::queue::QueuePage),
+    QueueDisplay(crate::queue::QueueDisplayPage),
     GraphPreview(Arc<GraphPreview>),
     GraphPrepared(GraphPrepared),
     GraphInspection(GraphInspection),
