@@ -165,7 +165,8 @@
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
-        "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json"
+        "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ]
     },
     {
@@ -1102,7 +1103,8 @@
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "evidence/safety/usb-mixer-topology-20261126/verification.json",
         "evidence/safety/open-pcm-mixer-20261126/verification.json",
-        "evidence/safety/alsa-driver-gain-20261126/verification.json"
+        "evidence/safety/alsa-driver-gain-20261126/verification.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ]
     },
     {
@@ -1393,7 +1395,8 @@
         "evidence/desktop/macos-correction-preview-20261126.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
-        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json"
+        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ]
     },
     {
@@ -1878,7 +1881,8 @@
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/release/latency-refusal-linux-20261126.json",
-        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ]
     },
     {
@@ -2050,7 +2054,8 @@
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
-        "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json"
+        "evidence/foundation/dsd-renderer-source-handoff-linux-20261126.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2707,7 +2712,8 @@
         "evidence/safety/ac33-linux-20261126/gain-ledger.json",
         "evidence/safety/usb-mixer-topology-20261126/verification.json",
         "evidence/safety/open-pcm-mixer-20261126/verification.json",
-        "evidence/safety/alsa-driver-gain-20261126/verification.json"
+        "evidence/safety/alsa-driver-gain-20261126/verification.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-01",
@@ -2831,7 +2837,8 @@
         "evidence/desktop/macos-correction-preview-20261126.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/verification.json",
-        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json"
+        "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2890,7 +2897,8 @@
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/release/latency-refusal-linux-20261126.json",
-        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "evidence/release/desktop-startup-dsd-handoff-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",

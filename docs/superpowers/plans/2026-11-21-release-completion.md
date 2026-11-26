@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The integrated desktop startup, DSD source handoff and ALSA driver read passed 2,310 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed ten native Mac Rust tests and all 23 desktop stages. [Integrated software checks](../../evidence/release/desktop-startup-dsd-handoff-linux-20261126.json)
+
 - At −500 and +500 ppm, enabled Sendspin correction dropped 149 and repeated 150 frames respectively. The uncorrected slow clock and corrected zero-drift clock preserved every source frame. Five private ALSA captures matched the worker counters. [Software clocks and captured samples](../../evidence/sendspin/ac17-linux-macos-20261126/clock-test.json)
 
 - The loopback analyzer rejected repeated and backward recorder timestamps on Linux and Mac. It measured 99.99 microseconds per second for a generated +100 ppm clock. Independent output clocks still need a simultaneous capture. [Recorder clock checks](../../evidence/sendspin/ac17-linux-macos-20261126/recorder-clock.json)
