@@ -1379,7 +1379,8 @@ fn friendly_cli_mute_preserves_the_cap_during_a_live_gui_volume_gesture() {
         boundary * 4,
         "capture and muted ALSA position differ"
     );
-    for (index, frame) in pcm.chunks_exact(4).enumerate() {
+    let (frames, _) = pcm.as_chunks::<4>();
+    for (index, frame) in frames.iter().enumerate() {
         let left = i16::from_le_bytes([frame[0], frame[1]]);
         let right = i16::from_le_bytes([frame[2], frame[3]]);
         assert_eq!((left, right), (10, -10), "unexpected gain at frame {index}");
