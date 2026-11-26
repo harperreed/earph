@@ -517,10 +517,9 @@ fn diagnostic_parent_permissions_and_symlink_walk_fail_before_staging() {
     for symlink in [false, true] {
         let root = root();
         let parent = root.join("parent");
-        fs::DirBuilder::new()
-            .mode(if symlink { 0o700 } else { 0o755 })
-            .create(&parent)
-            .unwrap();
+        let mode = if symlink { 0o700 } else { 0o755 };
+        fs::DirBuilder::new().mode(0o700).create(&parent).unwrap();
+        fs::set_permissions(&parent, fs::Permissions::from_mode(mode)).unwrap();
         let selected = if symlink {
             let link = root.join("alias");
             std::os::unix::fs::symlink(&parent, &link).unwrap();
@@ -543,7 +542,7 @@ fn diagnostic_parent_permissions_and_symlink_walk_fail_before_staging() {
         assert_eq!(fs::read_dir(&parent).unwrap().count(), 0);
         assert_eq!(
             fs::metadata(&parent).unwrap().permissions().mode() & 0o777,
-            if symlink { 0o700 } else { 0o755 }
+            mode
         );
     }
 }
