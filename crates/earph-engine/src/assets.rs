@@ -123,7 +123,8 @@ impl<'a> GraphAssets<'a> {
                 "correction storage exceeds admission",
             ))
     }
-    pub(crate) fn declared_bytes(&self) -> u64 {
+    /// Return the coefficient storage charged before resolving any assets.
+    pub fn declared_bytes(&self) -> u64 {
         self.declared_bytes
     }
     pub(crate) fn references(&self) -> impl Iterator<Item = &'a FirAssetReference> + '_ {

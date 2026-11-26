@@ -130,6 +130,28 @@ pub fn compile_stream(
     assets: &[FirCoefficients],
     budget: StreamBudget,
 ) -> Result<CompiledStreamPlan, GraphError> {
+    compile_stream_with_admission(document, context, assets, budget)
+        .map_err(|failure| *failure.diagnostic)
+}
+
+/// Include the required byte count from the failing island or stream preflight.
+pub fn compile_stream_with_admission(
+    document: &GraphDocument,
+    context: &CompileContext,
+    assets: &[FirCoefficients],
+    budget: StreamBudget,
+) -> Result<CompiledStreamPlan, GraphAdmissionError> {
+    GraphAdmissionError::capture(|memory| {
+        compile_stream_inner(document, context, assets, budget, memory)
+    })
+}
+fn compile_stream_inner(
+    document: &GraphDocument,
+    context: &CompileContext,
+    assets: &[FirCoefficients],
+    budget: StreamBudget,
+    memory: &mut Option<RequiredGraphMemory>,
+) -> Result<CompiledStreamPlan, GraphError> {
     if context.input_format.representation() != PcmRepresentation::Float64
         || context.output_format.representation() != PcmRepresentation::Float64
     {
@@ -193,8 +215,13 @@ pub fn compile_stream(
             .cloned()
             .collect();
         if !original_nodes.is_empty() {
-            let draft =
-                partition.make_island(domain, original_nodes, &mut used, &mut synthetic_counter)?;
+            let draft = partition.make_island(
+                domain,
+                original_nodes,
+                &mut used,
+                &mut synthetic_counter,
+                memory,
+            )?;
             pending.push(PendingStage::Island(draft));
         }
         if domain < cuts.len() {
@@ -212,13 +239,15 @@ pub fn compile_stream(
             PendingStage::Src { parameters, .. } => StreamStageRequirement::Src(*parameters),
         })
         .collect();
-    let preflight = StreamPlan::resource_preflight(&requirements, COMPILER_METADATA_BYTES, budget)
-        .map_err(|e| stream_error(e, &pending))?;
+    let preflight =
+        StreamPlan::preflight_with_memory(&requirements, COMPILER_METADATA_BYTES, budget, memory)
+            .map_err(|e| stream_error(e, &pending))?;
     let audio_bytes = preflight
         .resident_bytes
         .checked_sub(preflight.metadata_bytes)
         .ok_or_else(resource)?;
     if audio_bytes > context.budget.max_buffer_bytes {
+        *memory = Some(RequiredGraphMemory::Resident(audio_bytes));
         return Err(resource());
     }
     let mut stages = Vec::with_capacity(pending.len());
@@ -326,15 +355,20 @@ pub fn compile_stream(
         .iter()
         .map(|s| s.original_nodes.first().cloned())
         .collect();
-    let plan =
-        StreamPlan::new_with_metadata(stages, &input_bounds, budget, COMPILER_METADATA_BYTES)
-            .map_err(|e| {
-                let mut diagnostic = stream_diagnostic(e);
-                if let Some(stage) = e.stage {
-                    diagnostic.node = origins.get(stage).cloned().flatten();
-                }
-                diagnostic
-            })?;
+    let plan = StreamPlan::new_with_metadata(
+        stages,
+        &input_bounds,
+        budget,
+        COMPILER_METADATA_BYTES,
+        memory,
+    )
+    .map_err(|e| {
+        let mut diagnostic = stream_diagnostic(e);
+        if let Some(stage) = e.stage {
+            diagnostic.node = origins.get(stage).cloned().flatten();
+        }
+        diagnostic
+    })?;
     if plan.resources() != preflight {
         return Err(resource());
     }
@@ -471,6 +505,7 @@ impl IslandPartition<'_> {
         original_nodes: Vec<NodeId>,
         used: &mut BTreeSet<NodeId>,
         counter: &mut usize,
+        memory: &mut Option<RequiredGraphMemory>,
     ) -> Result<IslandDraft, GraphError> {
         let document = self.document;
         let context = self.context;
@@ -550,8 +585,8 @@ impl IslandPartition<'_> {
             output_format,
             ..*context
         };
-        let builder =
-            resolve_island(&island, &local, assets).map_err(|e| remap_error(e, &aliases))?;
+        let builder = resolve_island(&island, &local, assets, memory)
+            .map_err(|e| remap_error(e, &aliases))?;
         Ok(IslandDraft {
             builder,
             original_nodes,

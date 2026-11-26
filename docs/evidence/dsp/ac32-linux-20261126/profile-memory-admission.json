@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "source_commit": "76987796a25e9862e1900ba2347439d1c0a80bbf",
+  "test": "mixed_rate_profile_renders_at_its_exact_previewed_memory_limits",
+  "scope_description": "A private Linux owner played a local WAV through an ALSA file output with two sample-rate conversions.",
+  "observed": [
+    "One owner measured the graph with generous limits. A second owner prepared and applied it with both limits set to the exact measured sizes.",
+    "With the same regression test on the parent revision, the real owner refused preparation with “stream render exceeds its admitted resources”.",
+    "The fixed owner stayed muted until approved, accepted the entire track and drained both converters. Every captured byte matched the standalone converter reference.",
+    "Fixed-rate and mixed-rate graph tests also lowered each measured limit by one byte. Each failed and identified the corresponding profile setting."
+  ],
+  "capture": {
+    "source_frames": 1025,
+    "output_frames": 2296,
+    "format": "stereo signed 24-bit PCM",
+    "sample_rates_hz": [
+      48000,
+      44100,
+      48000
+    ],
+    "source_wav_sha256": "5070f26d9136861f14863e479e8b28a5197a47410e3f6ef006668a70eaa57881",
+    "length_bytes": 13776,
+    "capture_sha256": "b4b0cdcef199ea4a20ffce82561d1c5defd7a5c5412edc51358af74b1aa0f644"
+  },
+  "verification": {
+    "baseline_commit": "78c854ac02cd2185083ff93546d8b758669808f5",
+    "baseline_log_sha256": "d8f48fa095aa1d381c669c00905337e0fa61132741108861de12087559e587fd",
+    "playback_log_sha256": "42ffc8cd64d50bc6b4898682ae764d3b9ec2ad74e5e6a450ed4eb55fd1825bd5",
+    "graph_service_log_sha256": "3858328ecb821001b3cf56abc3b826e93858341c3133415caf94197a1da5dc79",
+    "profile_save_log_sha256": "c2cf586edbd527ab88c22c37220b4d95c2aba1104132bca26c509e2b07e6dc21"
+  },
+  "limits": [
+    "The reference used the same SRC kernel directly. This test checks live scheduling, gain and output against that reference.",
+    "The capture used a software output. Device latency and acoustic playback remain unmeasured.",
+    "The named memory errors cover graph saving and preparation. Package and correction import can still report a generic resource error."
+  ],
+  "macos": {
+    "host": "aarch64-apple-darwin",
+    "rustc": "1.98.1",
+    "base_commit": "78c854ac02cd2185083ff93546d8b758669808f5",
+    "patch_sha256": "d9066fd5c2ce314c732aa6e35a03da706fd8cd0c10cdb3505d7c04c435e472a6",
+    "graph_service_cases_passed": 60,
+    "profile_cases_passed": 18,
+    "graph_service_log_sha256": "850b8802a88a89e813e2124bfc48d1babc4217833ff857d429f4e5c02cdcdf42",
+    "profiles_log_sha256": "59cbcf75bff1681d35d9adaf4e7f7b7071c27a68c47be94827dd1bf07c9a0a32",
+    "output": "Software fixtures only."
+  },
+  "final_verification": {
+    "source_commit": "25d095a8f284dc623d5d502e89dbef17e6ce098e",
+    "linux": {
+      "command": "scripts/check --skip-installer-interruptions",
+      "exit_code": 0,
+      "top_level_rust_cases_passed": 2380,
+      "nested_rust_cases_passed": 2,
+      "sendspin_cli_cases_passed": 26,
+      "sendspin_owner_cases_passed": 13,
+      "catalog_evidence_links": 1007,
+      "catalog_evidence_records": 374,
+      "log_sha256": "02e7c9b37b8ce6ad6265a4fe3878a100e1bd90e62ce94c103af331a517b8e9fe",
+      "scope": "The shared-host run excludes the two installer interruption tests."
+    },
+    "macos": {
+      "architecture": "arm64",
+      "rustc": "1.98.1",
+      "compiler_cases_passed": 15,
+      "graph_service_cases_passed": 60,
+      "profiles_cases_passed": 18,
+      "log_sha256": {
+        "compiler": "be1921fa2dd36c2f92d17fb87012c2c312329cd9c5cd445486f1e49710b0139c",
+        "graph_service": "11e0b82d1e2f4695d96077f40e711f952d6fab92e81bef80e86dfd72f415bb04",
+        "profiles": "17354a82496ac0404a1afc067822958e379cfa4eae59f5c14c7d628bab431537"
+      }
+    }
+  }
+}

@@ -162,7 +162,9 @@ A checkpoint with selected profile intent must retain its separate local caps; m
 
 Live resident limits cover the candidate pipeline, bridge, backend audio, metadata, and source/native period storage.
 Preparation limits cover the known aggregate peak, including old resources, reopen overlap, assets, scratch, and catalog retention.
-Both intersect existing engine admission and are passed to the existing compilers.
+A graph can use more memory during setup than during playback.
+When saving or preparing a graph exceeds a profile limit, the error names the preparation or resident limit.
+The engine also enforces its own memory limit.
 These bounds exclude opaque native allocations and whole-process RSS.
 Offline save success does not qualify actual live resource admission.
 Finite aggregate SRC latency remains `CAPABILITY_UNSUPPORTED`; named latency modes do not establish qualification.

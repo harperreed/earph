@@ -129,7 +129,7 @@ impl StreamPlan {
         input_bounds: &[f64],
         budget: StreamBudget,
     ) -> Result<Self> {
-        Self::new_with_metadata(stages, input_bounds, budget, 0)
+        Self::new_with_metadata(stages, input_bounds, budget, 0, &mut None)
     }
     /// Preflight resolved geometry without allocating stage or coefficient storage.
     pub fn resource_preflight(
@@ -137,12 +137,21 @@ impl StreamPlan {
         retained_metadata_bytes: u64,
         budget: StreamBudget,
     ) -> Result<StreamResources> {
+        Self::preflight_with_memory(requirements, retained_metadata_bytes, budget, &mut None)
+    }
+    pub(crate) fn preflight_with_memory(
+        requirements: &[StreamStageRequirement],
+        retained_metadata_bytes: u64,
+        budget: StreamBudget,
+        memory: &mut Option<crate::RequiredGraphMemory>,
+    ) -> Result<StreamResources> {
         resource_preflight(
             requirements.iter().copied().map(Ok),
             requirements.len(),
             requirements.len(),
             retained_metadata_bytes,
             budget,
+            memory,
         )
     }
     pub(crate) fn new_with_metadata(
@@ -150,6 +159,7 @@ impl StreamPlan {
         input_bounds: &[f64],
         budget: StreamBudget,
         retained_metadata_bytes: u64,
+        memory: &mut Option<crate::RequiredGraphMemory>,
     ) -> Result<Self> {
         let count = stages.len();
         if count == 0
@@ -190,6 +200,7 @@ impl StreamPlan {
             stages.capacity(),
             retained_metadata_bytes,
             budget,
+            memory,
         )?;
         let mut infos = Vec::new();
         infos
@@ -246,6 +257,7 @@ fn resource_preflight(
     descriptor_capacity: usize,
     retained_metadata_bytes: u64,
     budget: StreamBudget,
+    memory: &mut Option<crate::RequiredGraphMemory>,
 ) -> Result<StreamResources> {
     if count == 0
         || count > budget.max_stages.min(MAX_STAGES)
@@ -363,9 +375,14 @@ fn resource_preflight(
     )?;
     let descriptors = (descriptor_capacity * size_of::<StreamStagePlan>()) as u64;
     let preparation_peak_bytes = checked_add(resident_bytes, checked_add(extra, descriptors)?)?;
-    if resident_bytes > budget.max_resident_bytes
-        || preparation_peak_bytes > budget.max_preparation_bytes
-    {
+    if resident_bytes > budget.max_resident_bytes {
+        *memory = Some(crate::RequiredGraphMemory::Resident(resident_bytes));
+        return Err(StreamError::new(StreamErrorKind::Budget));
+    }
+    if preparation_peak_bytes > budget.max_preparation_bytes {
+        *memory = Some(crate::RequiredGraphMemory::Preparation(
+            preparation_peak_bytes,
+        ));
         return Err(StreamError::new(StreamErrorKind::Budget));
     }
     Ok(StreamResources {

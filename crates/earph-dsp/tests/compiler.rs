@@ -441,6 +441,11 @@ fn rejects_node_edge_quantum_memory_and_latency_budgets_before_allocation() {
         };
         let failure = compile(&graph, &ctx).unwrap_err();
         assert_eq!(failure.code, ErrorCode::ResourceBudgetExceeded);
+        let detail = compile_with_asset_admission(&graph, &ctx, &[]).unwrap_err();
+        assert_eq!(*detail.diagnostic, failure);
+        let required =
+            (ctx.budget.max_buffer_bytes == 5215).then_some(RequiredGraphMemory::Resident(5216));
+        assert_eq!(detail.required_memory, required);
         if ctx.budget.max_latency_frames == 2 {
             assert_eq!(failure.node, Some(id("slow")));
             assert_eq!(

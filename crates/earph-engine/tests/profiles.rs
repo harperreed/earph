@@ -138,6 +138,46 @@ fn owner_advertises_bounded_application_and_refuses_imported_device_trust() {
 }
 
 #[test]
+fn saving_a_profile_identifies_its_specific_memory_limit() {
+    let runtime = support::runtime();
+    let owner = EngineOwner::bind(&runtime).unwrap();
+    let host = thread::spawn(move || owner.serve().unwrap());
+    for (request, resident, preparation, message) in [
+        (
+            "resident",
+            1,
+            256 << 20,
+            "the graph exceeds this profile's resident memory limit",
+        ),
+        (
+            "preparation",
+            1,
+            1024,
+            "preparing the graph exceeds this profile's preparation memory limit",
+        ),
+    ] {
+        let mut profile = draft();
+        profile["latency"]["max_resident_bytes"] = json!(resident);
+        profile["latency"]["max_preparation_bytes"] = json!(preparation);
+        let graph = json!({"graph":graph_fixtures::src_roundtrip(), "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+        let save = envelope(
+            request,
+            &state(&runtime),
+            json!({"method":"profiles.create",
+            "id":"headphones", "draft":profile, "graph":graph}),
+        );
+        let response = finish(&runtime, &save);
+        assert_eq!(
+            response["receipt"]["error"]["code"], "RESOURCE_BUDGET_EXCEEDED",
+            "{response}"
+        );
+        assert_eq!(response["receipt"]["error"]["message"], message);
+    }
+    shutdown(&runtime);
+    host.join().unwrap();
+}
+
+#[test]
 fn real_owner_saves_updates_resolves_and_restores_without_output_authority() {
     let runtime = support::runtime();
     let owner = EngineOwner::bind(&runtime).unwrap();
