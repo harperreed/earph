@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "ea25b56bb70e8d9c25bf54a13e51d27227788b5c",
+  "candidate_source": "bf9a039340cbadc20e9126299ed16da2c40b7168",
+  "candidate_source_sha256": {
+    "crates/earph-engine/src/worker.rs": "a7a666064d5e0d2678995567ee6a2e6683ea05e6efc103c1e73b9955b814af3a",
+    "crates/earph-engine/src/worker/local_progress.rs": "61f2da9ecfca8d29ca85dd04342a9c03360f95e9612286e04285f4d4143efbc6",
+    "crates/earph-engine/tests/local_pcm_progress.rs": "af4cba936313ee44e4a0a272dda23245664a4fd7b9e113b7a2740f7356117165",
+    "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4"
+  },
+  "platform": "x86_64-unknown-linux-gnu, Rust 1.98.1, Rust debug test profile, one native test at a time",
+  "fixture": "A generated 8,193-frame, stereo signed16 48 kHz WAV, private per-test ALSA file output over null, 64-frame period and 256-frame buffer. Exercised prepared float64 input\u2192output graph at 48 kHz and a prepared 48 kHz\u219244.1 kHz\u219248 kHz pair of responsive SRCs with chunk size 64. Both submitted actual PCM before measuring.",
+  "measurement": "Current-thread Rust GlobalAlloc around each actual Playback::publish_local_progress call. Includes native progress refresh and projections. Publication intervals began after setup and accepted frames. Host take and comparison were outside the counts. The two injected test binaries link the existing test allocator without weakening product unsafe-code restrictions.",
+  "intervals": [
+    "first publication to available slot",
+    "unread overwrite",
+    "publication after a host take"
+  ],
+  "units": [
+    "allocations",
+    "frees"
+  ],
+  "counts": {
+    "same_rate_baseline": [
+      [
+        4,
+        0
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        4,
+        0
+      ]
+    ],
+    "same_rate_candidate": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "streaming_baseline": [
+      [
+        3,
+        0
+      ],
+      [
+        3,
+        3
+      ],
+      [
+        3,
+        0
+      ]
+    ],
+    "streaming_candidate": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "controls": "Cloning the actual prepared hash allocated once on each graph in both binaries. Sampling the actual timing value allocated zero times on each graph.",
+  "observations": "Compared sampled values to the active pipeline, including hash, native counts, resident bytes, graph peaks, saturation, epochs, the source and output epochs plus accepted, generated, submitted, origin and retained frame counters, and immutable stage-array identity. Fixed-rate timing kept its frame latency and tail. Streaming retained its stage array and unknown fixed payload count. A private real owner changed a streaming graph to a same-rate graph at the accepted source position. The host observed the same source-replacement boundary by Arc identity.",
+  "tests": {
+    "checked_in_counter": 3,
+    "progress_filter": 8,
+    "held_reader_fixed_and_streaming": 1,
+    "streaming_replacement_worker": 1,
+    "nonfinite_worker": 1,
+    "uninstalled_service_replacement": 1,
+    "engine_all_targets_strict_clippy": "pass",
+    "workspace_fmt": "pass"
+  },
+  "limits": [
+    "No total render-loop, native write, hardware, CPU, callback deadline or cross-platform claim follows from these Linux counts.",
+    "The checked-in synthetic processing fixture preserves the 128-byte UTF-8 failure node ID. The two native allocator runs exercised successful processing with no failed node.",
+    "The Mac cold-mutex correction has separate controls. No graph allocation result from a native Mac playback device is claimed."
+  ],
+  "artifacts_sha256": {
+    "actual-red.log": "c42b76a5699d8bded37e165bf20cd105e5dbdca32d2a1c8c5f5da84f292c3dcc",
+    "actual-green.log": "306f557ffd510c4ee9475eb18182fa25d66b63f0bd603c75495b733a140f26a6",
+    "stale-red.log": "c30425120a9430bf1867602430b0ed7b963d2c187a4a9085255786ee839cf5b0",
+    "replacement-green.log": "e2ccef03b3752f4d84ff61e281e48ced83294e60a5a6b5e39a2d3b651998fbd9",
+    "reader-green.log": "2a50535ad2c0d78ffe3cd6c53173e1ee077a981ec36ae266b338dca62327ddad",
+    "progress-green.log": "ab7e2fd869302f6217eb29adadeefd7163351bdbd3edc357b2dfcf7627a4d42d",
+    "counter-green.log": "34132f9d1f8becd31b5889c0bda99ab23c7b7e3b578ca1a5a162b11f039ea153",
+    "fault-green.log": "ed6a44ac04f76f813249fd06ab9d03919afda41db4c2abf8fc3b5e1d2a83785a",
+    "owner-green.log": "6ceb249b99d7c6d16d3440e0ecb060f67d957cb987f4853b2345e634e3105e00",
+    "clippy.log": "6fbc9588367ffb8080b5645117cc778557017a65bf505c4ed843d04791511905",
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "injected.rs": "baa4508a1e19f0e3d40833e85be99ffc9b5b119bc8dd3ad11ed3435cf1d840ac",
+    "actual.py": "d0882ea32a84f959981732eb8bb0b2933e01fc7b7f6498d273564db5575bfba4",
+    "actual-red/worker-test": "f4d8f29c0f041bd79a39021775b92367701f5121d3537df2182266f70115ae19",
+    "actual-green/worker-test": "f089df04625102f2c8e1342f51fba7720e5c5df2c0edb8da26e5084436480f53",
+    "actual-red/crates/earph-engine/src/worker.rs": "ac2d9d843b027aaa2c40704fa4bb404503100018d24562179dfb6e521b637b3e",
+    "actual-green/crates/earph-engine/src/worker.rs": "2bd15151c8cc575b38f68535f7b5711b61480462d67cda23baa32de21b80495c"
+  }
+}

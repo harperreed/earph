@@ -153,7 +153,8 @@
         "evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
-        "evidence/release/plain-pcm-progress-linux-20261126.json"
+        "evidence/release/plain-pcm-progress-linux-20261126.json",
+        "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json"
       ]
     },
     {
@@ -1981,7 +1982,8 @@
         "evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
         "evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
-        "evidence/release/plain-pcm-progress-linux-20261126.json"
+        "evidence/release/plain-pcm-progress-linux-20261126.json",
+        "evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",

@@ -288,6 +288,10 @@
       {
         "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -2239,6 +2243,10 @@
       },
       {
         "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
         "scope": "scoped"
       }
     ],
