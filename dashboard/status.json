@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T15:54:21.773Z",
-  "headline": "Candidate checks passed for installer timeouts, local socket users and USB port changes.",
-  "focus": "The combined Linux suite is running. Physical output measurements, installer power-loss tests, signing and legal review remain open.",
-  "summary": "Local main at db5ce48 passes 34 of 59 requirements and 24 of 41 scenarios. The following candidate results are awaiting the combined Linux check.",
+  "updated_at": "2026-11-26T15:58:07.493Z",
+  "headline": "You can queue WAV, FLAC and AIFF files, seek within a track and switch songs.",
+  "focus": "Normal PCM playback works in software tests. The next listening check is to switch tracks on Bluetooth headphones and listen for skips.",
+  "summary": "Earph played the queued songs in order and captured the expected audio. Playback on everyday headphones and speakers still needs testing. Earph cannot yet play DSD audio to a real DAC.",
   "task_states": {
     "T01": "done",
     "T02": "done",
