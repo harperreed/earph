@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "scope": "scoped",
+  "requirement_ids": [
+    "PROF-02"
+  ],
+  "acceptance_ids": [
+    "AC-35"
+  ],
+  "qualification_source_commit": "45e0ef4eb21371d55d0afa0f9038d21b169ad4ba",
+  "subject": "Saved direct ALSA USB profile association and explicit listening setup resolution",
+  "linux": {
+    "baseline": {
+      "source_commit": "bb9fa6826c46de8bae11f1304fb72d1e0f9931e3",
+      "owner_sha256": "252081992bd4e0f37001167f53db7047a37a6e3e3824b63800cb8f19eb46011d",
+      "result": "Typed CAPABILITY_UNSUPPORTED on first Bind with muted port 1 open and an observed digest.",
+      "serial_sha256": "7fbf69e73434af5620fb64dd3524c7cab5a234e22c1a09e11d914f33c6ecd8fa"
+    },
+    "owner_sha256": "3c277a1bd6a292c84ba1ec0412851b2ffcc25fac5928b2bcbd0291f86ddeb593",
+    "guest_owner_sha256": "1a9f671e22e6554047451a74bfbfa5557aab6eb445bc8bb4c799272b593fca22",
+    "guest_kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs_sha256": "2fea9930deba188bb8b31605624b0e67e811e74e404d926244d8b24a224b0bd0",
+    "serial_sha256": "0ab42a8e9e9372aae49ede247b0619569d65e2b1b71ed56f1f9d11e4503b197b",
+    "opens": [
+      {
+        "session": "original",
+        "pcm": "hw:0,0,0",
+        "submitted": 0,
+        "device_sha256": "a734ca9ef357f1383e2b13868e57e2da063d99607db23074acb3bbd005d44a46"
+      },
+      {
+        "session": "twin",
+        "pcm": "hw:1,0,0",
+        "submitted": 0,
+        "device_sha256": "b103c1e7506567ecf68d72a1b3527197a8df3e93e63d63b205ddd961f8ede152"
+      },
+      {
+        "session": "same-port",
+        "pcm": "hw:0,0,0",
+        "submitted": 0,
+        "device_sha256": "a734ca9ef357f1383e2b13868e57e2da063d99607db23074acb3bbd005d44a46"
+      },
+      {
+        "session": "moved",
+        "pcm": "hw:0,0,0",
+        "submitted": 0,
+        "device_sha256": "378e480cf19fc33f8c26e0cbad805d2a4392dd0fcd4689e0812ffae189f85106"
+      }
+    ],
+    "resolutions_in_order": [
+      {
+        "reason": "no_verified_match",
+        "profiles": []
+      },
+      {
+        "reason": "exact_device",
+        "profiles": [
+          "headphones"
+        ]
+      },
+      {
+        "reason": "ambiguous",
+        "profiles": [
+          "headphones",
+          "speakers"
+        ]
+      },
+      {
+        "reason": "manual",
+        "profiles": [
+          "speakers"
+        ]
+      },
+      {
+        "reason": "no_verified_match",
+        "profiles": []
+      },
+      {
+        "reason": "manual",
+        "profiles": [
+          "headphones"
+        ]
+      },
+      {
+        "reason": "no_verified_match",
+        "profiles": []
+      },
+      {
+        "reason": "ambiguous",
+        "profiles": [
+          "headphones",
+          "speakers"
+        ]
+      },
+      {
+        "reason": "no_verified_match",
+        "profiles": []
+      },
+      {
+        "reason": "manual",
+        "profiles": [
+          "speakers"
+        ]
+      },
+      {
+        "reason": "no_verified_match",
+        "profiles": []
+      },
+      {
+        "reason": "manual",
+        "profiles": [
+          "headphones"
+        ]
+      }
+    ]
+  },
+  "assertions": [
+    "Two profiles were saved via profiles.create. Binding one selected it exactly. Binding both listed headphones then speakers and required manual setup choice.",
+    "Both associations survived owner restart. The closed owner and same-serial second port returned no_verified_match. Reopening port 1 restored the ambiguous candidate list.",
+    "After muted removal of port 1, a fresh Resolve returned no_verified_match before Stop. Fresh Bind was refused; retrying the identical historical successful Bind returned the original receipt byte for byte.",
+    "Moving the device to port 3 reused the original ALSA card index and changed its port-bound digest. Fresh automatic resolution required manual selection. Explicit headphones/speakers choices worked independently of automatic identity.",
+    "The initial Bind/Resolve sequence preserved the complete selected output, playback epochs, mute, consent, software gain, zero submitted frames and empty configured profile. Reopened and moved sources remained muted."
+  ],
+  "qualification_notes": [
+    "The first Linux profiles target passed 16 cases and reported its missing standalone earph-correction-import test prerequisite. After building that matching CLI, all cases ran on the same product source.",
+    "The native Mac model first exposed an invalid null endpoint in the test setup. The retained baseline uses a legal direct hw: endpoint. Its AssetInvalid refusal and the candidate success were compiled separately; an intervening stale test executable was excluded."
+  ],
+  "native_tests": {
+    "mac-valid-endpoint-red": {
+      "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 113 filtered out; finished in 0.01s",
+      "raw_log_sha256": "28b7dd1c56a1e0ab58d858f9188761773b174e25b5e5e38900d00a05f9465fe7"
+    },
+    "mac-checked-green": {
+      "result": "test result: ok. 115 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.39s",
+      "raw_log_sha256": "99ca7278e00467efdeaec0b8a5c3187ee09b21c0fbde223a54e005a995109246"
+    },
+    "linux-core": {
+      "result": "test result: ok. 115 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.63s",
+      "raw_log_sha256": "50ab4a1cd16b3fafaa1215fb7d3f6cab8b4e75c94a5d894e5c323b05c7449aff"
+    },
+    "linux-profiles": {
+      "result": "test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.40s",
+      "raw_log_sha256": "d9345b17e436187db144419211a28998cfe3acd854c29d485e7bee7d781a8b17"
+    },
+    "linux-shared": {
+      "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 57 filtered out; finished in 2.00s",
+      "raw_log_sha256": "506e14660d48f585d4dda5943ee0dfa0585c3fd0b8aeefc39eea0f79e3b9e81d"
+    },
+    "linux-gui": {
+      "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.28s",
+      "raw_log_sha256": "b02067a189ca5b04c0b6d0e93b656cc028873b0a8fc7ca43e08bf75af92ce57e"
+    },
+    "linux-client": {
+      "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.74s",
+      "raw_log_sha256": "2f3f1603e38bf0e79c64261cbe4cf3122024758038d8877dd4a77b5fe2dddcf1"
+    },
+    "linux-clippy": {
+      "result": "strict all-targets Clippy for Core, Engine and Desktop passed",
+      "raw_log_sha256": "775b739aa0c76ed52ae0a7849aeca7f4e4218bbf030a80ddd4a0570fc6e22189"
+    }
+  },
+  "operator": {
+    "prepare": "74587dc655db99de71e71abcc655ac6a4cb62b1e83a45f94733789465efa7ba0",
+    "profile-actions": "e5ff30d043096ee9a4afff7999bbc563f841551785ae2c29d383158553384f98"
+  },
+  "reproduce": [
+    "Use the hash-verified owner gain guest and an owner executable built from qualification_source_commit. Run prepare OWNER_GAIN_GUEST ENGINE FRESH_DIRECTORY, then execute FRESH_DIRECTORY/guest-run FRESH_DIRECTORY/guest.",
+    "The operator inherits the unchanged two-port QEMU topology, bound unprivileged owner, actual native ALSA control paths and read-only mixer policy from the USB port-bound capture fixture. Each boot uses one vCPU, no host network and a discard audio backend."
+  ],
+  "linked_profile_roundtrip": {
+    "record": "docs/evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
+    "sha256": "ad6424c3d4662659bad799c824ba0eb36cd13ff7fe7afaad1ad33c8fad6473d7",
+    "scope": "Separately retained export/import of five correction-backed profiles, including their identical gain policy."
+  },
+  "limits": [
+    "This is software evidence from emulated USB devices. No physical DAC, transducer, acoustic or analog measurements were made.",
+    "The observed identity includes the USB device and port. Two indistinguishable units with identical descriptors and serial on the same port across separate openings cannot be identified individually.",
+    "A live status sample describes the held native PCM at the time of the request. A new request checks again. Resolving or binding changes no playback or volume authority."
+  ]
+}
