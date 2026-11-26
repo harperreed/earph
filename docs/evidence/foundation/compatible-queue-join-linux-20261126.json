@@ -28,5 +28,18 @@
       "scope": "Same production change. The final focused run also asserted the reservation event during the held lock."
     }
   },
-  "limits": "This test exercises the compatible, already reserved track. Worker allocation, event-channel pressure, other lock sites and physical output timing require separate evidence."
+  "final_track_reservation": {
+    "test": "worker::tests::playing_the_final_track_reuses_its_queue_reservation_storage",
+    "fixture": "The worker plays a 512-frame PCM source. Four successive submissions advance playback on the final queue entry.",
+    "baseline_commit": "c2f0a74b5ade84ace5c6e4a2d534b8f6031889c4",
+    "baseline_result": "The first advance replaced the active queue entry's string allocation.",
+    "tested_commit": "04f240faf4c9f1167b490df3a7aa92cd646830dc",
+    "fixed_result": "All four advances retained the same string allocation. The contended three-track join also passed.",
+    "log_sha256": {
+      "failing_regression": "683c464e4cd8c09f35b9a9c986ef3782b94287df45172285ec57a41bf7efc873",
+      "passing_regression": "1e00562a9755e2690500703d0b7ff79f786b3f609dac26adc466e5cc2eaa1c0e",
+      "compatible_join": "c93b1ccfd0cf8c8315721777d22d9238bfe84e6f2fba063c94971a6fb5c98aba"
+    }
+  },
+  "limits": "Other worker allocations, event-channel pressure, other lock sites and physical output timing require separate evidence."
 }
