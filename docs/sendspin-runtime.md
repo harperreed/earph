@@ -372,7 +372,7 @@ A `volume` outside 0 to 100, a missing or mistyped `volume` or `mute`, and a pla
 The session then fails with `ASSET_INVALID`, and no reconnect runs. Earph's volume and mute stay as they were.
 
 The tests cover the curve and the ramp, the capture at the worker seam, a real owner with the in-repo test server, and the pinned Python peer.
-Unverified: no real Music Assistant server sent these commands, and no test ran a group volume.
+Music Assistant 2.10.12 set the paired player's volume to 65, muted and unmuted it, and restored volume to 100. Group volume remains unqualified. [Pinned player transcript](evidence/network/ac16-linux-20261126/sendspin-transcript.json)
 The pinned server's own check of a player state did not run, because `aiosendspin.server` cannot import in the pinned environment.
 
 ## Upstream transport commands
@@ -461,6 +461,8 @@ The tests cover the messages, the Network pump, Core admission, a real owner wit
 Music Assistant 2.10.12 received real desktop and CLI commands on a private Linux bridge. Both clients advanced the server queue and sought to the requested track position. The server retained its queue identity and all three entry IDs across a fresh Earph session. This run covered one player. See the [queue authority evidence](evidence/network/ac19-linux-20261126/queue-authority-events.json).
 
 ## Player stream lifecycle
+
+The qualified player advertises stereo 48 kHz signed 16-bit PCM. Music Assistant converted 44.1 kHz WAV and 96 kHz FLAC fixtures to that wire format. After reconnection, the captured output contained the new track's marker and none of the prior tracks' markers. The test connected to an explicit server address. A separate DNS-SD observer saw the server advertisement. [Formats, controls and protocol revisions](evidence/network/ac16-linux-20261126/protocol-version-lock.json)
 
 The playback worker anchors a chunk to its own server timestamp at each stream start.
 It anchors again after a full clear, an output underrun, idle silence, and a timestamp gap longer than 100 ms.

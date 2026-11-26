@@ -441,8 +441,8 @@
         "PLAY-05",
         "CTL-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/sendspin/session-linux-20261120.json",
         "evidence/sendspin/runtime-linux-20261121.json",
@@ -454,7 +454,9 @@
         "evidence/network/sendspin-player-timeline-20261121.json",
         "evidence/network/sendspin-player-transport-20261121.json",
         "docs/sendspin-runtime.md",
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/network/ac16-linux-20261126/sendspin-transcript.json",
+        "evidence/network/ac16-linux-20261126/protocol-version-lock.json"
       ]
     },
     {
@@ -2120,7 +2122,8 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/release/playback-network-linux-20261124.json"
+        "evidence/release/playback-network-linux-20261124.json",
+        "evidence/network/ac16-linux-20261126/sendspin-transcript.json"
       ],
       "requirement_ids": [
         "SRC-02",

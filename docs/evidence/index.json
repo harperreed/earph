@@ -21,9 +21,6 @@
       "physical_setup",
       "software_record"
     ],
-    "SRC-02": [
-      "software_record"
-    ],
     "SRC-03": [
       "software_record",
       "physical_setup"
@@ -601,6 +598,14 @@
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac16-linux-20261126/sendspin-transcript.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac16-linux-20261126/protocol-version-lock.json",
+        "scope": "complete"
       }
     ],
     "SRC-03": [
@@ -2140,6 +2145,10 @@
     "AC-16": [
       {
         "record": "docs/evidence/release/playback-network-linux-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/ac16-linux-20261126/sendspin-transcript.json",
         "scope": "scoped"
       }
     ],
