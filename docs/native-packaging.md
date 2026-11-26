@@ -275,7 +275,7 @@ The state directory, its lock file, and `retained` stay. Remove `PREFIX/.earph-i
 
 - Linux x86_64: tested with real candidates in private test prefixes, including corruption, conflicts, symlinks, changed state files, concurrent commands, interruption, and a running owner.
 - On arm64 macOS, install, upgrade and rollback passed in a disposable prefix. All 29 files matched after each operation. [Mac package verification](evidence/packaging/macos-helper-package-20261125.json)
-- ⚠️ On macOS, `ps` prints the executable path as launched. The identity and file-name match above is unverified there.
+- On macOS, an idle helper in the same prefix blocked replacement. After it exited, upgrade passed. Uninstall removed all 29 active payloads and preserved the operator's file and the rollback copy. [Mac in-use and uninstall verification](evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json)
 - ⚠️ On macOS the staged copy uses the system file copy, which may carry extended attributes of the source. The tool adds and removes none.
 - The symlink and overwrite checks are not atomic with the moves. Another program of the same user that changes the prefix during a command stays outside this tool's protection.
 - The owner tests use fixture processes. No test stops a real Engine through `earph quit`.
