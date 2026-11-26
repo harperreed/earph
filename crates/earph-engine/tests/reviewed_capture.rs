@@ -5,7 +5,7 @@ use earph_core::{
     devices::{DeviceEvidenceRecord, OpenedDeviceRecord, OpenedOutputObservation},
     profiles::ProfileObjectHash as Hash,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     fs,
     os::unix::fs::{DirBuilderExt, PermissionsExt},
@@ -111,6 +111,8 @@ fn a_logical_alsa_name_cannot_authorize_an_external_digital_measurement() {
 #[test]
 #[cfg(target_os = "macos")]
 fn operator_previews_and_records_only_the_unchanged_reviewed_capture() {
+    use serde_json::Value;
+
     let runtime = support::runtime();
     let (binding, format) = seeded(&runtime, true, 2, 2);
     let scratch = support::runtime();
