@@ -10,11 +10,13 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The same two-track fixture now records zero renderer allocations or frees in all 1,547 calls, including the switch. Its 393,220 output bytes matched the earlier capture. All source reads ran on decoder threads. [Compatible join after the fix](../../evidence/foundation/local-pcm-join-ownership-20261126/verification.json)
+
 - The Ubuntu 24.04 build opened on Ubuntu 24.04.5, Debian 13.6 and Ubuntu 26.04.1. On each, the packaged CLI observed one idle, muted owner and confirmed clean Quit. The desktop’s default window stayed disconnected. [Build inputs](../../evidence/packaging/ubuntu-built-runtime-20261126/build.json) · [Packaged startup and shutdown](../../evidence/packaging/ubuntu-built-runtime-20261126.json)
 
 - The graph service rejected an eight-frame delay at a seven-frame limit and accepted it at eight. The refusal names the latency limit and the node. A Linux owner preserved the profile revision on refusal. [Linux and Mac checks](../../evidence/dsp/ac32-linux-20261126/known-latency-refusal.json)
 
-- A two-track join preserved all 98,305 stereo frames. The renderer allocated 11 times to reserve the next track. It allocated six times and freed five during the switch. Eight waits for the decoder had zero heap operations. [Compatible PCM join trace](../../evidence/foundation/compatible-pcm-render-steps-20261126/verification.json)
+- Before the mailbox fix, a two-track join preserved all 98,305 stereo frames. The renderer allocated 11 times to reserve the next track. It allocated six times and freed five during the switch. Eight waits for the decoder had zero heap operations. [Compatible PCM join trace](../../evidence/foundation/compatible-pcm-render-steps-20261126/verification.json)
 
 - The decoder handoff build passed 2,295 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. The same source passed both native Mac decoder tests and 23 desktop stages. [Combined software qualification](../../evidence/release/local-decoder-handoff-linux-20261126.json)
 
