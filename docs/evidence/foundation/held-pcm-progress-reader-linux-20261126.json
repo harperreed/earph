@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "source_commit": "406e4f6b3b7ec8a545e4a5c763e3e9b691196568",
+  "baseline_commit": "1c312422f17383d85f134012ac591c982c8ee73a",
+  "scope": "A held host sample slot during ordinary local PCM and streaming resampling on private Linux ALSA output.",
+  "baseline": "The worker assembled a diagnostic observation while the slot was held. The first write called the output-activity projection once. Its result could never reach the reader.",
+  "method": "The test held the real worker progress slot while frames passed through each pipeline. The private ALSA adapter supplied native counters. A diagnostic activity probe counted projection calls. On release the reader recovered a fresher sample.",
+  "result": "Both pipelines observed zero activity projection calls during the hold. Each advanced native submission. The cached counters matched the real adapter in the same native epoch. With the slot free, the next observed submission advanced again.",
+  "tests": {
+    "focused": 1,
+    "worker_module": 79,
+    "strict_engine_clippy": "pass",
+    "workspace_fmt": "pass"
+  },
+  "logs_sha256": {
+    "red": "dd6614515c9104e4e559cf32380fc382b2c442aee3820cd3151224e04405ebdc",
+    "green": "9f684928bd908d90b7468189ffafd46f2206f92e299c9e11c1ee2ae78f39fe09",
+    "worker": "e4b150771ec802d04724ce5f713442ed8a1189083e67bd2697e2dbb7e753d2a8",
+    "clippy": "c294448161f3906178c4b2391ce0a46a2ca45692d2176e1169dccdc8d1058f1a",
+    "fmt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": [
+    "No physical audio or callback latency was measured. This test counts discarded projections, not all allocations in the worker.",
+    "Projection on an available slot still constructs an owned sample. Other observer paths and whole-engine real-time discipline remain separate."
+  ]
+}

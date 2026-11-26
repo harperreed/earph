@@ -260,6 +260,10 @@
       {
         "record": "docs/evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -447,6 +451,10 @@
       },
       {
         "record": "docs/evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261126/transition-events.json",
         "scope": "scoped"
       }
     ],
@@ -2104,6 +2112,10 @@
       {
         "record": "docs/evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -2483,6 +2495,10 @@
       },
       {
         "record": "docs/evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac11-linux-20261126/transition-events.json",
         "scope": "scoped"
       }
     ],
