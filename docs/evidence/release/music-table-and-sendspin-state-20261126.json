@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "tested_scope": "A listener can identify an unreadable track in the Music table. Publishing bounded Sendspin player state does not allocate on the measured thread.",
+  "requirement_ids": [
+    "CTL-03",
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-05"
+  ],
+  "cargo_lock_sha256": "ba36541fd80456747628727faec27f2a88a832a8d1aeae0fc5c0a4b92f138c6b",
+  "linux": {
+    "source_commit": "edd2a9b5e5ac476bf27c77e4faca45117a2beef8",
+    "command": "scripts/check --skip-installer-interruptions",
+    "exit": 0,
+    "linux_check_sha256": "c41a286ab6473ac627e49c273cf53ae2b655d661bb9a48f7b1b01bb54c28705a",
+    "targeted_tests_in_suite": [
+      "missing_source_fails_without_an_unmute_or_a_generic_receipt_message",
+      "a_busy_player_state_retries_without_consuming_command_credit",
+      "player_queue_admission_charges_each_reserved_slot",
+      "holding_the_progress_snapshot_does_not_interrupt_sendspin_output",
+      "friendly_cli_mute_preserves_the_cap_during_a_live_gui_volume_gesture",
+      "real_directory_consumer_rejects_hostile_and_unreachable_inventory",
+      "paired_server_launch_preserves_the_attached_owner_and_local_queue"
+    ],
+    "sendspin_cli_cases": 26,
+    "sendspin_owner_cases": 13,
+    "focused_combined": {
+      "source_commit": "bb72df02372530d1bda6e40c0a4c52d094a895d7",
+      "paired_qualifier_source": "edd2a9b5e5ac476bf27c77e4faca45117a2beef8",
+      "private_cargo_target": "Empty at the start of qualification. All Linux products used this target.",
+      "tests": [
+        "real_directory_consumer_rejects_hostile_and_unreachable_inventory",
+        "friendly_cli_mute_preserves_the_cap_during_a_live_gui_volume_gesture",
+        "use_a_stored_server_from_the_local_engine_window"
+      ],
+      "logs_sha256": {
+        "focused-socket.log": "92781b7b4b8067613083c8bd0a6ac933ec560d55d9002b1ad48b1da785db3752",
+        "focused-mute.log": "234d8a361f233248aff5fc5932bb69eac03c22b894058c5cd36ad83102671675",
+        "paired-integration.log": "e91a0f7b8df2c09d78d11db08781dd0b1f94288be18faae7f4981c7a927e878e"
+      },
+      "mute_result": {
+        "frames": 16768,
+        "bytes": 67072,
+        "all_stereo_frames": [
+          10,
+          -10
+        ],
+        "sample_type": "signed 16-bit PCM, little-endian",
+        "boundary": "The complete FIFO capture ended at the muted ALSA client position after Stop and closure."
+      },
+      "paired_qualifier": "The helper returned exactly the two synthetic public selectors (64 bytes). The native bridge stopped its own idle owner, launched the selected configuration, and preserved the local queue with output closed.",
+      "staging_notes": "The first scratch path exceeded the owner limit of 60 bytes. Copying into the system temporary filesystem then hit its quota. The passing case used the private disk-backed temporary directory directly."
+    },
+    "products_sha256": {
+      "earph-engine": "2d707143af0d69d465313a058209c4502ac1796e4f7fcdddff7f7e87511af233",
+      "earph": "75cfe5d36f4adbe0ba8d5ba2025a14b9985d966b94c0684223e6b3669080d566",
+      "earph-credential-helper": "6952366ddd980c9e8f48fac902a8196b2cac396c6865d571b1335cefdab8a7f5",
+      "earph-harness": "a9ee4c1e4d6e81f3c64bd5f4018739d43fe10619f708ca7894bc6bf2f8d032a1"
+    }
+  },
+  "macos": {
+    "platform": "arm64 macOS 27.2.1, Rust 1.98.1, Swift 6.4.2",
+    "source_commit": "3b7438f5e1fcf49eaae7178228b8a8204500f66c",
+    "command": "scripts/check-macos-desktop",
+    "native_stages_passed": 25,
+    "build_log_sha256": "aa3a213aa0160c5454a71c37e7a416de2d2b4f7507e1d42fd56fcaa11cb72ca8",
+    "product_manifest_sha256": "f4ba979f5fb6fee6af3c8136b4892d324f0f72a65675e4245821539496afe6ec",
+    "source_manifest_sha256": "e7494eadc11814ca5b839e744ab4c529b41171318d7cab9cc1305452937fa9ea",
+    "missing_track": {
+      "exercise": "Queue a generated WAV. Remove the file. Select the track and press Play in the private controller. Read the rendered Music table.",
+      "before": "The real failure left the owner muted and the table said Unavailable.",
+      "after": "The rendered table contains missing.wav and the message Couldn\u2019t read this file. The test uses an unopened endpoint.",
+      "log_sha256": "570292f523ec9844772ab85ad7ba070c96fcc383505b01ede24f380d542706d2"
+    },
+    "sendspin": {
+      "source_commit": "c38d672ff76640aa20d0af44a40bd4deff7b0690",
+      "library_passed": 79,
+      "library_ignored": 1,
+      "transport_cases": 20,
+      "measurement": "The authenticated test publishes all 16 admitted player-state updates and rejects the next one at the limit. Before reserving the storage, the publishing thread used 2816 peak heap bytes. After the fix, it used zero peak bytes and made zero frees.",
+      "budget": "Admission counts the reserved command slots, event slots and retained metadata. The test accepts the required bound and rejects one byte below it."
+    },
+    "combined": {
+      "source_commit": "bb72df02372530d1bda6e40c0a4c52d094a895d7",
+      "commands": [
+        "cargo test --locked -p earph-engine --test profile_packages real_directory_consumer_rejects_hostile_and_unreachable_inventory -- --exact",
+        "scripts/check-macos-desktop",
+        "node scripts/paired-desktop/qualify.mjs ABS_ENGINE ABS_HELPER ABS_NATIVE_BRIDGE_TEST"
+      ],
+      "desktop_stages": [
+        "rust-version",
+        "swift-version",
+        "bindings-tool",
+        "desktop-library",
+        "products",
+        "native-link-info",
+        "bindings",
+        "swift-compile",
+        "linked-libraries",
+        "architecture",
+        "controls-build",
+        "controls",
+        "presentation-build",
+        "presentation",
+        "ControllerLifecycle-build",
+        "OwnerIntegration-build",
+        "lifecycle",
+        "view-build",
+        "view",
+        "owner-integration",
+        "regression-build",
+        "regressions",
+        "missing-track",
+        "server-join",
+        "fixed-arming"
+      ],
+      "file_failure": "The native window case displayed the missing track and its specific reason.",
+      "paired_setup": "The native desktop bridge selected a seeded synthetic server on a private Keychain. The owner stayed idle with no output.",
+      "logs_sha256": {
+        "socket.log": "88789b2893ed9d05a32abf99ba428cb06fd396af521f9146d68432d88fb3c96a",
+        "desktop.log": "a73a09ca6a950a247a0b50eb133a90dc841b4ec83258ee2ed0b04688e7790286",
+        "paired.log": "e2bd40d83d06000a284d9c0dad54576fc8ceb83d18406fb7c25b2b8f2d439672",
+        "missing-track.log": "d8db5470a3240243ca28c9369a75b7f7b5e414171d85994869c1593bc5755f26",
+        "source.hashes": "f72b0106c1c0340c3bbab853418fcb6bf78deddfa125d5a5d25e36b4851edbca",
+        "product.hashes": "f2890aa983ed73dd146dbcb60e4c01787b2a6220a8db09f923e237491df3fd32"
+      }
+    }
+  },
+  "limits": [
+    "The desktop check uses a private owner and no physical audio output.",
+    "The allocation observation covers Sendspin state publication. Other render paths have separate qualification.",
+    "The Linux shared-host command excludes the two installer interruption sweeps. The Mac network unit group omits its opt-in Bonjour operator test.",
+    "The 25-stage Mac run preceded the held-reader engine change and the separate native window recovery case. Their linked records give the exact Mac sources and products."
+  ],
+  "related": [
+    "docs/evidence/desktop/stored-sendspin-server-setup-20261126.json",
+    "docs/evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json",
+    "docs/evidence/foundation/sendspin-stream-start-reader-20261126.json",
+    "docs/evidence/desktop/macos-output-recovery-window-20261126.json"
+  ]
+}

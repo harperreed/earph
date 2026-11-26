@@ -37,7 +37,6 @@
       "physical_setup"
     ],
     "OUT-05": [
-      "software_record",
       "physical_setup"
     ],
     "DSP-08": [
@@ -403,6 +402,14 @@
       },
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/music-table-and-sendspin-state-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-stream-start-reader-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1195,6 +1202,10 @@
       },
       {
         "record": "docs/evidence/desktop/mixed-format-recovery-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-output-recovery-window-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2090,6 +2101,10 @@
       {
         "record": "docs/evidence/desktop/stored-sendspin-server-setup-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/music-table-and-sendspin-state-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2944,6 +2959,14 @@
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/music-table-and-sendspin-state-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-stream-start-reader-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-06": [
@@ -3041,6 +3064,10 @@
       },
       {
         "record": "docs/evidence/desktop/mixed-format-recovery-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-output-recovery-window-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3323,6 +3350,10 @@
       },
       {
         "record": "docs/evidence/desktop/stored-sendspin-server-setup-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/music-table-and-sendspin-state-20261126.json",
         "scope": "scoped"
       }
     ],
