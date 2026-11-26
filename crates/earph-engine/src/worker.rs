@@ -6591,7 +6591,9 @@ pub(crate) mod tests {
                 );
                 assert!(reads.get() > 0);
                 let sample_epochs = current.epochs();
-                progress.publish(|| (sample_epochs, (*observation).clone().into()));
+                progress.publish_pcm(sample_epochs, || {
+                    current.pcm_progress(current.last_counters)
+                });
                 let held = progress.slot.lock().unwrap();
                 progress.invalidate();
                 drop(held);
@@ -6599,7 +6601,9 @@ pub(crate) mod tests {
                     progress.take().is_none(),
                     "retired sample was still visible"
                 );
-                progress.publish(|| (sample_epochs, LocalPlaybackObservation::Pcm(observation)));
+                progress.publish_pcm(sample_epochs, || {
+                    current.pcm_progress(current.last_counters)
+                });
                 assert!(progress.take().is_some(), "fresh sample was discarded");
             }
         }

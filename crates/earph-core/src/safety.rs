@@ -124,6 +124,24 @@ impl VolumePolicy {
         software_gain_db: f64,
         hardware_readback_db: Option<f64>,
     ) -> Result<(), EngineError> {
+        self.validate_unmute_for(
+            (&context.device_id, &context.profile_id),
+            mode,
+            domain,
+            fidelity,
+            software_gain_db,
+            hardware_readback_db,
+        )
+    }
+    pub(crate) fn validate_unmute_for(
+        &self,
+        (device_id, profile_id): (&DeviceId, &ProfileId),
+        mode: VolumeMode,
+        domain: SampleDomain,
+        fidelity: FidelityPolicy,
+        software_gain_db: f64,
+        hardware_readback_db: Option<f64>,
+    ) -> Result<(), EngineError> {
         self.validate_gain_constraints(
             mode,
             domain,
@@ -131,9 +149,7 @@ impl VolumePolicy {
             software_gain_db,
             hardware_readback_db,
         )?;
-        if mode == VolumeMode::Fixed
-            && !self.fixed_armed_for(&context.device_id, &context.profile_id)
-        {
+        if mode == VolumeMode::Fixed && !self.fixed_armed_for(device_id, profile_id) {
             return Err(EngineError::new(
                 ErrorCode::SafetyPolicyBlocked,
                 "output volume has not satisfied its safety policy",

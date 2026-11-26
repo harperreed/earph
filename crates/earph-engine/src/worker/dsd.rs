@@ -169,7 +169,6 @@ pub(super) struct EntrySpan {
     source_start: u64,
     end_frame: u64,
 }
-#[derive(Clone)]
 struct SourceCursor {
     entry: QueueEntry,
     total: u64,
@@ -532,7 +531,7 @@ impl DsdPlayback {
         }
         Ok(observed)
     }
-    fn cursor(&self, frames: u64) -> Result<SourceCursor, EngineError> {
+    fn accept_cursor(&mut self, frames: u64) -> Result<(), EngineError> {
         let span = self
             .spans
             .iter()
@@ -547,11 +546,12 @@ impl DsdPlayback {
         if position > span.total {
             return Err(INVALID);
         }
-        Ok(SourceCursor {
-            entry: span.entry.clone(),
-            total: span.total,
-            position,
-        })
+        if self.accepted.entry.id != span.entry.id {
+            self.accepted.entry.clone_from(&span.entry);
+        }
+        self.accepted.total = span.total;
+        self.accepted.position = position;
+        Ok(())
     }
     pub(super) fn failure_observation(&self) -> DsdPlaybackObservation {
         let accepted = &self.accepted;
@@ -604,11 +604,7 @@ impl DsdPlayback {
         let mut result = Ok(());
         if let Some(mut output) = self.output.take() {
             let submitted = output.submitted();
-            if let Ok(cursor) = self.cursor(submitted) {
-                self.accepted = cursor;
-            } else {
-                result = Err(INVALID);
-            }
+            result = self.accept_cursor(submitted);
             self.last_boundary = Some(DsdOutputBoundary {
                 output_epochs: self.output_epochs,
                 submitted_carrier_frames: submitted,
@@ -798,8 +794,7 @@ impl DsdPlayback {
             )? {
                 Some(frames) => {
                     let complete = pending.accept(frames)?;
-                    self.accepted =
-                        self.cursor(self.output.as_ref().ok_or(INVALID)?.submitted())?;
+                    self.accept_cursor(self.output.as_ref().ok_or(INVALID)?.submitted())?;
                     if !self.started && frames > 0 {
                         self.started = true;
                         emit(
@@ -817,8 +812,7 @@ impl DsdPlayback {
                             .recycle_carrier(submitted.block);
                     }
                     let observation = self.observe()?;
-                    self.progress
-                        .publish(|| (self.epochs(), observation.into()));
+                    self.progress.publish_dsd(self.epochs(), observation);
                 }
                 None => output.wait()?,
             }

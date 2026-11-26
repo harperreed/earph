@@ -341,11 +341,8 @@ impl SessionSnapshot {
                 "DSD requires current output consent",
             ));
         }
-        self.volume_policy.validate_unmute(
-            &OutputContext {
-                device_id: output.device_id.clone(),
-                profile_id: output.profile_id.clone(),
-            },
+        self.volume_policy.validate_unmute_for(
+            (&output.device_id, &output.profile_id),
             output.volume_mode,
             SampleDomain::Dsd,
             output.fidelity,

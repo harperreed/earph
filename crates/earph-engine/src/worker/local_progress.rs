@@ -129,13 +129,13 @@ impl PcmProgress {
     }
 }
 
-// The one inline PCM sample keeps the publisher off the allocator during ordinary playback.
+// Keep both period samples inline until the host asks for an owned observation.
 #[allow(
     clippy::large_enum_variant,
     reason = "boxing this sample would allocate on every period"
 )]
 pub(super) enum Sample {
-    Owned(LocalPlaybackObservation),
+    Dsd(earph_core::dop::DsdPlaybackObservation),
     Pcm(PcmProgress),
 }
 
@@ -161,11 +161,12 @@ impl Default for LocalProgress {
     }
 }
 impl LocalProgress {
-    pub(super) fn publish(&self, sample: impl FnOnce() -> (Epochs, LocalPlaybackObservation)) {
-        self.replace(|| {
-            let (epochs, observation) = sample();
-            (epochs, Sample::Owned(observation))
-        });
+    pub(super) fn publish_dsd(
+        &self,
+        epochs: Epochs,
+        observation: earph_core::dop::DsdPlaybackObservation,
+    ) {
+        self.replace(|| (epochs, Sample::Dsd(observation)));
     }
     pub(super) fn publish_pcm(&self, epochs: Epochs, sample: impl FnOnce() -> PcmProgress) {
         self.replace(|| (epochs, Sample::Pcm(sample())));
@@ -189,7 +190,7 @@ impl LocalProgress {
             slot.take().filter(|_| self.valid.load(Ordering::Acquire))?
         };
         let observation = match sample {
-            Sample::Owned(observation) => observation,
+            Sample::Dsd(observation) => observation.into(),
             Sample::Pcm(progress) => progress.into_observation().into(),
         };
         Some((epochs, observation))

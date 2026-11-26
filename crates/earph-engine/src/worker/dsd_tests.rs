@@ -116,6 +116,70 @@ fn consume(bytes: &[u8]) -> Vec<u8> {
     }
     payload
 }
+#[test]
+fn held_progress_reader_keeps_dsd_submitting_then_receives_the_latest_native_observation() {
+    let Some(directory) = isolate(
+        "worker::dsd_tests::held_progress_reader_keeps_dsd_submitting_then_receives_the_latest_native_observation",
+    ) else {
+        return;
+    };
+    let bytes: Vec<_> = (0..1024).map(|i| (i % 251) as u8).collect();
+    let path = directory.join("source.dff");
+    fs::write(&path, containers::dff(&bytes, 2_822_400)).unwrap();
+    let (settings, entries, view) = fixture(&[path], "capture");
+    let id = entries[0].id.clone();
+    let progress = Arc::new(LocalProgress::default());
+    let (events, _receiver) = mpsc::sync_channel(64);
+    let mut owner = dsd::DsdPlayback::prepare(
+        settings,
+        entries,
+        Arc::default(),
+        view,
+        progress.clone(),
+        &events,
+    )
+    .unwrap();
+    owner.settings.snapshot.muted = false;
+    let authority = dsd::SubmissionAuthority::SoftwareCapture;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let until = |owner: &mut dsd::DsdPlayback, frames: u64| {
+        while owner.observe().unwrap().source_position_bits < frames * 16 {
+            assert!(Instant::now() < deadline);
+            assert!(!owner.step_authorized(&events, &authority).unwrap());
+        }
+    };
+    until(&mut owner, 31);
+    let before = progress.take().unwrap().1;
+    let held = progress.slot.lock().unwrap();
+    until(&mut owner, 4 * 31);
+    drop(held);
+    assert!(progress.take().is_none());
+    until(&mut owner, 6 * 31);
+    let (epochs, next) = progress.take().unwrap();
+    let LocalPlaybackObservation::Dsd(latest) = next else {
+        panic!("expected a DSD observation")
+    };
+    assert_eq!(epochs, owner.epochs());
+    assert_eq!(&latest.source_entry_id, &id);
+    assert_eq!(latest.source_position_bits, 6 * 31 * 16);
+    assert_eq!(
+        latest.output.as_ref().unwrap().submitted_carrier_frames,
+        6 * 31
+    );
+    let LocalPlaybackObservation::Dsd(before) = before else {
+        panic!("expected a DSD observation")
+    };
+    assert_eq!(before.source_position_bits, 31 * 16);
+    assert_eq!(*latest, owner.observe().unwrap());
+    while !owner.step_authorized(&events, &authority).unwrap() {
+        assert!(Instant::now() < deadline);
+    }
+    assert_eq!(
+        consume(&fs::read(directory.join("capture.dop")).unwrap()),
+        bytes
+    );
+}
+
 /// Count read syscalls on this test's renderer thread only. Each probe performs one pread.
 fn renderer_reads(counter: &fs::File) -> u64 {
     use std::os::unix::fs::FileExt;
