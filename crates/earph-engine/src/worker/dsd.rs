@@ -149,7 +149,7 @@ enum QueueAccess {
     Render,
 }
 
-struct EntrySpan {
+pub(super) struct EntrySpan {
     entry: QueueEntry,
     total: u64,
     start_frame: u64,
@@ -226,23 +226,9 @@ impl DsdPlayback {
             .iter()
             .position(|e| &e.id == selected)
             .ok_or(FAILED)?;
-        let metadata = entries
-            .iter()
-            .try_fold(
-                size_of::<Self>()
-                    .checked_add(
-                        entries
-                            .capacity()
-                            .checked_mul(size_of::<QueueEntry>())
-                            .ok_or(INVALID)?,
-                    )
-                    .ok_or(INVALID)? as u64,
-                |n, e| {
-                    n.checked_add(e.path.capacity() as u64)?
-                        .checked_add(e.id.as_str().len() as u64)
-                },
-            )
-            .ok_or(INVALID)?;
+        let metadata = PlanView::storage_bytes(&entries, entries.capacity())
+            .and_then(|n| n.checked_add(size_of::<Self>()))
+            .ok_or(INVALID)? as u64;
         let mut expected = None;
         for entry in &entries[index..] {
             let track = Track::open(entry.clone(), epochs, &cancel, events)?;
@@ -333,13 +319,13 @@ impl DsdPlayback {
         if let Some(observation) = self.settings.snapshot.observation.dsd() {
             metadata = metadata
                 .checked_add(std::mem::size_of_val(observation))
-                .and_then(|n| n.checked_add(observation.source_entry_id.as_str().len()))
+                .and_then(|n| n.checked_add(observation.source_entry_id.capacity_bytes()))
                 .and_then(|n| {
                     n.checked_add(
                         observation
                             .last_boundary
                             .as_ref()
-                            .map_or(0, |boundary| boundary.source_entry_id.as_str().len()),
+                            .map_or(0, |boundary| boundary.source_entry_id.capacity_bytes()),
                     )
                 })
                 .ok_or(INVALID)?;
@@ -351,7 +337,7 @@ impl DsdPlayback {
         for entry in entries {
             metadata = metadata
                 .checked_add(entry.path.capacity())
-                .and_then(|n| n.checked_add(entry.id.as_str().len()))
+                .and_then(|n| n.checked_add(entry.id.capacity_bytes()))
                 .ok_or(INVALID)?;
         }
         let retained = self

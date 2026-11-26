@@ -163,7 +163,7 @@ fn while_queue_view_is_held(
         locked.send(()).unwrap();
         let rendered = resume.recv_timeout(Duration::from_secs(2)).is_ok();
         if let Some(entry) = append {
-            view.entries.push(entry);
+            view.entries.push(Arc::new(entry));
         }
         rendered
     });
@@ -196,7 +196,7 @@ fn held_queue_view_keeps_reserved_dsd_playing_and_adopts_a_late_append() {
     let (settings, mut entries, view) = fixture(&paths, "capture");
     let late = entries.pop().unwrap();
     let middle = entries[1].id.clone();
-    view.lock().unwrap().entries = entries.clone();
+    view.lock().unwrap().replace_entries(entries.clone());
     let (events, _receiver) = mpsc::sync_channel(128);
     let mut playback = dsd::DsdPlayback::prepare(
         settings,
@@ -876,7 +876,7 @@ fn completed_worker(directory: &std::path::Path) -> (Worker, Settings, SourceTer
     let (mut settings, entries, _view) = fixture(&[source], "capture");
     settings.snapshot.transport = TransportState::Buffering;
     let mut worker = Worker::spawn();
-    worker.view.lock().unwrap().entries = entries.clone();
+    worker.view.lock().unwrap().replace_entries(entries.clone());
     worker
         .send(Action::Start {
             settings: settings.clone(),
@@ -1350,4 +1350,41 @@ fn cancelled_dsd_close_failure_survives_before_the_queued_start_is_read() {
     retirement.acknowledge(&retained.token);
     assert!(retirement.failure.is_none());
     assert_eq!(fs::read(directory.join("capture.dop")).unwrap(), captured);
+}
+
+#[test]
+fn shared_queue_storage_must_fit_before_dsd_source_preparation_succeeds() {
+    let Some(directory) = isolate(
+        "worker::dsd_tests::shared_queue_storage_must_fit_before_dsd_source_preparation_succeeds",
+    ) else {
+        return;
+    };
+    let input = directory.join("short.dff");
+    fs::write(&input, containers::dff(&[0x69; 248], 2_822_400)).unwrap();
+    let (mut settings, entries, view) = fixture(&vec![input; 64], "capture");
+    let bare_queue = entries.capacity() * size_of::<QueueEntry>()
+        + entries
+            .iter()
+            .map(|e| e.path.capacity() + e.id.as_str().len())
+            .sum::<usize>();
+    let bare_budget = bare_queue
+        + size_of::<dsd::DsdPlayback>()
+        + DSD_WORKING_BYTES
+        + 256 * size_of::<dsd::EntrySpan>();
+    // Leave room for every path and ID byte, but none for their shared ownership.
+    settings.snapshot.profile_storage_bytes = ((256 << 20) - bare_budget) as u64;
+    let (events, _receiver) = mpsc::sync_channel(1024);
+    let result = dsd::DsdPlayback::prepare(
+        settings,
+        entries,
+        Arc::new(AtomicBool::new(false)),
+        view,
+        Arc::default(),
+        &events,
+    );
+    assert_eq!(
+        result.err().map(|e| e.code),
+        Some(ErrorCode::ResourceBudgetExceeded)
+    );
+    assert!(!directory.join("capture.dop").exists());
 }

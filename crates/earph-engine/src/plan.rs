@@ -7,9 +7,11 @@ use earph_core::{
     queue::{QueueEntry, QueueSnapshot},
 };
 
+use std::sync::Arc;
+
 #[derive(Default)]
 pub(crate) struct PlanView {
-    pub entries: Vec<QueueEntry>,
+    pub entries: Vec<Arc<QueueEntry>>,
     pub active: Option<QueueEntryId>,
     pub reserved: Option<QueueEntryId>,
     pub epochs: Option<Epochs>,
@@ -63,9 +65,31 @@ impl PlanView {
         Ok(())
     }
     pub fn publish(&mut self, queue: QueueSnapshot) {
-        self.entries = queue.entries;
+        self.replace_entries(queue.entries);
+    }
+    /// Charges a published queue's entries, shared references and owned text.
+    pub fn storage_bytes(entries: &[QueueEntry], capacity: usize) -> Option<usize> {
+        entries.iter().try_fold(
+            capacity.checked_mul(size_of::<QueueEntry>())?,
+            |bytes, entry| {
+                bytes
+                    .checked_add(size_of::<Arc<QueueEntry>>() + 2 * size_of::<usize>())?
+                    .checked_add(entry.path.capacity())?
+                    .checked_add(entry.id.capacity_bytes())
+            },
+        )
+    }
+    pub fn replace_entries(&mut self, entries: Vec<QueueEntry>) {
+        self.entries = entries.into_iter().map(Arc::new).collect();
+    }
+    #[cfg(all(test, target_os = "linux"))]
+    pub fn owned_entries(&self) -> Vec<QueueEntry> {
+        self.entries.iter().map(|entry| (**entry).clone()).collect()
     }
     pub fn following(&self, id: &QueueEntryId) -> Option<QueueEntry> {
+        self.following_shared(id).map(|entry| (*entry).clone())
+    }
+    pub fn following_shared(&self, id: &QueueEntryId) -> Option<Arc<QueueEntry>> {
         self.entries
             .iter()
             .position(|entry| &entry.id == id)
@@ -86,7 +110,7 @@ mod tests {
         let second = queue.append("second.wav").unwrap();
         let third = queue.append("third.wav").unwrap();
         let mut view = PlanView {
-            entries: queue.snapshot().entries,
+            entries: queue.snapshot().entries.into_iter().map(Arc::new).collect(),
             active: Some(first),
             reserved: Some(second.clone()),
             epochs: None,
@@ -107,7 +131,7 @@ mod tests {
         let first = queue.append("first.wav").unwrap();
         let second = queue.append("second.wav").unwrap();
         let mut view = PlanView {
-            entries: queue.snapshot().entries,
+            entries: queue.snapshot().entries.into_iter().map(Arc::new).collect(),
             active: Some(first.clone()),
             reserved: Some(second.clone()),
             epochs: None,
