@@ -244,6 +244,10 @@
       {
         "record": "docs/evidence/foundation/lifecycle-pressure-macos-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-progress-reader-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1999,6 +2003,10 @@
       },
       {
         "record": "docs/evidence/foundation/lifecycle-pressure-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-progress-reader-linux-20261126.json",
         "scope": "scoped"
       }
     ],

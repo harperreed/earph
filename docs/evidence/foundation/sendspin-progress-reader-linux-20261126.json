@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "evidence_id": "sendspin-progress-reader-linux-20261126",
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "requirement_ids": ["ARCH-05"],
+  "acceptance_ids": ["AC-05"],
+  "source_commit": "e1651b5f6a0a6303d640c0c2a9d7debf5fe3d542",
+  "integrated_commit": "06c40d697184abf7eaaa478270b49911ced493fc",
+  "test": "holding_the_progress_snapshot_does_not_interrupt_sendspin_output",
+  "setup": "An isolated Linux process connected its Sendspin worker to a local test peer. Its only audio output was a private ALSA file over null. The peer and worker used the normal protocol and scheduler.",
+  "action": "After Streaming began, a reader held the progress mutex. The peer sent a zero preamble and 4,800 distinct stereo frames. The test checked the capture for nonzero audio before releasing the reader.",
+  "before": {
+    "result": "The capture contained only silence when the reader released the mutex. The regression failed with 'the status reader blocked scheduled PCM'.",
+    "capture_bytes": 8860,
+    "capture_sha256": "5aa7845885613fcd2d7e36f3a654ff599677050c2c6b44a5b0d7e775c72f83c6",
+    "log_sha256": "7e305560a59a43d3aa91aad9e9e63241d55a9941bc04862757c15be22c6abed2"
+  },
+  "after": {
+    "result": "Nonzero PCM reached the private file while the reader held its snapshot. After release the submitted counter advanced. The full capture preserved all 4,800 pattern frames and the final timing reported zero dropped frames.",
+    "capture_bytes": 102688,
+    "capture_sha256": "20515b5c695c1ea9e8574700b7211d858e4c98aa1b92629e60ecabcfa69876a6",
+    "pattern_frames": 4800,
+    "pattern_sha256": "ed00cdb9744fcaa5cff90a1f75a9dab99fd0925851b9eeed168006da0411eaea",
+    "dropped_frames": 0,
+    "test_log_sha256": "1dd71976b532fa064ee9e38db5476ea01f6da7c451fdfd51d25680231b5f609a",
+    "strict_engine_clippy_sha256": "65aa17f593434a9f15e90a95d73f4063e40b620c5d2d9c1a20fe2cf56cbd95f6"
+  },
+  "limits": "This trial covers progress reads during a stable streaming phase. Lifecycle changes and final close still synchronize their snapshots before publishing events. Allocation, hardware playback and sustained deadline behavior remain open."
+}

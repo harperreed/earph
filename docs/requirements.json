@@ -142,7 +142,8 @@
         "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
-        "evidence/foundation/lifecycle-pressure-macos-20261126.json"
+        "evidence/foundation/lifecycle-pressure-macos-20261126.json",
+        "evidence/foundation/sendspin-progress-reader-linux-20261126.json"
       ]
     },
     {
@@ -1921,7 +1922,8 @@
         "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
         "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
-        "evidence/foundation/lifecycle-pressure-macos-20261126.json"
+        "evidence/foundation/lifecycle-pressure-macos-20261126.json",
+        "evidence/foundation/sendspin-progress-reader-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
