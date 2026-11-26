@@ -16,6 +16,7 @@ fn rate_change() -> (Playback, SyncSender<Event>, Receiver<Event>) {
     let playback = Playback::prepare(
         settings,
         entries,
+        &mut None,
         Arc::new(AtomicBool::new(false)),
         view,
         Arc::default(),

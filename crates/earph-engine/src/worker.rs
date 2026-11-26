@@ -29,6 +29,9 @@ mod dsd_tests;
 mod entry_seek;
 mod event_delivery;
 mod load;
+mod local_decode;
+#[cfg(test)]
+mod local_decode_tests;
 mod local_progress;
 mod network;
 #[cfg(all(test, target_os = "linux"))]
@@ -278,6 +281,9 @@ impl Worker {
         Self::with_event_capacity(1024)
     }
     fn with_event_capacity(capacity: usize) -> Self {
+        Self::with_decoders(capacity, None)
+    }
+    fn with_decoders(capacity: usize, decoders: Option<Arc<local_decode::Decoders>>) -> Self {
         let (sender, receiver) = mpsc::sync_channel(COMMANDS);
         let (event_receiver, events) = event_delivery::Delivery::channel(capacity);
         let queued = Arc::new(AtomicUsize::new(0));
@@ -299,6 +305,7 @@ impl Worker {
                 q,
                 v,
                 observations,
+                decoders,
                 (retirement, leaving, pressure),
             )
         });
@@ -452,57 +459,108 @@ fn item(
     )
 }
 
+enum Packet {
+    Local(Arc<PcmBlock>),
+    Network(PcmBlock),
+}
+
+impl std::ops::Deref for Packet {
+    type Target = PcmBlock;
+    fn deref(&self) -> &PcmBlock {
+        match self {
+            Self::Local(block) => block,
+            Self::Network(block) => block,
+        }
+    }
+}
+
 struct Track {
     entry: Option<QueueEntry>,
+    // Release the renderer's lease before shutting its local decoder down.
+    packet: Option<Packet>,
     file: Reader,
-    packet: Option<PcmBlock>,
     offset: usize,
 }
-impl Track {
-    fn open(
-        entry: QueueEntry,
+
+struct Opening {
+    entry: QueueEntry,
+    source: local_decode::LocalReader,
+}
+
+impl Opening {
+    fn poll(
+        slot: &mut Option<Self>,
         epochs: Epochs,
-        event_epochs: Epochs,
         events: &SyncSender<Event>,
-    ) -> Result<Self, EngineError> {
-        let opened = LocalFile::open(Path::new(&entry.path), epochs).and_then(|mut file| {
-            let packet = file.next_block()?;
-            Ok((file, packet))
-        });
-        match opened {
-            Ok((file, packet)) => {
+    ) -> Result<Option<Track>, EngineError> {
+        let Some(opening) = slot else {
+            return Ok(None);
+        };
+        let ready = match opening.source.ready() {
+            Ok(None) => return Ok(None),
+            Ok(Some(info)) => Ok(info),
+            Err(error) => Err(error),
+        };
+        let opening = slot.take().ok_or(FAILED)?;
+        match ready {
+            Ok((format, total_frames, first)) => {
                 item(
                     events,
-                    event_epochs,
-                    &entry.id,
+                    epochs,
+                    &opening.entry.id,
                     PreparationStatus::Ready {
-                        format: file.format(),
-                        total_frames: file.total_frames(),
+                        format,
+                        total_frames,
                     },
                 )?;
-                Ok(Self {
-                    entry: Some(entry),
-                    file: Reader::Local(Box::new(file)),
-                    packet,
+                Ok(Some(Track {
+                    entry: Some(opening.entry),
+                    packet: first.map(Packet::Local),
+                    file: Reader::Local {
+                        source: Box::new(opening.source),
+                        format,
+                        total_frames,
+                    },
                     offset: 0,
-                })
+                }))
             }
             Err(error) => {
                 item(
                     events,
-                    event_epochs,
-                    &entry.id,
+                    epochs,
+                    &opening.entry.id,
                     PreparationStatus::Failed { code: error.code },
                 )?;
                 Err(error)
             }
         }
     }
+
+    fn wait(mut self, epochs: Epochs, events: &SyncSender<Event>) -> Result<Track, EngineError> {
+        self.source.require_lane();
+        let mut slot = Some(self);
+        loop {
+            if let Some(track) = Self::poll(&mut slot, epochs, events)? {
+                return Ok(track);
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+impl Track {
+    fn successor(&self, entry: QueueEntry, epochs: Epochs) -> Result<Opening, EngineError> {
+        let Reader::Local { source, .. } = &self.file else {
+            return Err(FAILED);
+        };
+        let source = source.successor(entry.path.clone(), epochs);
+        Ok(Opening { entry, source })
+    }
+
     fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
-        self.file.seek(position, epochs)?;
         self.packet = None;
         self.offset = 0;
-        Ok(())
+        self.file.seek(position, epochs)
     }
     fn local_entry(&self) -> Result<&QueueEntry, EngineError> {
         self.entry.as_ref().ok_or(FAILED)
@@ -577,6 +635,8 @@ struct Playback {
     output: Box<dyn Output>,
     current: Track,
     next: Option<Track>,
+    opening: Option<Opening>,
+    waiting_for_source: bool,
     period: PcmBlock,
     period_offset: usize,
     pending: bool,
@@ -631,6 +691,7 @@ impl Playback {
     fn prepare(
         settings: Settings,
         entries: Vec<QueueEntry>,
+        decoders: &mut Option<Arc<local_decode::Decoders>>,
         cancel: Arc<AtomicBool>,
         view: Arc<Mutex<PlanView>>,
         progress: Arc<LocalProgress>,
@@ -648,7 +709,10 @@ impl Playback {
                 |n, e| n.checked_add(e.path.capacity() as u64 + e.id.as_str().len() as u64),
             )
             .ok_or(profile_budget)?;
-        let base = profile_bytes.checked_add(metadata).ok_or(profile_budget)?;
+        let base = profile_bytes
+            .checked_add(metadata)
+            .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
+            .ok_or(profile_budget)?;
         MemoryBudget::default().admit(usize::try_from(base).map_err(|_| profile_budget)?)?;
         let epochs = settings.snapshot.epochs;
         let selected = settings.snapshot.active_entry_id.as_ref().ok_or(FAILED)?;
@@ -662,14 +726,11 @@ impl Playback {
                 "preparation was cancelled",
             ));
         }
-        #[cfg(all(test, target_os = "linux"))]
-        tests::after_preparation_check();
-        let mut current = Some(Track::open(
-            entries[selected_index].clone(),
-            epochs,
-            epochs,
-            events,
-        )?);
+        let pool = local_decode::Decoders::for_worker(decoders)?;
+        let lane = pool.available(&cancel)?;
+        let entry = entries[selected_index].clone();
+        let source = pool.open(lane, entry.path.clone(), epochs, cancel.clone());
+        let mut current = Some(Opening { entry, source }.wait(epochs, events)?);
         Self::prepare_current(settings, &mut current, cancel, view, progress, events, base)
     }
     /// Opens the selected output at `format` with its period block, inside memory admission.
@@ -737,7 +798,7 @@ impl Playback {
                 Reader::Http(source) => earph_network::upnp::declared_source_format(
                     source.context.descriptor.metadata(),
                 ),
-                Reader::Local(_) => None,
+                Reader::Local { .. } => None,
             },
             SourceFormatUnknown::NotDeclared,
         );
@@ -768,6 +829,8 @@ impl Playback {
             output,
             current: current.take().ok_or(FAILED)?,
             next: None,
+            opening: None,
+            waiting_for_source: false,
             period,
             period_offset: 0,
             pending: false,
@@ -1117,6 +1180,9 @@ impl Playback {
         if self.next.is_some() || self.refused.is_some() || self.phase != RenderPhase::Feeding {
             return Ok(());
         }
+        if self.opening.is_some() {
+            return self.poll_successor(events);
+        }
         let next = {
             let mut view = match self.view.try_lock() {
                 Ok(view) => view,
@@ -1142,17 +1208,24 @@ impl Playback {
                     next: Some(entry.id.clone()),
                 },
             )?;
-            // The entry already shows a failed open. The current track still plays to its end.
-            match Track::open(entry, self.source_epochs, self.epochs(), events) {
-                Ok(next) => self.next = Some(next),
-                Err(error) => self.refused = Some(error),
-            }
+            self.opening = Some(self.current.successor(entry, self.source_epochs)?);
+            self.poll_successor(events)?;
+        }
+        Ok(())
+    }
+
+    fn poll_successor(&mut self, events: &SyncSender<Event>) -> Result<(), EngineError> {
+        let epochs = self.epochs();
+        match Opening::poll(&mut self.opening, epochs, events) {
+            Ok(ready) => self.next = ready,
+            Err(error) => self.refused = Some(error),
         }
         Ok(())
     }
     /// Starts the current track's output stream at `source_position` with nothing submitted.
     fn restart_stream(&mut self, source_position: u64) -> Result<(), EngineError> {
         self.next = None;
+        self.opening = None;
         self.refused = None;
         self.pending = false;
         self.period_offset = 0;
@@ -1548,7 +1621,12 @@ impl Playback {
         let reset_graph = settings.snapshot.epochs != self.epochs();
         self.settings = settings;
         if self.current.local_entry()?.id != requested.0.id {
-            self.current = Track::open(requested.0, self.epochs(), self.epochs(), events)?;
+            self.next = None;
+            self.opening = None;
+            self.current = self
+                .current
+                .successor(requested.0, self.epochs())?
+                .wait(self.epochs(), events)?;
         }
         self.current.seek(requested.1, self.epochs())?;
         self.source_epochs = self.epochs();
@@ -1574,6 +1652,7 @@ impl Playback {
         )
     }
     fn step(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        self.waiting_for_source = false;
         let result = self.advance(events);
         if !matches!(result, Ok(false)) {
             // The stream ended or failed, so this read of the thread clock is off the write path.
@@ -1977,7 +2056,7 @@ impl Playback {
                     return Ok(false);
                 }
                 network::SourcePoll::Block(block) => {
-                    self.current.packet = Some(block);
+                    self.current.packet = Some(Packet::Network(block));
                     self.current.offset = 0;
                     return Ok(true);
                 }
@@ -1991,13 +2070,25 @@ impl Playback {
             if self.current.packet.is_some() {
                 return Ok(true);
             }
-            match self.current.file.next_block() {
-                Ok(Some(packet)) => {
-                    self.current.packet = Some(packet);
+            let Reader::Local { source, .. } = &mut self.current.file else {
+                return Err(FAILED);
+            };
+            match source.poll() {
+                Ok(local_decode::Poll::Pending) => {
+                    self.waiting_for_source = true;
+                    return Ok(false);
+                }
+                Ok(local_decode::Poll::Block(packet)) => {
+                    self.current.packet = Some(Packet::Local(packet));
                     self.current.offset = 0;
                 }
-                Ok(None) => {
+                Ok(local_decode::Poll::End) => {
                     self.prefetch(events)?;
+                    if let Some(opening) = &mut self.opening {
+                        opening.source.require_lane();
+                        self.waiting_for_source = true;
+                        return Ok(false);
+                    }
                     let changed = self
                         .next
                         .as_ref()
@@ -2030,7 +2121,7 @@ impl Playback {
                         });
                         // The old reservation already protects this track while an edit holds the queue.
                         self.prefetch(events)?;
-                        if self.next.is_none() && self.refused.is_none() {
+                        if self.next.is_none() && self.opening.is_none() && self.refused.is_none() {
                             emit(
                                 events,
                                 Event::Reserved {
@@ -2059,6 +2150,12 @@ impl Playback {
                         )?;
                         return Ok(false);
                     }
+                }
+                Err(error)
+                    if error.code == ErrorCode::OperationCancelled
+                        && self.cancel.load(Ordering::Acquire) =>
+                {
+                    return Ok(false);
                 }
                 Err(error) => {
                     item(
@@ -2636,6 +2733,7 @@ fn run(
     queued: Arc<AtomicUsize>,
     view: Arc<Mutex<PlanView>>,
     progress: Arc<LocalProgress>,
+    mut local_decoders: Option<Arc<local_decode::Decoders>>,
     (retiring, shutting_down, pressure): (
         Arc<AtomicBool>,
         Arc<AtomicBool>,
@@ -2758,7 +2856,12 @@ fn run(
         let action =
             if (network_retirement.is_none() || delivery.blocked) && deferred_start.is_some() {
                 deferred_start.take()
-            } else if delivery.blocked {
+            } else if delivery.blocked
+                || playback
+                    .as_ref()
+                    .and_then(ActiveSource::pcm)
+                    .is_some_and(|p| p.waiting_for_source)
+            {
                 match receiver.recv_timeout(Duration::from_millis(1)) {
                     Ok(action) => Some(action),
                     Err(mpsc::RecvTimeoutError::Timeout) => None,
@@ -3161,8 +3264,26 @@ fn run(
                     let dsd = entries
                         .iter()
                         .find(|entry| Some(&entry.id) == settings.snapshot.active_entry_id.as_ref())
-                        .map(|entry| earph_media::is_dsd(Path::new(&entry.path)))
+                        .map(|entry| {
+                            local_decode::Decoders::for_worker(&mut local_decoders)?
+                                .classify(entry.path.clone(), &cancel)
+                        })
                         .transpose();
+                    #[cfg(all(test, target_os = "linux"))]
+                    tests::after_preparation_check();
+                    if let Err(error) = dsd {
+                        if let Some(entry) = &settings.snapshot.active_entry_id {
+                            let _ = item(
+                                &events,
+                                epochs,
+                                entry,
+                                PreparationStatus::Failed { code: error.code },
+                            );
+                        }
+                        clear_reservation(&view, epochs);
+                        retain_source_failure(&mut terminal, &attempted, error, None, &events);
+                        continue;
+                    }
                     if matches!(dsd, Ok(Some(true))) {
                         match dsd::DsdPlayback::prepare(
                             settings,
@@ -3189,6 +3310,7 @@ fn run(
                     match Playback::prepare(
                         settings,
                         entries,
+                        &mut local_decoders,
                         cancel,
                         view.clone(),
                         progress.clone(),
@@ -3745,6 +3867,7 @@ pub(crate) mod tests {
             worker.queued.clone(),
             worker.view.clone(),
             worker.progress.clone(),
+            None,
             (
                 worker.retiring.clone(),
                 worker.shutting_down.clone(),
@@ -4026,6 +4149,7 @@ pub(crate) mod tests {
         let mut playback = Playback::prepare(
             settings,
             entries.clone(),
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             view,
             progress.clone(),
@@ -4033,7 +4157,9 @@ pub(crate) mod tests {
         )
         .unwrap();
         let mut seen = [false; 2];
-        for _ in 0..64 {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            thread::yield_now();
             if playback.step(&events).unwrap() {
                 break;
             }
@@ -4073,6 +4199,7 @@ pub(crate) mod tests {
         let mut playback = Playback::prepare(
             settings,
             entries.clone(),
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             view.clone(),
             Arc::default(),
@@ -4090,7 +4217,9 @@ pub(crate) mod tests {
                 wait.recv_timeout(Duration::from_secs(5)).is_ok()
             });
             held.recv().unwrap();
-            for _ in 0..16 {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < deadline {
+                thread::yield_now();
                 assert!(!playback.step(&events).unwrap());
                 if playback.stream_position > 65 {
                     break;
@@ -4111,7 +4240,9 @@ pub(crate) mod tests {
         });
         assert!(playback.stream_position > 65);
         assert_eq!(playback.current.local_entry().unwrap().id, entries[1].id);
-        for _ in 0..32 {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            thread::yield_now();
             if playback.step(&events).unwrap() {
                 break;
             }
@@ -4141,13 +4272,16 @@ pub(crate) mod tests {
         let mut current = Playback::prepare(
             settings.clone(),
             entries,
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             view,
             Arc::default(),
             &events,
         )
         .unwrap();
-        for _ in 0..32 {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            thread::yield_now();
             current.step(&events).unwrap();
             if current.current.local_entry().unwrap().id == second {
                 break;
@@ -4169,7 +4303,9 @@ pub(crate) mod tests {
             unreachable!()
         };
         assert_eq!(current.failure_observation(), before);
-        for _ in 0..64 {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            thread::yield_now();
             if current.step(&events).unwrap() {
                 break;
             }
@@ -4220,6 +4356,7 @@ pub(crate) mod tests {
         let result = Playback::prepare(
             settings,
             queue.snapshot().entries,
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             Arc::new(Mutex::new(PlanView::default())),
             Arc::default(),
@@ -4926,6 +5063,7 @@ pub(crate) mod tests {
         let replacement = Playback::prepare(
             settings,
             entries,
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             view.clone(),
             Arc::default(),
@@ -5847,7 +5985,7 @@ pub(crate) mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn in_flight_stream_controls_keep_coherent_progress_when_stop_cancels_after_suspend() {
-        for seek in [false, true] {
+        for boundary in ["hold", "decoder_seek", "graph_reset"] {
             let (mut current, events, receiver, _) = staged_streaming_playback();
             let view = current.view.clone();
             let before_control =
@@ -5860,10 +5998,13 @@ pub(crate) mod tests {
             pause.snapshot.muted = true;
             let counters = current.output.suspend(pause.snapshot.epochs).unwrap();
             assert_eq!(counters.submitted, native);
-            current.cancel.store(true, Ordering::Release);
-            let error = if seek {
+            let error = if boundary == "decoder_seek" {
+                current.cancel.store(true, Ordering::Release);
+                current.current.seek(17, pause.snapshot.epochs).unwrap_err()
+            } else if boundary == "graph_reset" {
                 // Use the same real decoder seek and field updates that precede pipeline reset.
                 current.current.seek(17, pause.snapshot.epochs).unwrap();
+                current.cancel.store(true, Ordering::Release);
                 current.settings = pause.clone();
                 current.source_epochs = pause.snapshot.epochs;
                 current.source_position = 17;
@@ -5876,6 +6017,7 @@ pub(crate) mod tests {
                     .map_err(render_error)
                     .unwrap_err()
             } else {
+                current.cancel.store(true, Ordering::Release);
                 current
                     .pipeline
                     .as_mut()
@@ -6001,6 +6143,7 @@ pub(crate) mod tests {
         let playback = Playback::prepare(
             settings,
             entries,
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             view,
             Arc::default(),
@@ -6756,6 +6899,7 @@ pub(crate) mod tests {
         let replacement = Playback::prepare(
             next,
             entries,
+            &mut None,
             Arc::new(AtomicBool::new(false)),
             view.clone(),
             Arc::default(),

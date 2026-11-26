@@ -1,0 +1,431 @@
+// ABOUTME: Owns local file and codec work on bounded current and successor decoder lanes.
+// ABOUTME: Delivers ordered packets and retains their storage until the renderer releases it.
+use super::*;
+use std::sync::mpsc::TrySendError;
+
+pub(super) use crate::local_decode_budget::STORAGE_BYTES;
+use crate::local_decode_budget::{LaneBudget, PACKET_BYTES, PACKETS, STACK_BYTES};
+
+const LANE_WAIT: Duration = Duration::from_secs(1);
+const OCCUPIED: EngineError = EngineError::new(
+    ErrorCode::SourceBusy,
+    "local decoder lane is still occupied",
+);
+const CANCELLED: EngineError =
+    EngineError::new(ErrorCode::OperationCancelled, "local source was cancelled");
+const BUDGET: EngineError = EngineError::new(
+    ErrorCode::ResourceBudgetExceeded,
+    "local decoder handoff exceeds its budget",
+);
+
+type Ready = (PcmFormat, u64, Option<Arc<PcmBlock>>);
+
+pub(super) enum Poll {
+    Pending,
+    Block(Arc<PcmBlock>),
+    End,
+}
+
+enum Reply {
+    Ready(Ready),
+    Sought(Result<(), EngineError>),
+    Block(Arc<PcmBlock>),
+    End,
+    Failed(EngineError),
+}
+
+struct Job {
+    path: String,
+    epochs: Epochs,
+    source_cancel: Arc<AtomicBool>,
+    retired: Arc<AtomicBool>,
+    output: SyncSender<Reply>,
+    seeks: Receiver<(u64, Epochs)>,
+    #[cfg(test)]
+    gate: Option<ReadGate>,
+}
+
+impl Job {
+    fn live(&self) -> bool {
+        !self.retired.load(Ordering::Acquire) && !self.source_cancel.load(Ordering::Acquire)
+    }
+
+    fn decode(&self, held: &mut Vec<Arc<PcmBlock>>) {
+        if !self.live() {
+            return;
+        }
+        #[cfg(test)]
+        if let Some(gate) = &self.gate {
+            gate.enter();
+        }
+        let mut file = match LocalFile::open(Path::new(&self.path), self.epochs) {
+            Ok(file) => file,
+            Err(err) => {
+                let _ = self.output.try_send(Reply::Failed(err));
+                return;
+            }
+        };
+        let first = match packet(&mut file, held) {
+            Ok(block) => block,
+            Err(err) => {
+                let _ = self.output.try_send(Reply::Failed(err));
+                return;
+            }
+        };
+        let mut reply = Some(Reply::Ready((file.format(), file.total_frames(), first)));
+        let mut finished = false;
+        while self.live() {
+            if let Ok((frame, epochs)) = self.seeks.try_recv() {
+                let result = file.seek(frame, epochs);
+                finished = result.is_err();
+                reply = Some(Reply::Sought(result));
+            }
+            if let Some(message) = reply.take() {
+                match self.output.try_send(message) {
+                    Ok(()) => {}
+                    Err(TrySendError::Full(message)) => reply = Some(message),
+                    Err(TrySendError::Disconnected(_)) => break,
+                }
+            }
+            held.retain(|block| Arc::strong_count(block) > 1);
+            if reply.is_none() && !finished && held.len() < PACKETS {
+                reply = Some(match packet(&mut file, held) {
+                    Ok(Some(block)) => Reply::Block(block),
+                    Ok(None) => {
+                        finished = true;
+                        Reply::End
+                    }
+                    Err(error) => {
+                        finished = true;
+                        Reply::Failed(error)
+                    }
+                });
+            } else {
+                // Taking a reply, seeking or dropping the reader wakes this lane.
+                thread::park();
+            }
+        }
+    }
+}
+
+fn packet(
+    file: &mut LocalFile,
+    held: &mut Vec<Arc<PcmBlock>>,
+) -> Result<Option<Arc<PcmBlock>>, EngineError> {
+    let Some(block) = file.next_block()? else {
+        return Ok(None);
+    };
+    if block
+        .header()
+        .format
+        .storage_bytes(block.capacity_frames() as u64)?
+        > PACKET_BYTES
+    {
+        return Err(BUDGET);
+    }
+    let block = Arc::new(block);
+    held.push(block.clone());
+    Ok(Some(block))
+}
+
+enum Work {
+    Decode(Job),
+    Classify(String, SyncSender<Result<bool, EngineError>>),
+}
+
+struct Lane {
+    jobs: SyncSender<Work>,
+    thread: thread::Thread,
+    busy: Arc<AtomicBool>,
+}
+
+impl Lane {
+    fn new() -> Result<Self, EngineError> {
+        let budget = LaneBudget::reserve()?;
+        let (jobs, receive) = mpsc::sync_channel::<Work>(1);
+        let busy = Arc::new(AtomicBool::new(false));
+        let occupied = busy.clone();
+        let join = thread::Builder::new()
+            .name("earph-pcm-decode".into())
+            .stack_size(STACK_BYTES)
+            .spawn(move || {
+                // An uninterruptible filesystem read retains its own permit until this thread exits.
+                let _budget = budget;
+                let mut held = Vec::with_capacity(PACKETS);
+                for work in receive {
+                    match work {
+                        Work::Classify(path, result) => {
+                            let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
+                        }
+                        Work::Decode(job) => {
+                            job.decode(&mut held);
+                            while held.iter().any(|block| Arc::strong_count(block) > 1) {
+                                thread::park_timeout(Duration::from_millis(1));
+                            }
+                            held.clear();
+                        }
+                    }
+                    occupied.store(false, Ordering::Release);
+                }
+            })
+            .map_err(|_| BUDGET)?;
+        // Closing the sender terminates an idle lane. Never join a filesystem call on owner teardown.
+        Ok(Self {
+            jobs,
+            thread: join.thread().clone(),
+            busy,
+        })
+    }
+
+    fn submit(&self, pending: &mut Option<Work>) -> Result<bool, EngineError> {
+        if self
+            .busy
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return Ok(false);
+        }
+        let work = pending.take().expect("submitting a pending file job");
+        if self.jobs.try_send(work).is_err() {
+            // Only the receiving lane releases its busy flag, after removing this one job.
+            self.busy.store(false, Ordering::Release);
+            return Err(FAILED);
+        }
+        Ok(true)
+    }
+}
+
+pub(super) struct Decoders([Lane; 2]);
+
+impl Decoders {
+    pub fn new() -> Result<Arc<Self>, EngineError> {
+        Ok(Arc::new(Self([Lane::new()?, Lane::new()?])))
+    }
+
+    pub fn available(&self, cancel: &AtomicBool) -> Result<usize, EngineError> {
+        let deadline = Instant::now() + LANE_WAIT;
+        loop {
+            if cancel.load(Ordering::Acquire) {
+                return Err(CANCELLED);
+            }
+            if let Some(index) = self
+                .0
+                .iter()
+                .position(|lane| !lane.busy.load(Ordering::Acquire))
+            {
+                return Ok(index);
+            }
+            if Instant::now() >= deadline {
+                return Err(OCCUPIED);
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    pub fn classify(&self, path: String, cancel: &AtomicBool) -> Result<bool, EngineError> {
+        let lane = self.available(cancel)?;
+        let (result, reply) = mpsc::sync_channel(1);
+        if !self.0[lane].submit(&mut Some(Work::Classify(path, result)))? {
+            return Err(OCCUPIED);
+        }
+        loop {
+            match reply.recv_timeout(Duration::from_millis(1)) {
+                Ok(outcome) => return outcome,
+                Err(mpsc::RecvTimeoutError::Timeout) if cancel.load(Ordering::Acquire) => {
+                    return Err(CANCELLED);
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(FAILED),
+            }
+        }
+    }
+
+    pub fn for_worker(slot: &mut Option<Arc<Self>>) -> Result<&Arc<Self>, EngineError> {
+        match slot {
+            Some(pool) => Ok(pool),
+            slot @ None => Ok(slot.insert(Self::new()?)),
+        }
+    }
+    pub fn open(
+        self: &Arc<Self>,
+        lane: usize,
+        path: String,
+        epochs: Epochs,
+        cancel: Arc<AtomicBool>,
+    ) -> LocalReader {
+        let (output, replies) = mpsc::sync_channel(PACKETS);
+        let (seeks, requests) = mpsc::sync_channel(1);
+        let retired = Arc::new(AtomicBool::new(false));
+        let job = Job {
+            path,
+            epochs,
+            source_cancel: cancel.clone(),
+            retired: retired.clone(),
+            output,
+            seeks: requests,
+            #[cfg(test)]
+            gate: None,
+        };
+        LocalReader {
+            job: Some(Work::Decode(job)),
+            lane_deadline: None,
+            replies,
+            seeks,
+            retired,
+            cancel,
+            ended: false,
+            lane,
+            pool: self.clone(),
+        }
+    }
+}
+
+pub(super) struct LocalReader {
+    job: Option<Work>,
+    lane_deadline: Option<Instant>,
+    replies: Receiver<Reply>,
+    seeks: SyncSender<(u64, Epochs)>,
+    retired: Arc<AtomicBool>,
+    cancel: Arc<AtomicBool>,
+    ended: bool,
+    lane: usize,
+    // Release the reply queue and all its packet references before retiring the last pool owner.
+    pool: Arc<Decoders>,
+}
+
+impl Drop for LocalReader {
+    fn drop(&mut self) {
+        self.retired.store(true, Ordering::Release);
+        self.wake();
+    }
+}
+
+impl LocalReader {
+    fn wake(&self) {
+        self.pool.0[self.lane].thread.unpark();
+    }
+    pub fn successor(&self, path: String, epochs: Epochs) -> Self {
+        self.pool
+            .open(1 - self.lane, path, epochs, self.cancel.clone())
+    }
+    pub fn require_lane(&mut self) {
+        if self.job.is_some() && self.lane_deadline.is_none() {
+            self.lane_deadline = Some(Instant::now() + LANE_WAIT);
+        }
+    }
+    fn check(&self) -> Result<(), EngineError> {
+        if self.cancel.load(Ordering::Acquire) {
+            Err(CANCELLED)
+        } else {
+            Ok(())
+        }
+    }
+    fn receive(&self) -> Result<Option<Reply>, EngineError> {
+        let reply = self.replies.try_recv();
+        if !matches!(reply, Ok(Reply::Failed(_))) {
+            self.check()?;
+        }
+        match reply {
+            Ok(reply) => {
+                self.wake();
+                Ok(Some(reply))
+            }
+            Err(TryRecvError::Empty) => {
+                self.wake();
+                Ok(None)
+            }
+            Err(TryRecvError::Disconnected) => Err(FAILED),
+        }
+    }
+    pub fn ready(&mut self) -> Result<Option<Ready>, EngineError> {
+        if self.job.is_some() {
+            self.check()?;
+            if !self.pool.0[self.lane].submit(&mut self.job)? {
+                if self
+                    .lane_deadline
+                    .is_some_and(|deadline| Instant::now() >= deadline)
+                {
+                    return Err(OCCUPIED);
+                }
+                return Ok(None);
+            }
+        }
+        match self.receive()? {
+            Some(Reply::Ready(info)) => Ok(Some(info)),
+            Some(Reply::Failed(error)) => Err(error),
+            None => Ok(None),
+            _ => Err(FAILED),
+        }
+    }
+    pub fn poll(&mut self) -> Result<Poll, EngineError> {
+        if self.ended {
+            return Ok(Poll::End);
+        }
+        match self.receive()? {
+            Some(Reply::Block(block)) => Ok(Poll::Block(block)),
+            Some(Reply::End) => {
+                self.ended = true;
+                Ok(Poll::End)
+            }
+            Some(Reply::Failed(error)) => Err(error),
+            None => Ok(Poll::Pending),
+            _ => Err(FAILED),
+        }
+    }
+    pub fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
+        self.check()?;
+        self.seeks
+            .try_send((position, epochs))
+            .map_err(|_| FAILED)?;
+        self.wake();
+        // The marker follows every old reply and precedes every new packet on this source's FIFO.
+        loop {
+            match self.receive()? {
+                Some(Reply::Sought(result)) => {
+                    result?;
+                    self.ended = false;
+                    return Ok(());
+                }
+                Some(_) => {}
+                None => thread::sleep(Duration::from_millis(1)),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+struct ReadGate {
+    entered: SyncSender<()>,
+    release: Receiver<()>,
+    exited: SyncSender<()>,
+}
+#[cfg(test)]
+impl ReadGate {
+    fn enter(&self) {
+        let _ = self.entered.send(());
+        let _ = self.release.recv();
+    }
+}
+#[cfg(test)]
+impl Drop for ReadGate {
+    fn drop(&mut self) {
+        let _ = self.exited.send(());
+    }
+}
+#[cfg(test)]
+impl LocalReader {
+    pub fn hold_open(&mut self) -> (Receiver<()>, SyncSender<()>, Receiver<()>) {
+        let (entered, arrived) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        let (exited, gone) = mpsc::sync_channel(1);
+        let Some(Work::Decode(job)) = &mut self.job else {
+            panic!("expected a pending local decoder")
+        };
+        job.gate = Some(ReadGate {
+            entered,
+            release: wait,
+            exited,
+        });
+        (arrived, release, gone)
+    }
+}

@@ -178,31 +178,29 @@ pub(super) enum SourcePoll {
     End,
 }
 pub(super) enum Reader {
-    Local(Box<LocalFile>),
+    Local {
+        source: Box<local_decode::LocalReader>,
+        format: PcmFormat,
+        total_frames: u64,
+    },
     Http(Box<HttpSource>),
 }
 impl Reader {
     pub fn format(&self) -> PcmFormat {
         match self {
-            Self::Local(file) => file.format(),
+            Self::Local { format, .. } => *format,
             Self::Http(source) => source.ready.expect("measured network readiness").format,
         }
     }
     pub fn total_frames(&self) -> Option<u64> {
         match self {
-            Self::Local(file) => Some(file.total_frames()),
+            Self::Local { total_frames, .. } => Some(*total_frames),
             Self::Http(source) => source.ready.and_then(|r| r.total_frames),
-        }
-    }
-    pub fn next_block(&mut self) -> Result<Option<PcmBlock>, EngineError> {
-        match self {
-            Self::Local(file) => file.next_block(),
-            Self::Http(_) => Err(FAILED),
         }
     }
     pub fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
         match self {
-            Self::Local(file) => file.seek(position, epochs),
+            Self::Local { source, .. } => source.seek(position, epochs),
             Self::Http(_) => Err(EngineError::new(
                 ErrorCode::CapabilityUnsupported,
                 "HTTP source is not seekable",
@@ -211,7 +209,7 @@ impl Reader {
     }
     pub fn check(&mut self) -> Result<(), EngineError> {
         match self {
-            Self::Local(_) => Ok(()),
+            Self::Local { .. } => Ok(()),
             Self::Http(source) => source.check(),
         }
     }
@@ -367,7 +365,7 @@ impl Playback {
     fn http_source(&self) -> &HttpSource {
         match &self.current.file {
             Reader::Http(source) => source,
-            Reader::Local(_) => unreachable!("network source context"),
+            Reader::Local { .. } => unreachable!("network source context"),
         }
     }
     pub(super) fn emit_network(
