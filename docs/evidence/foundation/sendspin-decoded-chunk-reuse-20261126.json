@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "22bc53eb0ee287b60a0f37c0eb2ca07374a7d5a2",
+  "candidate_source": "e49dcafb2af8068edf028161d0564e2f876e0149",
+  "candidate_source_sha256": {
+    "crates/earph-sendspin/src/player/timeline.rs": "c971d331b4124b8550fa0cb8f0e57d7e743d2ba8804497b75415766ad7c1654e",
+    "crates/earph-engine/src/worker/sendspin.rs": "7107c49d4f196eb2d46489d0743def3683251f49cd30dd64ab523d0b0990a9f4",
+    "crates/earph-sendspin/tests/player_timeline.rs": "1c7c7c539f42c76d1f1715b518b8cce706d1ceba1d01d669f3de2af16d973d28",
+    "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4",
+    "crates/earph-engine/src/worker/sendspin_tests.rs": "b1363a90fa5d7cb6b128641664bf2da78df3d992a37039cee65f5f4bd4dc5e14"
+  },
+  "measurement": "Current-thread Rust GlobalAlloc around two PlayerTimeline Audio admissions, ordered sample reads, return of intact leases and release of wire credits. Each batch used two 1200-frame chunks at 48000 Hz, signed16 stereo. One initial batch warmed storage. Every sample was checked against a different stereo pair on the measured batch.",
+  "counts": {
+    "units": [
+      "allocations",
+      "frees"
+    ],
+    "arm64_macos_baseline": [
+      2,
+      2
+    ],
+    "arm64_macos_candidate": [
+      0,
+      0
+    ],
+    "x86_64_linux_candidate": [
+      0,
+      0
+    ]
+  },
+  "bounds": "A change from two returned five-frame buffers to one ten-frame chunk at the ten-frame ceiling freed both small buffers and allocated one replacement. Cancelling while the replacement was checked out retained its charge, then returning the revoked lease freed its storage. The previous cross-instance check accepted a foreign 100-frame lease in a one-frame timeline. The candidate refused it and preserved the original charge and lease.",
+  "native_transport": "Three independent Linux test peers used authenticated Sendspin with generated audio. They shared one disposable network namespace with only loopback and a private alias. Each case created its own listener and ALSA file output over null. The worker produced the exact expected PCM, preserved already-submitted audio on partial clear, and anchored new audio after full clear. Each test checked its own capture and terminal state.",
+  "checks": {
+    "toolchain": "Rust 1.98.1, locked offline, serialized debug builds",
+    "player_timeline": {
+      "arm64_macos": 19,
+      "x86_64_linux": 19
+    },
+    "linux_native_cases": [
+      "real_peer_audio_reaches_the_alsa_capture_bit_exact_and_the_source_closes_cleanly",
+      "a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again",
+      "a_partial_clear_keeps_submitted_audio_and_trims_its_replacement"
+    ],
+    "mac_strict_clippy": "earph-engine and earph-sendspin, all targets, warnings denied",
+    "linux_worker_binary_sha256": "d76b2cee3dc3d776428631e17e2e5e30e15d45b814fcea60d501d84962d23674"
+  },
+  "software_capture_sha256": {
+    "real_peer_audio_reaches_the_alsa_capture_bit_exact_and_the_source_closes_cleanly": {
+      "bytes": 255796,
+      "sha256": "313596e6d8eda79ace38a77bef7c9075f5badb367c67af5a3dd5aab6cd139313"
+    },
+    "a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again": {
+      "bytes": 143528,
+      "sha256": "2039e8edb827b54ab17a6b5399d9ace76d749aaecfb8b2fc21a0025ba39ee813"
+    },
+    "a_partial_clear_keeps_submitted_audio_and_trims_its_replacement": {
+      "bytes": 84472,
+      "sha256": "44b6ba04f18ecf469a8dc2841eaa575cefd94680a37fc19ffe04bebfa4d5d18a"
+    }
+  },
+  "limits": [
+    "Allocation counts cover decoded chunk storage over the measured batch. Startup, variable geometry, lifecycle changes and revoked buffers may allocate or free.",
+    "The authenticated Linux capture checks output bytes and lifecycle behavior. Its full worker period was outside allocator instrumentation.",
+    "Network event payload reclamation, transport-state locks, callback deadlines, physical devices, and whole-path allocation and latency remain outside this record."
+  ],
+  "retained_logs_sha256": {
+    "mac-red.log": "7dd94c6bb305f57a5c6920787e836819257074685c54ccc34327f08387996d3e",
+    "mac-cross-red.log": "aca028601df4ffb59d3989e23a2969b23838ea555c4a9fd84eb4b95ff8c30433",
+    "mac-reviewed.log": "c3141208578282c7f562086eff5a3553c341365696e2a04804eddbbb83fdd6aa",
+    "mac-reviewed-clippy.log": "0c0413e288c31df0720e6f70ba372a741ceb2525df41c13b23f68d3834cbdb6e",
+    "linux-timeline.log": "8c452d2f49b8b44072c6ff9eea81709d0458f57e188795e6d9a32bc428868c64",
+    "linux-build.log": "8c664a424f5c3c8d3cb4bc44d0eed33fd74dc6e1b3f0f4676d48d8f6ab7baf10",
+    "linux-net.log": "518691c78218133d9cc4e395a338d305fec2342bf991ba47774d5f2dec0f055a",
+    "linux-native.log": "e76508336e970f8802ecbd0bcf335c5eea4ed855338ec8a32bc541e163abdb93"
+  }
+}
