@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T07:56:05.697Z",
-  "headline": "Local main now includes the Linux queue fix and verified Mac diagnostics controls.",
-  "focus": "The silent guest endurance retry is still running. The earlier 16-minute attempt stopped at its diagnostics budget. The retry collects cumulative metrics less frequently.",
-  "summary": "Local main at 81da18a passes 34 of 59 requirements and 24 of 41 scenarios. The remaining requirements and scenarios are partial. Fresh queue rows met the Linux framebuffer target at p95, with one of 24 updates taking 258.08 ms. The evidence index has 278 records and 685 links.",
+  "updated_at": "2026-11-26T08:45:24.032Z",
+  "headline": "Prepared audio graphs on Linux now publish progress without calling the heap allocator.",
+  "focus": "The silent guest was still playing at 80 minutes, with one cumulative worker deadline miss and zero ALSA underruns. The two-hour result and the merged Linux check remain open.",
+  "summary": "Local main at 81da18a passes 34 of 59 requirements and 24 of 41 scenarios. On the candidate, Linux measured zero allocations and frees in three progress updates on each of two active graphs. The updated unsigned Linux and Mac packages also include four previously missing dependency notices.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,22 @@
     }
   },
   "checks": [
+    {
+      "title": "Real same-rate and streaming graphs published progress without heap traffic",
+      "detail": "Both graphs submitted PCM on a private Linux output. The first progress update, an unread overwrite, and the update after the host read all recorded zero allocations and frees. The measurement covers progress publication on the worker thread."
+    },
+    {
+      "title": "The Linux check passed on the earlier plain-PCM candidate",
+      "detail": "Source ea25b56 passed 2,283 top-level Rust tests, two nested cases and 39 custom Sendspin cases. The shared host excluded two installer interruption sweeps. The later Mac mutex correction and prepared-graph changes have separate evidence."
+    },
+    {
+      "title": "The first PCM progress update passed the Mac allocation check",
+      "detail": "The earlier build allocated when the worker first published progress. Candidate fa929d9 initializes the mutex before playback. The targeted Mac run passed all 17 Rust tests and 23 native stages."
+    },
+    {
+      "title": "Ten prepared DSP cases met the Mac CPU target",
+      "detail": "On an M4 Max, the optimized build processed one million blocks at 48 kHz. The worst 99.9th percentile used 10.78125% of a block period against a 70% ceiling. No processing deadline was missed."
+    },
     {
       "title": "The merged queue and fault-handling checks passed on Linux and macOS",
       "detail": "Linux passed 2,280 top-level Rust tests, two nested results and both custom Sendspin suites (26 CLI cases and 13 owner cases), with zero failures and 23 ignored. On the same source, macOS passed 76 targeted Rust tests and 23 native stages."
@@ -1619,6 +1635,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "Both unsigned native packages include four nested dependency notices",
+      "detail": "Disposable Linux and Mac package checks verified that recipients received the four notices. Signing and distribution review remain open."
+    },
+    {
+      "title": "The Mac queue timing measures adoption by the UI model",
+      "detail": "The earlier 24-edit run measured 206.599 ms at p95. An untimed native draw exposed no readable queue pixels. The test requested no capture or permission, so the time to visible Mac window content remains open."
+    },
     {
       "title": "Mac diagnostics controls exported exactly the reviewed 3,373 bytes",
       "detail": "The native screen required review before export and displayed the exact preview. Inspection matched the correct digest and reported a conflict for a wrong digest. Both files remained byte-identical. The owner stayed muted with no output selected."
