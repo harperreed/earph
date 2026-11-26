@@ -132,6 +132,9 @@ Dependency changes require a fresh source set and review.
 SDK distribution needs separate preparation.
 
 `package.json` inventories every regular distributed file except itself.
+This greenfield release supports one native manifest format, schema 2.
+Each package must contain the desktop app, engine, CLI and credential helper.
+Use two schema 2 candidates to qualify replacement and rollback.
 Each entry names a canonical relative path, length, SHA256, mode, and product kind.
 Verification rejects missing files, extra files or directories, symlinks, wrong modes, and changed bytes.
 It also checks the target layout, canonical notices, source set, declared record, and generated launch metadata.
@@ -271,7 +274,7 @@ The state directory, its lock file, and `retained` stay. Remove `PREFIX/.earph-i
 ### Limits
 
 - Linux x86_64: tested with real candidates in private test prefixes, including corruption, conflicts, symlinks, changed state files, concurrent commands, interruption, and a running owner.
-- macOS: the same code with two isolated differences, the Mach-O target check and the `ps` process listing. ⚠️ No Mac run exists.
+- On arm64 macOS, install, upgrade and rollback passed in a disposable prefix. All 29 files matched after each operation. [Mac package verification](evidence/packaging/macos-helper-package-20261125.json)
 - ⚠️ On macOS, `ps` prints the executable path as launched. The identity and file-name match above is unverified there.
 - ⚠️ On macOS the staged copy uses the system file copy, which may carry extended attributes of the source. The tool adds and removes none.
 - The symlink and overwrite checks are not atomic with the moves. Another program of the same user that changes the prefix during a command stays outside this tool's protection.
@@ -281,7 +284,8 @@ The state directory, its lock file, and `retained` stay. Remove `PREFIX/.earph-i
 - Profiles, queues, and credentials live outside the prefix. These commands migrate and restore none of them.
 
 REL-03 and AC-50 remain partial.
-Authenticated artifacts, signing, a Mac run of these commands, data migration, and the full release evidence matrix remain later gates.
+Signing, artifact authentication and the remaining platform checks still gate release.
+The Linux test also verified that uninstall preserves an operator-owned file. [Linux package verification](evidence/packaging/linux-helper-package-20261125.json)
 
 ## Qualified software scope
 
@@ -291,7 +295,7 @@ The separate Core Audio rate and callback mismatch was fixed after that control-
 Doctor Biz later confirmed audible local PCM from the installed Orbit app.
 The [system-output receipt](evidence/local-playback/coreaudio-system-20261121.json) binds the separate silent native lifecycle qualification.
 The [simpler-player receipt](evidence/local-playback/simple-player-20261121.json) binds the later controller and six native checks.
-That later app still needs installation and user acceptance on Orbit.
+The later [Mac player delivery](evidence/packaging/macos-player-delivery-20261122.json) records installation and user-confirmed audible playback on Orbit.
 Control and package checks alone establish no physical playback or timing qualification.
 
 The [Linux package receipt](evidence/packaging/software-linux-20261120.json) binds construction and verification to the integrated source.
