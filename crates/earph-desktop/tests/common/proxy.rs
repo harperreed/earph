@@ -182,7 +182,7 @@ impl Proxy {
                                 let guard = lock.lock().unwrap();
                                 let _ = changed.wait_timeout_while(guard, Duration::from_secs(2), |released| !*released).unwrap();
                             }
-                            if method == "queue.get"
+                            if method == "queue.display"
                                 && first_queue_reply.swap(false, Ordering::AcqRel)
                             {
                                 entered.send(()).unwrap();

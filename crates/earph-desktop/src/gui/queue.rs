@@ -78,10 +78,21 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         for (index, entry) in queue.entries.iter().enumerate() {
             ui.push_id(entry.id.as_str(), |ui| {
                 ui.group(|ui| {
-                    let name = Path::new(&entry.path)
+                    let filename = Path::new(&entry.path)
                         .file_name()
-                        .map_or_else(|| entry.path.clone(), |p| p.to_string_lossy().into_owned());
+                        .and_then(|name| name.to_str())
+                        .unwrap_or(&entry.path);
+                    let labels = app
+                        .controller
+                        .current_queue_display()
+                        .and_then(|read| read.labels.get(&entry.id));
+                    let name = labels
+                        .and_then(|tags| tags.title.as_deref())
+                        .unwrap_or(filename);
                     ui.strong(format!("{}. {name}", index + 1));
+                    if let Some(artist) = labels.and_then(|tags| tags.artist.as_deref()) {
+                        ui.label(artist);
+                    }
                     ui.label(track_status(entry.status));
                     if queue.selected.as_ref() == Some(&entry.id) {
                         ui.label("Selected");

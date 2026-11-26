@@ -249,7 +249,7 @@ impl ReceiptTransport {
                             let accepted_mode =
                                 matches!(mode, Mode::Accepted | Mode::DropSafetyThenAccepted);
                             let ordinary_request = if accepted_mode
-                                && matches!(command.payload, Command::QueueGet { .. })
+                                && matches!(command.payload, Command::QueueDisplay { .. })
                             {
                                 let mut target = target.lock().unwrap();
                                 if target.is_none() {

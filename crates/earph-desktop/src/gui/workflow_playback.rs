@@ -177,10 +177,7 @@ impl GuiController {
     pub fn play_local_available(&self) -> bool {
         self.local_play.is_none()
             && self.queue_edit_available()
-            && self
-                .queue
-                .as_ref()
-                .is_some_and(|queue| !queue.entries.is_empty())
+            && self.queue().is_some_and(|queue| !queue.entries.is_empty())
             && self
                 .state()
                 .is_some_and(|state| state.output.is_some() && state.output_consented)
@@ -251,7 +248,7 @@ impl GuiController {
         }) {
             return Err("Playback context changed; refresh before playing".into());
         }
-        let queue = self.queue.as_ref().unwrap();
+        let queue = self.queue().unwrap();
         let active_entry = basis
             .active_entry_id
             .as_ref()
