@@ -343,11 +343,12 @@ fn check_muted_seek(source: &Path, kind: &str, position: &str, rate: u64) {
     assert_eq!(controller.state()["epochs"], at_one["epochs"]);
     controller.send(Command::OwnerShutdown);
     owner.join().unwrap().unwrap();
-    assert!(
-        fs::read(directory.join("capture.pcm"))
-            .unwrap_or_default()
-            .is_empty()
-    );
+    let capture = directory.join("capture.pcm");
+    if kind == "dsd_playback" {
+        assert!(!capture.try_exists().unwrap());
+    } else {
+        assert_eq!(fs::metadata(capture).unwrap().len(), 0);
+    }
 }
 
 #[test]

@@ -4025,11 +4025,14 @@ pub(crate) mod tests {
         assert_eq!(current.current.local_entry().unwrap().id, second);
         let before = current.failure_observation();
         let source = ActiveSource::Pcm(Box::new(current));
-        entry_seek::assert_late_seek_is_stale(
-            &source,
-            settings,
-            first,
-            earph_core::control::LocalSeekPosition::PcmFrames(0),
+        assert!(
+            entry_seek::test_claim(
+                &source,
+                settings,
+                first,
+                earph_core::control::LocalSeekPosition::PcmFrames(0),
+            )
+            .is_none()
         );
         let ActiveSource::Pcm(mut current) = source else {
             unreachable!()
@@ -4958,6 +4961,50 @@ pub(crate) mod tests {
         assert_eq!(playback.settings.snapshot, before);
         assert_eq!(playback.native_period(), &period);
         assert_eq!(playback.source_position, source);
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn friendly_entry_seek_accepts_the_actual_installed_pcm_graph_epoch() {
+        let (mut current, events, _receiver) = prepared_nonzero_source();
+        let observation = current.observe().unwrap();
+        let (settings, activation, pipeline) = prepare_activation(&current.settings, &observation);
+        current
+            .activate_graph(settings, activation, pipeline, &events)
+            .unwrap();
+        assert_ne!(
+            current.installed_graph_epoch,
+            current.settings.snapshot.graph_epoch
+        );
+        let mut acknowledged = current.settings.clone();
+        acknowledged.snapshot.graph_epoch = current.installed_graph_epoch;
+        let active = ActiveSource::Pcm(Box::new(current));
+        let mut stale = acknowledged.clone();
+        stale.snapshot.graph_epoch -= 1;
+        assert!(
+            entry_seek::test_claim(
+                &active,
+                stale,
+                observation.source_entry_id.clone(),
+                earph_core::control::LocalSeekPosition::PcmFrames(1)
+            )
+            .is_none()
+        );
+        let action = entry_seek::test_claim(
+            &active,
+            acknowledged,
+            observation.source_entry_id,
+            earph_core::control::LocalSeekPosition::PcmFrames(1),
+        );
+        let Some(Action::Seek { settings, position }) = action else {
+            panic!("the worker refused its installed graph");
+        };
+        let ActiveSource::Pcm(mut current) = active else {
+            unreachable!()
+        };
+        current
+            .reposition(settings, Some(position), &events, true)
+            .unwrap();
+        assert_eq!(current.source_position, 1);
     }
     #[test]
     #[cfg(target_os = "linux")]

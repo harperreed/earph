@@ -153,7 +153,9 @@ fn friendly_entry_seek_cannot_reposition_the_next_dsd_track() {
     assert_eq!(current.seek_entry(), &second);
     let before = current.failure_observation();
     let active = ActiveSource::Dsd(Box::new(current));
-    entry_seek::assert_late_seek_is_stale(&active, settings, first, LocalSeekPosition::DsdBits(0));
+    assert!(
+        entry_seek::test_claim(&active, settings, first, LocalSeekPosition::DsdBits(0)).is_none()
+    );
     let ActiveSource::Dsd(mut current) = active else {
         unreachable!()
     };

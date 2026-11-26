@@ -25,24 +25,32 @@ pub(crate) struct EntrySeek {
 impl EntrySeek {
     pub(super) fn claim(self, source: Option<&ActiveSource>) -> Option<Action> {
         let cursor = match (source, self.position) {
-            (Some(ActiveSource::Pcm(current)), LocalSeekPosition::PcmFrames(_)) => current
-                .current
-                .entry
-                .as_ref()
-                .map(|entry| (&entry.id, &current.settings, &current.cancel)),
-            (Some(ActiveSource::Dsd(current)), LocalSeekPosition::DsdBits(_)) => {
-                Some((current.seek_entry(), &current.settings, &current.cancel))
+            (Some(ActiveSource::Pcm(current)), LocalSeekPosition::PcmFrames(_)) => {
+                current.current.entry.as_ref().map(|entry| {
+                    (
+                        &entry.id,
+                        &current.settings,
+                        current.installed_graph_epoch,
+                        &current.cancel,
+                    )
+                })
             }
+            (Some(ActiveSource::Dsd(current)), LocalSeekPosition::DsdBits(_)) => Some((
+                current.seek_entry(),
+                &current.settings,
+                current.settings.snapshot.graph_epoch,
+                &current.cancel,
+            )),
             _ => None,
         };
         let expected = &self.settings.snapshot;
-        let matches = cursor.is_some_and(|(entry, source, cancel)| {
+        let matches = cursor.is_some_and(|(entry, source, graph_epoch, cancel)| {
             let actual = &source.snapshot;
             !cancel.load(Ordering::Acquire)
                 && entry == &self.entry_id
                 && actual.owner_id == expected.owner_id
                 && actual.session_id == expected.session_id
-                && actual.graph_epoch == expected.graph_epoch
+                && graph_epoch == expected.graph_epoch
                 && actual.device_epoch == expected.device_epoch
                 && actual.epochs.next_stream().ok() == Some(expected.epochs)
         });
@@ -97,25 +105,29 @@ impl Worker {
 }
 
 #[cfg(all(test, target_os = "linux"))]
-pub(super) fn assert_late_seek_is_stale(
+pub(super) fn test_claim(
     source: &ActiveSource,
     mut settings: Settings,
-    first: QueueEntryId,
+    entry_id: QueueEntryId,
     position: LocalSeekPosition,
-) {
+) -> Option<Action> {
     settings.snapshot.epochs = settings.snapshot.epochs.next_stream().unwrap();
     let decision = Arc::new(AtomicU8::new(PENDING));
     let (wake, notified) = mpsc::sync_channel(1);
     let seek = EntrySeek {
         settings,
-        entry_id: first,
+        entry_id,
         position,
         decision: decision.clone(),
         wake,
     };
-    assert!(seek.claim(Some(source)).is_none());
+    let action = seek.claim(Some(source));
     notified.try_recv().unwrap();
-    assert_eq!(decision.load(Ordering::Acquire), STALE);
+    assert_eq!(
+        decision.load(Ordering::Acquire),
+        if action.is_some() { CLAIMED } else { STALE }
+    );
+    action
 }
 
 #[cfg(test)]
