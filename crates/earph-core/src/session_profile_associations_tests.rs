@@ -49,11 +49,17 @@ fn association_resolve(s: &Session, id: &str) -> CommandEnvelope {
         },
     )
 }
-fn association_save(s: &mut Session, id: &str, device: &str) {
+fn association_save(
+    s: &mut Session,
+    id: &str,
+    device: &str,
+    target: Option<crate::audio::PcmFormat>,
+) {
     use crate::profile_control::{ProfileDraft, ProfileRecord, ProfileVolumeDraft};
     let base = s.profile_records().unwrap()[0].clone();
     let mut output = base.profile.output.clone();
     output.device_id = DeviceId::new(device).unwrap();
+    output.exact_pcm_target = target;
     let draft = Arc::new(ProfileDraft {
         name: id.into(),
         source_policy: base.profile.source_policy,
@@ -108,7 +114,7 @@ fn two_bound_setups_require_manual_choice_and_selector_updates_invalidate_only_t
     let mut s = association_fixture();
     let c = association_bind(&s, "bind-headphones");
     assert_eq!(s.submit(c).status, ReceiptStatus::Applied);
-    association_save(&mut s, "speakers", "dac");
+    association_save(&mut s, "speakers", "dac", None);
     let reference = s
         .profile_references()
         .iter()
@@ -143,7 +149,13 @@ fn two_bound_setups_require_manual_choice_and_selector_updates_invalidate_only_t
     let r = serde_json::to_value(s.submit(q)).unwrap();
     assert_eq!(r["result"]["value"]["reason"], "manual");
     assert_eq!(r["result"]["value"]["profile"]["id"], "speakers");
-    association_save(&mut s, "speakers", "another-logical-device");
+    let associations = s.checkpoint().profile_associations;
+    let exact = serde_json::from_value(serde_json::json!({
+        "sample_rate_hz": 96000, "channels": "mono", "representation": "signed24"
+    })).unwrap();
+    association_save(&mut s, "speakers", "dac", Some(exact));
+    assert_eq!(s.checkpoint().profile_associations, associations);
+    association_save(&mut s, "speakers", "another-logical-device", None);
     assert_eq!(s.checkpoint().profile_associations.len(), 1);
     assert_eq!(
         s.checkpoint().profile_associations[0].profile_id.as_str(),

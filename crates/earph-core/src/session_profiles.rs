@@ -758,7 +758,13 @@ impl Session {
     }
     fn stage_profile_record(&mut self, record: Arc<ProfileRecord>) -> Result<(), EngineError> {
         if self.profiles.records.iter().any(|prior| {
-            prior.profile.id == record.profile.id && prior.profile.output != record.profile.output
+            let old = &prior.profile.output;
+            let new = &record.profile.output;
+            prior.profile.id == record.profile.id
+                && (old.backend != new.backend
+                    || old.route != new.route
+                    || old.device_id != new.device_id
+                    || old.manual_setup != new.manual_setup)
         }) {
             self.profiles
                 .associations
