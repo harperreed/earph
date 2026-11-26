@@ -8,6 +8,7 @@ fn measure_late_dsd_track_switch() {
     let Some(directory) = isolate("worker::dsd::tests::measure_late_dsd_track_switch") else {
         return;
     };
+    println!("DSD_PROBE_MODE {}", earph_step_allocations::DSD_PROBE_MODE);
     let known: Vec<u8> = (0..4102)
         .flat_map(|i| [(i % 251) as u8, (255 - i % 239) as u8])
         .collect();
@@ -98,29 +99,12 @@ fn measure_late_dsd_track_switch() {
             "write"
         };
         assert_eq!(before_capacity, owner.spans.capacity());
-        let [
-            lookup,
-            opening,
-            poll,
-            retire_opening,
-            span,
-            retire_track,
-            cursor,
-        ] = sections;
-        let encode = |(calls, c): (usize, earph_step_allocations::AllocationCounts)| {
-            format!("{calls}/{}/{}", c.allocations, c.frees)
-        };
+        let encoded = sections.map(|(calls, c)| format!("{calls}/{}/{}", c.allocations, c.frees));
         println!(
-            "DSD_JOIN {steps} {kind} {before} {after} {} {} {} {} {} {} {} {} {}",
+            "DSD_JOIN {steps} {kind} {before} {after} {} {} {}",
             costs.allocations,
             costs.frees,
-            encode(lookup),
-            encode(opening),
-            encode(poll),
-            encode(retire_opening),
-            encode(span),
-            encode(retire_track),
-            encode(cursor)
+            encoded.join(" ")
         );
         steps += 1;
         if finished {

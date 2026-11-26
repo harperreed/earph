@@ -3,8 +3,8 @@
 # ABOUTME: Mark individual source regions only in a disposable test archive.
 set -euo pipefail
 umask 077
-if [[ $# != 2 ]]; then
-    echo "Usage: qualify COMMIT NEW_OUTPUT_DIRECTORY (configure the private offline Cargo runner first)" >&2
+if [[ $# != 2 && ( $# != 3 || $3 != --output-lifetime ) ]]; then
+    echo "Usage: qualify COMMIT NEW_OUTPUT_DIRECTORY [--output-lifetime] (configure the private offline Cargo runner first)" >&2
     exit 2
 fi
 fixture=$(cd "$(dirname "$0")" && pwd)
@@ -15,8 +15,9 @@ mkdir "$out/source"
 git archive "$rev" | tar -xf - -C "$out/source"
 cd "$out/source"
 cp "$fixture/probe.rs" crates/earph-engine/dsd_join_probe.rs
-python3 - <<'PY'
+python3 - "${3:-switch}" <<'PY'
 from pathlib import Path
+import sys
 path = Path("crates/earph-engine/src/worker/dsd.rs")
 s = path.read_text()
 def region(index, start, stop):
@@ -26,21 +27,36 @@ def region(index, start, stop):
     b = s.index(stop, a + len(start)) if stop else a + len(start)
     s = s[:a] + f"earph_step_allocations::section({index}, || " + s[a:b] + ")" + s[b:]
 # The Rust allocator is linked only into the test crate. This archive only builds that target.
-lookup = "view.following_shared" if "view.following_shared(" in s else "view.following"
-region(0, lookup + "(&self.current.entry.id)", None)
-region(1, "self.files.opening(entry, self.source_epochs, Some(0))", None)
-region(2, "Track::poll(opening, &self.files, epochs, 0, events)", None)
-start = "self.opening = None;\n        self.accept_next(track, events)?;"
-assert s.count(start) == 1
-s = s.replace(start, "earph_step_allocations::section(3, || self.opening = None);\n        self.accept_next(track, events)?;")
-region(4, "self.spans.push(EntrySpan {\n                            entry:", ";")
-region(5, "self.current = next", ";")
-region(6, "self.accepted.entry.clone_from(&span.entry)", None)
+if sys.argv[1] == "--output-lifetime":
+    region(0, "output::DsdOutput::open(config, self.stream())", None)
+    observation = "let observed = output.observation(self.output_epochs)?;"
+    assert s.count(observation) == 1
+    s = s.replace(observation, "let observed = earph_step_allocations::section(1, || output.observation(self.output_epochs))?;")
+    region(2, "self.admit_memory(observed.backend.audio_storage_bytes)", None)
+    region(3, "output.write(\n                &pending.block,", "? {")
+    region(4, "output.stop()", None)
+    # Rust normally drops the native output at the end of this same block.
+    drop_boundary = "        }\n        self.current.file.cancel();"
+    assert s.count(drop_boundary) == 1
+    s = s.replace(drop_boundary, "            earph_step_allocations::section(5, || drop(output));\n" + drop_boundary)
+    region(6, "self.packer = None", None)
+else:
+    lookup = "view.following_shared" if "view.following_shared(" in s else "view.following"
+    region(0, lookup + "(&self.current.entry.id)", None)
+    region(1, "self.files.opening(entry, self.source_epochs, Some(0))", None)
+    region(2, "Track::poll(opening, &self.files, epochs, 0, events)", None)
+    start = "self.opening = None;\n        self.accept_next(track, events)?;"
+    assert s.count(start) == 1
+    s = s.replace(start, "earph_step_allocations::section(3, || self.opening = None);\n        self.accept_next(track, events)?;")
+    region(4, "self.spans.push(EntrySpan {\n                            entry:", ";")
+    region(5, "self.current = next", ";")
+    region(6, "self.accepted.entry.clone_from(&span.entry)", None)
 anchor = "    #[test]\n    fn unmapped_cursor_with_a_successful_stop_reports_the_cursor_error()"
 assert s.count(anchor) == 1
 path.write_text(s.replace(anchor, '    include!("../../dsd_join_probe.rs");\n\n' + anchor))
 PY
 cat crates/earph-engine/tests/support/allocations.rs "$fixture/sections.rs" > "$out/counter.rs"
+printf 'pub const DSD_PROBE_MODE: &str = "%s";\n' "${3:-switch}" >> "$out/counter.rs"
 rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib "$out/counter.rs" -o "$out/libcounter.rlib"
 cat > "$out/wrapper" <<'WRAPPER'
 #!/bin/bash

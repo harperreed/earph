@@ -29,7 +29,13 @@ const storage = stdout.toString().match(/DSD_JOIN_STORAGE capacity=(\d+) warmed_
 assert.ok(storage);
 assert.equal(Number(storage[1]), 256);
 assert.equal(Number(storage[2]), 0);
-const fields = ['lookup', 'createOpening', 'pollOpening', 'dropOpening', 'appendSpan', 'replaceTrack', 'acceptEntry'];
+// Earlier switch fixtures recorded the same seven counters before they named the mode.
+const modes = [...stdout.toString().matchAll(/\bDSD_PROBE_MODE (\S+)$/gm)];
+assert.ok(modes.length <= 1, 'multiple allocation probe modes');
+const mode = modes[0]?.[1] ?? 'switch';
+assert.ok(['switch', '--output-lifetime'].includes(mode));
+const lifetime = mode === '--output-lifetime';
+const fields = lifetime ? ['nativeOpen', 'initialObservation', 'memoryAdmission', 'nativeWrite', 'nativeStop', 'dropOutput', 'dropPacker'] : ['lookup', 'createOpening', 'pollOpening', 'dropOpening', 'appendSpan', 'replaceTrack', 'acceptEntry'];
 const rows = [...stdout.toString().matchAll(/DSD_JOIN (\d+) ([a-z-]+) (\d+) (\d+) (\d+) (\d+) ((?:\d+\/\d+\/\d+ ){6}\d+\/\d+\/\d+)/g)];
 const classes = {};
 const sections = Object.fromEntries(fields.map(f => [f, {calls:0, allocations:0, frees:0}]));
@@ -57,18 +63,25 @@ for (const [index, match] of rows.entries()) {
     const section = sections[fields[i]];
     section.calls += calls; section.allocations += a; section.frees += f;
     subtotalAlloc += a; subtotalFree += f;
-    if (a || f || (calls && i >= 4)) operations[fields[i]] = {calls,allocations:a,frees:f};
+    if (a || f || (calls && (lifetime || i >= 4))) operations[fields[i]] = {calls,allocations:a,frees:f};
   }
   assert.ok(subtotalAlloc <= Number(alloc) && subtotalFree <= Number(free), 'section totals exceed step');
-  if (['reserve','ready','switch','first-b'].includes(kind)) {
+  if ((lifetime ? ['first-a','terminal'] : ['reserve','ready','switch','first-b']).includes(kind)) {
     transitions.push({kind, step:index, before:Number(start), after:last, allocations:Number(alloc), frees:Number(free), operations});
   }
 }
 assert.equal(last, 4102);
 for (const kind of ['reserve','switch','first-a','first-b','terminal']) assert.equal(classes[kind].steps,1);
 assert.equal(classes.switch.frames,0);
-assert.equal(sections.appendSpan.calls,1);
-assert.equal(sections.replaceTrack.calls,1);
-assert.equal(sections.acceptEntry.calls,1);
+if (lifetime) {
+  for (const name of ['nativeOpen','initialObservation','memoryAdmission','nativeStop','dropOutput','dropPacker']) {
+    assert.equal(sections[name].calls, 1, name);
+  }
+  assert.ok(sections.nativeWrite.calls > 1);
+} else {
+  assert.equal(sections.appendSpan.calls,1);
+  assert.equal(sections.replaceTrack.calls,1);
+  assert.equal(sections.acceptEntry.calls,1);
+}
 console.log(JSON.stringify({steps:rows.length,frames:last,span_capacity:Number(storage[1]),warmed_renderer_reads:Number(storage[2]),allocations,frees,classes,sections,transitions,
   source_sha256:inputHashes, original_content_sha256:hash(oldContent), stdout_sha256: hash(stdout),capture_sha256:hash(carrier)},null,2));
