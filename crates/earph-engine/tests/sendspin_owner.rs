@@ -138,12 +138,15 @@ mod linux {
                         a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session,
                     ),
                 ];
+                let mut ran = 0;
                 for (name, case) in cases {
                     if filter.is_none_or(|filter| name.contains(filter)) {
+                        println!("case {name}");
                         case();
+                        ran += 1;
                     }
                 }
-                println!("Sendspin owner process checks passed");
+                println!("Sendspin owner process checks: {ran} passed");
             }
         }
     }

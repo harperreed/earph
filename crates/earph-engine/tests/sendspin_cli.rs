@@ -154,10 +154,12 @@ mod linux {
             ),
         ];
         // An argument runs one case: `cargo test --test sendspin_cli -- wrong_key`.
+        let mut ran = 0;
         for (name, case) in cases {
             if chosen.as_deref().is_none_or(|chosen| chosen == name) {
                 println!("case {name}");
                 case();
+                ran += 1;
             }
         }
         // This test target has no harness, so no `#[ignore]` exists. These cases run only by name.
@@ -180,9 +182,10 @@ mod linux {
             if chosen.as_deref() == Some(name) {
                 println!("case {name}");
                 case();
+                ran += 1;
             }
         }
-        println!("Sendspin command line checks passed");
+        println!("Sendspin command line checks: {ran} passed");
     }
     pub(super) fn text(bytes: &[u8]) -> String {
         String::from_utf8_lossy(bytes).into_owned()

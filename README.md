@@ -28,6 +28,7 @@ Regenerate its guilloche art with `scripts/generate-site-art site/art`.
 
 Use Rust 1.98.1, selected in `mise.toml`.
 Run `scripts/check` for formatting, lint, tests, traceability, and dependency checks.
+On a shared desktop, `scripts/check --skip-installer-interruptions` excludes the two installer process-kill sweeps.
 The lossless fixture tests require FFmpeg.
 
 Generate owned PCM fixtures into a new directory:

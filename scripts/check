@@ -3,10 +3,24 @@
 # ABOUTME: Checks contracts, executable behavior, and locked dependency provenance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ($# -eq 1 && $1 != --skip-installer-interruptions) ]]; then
+    echo "usage: scripts/check [--skip-installer-interruptions]" >&2
+    exit 2
+fi
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --locked -p earph-engine --bin earph-engine
-cargo test --workspace --locked --no-fail-fast
+if [[ $# -eq 0 ]]; then
+    cargo test --workspace --locked --no-fail-fast
+else
+    # The Sendspin process tests take positional case names. Only the installer package needs libtest filters.
+    status=0
+    cargo test --workspace --exclude earph-harness --locked --no-fail-fast || status=$?
+    cargo test -p earph-harness --locked --no-fail-fast -- \
+        --skip killed_changes_recover_across_every_phase \
+        --skip recovery_killed_at_every_step_finishes_on_the_next_run || status=$?
+    if (( status != 0 )); then exit "$status"; fi
+fi
 cargo run --quiet --locked -p earph-harness -- catalog-check --catalog docs/requirements.json
 cargo run --quiet --locked -p earph-harness -- evidence-index-check --catalog docs/requirements.json --index docs/evidence/index.json
 cargo run --quiet --locked -p earph-harness -- dependency-check --inventory docs/dependency-lock.json
