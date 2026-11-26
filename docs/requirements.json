@@ -170,7 +170,8 @@
         "evidence/foundation/dsd-carrier-storage-20261126/verification.json",
         "evidence/foundation/dsd-queue-pressure-linux-20261126.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
-        "evidence/foundation/dsd-submit-progress-20261126/verification.json"
+        "evidence/foundation/dsd-submit-progress-20261126/verification.json",
+        "evidence/foundation/dsd-packet-return-20261126/verification.json"
       ]
     },
     {
@@ -2081,7 +2082,8 @@
         "evidence/foundation/dsd-carrier-storage-20261126/verification.json",
         "evidence/foundation/dsd-queue-pressure-linux-20261126.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
-        "evidence/foundation/dsd-submit-progress-20261126/verification.json"
+        "evidence/foundation/dsd-submit-progress-20261126/verification.json",
+        "evidence/foundation/dsd-packet-return-20261126/verification.json"
       ],
       "requirement_ids": [
         "ARCH-05",
