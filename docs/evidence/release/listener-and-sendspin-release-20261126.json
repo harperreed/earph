@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "source_commit": "bb9fa6826c46de8bae11f1304fb72d1e0f9931e3",
+  "requirement_ids": [
+    "REL-04",
+    "CTL-03",
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-05",
+    "AC-37"
+  ],
+  "scope": "scoped",
+  "tested_scope": "Combined Linux workspace and native Mac checks for listener playback guidance, exact queue selection and bounded Sendspin period handling.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "252081992bd4e0f37001167f53db7047a37a6e3e3824b63800cb8f19eb46011d",
+    "earph": "6d4eea194023d8a6ca4ed5473abe87bf9a7169469fddef680f7e1841d1b37f6d",
+    "Cargo.lock": "ba36541fd80456747628727faec27f2a88a832a8d1aeae0fc5c0a4b92f138c6b"
+  },
+  "log_sha256": "18c74a22d283b29214a0ea50338cbd7bdd6460d8afec466c3d45168d1c009706",
+  "workspace": {
+    "rust_result_summaries": 213,
+    "passed": 2362,
+    "failed": 0,
+    "ignored": 26,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2360,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 953,
+      "records": 358,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "The two installer interruption cases ran separately on an isolated guest using a retained binary. See the guest receipt for its exact binary provenance. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "Native GUI timing and installer eligibility are reported in their own records. This software check covers neither physical display timing nor release signing."
+  ],
+  "macos": {
+    "source_commit": "bb9fa6826c46de8bae11f1304fb72d1e0f9931e3",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "rust_tests_passed": 57,
+    "focused_tests": {
+      "capture": [
+        "a_logical_alsa_name_cannot_authorize_an_external_digital_measurement",
+        "operator_previews_and_records_only_the_unchanged_reviewed_capture",
+        "reviewed_capture_is_discoverable_without_a_runtime_or_an_output",
+        "wider_reference_preserves_frame_geometry_and_wav_padding"
+      ],
+      "formats": [
+        "gui::status::tests::a_busy_decoder_does_not_send_the_listener_to_another_output",
+        "gui::status::tests::an_approved_output_does_not_get_blame_for_a_credential_failure",
+        "gui::status::tests::failed_local_format_names_stop_only_while_the_session_is_retained",
+        "gui::status::tests::failed_local_output_names_stop_before_restarting_its_retained_session",
+        "gui::status::tests::output_recovery_distinguishes_a_changed_route_a_format_error_and_a_missing_file"
+      ],
+      "controls": [
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_busy_player_state_retries_without_consuming_command_credit",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_controller_role_without_the_playback_activity_takes_no_command",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_goodbye_that_cannot_leave_ends_at_its_deadline_and_leaves_its_write_uncertain",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_local_close_sends_what_the_session_owes_and_then_its_goodbye",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_player_command_is_typed_only_after_the_sent_state_offered_it",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_removed_controller_role_discards_the_offer_and_admission_checks_the_offer",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_second_state_behind_an_unflushed_one_returns_unsent_and_keeps_the_connection",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_server_unpair_on_a_connection_without_a_pairing_record_changes_nothing",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_server_unpair_on_a_paired_connection_queues_the_goodbye_and_marks_the_end",
+        "sendspin::worker::player_transport_tests::player_flush_tests::a_session_that_cannot_send_leaves_without_a_goodbye",
+        "sendspin::worker::player_transport_tests::player_flush_tests::an_unreadable_controller_state_offers_nothing_and_keeps_the_playing_connection",
+        "sendspin::worker::player_transport_tests::player_flush_tests::cancellation_immediately_revokes_the_player_declaration",
+        "sendspin::worker::player_transport_tests::player_flush_tests::cancellation_releases_queued_audio_but_retained_lease_stays_charged",
+        "sendspin::worker::player_transport_tests::player_flush_tests::controller_commands_follow_the_latest_offer_and_wait_for_the_write_slot",
+        "sendspin::worker::player_transport_tests::player_flush_tests::fragmented_state_opens_audio_only_after_the_final_actual_flush",
+        "sendspin::worker::player_transport_tests::player_flush_tests::queued_state_cannot_survive_reactivation_or_native_revocation",
+        "sendspin::worker::player_transport_tests::player_flush_tests::rotation_reply_flush_cannot_acknowledge_an_unsent_player_state",
+        "sendspin::worker::player_transport_tests::player_flush_tests::the_first_farewell_stands_and_a_cancelled_connection_takes_none",
+        "sendspin::worker::player_transport_tests::player_tests::concurrent_typed_consumers_allocate_nothing_and_retain_wire_credits",
+        "sendspin::worker::player_transport_tests::player_tests::inactive_role_discards_audio_without_inspecting_its_payload",
+        "sendspin::worker::player_transport_tests::player_tests::player_poll_does_not_adopt_an_activation_when_its_event_cannot_fit",
+        "sendspin::worker::player_transport_tests::player_tests::player_poll_refuses_a_prepared_activation_after_local_close",
+        "sendspin::worker::player_transport_tests::player_tests::player_state_requires_mapping_and_each_activation_requires_a_fresh_object",
+        "sendspin::worker::player_transport_tests::player_tests::unavailable_audio_retains_ordered_accounting_without_pcm_admission"
+      ],
+      "accounting": [
+        "sendspin::worker::resource_tests::a_large_producer_capacity_cannot_evade_aggregate_accounting",
+        "sendspin::worker::resource_tests::arrival_counter_exhaustion_cannot_wrap_or_replace_the_last_sample",
+        "sendspin::worker::resource_tests::caller_stamped_time_returns_without_queue_admission",
+        "sendspin::worker::resource_tests::concurrent_small_producers_share_entry_and_byte_admission",
+        "sendspin::worker::resource_tests::consumer_lease_retains_aggregate_byte_and_entry_credit",
+        "sendspin::worker::resource_tests::dequeued_input_keeps_its_validation_credit_until_transfer",
+        "sendspin::worker::resource_tests::malformed_admitted_input_returns_its_credit_before_the_next_producer",
+        "sendspin::worker::resource_tests::multiple_event_returns_keep_entry_and_byte_credit_together",
+        "sendspin::worker::resource_tests::pending_producer_credit_survives_queue_cleanup_and_allows_cancellation",
+        "sendspin::worker::resource_tests::player_period_leaves_new_arrivals_in_order_after_its_budget",
+        "sendspin::worker::resource_tests::player_poll_needs_no_heap_for_a_ready_event_or_a_held_producer",
+        "sendspin::worker::resource_tests::player_poll_yields_and_local_close_returns_before_the_producer_releases",
+        "sendspin::worker::resource_tests::player_poll_yields_while_the_producer_holds_an_admitted_event",
+        "sendspin::worker::resource_tests::producer_admission_rejects_small_oversized_malformed_and_blocked_input_first",
+        "sendspin::worker::resource_tests::returning_a_consumed_event_does_not_wait_for_the_network_state_lock",
+        "sendspin::worker::resource_tests::unsupported_core_messages_return_without_queue_admission"
+      ],
+      "worker": [
+        "worker::sendspin::tests::activation_start_audio_and_end_drive_the_timeline_in_order",
+        "worker::sendspin::tests::availability_is_declared_once_for_each_participating_activation",
+        "worker::sendspin::tests::server_time_never_regresses_across_mapping_revisions",
+        "worker::sendspin::tests::the_long_buffer_refusal_names_the_declared_lead_time",
+        "worker::sendspin::tests::unavailable_delivery_and_deactivation_keep_audio_from_the_output"
+      ],
+      "listener-widgets": [
+        "listening_status_keeps_controls_visible_and_reveals_the_exact_owner_on_request"
+      ],
+      "listener-bridge": [
+        "native_product_play_reports_missing_setup_without_granting_output_or_starting_audio"
+      ],
+      "media-errors": [
+        "missing_truncated_and_multichannel_files_fail_with_typed_errors"
+      ]
+    },
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join",
+      "fixed-arming"
+    ],
+    "checked_scope": "Reviewed capture, format recovery, Sendspin transport and period cases, listener widget and native bridge, strict Clippy and the native Swift desktop suite.",
+    "log_sha256": "e6a0d5103098345c5b01250f5b3fefd51af9d1197766e3a8a7870b28cd32bab7",
+    "result_sha256": "2c0b6db1eb7e3938055a7a401dd00e5c8dae40430a912820cab569b15ebb8ad8",
+    "products_sha256": {
+      "earph": "1568ad45f77ff2272e274c6419f8a0b347924f09b5346ddc8aedbb2c8ed2064c",
+      "earph-credential-helper": "48c90755ac32c7702eb87b715684ffdace37ef16ef96dc268540004bfb0fcdf1",
+      "earph-desktop": "d714fc6e18b65373f94cf4547824d35166aee732a91c807ce752a2da9b8f6caf",
+      "earph-engine": "cd0442e16ebba38e1cad913ef43153b40f2d3e23bbd1a14b488afca283b6ee63",
+      "earph-harness": "ed88a7f15e36a0ca90e63aad20d3839deb188909ced88fe0f7b96f0310105d62"
+    },
+    "logs_sha256": {
+      "platform.log": "c6ccd4d0e6b508211a978b970402664930f7bfecec5c95e26b2855ee3e8d449d",
+      "capture.log": "7b27ed82fa06a7606240e01c5a09a39a6a6e74f32427480988d37cafdf77f18e",
+      "formats.log": "1a022ba6baa14ac0f1f80a73dab9f1485280747d082c3e47daf38ea52f2542f8",
+      "controls.log": "a883bade24dfe365d0bd68c8958c18196861c125bcbc56ee167b2a3eaa95ae55",
+      "accounting.log": "ea7235be954c9d4c3a823b581ebe02f59acced42a45a170a85d6e0aa13cb63d2",
+      "worker.log": "ee725fa3cd2fa60c67dc7852ef774350551ecdef8c9665b259ef585c67f5df9b",
+      "listener-widgets.log": "c49dd2ba54357a73c75674df95771ddd13ae2f721f75e78862093944ba0064ba",
+      "listener-bridge.log": "92b87a674cd24a2bd7943cd3b36a4ed2cb43f4c1c2b92ddb4601fcf293577db1",
+      "media-errors.log": "b62fad1f90c7a80a8aa19c96dd199250ae77586a513f52e8243cf1564ae5a4cc",
+      "clippy.log": "4ae5b68490758d62898b8cdee3344829584d462349a437ec3efa2bf23731ad21",
+      "desktop.log": "58d035720c11b678d7ab1fe8d87cccf676df25b9a64bd1822fbf6cf56caf8507"
+    }
+  }
+}
