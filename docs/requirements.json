@@ -1810,7 +1810,8 @@
         "evidence/packaging/linux-helper-package-20261125.json",
         "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
         "evidence/packaging/native-v2-20261126/installation-matrix.json",
-        "evidence/packaging/installer-interruptions-kvm-linux-20261126.json"
+        "evidence/packaging/installer-interruptions-kvm-linux-20261126.json",
+        "evidence/packaging/guest-restart-20261126/verification.json"
       ]
     },
     {
@@ -3046,7 +3047,8 @@
         "evidence/packaging/linux-helper-package-20261125.json",
         "evidence/packaging/macos-v2-in-use-and-uninstall-20261126.json",
         "evidence/packaging/native-v2-20261126/installation-matrix.json",
-        "evidence/packaging/installer-interruptions-kvm-linux-20261126.json"
+        "evidence/packaging/installer-interruptions-kvm-linux-20261126.json",
+        "evidence/packaging/guest-restart-20261126/verification.json"
       ],
       "requirement_ids": [
         "REL-03",

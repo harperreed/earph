@@ -1,0 +1,38 @@
+#!/bin/sh
+# ABOUTME: Boot the same disk twice and only format an explicitly marked disposable device.
+# ABOUTME: Keep the packager unprivileged and leave reset control with the private QEMU monitor.
+if [ "$$" -ne 1 ]; then
+  echo "This guest init must run as PID 1." >&2
+  exit 2
+fi
+export PATH=/bin
+mount=/bin/busybox
+$mount mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/null >/dev/console 2>&1
+trap 'rc=$?; echo "RESTART_GUEST_EXIT=$rc"; /bin/busybox poweroff -f' EXIT
+set -eu
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+mount -t tmpfs -o mode=1777,nosuid,nodev,size=12m tmpfs /tmp
+test "$(ls /sys/class/net)" = lo
+test "$(cat /sys/class/block/vda/serial)" = EARPHRESTARTLAB
+test "$(cat /sys/class/block/vda/size)" = 262144
+test -b /dev/vda
+test ! -e /dev/vdb
+boot=$(cat /proc/sys/kernel/random/boot_id)
+echo "GUEST_BOOT id=$boot disk_serial=$(cat /sys/class/block/vda/serial) sectors=$(cat /sys/class/block/vda/size)"
+marker=$(dd if=/dev/vda bs=16 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')
+if [ "$marker" = 45415250482d4e45572d455854342121 ]; then
+  # No filesystem tool ever runs on the host. Clear the one-use marker before formatting.
+  dd if=/dev/zero of=/dev/vda bs=16 count=1 conv=fsync 2>/dev/null
+  /bin/mkfs.ext4 -q -F -L EARPHRESTART /dev/vda
+fi
+mount -t ext4 -o nodev,nosuid /dev/vda /disk
+grep -F '/dev/vda /disk ext4' /proc/mounts
+if [ ! -e /disk/operator ]; then
+  mkdir /disk/operator; chown 1000:1000 /disk/operator; chmod 0700 /disk/operator
+fi
+# Preserve the exact package file modes, including owner-only source archives.
+chown -R 1000:1000 /packages
+su -s /bin/sh tester -c 'export HOME=/disk/operator; exec setpriv --nnp /bin/sh /operator'
