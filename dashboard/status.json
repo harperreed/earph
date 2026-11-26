@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T00:07:59.887Z",
-  "headline": "All six handoffs between local files, UPnP and Sendspin passed on local main.",
-  "focus": "Record the four-client control comparison and continue physical and packaging qualification.",
-  "summary": "Local main reached f1c5ee8. Twenty-six of 59 requirements pass and 33 have partial evidence. Nineteen of 41 scenarios pass and 22 have partial evidence. The integrated Linux suite reported 2,210 passing results and 23 ignored. It excluded the two installer interruption sweeps on the shared desktop.",
+  "updated_at": "2026-11-26T00:18:46.390Z",
+  "headline": "Four independent control clients produced the same 20 playback outcomes.",
+  "focus": "Qualify the remaining output evidence and consumer SDK distribution.",
+  "summary": "The candidate at 764a461 passes 27 of 59 requirements and 20 of 41 scenarios. Verified local main passes 26 of 59 and 19 of 41. The four-client comparison qualifies the common control contract and control-surface equivalence.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -31,7 +31,7 @@
     },
     "M1": {
       "state": "active",
-      "detail": "Seven of 20 requirements and three of seven scenarios pass. All six source handoffs preserved the expected samples, and both resident CLI races are fixed. Fresh consent and exact-name output ownership also passed. Physical output recovery and the Bluetooth headphone skip count remain unverified."
+      "detail": "Eight of 20 requirements and three of seven scenarios pass on the candidate. Four control clients produced matching results. The owner retained separate negotiated records at 44.1 and 48 kHz. OUT-03 remains partial. Physical output recovery and the Bluetooth headphone skip count remain unverified."
     },
     "M2": {
       "state": "active",
@@ -43,10 +43,18 @@
     },
     "M4": {
       "state": "active",
-      "detail": "Three of ten requirements and three of 12 scenarios pass. Disposable Linux and macOS packages passed helper lifecycle checks. Linux rollback restored a different helper binary. Signing, hardware coverage and broader resource checks remain open. Existing installations remain on hold."
+      "detail": "Three of ten requirements and four of 12 scenarios pass on the candidate. Four clients passed the control equivalence check. Disposable Linux and macOS packages passed helper lifecycle checks. Consumer SDK distribution, signing, hardware coverage and broader resource checks remain open. Existing installations remain on hold."
     }
   },
   "checks": [
+    {
+      "title": "Rust, CLI, Unix and Swift controls agreed on active playback",
+      "detail": "Four fresh owners produced 20 matching outcomes through Rust, the structured CLI, a raw Unix socket and the generated Swift client. Graph and profile hashes matched. Pause and seek agreed at frame 96,000. The clients agreed on stale controls and unsupported methods. Swift and Kotlin cancellation preserved one applied append."
+    },
+    {
+      "title": "The owner kept separate output negotiation records",
+      "detail": "Negotiated 44.1 kHz and 48 kHz records remained distinct. This extends the software evidence for OUT-03, which remains partial."
+    },
     {
       "title": "All six source handoffs passed on the clean integrated owner",
       "detail": "The captures contained zero stale or mismatched samples in the six directions between local files, UPnP SOAP and Sendspin. Regression checks covered both resident CLI interruption races. PLAY-05 and AC-12 now pass."
@@ -1475,6 +1483,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The candidate qualified its shared control contract",
+      "detail": "Commit 764a461 records ARCH-02 and AC-02 as passing. Distribution of an SDK for external consumers remains open."
+    },
     {
       "title": "Source handoffs and helper packaging reached local main",
       "detail": "Local main fast-forwarded to f1c5ee8 with the integrated Linux results and both platform package records. The existing installation remains on hold."
