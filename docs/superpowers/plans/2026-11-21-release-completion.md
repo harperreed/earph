@@ -37,6 +37,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - OBS-04 still needs a decision on including qualification records in diagnostic exports.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
 - AC-23 passed. Reloading a saved profile preserved the original records. Changing the engine build or the ALSA library marked all three records stale. The private output emitted no extra frames until explicit unmute. Independent device measurement remains open for OUT-03. [Capability invalidation](../../evidence/output/profile-reload-20261126/invalidation-tests.json)
+- Doctor Biz approved independently measured capability records only for a reviewed capture tied to the exact device and route. Retain the measured result and digest. Keep the recording outside Earph.
 
 Use the [gapless capture record](../../evidence/local-playback/ac10-linux-20261124/gapless-comparison.json),
 [restart record](../../evidence/local-playback/ac09-linux-20261124/recovery-state.json)

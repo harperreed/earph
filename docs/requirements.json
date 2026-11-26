@@ -1143,7 +1143,8 @@
         "evidence/desktop/native-profiles-dsp-linux-20261119.json",
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/release/owner-safety-and-named-profiles-20261124.json",
-        "evidence/desktop/profile-output-intent-macos-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-20261126.json",
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
       ]
     },
     {
@@ -1301,7 +1302,8 @@
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
         "evidence/desktop/configured-sendspin-join-macos-20261126.json",
-        "evidence/desktop/profile-output-intent-macos-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-20261126.json",
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
       ]
     },
     {
@@ -2567,7 +2569,8 @@
       "evidence": [
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/profiles/manual-setups-and-verified-association-20261124.json",
-        "evidence/desktop/profile-output-intent-macos-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-20261126.json",
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
       ],
       "requirement_ids": [
         "PROF-01",
@@ -2616,7 +2619,8 @@
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
         "evidence/desktop/configured-sendspin-join-macos-20261126.json",
-        "evidence/desktop/profile-output-intent-macos-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-20261126.json",
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
