@@ -12,6 +12,12 @@ The operator saves `startup.json` after each trial.
 The first trial starts the package with an empty home. The second starts an owner first and sets `EARPH_RUNTIME`.
 Both trials read the actual window and the packaged CLI before clicking Quit.
 
+For the native package path check, create a second directory beside `bin` with basename bytes `7061636b616765642d80`.
+Hard-link the three binaries from `bin` into that directory in the disposable candidate.
+Use the same launcher with `observe-linux-path.py` mounted at `/operator/attach.py`.
+The observer starts the window there, retires the first owner, and clicks Start local engine.
+It checks the restored owner, then clicks Quit and checks the process count.
+
 ## macOS
 
 Create a fresh private directory under `/private/tmp`. Keep the eventual runtime path under 60 UTF-8 bytes.

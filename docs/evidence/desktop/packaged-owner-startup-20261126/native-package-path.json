@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-50"
+  ],
+  "source_commit": "18c7589b8a681b821532144749e6d3b70a0a193b",
+  "baseline_package_source": "b5fed78bd0a545d9be9aa0787dc75a399c1a2343",
+  "baseline_manifest_sha256": "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df",
+  "package_directory_basename_hex": "7061636b616765642d80",
+  "setup": "Ubuntu 24.04.5 with a private X server, private runtime and read-only package directory. The desktop was rebuilt from the two changed GUI sources. The engine and CLI came from the baseline package.",
+  "image_id": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+  "products_sha256": {
+    "earph-desktop": "0950935a18b1f127c4de33fa4b2c7260dcdef9a5503b5fcec88028c008ec1b49",
+    "earph-engine": "8f3ce63f1d203349ac35f32a7d87d3f04286e9eebf308e4a67b48144c08c664b",
+    "earph": "272a36d778c05f21de2849daa4e5c3cd2b3f3d634c8ae312fe1900e6c1e97dcb"
+  },
+  "operator_sha256": "6e384ea888f0bead3f64b9f978720ea69e4bc60ce3a50f3ce632136fe6e7c2b8",
+  "logs_sha256": {
+    "path-before": "47dc479aa950fcc851680ecce21a13819a8b4ef1396053be80e7c590858de789",
+    "retry-before": "c66a5e04aeeb691853224744862baca54724477f8b1235fe8f05707d72466c28",
+    "retry-validated": "74dbf50e768acf03f9a0f06f45a63fd7b40e80b932e530c4111618840222bc21"
+  },
+  "build_log_sha256": "bd39299b02a4afad3206671de40d6c1ee6a06cd8477c93afb6b8e59599f94a15",
+  "regressions": [
+    "The baseline displayed Cannot launch owner at the byte path.",
+    "With only automatic launch fixed, Start local engine submitted an empty path."
+  ],
+  "observations": [
+    "The window connected to one process running the exact adjacent engine. The new owner reported revision 0, idle and muted.",
+    "The operator disconnected the window and used the CLI to retire that owner. Clicking Start local engine launched a different owner. It restored revision 1, paused and muted.",
+    "Neither owner selected a source or output or granted output consent. Clicking Quit exited the GUI with status 0. The private process namespace contained zero adjacent engines afterward."
+  ],
+  "limits": [
+    "The UTF-8 runtime remained valid. Only the package directory contained a non-UTF-8 byte.",
+    "This trial did not assemble a new package manifest or use an installed application. The earlier complete packages have their own record.",
+    "The first manual-restart observer expected a fresh idle state. Inspection showed the contract requires paused recovery. The final observer asserts both states separately."
+  ]
+}
