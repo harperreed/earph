@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "Production Core Audio AudioQueue release callback invoked synchronously with owned SDK buffers on macOS arm64.",
+  "source_commit": "f4cdf637e985e7e4502c8bc331f3c9b9846d338c",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "setup": "One registered AudioQueueBuffer with two stereo Float32 frames of storage. The test alternated one-frame and two-frame reservations and invoked the production callback for each.",
+  "registered_returns": {
+    "callbacks": 32,
+    "acquired_frames": 48,
+    "thread_rust_allocations_per_call": 0,
+    "thread_rust_frees_per_call": 0,
+    "fault": false
+  },
+  "unregistered_return": {
+    "input": "An owned copy of the SDK buffer named the same pending slot at a different address.",
+    "fault": "CallbackBufferPointer",
+    "recorded_callbacks_after": 32,
+    "acquired_frames_after": 48,
+    "pending_slot_still_claimed": true,
+    "thread_rust_allocations": 0,
+    "thread_rust_frees": 0
+  },
+  "verification": {
+    "command": "cargo test --offline --locked -p earph-coreaudio --lib playback::system::native::tests:: -- --test-threads=1",
+    "native_cases": 2,
+    "slot_clock_case": 1,
+    "strict_clippy": "passed",
+    "hashes": {
+      "platform.log": "84a39732b0fccb0396c2b5ad6b4e44f36f243b188ff68173c71e93958f459ab9",
+      "slots.log": "9bb2356a43190a40faa0b3124c3eee24186066ccfba624569be4f37135b515c6",
+      "heap.log": "91a9374394e5394cf3eec3858bb131ad4abd50c6bf0b7f495ea43ef4db15e024",
+      "clippy.log": "fd8fa68c3dc742273fa9f588685dc4a30d0f7f7eb03b839b28fbf1204dab834b",
+      "crates/earph-coreaudio/src/playback/system/native.rs": "57cf1580b35cf60e5a773a22d34fd345f2f917a0a8912f22841d4d275fc9a537",
+      "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4"
+    }
+  },
+  "limits": [
+    "The test called the native trampoline with test-owned memory. It measured Rust heap operations on that thread.",
+    "No live AudioQueue, physical device, native heap trace, callback scheduling or deadline measurement participated."
+  ]
+}
