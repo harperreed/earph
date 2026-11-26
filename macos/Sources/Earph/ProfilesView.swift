@@ -70,8 +70,10 @@ struct ProfilesView: View {
                             TextField("Resident Byte Limit", text: field("resident"))
                             TextField("Preparation Byte Limit", text: field("preparation"))
                             TextField("Frame limit (required to activate Low Latency)", text: field("latency_frames"))
-                            Button("Resolve Profiles") {
-                                store.perform { actions.command("profile_action", method: "profiles.resolve", fields: ["manual_profile_id": selected.map(JSONValue.string) ?? .null, "output": try profileOutputSelector(fields)]) }
+                            HStack {
+                                Button("Find Profile for Output") { resolve(using: nil) }
+                                Button("Resolve with Selected Profile") { resolve(using: selected) }
+                                    .disabled(selected == nil)
                             }.disabled(!actions.flag("control_edit_available"))
                         }
                         Text("Saving does not select output, apply processing, approve, arm, change level, or unmute.")
@@ -133,6 +135,14 @@ struct ProfilesView: View {
                 payload["expected_profile_revision"] = loadedReference["revision"]
             }
             actions.command("profile_action", method: update ? "profiles.update" : "profiles.create", fields: payload)
+        }
+    }
+    func resolve(using manualProfile: String?) {
+        store.perform {
+            actions.command("profile_action", method: "profiles.resolve", fields: [
+                "manual_profile_id": manualProfile.map(JSONValue.string) ?? .null,
+                "output": try profileOutputSelector(fields)
+            ])
         }
     }
     func list(offset: UInt64) { actions.command("profile_action", method: "profiles.list", fields: ["offset": .uint(offset), "limit": .uint(16)]) }

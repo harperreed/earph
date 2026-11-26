@@ -588,21 +588,28 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
                 Err(error) => app.profiles.error = Some(error),
             }
         }
-        if ui
+        let can_resolve = enabled
+            && app
+                .controller
+                .capabilities()
+                .is_some_and(|c| c.profiles.manual_resolution);
+        let find = ui
+            .add_enabled(can_resolve, egui::Button::new("Find profile for output"))
+            .clicked();
+        let choose = ui
             .add_enabled(
-                enabled
-                    && app
-                        .controller
-                        .capabilities()
-                        .is_some_and(|c| c.profiles.manual_resolution),
-                egui::Button::new("Resolve profiles"),
+                can_resolve && selected.is_some(),
+                egui::Button::new("Resolve with selected profile"),
             )
-            .clicked()
-        {
+            .clicked();
+        if find || choose {
             match app.profiles.selector() {
                 Ok(output) => {
                     command = Some(Command::ProfilesResolve {
-                        manual_profile_id: selected.as_ref().map(|r| r.id.clone()),
+                        manual_profile_id: selected
+                            .as_ref()
+                            .filter(|_| choose)
+                            .map(|r| r.id.clone()),
                         output,
                     })
                 }

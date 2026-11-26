@@ -1,6 +1,7 @@
 // ABOUTME: Exercises profile and DSP forms through actual renderer accessibility actions.
 // ABOUTME: Keeps these pure draft checks separate from real-owner and native qualification.
-use earph_desktop::gui::{GuiApp, GuiController};
+mod common;
+use earph_desktop::gui::{GuiApp, GuiController, UiIntent};
 use eframe::egui;
 
 fn draw(
@@ -11,9 +12,13 @@ fn draw(
     let mut output = context.run_ui(
         egui::RawInput {
             events,
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1600.0, 7000.0),
+            )),
             ..Default::default()
         },
-        |ui| app.draw(ui),
+        |ui| eframe::App::ui(app, ui, &mut eframe::Frame::_new_kittest()),
     );
     output.textures_delta.clear();
     output.platform_output.accesskit_update.unwrap()
@@ -83,7 +88,8 @@ fn profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attac
         "Load selected profile into draft",
         "Create profile",
         "Update selected profile",
-        "Resolve profiles",
+        "Find profile for output",
+        "Resolve with selected profile",
         "Inspect graph",
         "Validate against current source",
         "Prepare graph",
@@ -111,4 +117,91 @@ fn profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attac
     ] {
         named(&tree, label);
     }
+}
+
+#[test]
+fn operator_can_find_a_profile_for_the_output_after_choosing_a_manual_profile() {
+    use std::time::{Duration, Instant};
+    let owner = common::Owner::start();
+    let mut gui = GuiController::new();
+    gui.handle(UiIntent::Attach {
+        runtime: owner.runtime.to_string_lossy().into_owned(),
+    });
+    let until = |gui: &mut GuiController, ready: fn(&GuiController) -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while !ready(gui) {
+            gui.tick(Instant::now());
+            assert!(Instant::now() < deadline, "{:?}", gui.error());
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    until(&mut gui, |g| g.connected() && !g.busy());
+    gui.handle(UiIntent::ProfileAction {
+        basis: std::sync::Arc::new(gui.state().unwrap().clone()),
+        command: common::profile_payload(),
+    });
+    until(&mut gui, |g| !g.busy() && g.profile_record().is_some());
+    let hash = gui.profile_record().unwrap().profile_sha256;
+    let row = format!(
+        "Owned desktop intent · desktop-profile · revision 1 · {}",
+        hash.as_str()
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(gui);
+    let mut tree = draw(&context, &mut app, vec![]);
+    let mut press = |label: &str, expected: &str| {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let target = loop {
+            tree = draw(&context, &mut app, vec![]);
+            if let Some((id, _)) = tree.nodes.iter().find(|(_, node)| {
+                !node.is_disabled()
+                    && node.supports_action(egui::accesskit::Action::Click)
+                    && node.label().or_else(|| node.value()) == Some(label)
+            }) {
+                break *id;
+            }
+            assert!(Instant::now() < deadline, "missing enabled widget {label}");
+            std::thread::sleep(Duration::from_millis(3));
+        };
+        let action = click(&tree, target);
+        tree = draw(&context, &mut app, vec![action]);
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while !tree.nodes.iter().any(|(_, n)| {
+            n.label()
+                .or_else(|| n.value())
+                .is_some_and(|s| s.contains(expected))
+        }) {
+            if Instant::now() >= deadline {
+                let relevant: Vec<_> = tree
+                    .nodes
+                    .iter()
+                    .filter_map(|(_, n)| n.label().or_else(|| n.value()))
+                    .filter(|s| {
+                        s.contains("Selected saved")
+                            || s.contains("Resolution requests")
+                            || s.contains("Profile draft error")
+                    })
+                    .collect();
+                panic!("after {label}, missing {expected}: {relevant:?}");
+            }
+            std::thread::sleep(Duration::from_millis(3));
+            tree = draw(&context, &mut app, vec![]);
+        }
+    };
+    press("Profiles / DSP", "Refresh profiles");
+    press("Refresh profiles", &row);
+    press(
+        &row,
+        "Selected saved reference (local choice): desktop-profile",
+    );
+    press(
+        "Get selected profile",
+        "Observed saved profile: desktop-profile",
+    );
+    press("Load selected profile into draft", "offline");
+    press("Resolve with selected profile", "reason: Manual");
+    press("Find profile for output", "reason: NoVerifiedMatch");
+    let state = owner.state();
+    assert!(state.muted && !state.output_consented && state.output.is_none());
 }
