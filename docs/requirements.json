@@ -706,7 +706,7 @@
       "depends_on": [
         "OUT-01"
       ],
-      "implementation_status": "in_progress",
+      "implementation_status": "implemented",
       "verification_status": "partial",
       "evidence": [
         "alsa-spike.md",

@@ -583,7 +583,7 @@ A row with two letters has both gaps. The first letter is the gap that blocks ne
 | `SRC-06` | in_progress / partial | No fuzz corpus and no single AC-20 run exist. A refused Sendspin authentication over HTTP retries without end. | a |
 | `OUT-01` | in_progress / partial | ALSA discovery reports no native formats and no stable identity. AC-21 needs the named machines and DACs. | a, b |
 | `OUT-02` | in_progress / partial | The system route has run on the host, but never beside another application on a PipeWire desktop. | b |
-| `OUT-03` | in_progress / partial | No measured level, no stored capability record, and no invalidation on a changed environment exist. | a |
+| `OUT-03` | implemented / partial | Earph stores advertised, opened, exercised and reviewed measurements separately. A changed environment or USB port invalidates the relevant record. A named DAC and an independent digital recording remain open. [Environment changes](../../evidence/output/profile-reload-20261126/invalidation-tests.json) · [Capture review](../../evidence/output/reviewed-digital-capture-20261126.json) · [USB port changes](../../evidence/output/usb-port-bound-capture-20261126/verification.json) | b |
 | `OUT-04` | implemented / partial | AC-17 needs independent clocks. Core Audio reports no backend delay. | b |
 | `OUT-05` | in_progress / partial | A fault reports an error code, not recovery choices. Unplug needs two physical outputs. | a, b |
 | `OUT-06` | in_progress / partial | The manual policy has no behavior of its own. A rejected override carries no explanation. | a |
