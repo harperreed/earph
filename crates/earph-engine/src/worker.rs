@@ -41,6 +41,7 @@ mod network;
 #[path = "worker/reconfigure_tests.rs"]
 mod reconfigure_tests;
 mod sendspin;
+pub(crate) use sendspin::SendspinProgress;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/sendspin_tests.rs"]
 mod sendspin_tests;
@@ -153,7 +154,7 @@ pub(crate) enum Action {
         handle: earph_network::sendspin::SendspinHandle,
         clock: earph_network::sendspin::MonotonicDomain,
         binding: earph_sendspin::player::PlayerBinding,
-        observation: Arc<Mutex<earph_core::sendspin_source::SendspinSourceObservation>>,
+        observation: Arc<SendspinProgress>,
         cancel: Arc<AtomicBool>,
         /// Whether the session start asked for drift correction.
         correct_drift: bool,

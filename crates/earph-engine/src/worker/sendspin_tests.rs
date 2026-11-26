@@ -232,7 +232,7 @@ struct Bench {
     listener: TcpListener,
     network: SendspinWorker,
     transport: SendspinObserver,
-    observation: Arc<Mutex<SendspinSourceObservation>>,
+    observation: Arc<SendspinProgress>,
     worker: Worker,
 }
 impl Bench {
@@ -251,7 +251,7 @@ impl Bench {
     ) -> Self {
         let (listener, domain, network, handle) = player_connection();
         let transport = handle.observer();
-        let observation = Arc::new(Mutex::new(SendspinSourceObservation {
+        let observation = Arc::new(SendspinProgress::new(SendspinSourceObservation {
             server_volume,
             server_muted,
             ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
@@ -276,7 +276,7 @@ impl Bench {
         }
     }
     fn observed(&self) -> SendspinSourceObservation {
-        *self.observation.lock().unwrap()
+        self.observation.last().unwrap()
     }
     /// Returns the phase and error of the next worker event, which must be a Sendspin event.
     fn reported(&self) -> (SendspinTransportPhase, Option<ErrorCode>) {
@@ -300,6 +300,11 @@ fn streaming_peer(bench: &Bench) -> peer::PlayerPeer {
 }
 /// As `streaming_peer`, for a player that declares this required lead time.
 fn streaming_peer_with_lead(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
+    let mut peer = activated_peer(bench, lead_ms);
+    peer.start_stream();
+    peer
+}
+fn activated_peer(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
     let mut peer = peer::PlayerPeer::accept(&bench.listener);
     // The declared lead time and buffer need are admitted values, not measurements.
     // Both grow by the applied device latency: a server holds a live source at the buffer floor.
@@ -310,7 +315,6 @@ fn streaming_peer_with_lead(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
     peer.serve_until("the source awaits its first stream", || {
         bench.observed().phase == SendspinTransportPhase::AwaitingStream
     });
-    peer.start_stream();
     peer
 }
 /// Sends PCM as 25 ms chunks, then waits until the scheduler placed all `sent` frames.
@@ -956,15 +960,13 @@ fn holding_the_progress_snapshot_does_not_interrupt_sendspin_output() {
         return;
     };
     let bench = Bench::start(settings("capture"));
-    let mut peer = streaming_peer(&bench);
-    peer.serve_until("the worker entered streaming", || {
-        bench.observed().phase == SendspinTransportPhase::Streaming
-    });
+    let mut peer = activated_peer(&bench, 150);
     let pattern = &pattern()[..CHUNK_FRAMES * 4 * 4];
     let sent = [vec![0; PREAMBLE_FRAMES * 4], pattern.to_vec()].concat();
     let capture = directory.join("capture.pcm");
-    let held = bench.observation.lock().unwrap();
+    let held = bench.observation.value.lock().unwrap();
     let before = held.submitted_frames;
+    peer.start_stream();
     let timestamp = peer.server_now_us() + 300_000;
     send_chunks(&mut peer, timestamp, &sent);
     let deadline = Instant::now() + Duration::from_secs(3);
