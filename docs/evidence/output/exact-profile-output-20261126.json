@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "requirement_ids": [
+    "OUT-06"
+  ],
+  "acceptance_ids": [
+    "AC-04",
+    "AC-21"
+  ],
+  "software_scope_status": "pass",
+  "evidence_id": "exact-profile-output-20261126",
+  "code_commit": "9d643437b230b8523eefba07d3d63a9861a4dad8",
+  "producer": {
+    "platform": "Linux x86-64, uninstalled Engine; private named ALSA file over null",
+    "product_sha256": "f86d61aa54e047179f8c3daa8ae43e6bda2a33399285793fbb2a8c4665b18162",
+    "source": "Generated 48 kHz stereo packed signed24 WAV. The selected local source started muted.",
+    "input_sha256": "e2836d54c2ff39c2c2496dc7e012568cc3e5c784d1417efdb24e44f014023400",
+    "graph_sha256": "f132a9254bebaff7170610e30d881c8e4018858953f45077fe10514ce5f87c9f",
+    "graph": "Authored 48 kHz to 44.1 kHz responsive SRC, with a signed16 destination on the graph quantizer.",
+    "period_frames": 64,
+    "buffer_frames": 256,
+    "frames_before_explicit_consent_and_unmute": 0
+  },
+  "owner_results": [
+    {
+      "capture_bytes": 17396,
+      "capture_sha256": "b4aa17448d7111f987f164347af4b0b6b7abb84a9bfae44b1ef6f8db39ddb20b",
+      "consent_after_apply": false,
+      "gain_db": -40.0,
+      "muted_after_apply": true,
+      "opened_client": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 44100.0
+      },
+      "opened_device": null,
+      "prior_client": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000.0
+      },
+      "ramp_frames": 0,
+      "refused_rate": {
+        "code": "FORMAT_UNSUPPORTED",
+        "message": "authored graph output sample rate differs from the exact PCM target"
+      },
+      "refused_width": {
+        "code": "FORMAT_UNSUPPORTED",
+        "message": "authored graph output sample representation differs from the exact PCM target"
+      },
+      "requested": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 44100
+      },
+      "result": "applied_then_played",
+      "source_frames": 4102,
+      "submitted_frames": 4349
+    },
+    {
+      "muted": true,
+      "next_epochs": {
+        "session": 1,
+        "stream": 3
+      },
+      "opened_evidence": "DEVICE_UNAVAILABLE",
+      "output_consented": false,
+      "previous_epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "receipt": {
+        "code": "DEVICE_UNAVAILABLE",
+        "message": "local playback failed; explicit recovery is required"
+      },
+      "result": "refused_reopen",
+      "retained_profile": "prior",
+      "transport": "failed"
+    }
+  ],
+  "failure_setup": "The test withdrew only its private ALSA definition after the previous profile was applied and the replacement was prepared. The device generation advanced once. The graph required recovery and the prior gain remained unchanged.",
+  "sample_comparison": {
+    "platform": "macOS arm64, independent uninstalled offline renderer",
+    "product_sha256": "e380dc568e6ace3ce91a8bcd82510e07ef3815472fabd4c0279f72bf7e214291",
+    "input_sha256": "e2836d54c2ff39c2c2496dc7e012568cc3e5c784d1417efdb24e44f014023400",
+    "graph_sha256": "f132a9254bebaff7170610e30d881c8e4018858953f45077fe10514ce5f87c9f",
+    "source_frames": 4102,
+    "reference_frames": 4349,
+    "byte_count": 17396,
+    "partial_frames": 0,
+    "reference_sha256": "b4aa17448d7111f987f164347af4b0b6b7abb84a9bfae44b1ef6f8db39ddb20b",
+    "comparison": "cmp returned success for all bytes against the Linux owner capture."
+  },
+  "verification": [
+    {
+      "command": "cargo test --locked -p earph-engine --test service_playback exact_profile_output -- --test-threads=1 --nocapture",
+      "passed": 2
+    },
+    {
+      "command": "cargo test --locked -p earph-engine --test graph_service",
+      "passed": 56,
+      "scope": "Checks strict mismatch, client versus device evidence, incompatible AudioQueue client and both old-format ring allocations during a narrowing reopen."
+    },
+    {
+      "command": "cargo test --locked -p earph-engine --lib cancelled_width_change",
+      "passed": 1,
+      "scope": "A queued Stop before a width-only Apply preserved source epochs, original output and graph ownership. No activation acknowledgment was emitted."
+    },
+    {
+      "command": "cargo test --locked -p earph-engine --test profile_packages owner_previews_exports_inspects_and_imports_exact_saved_intent",
+      "passed": 1
+    },
+    {
+      "command": "cargo test --locked -p earph-core --test graph --test profiles",
+      "passed": 18
+    },
+    {
+      "command": "cargo test --locked -p earph-core --lib two_bound_setups_require_manual_choice",
+      "platform": "macOS arm64",
+      "passed": 1,
+      "scope": "Saving a format-only edit retained the existing device association. Changing device ID revoked it."
+    },
+    {
+      "command": "cargo clippy --locked -p earph-core -p earph-engine --all-targets -- -D warnings",
+      "exit_code": 0
+    }
+  ],
+  "limits": [
+    "The Linux capture proves the selected software client format. Its downstream device format was unknown.",
+    "The arm64 comparison exercised an offline renderer. Core Audio allocation and refusal checks used the compiler and recorded-format fixtures.",
+    "Physical preservation, exact DAC mode, busy/unplug on qualified routes, and hardware measurements remain outside this record."
+  ]
+}
