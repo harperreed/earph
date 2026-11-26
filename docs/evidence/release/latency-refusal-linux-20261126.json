@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "source_commit": "8e869b64345899ba6db1bf02112c0a8d07f6567c",
+  "requirement_ids": [
+    "REL-04",
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-39",
+    "AC-32"
+  ],
+  "scope": "Combined Linux workspace and native Mac desktop qualification for fixed-rate graph latency refusals.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "products_sha256": {
+    "earph-engine": "0412ae0fb1e846aa1a97b4699dafeb20d1c72c89ac49394be88e2aaa294cd479",
+    "earph": "3c11d2769437f3f2b67882fd7711de12da5fa5c178242e1ed8422f983babb0d3",
+    "Cargo.lock": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11"
+  },
+  "log_sha256": "89c4aff1ec905cccec219e26233506f519289f52f650b34432ef20ff8f72697e",
+  "workspace": {
+    "rust_result_summaries": 211,
+    "passed": 2297,
+    "failed": 0,
+    "ignored": 23,
+    "measured": 0,
+    "filtered_out": 31,
+    "count_basis": "The two nested independent-process cases ran once inside their parent tests. Only the two installer interruption cases were filtered at the top level.",
+    "nested_passed": 2,
+    "top_level_passed": 2295,
+    "top_level_filtered_out": 2
+  },
+  "custom_processes": {
+    "sendspin_cli": {
+      "passed": 26,
+      "cases": [
+        "plays",
+        "reconnect",
+        "reconnect_denied",
+        "reconnect_flap",
+        "unpaired",
+        "reconnect_refused",
+        "reconnect_facts",
+        "silent",
+        "long_buffer",
+        "close_early",
+        "reconnect_interrupt",
+        "refuses",
+        "wrong_key",
+        "interrupt",
+        "pause",
+        "upstream",
+        "stop",
+        "quit",
+        "init",
+        "token",
+        "pair",
+        "pair_incomplete",
+        "pair_uncertain",
+        "pair_refuses",
+        "paired_play",
+        "stored_key"
+      ]
+    },
+    "sendspin_owner": {
+      "passed": 13,
+      "cases": [
+        "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+        "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
+        "plays_the_stream_and_reports_unqualified_timing",
+        "stop_retires_the_connection_and_a_second_start_plays",
+        "pause_stops_the_stream_and_leaves_the_owner_reusable",
+        "a_wrong_server_key_is_denied_without_audio",
+        "shutdown_during_a_stream_exits_cleanly",
+        "a_local_start_takes_the_output_and_the_retired_stream_stays_silent",
+        "a_sendspin_start_takes_the_output_from_local_playback",
+        "a_takeover_during_a_reconnect_ends_the_retries",
+        "a_stop_or_a_shutdown_during_a_handover_ends_cleanly",
+        "server_volume_and_mute_attenuate_behind_the_earph_controls",
+        "a_reconnect_plays_its_first_frame_at_the_server_volume_of_the_session"
+      ]
+    },
+    "credential_helper": "process contract: all assertions passed",
+    "sendspin_credential_helper": "Sendspin credential process checks passed"
+  },
+  "validators": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "evidence_index": {
+      "links": 758,
+      "records": 304,
+      "status": "pass"
+    },
+    "dependency_inventory": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "execution": "The shared Linux workspace used one Cargo job and one test thread. Tests used a private temporary directory and synthetic audio routes. The offline SSH configuration test used host file ownership. The canonical command also checked Rust formatting, workspace Clippy with warnings denied, and the standalone host build.",
+  "omitted_installer_interruptions": [
+    "killed_changes_recover_across_every_phase",
+    "recovery_killed_at_every_step_finishes_on_the_next_run"
+  ],
+  "limits": [
+    "The two installer interruption cases ran separately on an isolated guest using a retained binary. See the guest receipt for its exact binary provenance. Native hardware, physical captures, installed applications, production services, signing and legal review remain outside this check.",
+    "Native GUI timing and installer eligibility are reported in their own records. This software check covers neither physical display timing nor release signing."
+  ],
+  "macos": {
+    "source_commit": "8e869b64345899ba6db1bf02112c0a8d07f6567c",
+    "arch": "arm64",
+    "os": "27.2.1",
+    "toolchain": "Rust 1.98.1 and Xcode 27.2 (27B52)",
+    "rust_tests_passed": 2,
+    "rust_tests_ignored": 0,
+    "checks": "The compiler and graph-service latency-limit tests passed. Strict engine Clippy passed. All native desktop stages passed.",
+    "native_desktop_stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "products_sha256": {
+      "earph": "82f12f0d78435343311fa65da0b16f01f6f49c4865bc1a1c56656fe253079f27",
+      "earph-credential-helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766",
+      "earph-desktop": "c46b0fdf4de0b8fb06bf0e5f525861b43049e5ef1f2d2fab268a9b1dafc8509b",
+      "earph-engine": "34c76d03e99c71621c3ed3f7d68b9c2feadfd347f5bffa4e4925d318d39e4c29",
+      "earph-harness": "8c0aa913afc8b4924fc1b62d09e78963d0033c30c9f972f0b3609a0ee5121fd0"
+    },
+    "logs_sha256": {
+      "platform.log": "c9a4e23203dce00375004d391312842eb9ce0ae728ef683237fb0875d15a2dbe",
+      "compiler.log": "a78008deb42615162059239e5a6552a8417de59483d3f90cbbf31ce7061e197b",
+      "graph.log": "2125ea4d69ee421347a16c9c7ecaa06031d317496f2576bbcb9262b6b4e73fb6",
+      "clippy.log": "a3e81c57abc45f359579526b3e5e2fdb1789abec2b8455b3821e417f3116ca0c",
+      "desktop.log": "045e8861c9f0e2113c8135beffb36ff9b442e503f0e2db333068ca946c801083"
+    },
+    "limits": "Native desktop and owner checks used private runtimes. These targeted native tests and the desktop build products are bound to the same source as the Linux suite. Physical playback and signing remain open."
+  }
+}
