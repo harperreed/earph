@@ -123,13 +123,13 @@ pub fn roleless_session_limits() -> SessionLimits {
 }
 impl DriverLimits {
     pub fn validate(&self, s: SessionLimits) -> Result<(), DriverError> {
-        self.validate_with_metadata(s, 0)
+        self.validate_with_player_storage(s, 0)
     }
-    /// Player cache storage shares the existing total allowance; core-only validation stays unchanged.
-    fn validate_with_metadata(
+    /// Player queue storage shares the transport payload allowance.
+    fn validate_with_player_storage(
         &self,
         s: SessionLimits,
-        metadata_bytes: usize,
+        player_storage: usize,
     ) -> Result<(), DriverError> {
         let d = Self::default();
         for (n, max) in [
@@ -191,7 +191,7 @@ impl DriverLimits {
             8192,
         ]
         .into_iter()
-        .try_fold(metadata_bytes, |sum, n| sum.checked_add(n))
+        .try_fold(player_storage, |sum, n| sum.checked_add(n))
         .ok_or(DriverError::Budget)?;
         if required > self.total_payload_bytes {
             return Err(DriverError::Budget);

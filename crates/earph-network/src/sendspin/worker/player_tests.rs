@@ -83,7 +83,10 @@ mod player_tests {
         }
         let mut shared = resource_tests::shared_with_limits(DriverLimits::default());
         let inner = Arc::get_mut(&mut shared).unwrap();
-        inner.state.get_mut().unwrap().observation.player = Some(PlayerObservation::default());
+        let state = inner.state.get_mut().unwrap();
+        (state.commands, state.events) =
+            State::player_queues(inner.limits, crate::sendspin::roleless_session_limits()).unwrap();
+        state.observation.player = Some(PlayerObservation::default());
         let clock = ClockDriver::new(ClockConfiguration {
             domain: crate::sendspin::MonotonicDomain::new(1).unwrap(),
             policy: earph_sendspin::timing::TimePolicy::new(1000, 100000, 20_000_000).unwrap(),
@@ -482,9 +485,22 @@ mod player_flush_tests {
         });
         assert_eq!(result, Ok(Err(DriverError::Busy)));
         assert_eq!(pump.shared.lock().observation.command_entries, 0);
-        submit().unwrap();
+        let limit = pump.shared.limits.commands;
+        let (extra, peak, frees, overflow) = crate::upnp::trace_allocations(|| {
+            for _ in 0..limit {
+                submit().unwrap();
+            }
+            submit()
+        });
+        assert_eq!(extra, Err(DriverError::Budget));
+        assert!(!overflow);
+        assert_eq!(
+            (peak, frees),
+            (0, 0),
+            "publishing player state touched the heap"
+        );
         let queued = pump.shared.lock();
-        assert_eq!(queued.observation.command_entries, 1);
+        assert_eq!(queued.observation.command_entries, limit);
         assert!(matches!(
             queued.commands.front(),
             Some(Command::PlayerState(_))
