@@ -1,6 +1,8 @@
 // ABOUTME: Checks graph preparation against real captured playback facts and DSP execution.
 // ABOUTME: Exercises bounded ownership, semantic hashes, cancellation, and retirement lifetimes.
 use earph_engine::{assets, stream_render};
+#[path = "support/allocations.rs"]
+mod allocations;
 #[path = "support/graphs.rs"]
 mod graph_fixtures;
 #[path = "../src/local_decode_budget.rs"]
@@ -106,34 +108,97 @@ mod graph {
         service
             .submit(request, state, crate::active_source())
             .unwrap();
-        let mut pipeline = crate::completion(&mut service)
+        let pipeline = crate::completion(&mut service)
             .result
             .unwrap()
             .pipeline
             .unwrap();
-        let executor = pipeline.retirement.clone();
-        // Hold the real prepared payload in an unconsumed retirement mailbox.
-        // This exposes the fixed lifecycle state before any destructor can run.
-        let mailbox = Arc::new(Mailbox::default());
-        let queue = Arc::new(Retirement {
-            mailbox: mailbox.clone(),
-            join: Mutex::new(None),
-            thread_id: executor.thread_id,
-            accounting: executor.accounting.clone(),
-        });
-        pipeline.retirement = queue.clone();
+        let mailbox = service.retirement.mailbox.clone();
+        let mut state = mailbox.state.lock().unwrap();
         drop(pipeline);
-        let retired = mailbox.state.lock().unwrap().retired[0].take().unwrap();
+        let retired = state.take_retired().unwrap();
+        drop(state);
         let Mode::Float64(render) = &retired.payload.mode else {
             panic!("float renderer required");
         };
         let lifecycle = render.graph().lifecycle();
-        let accounting = executor.accounting.clone();
+        let accounting = service.retirement.accounting.clone();
         thread::spawn(move || retire(retired, &accounting))
             .join()
             .unwrap();
         crate::retired(&service);
         assert_eq!(lifecycle, earph_dsp::GraphLifecycle::Cancelled);
+    }
+
+    #[test]
+    fn retiring_both_admitted_pipelines_returns_while_preparation_is_held() {
+        for shutdown in [false, true] {
+            let state = crate::snapshot();
+            let request = crate::request(&state, serde_json::json!({"kind":"bypass"}));
+            let mut service = GraphService::spawn(None).unwrap();
+            let mut prepare = || {
+                service
+                    .submit(request.clone(), state.clone(), crate::active_source())
+                    .unwrap();
+                crate::completion(&mut service)
+                    .result
+                    .unwrap()
+                    .pipeline
+                    .unwrap()
+            };
+            let active = prepare().activate();
+            let candidate = prepare();
+            let mailbox = service.retirement.mailbox.clone();
+            let accounting = service.retirement.accounting.clone();
+            let service = if shutdown {
+                drop(service);
+                None
+            } else {
+                Some(service)
+            };
+            let held = mailbox.state.lock().unwrap();
+            let (sent, received) = mpsc::sync_channel(1);
+            let (started, beginning) = mpsc::sync_channel(1);
+            let worker = thread::spawn(move || {
+                started.send(()).unwrap();
+                let (_, counts) = crate::allocations::tracked(|| {
+                    drop(active);
+                    drop(candidate);
+                });
+                sent.send(counts).unwrap();
+            });
+            beginning
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .unwrap();
+            let completed = received.recv_timeout(std::time::Duration::from_millis(500));
+            let pending = accounting.retiring.load(Ordering::Acquire);
+            let resident = accounting.resident.load(Ordering::Acquire);
+            drop(held);
+            worker.join().unwrap();
+            assert!(
+                completed.is_ok(),
+                "render retirement waited on the job mailbox, shutdown={shutdown}"
+            );
+            let counts = completed.unwrap();
+            assert_eq!(
+                (counts.allocations, counts.frees),
+                (0, 0),
+                "shutdown={shutdown}"
+            );
+            assert_eq!(pending, 2);
+            assert_ne!(resident, 0);
+            let end = Instant::now() + std::time::Duration::from_secs(5);
+            while accounting.retiring.load(Ordering::Acquire) != 0 {
+                assert!(
+                    Instant::now() < end,
+                    "preparation did not reclaim both graphs"
+                );
+                thread::yield_now();
+            }
+            assert_eq!(accounting.resident.load(Ordering::Acquire), 0);
+            assert_eq!(accounting.owners.load(Ordering::Acquire), 0);
+            drop(service);
+        }
     }
 
     #[test]
@@ -1799,7 +1864,10 @@ fn repeated_cross_thread_retirement_acknowledges_every_owner() {
             .pipeline
             .unwrap()
             .activate();
-        thread::spawn(move || drop(pipeline)).join().unwrap();
+        let (_, counts) = thread::spawn(move || allocations::tracked(|| drop(pipeline)))
+            .join()
+            .unwrap();
+        assert_eq!((counts.allocations, counts.frees), (0, 0));
         retired(&service);
     }
 }
