@@ -10,6 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- Both desktops seek the displayed local entry. PCM uses source frames. DSD uses source bits per channel. The Linux owner reached both requested positions, and the native Mac form passed its unit checks. [Desktop seek](../../evidence/desktop/entry-bound-seek-controls-20261126.json)
 - Concurrent local volume and mute requests both took effect. Importing a fixed profile preserved the receiving owner’s caps, mute and consent. Hardware gain set and readback remain open. [Volume policy](../../evidence/safety/ac33-linux-20261126/volume-policy-tests.json) · [Gain stages](../../evidence/safety/ac33-linux-20261126/gain-ledger.json)
 - The combined Linux check passed 2,266 top-level Rust cases and all 39 Sendspin command-line and owner cases. Two nested cases also passed. The shared desktop skipped both installer interruption sweeps. [Scoped release check](../../evidence/release/entry-seek-and-sendspin-linux-20261126.json)
 - Both unsigned packages contain the checked notice text for all 533 locked dependencies and the 15 matching MPL source archives. The dispatch notice and Apple SDK distribution still need legal review. [Package contents and checksums](../../evidence/packaging/license-audit.json)

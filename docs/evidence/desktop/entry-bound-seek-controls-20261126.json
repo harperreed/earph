@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "Linux and macOS desktop local seek controls. Physical presentation and hardware DSD remain open.",
+  "requirement_ids": [
+    "PLAY-02",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commit": "22506480d6e3f64518f68bbac4a7970e6ad704c5",
+  "baseline_commit": "47709dba04d5d3d903c5bc3071386bcaad471dcc",
+  "linux": {
+    "tests": [
+      "muted_dsd_source_projects_bits_and_accepts_a_typed_seek_to_software_eof",
+      "muted_start_and_resume_keep_exact_receipts_while_pause_seek_and_safety_remain_available"
+    ],
+    "baseline": "The observed cursor moved, but the retained command lacked the selected entry for both PCM at frame 128 and DSD at bit 16.",
+    "result": "Both tests passed on private Linux outputs. The PCM owner reported frame 128. The DSD owner reached software EOF at 16 source bits per channel while muted, without creating an output file. Both commands retained the observed entry ID.",
+    "previous_attempt": "Both new seek assertions passed. The PCM fixture then used the previous paused observation to unmute after Resume. Preflight refused the stale observation. The final fixture waits for the owner to report the matching buffering operation before unmute.",
+    "strict_desktop_clippy": "pass",
+    "workspace_format": "pass"
+  },
+  "macos": {
+    "arch": "arm64",
+    "os": "27.2.1 (26B131)",
+    "stages": [
+      "rust-version",
+      "swift-version",
+      "bindings-tool",
+      "desktop-library",
+      "products",
+      "native-link-info",
+      "bindings",
+      "swift-compile",
+      "linked-libraries",
+      "architecture",
+      "controls-build",
+      "controls",
+      "presentation-build",
+      "presentation",
+      "ControllerLifecycle-build",
+      "OwnerIntegration-build",
+      "lifecycle",
+      "view-build",
+      "view",
+      "owner-integration",
+      "regression-build",
+      "regressions",
+      "server-join"
+    ],
+    "inputs_sha256": {
+      "macos/Sources/Earph/WorkflowViews.swift": "3b68d0e596b94caa9d062b2ea596e3eab12bac5d2a462e33bed398ba4055ad31",
+      "macos/Sources/Earph/Presentation.swift": "15df4d3c2e303eb75f0d81af91f9497a71bf700f5639e2a6d9e356784edcb2b3",
+      "macos/Tests/PresentationTests.swift": "3f1d54e97930dd1d7c00bb030495323d5f7c7f4e6b19795333697e416cb3b1a0",
+      "crates/earph-desktop/src/gui/workflow.rs": "c38d67c370dd266d23bf4257f40698d20cf16eaaa6a7e45a4e3c611ed84818ee",
+      "crates/earph-desktop/src/gui/transport.rs": "ea05d2e13c4a61610c4e62e3fb2fbb59deb4ec120231901fbd51f780a253cc63",
+      "crates/earph-desktop/src/gui/native/snapshot.rs": "ae05bfecc1a2621430a31b7334f7abb148779c4a8713a38966a7c62462822cc5"
+    },
+    "desktop_sha256": "baa20b4e5aff2b456dd7f4543e5c1beaff1aca4fb9182fe5787fce50e42eb0a0",
+    "result": "Native presentation assertions checked the frame and bit field labels, local command units, and captured owner basis. The Mac desktop, view and owner suites passed. Native PCM or DSD output was not opened for a seek."
+  },
+  "logs_sha256": {
+    "desktop-seek-linux/red.log": "c59c743753f9881f54c32ca0874e6868ecbf522cdfb3ff49afed7c9c65589532",
+    "desktop-seek-linux/green.log": "599fb11e0957d5ecbfab5b8cb670d18b41bd73ac4f37b6a02d9fc57f57b48ec6",
+    "desktop-seek-linux/test-retry.log": "ef1e4fea3f6c104638202f11f0ed8b181e8b6acc8bae076e719b927b78524fe4",
+    "desktop-seek-linux/clippy.log": "f8d751649d7c6ffcfcf8379ee03388731b13c56a387195dd908a544ab79ea46a",
+    "desktop-seek-linux/fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "desktop-seek-macos/check.log": "8e87bab19a5dea5c25bdec5f418e5dcd6ed5fa5544653629485f4f9a42819c4c",
+    "desktop-seek-macos/observations": "c174685913a3ceebb2953c9459e51bf7b85bd6d3bdb2c856c07b91b0c7e7b29b"
+  }
+}
