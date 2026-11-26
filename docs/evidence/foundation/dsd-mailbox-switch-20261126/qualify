@@ -1,0 +1,26 @@
+#!/bin/bash
+# ABOUTME: Measure the prepared DSD reader through a live track switch with the existing capture oracle.
+# ABOUTME: Adapt the archived source annotation to the mutable mailbox pool in the qualified source.
+set -euo pipefail
+umask 077
+if [[ $# != 2 ]]; then
+    echo "Usage: qualify COMMIT NEW_OUTPUT_DIRECTORY (configure the private offline Cargo runner first)" >&2
+    exit 2
+fi
+here=$(cd "$(dirname "$0")" && pwd)
+prior="$here/../dsd-track-switch-20261126"
+operator=$(mktemp -d "$(dirname "$2")/dsd-switch-operator.XXXXXXXX")
+python3 - "$prior/qualify" "$operator/qualify" <<'PY'
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1]).read_text()
+target = "Track::poll(opening, &self.files, epochs, 0, events)"
+assert source.count(target) == 1
+Path(sys.argv[2]).write_text(source.replace(target, target.replace("&self.files", "&mut self.files")))
+PY
+for file in probe.rs sections.rs summarize.mjs; do
+    ln -s "$prior/$file" "$operator/$file"
+done
+bash "$operator/qualify" "$@"
+node "$here/check-transition.mjs" "$2/summary.json"
