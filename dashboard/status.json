@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T12:25:57.912Z",
-  "headline": "The Mac app and CLI attached to the same owner when given the same runtime.",
-  "focus": "The private guest passed its device gain readback trial. Independent review and focused checks are still underway before integration.",
-  "summary": "Local main at e81701a passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. The index covers 322 records and 817 links.",
+  "updated_at": "2026-11-26T12:59:50.731Z",
+  "headline": "The owner read both emulated DAC channels, and the full DSD queue survived shutdown.",
+  "focus": "On a separate integration branch, an explicit fixed-output arming read passed with old and new Mac clients. Both owners stayed idle and muted. The Linux desktop gain control still awaits its guest trial.",
+  "summary": "Local main at 2b3f5b0 passes 34 of 59 requirements and 24 of 41 scenarios. Every remaining item has partial evidence. The index covers 326 records and 831 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "Linux and Mac qualified device gain, carrier reuse and shutdown under pressure",
+      "detail": "Linux passed 2,316 top-level Rust tests, two nested results and 39 Sendspin process cases. The same source passed 19 native Mac Rust cases and all 23 desktop stages."
+    },
+    {
+      "title": "Carrier reuse removed one allocation and one free per warmed packet",
+      "detail": "The packer reused a carrier only after its entire native write completed. The measured native write and progress update still made four allocations and four frees. Filling the input packet made zero allocations and one free."
+    },
     {
       "title": "The unsigned Mac app and CLI selected one owner",
       "detail": "Both used EARPH_RUNTIME with no CLI runtime argument. The trial found one locked engine and confirmed that CLI Quit stopped it. A separate launch preserved the Mac app’s existing default runtime."
@@ -1715,6 +1723,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "The muted owner read −0.50 dB on both channels of emulated DAC A",
+      "detail": "The reading became stale after restart and unknown after unplug. DAC B had zero PCM opens. This check covers driver readback under emulation. Physical gain remains open."
+    },
+    {
+      "title": "A stalled host recovered all 1,285 ordered DSD transitions",
+      "detail": "The full 256-entry queue and its final Stop survived a full production event buffer. The reader saw the transitions in order, then disconnected after shutdown. The owner opened no output."
+    },
     {
       "title": "The native window regression stopped its selected owner",
       "detail": "The window attached to the known owner in the explicit runtime. The application’s termination path stopped that owner and completed. Direct packaged GUI Quit remains a separate check."
