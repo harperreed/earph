@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T15:04:50.981Z",
-  "headline": "Mac Quit, Ubuntu profile switching and the DSD track change passed on local main.",
-  "focus": "Candidate b4e9c07 reuses DSD reply slots and shows sampled downstream gain in the Linux inspector. It passed nine targeted Mac Rust cases and 24 native stages. The isolated Linux checks are starting.",
-  "summary": "Local main at 9861f25 passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. The index contains 345 records and 911 links.",
+  "updated_at": "2026-11-26T15:33:34.304Z",
+  "headline": "The Linux gain inspector and the DSD track switch passed on local main.",
+  "focus": "Work continues on the installer helper deadline and real-time behavior during graph replacement and network playback.",
+  "summary": "Local main at 3beea75 passes 34 of 59 requirements and 24 of 41 scenarios. The index covers 348 records and 925 links. The remaining requirements include 19 needing software evidence, 17 needing physical evidence, one needing signing and one needing legal review. These groups overlap.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The full warmed DSD track switch used zero Rust heap operations on the renderer",
+      "detail": "Both different tracks matched all 4,102 carrier frames on the private Linux software route. All 139 calls between the first write and terminal cleanup recorded zero allocations and frees. The first call recorded 64 allocations and 50 frees. Terminal cleanup recorded eight frees."
+    },
+    {
+      "title": "Linux and Mac passed the integrated inspector and reader changes",
+      "detail": "Linux passed 2,334 top-level Rust cases, two nested cases and 39 Sendspin process cases. The two installer interruption tests have separate guest results. Mac passed nine targeted Rust cases and all 24 native desktop stages."
+    },
     {
       "title": "Combined Linux and Mac checks passed on source 8d5ba2d",
       "detail": "Linux passed 2,330 top-level Rust cases, two nested cases, 39 Sendspin process cases and strict Clippy. The two installer interruption tests have separate isolated-guest results. Mac passed four targeted Rust cases and all 24 native desktop stages."
@@ -1750,8 +1758,8 @@
       "detail": "Private software captures verified Sendspin drift correction. The packaged Ubuntu profile switch used silent, muted PCM. Audible transitions and independent device clocks still need measurements."
     },
     {
-      "title": "Physical power loss and the installer quit timeout remain open",
-      "detail": "With --stop-owner, the installer waits for its child quit command before starting its five-second exit check. Physical storage power loss and signed-package qualification remain open. Existing installations remain on hold."
+      "title": "Installer timeout qualification and physical power-loss checks remain open",
+      "detail": "The approved timeout gives the installed quit helper five seconds. Its disposable test checks that only this child is stopped and reaped while the owner and prefix survive. Existing installations remain on hold."
     },
     {
       "title": "Physical playback and independent device clocks still need checks",
@@ -1759,6 +1767,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The Linux inspector separates sampled downstream gain from control authority",
+      "detail": "The Linux form shows the available driver reading separately from Earph’s software volume. Physical gain verification remains open."
+    },
     {
       "title": "Packaged profile and shutdown checks landed on local main",
       "detail": "The Ubuntu desktop applied two saved caps while muted. The unsigned Mac package and private owner exited after each AppKit termination request. Their cold relaunch restored a paused, muted owner."
