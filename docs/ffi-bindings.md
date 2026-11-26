@@ -11,6 +11,8 @@ Create the owner through the existing host workflow before sending requests.
 Construct `LocalClient` with the selected runtime directory.
 Construction retains at most 60 UTF-8 bytes and discards excess caller string capacity.
 The existing Engine request validates the directory, endpoint, ownership, and socket on each call.
+The owner checks each accepted socket before reading a command.
+The kernel must identify the client as the same effective user, including for clients running as root.
 An invalid or unavailable endpoint remains an explicit failure.
 
 `request` accepts owned command bytes and returns owned reply bytes.
