@@ -68,11 +68,16 @@ fn standalone_owner_queue_and_saved_intent_flow_remains_muted_without_any_source
     };
     assert!(caps.profiles.save && caps.profiles.manual_resolution);
     assert!(caps.profiles.apply);
-    assert_eq!(caps.profiles.exact_associations, cfg!(target_os = "macos"));
+    assert_eq!(
+        caps.profiles.exact_associations,
+        cfg!(any(target_os = "macos", target_os = "linux"))
+    );
     assert_eq!(
         caps.profiles.exact_association_backends,
         if cfg!(target_os = "macos") {
             vec![earph_core::control::OutputBackend::CoreAudio]
+        } else if cfg!(target_os = "linux") {
+            vec![earph_core::control::OutputBackend::Alsa]
         } else {
             vec![]
         }

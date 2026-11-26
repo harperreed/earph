@@ -36,7 +36,10 @@ The graph payload uses `GraphIntent`: `graph` and `processing`.
 The owner computes hashes from the exact immutable bytes it stores.
 `profiles.bind` requires the current open local session and a matching saved selector, revision, hash, and device epoch.
 The owner observes native identity; clients cannot submit a trusted device digest or UID.
-Core Audio supports this identity path; ALSA exact binding remains unsupported until a stable native identity producer exists.
+Core Audio uses the observed native device identity.
+On Linux, Bind and automatic Resolve check the already-open direct ALSA USB PCM for each fresh request.
+The identity covers the device and USB port. A closed, unplugged, shared, or unidentified PCM leaves manual selection available.
+Retrying the identical request returns its recorded outcome. Issue a fresh Resolve to check the device again.
 `capabilities.get` reports `exact_association_backends` as implementation availability, rather than hardware qualification.
 An association never selects output, applies a profile, grants consent, arms fixed output, unmutes, or raises gain.
 The checkpoint retains at most 64 associations, with 512 retained bytes allowed per association.

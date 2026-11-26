@@ -938,7 +938,7 @@ fn executable_profile_application_stays_muted_and_renders_exact_saved_intent() {
     );
     assert_eq!(
         controller.query(json!({"method":"capabilities.get"}))["profiles"]["exact_association_backends"],
-        json!([])
+        json!(["alsa"])
     );
     let prepare = controller.document(json!({"method":"profiles.prepare","id":"headphones","expected_profile_revision":1,"profile_sha256":saved["profile_sha256"]}), None);
     assert_eq!(controller.send(&prepare)["receipt"]["status"], "accepted");

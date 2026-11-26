@@ -425,3 +425,103 @@ fn profile_activation_with_matching_native_identity_stays_muted_and_needs_fresh_
     );
     assert!(!s.snapshot().output_consented);
 }
+
+fn alsa_association_fixture() -> Session {
+    let mut s = profile_fixture();
+    let selected = s.state.output.as_mut().unwrap();
+    selected.route = OutputRoute::DirectHardware;
+    selected.endpoint = "hw:1,0,0".into();
+    let mut records = (*s.profile_records().unwrap()).clone();
+    Arc::make_mut(&mut Arc::make_mut(&mut records[0]).profile)
+        .output
+        .route = OutputRoute::DirectHardware;
+    s.restore_profile_records(records).unwrap();
+    let native = s
+        .state
+        .observation
+        .pcm_mut()
+        .unwrap()
+        .backend
+        .as_mut()
+        .unwrap();
+    native.measurement_boundary = "alsa_client_negotiation";
+    native.device_identity_sha256 = Some(association_identity(1));
+    s
+}
+
+#[test]
+fn saved_direct_alsa_association_restores_without_a_current_device_or_activation() {
+    let s = alsa_association_fixture();
+    let binding = crate::profiles::ProfileAssociation {
+        backend: OutputBackend::Alsa,
+        route: OutputRoute::DirectHardware,
+        device_identity_sha256: association_identity(1),
+        profile_id: ProfileId::new("headphones").unwrap(),
+    };
+    let mut checkpoint = s.checkpoint();
+    checkpoint.profile_associations.push(binding.clone());
+    let mut restored = Session::restore_owner(
+        s.state.zone_id.clone(),
+        OwnerId::new("restored").unwrap(),
+        ControlLimits::default(),
+        checkpoint,
+    )
+    .expect("a saved direct ALSA association must survive restart");
+    restored
+        .restore_profile_records((*s.profile_records().unwrap()).clone())
+        .unwrap();
+    let q = association_resolve(&restored, "resolve-offline-usb");
+    let r = serde_json::to_value(restored.submit(q)).unwrap();
+    assert_eq!(r["result"]["value"]["reason"], "no_verified_match");
+    assert_eq!(restored.checkpoint().profile_associations, [binding]);
+    assert!(restored.snapshot().muted);
+    assert!(!restored.snapshot().output_consented);
+}
+
+#[test]
+fn alsa_exact_resolution_requires_a_live_claim_for_each_fresh_request() {
+    let mut s = alsa_association_fixture();
+    let command = association_bind(&s, "bind-usb");
+    let opening = s.alsa_profile_opening(&command).expect("direct USB open");
+    let initial = s.snapshot();
+    let now = initial.monotonic_ns + 1;
+    let bound =
+        s.submit_with_checked_profile_opening(command.clone(), now, opening.clone(), |_| Ok(()));
+    assert_eq!(bound.status, ReceiptStatus::Applied, "{bound:?}");
+    assert!(matches!(bound.result, Some(QueryResult::ProfileBound(_))));
+    let replay = s.submit(command);
+    assert_eq!(replay, bound);
+
+    let query = association_resolve(&s, "resolve-usb-live");
+    let resolved =
+        s.submit_with_checked_profile_opening(query, now + 1, opening.clone(), |_| Ok(()));
+    let reason = |r: Receipt| serde_json::to_value(r).unwrap()["result"]["value"]["reason"].clone();
+    assert_eq!(reason(resolved), "exact_device");
+    let query = association_resolve(&s, "resolve-usb-offline");
+    assert_eq!(reason(s.submit(query)), "no_verified_match");
+    let mut wrong = (*opening).clone();
+    wrong.device_epoch += 1;
+    let query = association_resolve(&s, "resolve-usb-stale");
+    assert_eq!(
+        reason(s.submit_with_checked_profile_opening(query, now + 2, Arc::new(wrong), |_| Ok(()))),
+        "no_verified_match"
+    );
+    let wrong_bind = association_bind(&s, "bind-usb-retired");
+    assert_eq!(
+        s.submit(wrong_bind).error.unwrap().code,
+        ErrorCode::CapabilityUnsupported
+    );
+    let mut manual = association_resolve(&s, "manual-usb-offline");
+    if let Command::ProfilesResolve {
+        manual_profile_id, ..
+    } = &mut manual.payload
+    {
+        *manual_profile_id = Some(ProfileId::new("headphones").unwrap());
+    }
+    assert!(s.alsa_profile_opening(&manual).is_none());
+    assert_eq!(reason(s.submit(manual)), "manual");
+    assert_eq!(s.snapshot().software_gain_db, initial.software_gain_db);
+    assert_eq!(s.snapshot().muted, initial.muted);
+    assert_eq!(s.snapshot().output_consented, initial.output_consented);
+    assert_eq!(s.snapshot().configured_profile, initial.configured_profile);
+}

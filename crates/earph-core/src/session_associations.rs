@@ -41,6 +41,44 @@ impl Session {
             .then_some(backend.device_identity_sha256)
             .flatten()
     }
+    /// Returns the opening which needs a fresh worker check for this association request.
+    pub fn alsa_profile_opening(
+        &self,
+        command: &CommandEnvelope,
+    ) -> Option<Arc<crate::devices::OpenedOutputObservation>> {
+        let selected = self.state.output.as_ref()?;
+        if selected.backend != OutputBackend::Alsa
+            || selected.route != OutputRoute::DirectHardware
+            || command.owner_id.is_some() && command.owner_id != self.state.owner_id
+            || command.session_id.is_some() && command.session_id != self.state.session_id
+        {
+            return None;
+        }
+        match &command.payload {
+            Command::ProfilesBind {
+                expected_device_epoch,
+                ..
+            } if command.owner_id == self.state.owner_id
+                && command.session_id == self.state.session_id
+                && *expected_device_epoch == self.state.device_epoch => {}
+            Command::ProfilesResolve {
+                manual_profile_id: None,
+                output,
+            } if selected.backend == output.backend
+                && selected.route == output.route
+                && selected.device_id == output.device_id => {}
+            _ => return None,
+        }
+        let opening = self.current_opened_output(
+            &crate::devices::DeviceQuery {
+                backend: selected.backend,
+                endpoint: Some(selected.endpoint.clone()),
+            },
+            selected.route,
+        )?;
+        opening.negotiation.device_identity_sha256?;
+        Some(opening)
+    }
     pub(super) fn validate_profile_associations(&self, loaded: bool) -> Result<(), EngineError> {
         let associations = &self.profiles.associations;
         if associations.capacity() > MAX_PROFILE_ASSOCIATIONS {
@@ -53,7 +91,9 @@ impl Session {
         };
         for (index, association) in associations.iter().enumerate() {
             association.retained_capacity_bytes()?;
-            if association.backend != OutputBackend::CoreAudio
+            if !(association.backend == OutputBackend::CoreAudio
+                || (association.backend == OutputBackend::Alsa
+                    && association.route == OutputRoute::DirectHardware))
                 || associations[..index].contains(association)
                 || !self
                     .profiles
@@ -81,6 +121,7 @@ impl Session {
         &mut self,
         command: &CommandEnvelope,
         now_ns: u64,
+        alsa_identity: Option<ProfileObjectHash>,
     ) -> Result<ReceiptStatus, EngineError> {
         let Command::ProfilesBind {
             id,
@@ -113,16 +154,14 @@ impl Session {
             revision: *expected_profile_revision,
             profile_sha256: *profile_sha256,
         })?;
-        let backend = self.observed_profile_device()?;
-        let identity = if backend.backend == OutputBackend::CoreAudio {
-            backend.device_identity_sha256
-        } else {
-            None
-        }
-        .ok_or(EngineError::new(
-            ErrorCode::CapabilityUnsupported,
-            "selected backend has no stable native identity for profile association",
-        ))?;
+        self.observed_profile_device()?;
+        let identity = self
+            .profile_native_identity()
+            .or(alsa_identity)
+            .ok_or(EngineError::new(
+                ErrorCode::CapabilityUnsupported,
+                "selected backend has no stable native identity for profile association",
+            ))?;
         let output = self.state.output.as_ref().ok_or(STATE)?;
         if record.profile.output.backend != output.backend
             || record.profile.output.route != output.route
@@ -164,9 +203,13 @@ impl Session {
         self.log(Some(command.request_id.clone()));
         Ok(ReceiptStatus::Applied)
     }
-    pub(super) fn profile_bound_result(&self, id: &ProfileId) -> Option<QueryResult> {
+    pub(super) fn profile_bound_result(
+        &self,
+        id: &ProfileId,
+        alsa_identity: Option<ProfileObjectHash>,
+    ) -> Option<QueryResult> {
         let output = self.state.output.as_ref()?;
-        let identity = self.profile_native_identity()?;
+        let identity = self.profile_native_identity().or(alsa_identity)?;
         self.profiles
             .associations
             .iter()

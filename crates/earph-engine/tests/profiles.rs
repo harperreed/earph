@@ -92,11 +92,16 @@ fn owner_advertises_bounded_application_and_refuses_imported_device_trust() {
         })
     );
     assert_eq!(profiles["apply"], true);
-    assert_eq!(profiles["exact_associations"], cfg!(target_os = "macos"));
+    assert_eq!(
+        profiles["exact_associations"],
+        cfg!(any(target_os = "macos", target_os = "linux"))
+    );
     assert_eq!(
         profiles["exact_association_backends"],
         if cfg!(target_os = "macos") {
             json!(["core_audio"])
+        } else if cfg!(target_os = "linux") {
+            json!(["alsa"])
         } else {
             json!([])
         }

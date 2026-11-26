@@ -804,6 +804,7 @@ impl Session {
     pub(super) fn profile_query(
         &self,
         command: &Command,
+        alsa_identity: Option<crate::profiles::ProfileObjectHash>,
     ) -> Result<Option<QueryResult>, EngineError> {
         if !matches!(
             command,
@@ -816,7 +817,7 @@ impl Session {
         }
         self.require_profile_catalog()?;
         Ok(match command {
-            Command::ProfilesBind { id, .. } => self.profile_bound_result(id),
+            Command::ProfilesBind { id, .. } => self.profile_bound_result(id, alsa_identity),
             Command::ProfilesGet { id } => Some(QueryResult::Profile(
                 self.profiles
                     .records
@@ -874,7 +875,7 @@ impl Session {
                                 (selected.backend == output.backend
                                     && selected.route == output.route
                                     && selected.device_id == output.device_id)
-                                    .then(|| self.profile_native_identity())
+                                    .then(|| self.profile_native_identity().or(alsa_identity))
                                     .flatten()
                             },
                         ),
