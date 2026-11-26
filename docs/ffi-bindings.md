@@ -48,6 +48,19 @@ Call the token's `cancel()` from another thread. Repeated calls keep the token c
 A cancelled wait reports `OPERATION_CANCELLED`. The owner can still apply a command it already received.
 Replay the identical mutation envelope to learn its outcome. Event subscriptions and foreign callbacks remain unavailable.
 
+## Versioned consumer SDK
+
+Build the Swift and Kotlin SDK separately for each native target. Use the ordinary library and a passing generated-client qualification from that exact library. Supply the existing verified native candidate as the source of the target metadata, third-party notices and MPL source archives.
+
+```sh
+node scripts/package-ffi-sdk.mjs \
+  --qualification "$GATE/scenario/summary.json" --library "$LIBRARY" \
+  --bindgen "$BINDGEN" --harness "$HARNESS" --package "$NATIVE_PACKAGE" \
+  --output "$SDK_OUTPUT"
+```
+
+Use absolute input paths. The producer generates both languages from the frozen library, creates a versioned target archive, and prints its SHA-256 digest. An existing archive at that destination is preserved. The unpacked SDK includes a manifest, checksums and a standalone check against a private owner. [SDK producer](../scripts/package-ffi-sdk.mjs) · [Unpacked SDK instructions](ffi-sdk-consumer.md)
+
 ## Build and check
 
 Build the package-local `earph-bindgen` binary with the explicit `bindgen` feature.
