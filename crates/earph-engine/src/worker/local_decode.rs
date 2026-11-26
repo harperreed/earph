@@ -159,7 +159,7 @@ fn packet(
 
 enum Work {
     Decode(Job),
-    Dsd(Box<dsd_reader::Job>),
+    Dsd(dsd_reader::Job, dsd_reader::Producer),
     Classify(String, SyncSender<Result<bool, EngineError>>),
 }
 
@@ -194,8 +194,11 @@ impl Lane {
                 let mut dsd_payloads = None;
                 for work in receive {
                     match work {
-                        Work::Dsd(job) => {
-                            job.run(dsd_payloads.get_or_insert_with(dsd_reader::Payloads::new));
+                        Work::Dsd(job, mailbox) => {
+                            job.run(
+                                dsd_payloads.get_or_insert_with(dsd_reader::Payloads::new),
+                                &mailbox.0,
+                            );
                         }
                         Work::Classify(path, result) => {
                             let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
@@ -262,18 +265,21 @@ impl Decoders {
 
     pub(super) fn try_dsd(
         &self,
-        job: &mut Option<Box<dsd_reader::Job>>,
-    ) -> Result<bool, EngineError> {
-        let mut work = job.take().map(Work::Dsd);
+        job: &mut Option<dsd_reader::Job>,
+        mailbox: Arc<dsd_reader::Mailbox>,
+    ) -> Result<Option<thread::Thread>, EngineError> {
+        let mut work = job
+            .take()
+            .map(|job| Work::Dsd(job, dsd_reader::Producer(mailbox)));
         for lane in &self.0 {
             if lane.submit(&mut work)? {
-                return Ok(true);
+                return Ok(Some(lane.thread.clone()));
             }
         }
-        if let Some(Work::Dsd(pending)) = work {
+        if let Some(Work::Dsd(pending, _)) = work {
             *job = Some(pending);
         }
-        Ok(false)
+        Ok(None)
     }
 
     pub fn available(&self, cancel: &AtomicBool) -> Result<usize, EngineError> {

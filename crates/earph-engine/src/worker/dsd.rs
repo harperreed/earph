@@ -37,12 +37,12 @@ struct Track {
 impl Track {
     fn poll(
         opening: &mut Opening,
-        source: &SourceFiles,
+        source: &mut SourceFiles,
         epochs: Epochs,
         position: u64,
         events: &SyncSender<Event>,
     ) -> Result<Option<Self>, EngineError> {
-        match opening.poll(&source.pool, &source.cancel) {
+        match opening.poll(&source.pool, &mut source.mailboxes, &source.cancel) {
             Ok(Some((file, format, total))) => {
                 item(
                     events,
@@ -77,6 +77,7 @@ impl Track {
 }
 struct SourceFiles {
     pool: Arc<local_decode::Decoders>,
+    mailboxes: dsd_reader::Mailboxes,
     cancel: Arc<AtomicBool>,
     limit: usize,
 }
@@ -85,7 +86,7 @@ impl SourceFiles {
         Opening::new(entry, epochs, self.cancel.clone(), self.limit, position)
     }
     fn open(
-        &self,
+        &mut self,
         entry: Arc<QueueEntry>,
         epochs: Epochs,
         position: Option<u64>,
@@ -228,7 +229,7 @@ impl DsdPlayback {
             .snapshot
             .profile_storage_bytes
             .checked_add(metadata)
-            .and_then(|n| n.checked_add(DSD_WORKING_BYTES as u64))
+            .and_then(|n| n.checked_add((DSD_WORKING_BYTES + dsd_reader::MAILBOX_BYTES) as u64))
             .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
             .and_then(|n| n.checked_add((spans.capacity() * size_of::<EntrySpan>()) as u64))
             .ok_or(INVALID)?;
@@ -239,7 +240,8 @@ impl DsdPlayback {
             .as_ref()
             .ok_or(FAILED)?
             .period_frames as usize;
-        let files = SourceFiles {
+        let mut files = SourceFiles {
+            mailboxes: dsd_reader::Mailboxes::new(),
             pool: local_decode::Decoders::for_worker(decoders)?.clone(),
             cancel: cancel.clone(),
             limit: 4096.min(period.checked_mul(2).ok_or(INVALID)?),
@@ -356,7 +358,7 @@ impl DsdPlayback {
             .settings
             .snapshot
             .profile_storage_bytes
-            .checked_add(DSD_WORKING_BYTES as u64)
+            .checked_add((DSD_WORKING_BYTES + dsd_reader::MAILBOX_BYTES) as u64)
             .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
             .and_then(|n| n.checked_add(adapter_bytes))
             .and_then(|n| n.checked_add(metadata as u64))
@@ -468,7 +470,7 @@ impl DsdPlayback {
     fn poll_opening(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
         let epochs = self.epochs();
         let opening = self.opening.as_mut().ok_or(FAILED)?;
-        let Some(track) = Track::poll(opening, &self.files, epochs, 0, events)? else {
+        let Some(track) = Track::poll(opening, &mut self.files, epochs, 0, events)? else {
             return Ok(false);
         };
         self.opening = None;
@@ -978,6 +980,7 @@ mod tests {
             + size_of::<DsdPlayback>()
             + 256 * size_of::<EntrySpan>()
             + DSD_WORKING_BYTES
+            + dsd_reader::MAILBOX_BYTES
             + local_decode::STORAGE_BYTES as usize
             + 3 * SHARED_ENTRY_BYTES;
         settings.snapshot.profile_storage_bytes = ((256 << 20) - insufficient) as u64;
@@ -1030,6 +1033,7 @@ mod tests {
             + owner.spans.capacity() * size_of::<EntrySpan>()
             + 3 * held_text
             + DSD_WORKING_BYTES
+            + dsd_reader::MAILBOX_BYTES
             + local_decode::STORAGE_BYTES as usize;
         owner.settings.snapshot.profile_storage_bytes = ((256 << 20) - inline_and_text) as u64;
         assert_eq!(

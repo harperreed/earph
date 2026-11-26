@@ -1613,6 +1613,7 @@ fn shared_queue_storage_must_fit_before_dsd_source_preparation_succeeds() {
     let bare_budget = bare_queue
         + size_of::<dsd::DsdPlayback>()
         + DSD_WORKING_BYTES
+        + dsd_reader::MAILBOX_BYTES
         + local_decode::STORAGE_BYTES as usize
         + 256 * size_of::<dsd::EntrySpan>();
     // Leave room for every path and ID byte, but none for their shared ownership.
