@@ -22,6 +22,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- The Mac inspector shows the formats and reported delay of each conversion. Two recorded paths passed its native window check. Mixed-rate per-node details remain open. [Stage formats and timing](../../evidence/desktop/inspector-stage-timing-20261126.json)
+
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
 - A reviewed virtual USB DAC matched on its original port. Its same-serial twin did not match. Unplugging the muted DAC returned a stale result before Stop. Moving it to another port required a fresh review even after ALSA reused the PCM name. The guest submitted zero samples. [Device and port verification](../../evidence/output/usb-port-bound-capture-20261126/verification.json)

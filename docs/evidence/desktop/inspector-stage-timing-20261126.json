@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-38"
+  ],
+  "recorded_input": {
+    "path": "docs/evidence/diagnostics/native-signal-path-20261124.json",
+    "sha256": "9c67ba5671d040625b5f59147aa7184b1f6546d0b4d30c3a82ce222b8cca1564",
+    "origin": "Two recorded signal-path reports from a private Linux ALSA output."
+  },
+  "macos": {
+    "source_commit": "98ff5be0efd207748af8630028450e84b8213047",
+    "checks": [
+      "Swift presentation reports the known delay in output frames and explicitly labels an absent delay as unknown.",
+      "Accurate text recognition read both recorded paths from the native SwiftUI inspector. The mixed-rate path displayed Float64, both converter delays (117 and 139 output frames), and a 293-frame tail.",
+      "All seven checks in the owned window test passed on the original staged binary."
+    ],
+    "view_binary_sha256": "97daa669f41eb2415e060cca9a705b9ad9c2759f1c526de33682d25444437a70",
+    "view_log_sha256": "7084453eda75fc0ec74773825e8d80218ebf84882b21636520d1873d0937ab53",
+    "presentation_red_sha256": "bae623808c97f49f17ea89e50a91af92835914fb2166ef3b02db8ecdb5863b80",
+    "presentation_green_sha256": "37c8ffc94f4837cbce4b710927cfff617f47c90c77f64c5d6b290cf7e88b35a0",
+    "earlier_attempt": "Apple Vision failed to initialize on both the candidate and the prior executable. The unchanged candidate later passed on the default recognition revision.",
+    "prior_control_log_sha256": "5e507c9f0f24787752c4b42ef30b82b190907d9ba3a72168198465f1b4b6dc47",
+    "initial_view_log_sha256": "8278f4120f279ee776b310431a674304958b98e6ab1b2ddb7937fe562ff31cfb"
+  },
+  "limits": [
+    "Stage latency and tail apply within the stage. The converter reports a truncated delay in output frames. Whole-path latency across rates and mixed-rate per-node details remain unknown.",
+    "The windows rendered recorded reports. Physical output and live hardware timing were outside these checks."
+  ]
+}

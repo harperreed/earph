@@ -2112,6 +2112,10 @@
       {
         "record": "docs/evidence/release/music-table-and-sendspin-state-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2321,6 +2325,10 @@
       },
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3374,6 +3382,10 @@
       {
         "record": "docs/evidence/release/music-table-and-sendspin-state-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -4289,6 +4301,10 @@
       },
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
         "scope": "scoped"
       }
     ],
