@@ -1516,6 +1516,10 @@
       {
         "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-02": [
@@ -3129,6 +3133,10 @@
       },
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json",
         "scope": "scoped"
       }
     ],

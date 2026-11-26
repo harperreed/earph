@@ -1078,7 +1078,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json"
       ]
     },
     {
@@ -2834,7 +2835,8 @@
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
-        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "evidence/safety/ac33-linux-20261126/live-gui-cli-mute.json"
       ],
       "requirement_ids": [
         "SAFE-01",
