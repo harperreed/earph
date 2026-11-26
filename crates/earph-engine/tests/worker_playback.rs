@@ -187,6 +187,18 @@ fn host(
     Controller,
     thread::JoinHandle<Result<(), earph_core::EngineError>>,
 ) {
+    host_with_policy(
+        endpoint,
+        earph_core::safety::FidelityPolicy::StrictPreservation,
+    )
+}
+fn host_with_policy(
+    endpoint: &str,
+    fidelity: earph_core::safety::FidelityPolicy,
+) -> (
+    Controller,
+    thread::JoinHandle<Result<(), earph_core::EngineError>>,
+) {
     let runtime = support::runtime();
     let owner = EngineOwner::bind(&runtime).unwrap();
     let join = thread::spawn(move || owner.serve());
@@ -194,7 +206,7 @@ fn host(
         runtime,
         next: Cell::new(0),
     };
-    controller.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":alsa_fixture::endpoint(&artifacts(), endpoint),"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"fixed","fidelity":"strict_preservation"}})).unwrap());
+    controller.apply(serde_json::from_value(json!({"method":"output.select","output":{"backend":"alsa","route":"system","endpoint":alsa_fixture::endpoint(&artifacts(), endpoint),"device_id":"native","profile_id":"native-profile","period_frames":64,"buffer_frames":256,"volume_mode":"fixed","fidelity":fidelity}})).unwrap());
     controller.apply(Command::VolumeSet {
         millidecibels: 0,
         ramp_frames: 0,
@@ -208,6 +220,126 @@ fn host(
         profile_id: ProfileId::new("native-profile").unwrap(),
     });
     (controller, join)
+}
+
+#[test]
+fn failed_dsd_append_recovers_to_pcm_under_strict_preservation() {
+    verify_mixed_recovery(
+        "failed_dsd_append_recovers_to_pcm_under_strict_preservation",
+        earph_core::safety::FidelityPolicy::StrictPreservation,
+    );
+}
+
+#[test]
+fn failed_dsd_append_recovers_to_pcm_under_compatible_conversion() {
+    verify_mixed_recovery(
+        "failed_dsd_append_recovers_to_pcm_under_compatible_conversion",
+        earph_core::safety::FidelityPolicy::CompatibleConversion,
+    );
+}
+
+fn verify_mixed_recovery(name: &str, fidelity: earph_core::safety::FidelityPolicy) {
+    if isolated(name, None) {
+        return;
+    }
+    let directory = artifacts();
+    let dsd = directory.join("first.dff");
+    fs::write(&dsd, dsd_containers::dff(&[0x69; 248], 2_822_400)).unwrap();
+    let pcm = directory.join("second.wav");
+    let expected = wave(&pcm, 48_000, 1_031, 9);
+    let (c, join) = host_with_policy("capture", fidelity);
+    c.append(&dsd);
+    c.start();
+    c.wait(|s| s["transport"] == "buffering" && s["dsd_playback"].is_object());
+    c.append(&pcm);
+    let failed = c.wait(|s| s["transport"] == "failed");
+    assert_eq!(failed["error"], "FORMAT_UNSUPPORTED");
+    assert_eq!(failed["muted"], true);
+    assert_eq!(failed["output_consented"], false);
+    let capture = directory.join("capture.pcm");
+    assert!(!capture.try_exists().unwrap());
+
+    let queue = c.queue();
+    let successor = queue["entries"][1]["id"].clone();
+    assert_eq!(queue["entries"][1]["status"]["code"], "FORMAT_UNSUPPORTED");
+    c.apply(Command::QueueSelect {
+        id: Some(serde_json::from_value(successor.clone()).unwrap()),
+    });
+    let device_id = DeviceId::new("native").unwrap();
+    let profile_id = ProfileId::new("native-profile").unwrap();
+    let start = Command::Start {
+        source: SourceKind::LocalFile,
+        device_id: device_id.clone(),
+        takeover: true,
+        seekable: true,
+    };
+    assert_eq!(
+        c.send(start.clone())["receipt"]["error"]["code"],
+        "SAFETY_POLICY_BLOCKED"
+    );
+    c.apply(Command::OutputConsent {
+        device_id: device_id.clone(),
+        profile_id: profile_id.clone(),
+    });
+    assert_eq!(c.send(start)["receipt"]["status"], "accepted");
+    let prepared = c.wait(|s| s["transport"] == "buffering" && s["playback"].is_object());
+    assert_eq!(prepared["active_entry_id"], successor);
+    assert_eq!(prepared["playback"]["format"]["sample_rate_hz"], 48_000);
+    assert!(prepared["dsd_playback"].is_null());
+    assert!(
+        prepared["epochs"]["session"].as_u64().unwrap()
+            > failed["epochs"]["session"].as_u64().unwrap()
+    );
+    assert_eq!(prepared["muted"], true);
+    assert_eq!(
+        c.send(Command::Mute { muted: false })["receipt"]["error"]["code"],
+        "SAFETY_POLICY_BLOCKED"
+    );
+    if capture.try_exists().unwrap() {
+        assert!(fs::read(&capture).unwrap().is_empty());
+    }
+    c.apply(Command::FixedArm {
+        device_id,
+        profile_id,
+    });
+    c.apply(Command::Mute { muted: false });
+    let done = c.wait(|s| s["transport"] == "idle" || s["transport"] == "failed");
+    assert!(done["error"].is_null(), "{done}");
+    assert_eq!(fs::read(capture).unwrap(), expected);
+    assert_eq!(done["playback"]["submitted_frames"], 1_031);
+    let events = c.query(Command::EventsGet {
+        cursor: Some(earph_core::diagnostics::EventCursor {
+            owner_id: serde_json::from_value(done["owner_id"].clone()).unwrap(),
+            after_sequence: 0,
+        }),
+    });
+    let history = events["receipt"]["result"]["value"]["report"]["events"]
+        .as_array()
+        .unwrap();
+    let failed_event = history
+        .iter()
+        .position(|event| {
+            event["epochs"] == failed["epochs"]
+                && event["transport"] == "failed"
+                && event["muted"] == true
+        })
+        .unwrap();
+    assert!(history[failed_event + 1..].iter().any(|event| {
+        event["epochs"] == prepared["epochs"]
+            && event["transport"] == "buffering"
+            && event["muted"] == true
+    }));
+    let trace = json!({
+        "fidelity": fidelity, "events": history, "pcm_format": done["playback"]["backend"]["client_format"],
+        "submitted_frames": done["playback"]["submitted_frames"]
+    });
+    fs::write(
+        directory.join("recovery.json"),
+        serde_json::to_vec_pretty(&trace).unwrap(),
+    )
+    .unwrap();
+    c.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
 }
 
 #[test]
