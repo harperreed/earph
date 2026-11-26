@@ -4,15 +4,75 @@ use super::*;
 use earph_core::dop::DsdSourceFormat;
 use earph_media::dsd::{DecodedDsdFrame, DsdFile};
 
+// Every issued frame carries one of the lane's three payload credits, even past EOF.
+pub(super) struct Frame {
+    data: DecodedDsdFrame,
+    returns: SyncSender<Vec<u8>>,
+}
+
+impl std::ops::Deref for Frame {
+    type Target = DecodedDsdFrame;
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+impl Drop for Frame {
+    fn drop(&mut self) {
+        let payload = std::mem::take(&mut self.data.block.payload);
+        // This frame owns one reserved return slot. Only its decoder reclaims the payload.
+        let sent = self.returns.try_send(payload);
+        debug_assert!(sent.is_ok(), "a borrowed DSD payload lost its return slot");
+    }
+}
+
+pub(super) struct Payloads {
+    send: SyncSender<Vec<u8>>,
+    returned: Receiver<Vec<u8>>,
+    outstanding: usize,
+}
+
+impl Payloads {
+    pub(super) fn new() -> Self {
+        let (send, returned) = mpsc::sync_channel(crate::local_decode_budget::PACKETS);
+        Self {
+            send,
+            returned,
+            outstanding: 0,
+        }
+    }
+    fn read(&mut self, job: &Job, file: &mut DsdFile) -> Result<Option<Frame>, EngineError> {
+        if self.outstanding == crate::local_decode_budget::PACKETS {
+            self.reclaim();
+        }
+        // A returned credit can wake a decoder whose reader or whole source has retired.
+        job.check_live()?;
+        Ok(file.next_block(job.limit)?.map(|data| {
+            self.outstanding += 1;
+            Frame {
+                data,
+                returns: self.send.clone(),
+            }
+        }))
+    }
+    fn reclaim(&mut self) {
+        let payload = self
+            .returned
+            .recv()
+            .expect("the decoder owns the return sender");
+        drop(payload);
+        self.outstanding -= 1;
+    }
+}
+
 pub(super) enum Packet {
     Pending,
-    Frame(DecodedDsdFrame),
+    Frame(Frame),
     End,
 }
 
 enum Reply {
-    Ready(DsdSourceFormat, u64, Option<DecodedDsdFrame>),
-    Frame(DecodedDsdFrame),
+    Ready(DsdSourceFormat, u64, Option<Frame>),
+    Frame(Frame),
     End,
     Failed(EngineError),
 }
@@ -23,26 +83,37 @@ pub(super) struct Job {
     position: Option<u64>,
     limit: usize,
     cancel: Arc<AtomicBool>,
+    retired: Arc<AtomicBool>,
     replies: SyncSender<Reply>,
     #[cfg(test)]
     gate: Option<local_decode::ReadGate>,
 }
 
 impl Job {
-    pub(super) fn run(self) {
-        if let Err(error) = self.decode() {
+    pub(super) fn run(self, payloads: &mut Payloads) {
+        if let Err(error) = self.decode(payloads) {
             let _ = self.replies.send(Reply::Failed(error));
+        }
+        drop(self.replies);
+        while payloads.outstanding != 0 {
+            payloads.reclaim();
         }
     }
 
-    fn decode(&self) -> Result<(), EngineError> {
+    fn check_live(&self) -> Result<(), EngineError> {
+        if self.retired.load(Ordering::Acquire) || self.cancel.load(Ordering::Acquire) {
+            Err(dsd::CANCELLED)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn decode(&self, payloads: &mut Payloads) -> Result<(), EngineError> {
         #[cfg(test)]
         if let Some(gate) = &self.gate {
             gate.enter();
         }
-        if self.cancel.load(Ordering::Acquire) {
-            return Err(dsd::CANCELLED);
-        }
+        self.check_live()?;
         let path = Path::new(&self.entry.path);
         if !earph_media::is_dsd(path)? {
             return Err(dsd::INCOMPATIBLE);
@@ -52,7 +123,7 @@ impl Job {
             DsdSourceFormat::new(file.bit_rate_hz(), earph_core::audio::ChannelLayout::Stereo)?;
         let first = if let Some(position) = self.position {
             file.seek(position, self.epochs)?;
-            file.next_block(self.limit)?
+            payloads.read(self, &mut file)?
         } else {
             // Initial queue admission inspects headers without decoding unrelated payloads.
             None
@@ -67,7 +138,7 @@ impl Job {
             return Ok(());
         }
         while !self.cancel.load(Ordering::Acquire) {
-            let Some(frame) = file.next_block(self.limit)? else {
+            let Some(frame) = payloads.read(self, &mut file)? else {
                 let _ = self.replies.send(Reply::End);
                 break;
             };
@@ -80,8 +151,9 @@ impl Job {
 }
 
 pub(super) struct Reader {
+    retired: Arc<AtomicBool>,
     replies: Option<Receiver<Reply>>,
-    first: Option<DecodedDsdFrame>,
+    first: Option<Frame>,
     ended: bool,
 }
 
@@ -102,6 +174,7 @@ impl Opening {
     ) -> Self {
         // Two queued source blocks plus one decoder-side in-flight block fit one local lane.
         let (send, receive) = mpsc::sync_channel(2);
+        let retired = Arc::new(AtomicBool::new(false));
         Self {
             job: Some(Box::new(Job {
                 entry: entry.clone(),
@@ -109,11 +182,13 @@ impl Opening {
                 position,
                 limit,
                 cancel,
+                retired: retired.clone(),
                 replies: send,
                 #[cfg(test)]
                 gate: None,
             })),
             reader: Some(Reader {
+                retired,
                 replies: Some(receive),
                 first: None,
                 ended: false,
@@ -189,8 +264,138 @@ impl Reader {
         }
     }
     pub(super) fn cancel(&mut self) {
+        self.retired.store(true, Ordering::Release);
         self.replies.take();
         self.first = None;
         self.ended = true;
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use crate::worker::dsd_tests::{containers, fixture, isolate, thread_reads};
+
+    #[derive(Clone, Copy)]
+    enum Retirement {
+        End,
+        Reader,
+        Source,
+    }
+
+    fn hold_packet(name: &str, retire: Retirement) {
+        let bytes = if matches!(retire, Retirement::End) {
+            4
+        } else {
+            256
+        };
+        let Some(directory) = isolate(name) else {
+            return;
+        };
+        let wait = Duration::from_secs(2);
+        let hold = Duration::from_millis(40);
+        let path = directory.join(format!("source-{bytes}.dff"));
+        std::fs::write(&path, containers::dff(&vec![0x69; bytes], 2_822_400)).unwrap();
+        let (settings, entries, _) = fixture(&[path], "capture");
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let mut opening = Opening::new(
+            entries[0].clone(),
+            settings.snapshot.epochs,
+            cancelled.clone(),
+            2,
+            Some(0),
+        );
+        let job = opening.job.take().unwrap();
+        let mut reader = opening.reader.take().unwrap();
+        let (counter_send, counter_receive) = mpsc::sync_channel(1);
+        let (finished, done) = mpsc::sync_channel(1);
+        let (release, stay_alive) = mpsc::sync_channel::<()>(1);
+        let thread = thread::spawn(move || {
+            counter_send
+                .send(std::fs::File::open("/proc/thread-self/io").unwrap())
+                .unwrap();
+            job.run(&mut Payloads::new());
+            finished.send(()).unwrap();
+            let _ = stay_alive.recv_timeout(wait);
+        });
+        let counter = counter_receive.recv_timeout(wait).unwrap();
+        let replies = reader.replies.as_ref().unwrap();
+        let Reply::Ready(_, _, Some(first)) = replies.recv_timeout(wait).unwrap() else {
+            panic!("expected a decoded first frame");
+        };
+        let mut reads_at_cancel = None;
+        if matches!(retire, Retirement::End) {
+            assert!(matches!(replies.recv_timeout(wait), Ok(Reply::End)));
+        } else {
+            let Reply::Frame(second) = replies.recv_timeout(wait).unwrap() else {
+                panic!("expected the second frame");
+            };
+            let Reply::Frame(third) = replies.recv_timeout(wait).unwrap() else {
+                panic!("expected the third frame");
+            };
+            assert!(
+                matches!(
+                    replies.recv_timeout(hold),
+                    Err(mpsc::RecvTimeoutError::Timeout)
+                ),
+                "the decoder issued a fourth outstanding payload"
+            );
+            reads_at_cancel = Some(thread_reads(&counter));
+            match retire {
+                Retirement::Reader => reader.cancel(),
+                Retirement::Source => cancelled.store(true, Ordering::Release),
+                Retirement::End => unreachable!(),
+            }
+            drop((second, third));
+        }
+        assert!(
+            matches!(
+                done.recv_timeout(hold),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ),
+            "the lane retired while the renderer still held a decoded payload"
+        );
+        assert_eq!(first.block.payload, [0x69; 4]);
+        drop(first);
+        done.recv_timeout(wait).unwrap();
+        if let Some(before) = reads_at_cancel {
+            let after = thread_reads(&counter);
+            println!("DSD_DECODER_READS at_cancel={before} after_retirement={after}");
+            assert_eq!(
+                after, before,
+                "started another source read after cancellation"
+            );
+        }
+        release.send(()).unwrap();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn eof_keeps_the_decoder_charged_until_the_final_payload_returns() {
+        hold_packet(
+            "worker::dsd_reader::tests::eof_keeps_the_decoder_charged_until_the_final_payload_returns",
+            Retirement::End,
+        );
+    }
+
+    #[test]
+    fn cancelling_a_full_decoder_keeps_issued_payloads_within_three_slots() {
+        hold_packet(
+            "worker::dsd_reader::tests::cancelling_a_full_decoder_keeps_issued_payloads_within_three_slots",
+            Retirement::Reader,
+        );
+    }
+    #[test]
+    fn source_cancellation_during_a_credit_wait_prevents_another_file_read() {
+        hold_packet(
+            "worker::dsd_reader::tests::source_cancellation_during_a_credit_wait_prevents_another_file_read",
+            Retirement::Source,
+        );
     }
 }

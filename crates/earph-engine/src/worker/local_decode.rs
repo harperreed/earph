@@ -191,9 +191,12 @@ impl Lane {
                 // An uninterruptible filesystem read retains its own permit until this thread exits.
                 let _budget = budget;
                 let mut held = Vec::with_capacity(PACKETS);
+                let mut dsd_payloads = None;
                 for work in receive {
                     match work {
-                        Work::Dsd(job) => job.run(),
+                        Work::Dsd(job) => {
+                            job.run(dsd_payloads.get_or_insert_with(dsd_reader::Payloads::new));
+                        }
                         Work::Classify(path, result) => {
                             let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
                         }

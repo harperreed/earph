@@ -180,8 +180,8 @@ fn held_progress_reader_keeps_dsd_submitting_then_receives_the_latest_native_obs
     );
 }
 
-/// Count read syscalls on this test's renderer thread only. Each probe performs one pread.
-fn renderer_reads(counter: &fs::File) -> u64 {
+/// Read the syscr count for the thread that opened this proc file.
+pub(super) fn thread_reads(counter: &fs::File) -> u64 {
     use std::os::unix::fs::FileExt;
 
     let mut bytes = [0; 512];
@@ -230,8 +230,8 @@ fn carrier_refills_and_late_source_admission_do_not_read_on_the_renderer() {
     }
 
     let counter = fs::File::open("/proc/thread-self/io").unwrap();
-    let first = renderer_reads(&counter);
-    let idle = renderer_reads(&counter);
+    let first = thread_reads(&counter);
+    let idle = thread_reads(&counter);
     assert_eq!(idle - first, 1, "I/O accounting probe changed");
     let mut completed = false;
     while playback
@@ -245,7 +245,7 @@ fn carrier_refills_and_late_source_admission_do_not_read_on_the_renderer() {
         assert!(Instant::now() < deadline);
         assert!(!playback.step_authorized(&events, &authority).unwrap());
     }
-    let before_append = renderer_reads(&counter);
+    let before_append = thread_reads(&counter);
     view.lock().unwrap().replace_entries(all_entries);
     while Instant::now() < deadline {
         if playback.step_authorized(&events, &authority).unwrap() {
@@ -254,7 +254,7 @@ fn carrier_refills_and_late_source_admission_do_not_read_on_the_renderer() {
         }
         thread::yield_now();
     }
-    let at_end = renderer_reads(&counter);
+    let at_end = thread_reads(&counter);
     assert!(completed);
     assert_eq!(
         consume(&fs::read(directory.join("capture.dop")).unwrap()),
