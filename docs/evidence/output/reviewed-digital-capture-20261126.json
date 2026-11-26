@@ -95,5 +95,40 @@
     },
     "log_sha256": "f34c6d2b685fec0a0e6b437b47e8d61989ec6d136014e33bd54a2ab23c90cfb5",
     "boundary": "Uninstalled products, regenerated bindings and a private owner. No audio device was opened."
+  },
+  "linux_muted_owner": {
+    "source_commit": "517bd0394e12cd7f19a9a4c66e483987b9f4901e",
+    "procedure": "Save an actual open on a private ALSA file endpoint. Request a measurement reference for that saved opening. Compare a missing review digest through the running owner.",
+    "engine_sha256": "4d7b1e5c3935ea463a5f4a07a6a0cfb398cb0942db1c2c071d7fe5ac7e318eb9",
+    "fixture_sha256": "e9aaca3960a475a95d41a853ec7dcde3594286025a66a8a6e2360fc71ff4fca0",
+    "opened_level": "opened",
+    "native_backend": "alsa",
+    "route": "system",
+    "observation": {
+      "client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 44100
+      },
+      "device_format": null,
+      "device_identity_sha256": null,
+      "read_boundary": "alsa_client_negotiation"
+    },
+    "reference_refusal": {
+      "code": "DEVICE_UNAVAILABLE",
+      "message": "measurement requires a verified direct native device identity"
+    },
+    "comparison": {
+      "freshness": "unknown",
+      "reason": "no_record",
+      "record": null
+    },
+    "capture_bytes": 0,
+    "created_reference": false,
+    "created_measured_ledger": false,
+    "output_muted": true,
+    "shutdown_exit": 0
   }
 }
