@@ -179,7 +179,8 @@
         "evidence/foundation/dsd-mailbox-switch-20261126/verification.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/foundation/prepared-graph-retirement-20261126.json",
-        "evidence/foundation/dsd-close-recovery-20261126.json"
+        "evidence/foundation/dsd-close-recovery-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ]
     },
     {
@@ -1183,7 +1184,8 @@
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "evidence/network/ac20-linux-20261126/network-security-tests.json",
-        "evidence/diagnostics/private-owner-peer-user-20261126.json"
+        "evidence/diagnostics/private-owner-peer-user-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ]
     },
     {
@@ -1896,7 +1898,8 @@
         "evidence/packaging/macos-startup-dynamic-images-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
-        "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json"
+        "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ]
     },
     {
@@ -1942,7 +1945,8 @@
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
-        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ]
     },
     {
@@ -2128,7 +2132,8 @@
         "evidence/foundation/dsd-mailbox-switch-20261126/verification.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/foundation/prepared-graph-retirement-20261126.json",
-        "evidence/foundation/dsd-close-recovery-20261126.json"
+        "evidence/foundation/dsd-close-recovery-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2830,7 +2835,8 @@
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "evidence/diagnostics/macos-kernel-release-20261126.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
-        "evidence/diagnostics/private-owner-peer-user-20261126.json"
+        "evidence/diagnostics/private-owner-peer-user-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-05",
@@ -3013,7 +3019,8 @@
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/diagnostics/macos-kernel-release-20261126.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
-        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
@@ -3235,7 +3242,8 @@
         "evidence/packaging/macos-startup-dynamic-images-20261126.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
-        "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json"
+        "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
+        "evidence/release/private-owner-and-quit-helper-20261126.json"
       ],
       "requirement_ids": [
         "REL-03",

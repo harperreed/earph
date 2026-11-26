@@ -391,6 +391,10 @@
       {
         "record": "docs/evidence/foundation/dsd-close-recovery-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1623,6 +1627,10 @@
       {
         "record": "docs/evidence/diagnostics/private-owner-peer-user-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-06": [
@@ -2487,6 +2495,10 @@
       {
         "record": "docs/evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -2584,6 +2596,10 @@
       },
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2826,6 +2842,10 @@
       },
       {
         "record": "docs/evidence/foundation/dsd-close-recovery-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3273,6 +3293,10 @@
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-49": [
@@ -3412,6 +3436,10 @@
       },
       {
         "record": "docs/evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -3956,6 +3984,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/private-owner-peer-user-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
         "scope": "scoped"
       }
     ],
