@@ -75,7 +75,21 @@
     "Fractional device rate and eight channels are preserved; the missing client stays Unknown."
   ],
   "limits": [
-    "The native owner stayed idle without selecting an output. Populated format rows used presentation cases.",
+    "The Mac owner stayed idle. The populated replay used a Linux ALSA file output and the Mac presenter.",
     "Node-level mixed-rate diagnostics and physical output remain separate qualifications."
-  ]
+  ],
+  "real_owner_replay": {
+    "measurement": "The native Swift presenter decoded four format fields from a playing Linux owner's signal path.",
+    "owner_evidence": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
+    "observation": "expert_override.signal_path",
+    "input_sha256": "9f68c0d166f3e5a0d95570d8adb0b0a44b8880ea926ef5ff30aac6a6af336f03",
+    "presenter_sha256": "2800a7152eba120c7f0ccd22a8133058c6ee7a63b48e03bd4c2adc2a42e9f8be",
+    "native_replay_executable_sha256": "95a2f0fc8fb05e7184b315bf9dfa1c410bb879551e6e3e8a8edad2cdf11603fb",
+    "displayed": {
+      "source": "44100 Hz · Stereo · Signed 16-bit",
+      "graph_destination": "96000 Hz · Stereo · Signed 24-bit",
+      "observed_client": "96000 Hz · Stereo · Signed 24-bit",
+      "observed_device": "Unknown"
+    }
+  }
 }
