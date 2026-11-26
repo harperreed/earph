@@ -10,7 +10,6 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     if let Some(caps) = app.controller.capabilities() {
         ui.label(if caps.sources.contains(&earph_core::control::SourceKind::LocalFile) { "Local file playback is advertised by this owner. Queue edits do not start playback." } else { "Local file playback is unavailable in this owner. Queue intent is separate from source readiness." });
     }
-    ui.label("UPnP, Sendspin, and Music Assistant controls are unavailable in this desktop unit.");
     field(ui, "File path", "queue-file-path", &mut app.file, 2048);
     let editable = app.controller.queue_edit_available();
     let mut command = None;

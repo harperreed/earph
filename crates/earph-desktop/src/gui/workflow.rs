@@ -1692,11 +1692,30 @@ impl GuiController {
                         | Command::Resume
                         | Command::Seek { .. }
                         | Command::SeekDsd { .. }
+                        | Command::SendspinCommand { .. }
                         | Command::Mute { muted: false }
                 ) {
                     return Err(
                         "Only output and transport commands belong to a control edit".into(),
                     );
+                }
+                if let Command::SendspinCommand {
+                    command,
+                    position_ms,
+                } = &command
+                {
+                    let offer = basis
+                        .sendspin_playback
+                        .as_ref()
+                        .and_then(|s| s.upstream.as_ref());
+                    if basis.source != Some(earph_core::control::SourceKind::Sendspin)
+                        || basis.session_id.is_none()
+                        || offer.is_none_or(|o| !o.offers(*command) || *position_ms > o.seek_max_ms)
+                        || (*command == earph_core::sendspin_control::SendspinUpstreamCommand::Seek)
+                            != position_ms.is_some()
+                    {
+                        return Err("The active Sendspin server does not offer this command or seek position".into());
+                    }
                 }
                 if basis.source == Some(earph_core::control::SourceKind::HttpFlac)
                     && matches!(&command, Command::OutputSelect { output } if output.fidelity == earph_core::safety::FidelityPolicy::StrictPreservation)

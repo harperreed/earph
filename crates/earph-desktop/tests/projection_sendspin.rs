@@ -1,5 +1,6 @@
 // ABOUTME: Decodes state.get receipts from an in-process Sendspin owner.
 // ABOUTME: Checks absent, unknown and measured formats without an output or network connection.
+mod common;
 mod network_fixture;
 use earph_core::{
     audio::{ChannelLayout, PcmFormat, PcmRepresentation},
@@ -17,7 +18,7 @@ fn state(owner: &mut Session, id: &str) -> Value {
     json!({"receipt":owner.submit(request)})
 }
 
-fn started() -> Session {
+fn started(controller: bool) -> Session {
     let mut owner = Session::new_owner(
         ZoneId::new("main").unwrap(),
         OwnerId::new("sendspin-owner").unwrap(),
@@ -41,7 +42,7 @@ fn started() -> Session {
     let mut start = network_fixture::command(
         &owner,
         "start",
-        json!({"method":"sources.sendspin.start","device_id":"dac"}),
+        json!({"method":"sources.sendspin.start","device_id":"dac","controller":controller}),
     );
     start.session_id = Some(SessionId::new("player-1").unwrap());
     assert_eq!(owner.submit(start).status, ReceiptStatus::Accepted);
@@ -85,7 +86,7 @@ fn projected(reply: &Value) -> Value {
 
 #[test]
 fn sendspin_owner_projects_unknown_and_streaming_formats_independently() {
-    let mut owner = started();
+    let mut owner = started(false);
     let waiting = SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0);
     let reply = observe(&mut owner, waiting, "waiting");
     let view = projected(&reply);
@@ -122,7 +123,7 @@ fn sendspin_owner_projects_unknown_and_streaming_formats_independently() {
 
 #[test]
 fn sendspin_projection_keeps_omitted_facts_and_rejects_contradictory_observations() {
-    let mut owner = started();
+    let mut owner = started(false);
     let reply = observe(
         &mut owner,
         SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0),
@@ -153,4 +154,105 @@ fn sendspin_projection_keeps_omitted_facts_and_rejects_contradictory_observation
     http["receipt"]["result"]["value"]["sendspin_playback"] =
         reply["receipt"]["result"]["value"]["sendspin_playback"].clone();
     assert!(decode_reply(serde_json::to_vec(&http).unwrap()).is_err());
+}
+
+fn server_offer(owner: &mut Session, next: bool) -> Value {
+    use earph_core::sendspin_control::SendspinUpstreamCommand::{Next, Seek};
+    if owner.sendspin_snapshot().observation.is_none() {
+        observe(
+            owner,
+            SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0),
+            "awaiting",
+        );
+    }
+    let mut offer = owner.sendspin_snapshot().observation.unwrap();
+    if next {
+        offer.upstream.commands.insert(Next);
+        offer.upstream.commands.insert(Seek);
+        offer.upstream.seek_max_ms = Some(42_000);
+    } else {
+        offer.upstream = Default::default();
+    }
+    owner
+        .observe_sendspin(owner.sendspin_connection().unwrap().generation, offer)
+        .unwrap();
+    state(owner, if next { "server-offer" } else { "withdrawn" })
+}
+
+#[test]
+fn desktop_preserves_the_active_server_offer_and_its_seek_units() {
+    let mut owner = started(true);
+    let view = projected(&server_offer(&mut owner, true));
+    let upstream = &view["sendspin_playback"]["upstream"];
+    assert_eq!(upstream["controller"], true);
+    assert_eq!(upstream["commands"], json!(["next", "seek"]));
+    assert_eq!(upstream["seek_max_ms"], 42_000);
+}
+
+#[test]
+fn desktop_routes_only_offered_server_actions_and_rejects_a_replaced_owner() {
+    use earph_core::{
+        control::Command,
+        sendspin_control::SendspinUpstreamCommand::{Next, Seek},
+    };
+    use earph_desktop::{
+        StateView,
+        gui::{GuiController, UiIntent},
+    };
+    use std::{
+        sync::Arc,
+        thread,
+        time::{Duration, Instant},
+    };
+    let mut sendspin = started(true);
+    let offered = server_offer(&mut sendspin, true);
+    let withdrawn = server_offer(&mut sendspin, false);
+    let basis = |r: &Value| -> Arc<StateView> {
+        Arc::new(serde_json::from_value(r["receipt"]["result"]["value"].clone()).unwrap())
+    };
+    let mut current = common::Owner::start();
+    let mut gui = GuiController::new();
+    gui.handle(UiIntent::Attach {
+        runtime: current.runtime.to_str().unwrap().into(),
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !gui.control_edit_available() {
+        gui.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    for (state, command, position_ms) in [(&withdrawn, Next, None), (&offered, Seek, Some(42_001))]
+    {
+        gui.handle(UiIntent::ControlEdit {
+            basis: basis(state),
+            command: Command::SendspinCommand {
+                command,
+                position_ms,
+            },
+        });
+        assert!(
+            gui.action_error().is_some_and(|e| e.contains("offer")),
+            "{:?}",
+            gui.action_error()
+        );
+    }
+    gui.handle(UiIntent::ControlEdit {
+        basis: basis(&offered),
+        command: Command::SendspinCommand {
+            command: Next,
+            position_ms: None,
+        },
+    });
+    assert!(gui.action_error().is_none(), "{:?}", gui.action_error());
+    while gui.action_error().is_none() {
+        gui.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(gui.action_error().unwrap().contains("changed"));
+    assert!(gui.receipts().all(|r| !matches!(
+        r.request.envelope().payload,
+        Command::SendspinCommand { .. }
+    )));
+    current.stop();
 }

@@ -218,11 +218,33 @@ pub struct StreamingReplacementView {
     pub discarded_output_frames: u64,
 }
 
+/// Live command offer from the server that owns the Sendspin queue.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct SendspinUpstreamView {
+    pub controller: bool,
+    pub commands: Vec<earph_core::sendspin_control::SendspinUpstreamCommand>,
+    pub seek_max_ms: Option<u64>,
+}
+impl SendspinUpstreamView {
+    pub(crate) fn offers(
+        &self,
+        command: earph_core::sendspin_control::SendspinUpstreamCommand,
+    ) -> bool {
+        self.controller && self.commands.contains(&command)
+    }
+}
+
 /// Format and submission facts from a Sendspin source. Older owners omit format facts.
 /// The receipt bytes retain the owner's full timing and controller observations.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct SendspinPlaybackObservationView {
     pub phase: SendspinTransportPhase,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub upstream: Option<SendspinUpstreamView>,
     pub submitted_frames: u64,
     #[serde(
         default,

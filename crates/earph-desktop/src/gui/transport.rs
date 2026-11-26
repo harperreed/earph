@@ -13,6 +13,7 @@ use std::sync::Arc;
 pub(super) struct Draft {
     takeover: bool,
     frame: String,
+    server_position_ms: String,
     error: Option<String>,
 }
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
@@ -28,6 +29,9 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ));
     let state = app.controller.state().cloned();
     let enabled = app.controller.control_edit_available();
+    let sendspin = state
+        .as_ref()
+        .is_some_and(|s| s.source == Some(earph_core::control::SourceKind::Sendspin));
     let mut command = None;
     ui.horizontal_wrapped(|ui| {
         if ui
@@ -42,6 +46,9 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
                 basis: Arc::new(state.clone()),
                 takeover: app.transport.takeover,
             });
+        }
+        if sendspin {
+            return;
         }
         if ui
             .add_enabled(
@@ -65,6 +72,13 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             command = Some(Command::Resume);
         }
     });
+    if sendspin {
+        let offer = state
+            .as_ref()
+            .and_then(|s| s.sendspin_playback.as_ref()?.upstream.as_ref());
+        server_controls(ui, app, enabled, offer);
+        return;
+    }
     let dsd = state.as_ref().and_then(|s| s.dsd_playback.as_ref());
     let unit = if dsd.is_some() {
         "Source bits per channel"
@@ -161,5 +175,63 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ui.label("Accepted playback may remain pending while muted. Backend readiness does not mean Applied or audible playback.");
     if let Some(command) = command {
         submit(app, command);
+    }
+}
+
+fn server_controls(
+    ui: &mut egui::Ui,
+    app: &mut GuiApp,
+    enabled: bool,
+    offer: Option<&crate::SendspinUpstreamView>,
+) {
+    use earph_core::sendspin_control::SendspinUpstreamCommand::{Next, Pause, Play, Seek};
+    ui.heading("Server queue");
+    let Some(offer) = offer.filter(|o| o.controller) else {
+        ui.label("Upstream controls are unavailable for this Sendspin session.");
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        for (command, label) in [
+            (Next, "Next on server"),
+            (Pause, "Pause on server"),
+            (Play, "Play on server"),
+        ] {
+            if ui
+                .add_enabled(enabled && offer.offers(command), egui::Button::new(label))
+                .clicked()
+            {
+                submit(
+                    app,
+                    Command::SendspinCommand {
+                        command,
+                        position_ms: None,
+                    },
+                );
+            }
+        }
+    });
+    field(
+        ui,
+        "Server position (ms)",
+        "sendspin-position-ms",
+        &mut app.transport.server_position_ms,
+        20,
+    );
+    if let Some(limit) = offer.seek_max_ms {
+        ui.label(format!("Server seek range: 0 through {limit} ms"));
+    }
+    let position_ms = app.transport.server_position_ms.parse::<u64>().ok();
+    let seek = offer.offers(Seek) && position_ms.is_some() && position_ms <= offer.seek_max_ms;
+    if ui
+        .add_enabled(enabled && seek, egui::Button::new("Seek on server"))
+        .clicked()
+    {
+        submit(
+            app,
+            Command::SendspinCommand {
+                command: Seek,
+                position_ms,
+            },
+        );
     }
 }
