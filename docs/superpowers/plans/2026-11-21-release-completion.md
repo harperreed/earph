@@ -6,6 +6,17 @@ Its M0–M4 requirements define this release. Requirements marked LATER remain f
 Keep [requirements.json](../../requirements.json) as the canonical requirement catalog.
 Keep exact execution evidence separate from intended behavior and catalog progress labels.
 
+## Using the player today
+
+Earph plays local PCM music, changes tracks and applies saved EQ in software playback tests.
+The next everyday check is listening through Bluetooth headphones on Orbit and skipping five or six tracks.
+The installed copies stay on hold while the candidate is tested.
+
+DSD is an optional audio format for some DACs. Earph reads DSD files, but the normal player cannot yet play them through a DAC.
+We can use the same DSD-capable DAC on Linux and macOS. List each setup that we actually test.
+If we have no suitable DAC, leave DSD untested and continue work on ordinary playback.
+Ordinary playback does not ask the listener to capture or certify their audio.
+
 ## Current software qualification
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
