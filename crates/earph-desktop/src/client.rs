@@ -59,6 +59,15 @@ impl Request {
         if matches!(
             payload,
             Command::DevicesEvidence {
+                action: earph_core::devices::DeviceEvidenceAction::RecordOpened { .. },
+                ..
+            }
+        ) {
+            return Self::targeted(id, state, state.session_id.clone(), payload);
+        }
+        if matches!(
+            payload,
+            Command::DevicesEvidence {
                 action: earph_core::devices::DeviceEvidenceAction::Record,
                 ..
             }
@@ -401,6 +410,23 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
             receipt.status == ReplyStatus::Applied
                 && value.matches_query(*action, *backend, endpoint)
         }
+        (
+            Command::DevicesEvidence {
+                backend,
+                endpoint,
+                action,
+            },
+            Some(ResultView::OpenedDeviceEvidence(read)),
+        ) => {
+            receipt.status == ReplyStatus::Applied
+                && read.matches_query(
+                    *action,
+                    *backend,
+                    endpoint,
+                    envelope.owner_id.as_ref(),
+                    envelope.session_id.as_ref(),
+                )
+        }
         (Command::DevicesEvidence { backend, .. }, Some(ResultView::Devices(value))) => {
             matches!(receipt.status, ReplyStatus::Failed | ReplyStatus::Cancelled)
                 && envelope.owner_id.as_ref() == Some(&value.owner_id)
@@ -411,9 +437,14 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
             Command::DevicesEvidenceCapabilities {},
             Some(ResultView::DeviceEvidenceCapabilities(_)),
         ) => receipt.status == ReplyStatus::Applied,
-        (_, Some(ResultView::DeviceEvidence(_) | ResultView::DeviceEvidenceCapabilities(_))) => {
-            false
-        }
+        (
+            _,
+            Some(
+                ResultView::DeviceEvidence(_)
+                | ResultView::DeviceEvidenceCapabilities(_)
+                | ResultView::OpenedDeviceEvidence(_),
+            ),
+        ) => false,
         (
             Command::DevicesList { .. }
             | Command::DevicesInspect { .. }

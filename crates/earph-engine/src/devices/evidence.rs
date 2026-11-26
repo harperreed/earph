@@ -5,8 +5,8 @@ use earph_core::profiles::ProfileObjectHash;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const NAME: &str = "device-evidence.json";
-const MAX_RECORDS: usize = 64;
-const MAX_BYTES: usize = 64 * 1024;
+pub(super) const MAX_RECORDS: usize = 64;
+pub(super) const MAX_BYTES: usize = 64 * 1024;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +26,7 @@ fn system_file(path: &str) -> Option<ProfileObjectHash> {
 }
 
 // The ALSA version is a library query. Fixed system files contain version information only.
-fn environment(helper: &[u8; 32]) -> Option<ProfileObjectHash> {
+pub(super) fn environment(producer: &[u8]) -> Option<ProfileObjectHash> {
     #[cfg(target_os = "linux")]
     let versions = (
         system_file("/proc/sys/kernel/osrelease")?,
@@ -44,7 +44,7 @@ fn environment(helper: &[u8; 32]) -> Option<ProfileObjectHash> {
                 std::env::consts::OS,
                 std::env::consts::ARCH,
                 versions,
-                helper,
+                producer,
             ))
             .ok()?,
         ))
@@ -94,11 +94,7 @@ pub(super) fn inspect(
     action: DeviceEvidenceAction,
     observation: &DeviceObservation,
 ) -> Result<DeviceEvidenceRead, EngineError> {
-    let clock = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|d| u64::try_from(d.as_millis()).ok())
-        .ok_or(IO)?;
+    let clock = now_ms()?;
     apply(
         directory,
         job,
@@ -107,6 +103,14 @@ pub(super) fn inspect(
         environment(helper),
         clock,
     )
+}
+
+pub(super) fn now_ms() -> Result<u64, EngineError> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| u64::try_from(d.as_millis()).ok())
+        .ok_or(IO)
 }
 
 fn apply(
@@ -129,7 +133,8 @@ fn apply(
     if ledger.schema_version != 1
         || ledger.records.len() > MAX_RECORDS
         || ledger.records.iter().enumerate().any(|(i, r)| {
-            r.read_boundary != DeviceReadBoundary::from(r.backend)
+            r.level != DeviceEvidenceLevel::Advertised
+                || r.read_boundary != DeviceReadBoundary::from(r.backend)
                 || ledger.records[..i]
                     .iter()
                     .any(|other| other.endpoint_sha256 == r.endpoint_sha256)
@@ -160,6 +165,7 @@ fn apply(
                 ErrorCode::DeviceUnavailable,
                 "complete advertisement and environment required",
             )),
+            _ => Err(INVALID),
         };
     }
     let Some(advertisement) = advertisement else {
@@ -172,6 +178,7 @@ fn apply(
                 ErrorCode::DeviceUnavailable,
                 "endpoint is not advertised",
             )),
+            _ => Err(INVALID),
         };
     };
     let environment = environment.ok_or(INVALID)?;
@@ -229,6 +236,7 @@ mod tests {
                 endpoint: Some(endpoint.into()),
             },
             evidence_action: Some(DeviceEvidenceAction::Record),
+            opened: None,
         }
     }
     fn observation(endpoint: &str) -> DeviceObservation {

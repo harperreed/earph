@@ -487,7 +487,7 @@ pub struct StreamingRuntimeObservation {
     pub retained_start_frames: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ObservedSampleRepresentation {
     Signed16,
@@ -497,7 +497,8 @@ pub enum ObservedSampleRepresentation {
     Float64,
     Unknown,
 }
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ObservedStreamFormat {
     pub sample_rate_hz: f64,
     pub channels: u32,

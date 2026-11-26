@@ -339,3 +339,31 @@ fn malformed_or_oversize_results_cannot_settle_a_query() {
     assert_eq!(failed.status, ReceiptStatus::Failed);
     assert_eq!(session.submit(command), failed);
 }
+
+#[test]
+fn opened_actions_cannot_replay_an_advertisement_as_negotiation() {
+    let backend = OutputBackend::Alsa;
+    let endpoint = "selected";
+    let key = DeviceEvidenceRecord::endpoint_digest(backend, endpoint);
+    let advertised = DeviceEvidenceRead {
+        freshness: EvidenceFreshness::Current,
+        reason: EvidenceReason::AdvertisementMatches,
+        record: Some(DeviceEvidenceRecord {
+            level: DeviceEvidenceLevel::Advertised,
+            backend,
+            read_boundary: backend.into(),
+            endpoint_sha256: key,
+            environment_sha256: key,
+            observation_sha256: key,
+            observed_at_unix_ms: 1,
+        }),
+    };
+    for wire in [
+        serde_json::json!({"record_opened":{"route":"system","expected_device_epoch":1}}),
+        serde_json::json!({"compare_opened":{"route":"system","format_sha256":key}}),
+    ] {
+        let action: DeviceEvidenceAction = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(action).unwrap(), wire);
+        assert!(!advertised.matches_query(action, backend, endpoint));
+    }
+}

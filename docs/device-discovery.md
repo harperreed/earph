@@ -126,3 +126,34 @@ Freshness describes the logical advertisement at its native read boundary.
 ALSA hints contain no observed hardware identity or format.
 Firmware identity and independent measurements remain unknown.
 These operations grant no playback or signal permission and open no output.
+
+## Saved opened PCM evidence
+
+A local file session can record the format its native PCM output already negotiated.
+Keep the owner ID, session ID, revision, device epoch, route and endpoint from the same state snapshot.
+Send the IDs and revision in the command envelope. Put the epoch in the action.
+
+```json
+{"method":"devices.evidence","backend":"alsa","endpoint":"selected","action":{"record_opened":{"route":"system","expected_device_epoch":2}}}
+```
+
+The owner captures the current native observation at admission.
+The device worker saves it without querying discovery, opening an output or submitting samples.
+The terminal result kind is `opened_device_evidence`.
+Its record contains the client format, any observed device format, the native measurement boundary and a hashed session binding.
+Save the returned `format_sha256` to look up this format again.
+The private runtime retains up to 64 combinations of endpoint, route and negotiated client format in a separate 64 KiB file.
+
+After restart, send the current owner ID and a null session ID.
+Supply the digest from the original receipt in place of the example digest.
+
+```json
+{"method":"devices.evidence","backend":"alsa","endpoint":"selected","action":{"compare_opened":{"route":"system","format_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}
+```
+
+A matching live negotiation gives `current`.
+A changed owner build or OS/backend environment gives `stale`, even while idle.
+A changed device identity or device format for the same negotiated client format also gives `stale`.
+If the matching format is no longer open, the owner returns the saved record with `unknown` freshness.
+Comparison preserves the record. A later explicit record replaces that format's baseline.
+These actions confer no playback consent. Exercised and independently measured evidence require separate observations.

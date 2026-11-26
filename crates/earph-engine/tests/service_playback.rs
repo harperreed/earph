@@ -18,6 +18,8 @@ use std::{
 
 #[path = "support/network_playback.rs"]
 mod network_playback;
+#[path = "support/opened_evidence.rs"]
+mod opened_evidence;
 #[path = "support/output_reservation.rs"]
 mod output_reservation;
 

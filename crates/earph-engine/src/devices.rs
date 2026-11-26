@@ -19,6 +19,7 @@ use std::{
 };
 mod evidence;
 mod native;
+mod opened;
 const HELPER_ROLE: &str = "device-query-helper";
 const REQUEST_BYTES: usize = 2048;
 const STDERR_BYTES: usize = 16 * 1024;
@@ -191,9 +192,56 @@ struct Work {
     job: DeviceQueryJob,
     cancel: Arc<AtomicBool>,
 }
+impl Work {
+    fn check_cancelled(&self) -> Result<(), DeviceQueryError> {
+        if self.cancel.load(Ordering::Acquire) {
+            return Err(EngineError::new(
+                ErrorCode::OperationCancelled,
+                "capability inspection cancelled",
+            )
+            .into());
+        }
+        Ok(())
+    }
+    fn read(
+        &self,
+        helper: &DeviceDiscoveryHelper,
+        directory: &Path,
+    ) -> Result<DeviceRead, DeviceQueryError> {
+        if self
+            .job
+            .evidence_action
+            .and_then(DeviceEvidenceAction::opened_route)
+            .is_some()
+        {
+            self.check_cancelled()?;
+            return Ok(DeviceRead::Opened(Box::new(opened::inspect(
+                directory, &self.job,
+            )?)));
+        }
+        let observation = supervise(
+            helper.command()?,
+            &self.job.query,
+            &self.cancel,
+            Duration::from_millis(DEVICE_QUERY_TIMEOUT_MS),
+        )?;
+        let Some(action) = self.job.evidence_action else {
+            return Ok(DeviceRead::Native(observation));
+        };
+        self.check_cancelled()?;
+        Ok(DeviceRead::Evidence(evidence::inspect(
+            directory,
+            &helper.executable_sha256,
+            &self.job,
+            action,
+            &observation,
+        )?))
+    }
+}
 enum DeviceRead {
     Native(DeviceObservation),
     Evidence(DeviceEvidenceRead),
+    Opened(Box<OpenedDeviceRead>),
 }
 struct Completion {
     job: DeviceQueryJob,
@@ -224,39 +272,7 @@ impl DeviceJobs {
             .name("earph-device-supervisor".into())
             .spawn(move || {
                 while let Ok(work) = jobs.recv() {
-                    let result =
-                        helper
-                            .command()
-                            .map_err(DeviceQueryError::from)
-                            .and_then(|command| {
-                                supervise(
-                                    command,
-                                    &work.job.query,
-                                    &work.cancel,
-                                    Duration::from_millis(DEVICE_QUERY_TIMEOUT_MS),
-                                )
-                            });
-                    let result = result.and_then(|observation| {
-                        if let Some(action) = work.job.evidence_action {
-                            if work.cancel.load(Ordering::Acquire) {
-                                return Err(DeviceQueryError::from(EngineError::new(
-                                    ErrorCode::OperationCancelled,
-                                    "capability inspection cancelled",
-                                )));
-                            }
-                            return evidence::inspect(
-                                &directory,
-                                &helper.executable_sha256,
-                                &work.job,
-                                action,
-                                &observation,
-                            )
-                            .map(DeviceRead::Evidence)
-                            .map_err(DeviceQueryError::from);
-                        }
-                        Ok(DeviceRead::Native(observation))
-                    });
-                    let read = result.unwrap_or_else(|error| {
+                    let read = work.read(&helper, &directory).unwrap_or_else(|error| {
                         DeviceRead::Native(DeviceObservation::Failed {
                             error,
                             cleanup_confirmed: true,
@@ -314,6 +330,9 @@ impl DeviceJobs {
             let settled = match completion.read {
                 DeviceRead::Native(observation) => {
                     session.complete_device_query(&completion.job, now, observation)
+                }
+                DeviceRead::Opened(read) => {
+                    session.complete_opened_device_evidence(&completion.job, *read)
                 }
                 DeviceRead::Evidence(evidence) => {
                     session.complete_device_evidence(&completion.job, evidence)

@@ -7,6 +7,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+mod opened;
+pub use opened::*;
+
 pub const MAX_DEVICES: usize = 256;
 pub const MAX_DEVICE_TEXT_BYTES: usize = 4096;
 pub const MAX_DEVICE_RESULT_BYTES: usize = 256 * 1024;
@@ -46,24 +49,42 @@ pub fn validate_endpoint(endpoint: &str) -> Result<(), EngineError> {
         Ok(())
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DeviceQueryJob {
     pub request_id: RequestId,
     pub owner_id: OwnerId,
     pub query: DeviceQuery,
     pub evidence_action: Option<DeviceEvidenceAction>,
+    pub opened: Option<std::sync::Arc<OpenedOutputObservation>>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum DeviceEvidenceAction {
     Record,
     Compare,
+    RecordOpened {
+        route: crate::control::OutputRoute,
+        expected_device_epoch: u64,
+    },
+    CompareOpened {
+        route: crate::control::OutputRoute,
+        format_sha256: crate::profiles::ProfileObjectHash,
+    },
+}
+impl DeviceEvidenceAction {
+    pub fn opened_route(self) -> Option<crate::control::OutputRoute> {
+        match self {
+            Self::RecordOpened { route, .. } | Self::CompareOpened { route, .. } => Some(route),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeviceEvidenceLevel {
     Advertised,
+    Opened,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,14 +135,17 @@ pub enum EvidenceReason {
     AdvertisementChanged,
     EndpointNoLongerAdvertised,
     AdvertisementMatches,
+    NegotiationMatches,
+    NegotiationChanged,
 }
 
 impl EvidenceReason {
     pub fn freshness(self) -> EvidenceFreshness {
         match self {
             Self::NoRecord | Self::IncompleteObservation => EvidenceFreshness::Unknown,
-            Self::AdvertisementMatches => EvidenceFreshness::Current,
-            Self::EnvironmentChanged
+            Self::AdvertisementMatches | Self::NegotiationMatches => EvidenceFreshness::Current,
+            Self::NegotiationChanged
+            | Self::EnvironmentChanged
             | Self::AdvertisementChanged
             | Self::EndpointNoLongerAdvertised => EvidenceFreshness::Stale,
         }
@@ -143,7 +167,12 @@ impl DeviceEvidenceRead {
         backend: OutputBackend,
         endpoint: &str,
     ) -> bool {
-        if self.freshness != self.reason.freshness()
+        if action.opened_route().is_some()
+            || matches!(
+                self.reason,
+                EvidenceReason::NegotiationMatches | EvidenceReason::NegotiationChanged
+            )
+            || self.freshness != self.reason.freshness()
             || (action == DeviceEvidenceAction::Record
                 && self.freshness != EvidenceFreshness::Current)
         {
@@ -153,6 +182,7 @@ impl DeviceEvidenceRead {
             None => self.freshness == EvidenceFreshness::Unknown,
             Some(record) => {
                 self.reason != EvidenceReason::NoRecord
+                    && record.level == DeviceEvidenceLevel::Advertised
                     && record.backend == backend
                     && record.read_boundary == backend.into()
                     && record.endpoint_sha256

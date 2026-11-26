@@ -884,6 +884,7 @@ pub enum QueryResult {
     Renderer(crate::renderer::RendererSnapshot),
     Devices(Arc<crate::devices::DeviceQueryResult>),
     DeviceEvidence(Arc<crate::devices::DeviceEvidenceRead>),
+    OpenedDeviceEvidence(Arc<crate::devices::OpenedDeviceRead>),
     DeviceEvidenceCapabilities(crate::devices::DeviceEvidenceCapabilities),
     State(Box<crate::session::SessionSnapshot>),
     Capabilities(Capabilities),

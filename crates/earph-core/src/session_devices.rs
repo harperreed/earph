@@ -46,6 +46,35 @@ impl Session {
             pending.record = Some(record);
         }
     }
+    fn current_opened_output(
+        &self,
+        query: &DeviceQuery,
+        route: OutputRoute,
+    ) -> Option<Arc<OpenedOutputObservation>> {
+        let output = self.state.output.as_ref()?;
+        if output.backend != query.backend
+            || output.route != route
+            || query.endpoint.as_deref() != Some(output.endpoint.as_str())
+            || self.graph_activation().is_some()
+        {
+            return None;
+        }
+        let negotiation = OpenedNegotiation::capture(self.observed_profile_device().ok()?)?;
+        let epochs = self.state.epochs;
+        let device_epoch = self.state.device_epoch;
+        let binding_sha256 = OpenedOutputObservation::binding(
+            self.state.owner_id.as_ref()?,
+            self.state.session_id.as_ref()?,
+            epochs,
+            device_epoch,
+        );
+        Some(Arc::new(OpenedOutputObservation {
+            binding_sha256,
+            epochs,
+            device_epoch,
+            negotiation,
+        }))
+    }
     pub(super) fn admit_device_query(
         &mut self,
         command: &CommandEnvelope,
@@ -58,10 +87,16 @@ impl Session {
         }
         let action = match &command.payload {
             Command::DevicesEvidence { action, .. } => {
-                if command.owner_id.is_none() || command.session_id.is_some() {
+                let record_opened = matches!(action, DeviceEvidenceAction::RecordOpened { .. });
+                if command.owner_id.is_none()
+                    || (record_opened
+                        && (command.session_id.is_none()
+                            || command.session_id != self.state.session_id))
+                    || (!record_opened && command.session_id.is_some())
+                {
                     return Err(STALE);
                 }
-                if *action == DeviceEvidenceAction::Record
+                if (record_opened || *action == DeviceEvidenceAction::Record)
                     && command.expected_revision != Some(self.state.revision)
                 {
                     return Err(EngineError::new(
@@ -100,6 +135,24 @@ impl Session {
                 "a device query is still active or retiring",
             ));
         }
+        let opened = action
+            .and_then(DeviceEvidenceAction::opened_route)
+            .and_then(|route| self.current_opened_output(&query, route));
+        if let Some(DeviceEvidenceAction::RecordOpened {
+            expected_device_epoch,
+            ..
+        }) = action
+        {
+            if expected_device_epoch != self.state.device_epoch {
+                return Err(STALE);
+            }
+            if opened.is_none() {
+                return Err(EngineError::new(
+                    ErrorCode::DeviceUnavailable,
+                    "selected output has no current local PCM negotiation",
+                ));
+            }
+        }
         loop {
             let retained: usize = self
                 .receipts
@@ -107,6 +160,9 @@ impl Session {
                 .filter_map(|record| match &record.1.result {
                     Some(QueryResult::Devices(result)) => Some(result.retained_bytes),
                     Some(QueryResult::DeviceEvidence(_)) => Some(size_of::<DeviceEvidenceRead>()),
+                    Some(QueryResult::OpenedDeviceEvidence(_)) => {
+                        Some(size_of::<OpenedDeviceRead>())
+                    }
                     _ => None,
                 })
                 .sum();
@@ -122,7 +178,11 @@ impl Session {
                 .position(|record| {
                     matches!(
                         record.1.result,
-                        Some(QueryResult::Devices(_) | QueryResult::DeviceEvidence(_))
+                        Some(
+                            QueryResult::Devices(_)
+                                | QueryResult::DeviceEvidence(_)
+                                | QueryResult::OpenedDeviceEvidence(_)
+                        )
                     )
                 })
                 .ok_or(DEVICE_BUDGET)?;
@@ -134,6 +194,7 @@ impl Session {
                 owner_id: self.state.owner_id.clone().ok_or(STALE)?,
                 query,
                 evidence_action: action,
+                opened,
             },
             record: None,
         });
@@ -195,6 +256,37 @@ impl Session {
             ReceiptStatus::Applied,
             None,
             QueryResult::DeviceEvidence(Arc::new(read)),
+        )
+    }
+    pub fn complete_opened_device_evidence(
+        &mut self,
+        job: &DeviceQueryJob,
+        read: OpenedDeviceRead,
+    ) -> Result<(), EngineError> {
+        let envelope = &self
+            .devices
+            .pending
+            .as_ref()
+            .and_then(|p| p.record.as_ref())
+            .ok_or(STALE)?
+            .0;
+        let action = job.evidence_action.ok_or(DEVICE_INVALID)?;
+        if !read.matches_admission(action, job.opened.as_deref())
+            || !read.matches_query(
+                action,
+                job.query.backend,
+                job.query.endpoint.as_deref().ok_or(DEVICE_INVALID)?,
+                Some(&job.owner_id),
+                envelope.session_id.as_ref(),
+            )
+        {
+            return Err(DEVICE_INVALID);
+        }
+        self.settle_device_read(
+            job,
+            ReceiptStatus::Applied,
+            None,
+            QueryResult::OpenedDeviceEvidence(Arc::new(read)),
         )
     }
     fn settle_device_read(

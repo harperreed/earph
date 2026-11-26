@@ -415,6 +415,23 @@ fn standalone_discovery_reads_owned_hints_with_exact_replay_and_no_playback_chan
             DeviceReadBoundary::AlsaPcmHints
         );
     }
+    let compare: Command = serde_json::from_value(json!({
+        "method":"devices.evidence", "backend":"alsa", "endpoint":"null",
+        "action":{"compare_opened":{"route":"system","format_sha256":"a".repeat(64)}}
+    }))
+    .unwrap();
+    let request =
+        Request::device_query(RequestId::new(unique()).unwrap(), &before, compare).unwrap();
+    assert_eq!(request.envelope().owner_id, before.owner_id);
+    assert!(
+        request.envelope().session_id.is_none() && request.envelope().expected_revision.is_none()
+    );
+    let receipt = terminal(&mut client, request);
+    assert_eq!(receipt.status, earph_desktop::ReplyStatus::Applied);
+    let wire = serde_json::to_value(receipt.result.unwrap()).unwrap();
+    assert_eq!(wire["kind"], "opened_device_evidence");
+    assert_eq!(wire["value"]["reason"], "no_record");
+    assert!(wire["value"]["record"].is_null());
     let after = refresh(&mut client);
     assert_eq!(after.owner_id, before.owner_id);
     assert_eq!(after.session_id, before.session_id);
