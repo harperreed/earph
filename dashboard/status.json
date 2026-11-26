@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T10:55:08.791Z",
-  "headline": "The Ubuntu-built desktop opened on all three tested Linux distributions.",
-  "focus": "The next distribution check is attaching the packaged GUI to the running owner. The compatible PCM join still needs whole-step verification of its allocation fix.",
-  "summary": "Local main at 84f6386 passes 34 of 59 requirements and 24 of 41 scenarios. The replacement package resolves the earlier glibc startup failure on the tested roots. The evidence index covers 308 records and 768 links.",
+  "updated_at": "2026-11-26T11:19:29.283Z",
+  "headline": "Two compatible PCM tracks joined with zero render-thread allocations or frees.",
+  "focus": "The Ubuntu package attached to an existing owner after a click and displayed its queued file. The desktop still opens disconnected. An early Quit regression reproduced in isolation and remains under investigation.",
+  "summary": "Candidate 456f689 and local main 84f6386 both pass 34 of 59 requirements and 24 of 41 scenarios. The candidate index covers 313 records and 780 links. The integrated Linux check is running.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,14 @@
     }
   },
   "checks": [
+    {
+      "title": "The compatible PCM join delivered all 393,220 expected bytes",
+      "detail": "Across 1,547 complete render calls, the renderer made zero Rust allocations or frees. This includes reserving the successor, waiting for it and writing its first frames. Two decoder threads performed the source reads."
+    },
+    {
+      "title": "The Mac correction form required the acknowledged draft",
+      "detail": "Editing or rejecting a replacement preview disabled the old import and FIR actions. The owner saved the exact reviewed correction after a fresh preview. All 23 native desktop stages passed."
+    },
     {
       "title": "Fixed-rate graph latency refusals passed on Linux and macOS",
       "detail": "The checks cover refusing an over-limit graph before allocation or profile activation. Linux passed 2,295 top-level Rust tests, two nested results and 39 Sendspin process checks. macOS passed two focused latency tests and all 23 native desktop stages."
@@ -1674,8 +1682,8 @@
   ],
   "pending": [
     {
-      "title": "Verify that the packaged GUI attaches to the owner",
-      "detail": "Ubuntu 24.04.5, Debian 13.6 and Ubuntu 26.04.1 each displayed an Earph window. Separate CLI reads confirmed one idle, muted owner on each system. Each owner quit cleanly. GUI attachment remains open."
+      "title": "Resolve the Linux desktop startup and early Quit regression",
+      "detail": "Manual attachment reached the owner and displayed the live queue on Ubuntu. Automatic startup and closing the desktop early still need verification."
     },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
@@ -1687,6 +1695,14 @@
     }
   ],
   "activity": [
+    {
+      "title": "Submitted DSD retained its exact position after refusing an incompatible PCM track",
+      "detail": "Under both policies the worker submitted 31 carrier frames, refused the appended track and retained the first track at 496 source bits. The output closed successfully, and the source refusal remained visible."
+    },
+    {
+      "title": "Live PCM and mixer readback shared one emulated USB boot",
+      "detail": "Both mixer channels reported −0.50 dB. Unplugging device A invalidated its handle. Device B kept its mixer state and had zero PCM opens. Physical hardware gain remains unqualified."
+    },
     {
       "title": "A package built on Ubuntu 24.04 cleared the desktop startup blocker",
       "detail": "The previous desktop needed glibc 2.43 for atan2f. The replacement uses the older symbol available on all three tested systems. The checks used private windows and silent owners."
