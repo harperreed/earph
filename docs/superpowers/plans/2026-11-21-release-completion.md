@@ -12,6 +12,9 @@ Earph plays local PCM music, changes tracks and applies saved EQ in software pla
 The next everyday check is listening through Bluetooth headphones on Orbit and skipping five or six tracks.
 The installed copies stay on hold while the candidate is tested.
 
+Drop local files or a folder onto Music on macOS or Queue on Linux. Earph adds the tracks in order. If playback is idle, press Play to start.
+Linux queue rows show the filename and a readable error if Earph cannot open the track. [Listener checks](../../evidence/release/queue-drops-and-listener-rows-20261126.json)
+
 DSD is an optional audio format for some DACs. Earph reads DSD files, but the normal player cannot yet play them through a DAC.
 We can use the same DSD-capable DAC on Linux and macOS. List each setup that we actually test.
 If we have no suitable DAC, leave DSD untested and continue work on ordinary playback.
