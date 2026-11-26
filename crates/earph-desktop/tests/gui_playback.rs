@@ -1220,19 +1220,26 @@ fn an_older_volume_gesture_cannot_clear_a_later_exact_silence() {
     p.close();
 }
 
-fn volume_after_preflight_safety(safety: Command) -> (Playback, Arc<earph_desktop::StateView>) {
-    let mut p = Playback::with_frames(true, 48001);
-    settle(&mut p.gui);
+fn submit_volume_gesture(p: &mut Playback) -> Arc<earph_desktop::StateView> {
     let basis = Arc::new(p.gui.state().unwrap().clone());
-    assert!(basis.muted);
-    let proxy = p._proxy.as_ref().unwrap();
-    proxy.hold_next_state_reply();
     p.gui.handle(UiIntent::SetVolume {
         basis: basis.clone(),
         millidecibels: -26000,
         ramp_frames: 64,
     });
-    until(&mut p.gui, |_| proxy.entered.try_recv().is_ok());
+    until(&mut p.gui, |_| {
+        p._proxy.as_ref().unwrap().entered.try_recv().is_ok()
+    });
+    basis
+}
+
+fn volume_after_preflight_safety(safety: Command) -> (Playback, Arc<earph_desktop::StateView>) {
+    let mut p = Playback::with_frames(true, 48001);
+    settle(&mut p.gui);
+    p._proxy.as_ref().unwrap().hold_next_state_reply();
+    let basis = submit_volume_gesture(&mut p);
+    assert!(basis.muted);
+    let proxy = p._proxy.as_ref().unwrap();
     let client =
         earph_desktop::OwnerClient::attach(p.owner.runtime.to_str().unwrap().into()).unwrap();
     let reply = client
@@ -1277,6 +1284,107 @@ fn absolute_volume_applies_once_when_revision_changes_after_its_preflight() {
     assert_eq!(volume[0]["expected_revision"], basis.revision);
     drop(requests);
     p.close();
+}
+
+#[test]
+fn friendly_cli_mute_preserves_the_cap_during_a_live_gui_volume_gesture() {
+    let mut p = Playback::with_frames(true, 48000 * 30);
+    let cli = PathBuf::from(env!("CARGO_BIN_EXE_earph-player-bridge")).with_file_name("earph");
+    let runtime = p.owner.runtime.clone();
+    let run_cli = |arguments: &[&str]| {
+        std::process::Command::new(&cli)
+            .arg("--runtime")
+            .arg(&runtime)
+            .args(arguments)
+            .output()
+            .expect("build the friendly earph binary before running this test")
+    };
+    edit(
+        &mut p.gui,
+        Command::VolumeCaps {
+            software_millidecibels: -20000,
+            hardware_millidecibels: None,
+        },
+    );
+    p.play();
+    until(&mut p.gui, |g| {
+        !g.play_local_pending()
+            && g.volume_edit_available()
+            && g.state().is_some_and(|s| {
+                !s.muted
+                    && s.transport == TransportView::Playing
+                    && s.playback.as_ref().is_some_and(|p| p.submitted_frames > 0)
+            })
+            && fs::metadata(&p.capture).is_ok_and(|f| f.len() >= 256)
+    });
+    p._proxy.as_ref().unwrap().hold_next_guarded_volume();
+    let basis = submit_volume_gesture(&mut p);
+    let mute = run_cli(&["mute"]);
+    p._proxy.as_ref().unwrap().release();
+    assert!(
+        mute.status.success(),
+        "{}",
+        String::from_utf8_lossy(&mute.stderr)
+    );
+    until(&mut p.gui, |g| {
+        !g.busy() && g.action_error().is_some() && g.state().is_some_and(|s| s.muted)
+    });
+    let state = p.gui.state().unwrap();
+    assert_eq!(state.session_id, basis.session_id);
+    assert_eq!(state.software_gain_db, basis.software_gain_db);
+    assert_eq!(state.volume_policy.software_cap_db, -20.0);
+    assert!(
+        p.gui
+            .action_error()
+            .unwrap()
+            .contains("volume context changed")
+    );
+    assert!(p.gui.receipts().any(|r| {
+        matches!(
+            r.request.envelope().payload,
+            Command::VolumeSetGuarded {
+                millidecibels: -26000,
+                ..
+            }
+        ) && r.presentation == Presentation::Rejected
+    }));
+    let above_cap = run_cli(&["volume", "0"]);
+    assert_eq!(above_cap.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&above_cap.stderr).contains("exceeds the current cap"));
+    let status = run_cli(&["status", "--json"]);
+    assert!(status.status.success());
+    let latest: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(latest["muted"], true);
+    assert_eq!(latest["volume_policy"]["software_cap_db"], -20.0);
+    assert_eq!(latest["software_gain_db"], basis.software_gain_db);
+    // The file/null output reports zero device delay. The FIFO can still contain
+    // bytes accepted before Mute. Compare its fully drained capture after Stop.
+    assert_eq!(latest["playback"]["backend_delay_frames"], 0);
+    let boundary = latest["playback"]["audible_source_position_frames"]
+        .as_u64()
+        .unwrap();
+    assert!(boundary > 0);
+
+    p.gui.handle(UiIntent::Stop);
+    until(&mut p.gui, |g| {
+        !g.busy()
+            && g.state()
+                .is_some_and(|s| s.muted && s.transport == TransportView::Idle)
+    });
+    p.close();
+    drop(p._consumer.take());
+    let pcm = fs::read(&p.capture).unwrap();
+    assert_eq!(
+        pcm.len() as u64,
+        boundary * 4,
+        "capture and muted ALSA position differ"
+    );
+    assert!(pcm.iter().any(|byte| *byte != 0));
+    println!(
+        "CLI mute held the GUI gain at {} dB and the cap at -20 dB; {boundary} frames, {} capture bytes after FIFO drain.",
+        basis.software_gain_db,
+        pcm.len()
+    );
 }
 
 #[test]
