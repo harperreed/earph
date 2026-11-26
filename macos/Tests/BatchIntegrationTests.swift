@@ -199,9 +199,12 @@ struct BatchIntegrationTests {
             "name": .string(savedName), "source_policy": .string("local_file"), "fidelity": .string("compatible_conversion"),
             "output": .object(["backend": .string("core_audio"), "route": .string("system"), "device_id": .string("offline"), "manual_setup": .null]),
             "volume": .object(["mode": .string("software"), "software_cap_millidecibels": .int(-20000), "hardware_cap_millidecibels": .null]),
-            "latency": .object(["mode": .string("balanced"), "max_resident_bytes": .uint(268435456), "max_preparation_bytes": .uint(268435456), "max_latency_frames": .null]), "corrections": .array([])
+            "latency": .object(["mode": .string("low_latency"), "max_resident_bytes": .uint(268435456), "max_preparation_bytes": .uint(268435456), "max_latency_frames": .null]), "corrections": .array([])
         ]), "graph": store.value("local_draft")["graph"]])
         try waitStore(store) { store.flag("control_edit_available") && store.value("profiles")["record"]["profile"]["id"].string == "native-reload" }
+        let latency = store.value("profiles")["record"]["profile"]["latency"]
+        try require(latency["mode"].string == "low_latency" && latency["max_latency_frames"] == .null,
+                    "A Low Latency draft must stay editable without an automatic frame limit")
         let hosting = NSHostingView(rootView: ProfileRegressionHost(store: store))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 760), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.contentView = hosting

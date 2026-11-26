@@ -54,7 +54,7 @@ fn profile_editor_exposes_labeled_draft_and_separate_owner_actions_without_attac
         "Profile hardware cap (millidecibels, optional)",
         "Profile resident byte limit",
         "Profile preparation byte limit",
-        "Profile latency frame limit (optional)",
+        "Frame limit (required to activate Low Latency)",
         "GraphIntent JSON",
     ] {
         let id = named(&tree, label);

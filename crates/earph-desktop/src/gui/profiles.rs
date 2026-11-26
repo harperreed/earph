@@ -488,7 +488,7 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     );
     field(
         ui,
-        "Profile latency frame limit (optional)",
+        "Frame limit (required to activate Low Latency)",
         "profile-latency-frames",
         &mut draft.latency_frames,
         20,

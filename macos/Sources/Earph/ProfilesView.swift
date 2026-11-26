@@ -57,7 +57,7 @@ struct ProfilesView: View {
                             Picker("Latency", selection: field("latency")) { Text("Balanced").tag("balanced"); Text("Quality Focused").tag("quality_focused"); Text("Low Latency").tag("low_latency") }
                             TextField("Resident Byte Limit", text: field("resident"))
                             TextField("Preparation Byte Limit", text: field("preparation"))
-                            TextField("Latency Frame Limit (optional)", text: field("latency_frames"))
+                            TextField("Frame limit (required to activate Low Latency)", text: field("latency_frames"))
                             Button("Resolve Profiles") {
                                 store.perform { actions.command("profile_action", method: "profiles.resolve", fields: ["manual_profile_id": selected.map(JSONValue.string) ?? .null, "output": try selector()]) }
                             }.disabled(!actions.flag("control_edit_available"))
