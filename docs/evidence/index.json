@@ -328,6 +328,10 @@
       {
         "record": "docs/evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -523,6 +527,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -1802,6 +1810,10 @@
       {
         "record": "docs/evidence/desktop/macos-correction-preview-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2278,6 +2290,10 @@
       {
         "record": "docs/evidence/release/latency-refusal-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2455,6 +2471,10 @@
       },
       {
         "record": "docs/evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2672,6 +2692,10 @@
       {
         "record": "docs/evidence/desktop/macos-correction-preview-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2745,6 +2769,10 @@
       },
       {
         "record": "docs/evidence/release/latency-refusal-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2979,6 +3007,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "scope": "scoped"
       }
     ],

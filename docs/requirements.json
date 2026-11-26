@@ -163,7 +163,8 @@
         "evidence/foundation/local-pcm-decoder-handoff-20261126.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
-        "evidence/foundation/local-pcm-join-ownership-20261126/verification.json"
+        "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ]
     },
     {
@@ -324,7 +325,8 @@
         "evidence/local-playback/active-graph-queue-transition-20261126.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/transition-events.json",
-        "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json"
+        "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ]
     },
     {
@@ -1383,7 +1385,8 @@
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "evidence/desktop/linux-queue-visibility/active-playback.json",
         "evidence/desktop/macos-compiled-signal-path-20261126.json",
-        "evidence/desktop/macos-correction-preview-20261126.json"
+        "evidence/desktop/macos-correction-preview-20261126.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ]
     },
     {
@@ -1865,7 +1868,8 @@
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
-        "evidence/release/latency-refusal-linux-20261126.json"
+        "evidence/release/latency-refusal-linux-20261126.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ]
     },
     {
@@ -2035,7 +2039,8 @@
         "evidence/foundation/local-pcm-decoder-handoff-20261126.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
-        "evidence/foundation/local-pcm-join-ownership-20261126/verification.json"
+        "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2171,7 +2176,8 @@
         "evidence/local-playback/active-graph-queue-transition-20261126.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/transition-events.json",
-        "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json"
+        "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-04"
@@ -2809,7 +2815,8 @@
         "evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "evidence/desktop/linux-queue-visibility/active-playback.json",
         "evidence/desktop/macos-compiled-signal-path-20261126.json",
-        "evidence/desktop/macos-correction-preview-20261126.json"
+        "evidence/desktop/macos-correction-preview-20261126.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2867,7 +2874,8 @@
         "evidence/release/prepared-graph-and-native-notices-linux-20261126.json",
         "evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
-        "evidence/release/latency-refusal-linux-20261126.json"
+        "evidence/release/latency-refusal-linux-20261126.json",
+        "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
