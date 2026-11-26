@@ -94,7 +94,7 @@ stateDiagram-v2
     Reconfiguring --> Buffering: prepared
     Playing --> Draining: end of input
     Draining --> Idle: drained
-    Playing --> Failed: output fault
+    Playing --> Failed: output fault or full lifecycle queue
     Playing --> Suspended: output replacement
     Failed --> Preparing: explicit start with takeover
     Suspended --> Preparing: explicit start with takeover
@@ -109,6 +109,13 @@ The worker reopens the output only after the session sent settings in that epoch
 See [queue format changes](local-playback.md#queue-format-changes).
 Failed and suspended sessions reject source progress and discontinuity events.
 Explicit restart creates a fresh session generation and stays muted.
+
+If the host stops reading, the worker can skip repeated HTTP progress updates.
+If a playback transition cannot enter the host queue, the worker retains it and stops the source.
+It reports `RESOURCE_BUDGET_EXCEEDED`. A failure to close the output takes precedence.
+The host can drain the recorded transitions and accepted Stop receipts in order, including after worker shutdown.
+Draining the queue allows new commands. Starting playback again requires a fresh Start.
+See the [event queue](../crates/earph-engine/src/worker/event_delivery.rs) and [shutdown test results](evidence/foundation/lifecycle-pressure-macos-20261126.json).
 
 ## Artifact commit points
 
