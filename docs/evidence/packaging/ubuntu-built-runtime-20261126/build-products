@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ABOUTME: Builds the four Linux package products using only verified locked archives.
+# ABOUTME: Records actual target libraries, dependency compilation and clean source identity.
+set -euo pipefail
+umask 077
+export PATH=/rust/bin:/usr/bin:/bin
+export CARGO_HOME=/cargo CARGO_TARGET_DIR=/output CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 CARGO_NET_OFFLINE=true CARGO_CACHE_AUTO_CLEAN_FREQUENCY=never GIT_OPTIONAL_LOCKS=0
+cd /src
+test "$(git rev-parse HEAD)" = "$1"
+test -z "$(git status --porcelain)"
+{
+  . /etc/os-release
+  printf '%s %s\n' "$ID" "$VERSION_ID"
+  getconf GNU_LIBC_VERSION
+  rustc -vV
+  cargo -V
+  gcc -dumpfullversion
+  pkg-config --modversion alsa xkbcommon
+  git rev-parse HEAD
+} > /products/build-environment
+dpkg-query -W > /products/build-package-versions
+cargo build --offline --locked --message-format=json -p earph-desktop --bin earph-desktop > /products/desktop-cargo.jsonl
+cp /output/debug/earph-desktop /products/
+cargo build --offline --locked --message-format=json -p earph-engine --bin earph-engine --bin earph -p earph-harness --bin earph-harness -p earph-credentials --bin earph-credential-helper > /products/engine-cargo.jsonl
+for product in earph earph-engine earph-credential-helper earph-harness; do cp "/output/debug/$product" /products/; done
+export RUST_TEST_THREADS=1
+cargo test --offline --locked -p earph-dsp --test compiler rejects_node_edge_quantum_memory_and_latency_budgets_before_allocation -- --exact > /products/compiler-test.log
+cargo test --offline --locked -p earph-engine --test graph_service live_profile_with_known_delay_compares_the_exact_frame_ceiling -- --exact > /products/graph-service-test.log
+cargo test --offline --locked -p earph-engine --test service_playback low_latency_profile_stays_editable_until_its_frame_limit_is_set -- --exact > /products/profile-owner-test.log
+(cd /products && sha256sum earph earph-desktop earph-engine earph-credential-helper earph-harness > product-hashes)
+test -z "$(git status --porcelain)"

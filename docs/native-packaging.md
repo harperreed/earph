@@ -87,7 +87,13 @@ The prefix must match the eventual installation location.
 Relocating the staged directory does not update menu registration.
 Set the prefix to `null` to omit the desktop entry and register it separately later.
 The package tool does not install or register it.
-Linux runtime dependencies remain external and incompletely enumerated.
+The build host determines which glibc symbols the Linux executables import.
+To target the Ubuntu 24.04 CI environment, build the four products in that userspace.
+The [reference build](evidence/packaging/ubuntu-built-runtime-20261126/README.md) records the toolchain, packages and ELF imports.
+
+Check the packaged desktop on a fresh target installation.
+The tested X11 setup needed ALSA, Xcursor, Xfixes and the other libraries listed in the [startup matrix](evidence/packaging/linux-package-runtime-abi-20261126.json).
+A glibc version check alone cannot establish that the window opens.
 
 macOS places the same four executables in `Earph.app/Contents/MacOS/`.
 Resources live under `Earph.app/Contents/Resources`.

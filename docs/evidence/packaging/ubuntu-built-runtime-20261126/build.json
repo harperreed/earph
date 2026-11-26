@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "evidence_id": "ubuntu-reference-build-20261126",
+  "status": "pass",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "scope": "Offline Ubuntu 24.04 x86_64 package construction and ELF symbol requirements for four native executables.",
+  "platform": "Ubuntu 24.04.5 LTS, glibc 2.39, GCC 13.3.0, ALSA development files 1.2.11, xkbcommon 1.6.0",
+  "build": {
+    "workspace_version": "0.1.0",
+    "target": "x86_64-unknown-linux-gnu",
+    "source_commit": "dabbc477f14f5882f341c7896cef8ed132dc4fa6",
+    "source_archive_sha256": null,
+    "profile": "debug",
+    "rustc_version": "rustc 1.98.1 (48a229cea 2026-09-01)"
+  },
+  "base_image": "ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+  "builder_image": "sha256:9ec8960670f420bdfd9272408a58d8e07dcdeab429e0cfff13026150a5794344",
+  "builder_packages_sha256": "2b6a202146eeaf11724d53b3d927e080c81ba9a8ccf02dbf927c781583648de5",
+  "cargo_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+  "verified_locked_crate_archives": 533,
+  "cargo": {
+    "desktop": {
+      "sha256": "2f58a8788376c7a7ab9125eba47fccd474950548724d3feb9c11497588f7b86e",
+      "artifacts": 428
+    },
+    "engine": {
+      "sha256": "ce6af13d495674b67675c1c88aa4a668b41f11e984cbea5eefd67cf21c8f623c",
+      "artifacts": 268
+    }
+  },
+  "builder_command_sha256": "354ab59d6b7d981ae4bf28366f3c39f7d79ab6f97572acfb97b50e63404be5dc",
+  "build_log_sha256": "147b9b2d91e0fd0ecc05902558d1a204efd65c7c85cca66d3a0b187d4a63df3b",
+  "packaged_products": {
+    "earph": {
+      "sha256": "1a6defcde0a56c8f0735891be3e3bf106aa17c202f01f6101cbd5751b211646b",
+      "bytes": 98923984,
+      "highest_imported_glibc_version": "2.39"
+    },
+    "earph-credential-helper": {
+      "sha256": "1c951d87321fcf3b7e659c1f036532b523671c1a4b609cbd49144946d20b6942",
+      "bytes": 26425352,
+      "highest_imported_glibc_version": "2.39"
+    },
+    "earph-desktop": {
+      "sha256": "8ce9d0554a253d45ce09018de70957da6164b9a47642a49e2b1998c178e4a7f1",
+      "bytes": 179676576,
+      "highest_imported_glibc_version": "2.39"
+    },
+    "earph-engine": {
+      "sha256": "b02511f711bd674a53847b5e75fab906dd024f51704ac4c19145e994dd3f5685",
+      "bytes": 92151864,
+      "highest_imported_glibc_version": "2.39"
+    }
+  },
+  "package_harness_sha256": "0e919d94efee1dd0b5beb3919c8439531ee7ba7abffa5000b8a98caf80595702",
+  "package_manifest_sha256": "ed171dc684aeb1bb5008697b4ba9f3f69858eab533514c6060386aa5abfe48d0",
+  "package_verification": "Schema 2 package build and verification passed for this unsigned candidate.",
+  "tests": {
+    "compiler": {
+      "case": "rejects_node_edge_quantum_memory_and_latency_budgets_before_allocation",
+      "sha256": "8a8f2c523ce2a7845375dfadc4c9785b7b09dec16c853808a6a7b69e1b917977"
+    },
+    "graph-service": {
+      "case": "live_profile_with_known_delay_compares_the_exact_frame_ceiling",
+      "sha256": "6e040bd8f881bb312ecbe7741b8f9536b7143bf709d6d9e5282468b2f1f01647"
+    },
+    "profile-owner": {
+      "case": "low_latency_profile_stays_editable_until_its_frame_limit_is_set",
+      "sha256": "1ba76d1f111f53ee0d2ac70d9261adce2a35884247d83c8e4dea809006b43f8e"
+    }
+  },
+  "desktop_symbol": "atan2f@GLIBC_2.2.5",
+  "limits": [
+    "ELF headers do not check dynamically loaded libraries or prove a working desktop. Runtime checks require the packaged products and their userspace dependencies.",
+    "The candidate uses the debug profile. Its build does not establish signing, a minimum supported distribution or physical playback."
+  ]
+}
