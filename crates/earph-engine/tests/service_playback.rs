@@ -861,6 +861,23 @@ fn low_latency_profile_stays_editable_until_its_frame_limit_is_set() {
     );
     assert!(ctl.state()["configured_profile"].is_null());
     assert!(ctl.query(json!({"method":"graph.inspect"}))["prepared"].is_null());
+    draft["latency"]["max_latency_frames"] = json!(7);
+    let mut delayed = graph.clone();
+    delayed["graph"] = delay_gain_graph(8, 0.5);
+    let excessive = ctl.document(
+        json!({"method":"profiles.update","id":"headphones","expected_profile_revision":1,
+            "draft":draft,"graph":delayed}),
+        None,
+    );
+    let rejection = ctl.terminal(&excessive);
+    assert_eq!(
+        rejection["receipt"]["error"]["code"],
+        "RESOURCE_BUDGET_EXCEEDED"
+    );
+    assert_eq!(
+        rejection["receipt"]["error"]["message"],
+        "graph path latency exceeds the frame limit"
+    );
 
     draft["latency"]["max_latency_frames"] = json!(0);
     let update = ctl.document(

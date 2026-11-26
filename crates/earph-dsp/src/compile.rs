@@ -457,7 +457,11 @@ pub(crate) fn resolve_island(
             })
             .ok_or_else(|| budget().at_node(&id))?;
         if latency_frames > context.budget.max_latency_frames {
-            return Err(budget().at_node(&id));
+            return Err(GraphError::new(
+                ErrorCode::ResourceBudgetExceeded,
+                "graph path latency exceeds the frame limit",
+            )
+            .at_node(&id));
         }
         if !integer {
             let output_bytes = audio_bytes(context.quantum_frames as u64, node.format.channels)

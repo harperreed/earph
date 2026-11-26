@@ -439,10 +439,20 @@ fn rejects_node_edge_quantum_memory_and_latency_budgets_before_allocation() {
             budget,
             ..context()
         };
-        assert_eq!(
-            compile(&graph, &ctx).unwrap_err().code,
-            ErrorCode::ResourceBudgetExceeded
-        );
+        let failure = compile(&graph, &ctx).unwrap_err();
+        assert_eq!(failure.code, ErrorCode::ResourceBudgetExceeded);
+        if ctx.budget.max_latency_frames == 2 {
+            assert_eq!(failure.node, Some(id("slow")));
+            assert_eq!(
+                failure.message,
+                "graph path latency exceeds the frame limit"
+            );
+        } else {
+            assert_ne!(
+                failure.message,
+                "graph path latency exceeds the frame limit"
+            );
+        }
     }
     let mut ctx = context();
     ctx.quantum_frames = 0;
