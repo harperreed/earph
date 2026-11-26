@@ -616,9 +616,7 @@ fn prepare(
         .into());
     }
     let (source, playback_backend) = playback_facts(snapshot)?;
-    // Both native adapters consume this integer PcmBlock format. SDK client
-    // formats can differ, and remain explicit evidence in the semantic hash.
-    let native = source;
+    let native = requested_native_format(source, output, request, playback_backend.as_ref())?;
     if let Some(backend) = &playback_backend
         && (backend.backend != output.backend
             || std::iter::once(&backend.client_format)
@@ -785,15 +783,43 @@ fn prepare(
         None
     };
     let existing = retirement.accounting.resident.load(Ordering::Acquire);
-    let backend_audio_bytes = playback_backend
+    let current_backend_bytes = playback_backend
         .as_ref()
         .map_or(0, |b| b.audio_storage_bytes);
-    // Core Audio constructs its replacement while the closed output still owns its ring.
-    let backend_audio_peak_bytes = match output.backend {
-        earph_core::control::OutputBackend::CoreAudio => {
-            backend_audio_bytes.checked_mul(2).ok_or(RESOURCE)?
-        }
-        earph_core::control::OutputBackend::Alsa => backend_audio_bytes,
+    let current_native = request.active_native_format.unwrap_or(source);
+    // Both native wrappers retain their Rust-owned staging across stop while opening a replacement.
+    let backend_audio_bytes = if native == current_native {
+        current_backend_bytes
+    } else {
+        let frame_bytes = |format: PcmFormat| {
+            let width = if output.backend == earph_core::control::OutputBackend::CoreAudio
+                && output.route == earph_core::control::OutputRoute::System
+            {
+                4 // AudioQueue consumes Float32 on this route.
+            } else {
+                format.representation().bytes()
+            };
+            (format.channels().count() * width) as u64
+        };
+        current_backend_bytes
+            .checked_mul(frame_bytes(native))
+            .ok_or(RESOURCE)?
+            .div_ceil(frame_bytes(current_native))
+    };
+    let backend_audio_peak_bytes = if native != current_native
+        || output.backend == earph_core::control::OutputBackend::CoreAudio
+    {
+        // Core Audio suspension first reopens the old format before a target change.
+        let overlapping = if output.backend == earph_core::control::OutputBackend::CoreAudio {
+            current_backend_bytes.max(backend_audio_bytes)
+        } else {
+            backend_audio_bytes
+        };
+        current_backend_bytes
+            .checked_add(overlapping)
+            .ok_or(RESOURCE)?
+    } else {
+        backend_audio_bytes
     };
     let existing_route_bytes = source
         .storage_bytes(quantum as u64)
@@ -1140,6 +1166,91 @@ fn retained_pipeline(
         }),
     }
 }
+fn requested_native_format(
+    source: PcmFormat,
+    output: &earph_core::control::OutputConfiguration,
+    request: &GraphJobRequest,
+    backend: Option<&earph_core::session::BackendObservation>,
+) -> Result<PcmFormat, GraphDiagnostic> {
+    // Both native adapters consume this integer PcmBlock format. SDK client
+    // formats can differ, and remain explicit evidence in the semantic hash.
+    let target = request
+        .profile_application
+        .as_ref()
+        .and_then(|p| p.exact_pcm_target);
+    let native = target.unwrap_or(source);
+    let quantizer_target = match request.intent.processing {
+        GraphProcessingRequest::Float64 {
+            output_representation,
+            ..
+        } => output_representation,
+        GraphProcessingRequest::IntegerBypass => None,
+    };
+    if quantizer_target
+        .is_some_and(|width| width != native.representation() || width.integer_bounds().is_err())
+    {
+        return Err(EngineError::new(
+            ErrorCode::FormatUnsupported,
+            "graph quantizer sample representation differs from the selected native output",
+        )
+        .into());
+    }
+    if let Some(target) = target {
+        if output.fidelity == FidelityPolicy::StrictPreservation && source != target {
+            return Err(EngineError::new(
+                ErrorCode::FidelityPolicyConflict,
+                "strict preservation requires the exact PCM target to match the source",
+            )
+            .into());
+        }
+        if target.representation().integer_bounds().is_err() {
+            return Err(EngineError::new(ErrorCode::FormatUnsupported,
+                "the native output adapter cannot submit the exact PCM target sample representation").into());
+        }
+        if output.backend == earph_core::control::OutputBackend::CoreAudio
+            && output.route == earph_core::control::OutputRoute::System
+        {
+            return Err(EngineError::new(
+                ErrorCode::FormatUnsupported,
+                "Core Audio System uses a Float32 client and cannot open this exact PCM representation",
+            ).into());
+        }
+        let graph = &request.intent.graph;
+        let port = graph
+            .nodes
+            .iter()
+            .find(|node| node.id == graph.output)
+            .ok_or(STALE)?
+            .format;
+        let mismatch = if port.sample_rate_hz != target.sample_rate_hz() {
+            Some("authored graph output sample rate differs from the exact PCM target")
+        } else if port.channels != target.channels() {
+            Some("authored graph output channel layout differs from the exact PCM target")
+        } else if (matches!(
+            request.intent.processing,
+            GraphProcessingRequest::IntegerBypass
+        ) && port.precision != target.representation())
+            || (source.representation() != target.representation()
+                && quantizer_target != Some(target.representation()))
+        {
+            Some("authored graph output sample representation differs from the exact PCM target")
+        } else {
+            None
+        };
+        if let Some(message) = mismatch {
+            return Err(EngineError::new(ErrorCode::FormatUnsupported, message).into());
+        }
+        // The present native observation can substantiate an unchanged adapter request.
+        // An explicitly different graph output is negotiated during muted activation.
+        if request.active_native_format.unwrap_or(source) == target {
+            backend
+                .ok_or(STALE)?
+                .verify_exact_pcm_target(output.route, target)?;
+        }
+    }
+    Ok(native)
+}
+
 fn playback_facts(
     snapshot: &SessionSnapshot,
 ) -> Result<(PcmFormat, Option<earph_core::session::BackendObservation>), GraphDiagnostic> {
@@ -1166,7 +1277,7 @@ fn prepared_preview(
         .into_iter()
         .map(|transformation| SignalTransformation::Kernel { transformation })
         .collect();
-    if let GraphProcessingRequest::Float64 { quantization } = request.intent.processing {
+    if let GraphProcessingRequest::Float64 { quantization, .. } = request.intent.processing {
         transformations.insert(0, SignalTransformation::IntegerToFloat64);
         transformations.push(SignalTransformation::SoftwareVolume);
         transformations.push(SignalTransformation::Quantization {
@@ -1179,6 +1290,7 @@ fn prepared_preview(
         transformations.push(SignalTransformation::SoftwareVolume);
     }
     if let Some(backend) = &playback_backend
+        && request.active_native_format.unwrap_or(source) == native
         && backend.client_format.representation != ObservedStreamFormat::from(native).representation
     {
         transformations.push(SignalTransformation::BackendAdapterConversion {

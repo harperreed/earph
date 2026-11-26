@@ -208,6 +208,7 @@ fn graph_identities_share_opaque_id_admission() {
 #[test]
 fn processing_requests_require_explicit_quantization() {
     let request = GraphProcessingRequest::Float64 {
+        output_representation: None,
         quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
     };
     assert_eq!(
@@ -218,7 +219,13 @@ fn processing_requests_require_explicit_quantization() {
         serde_json::from_value::<GraphProcessingRequest>(json!({"kind":"integer_bypass"})).unwrap(),
         GraphProcessingRequest::IntegerBypass
     );
+    let explicit = json!({"kind":"float64", "quantization":"round_ties_away_saturate_no_dither",
+        "output_representation":"signed24"});
+    let selected: GraphProcessingRequest = serde_json::from_value(explicit.clone()).unwrap();
+    assert_eq!(serde_json::to_value(selected).unwrap(), explicit);
     for invalid in [
+        json!({"kind":"float64", "quantization":"round_ties_away_saturate_no_dither","output_representation":"auto"}),
+        json!({"kind":"integer_bypass","output_representation":"signed24"}),
         json!({"kind":"float64"}),
         json!({"kind":"float64", "quantization":"automatic"}),
         json!({"kind":"integer_bypass", "quantization":"round_ties_away_saturate_no_dither"}),

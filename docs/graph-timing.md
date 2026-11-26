@@ -37,12 +37,12 @@ Offline graph capture remains available through `render-graph`.
 
 `graph.validate` now compiles actual serial SRC cuts and exposes their streaming timing facts.
 Validation creates no prepared token or runtime pipeline and leaves playback unchanged.
-Live SRC `graph.prepare` supports explicit float64 processing when the graph returns to the opened native format.
+Standalone live SRC graphs return to the source format. A saved profile may request an explicitly converted native format.
 Preparation uses actual source cancellation and resource admission; activation remains muted and revision-bound.
 
 Backend observations include actual Rust-owned adapter `audio_storage_bytes`.
 Graph resource inspection separates those resident bytes from `backend_audio_peak_bytes`.
-Core Audio's reopen peak includes old and replacement rings together.
-ALSA retains one packing scratch.
+During a format change, both adapters briefly retain the old and replacement staging.
+Core Audio also reopens the old format during suspension. Its peak covers the larger of these overlaps.
 These counts exclude metadata, allocator overhead, RSS, and opaque SDK or kernel storage.
 Storage affects resource admission rather than graph identity.

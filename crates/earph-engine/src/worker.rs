@@ -827,9 +827,10 @@ impl Playback {
         events: &SyncSender<Event>,
     ) -> Result<(), EngineError> {
         let incoming_stream = pipeline.stream_render().is_some();
-        if self.cancelled_stream_source()
-            || (incoming_stream && self.cancel.load(Ordering::Acquire))
-        {
+        let requested_native = pipeline.preview().native_output_format;
+        let change_native = requested_native != self.native_period().header().format;
+        let cancellable = incoming_stream || change_native;
+        if self.cancelled_stream_source() || (cancellable && self.cancel.load(Ordering::Acquire)) {
             // Stop supersedes queued activation. Preserve the old source until native close.
             drop(pipeline);
             return Ok(());
@@ -845,7 +846,6 @@ impl Playback {
             || settings.snapshot.epochs != activation.epochs
             || settings.snapshot.graph_epoch != self.installed_graph_epoch
             || pipeline.preview().source_format != self.format()
-            || pipeline.preview().native_output_format != self.period.header().format
             || pipeline.preview().graph_hash != activation.prepared.preview.graph_hash
         {
             return Err(EngineError::new(
@@ -880,9 +880,7 @@ impl Playback {
             self.remember_control_observation();
         }
         let reset = pipeline.reset(activation.epochs).map_err(render_error);
-        if self.cancelled_stream_source()
-            || (incoming_stream && self.cancel.load(Ordering::Acquire))
-        {
+        if self.cancelled_stream_source() || (cancellable && self.cancel.load(Ordering::Acquire)) {
             drop(pipeline);
             return Ok(());
         }
@@ -909,6 +907,53 @@ impl Playback {
                 "reopened backend differs from prepared graph",
             ));
         }
+        let config = self.settings.snapshot.output.as_ref().ok_or(FAILED)?;
+        if change_native {
+            if self.cancel.load(Ordering::Acquire) {
+                return Ok(());
+            }
+            // Retain the endpoint reservation through close and reopen. The decoded source period stays intact.
+            self.output.stop()?;
+            if self.cancel.load(Ordering::Acquire) {
+                return Ok(());
+            }
+            let mut replacement = output::open_replacing(
+                config,
+                requested_native,
+                activation.epochs,
+                Some(self.output.as_ref()),
+            )?;
+            if self.cancel.load(Ordering::Acquire) {
+                replacement.stop()?;
+                return Ok(());
+            }
+            let actual = replacement.observation()?;
+            if actual.backend != self.backend.backend
+                || actual.device_identity_sha256 != self.backend.device_identity_sha256
+            {
+                return Err(EngineError::new(
+                    ErrorCode::StaleSession,
+                    "reopened output identity differs from the prepared output",
+                ));
+            }
+            if actual.audio_storage_bytes > pipeline.preview().resources.backend_audio_bytes {
+                return Err(EngineError::new(
+                    ErrorCode::ResourceBudgetExceeded,
+                    "exact output staging exceeds the prepared graph budget",
+                ));
+            }
+            self.last_counters = replacement.progress()?;
+            self.output = replacement;
+            self.backend = actual;
+        }
+        if let Some(target) = pipeline
+            .preview()
+            .profile_application
+            .as_ref()
+            .and_then(|p| p.exact_pcm_target)
+        {
+            self.backend.verify_exact_pcm_target(config.route, target)?;
+        }
         self.pipeline = Some(pipeline.activate());
         self.saturation_count = 0;
         self.graph_peak = None;
@@ -916,6 +961,11 @@ impl Playback {
         self.input_peak = None;
         self.output_peak = None;
         self.set_gain()?;
+        let observation = self.observe()?;
+        if change_native && self.cancel.load(Ordering::Acquire) {
+            self.output.stop()?;
+            return Ok(());
+        }
         emit(
             events,
             Event::GraphActivated(GraphActivationAck {
@@ -923,7 +973,7 @@ impl Playback {
                 request_id: activation.request_id,
                 graph_hash: activation.prepared.preview.graph_hash.clone(),
                 activation_frame: self.stream_position,
-                observation: self.observe()?,
+                observation,
                 source_total_frames: self.current.file.total_frames().ok_or(FAILED)?,
             }),
         )?;
@@ -3750,7 +3800,19 @@ pub(crate) mod tests {
         graph: earph_core::graph::GraphDocument,
         source_cancel: Arc<AtomicBool>,
     ) -> (Settings, GraphActivationRequest, PreparedPipeline) {
-        use earph_core::{graph::*, graph_control::*, ids::PreparedGraphId};
+        prepare_profile_activation(settings, observation, graph, source_cancel, None)
+    }
+    #[cfg(target_os = "linux")]
+    fn prepare_profile_activation(
+        settings: &Settings,
+        observation: &PlaybackObservation,
+        graph: earph_core::graph::GraphDocument,
+        source_cancel: Arc<AtomicBool>,
+        target: Option<PcmFormat>,
+    ) -> (Settings, GraphActivationRequest, PreparedPipeline) {
+        use earph_core::{
+            graph::*, graph_control::*, ids::PreparedGraphId, profile_control::*, profiles::*,
+        };
         let mut snapshot = settings.snapshot.clone();
         snapshot.observation = (observation.clone()).into();
         let binding = GraphBinding {
@@ -3765,13 +3827,39 @@ pub(crate) mod tests {
         service
             .submit(
                 GraphJobRequest {
+                    active_native_format: None,
                     renderer_application: None,
-                    profile_application: None,
+                    profile_application: target.map(|target| {
+                        let output = snapshot.output.as_ref().unwrap();
+                        let hash = ProfileObjectHash::try_from("a".repeat(64)).unwrap();
+                        Arc::new(ProfileApplicationBinding {
+                            exact_pcm_target: Some(target),
+                            profile: ProfileCatalogReference {
+                                id: output.profile_id.clone(),
+                                revision: 1,
+                                profile_sha256: hash,
+                            },
+                            device_identity_sha256: None,
+                            volume_mode: output.volume_mode,
+                            fidelity: output.fidelity,
+                            graph_sha256: hash,
+                            source: SourceKind::LocalFile,
+                            effective_policy: snapshot.volume_policy.clone(),
+                            software_gain_db: snapshot.software_gain_db,
+                            latency: ProfileLatencyIntent {
+                                mode: ProfileLatencyMode::Balanced,
+                                max_resident_bytes: 256 << 20,
+                                max_preparation_bytes: 256 << 20,
+                                max_latency_frames: None,
+                            },
+                        })
+                    }),
                     request_id: request_id.clone(),
                     binding: binding.clone(),
                     intent: Arc::new(GraphIntent {
                         graph: Arc::new(graph),
                         processing: GraphProcessingRequest::Float64 {
+                            output_representation: target.map(|f| f.representation()),
                             quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
                         },
                     }),
@@ -4885,6 +4973,47 @@ pub(crate) mod tests {
         }
         assert!(playback.is_none());
         assert!(terminal.is_none());
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn cancelled_width_change_preserves_the_open_source_until_stop() {
+        let (mut current, events, receiver) = prepared_nonzero_source();
+        let observed = current.observe().unwrap();
+        let epochs = current.epochs();
+        let port = serde_json::json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo","precision":"float64","max_quantum_frames":64});
+        let graph=serde_json::from_value(serde_json::json!({"schema_version":1,"nodes":[
+            {"id":"in","kind":{"kind":"input"},"format":port},{"id":"out","kind":{"kind":"output"},"format":port}],
+            "edges":[{"from":"in","to":"out","from_port":0,"to_port":0}],"output":"out"})).unwrap();
+        let source = current.format();
+        let width = if source.representation() == earph_core::audio::PcmRepresentation::Signed16 {
+            earph_core::audio::PcmRepresentation::Signed24
+        } else {
+            earph_core::audio::PcmRepresentation::Signed16
+        };
+        let target = PcmFormat::new(source.sample_rate_hz(), source.channels(), width).unwrap();
+        let (settings, activation, pipeline) = prepare_profile_activation(
+            &current.settings,
+            &observed,
+            graph,
+            current.cancel.clone(),
+            Some(target),
+        );
+        receiver.try_iter().for_each(drop);
+        current.cancel.store(true, Ordering::Release);
+        current
+            .activate_graph(settings, activation, pipeline, &events)
+            .unwrap();
+        assert_eq!(current.epochs(), epochs);
+        assert_eq!(
+            current.output.observation().unwrap(),
+            observed.backend.unwrap()
+        );
+        assert!(current.pipeline.is_none());
+        assert!(
+            receiver
+                .try_iter()
+                .all(|event| !matches!(event, Event::GraphActivated(_)))
+        );
     }
     #[test]
     #[cfg(target_os = "linux")]

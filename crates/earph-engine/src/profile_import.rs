@@ -114,6 +114,7 @@ fn intent(graph: earph_core::graph::GraphDocument) -> Arc<GraphIntent> {
     Arc::new(GraphIntent {
         graph: Arc::new(graph),
         processing: GraphProcessingRequest::Float64 {
+            output_representation: None,
             quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
         },
     })

@@ -297,6 +297,7 @@ fn request(state: &SessionSnapshot, effect: serde_json::Value) -> GraphJobReques
         "edges":[{"from":"in","to":"effect","from_port":0,"to_port":0},{"from":"effect","to":"out","from_port":0,"to_port":0}],"output":"out"
     })).unwrap();
     GraphJobRequest {
+        active_native_format: None,
         renderer_application: None,
         profile_application: None,
         request_id: RequestId::new("job").unwrap(),
@@ -310,6 +311,7 @@ fn request(state: &SessionSnapshot, effect: serde_json::Value) -> GraphJobReques
         intent: Arc::new(GraphIntent {
             graph: Arc::new(document),
             processing: GraphProcessingRequest::Float64 {
+                output_representation: None,
                 quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
             },
         }),
@@ -431,6 +433,121 @@ fn fixed_profile_compiles_prospective_unarmed_policy_without_relaxing_ordinary_g
         retired(&service);
     }
 }
+#[test]
+fn exact_target_requires_native_evidence_at_the_promised_boundary() {
+    use earph_core::{ErrorCode, session::ObservedSampleRepresentation};
+    let state = snapshot();
+    let pcm = state.observation.pcm().unwrap();
+    let mut observed = pcm.backend.clone().unwrap();
+    let target = pcm.format;
+    observed.device_format = None;
+    observed
+        .verify_exact_pcm_target(OutputRoute::System, target)
+        .unwrap();
+    assert_eq!(
+        observed
+            .verify_exact_pcm_target(OutputRoute::DirectHardware, target)
+            .unwrap_err()
+            .code,
+        ErrorCode::DeviceUnavailable
+    );
+    let mut physical = observed.client_format.clone();
+    physical.channels = 1;
+    observed.device_format = Some(physical);
+    observed
+        .verify_exact_pcm_target(OutputRoute::System, target)
+        .unwrap();
+    let error = observed
+        .verify_exact_pcm_target(OutputRoute::DirectHardware, target)
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::FormatUnsupported);
+    assert!(error.message.contains("channel layout"));
+    observed.client_format.representation = ObservedSampleRepresentation::Unknown;
+    assert_eq!(
+        observed
+            .verify_exact_pcm_target(OutputRoute::System, target)
+            .unwrap_err()
+            .code,
+        ErrorCode::FormatUnsupported
+    );
+}
+
+#[test]
+fn system_core_audio_rejects_an_integer_client_target_before_reopen() {
+    let (mut job, mut state) = fixed_profile_request();
+    state.output.as_mut().unwrap().backend = OutputBackend::CoreAudio;
+    let pcm = state.observation.pcm_mut().unwrap();
+    let backend = pcm.backend.as_mut().unwrap();
+    backend.backend = OutputBackend::CoreAudio;
+    backend.client_format.representation =
+        earph_core::session::ObservedSampleRepresentation::Float32;
+    Arc::make_mut(job.profile_application.as_mut().unwrap()).exact_pcm_target =
+        Some(PcmFormat::new(96000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap());
+    let mut service = GraphService::spawn(None).unwrap();
+    service.submit(job, state, active_source()).unwrap();
+    let error = completion(&mut service).result.err().unwrap();
+    assert_eq!(error.code, ErrorCode::FormatUnsupported);
+    assert!(error.message.contains("Float32"));
+}
+
+#[test]
+fn core_audio_narrowing_budgets_the_old_ring_replacement_before_the_new_format() {
+    let mut state = snapshot();
+    let output = state.output.as_mut().unwrap();
+    output.backend = OutputBackend::CoreAudio;
+    output.route = OutputRoute::DirectHardware;
+    let pcm = state.observation.pcm_mut().unwrap();
+    let source = pcm.format;
+    let previous = PcmFormat::new(
+        source.sample_rate_hz(),
+        source.channels(),
+        PcmRepresentation::Signed32,
+    )
+    .unwrap();
+    let backend = pcm.backend.as_mut().unwrap();
+    backend.backend = OutputBackend::CoreAudio;
+    backend.client_format = previous.into();
+    backend.device_format = Some(previous.into());
+    let old_bytes = backend.audio_storage_bytes;
+    let mut job = with_profile(request(&state, serde_json::json!({"kind":"bypass"})));
+    job.active_native_format = Some(previous);
+    Arc::make_mut(job.profile_application.as_mut().unwrap()).exact_pcm_target = Some(source);
+    let mut service = GraphService::spawn(None).unwrap();
+    job.validate_only = true;
+    service
+        .submit(job.clone(), state.clone(), active_source())
+        .unwrap();
+    let preview = completion(&mut service).result.unwrap().preview;
+    assert_eq!(preview.resources.backend_audio_bytes, old_bytes / 2);
+    assert_eq!(preview.resources.backend_audio_peak_bytes, 2 * old_bytes);
+    graph::wait_for_validation_publication(&service);
+    let limits = &mut Arc::make_mut(job.profile_application.as_mut().unwrap()).latency;
+    limits.max_resident_bytes =
+        preview.resources.pipeline_bytes + old_bytes / 2 + source.storage_bytes(64).unwrap() as u64;
+    limits.max_preparation_bytes = preview.resources.aggregate_peak_bytes - 1;
+    service.submit(job, state, active_source()).unwrap();
+    assert_eq!(
+        completion(&mut service).result.err().unwrap().code,
+        ErrorCode::ResourceBudgetExceeded
+    );
+}
+
+#[test]
+fn strict_profile_refuses_an_exact_target_at_a_different_rate() {
+    use earph_core::{ErrorCode, safety::FidelityPolicy};
+    let (mut request, mut state) = fixed_profile_request();
+    state.output.as_mut().unwrap().fidelity = FidelityPolicy::StrictPreservation;
+    let application = Arc::make_mut(request.profile_application.as_mut().unwrap());
+    application.fidelity = FidelityPolicy::StrictPreservation;
+    application.exact_pcm_target =
+        Some(PcmFormat::new(96000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap());
+    let mut service = GraphService::spawn(None).unwrap();
+    service.submit(request, state, active_source()).unwrap();
+    let failure = completion(&mut service).result.err().unwrap();
+    assert_eq!(failure.code, ErrorCode::FidelityPolicyConflict);
+    assert!(failure.message.contains("exact PCM target"));
+}
+
 #[test]
 fn fixed_profile_service_refuses_mode_policy_ramp_headroom_and_cancelled_source() {
     use earph_core::{ErrorCode, safety::*};

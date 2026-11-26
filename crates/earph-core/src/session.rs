@@ -539,6 +539,36 @@ pub struct BackendObservation {
     pub measurement_boundary: &'static str,
     pub preservation: PreservationState,
 }
+impl BackendObservation {
+    /// System routes promise the client format; direct routes also promise the observed device mode.
+    pub fn verify_exact_pcm_target(
+        &self,
+        route: crate::control::OutputRoute,
+        target: PcmFormat,
+    ) -> Result<(), EngineError> {
+        let expected = ObservedStreamFormat::from(target);
+        let check = |actual: &ObservedStreamFormat| {
+            let message = if actual.sample_rate_hz != expected.sample_rate_hz {
+                "opened output sample rate differs from the exact PCM target"
+            } else if actual.channels != expected.channels {
+                "opened output channel layout differs from the exact PCM target"
+            } else if actual.representation != expected.representation {
+                "opened output sample representation differs from the exact PCM target"
+            } else {
+                return Ok(());
+            };
+            Err(EngineError::new(ErrorCode::FormatUnsupported, message))
+        };
+        check(&self.client_format)?;
+        if route == crate::control::OutputRoute::DirectHardware {
+            check(self.device_format.as_ref().ok_or(EngineError::new(
+                ErrorCode::DeviceUnavailable,
+                "exact hardware format requires an observed device mode",
+            ))?)?;
+        }
+        Ok(())
+    }
+}
 #[derive(Debug, Clone)]
 pub struct EngineEvent {
     pub epochs: Epochs,

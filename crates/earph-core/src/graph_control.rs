@@ -470,6 +470,17 @@ impl GraphPreview {
         Ok(bytes)
     }
     pub fn validate(&self) -> Result<(), EngineError> {
+        if self
+            .profile_application
+            .as_ref()
+            .and_then(|a| a.exact_pcm_target)
+            .is_some_and(|target| target != self.native_output_format)
+        {
+            return Err(EngineError::new(
+                ErrorCode::FormatUnsupported,
+                "prepared native output differs from the exact profile target",
+            ));
+        }
         if let Some(nodes) = &self.diagnostic_nodes {
             if nodes.is_empty() || nodes.len() > MAX_GRAPH_NODES {
                 return Err(EngineError::new(
@@ -603,6 +614,8 @@ impl GraphDiagnostic {
 
 #[derive(Debug, Clone)]
 pub struct GraphJobRequest {
+    /// The installed graph's native PCM format, if a graph owns this session.
+    pub active_native_format: Option<PcmFormat>,
     pub renderer_application: Option<Arc<crate::renderer::RendererGraphBinding>>,
     pub profile_application: Option<Arc<crate::profile_control::ProfileApplicationBinding>>,
     pub request_id: RequestId,

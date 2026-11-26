@@ -16,6 +16,8 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+#[path = "support/exact_profile_output.rs"]
+mod exact_profile_output;
 #[path = "support/network_playback.rs"]
 mod network_playback;
 #[path = "support/opened_evidence.rs"]

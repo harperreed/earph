@@ -260,7 +260,11 @@ impl GraphDocument {
 #[serde(tag = "kind", rename_all = "snake_case", from = "ProcessingFields")]
 pub enum GraphProcessingRequest {
     IntegerBypass,
-    Float64 { quantization: QuantizationPolicy },
+    Float64 {
+        quantization: QuantizationPolicy,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output_representation: Option<PcmRepresentation>,
+    },
 }
 
 // Empty struct variants make serde reject fields on integer bypass requests.
@@ -268,13 +272,23 @@ pub enum GraphProcessingRequest {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum ProcessingFields {
     IntegerBypass {},
-    Float64 { quantization: QuantizationPolicy },
+    Float64 {
+        quantization: QuantizationPolicy,
+        #[serde(default)]
+        output_representation: Option<PcmRepresentation>,
+    },
 }
 impl From<ProcessingFields> for GraphProcessingRequest {
     fn from(fields: ProcessingFields) -> Self {
         match fields {
             ProcessingFields::IntegerBypass {} => Self::IntegerBypass,
-            ProcessingFields::Float64 { quantization } => Self::Float64 { quantization },
+            ProcessingFields::Float64 {
+                quantization,
+                output_representation,
+            } => Self::Float64 {
+                quantization,
+                output_representation,
+            },
         }
     }
 }

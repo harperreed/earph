@@ -75,11 +75,15 @@ fn owner_previews_exports_inspects_and_imports_exact_saved_intent() {
     let runtime = support::runtime();
     let owner = EngineOwner::bind(&runtime).unwrap();
     let host = thread::spawn(move || owner.serve().unwrap());
+    let mut targeted = draft();
+    let target = json!({"sample_rate_hz":48000,"channels":"stereo","representation":"signed24"});
+    targeted["output"]["exact_pcm_target"] = target.clone();
     let saved = applied(
         &runtime,
         "create",
-        json!({"method":"profiles.create","id":"desk","draft":draft(),"graph":graph()}),
+        json!({"method":"profiles.create","id":"desk","draft":targeted,"graph":graph()}),
     );
+    assert_eq!(saved["profile"]["output"]["exact_pcm_target"], target);
     let reference = json!({"id":"desk","revision":1,"profile_sha256":saved["profile_sha256"]});
     let preview = applied(
         &runtime,

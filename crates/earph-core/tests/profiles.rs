@@ -370,6 +370,17 @@ fn exact_pcm_target_survives_profile_serialization_without_changing_older_docume
     value["output"]["exact_pcm_target"] = target;
     let targeted = parse(&value).expect("an explicit PCM target belongs to saved profile intent");
     assert_eq!(serde_json::to_value(targeted).unwrap(), value);
+    let mut invalid = value.clone();
+    invalid["output"]["exact_pcm_target"]["representation"] = json!("float64");
+    assert_eq!(
+        serde_json::to_value(parse(&invalid).unwrap()).unwrap(),
+        invalid
+    );
+    for bad_rate in [json!(-1), json!(4_294_967_296_u64)] {
+        invalid = value.clone();
+        invalid["output"]["exact_pcm_target"]["sample_rate_hz"] = bad_rate;
+        assert!(parse(&invalid).is_err());
+    }
     value["output"]["exact_pcm_target"]["sample_rate_hz"] = json!(0);
     assert!(parse(&value).is_err());
 }

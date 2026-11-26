@@ -495,6 +495,11 @@ impl Session {
                     .ok_or(STATE)?;
                 self.graph.job = Some(Job {
                     request: GraphJobRequest {
+                        active_native_format: self
+                            .graph
+                            .active
+                            .as_ref()
+                            .map(|g| g.native_output_format),
                         profile_application: None,
                         renderer_application: None,
                         request_id: command.request_id.clone(),
@@ -902,6 +907,17 @@ impl Session {
             return Err(error);
         }
         if let Some(application) = &activation.request.prepared.preview.profile_application {
+            if let Some(target) = application.exact_pcm_target {
+                let output = self.state.output.as_ref().ok_or(STALE)?;
+                let result = installed
+                    .backend()
+                    .ok_or(STALE)
+                    .and_then(|b| b.verify_exact_pcm_target(output.route, target));
+                if let Err(error) = result {
+                    self.fail_source_graph_activation(id, error, failure_fence.as_ref())?;
+                    return Err(error);
+                }
+            }
             let observed_identity = installed.backend().and_then(|backend| {
                 (backend.backend == OutputBackend::CoreAudio)
                     .then_some(backend.device_identity_sha256)
@@ -1268,6 +1284,7 @@ mod tests {
                     output,
                 }),
                 processing: GraphProcessingRequest::Float64 {
+                    output_representation: None,
                     quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
                 },
             },

@@ -30,6 +30,22 @@ You can save and edit a Low Latency profile with an empty frame limit.
 Set `latency.max_latency_frames` before preparing that profile for activation.
 Zero requires a graph with a known latency of zero frames.
 Its output selector contains backend, route, device ID, and an optional manual setup label.
+The optional `output.exact_pcm_target` names a sample rate, channel layout and sample representation.
+For example, `{"sample_rate_hz":44100,"channels":"stereo","representation":"signed16"}` requests stereo 16-bit PCM at 44.1 kHz.
+Profiles without this field keep the source format.
+Saving, exporting and importing preserve the target as authored.
+
+Strict preservation requires the source and target to match.
+In compatible mode, author the rate or layout conversion in the graph.
+For a different width, also set `processing.output_representation` on the Float64 quantizer.
+All three dimensions must agree before the owner applies the profile.
+Float64 can be saved. The current integer PCM adapters refuse that native output.
+Core Audio System submits Float32 to AudioQueue, so it cannot promise a signed-integer client format.
+
+System routes verify the opened client format. DirectHardware also requires an observed matching device mode.
+Preparation keeps the current native observation. Apply negotiates the new format on the same output while muted.
+A failed reopen terminates playback and requires fresh consent. The previous configured profile remains available.
+
 Its volume fields use integer `software_cap_millidecibels` and optional `hardware_cap_millidecibels` beside `mode`.
 The owner converts these caps into the saved document's dB values.
 The graph payload uses `GraphIntent`: `graph` and `processing`.

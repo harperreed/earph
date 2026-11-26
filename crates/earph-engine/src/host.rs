@@ -1787,6 +1787,7 @@ pub(crate) mod tests {
             Command::GraphPrepare {
                 graph: Arc::new(graph),
                 processing: GraphProcessingRequest::Float64 {
+                    output_representation: None,
                     quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
                 },
             },

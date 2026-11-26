@@ -144,6 +144,7 @@ pub fn preparing(endpoint: &str, device_identity: Option<ProfileObjectHash>) -> 
         Command::GraphPrepare {
             graph: Arc::new(graph),
             processing: GraphProcessingRequest::Float64 {
+                output_representation: None,
                 quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
             },
         },

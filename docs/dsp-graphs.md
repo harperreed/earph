@@ -66,7 +66,10 @@ Ports declare domain, rate, mono/stereo layout, precision, and maximum quantum.
 The implemented nodes include input, output, bypass, gain, integer delay, matrix, sum, meter, PEQ, convolution, and SRC.
 The stream compiler supports explicit serial rate changes around same-rate graph islands.
 Unsupported cycles, cross-rate reconvergence, fields, and implicit conversions reject explicitly.
-Live streaming graphs must return to the already-opened native output format.
+Standalone live graphs use the source format for native output.
+A saved profile can request a different native output with `output.exact_pcm_target`.
+Its graph must explicitly produce the requested rate and layout.
+For an integer width change, the Float64 processing request must name the quantizer destination in `output_representation`.
 Named profile saves retain intent without applying it or granting output permission.
 Profile application, correction provenance imports through the owner, and DSD processing remain separate work.
 See [correction filters](correction-filters.md) for PEQ parameters and the private correction import workflow.
