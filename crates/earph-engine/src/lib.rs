@@ -225,15 +225,17 @@ impl EngineOwner {
             sendspin,
         } = self;
         let _owner_lock = _lock;
-        host::serve(
+        let mut retirement = host::DsdRetirementEvidence::default();
+        let serving = host::serve(
             session,
             listener,
-            runtime,
-            token,
+            (&runtime, &token),
             device_helper,
             renderer,
             sendspin,
-        )
+            &mut retirement,
+        );
+        serving.and(retirement.finish(&runtime, &token))
     }
 }
 

@@ -70,6 +70,7 @@ fn real_owner_persists_queue_and_restarts_paused_without_output() {
     assert_eq!(request(&runtime, &append).unwrap(), applied);
     shutdown(&runtime, id.clone(), 1);
     thread.join().unwrap();
+    assert!(!runtime.join("dsd-retirement-recovery.json").exists());
     let old_files: Vec<_> = fs::read_dir(&runtime)
         .unwrap()
         .map(|entry| entry.unwrap().path())

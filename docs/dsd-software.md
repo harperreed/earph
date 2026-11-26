@@ -131,7 +131,8 @@ Failed takeover keeps the old source's accepted prefix and close error in one bo
 Cancellation before the replacement request dequeues uses the same record.
 The host adopts that immutable record before sending its distinct retirement acknowledgement.
 Current-source acknowledgements cannot release historical evidence, even when their token values match.
-A failed diagnostic write retains evidence through host lifetime, without durable storage across owner exit.
+If stderr cannot confirm delivery at exit, the owner preserves the newest unreported close in its private runtime.
+See [operational storage](operational-storage.md#recovering-an-unreported-dsd-close) for the file and its recovery limits.
 
 Cursor unit tests cover zero and partial progress without claiming native short-write or `EAGAIN` evidence.
 File-to-null may accept every offered span; caller-selected small spans do not establish native short writes.

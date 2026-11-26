@@ -36,21 +36,20 @@ const IO: EngineError = EngineError::new(
 pub(crate) fn serve(
     mut session: Session,
     listener: UnixListener,
-    directory: PathBuf,
-    token: String,
+    (directory, token): (&std::path::Path, &str),
     device_helper: Option<crate::DeviceDiscoveryHelper>,
     mut renderer: Option<crate::renderer::RendererRuntime>,
     mut sendspin: Option<crate::sendspin_runtime::SendspinRuntime>,
+    dsd_retirement: &mut DsdRetirementEvidence,
 ) -> Result<(), EngineError> {
     let server = ipc::Server::spawn(listener)?;
-    let mut graphs = GraphJobs::spawn(directory.clone())?;
-    let mut artifacts = crate::profiles::ArtifactJobs::spawn(directory.clone());
-    let mut devices = crate::devices::DeviceJobs::spawn(device_helper, directory.clone())?;
+    let mut graphs = GraphJobs::spawn(directory.to_path_buf())?;
+    let mut artifacts = crate::profiles::ArtifactJobs::spawn(directory.to_path_buf());
+    let mut devices = crate::devices::DeviceJobs::spawn(device_helper, directory.to_path_buf())?;
     // Worker pipelines must retire before the preparation service shuts down.
     let mut worker = Worker::spawn();
     let mut terminal_acknowledgement = None;
     let mut retirement_acknowledgement = None;
-    let mut dsd_retirement = DsdRetirementEvidence::default();
     let clock = Instant::now();
     let live_binding = Arc::new(std::sync::Mutex::new(None));
     let mut network_retirement = None;
@@ -112,7 +111,7 @@ pub(crate) fn serve(
                         |staged| {
                             let bytes = serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
                             runtime::write_checkpoint(
-                                &directory,
+                                directory,
                                 &format!("{token}-graph-{}", staged.snapshot().revision),
                                 &bytes,
                             )
@@ -130,7 +129,7 @@ pub(crate) fn serve(
                         |staged| {
                             let bytes = serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
                             runtime::write_checkpoint(
-                                &directory,
+                                directory,
                                 &format!("{token}-graph-{}", staged.snapshot().revision),
                                 &bytes,
                             )
@@ -213,7 +212,7 @@ pub(crate) fn serve(
         if session.shutdown_requested() && session.closing_network_source().is_none() {
             devices.cancel();
             artifacts.cancel(&mut session);
-            artifacts.poll(&mut session, monotonic(&clock), &directory, &token)?;
+            artifacts.poll(&mut session, monotonic(&clock), directory, token)?;
             let resources = graphs.service.resources();
             if session.pending_local_stop_request().is_none()
                 && devices.is_idle()
@@ -230,7 +229,6 @@ pub(crate) fn serve(
                     .is_none_or(|sendspin| sendspin.is_idle() || sendspin.retirement_overdue())
             {
                 stop_handoffs.finish(&server.requests);
-                dsd_retirement.finish();
                 return Ok(());
             }
         }
@@ -244,7 +242,7 @@ pub(crate) fn serve(
             );
         }
         graphs.poll(&mut session, monotonic(&clock))?;
-        artifacts.poll(&mut session, monotonic(&clock), &directory, &token)?;
+        artifacts.poll(&mut session, monotonic(&clock), directory, token)?;
         if let Some(renderer) = renderer.as_mut()
             && let Some((command, binding)) =
                 renderer.next_graph_command(&session, monotonic(&clock))
@@ -255,8 +253,8 @@ pub(crate) fn serve(
                 graphs: &mut graphs,
                 artifacts: &mut artifacts,
                 devices: &mut devices,
-                directory: &directory,
-                token: &token,
+                directory,
+                token,
                 clock: &clock,
                 live_binding: &live_binding,
                 network_retirement: &mut network_retirement,
@@ -285,8 +283,8 @@ pub(crate) fn serve(
                                 graphs: &mut graphs,
                                 artifacts: &mut artifacts,
                                 devices: &mut devices,
-                                directory: &directory,
-                                token: &token,
+                                directory,
+                                token,
                                 clock: &clock,
                                 live_binding: &live_binding,
                                 network_retirement: &mut network_retirement,
@@ -312,7 +310,7 @@ pub(crate) fn serve(
                     renderer.subscription(&mut session, pending, monotonic(&clock), |staged| {
                         let bytes = serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
                         runtime::checkpoint_transaction(
-                            &directory,
+                            directory,
                             &format!("{token}-{}", staged.snapshot().revision),
                             &bytes,
                             || Ok(()),
@@ -342,8 +340,8 @@ pub(crate) fn serve(
                     graphs: &mut graphs,
                     artifacts: &mut artifacts,
                     devices: &mut devices,
-                    directory: &directory,
-                    token: &token,
+                    directory,
+                    token,
                     clock: &clock,
                     live_binding: &live_binding,
                     network_retirement: &mut network_retirement,
@@ -1079,14 +1077,20 @@ fn write_retirement(
     sink: &mut impl std::io::Write,
     failure: &DsdRetirementFailure,
 ) -> std::io::Result<()> {
-    let mut bytes = serde_json::to_vec(&serde_json::json!({"dsd_retirement_failure": failure}))?;
-    bytes.push(b'\n');
-    sink.write_all(&bytes)?;
+    sink.write_all(&retirement_bytes(failure)?)?;
     sink.flush()
 }
 
+fn retirement_bytes(failure: &DsdRetirementFailure) -> std::io::Result<Vec<u8>> {
+    let mut bytes = serde_json::to_vec(&serde_json::json!({"dsd_retirement_failure": failure}))?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
 #[derive(Default)]
-struct DsdRetirementEvidence {
+pub(crate) struct DsdRetirementEvidence {
+    // The worker keeps this newer failure until the current write permits exact acknowledgement.
+    deferred: Option<Arc<DsdRetirementFailure>>,
     failure: Option<Arc<DsdRetirementFailure>>,
     pending: Option<std::sync::mpsc::Receiver<bool>>,
     retry_after: Option<Instant>,
@@ -1101,10 +1105,17 @@ impl DsdRetirementEvidence {
             if current.token == failure.token {
                 return Arc::ptr_eq(current, &failure);
             }
+            if let Some(deferred) = &self.deferred
+                && !Arc::ptr_eq(deferred, &failure)
+            {
+                return false;
+            }
             if !self.reported {
+                self.deferred.get_or_insert(failure);
                 return false;
             }
         }
+        self.deferred = None;
         self.failure = Some(failure);
         self.reported = false;
         true
@@ -1154,13 +1165,31 @@ impl DsdRetirementEvidence {
         }
         self.retry_after = Some(now + Duration::from_secs(1));
     }
-    fn finish(&mut self) {
+    fn await_report(&mut self) {
         // Give a ready sink its acknowledgement at shutdown. A stuck sink cannot retain the owner.
         if let Some(written) = self.pending.take() {
             self.reported = written
                 .recv_timeout(crate::transport::DEADLINE)
                 .unwrap_or(false);
         }
+    }
+    pub(crate) fn finish(
+        &mut self,
+        directory: &std::path::Path,
+        token: &str,
+    ) -> Result<(), EngineError> {
+        self.await_report();
+        // A blocked older write still leaves the newer worker-owned close unreported.
+        let latest = self
+            .deferred
+            .as_ref()
+            .or_else(|| self.failure.as_ref().filter(|_| !self.reported));
+        if let Some(failure) = latest {
+            let bytes = retirement_bytes(failure).map_err(|_| IO)?;
+            let directory = runtime::directory(directory, false)?;
+            runtime::write_atomic(&directory, "dsd-retirement-recovery.json", token, &bytes)?;
+        }
+        Ok(())
     }
 }
 fn observation(
@@ -1581,26 +1610,19 @@ pub(crate) mod tests {
         assert_eq!(closed.phase, SendspinTransportPhase::Closed);
         assert_eq!((closed.server_volume, closed.server_muted), (40, true));
     }
-    #[test]
-    fn held_retirement_writer_leaves_the_owner_free_and_reports_the_exact_record() {
+    fn close_failure(generation: u64) -> Arc<DsdRetirementFailure> {
         use earph_core::{
             audio::ChannelLayout,
             dop::*,
             ids::{QueueEntryId, SessionId},
         };
-        use std::{
-            io::{Read, Write},
-            os::unix::net::UnixStream,
-            sync::mpsc,
-            thread,
-        };
         let entry = QueueEntryId::new("retired").unwrap();
         let epochs = Epochs {
-            session: 1,
+            session: generation,
             stream: 2,
         };
         let format = DsdSourceFormat::new(2_822_400, ChannelLayout::Stereo).unwrap();
-        let failure = Arc::new(DsdRetirementFailure {
+        Arc::new(DsdRetirementFailure {
             token: SourceTerminalToken {
                 owner_id: None,
                 session_id: SessionId::new("local").unwrap(),
@@ -1629,7 +1651,103 @@ pub(crate) mod tests {
                 qualification: DsdQualification::Unverified,
                 completion_basis: None,
             }),
-        });
+        })
+    }
+
+    fn private_recovery_runtime() -> PathBuf {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap();
+        let path = std::path::Path::new("/tmp").join(format!(
+            "ed-{:x}-{:x}",
+            std::process::id(),
+            now.as_nanos()
+        ));
+        runtime::directory(&path, true).unwrap()
+    }
+
+    #[test]
+    fn owner_exit_preserves_the_exact_newest_unreported_dsd_close_in_its_private_runtime() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = private_recovery_runtime();
+        let path = directory.join("dsd-retirement-recovery.json");
+        let first = close_failure(1);
+        let newest = close_failure(2);
+        let mut history = DsdRetirementEvidence::default();
+        assert!(history.adopt(first));
+        let (writer, receiver) = std::sync::mpsc::sync_channel(1);
+        history.poll(Instant::now(), || Some(&writer));
+        let refused = receiver.try_recv().unwrap();
+        assert!(!history.adopt(newest.clone()));
+        refused.written.send(false).unwrap();
+        history.finish(&directory, "owner").unwrap();
+        let bytes =
+            std::fs::read(&path).expect("the newest unreported DSD close must survive owner exit");
+        let mut expected = Vec::new();
+        write_retirement(&mut expected, &newest).unwrap();
+        assert_eq!(bytes, expected);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        // Normal startup leaves this historical observation independent of the queue and output.
+        let restarted = crate::EngineOwner::bind(&directory).unwrap();
+        assert!(restarted.session.snapshot().source.is_none());
+        assert!(!restarted.session.snapshot().output_consented);
+        drop(restarted);
+        let mut delivered = DsdRetirementEvidence::default();
+        assert!(delivered.adopt(close_failure(3)));
+        let sender = retirement_writer(Vec::new()).unwrap();
+        delivered.poll(Instant::now(), || Some(&sender));
+        delivered.finish(&directory, "reported").unwrap();
+        assert!(delivered.reported);
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn unconfirmed_close_survives_a_stalled_sink_and_unsafe_destination_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = private_recovery_runtime();
+        let path = directory.join("dsd-retirement-recovery.json");
+        let failure = close_failure(4);
+        let mut history = DsdRetirementEvidence::default();
+        assert!(history.adopt(failure.clone()));
+        let (writer, receiver) = std::sync::mpsc::sync_channel(1);
+        history.poll(Instant::now(), || Some(&writer));
+        // Keep the receipt sender alive through the normal shutdown deadline.
+        let pending = receiver.try_recv().unwrap();
+        history.finish(&directory, "timeout").unwrap();
+        assert!(!history.reported);
+        assert!(pending.written.try_send(true).is_err());
+        let mut expected = Vec::new();
+        write_retirement(&mut expected, &failure).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), expected);
+        let protected = directory.join("retained");
+        std::fs::rename(&path, &protected).unwrap();
+        std::os::unix::fs::symlink(&protected, &path).unwrap();
+        assert_eq!(
+            history.finish(&directory, "unsafe").unwrap_err().code,
+            ErrorCode::AuthDenied
+        );
+        assert_eq!(std::fs::read(protected).unwrap(), expected);
+        let exposed = private_recovery_runtime();
+        std::fs::set_permissions(&exposed, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            history.finish(&exposed, "changed").unwrap_err().code,
+            ErrorCode::AuthDenied
+        );
+        assert!(!exposed.join("dsd-retirement-recovery.json").exists());
+    }
+
+    #[test]
+    fn held_retirement_writer_leaves_the_owner_free_and_reports_the_exact_record() {
+        use std::{
+            io::{Read, Write},
+            os::unix::net::UnixStream,
+            sync::mpsc,
+            thread,
+        };
+        let failure = close_failure(1);
         let mut history = DsdRetirementEvidence::default();
         assert!(history.adopt(failure.clone()));
         let expected = serde_json::to_value(&*failure).unwrap();
@@ -1711,8 +1829,15 @@ pub(crate) mod tests {
             .unwrap();
         let failed_writer = retirement_writer(full).unwrap();
         history.poll(Instant::now(), || Some(&failed_writer));
-        history.finish();
+        let runtime = private_recovery_runtime();
+        history.finish(&runtime, "full").unwrap();
         assert!(!history.reported);
+        let mut exact = Vec::new();
+        write_retirement(&mut exact, &failure).unwrap();
+        assert_eq!(
+            std::fs::read(runtime.join("dsd-retirement-recovery.json")).unwrap(),
+            exact
+        );
         assert_eq!(history.failure.as_ref().unwrap().error, failure.error);
         assert!(history.adopt(failure.clone()));
         let next: DsdRetirementFailure = DsdRetirementFailure {
@@ -1749,7 +1874,7 @@ pub(crate) mod tests {
         let file = std::fs::File::create(&path).unwrap();
         let file_writer = retirement_writer(file).unwrap();
         history.poll(Instant::now(), || Some(&file_writer));
-        history.finish();
+        history.await_report();
         assert!(history.reported);
         let report: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
