@@ -276,6 +276,10 @@
       {
         "record": "docs/evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1662,6 +1666,10 @@
       {
         "record": "docs/evidence/desktop/native-diagnostics-macos-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2070,6 +2078,10 @@
       {
         "record": "docs/evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2195,6 +2207,10 @@
       },
       {
         "record": "docs/evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2372,6 +2388,10 @@
       {
         "record": "docs/evidence/desktop/native-diagnostics-macos-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2421,6 +2441,10 @@
       },
       {
         "record": "docs/evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
         "scope": "scoped"
       }
     ],

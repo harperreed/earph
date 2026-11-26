@@ -150,7 +150,8 @@
         "evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "evidence/foundation/held-progress-source-retirement-linux-20261126.json",
-        "evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json"
+        "evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
+        "evidence/release/queue-fence-and-fault-writer-linux-20261126.json"
       ]
     },
     {
@@ -1348,7 +1349,8 @@
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "evidence/desktop/queue-read-fence-macos-20261126.json",
-        "evidence/desktop/native-diagnostics-macos-20261126.json"
+        "evidence/desktop/native-diagnostics-macos-20261126.json",
+        "evidence/release/queue-fence-and-fault-writer-linux-20261126.json"
       ]
     },
     {
@@ -1813,7 +1815,8 @@
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
-        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "evidence/release/queue-fence-and-fault-writer-linux-20261126.json"
       ]
     },
     {
@@ -1970,7 +1973,8 @@
         "evidence/foundation/held-pcm-progress-reader-linux-20261126.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "evidence/foundation/held-progress-source-retirement-linux-20261126.json",
-        "evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json"
+        "evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
+        "evidence/release/queue-fence-and-fault-writer-linux-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
@@ -2723,7 +2727,8 @@
         "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "evidence/desktop/queue-read-fence-macos-20261126.json",
-        "evidence/desktop/native-diagnostics-macos-20261126.json"
+        "evidence/desktop/native-diagnostics-macos-20261126.json",
+        "evidence/release/queue-fence-and-fault-writer-linux-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -2774,7 +2779,8 @@
         "evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
-        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json"
+        "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "evidence/release/queue-fence-and-fault-writer-linux-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
