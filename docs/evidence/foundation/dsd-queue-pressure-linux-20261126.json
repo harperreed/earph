@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-queue-pressure-linux-20261126",
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "test_source_commit": "ca2399340dee6a4c83010f8c1d9b1ef12382e54f",
+  "procedure": "On Linux run cargo test --locked -p earph-engine --lib shutdown_preserves_a_full_dsd_queue_and_its_bound_stop -- --test-threads=1. The test starts its child in a private ALSA configuration with a file output.",
+  "host_event_capacity": 1024,
+  "prepared_entries": 256,
+  "prior_stop_epochs_checked": 1023,
+  "ordered_events_checked": 1285,
+  "checks": [
+    "Hold every event until the worker has exited. Read the prior Stop epochs in order, followed by all prepared item IDs at the source epochs.",
+    "Read the active item's format, successor reservation, successor format and source-ready event in order.",
+    "Verify RESOURCE_BUDGET_EXCEEDED at zero source bits and no open output. Match the terminal token to the original source and final entry. Verify the same token and error on the exact outstanding Stop request.",
+    "Read through channel disconnection. Verify that no output file exists."
+  ],
+  "verification": {
+    "focused_child_passed": 1,
+    "focused_child_log_sha256": "fac4285c3c2b9b037c16e360b9500ec6173cb6afae5ecb9168843e1c7ca987da",
+    "cargo_test_log_sha256": "dd9bb3888b893dbae84f248ffd9e5335b476c48113bf4f4cc508b74d3a171c4e",
+    "engine_all_targets_strict_clippy_log_sha256": "6c8c55971496c2bef98bbf2022e2fbe75e8aad27ded1192e792c76111f0841c1"
+  },
+  "limits": [
+    "Pressure arose during preparation before native playback. The case measures event retention and bounded shutdown. Native callback timing and active DSD output under pressure require separate observations."
+  ]
+}
