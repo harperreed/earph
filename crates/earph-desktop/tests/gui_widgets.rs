@@ -194,6 +194,57 @@ fn action(
 }
 
 #[test]
+fn queue_shows_track_names_and_reveals_their_exact_details_on_request() {
+    use earph_core::{control::Command, ids::RequestId};
+    use earph_desktop::Request;
+    let owner = Owner::start();
+    let path = owner.runtime.join("Night train.flac");
+    let append = Request::mutation(
+        RequestId::new(unique()).unwrap(),
+        &owner.state(),
+        Command::QueueAppend {
+            path: path.to_str().unwrap().into(),
+        },
+    )
+    .unwrap();
+    owner.client().request(&append).unwrap();
+    let mut controller = GuiController::new();
+    controller.handle(UiIntent::Attach {
+        runtime: owner.runtime.to_str().unwrap().into(),
+    });
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !controller.queue_edit_available() {
+        controller.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(2));
+    }
+    let entry_id = controller.queue().unwrap().entries[0].id.clone();
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(controller);
+    let first = draw_frame(&context, &mut app, vec![]);
+    let click = |tree: &egui::accesskit::TreeUpdate, label| {
+        action(
+            tree,
+            named(tree, label),
+            egui::accesskit::Action::Click,
+            None,
+        )
+    };
+    let queue = draw_frame(&context, &mut app, vec![click(&first, "Queue")]);
+    named(&queue, "1. Night train.flac");
+    named(&queue, "Queued");
+    assert!(!queue.nodes.iter().any(|(_, node)| {
+        node.label().or_else(|| node.value()).is_some_and(|text| {
+            text.contains(entry_id.as_str()) || text.contains(path.to_str().unwrap())
+        })
+    }));
+    let details = draw_frame(&context, &mut app, vec![click(&queue, "Track details")]);
+    named(&details, path.to_str().unwrap());
+    named(&details, &format!("Queue ID: {}", entry_id.as_str()));
+}
+
+#[test]
 fn dropping_files_and_a_folder_appends_their_tracks_in_order_without_starting_audio() {
     check_drop(ImportChange::None);
 }

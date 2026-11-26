@@ -2,7 +2,11 @@
 // ABOUTME: Starts a selected track only when the listener presses Play on an approved output.
 use super::{GuiApp, UiIntent, app::field};
 use crate::TransportView;
-use earph_core::control::{Command, SourceKind};
+use earph_core::{
+    ErrorCode,
+    control::{Command, SourceKind},
+    queue::PreparationStatus,
+};
 use eframe::egui;
 use std::{path::Path, sync::Arc};
 
@@ -65,29 +69,29 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             command = Some(Command::QueueSelect { id: None });
         }
     });
-    if app.controller.queue_stale() {
-        ui.label("Queue is stale or awaiting its owner/revision fence.");
-    }
     if let Some(queue) = app.controller.queue() {
-        ui.label(format!(
-            "{} entries. Selected: {}",
-            queue.total,
-            queue.selected.as_ref().map_or("none", |id| id.as_str())
-        ));
+        if app.controller.queue_stale() {
+            ui.label("Refreshing queue…");
+        }
+        let unit = if queue.total == 1 { "track" } else { "tracks" };
+        ui.label(format!("{} {unit}", queue.total));
         for (index, entry) in queue.entries.iter().enumerate() {
             ui.push_id(entry.id.as_str(), |ui| {
                 ui.group(|ui| {
                     let name = Path::new(&entry.path)
                         .file_name()
                         .map_or_else(|| entry.path.clone(), |p| p.to_string_lossy().into_owned());
-                    ui.label(format!("{}: {} ({})", index + 1, name, entry.id.as_str()));
-                    ui.label(format!("Preparation: {:?}", entry.status));
+                    ui.strong(format!("{}. {name}", index + 1));
+                    ui.label(track_status(entry.status));
+                    if queue.selected.as_ref() == Some(&entry.id) {
+                        ui.label("Selected");
+                    }
                     if let Some(state) = app.controller.state() {
                         if state.active_entry_id.as_ref() == Some(&entry.id) {
-                            ui.label("Active entry");
+                            ui.label("Current track");
                         }
                         if state.reserved_next_entry_id.as_ref() == Some(&entry.id) {
-                            ui.label("Reserved next entry");
+                            ui.label("Up next");
                         }
                     }
                     ui.horizontal_wrapped(|ui| {
@@ -129,14 +133,18 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
                             });
                         }
                     });
-                    ui.collapsing("Local path", |ui| {
+                    ui.collapsing("Track details", |ui| {
                         ui.label(&entry.path);
+                        ui.label(format!("Queue ID: {}", entry.id.as_str()));
+                        ui.label(format!("Preparation: {:?}", entry.status));
                     });
                 });
             });
         }
+    } else if app.controller.attached() {
+        ui.label("Loading queue…");
     } else {
-        ui.label("No fenced queue observation yet.");
+        ui.label("Connect to see your queue.");
     }
     if let Some(command) = command
         && let Some(state) = app.controller.queue_basis()
@@ -145,6 +153,23 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             basis: Arc::new(state.clone()),
             command,
         });
+    }
+}
+
+fn track_status(status: PreparationStatus) -> &'static str {
+    match status {
+        PreparationStatus::Unprepared => "Queued",
+        PreparationStatus::Ready { .. } => "Ready",
+        PreparationStatus::DsdReady { .. } => "DSD file",
+        PreparationStatus::Failed { code } => match code {
+            ErrorCode::AssetInvalid => "Couldn’t read this file",
+            ErrorCode::FormatUnsupported => "Unsupported audio format",
+            ErrorCode::DeviceUnavailable | ErrorCode::OutputFault => "Audio output unavailable",
+            ErrorCode::FidelityPolicyConflict => {
+                "Audio format conflicts with the playback settings"
+            }
+            _ => "Couldn’t play this track",
+        },
     }
 }
 

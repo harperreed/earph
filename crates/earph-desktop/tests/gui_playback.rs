@@ -470,6 +470,13 @@ fn missing_source_fails_without_an_unmute_or_a_generic_receipt_message() {
     });
     let message = p.gui.error().unwrap();
     assert!(message.contains("File not found"), "{message}");
+    let labels = common::widgets::view_labels(p.owner.runtime.to_str().unwrap(), "Queue");
+    assert!(labels.iter().any(|label| label.ends_with(". missing.wav")));
+    assert!(
+        labels
+            .iter()
+            .any(|label| label == "Couldn’t read this file")
+    );
     assert!(
         !p.gui
             .receipts()

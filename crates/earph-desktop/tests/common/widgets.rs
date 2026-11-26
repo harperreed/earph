@@ -1,4 +1,4 @@
-// ABOUTME: Reads the actual Signal Path widget tree after attaching to a test-owned engine.
+// ABOUTME: Reads a desktop view's widget tree after attaching to a test-owned engine.
 // ABOUTME: Uses normal GUI observation and navigation without sending playback mutations.
 use earph_desktop::gui::{GuiApp, GuiController, UiIntent};
 use eframe::egui;
@@ -8,6 +8,10 @@ use std::{
 };
 
 pub fn signal_path_labels(runtime: &str) -> Vec<String> {
+    view_labels(runtime, "Signal Path / Recovery")
+}
+
+pub fn view_labels(runtime: &str, view: &str) -> Vec<String> {
     let mut controller = GuiController::new();
     controller.handle(UiIntent::Attach {
         runtime: runtime.into(),
@@ -28,16 +32,14 @@ pub fn signal_path_labels(runtime: &str) -> Vec<String> {
         .nodes
         .iter()
         .find(|(_, node)| {
-            node.role() == egui::accesskit::Role::RadioButton
-                && node.label() == Some("Signal Path / Recovery")
+            node.role() == egui::accesskit::Role::RadioButton && node.label() == Some(view)
         })
         .or_else(|| {
             tree.nodes.iter().find(|(_, node)| {
-                node.role() != egui::accesskit::Role::TextRun
-                    && node.label() == Some("Signal Path / Recovery")
+                node.role() != egui::accesskit::Role::TextRun && node.label() == Some(view)
             })
         })
-        .expect("Signal Path navigation must exist")
+        .unwrap_or_else(|| panic!("Missing navigation to {view}"))
         .0;
     let event = egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
         action: egui::accesskit::Action::Click,
