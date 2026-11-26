@@ -106,7 +106,22 @@ mod timing_tests {
     }
 }
 
+/// A query can outlive playback; the weak lifetime retains no native stream or reservation.
+#[derive(Clone)]
+pub struct DriverGainLease {
+    pub node: Option<DriverGainNode>,
+    lifetime: std::sync::Weak<()>,
+}
+impl DriverGainLease {
+    pub fn is_current(&self) -> bool {
+        self.lifetime.strong_count() != 0
+    }
+}
+
 pub struct AlsaOutput {
+    // Drop the lifetime before the PCM, including on an implicit close.
+    gain_lifetime: Option<std::sync::Arc<()>>,
+    gain_node: Option<DriverGainNode>,
     pcm: Option<native::Pcm>,
     /// The stream that a native underrun failed. Only `recover_underrun` uses it again.
     underrun: Option<native::Pcm>,
@@ -135,6 +150,15 @@ impl AlsaOutput {
         let pcm = native::Pcm::open(&request)?;
         let observed = pcm.configure(&request)?;
         let identity = pcm.identity()?;
+        let gain_node = if request.route == Route::DirectHardware
+            && observed.format.sample_rate_hz() == 48_000
+            && observed.format.channels() == ChannelLayout::Stereo
+            && observed.format.representation() == PcmRepresentation::Signed16
+        {
+            identity.as_ref().and_then(|id| pcm.gain_node(id))
+        } else {
+            None
+        };
         let report = OpenReport {
             schema_version: 1,
             pcm_type: pcm.type_name(),
@@ -151,6 +175,8 @@ impl AlsaOutput {
             requested: request,
         };
         Ok(Self {
+            gain_lifetime: None,
+            gain_node,
             pcm: Some(pcm),
             underrun: None,
             underruns: 0,
@@ -181,6 +207,19 @@ impl AlsaOutput {
         self.pcm
             .as_ref()?
             .read_driver_gain(self.report.identity.as_ref()?, self.epochs)
+    }
+    /// Captures an expiring query scope without duplicating the PCM or doing control I/O.
+    pub fn driver_gain_lease(&mut self) -> Option<DriverGainLease> {
+        if self.report.requested.route != Route::DirectHardware || self.pcm.is_none() {
+            return None;
+        }
+        let lifetime = self
+            .gain_lifetime
+            .get_or_insert_with(|| std::sync::Arc::new(()));
+        Some(DriverGainLease {
+            node: self.gain_node,
+            lifetime: std::sync::Arc::downgrade(lifetime),
+        })
     }
     pub fn submitted_frames(&self) -> u64 {
         self.submitted_frames
@@ -339,6 +378,7 @@ impl AlsaOutput {
 
     /// Fails the output. Every caller sees a closed stream until an explicit underrun recovery.
     fn fail(&mut self, error: &AlsaError) {
+        self.gain_lifetime = None;
         self.state = OutputState::Failed;
         // ALSA reports a playback underrun as EPIPE and keeps that stream open.
         if let Some(pcm) = self.pcm.take()
@@ -388,6 +428,7 @@ impl AlsaOutput {
         }
     }
     pub fn stop(&mut self) -> Result<(), AlsaError> {
+        self.gain_lifetime = None;
         let result = self.pcm.as_ref().map_or(Ok(()), native::Pcm::stop);
         if result.is_err() || self.state == OutputState::Failed {
             self.state = OutputState::Failed;
@@ -400,6 +441,7 @@ impl AlsaOutput {
     }
     /// Drops pending frames and reprepares the same endpoint for an explicit new epoch.
     pub fn suspend(&mut self, epochs: Epochs) -> Result<OutputProgress, AlsaError> {
+        self.gain_lifetime = None;
         let progress = self.progress()?;
         let result = self
             .pcm
@@ -442,6 +484,7 @@ impl AlsaOutput {
             });
         match result {
             Ok(DrainProgress::Complete) => {
+                self.gain_lifetime = None;
                 self.state = OutputState::Stopped;
                 self.pcm.take();
                 Ok(DrainProgress::Complete)

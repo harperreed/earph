@@ -141,6 +141,9 @@ pub(super) enum Sample {
 
 // One worker publishes and invalidates samples. The host only takes them.
 pub(crate) struct LocalProgress {
+    /// Fences a gain query admitted before a native reopen or reprepare reached the worker.
+    #[cfg(target_os = "linux")]
+    pub(crate) native_generation: std::sync::atomic::AtomicU64,
     pub(super) slot: Mutex<Option<(Epochs, Sample)>>,
     valid: AtomicBool,
 }
@@ -151,6 +154,8 @@ impl Default for LocalProgress {
         drop(slot.try_lock().expect("new progress slot is uncontended"));
         Self {
             slot,
+            #[cfg(target_os = "linux")]
+            native_generation: std::sync::atomic::AtomicU64::new(0),
             valid: AtomicBool::new(false),
         }
     }

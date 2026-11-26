@@ -194,6 +194,7 @@ pub enum ResultView {
     Capabilities(CapabilitiesView),
     Queue(QueueView),
     Devices(Arc<DeviceQueryResultView>),
+    DeviceDriverGain(Arc<earph_core::devices::DeviceDriverGain>),
     DeviceEvidence(Arc<earph_core::devices::DeviceEvidenceRead>),
     OpenedDeviceEvidence(Arc<earph_core::devices::OpenedDeviceRead>),
     ExercisedDeviceEvidence(Arc<earph_core::devices::ExercisedDeviceRead>),

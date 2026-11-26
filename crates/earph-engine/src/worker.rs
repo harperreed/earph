@@ -109,6 +109,8 @@ impl StopRequest {
     }
 }
 pub(crate) enum Action {
+    #[cfg(target_os = "linux")]
+    ReadDriverGain(crate::devices::GainClaim),
     StartNetwork {
         settings: Settings,
         context: Arc<earph_core::network_source::NetworkSourceContext>,
@@ -789,6 +791,8 @@ impl Playback {
             counters: last_counters,
             period,
         } = Self::open_output(&settings, format, base, None)?;
+        #[cfg(target_os = "linux")]
+        progress.native_generation.fetch_add(1, Ordering::AcqRel);
         let gain = GainRamp::new(format)?;
         let declared_format = SourceFormatFact::from_option(
             match &current.as_ref().ok_or(FAILED)?.file {
@@ -1053,6 +1057,10 @@ impl Playback {
                 ));
             }
             self.last_counters = replacement.progress()?;
+            #[cfg(target_os = "linux")]
+            self.progress
+                .native_generation
+                .fetch_add(1, Ordering::AcqRel);
             self.output = replacement;
             self.backend = actual;
         }
@@ -1291,6 +1299,10 @@ impl Playback {
                 return Err(error);
             }
         };
+        #[cfg(target_os = "linux")]
+        self.progress
+            .native_generation
+            .fetch_add(1, Ordering::AcqRel);
         self.output = opened.output;
         self.backend = opened.backend;
         self.last_counters = opened.counters;
@@ -1528,6 +1540,10 @@ impl Playback {
             if position.is_some() {
                 return Err(ENDED);
             }
+            #[cfg(target_os = "linux")]
+            self.progress
+                .native_generation
+                .fetch_add(1, Ordering::AcqRel);
             self.output.suspend(settings.snapshot.epochs)?;
             self.native_epochs = settings.snapshot.epochs;
             self.settings = settings;
@@ -1545,6 +1561,10 @@ impl Playback {
         {
             self.remember_control_observation();
         }
+        #[cfg(target_os = "linux")]
+        self.progress
+            .native_generation
+            .fetch_add(1, Ordering::AcqRel);
         let counters = self.output.suspend(settings.snapshot.epochs)?;
         self.native_epochs = settings.snapshot.epochs;
         self.backend = self.output.observation()?;
@@ -2987,6 +3007,26 @@ fn run(
                 _ => action,
             };
             let result = match action {
+                #[cfg(target_os = "linux")]
+                Action::ReadDriverGain(claim) => {
+                    let lease = playback
+                        .as_mut()
+                        .and_then(ActiveSource::pcm_mut)
+                        .and_then(|p| {
+                            let current = &p.settings.snapshot;
+                            if p.is_network()
+                                || p.cancel.load(Ordering::Acquire)
+                                || claim.generation
+                                    != progress.native_generation.load(Ordering::Acquire)
+                                || !claim.matches(current, p.native_epochs, &p.backend)
+                            {
+                                return None;
+                            }
+                            p.output.driver_gain_lease()
+                        });
+                    let _ = claim.reply.try_send(lease);
+                    Ok(())
+                }
                 Action::RetireNetwork(closing) => {
                     network_retirement = Some(closing);
                     Ok(())

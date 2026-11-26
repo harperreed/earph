@@ -12,6 +12,8 @@ mod native;
 #[cfg(target_os = "linux")]
 mod output;
 #[cfg(target_os = "linux")]
-pub use native::{devices, library_version};
+pub use native::{DriverGainNode, devices, library_version};
 #[cfg(target_os = "linux")]
-pub use output::{AlsaOutput, DopOutput, NativePcmState, TimingAvailability, TimingObservation};
+pub use output::{
+    AlsaOutput, DopOutput, DriverGainLease, NativePcmState, TimingAvailability, TimingObservation,
+};

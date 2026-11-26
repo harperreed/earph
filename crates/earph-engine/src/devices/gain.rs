@@ -1,0 +1,166 @@
+// ABOUTME: Samples the selected ALSA driver's controls in the existing supervised child.
+// ABOUTME: Keeps the open generation, PCM identity and consumption of its receipt inside the owner.
+use super::*;
+use crate::worker::{Action, Worker};
+use earph_alsa::{DriverGainLease, DriverGainNode};
+use earph_core::{
+    ids::{Epochs, OwnerId, SessionId},
+    session::{BackendObservation, SessionSnapshot},
+};
+
+pub(crate) struct GainClaim {
+    pub(crate) generation: u64,
+    owner: OwnerId,
+    session: SessionId,
+    endpoint: String,
+    opened: Arc<OpenedOutputObservation>,
+    pub(crate) reply: SyncSender<Option<DriverGainLease>>,
+}
+impl GainClaim {
+    pub(crate) fn matches(
+        &self,
+        state: &SessionSnapshot,
+        native_epochs: Epochs,
+        backend: &BackendObservation,
+    ) -> bool {
+        state.owner_id.as_ref() == Some(&self.owner)
+            && state.session_id.as_ref() == Some(&self.session)
+            && state.device_epoch == self.opened.device_epoch
+            && native_epochs == self.opened.epochs
+            && state.output.as_ref().is_some_and(|o| {
+                o.endpoint == self.endpoint
+                    && o.backend == OutputBackend::Alsa
+                    && o.route == earph_core::control::OutputRoute::DirectHardware
+            })
+            && backend.backend == OutputBackend::Alsa
+            && backend.client_format == self.opened.negotiation.client_format
+            && backend.device_format == self.opened.negotiation.device_format
+    }
+}
+
+pub(super) struct GainRequest {
+    lease: Receiver<Option<DriverGainLease>>,
+    deadline: Instant,
+}
+const STALE_GAIN: EngineError = EngineError::new(
+    ErrorCode::StaleSession,
+    "selected native PCM changed during driver gain query",
+);
+const EXPIRED: EngineError = EngineError::new(
+    ErrorCode::DeviceUnavailable,
+    "driver gain query exceeded its deadline",
+);
+impl GainRequest {
+    pub(super) fn submit(
+        job: &DeviceQueryJob,
+        session: &Session,
+        worker: &mut Worker,
+    ) -> Result<Self, EngineError> {
+        let (reply, lease) = mpsc::sync_channel(1);
+        let claim = GainClaim {
+            generation: worker.progress.native_generation.load(Ordering::Acquire),
+            owner: job.owner_id.clone(),
+            session: session.snapshot().session_id.ok_or(STALE_GAIN)?,
+            endpoint: job.query.endpoint.clone().ok_or(INVALID)?,
+            opened: job.opened.clone().ok_or(STALE_GAIN)?,
+            reply,
+        };
+        let deadline = Instant::now() + Duration::from_millis(DEVICE_QUERY_TIMEOUT_MS);
+        worker.send(Action::ReadDriverGain(claim))?;
+        Ok(Self { lease, deadline })
+    }
+    fn remaining(&self) -> Result<Duration, DeviceQueryError> {
+        self.deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+            .ok_or_else(|| EXPIRED.into())
+    }
+    pub(super) fn read(
+        &self,
+        work: &Work,
+        helper: &DeviceDiscoveryHelper,
+    ) -> Result<DeviceRead, DeviceQueryError> {
+        let lease = loop {
+            work.check_cancelled()?;
+            match self
+                .lease
+                .recv_timeout(self.remaining()?.min(Duration::from_millis(2)))
+            {
+                Ok(Some(lease)) => break lease,
+                Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err(STALE_GAIN.into());
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+            }
+        };
+        if !lease.is_current() {
+            return Err(STALE_GAIN.into());
+        }
+        let levels = if let Some(node) = lease.node {
+            let request = serde_json::to_vec(&GainHelperRequest {
+                schema_version: 1,
+                gain_pcm: node,
+            })
+            .map_err(|_| INVALID)?;
+            let command = helper.command()?;
+            let bytes = supervise_frame(command, &request, &work.cancel, self.remaining()?)?;
+            let response: GainReply = serde_json::from_slice(&bytes[4..]).map_err(|_| INVALID)?;
+            if response.schema_version != 1 {
+                return Err(INVALID.into());
+            }
+            response.gain
+        } else {
+            None
+        };
+        Ok(DeviceRead::Gain(GainCompletion { lease, levels }))
+    }
+}
+
+pub(super) struct GainCompletion {
+    lease: DriverGainLease,
+    levels: Option<DriverGainLevels>,
+}
+impl GainCompletion {
+    pub(super) fn settle(
+        self,
+        session: &mut Session,
+        job: &DeviceQueryJob,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        if !self.lease.is_current() {
+            return Err(STALE_GAIN);
+        }
+        session.complete_driver_gain(job, self.levels, now)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GainHelperRequest {
+    schema_version: u32,
+    gain_pcm: DriverGainNode,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GainReply {
+    schema_version: u32,
+    #[serde(deserialize_with = "required_nullable")]
+    gain: Option<DriverGainLevels>,
+}
+fn required_nullable<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> Result<Option<DriverGainLevels>, D::Error> {
+    Option::deserialize(de)
+}
+impl GainHelperRequest {
+    pub(super) fn answer(self) -> Result<Vec<u8>, EngineError> {
+        if self.schema_version != 1 {
+            return Err(INVALID);
+        }
+        serde_json::to_vec(&GainReply {
+            schema_version: 1,
+            gain: self.gain_pcm.read_for_parent(),
+        })
+        .map_err(|_| INVALID)
+    }
+}

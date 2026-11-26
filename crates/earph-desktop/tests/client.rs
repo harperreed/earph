@@ -1299,3 +1299,111 @@ fn diagnostic_client_matches_actual_owner_binding_and_replays_original_reads() {
     assert_eq!(owner.state(), state);
     owner.stop();
 }
+
+#[test]
+fn driver_gain_request_keeps_the_observed_owner_session_and_revision() {
+    let owner = Owner::start();
+    let mut state = owner.state();
+    state.session_id = Some(earph_core::ids::SessionId::new("gain-session").unwrap());
+    let payload: Command = serde_json::from_value(serde_json::json!({
+        "method":"devices.evidence", "backend":"alsa", "endpoint":"hw:0,0,0",
+        "action":{"observe_driver_gain":{"expected_epochs":state.epochs,"expected_device_epoch":state.device_epoch}}
+    })).unwrap();
+    let request =
+        Request::device_query(RequestId::new(unique()).unwrap(), &state, payload).unwrap();
+    assert_eq!(request.envelope().owner_id, state.owner_id);
+    assert_eq!(request.envelope().session_id, state.session_id);
+    assert_eq!(request.envelope().expected_revision, Some(state.revision));
+    assert_eq!(request.lane(), Lane::Ordinary);
+    assert_eq!(
+        serde_json::from_slice::<earph_core::control::CommandEnvelope>(request.bytes()).unwrap(),
+        *request.envelope()
+    );
+}
+
+#[test]
+fn typed_driver_gain_reply_rejects_another_endpoint_or_stream() {
+    use earph_core::{
+        control::{OutputBackend, QueryResult, Receipt, ReceiptStatus},
+        devices::*,
+    };
+    use std::sync::Arc;
+
+    let owner = Owner::start();
+    let mut state = owner.state();
+    state.session_id = Some(earph_core::ids::SessionId::new("gain-session").unwrap());
+    let endpoint = "hw:0,0,0";
+    let request = Request::device_query(
+        RequestId::new(unique()).unwrap(),
+        &state,
+        Command::DevicesEvidence {
+            backend: OutputBackend::Alsa,
+            endpoint: endpoint.into(),
+            action: DeviceEvidenceAction::ObserveDriverGain {
+                expected_epochs: state.epochs,
+                expected_device_epoch: state.device_epoch,
+            },
+        },
+    )
+    .unwrap();
+    let sampled = DeviceDriverGain {
+        binding_sha256: OpenedOutputObservation::binding(
+            state.owner_id.as_ref().unwrap(),
+            state.session_id.as_ref().unwrap(),
+            state.epochs,
+            state.device_epoch,
+        ),
+        endpoint_sha256: DeviceEvidenceRecord::endpoint_digest(OutputBackend::Alsa, endpoint),
+        epochs: state.epochs,
+        device_epoch: state.device_epoch,
+        read_boundary: DriverGainBoundary::AlsaUsbMixer,
+        completed_monotonic_ns: 1234,
+        gain: Some(DriverGainLevels {
+            channel_centidb: [-50, -75],
+            playback_enabled: false,
+        }),
+    };
+    let reply = Receipt {
+        request_id: request.envelope().request_id.clone(),
+        zone_id: state.zone_id.clone(),
+        session_id: state.session_id.clone(),
+        status: ReceiptStatus::Applied,
+        error: None,
+        revision: state.revision,
+        epochs: state.epochs,
+        activation_frame: None,
+        result: Some(QueryResult::DeviceDriverGain(Arc::new(sampled))),
+    };
+    let wire = serde_json::json!({"receipt":reply});
+    let Reply::Receipt(decoded) =
+        request_with_reply(&request, serde_json::to_vec(&wire).unwrap()).unwrap()
+    else {
+        panic!("no gain receipt")
+    };
+    let Some(earph_desktop::ResultView::DeviceDriverGain(read)) = decoded.result.as_ref() else {
+        panic!("missing typed gain")
+    };
+    assert_eq!(read.gain.unwrap().channel_centidb, [-50, -75]);
+    assert!(!read.gain.unwrap().playback_enabled);
+    for (field, changed) in [
+        (
+            "endpoint_sha256",
+            serde_json::to_value(DeviceEvidenceRecord::endpoint_digest(
+                OutputBackend::Alsa,
+                "hw:1,0,0",
+            ))
+            .unwrap(),
+        ),
+        (
+            "epochs",
+            serde_json::json!({"session":state.epochs.session,"stream":state.epochs.stream+1}),
+        ),
+    ] {
+        let mut altered = wire.clone();
+        altered["receipt"]["result"]["value"][field] = changed;
+        assert!(matches!(
+            request_with_reply(&request, serde_json::to_vec(&altered).unwrap()),
+            Err(earph_desktop::DeliveryFailure::Protocol(_))
+        ));
+    }
+}

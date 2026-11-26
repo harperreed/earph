@@ -68,7 +68,8 @@ impl Request {
         if matches!(
             payload,
             Command::DevicesEvidence {
-                action: earph_core::devices::DeviceEvidenceAction::RecordOpened { .. }
+                action: earph_core::devices::DeviceEvidenceAction::ObserveDriverGain { .. }
+                    | earph_core::devices::DeviceEvidenceAction::RecordOpened { .. }
                     | earph_core::devices::DeviceEvidenceAction::RecordExercised { .. },
                 ..
             }
@@ -455,6 +456,23 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                     _ => false,
                 }
         }
+        (
+            Command::DevicesEvidence {
+                backend,
+                endpoint,
+                action,
+            },
+            Some(ResultView::DeviceDriverGain(value)),
+        ) => {
+            receipt.status == ReplyStatus::Applied
+                && value.matches_query(
+                    *action,
+                    *backend,
+                    endpoint,
+                    envelope.owner_id.as_ref(),
+                    envelope.session_id.as_ref(),
+                )
+        }
         (Command::DevicesEvidence { backend, .. }, Some(ResultView::Devices(value))) => {
             matches!(receipt.status, ReplyStatus::Failed | ReplyStatus::Cancelled)
                 && envelope.owner_id.as_ref() == Some(&value.owner_id)
@@ -469,6 +487,7 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
             _,
             Some(
                 ResultView::DeviceEvidence(_)
+                | ResultView::DeviceDriverGain(_)
                 | ResultView::DeviceEvidenceCapabilities(_)
                 | ResultView::OpenedDeviceEvidence(_)
                 | ResultView::MeasuredDeviceEvidence(_)

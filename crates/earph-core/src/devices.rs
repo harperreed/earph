@@ -7,6 +7,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+mod gain;
+pub use gain::*;
 mod exercised;
 pub use exercised::*;
 mod measured;
@@ -66,6 +68,10 @@ pub struct DeviceQueryJob {
 pub enum DeviceEvidenceAction {
     Record,
     Compare,
+    ObserveDriverGain {
+        expected_epochs: crate::ids::Epochs,
+        expected_device_epoch: u64,
+    },
     RecordOpened {
         route: crate::control::OutputRoute,
         expected_device_epoch: u64,
@@ -109,6 +115,7 @@ impl DeviceEvidenceAction {
     }
     pub fn opened_route(self) -> Option<crate::control::OutputRoute> {
         match self {
+            Self::ObserveDriverGain { .. } => Some(crate::control::OutputRoute::DirectHardware),
             Self::RecordOpened { route, .. }
             | Self::CompareMeasured { route, .. }
             | Self::CompareOpened { route, .. }

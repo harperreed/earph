@@ -57,6 +57,10 @@ fn sample(source: &Arc<QueueEntry>, audible: Option<&Arc<QueueEntry>>, n: u64) -
 #[test]
 fn available_plain_pcm_publication_and_unread_overwrite_do_not_allocate_or_free() {
     let progress = LocalProgress::default();
+    #[cfg(target_os = "linux")]
+    progress
+        .native_generation
+        .store(7, std::sync::atomic::Ordering::Release);
     let entry = track(&"é".repeat(64));
     let old = track("previously-submitted");
     let epochs = Epochs {
@@ -93,6 +97,14 @@ fn available_plain_pcm_publication_and_unread_overwrite_do_not_allocate_or_free(
     progress.publish(|| (epochs, latest));
     progress.invalidate();
     assert!(progress.take().is_none());
+    // Publishing or invalidating telemetry leaves the open output generation alone.
+    #[cfg(target_os = "linux")]
+    assert_eq!(
+        progress
+            .native_generation
+            .load(std::sync::atomic::Ordering::Acquire),
+        7
+    );
     assert_eq!(
         [first, overwrite, after_take],
         [AllocationCounts::default(); 3]

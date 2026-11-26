@@ -447,7 +447,7 @@ impl OwnerControl<'_> {
                     | Command::DevicesInspect { .. }
                     | Command::DevicesEvidence { .. }
             ) {
-                return devices.submit(staged);
+                return devices.submit(staged, worker);
             }
             if command.payload.is_profile_save() || command.payload.starts_diagnostic_work() {
                 return artifacts.submit(staged, monotonic(clock));

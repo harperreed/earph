@@ -95,16 +95,17 @@ impl Session {
         }
         let action = match &command.payload {
             Command::DevicesEvidence { action, .. } => {
-                let record_native = action.record_device_epoch().is_some();
+                let live = action.record_device_epoch().is_some()
+                    || matches!(action, DeviceEvidenceAction::ObserveDriverGain { .. });
                 if command.owner_id.is_none()
-                    || (record_native
+                    || (live
                         && (command.session_id.is_none()
                             || command.session_id != self.state.session_id))
-                    || (!record_native && command.session_id.is_some())
+                    || (!live && command.session_id.is_some())
                 {
                     return Err(STALE);
                 }
-                if (record_native || *action == DeviceEvidenceAction::Record)
+                if (live || *action == DeviceEvidenceAction::Record)
                     && command.expected_revision != Some(self.state.revision)
                 {
                     return Err(EngineError::new(
@@ -143,9 +144,42 @@ impl Session {
                 "a device query is still active or retiring",
             ));
         }
+        if let Some(DeviceEvidenceAction::ObserveDriverGain {
+            expected_epochs,
+            expected_device_epoch,
+        }) = action
+        {
+            if expected_epochs != self.state.epochs
+                || expected_device_epoch != self.state.device_epoch
+            {
+                return Err(STALE);
+            }
+            let selected = self.state.output.as_ref().ok_or(DEVICE_INVALID)?;
+            if selected.backend != query.backend
+                || query.endpoint.as_deref() != Some(selected.endpoint.as_str())
+            {
+                return Err(STALE);
+            }
+            if selected.backend != OutputBackend::Alsa
+                || selected.route != crate::control::OutputRoute::DirectHardware
+            {
+                return Err(EngineError::new(
+                    ErrorCode::CapabilityUnsupported,
+                    "driver gain readback requires a direct ALSA PCM",
+                ));
+            }
+        }
         let opened = action
             .and_then(DeviceEvidenceAction::opened_route)
             .and_then(|route| self.current_opened_output(&query, route));
+        if matches!(action, Some(DeviceEvidenceAction::ObserveDriverGain { .. }))
+            && opened.is_none()
+        {
+            return Err(EngineError::new(
+                ErrorCode::DeviceUnavailable,
+                "driver gain requires a current open local PCM",
+            ));
+        }
         let exercised = action.is_some_and(DeviceEvidenceAction::exercised);
         if exercised && query.backend != OutputBackend::Alsa {
             return Err(EngineError::new(
@@ -189,6 +223,7 @@ impl Session {
                 .receipts
                 .iter()
                 .filter_map(|record| match &record.1.result {
+                    Some(QueryResult::DeviceDriverGain(_)) => Some(size_of::<DeviceDriverGain>()),
                     Some(QueryResult::Devices(result)) => Some(result.retained_bytes),
                     Some(QueryResult::DeviceEvidence(_)) => Some(size_of::<DeviceEvidenceRead>()),
                     Some(QueryResult::MeasuredDeviceEvidence(_)) => {
@@ -217,6 +252,7 @@ impl Session {
                         record.1.result,
                         Some(
                             QueryResult::Devices(_)
+                                | QueryResult::DeviceDriverGain(_)
                                 | QueryResult::DeviceEvidence(_)
                                 | QueryResult::MeasuredDeviceEvidence(_)
                                 | QueryResult::OpenedDeviceEvidence(_)
@@ -279,6 +315,47 @@ impl Session {
             _ => (ReceiptStatus::Applied, None),
         };
         self.settle_device_read(job, status, error, QueryResult::Devices(Arc::new(result)))
+    }
+
+    pub fn complete_driver_gain(
+        &mut self,
+        job: &DeviceQueryJob,
+        gain: Option<DriverGainLevels>,
+        now_ns: u64,
+    ) -> Result<(), EngineError> {
+        if !matches!(
+            job.evidence_action,
+            Some(DeviceEvidenceAction::ObserveDriverGain { .. })
+        ) {
+            return Err(DEVICE_INVALID);
+        }
+        if self.state.shutdown_requested {
+            return Err(STALE);
+        }
+        let opened = job.opened.as_deref().ok_or(STALE)?;
+        if self
+            .current_opened_output(&job.query, crate::control::OutputRoute::DirectHardware)
+            .as_deref()
+            != Some(opened)
+        {
+            return Err(STALE);
+        }
+        let endpoint = job.query.endpoint.as_deref().ok_or(DEVICE_INVALID)?;
+        let result = DeviceDriverGain {
+            endpoint_sha256: DeviceEvidenceRecord::endpoint_digest(job.query.backend, endpoint),
+            binding_sha256: opened.binding_sha256,
+            epochs: opened.epochs,
+            device_epoch: opened.device_epoch,
+            read_boundary: DriverGainBoundary::AlsaUsbMixer,
+            completed_monotonic_ns: now_ns,
+            gain,
+        };
+        self.settle_device_read(
+            job,
+            ReceiptStatus::Applied,
+            None,
+            QueryResult::DeviceDriverGain(Arc::new(result)),
+        )
     }
 
     pub fn complete_device_evidence(

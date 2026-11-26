@@ -306,3 +306,52 @@ fn exercised_evidence_requires_healthy_native_progress_and_survives_restart() {
     )
     .unwrap();
 }
+
+#[test]
+fn live_driver_gain_query_refuses_a_system_route_and_stale_stream_without_changing_volume() {
+    let dir = directory();
+    let source = dir.join("gain.wav");
+    wave(&source, 0, 8199);
+    let (config, capture) = configuration(&dir);
+    let host = Host::start(&config);
+    let ctl = &host.controller;
+    select_fixed(ctl);
+    append_selected(ctl, &source);
+    start(ctl);
+    let before = ctl.wait(|s| s["playback"]["backend"]["client_format"].is_object());
+    assert_eq!(before["muted"], true);
+    let current = ctl.document(
+        json!({"method":"devices.evidence","backend":"alsa","endpoint":ctl.endpoint,
+        "action":{"observe_driver_gain":{
+            "expected_epochs":before["epochs"],"expected_device_epoch":before["device_epoch"]
+        }}}),
+        None,
+    );
+    let rejected = ctl.send(&current);
+    assert_eq!(rejected["receipt"]["status"], "rejected", "{rejected}");
+    assert_eq!(
+        rejected["receipt"]["error"]["code"], "CAPABILITY_UNSUPPORTED",
+        "{rejected}"
+    );
+    let mut stale = current;
+    stale["request_id"] = json!(ctl.id());
+    stale["payload"]["action"]["observe_driver_gain"]["expected_epochs"]["stream"] =
+        json!(before["epochs"]["stream"].as_u64().unwrap() + 1);
+    assert_eq!(
+        ctl.send(&stale)["receipt"]["error"]["code"],
+        "STALE_SESSION"
+    );
+    let after = ctl.state();
+    for key in [
+        "epochs",
+        "device_epoch",
+        "revision",
+        "muted",
+        "output_consented",
+        "software_gain_db",
+        "output",
+    ] {
+        assert_eq!(before[key], after[key], "{key}");
+    }
+    assert_no_capture(&capture);
+}

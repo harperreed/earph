@@ -18,6 +18,10 @@ use std::{
     time::{Duration, Instant},
 };
 mod evidence;
+#[cfg(target_os = "linux")]
+mod gain;
+#[cfg(target_os = "linux")]
+pub(crate) use gain::GainClaim;
 pub(crate) mod measured;
 mod native;
 mod opened;
@@ -163,6 +167,10 @@ pub fn run_helper(input: &mut impl Read, output: &mut impl Write) -> Result<(), 
     if input.read(&mut trailing).map_err(|_| INVALID)? != 0 {
         return Err(INVALID);
     }
+    #[cfg(target_os = "linux")]
+    if let Ok(request) = serde_json::from_slice::<gain::GainHelperRequest>(&bytes) {
+        return write_frame(output, &request.answer()?);
+    }
     let request: HelperRequest = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
     if request.schema_version != 1 {
         return Err(INVALID);
@@ -183,13 +191,19 @@ pub fn run_helper(input: &mut impl Read, output: &mut impl Write) -> Result<(), 
         response.result = Err(DEVICE_BUDGET.into());
         bytes = serde_json::to_vec(&response).map_err(|_| INVALID)?;
     }
+    write_frame(output, &bytes)
+}
+
+fn write_frame(output: &mut impl Write, bytes: &[u8]) -> Result<(), EngineError> {
     output
         .write_all(&(bytes.len() as u32).to_be_bytes())
-        .and_then(|_| output.write_all(&bytes))
+        .and_then(|_| output.write_all(bytes))
         .map_err(|_| IO)
 }
 
 struct Work {
+    #[cfg(target_os = "linux")]
+    gain: Option<gain::GainRequest>,
     job: DeviceQueryJob,
     exercise: Option<AlsaExercise>,
     cancel: Arc<AtomicBool>,
@@ -210,6 +224,10 @@ impl Work {
         helper: &DeviceDiscoveryHelper,
         directory: &Path,
     ) -> Result<DeviceRead, DeviceQueryError> {
+        #[cfg(target_os = "linux")]
+        if let Some(gain) = &self.gain {
+            return gain.read(self, helper);
+        }
         if let Some(DeviceEvidenceAction::CompareMeasured {
             route,
             review_sha256,
@@ -252,6 +270,8 @@ impl Work {
     }
 }
 enum DeviceRead {
+    #[cfg(target_os = "linux")]
+    Gain(gain::GainCompletion),
     Native(DeviceObservation),
     Evidence(DeviceEvidenceRead),
     Measured(Box<MeasuredDeviceRead>),
@@ -312,7 +332,11 @@ impl DeviceJobs {
             join: Some(join),
         })
     }
-    pub(crate) fn submit(&mut self, session: &Session) -> Result<(), EngineError> {
+    pub(crate) fn submit(
+        &mut self,
+        session: &Session,
+        worker: &mut crate::worker::Worker,
+    ) -> Result<(), EngineError> {
         if self.active.is_some() {
             return Err(EngineError::new(
                 ErrorCode::SourceBusy,
@@ -320,11 +344,24 @@ impl DeviceJobs {
             ));
         }
         let job = session.device_query_job().ok_or(INVALID)?;
+        #[cfg(not(target_os = "linux"))]
+        let _ = worker;
+        #[cfg(target_os = "linux")]
+        let gain = if matches!(
+            job.evidence_action,
+            Some(DeviceEvidenceAction::ObserveDriverGain { .. })
+        ) {
+            Some(gain::GainRequest::submit(&job, session, worker)?)
+        } else {
+            None
+        };
         let cancel = Arc::new(AtomicBool::new(false));
         self.sender
             .as_ref()
             .ok_or(IO)?
             .try_send(Work {
+                #[cfg(target_os = "linux")]
+                gain,
                 exercise: session.device_query_exercise(&job),
                 job: job.clone(),
                 cancel: cancel.clone(),
@@ -344,6 +381,8 @@ impl DeviceJobs {
             }
             self.active = None;
             let settled = match completion.read {
+                #[cfg(target_os = "linux")]
+                DeviceRead::Gain(read) => read.settle(session, &completion.job, now),
                 DeviceRead::Native(observation) => {
                     session.complete_device_query(&completion.job, now, observation)
                 }
@@ -385,7 +424,7 @@ impl Drop for DeviceJobs {
 }
 
 fn supervise(
-    mut command: Command,
+    command: Command,
     query: &DeviceQuery,
     cancel: &AtomicBool,
     timeout: Duration,
@@ -395,11 +434,33 @@ fn supervise(
         query: query.clone(),
     })
     .map_err(|_| DeviceQueryError::from(INVALID))?;
+    let bytes = supervise_frame(command, &request, cancel, timeout)?;
+    let response: HelperResponse =
+        serde_json::from_slice(&bytes[4..]).map_err(|_| DeviceQueryError::from(INVALID))?;
+    if response.schema_version != 1 {
+        return Err(INVALID.into());
+    }
+    let observation = response.result?;
+    if matches!(observation, DeviceObservation::Failed { .. }) {
+        return Err(INVALID.into());
+    }
+    observation
+        .retained_capacity_bytes(query)
+        .map_err(DeviceQueryError::from)?;
+    Ok(observation)
+}
+
+fn supervise_frame(
+    mut command: Command,
+    request: &[u8],
+    cancel: &AtomicBool,
+    timeout: Duration,
+) -> Result<Vec<u8>, DeviceQueryError> {
     if request.len() > REQUEST_BYTES {
         return Err(DEVICE_BUDGET.into());
     }
     let mut input = (request.len() as u32).to_be_bytes().to_vec();
-    input.extend(request);
+    input.extend_from_slice(request);
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -514,19 +575,7 @@ fn supervise(
             if length == 0 || length > MAX_DEVICE_RESULT_BYTES || out.len() != length + 4 {
                 return Err(INVALID.into());
             }
-            let response: HelperResponse =
-                serde_json::from_slice(&out[4..]).map_err(|_| DeviceQueryError::from(INVALID))?;
-            if response.schema_version != 1 {
-                return Err(INVALID.into());
-            }
-            let observation = response.result?;
-            if matches!(observation, DeviceObservation::Failed { .. }) {
-                return Err(INVALID.into());
-            }
-            observation
-                .retained_capacity_bytes(query)
-                .map_err(DeviceQueryError::from)?;
-            return Ok(observation);
+            return Ok(out);
         }
         thread::sleep(Duration::from_millis(2));
     }

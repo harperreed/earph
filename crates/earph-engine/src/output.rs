@@ -36,6 +36,11 @@ pub(crate) struct DeviceLatency {
     pub basis: &'static str,
 }
 pub(crate) trait Output {
+    #[cfg(target_os = "linux")]
+    fn driver_gain_lease(&mut self) -> Option<earph_alsa::DriverGainLease> {
+        None
+    }
+
     /// Keeps the same endpoint reserved while the worker replaces its stopped native stream.
     fn reservation_for(&self, _config: &OutputConfiguration) -> Option<Arc<OwnerLock>> {
         None
@@ -359,6 +364,9 @@ struct ReservedAlsa {
 }
 #[cfg(target_os = "linux")]
 impl Output for ReservedAlsa {
+    fn driver_gain_lease(&mut self) -> Option<earph_alsa::DriverGainLease> {
+        self.native.driver_gain_lease()
+    }
     fn reservation_for(&self, config: &OutputConfiguration) -> Option<Arc<OwnerLock>> {
         (config.backend == OutputBackend::Alsa
             && config.endpoint == self.native.report().requested.device)

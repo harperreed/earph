@@ -70,6 +70,7 @@ macro_rules! parameters {
     };
 }
 mod gain;
+pub use gain::DriverGainNode;
 
 parameters!(
     Hardware,

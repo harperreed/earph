@@ -238,3 +238,25 @@ A known change to the observed identity or format also gives `stale`. Other endp
 Comparison reads existing observations and leaves output, consent and gain untouched.
 Live comparisons cannot inspect the external wiring or device firmware. Repeat the measurement when either changes.
 This measured property covers only digital payload equality at the reviewed capture point. Analog output remains unmeasured.
+
+## Read the driver's current playback gain
+
+Send `devices.evidence` with the current owner, session, revision, endpoint and epochs.
+The owner must already have opened the selected direct ALSA output for local PCM playback.
+
+```json
+{"method":"devices.evidence","backend":"alsa","endpoint":"hw:0,0,0","action":{"observe_driver_gain":{"expected_epochs":{"session":1,"stream":0},"expected_device_epoch":1}}}
+```
+
+Replay the accepted request to obtain its terminal receipt. An applied result has kind `device_driver_gain`.
+Its `gain` contains `channel_centidb` in front-left, front-right order and the master `playback_enabled` switch.
+These are separate driver reads. The result also carries the original epochs, endpoint and session binding hashes,
+the `alsa_usb_mixer` read boundary and the owner's monotonic completion time.
+A null gain means the driver reading was unavailable for that open.
+Only the single-feature USB Audio Class 1 S16 stereo 48 kHz route has qualified readback.
+
+A new read shares the existing device helper slot and timeout. A changed stream can return `STALE_SESSION`.
+The helper checks the selected PCM node and the thread group that holds the substream.
+It opens only the matching control for reading. Stop can close the native PCM during the query.
+A replay returns the original receipt. Use a new request ID to sample again.
+This observation is transient. Physical attenuation, arming, unmute and volume caps remain separate.

@@ -190,46 +190,117 @@ impl Control {
     }
 }
 
+/// Boot-local node identity taken from the selected native file description. Carries no handle.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DriverGainNode {
+    card: i32,
+    device: u64,
+    inode: u64,
+    rdev: u64,
+}
+
 impl Pcm {
-    fn bound_playback(&self, identity: &DeviceIdentity, node: &str) -> bool {
+    pub(crate) fn gain_node(&self, identity: &DeviceIdentity) -> Option<DriverGainNode> {
+        if identity.card_index < 0
+            || identity.device_index != 0
+            || identity.subdevice_index != 0
+            || self.kind() != sys::SND_PCM_TYPE_HW
+        {
+            return None;
+        }
         let mut descriptor = libc::pollfd {
             fd: -1,
             events: 0,
             revents: 0,
         };
-        // SAFETY: This PCM is held for the entire query; the poll descriptor buffer has one entry.
-        unsafe {
-            if self.kind() != sys::SND_PCM_TYPE_HW
-                || !matches!(
-                    sys::snd_pcm_state(self.pointer),
-                    sys::SND_PCM_STATE_PREPARED
-                        | sys::SND_PCM_STATE_RUNNING
-                        | sys::SND_PCM_STATE_PAUSED
-                        | sys::SND_PCM_STATE_DRAINING
-                )
-                || sys::snd_pcm_poll_descriptors_count(self.pointer) != 1
+        let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: The native handle is live; ALSA and fstat write into correctly sized local objects.
+        let stat = unsafe {
+            if sys::snd_pcm_poll_descriptors_count(self.pointer) != 1
                 || sys::snd_pcm_poll_descriptors(self.pointer, &mut descriptor, 1) != 1
+                || libc::fstat(descriptor.fd, stat.as_mut_ptr()) != 0
             {
-                return false;
+                return None;
             }
-        }
-        matches_node(descriptor.fd, node)
-            && self.identity().ok().flatten().as_ref() == Some(identity)
+            stat.assume_init()
+        };
+        (stat.st_mode & libc::S_IFMT == libc::S_IFCHR).then_some(DriverGainNode {
+            card: identity.card_index,
+            device: stat.st_dev,
+            inode: stat.st_ino,
+            rdev: stat.st_rdev,
+        })
     }
-
     pub(crate) fn read_driver_gain(
         &self,
         identity: &DeviceIdentity,
         epochs: Epochs,
     ) -> Option<DriverGainReadback> {
-        let card = identity.card_index;
-        // The qualified layout exposes one playback PCM with one substream.
-        if card < 0 || identity.device_index != 0 || identity.subdevice_index != 0 {
+        let node = self.gain_node(identity)?;
+        let valid = || {
+            // SAFETY: This borrow retains the same live PCM.
+            matches!(
+                unsafe { sys::snd_pcm_state(self.pointer) },
+                sys::SND_PCM_STATE_PREPARED
+                    | sys::SND_PCM_STATE_RUNNING
+                    | sys::SND_PCM_STATE_PAUSED
+                    | sys::SND_PCM_STATE_DRAINING
+            ) && self.identity().ok().flatten().as_ref() == Some(identity)
+        };
+        if !valid() {
             return None;
         }
+        let levels = node.read_levels()?;
+        valid().then_some(DriverGainReadback {
+            epochs,
+            card_index: node.card,
+            device_index: 0,
+            subdevice_index: 0,
+            channel_centidb: levels.channel_centidb,
+            playback_enabled: levels.playback_enabled,
+        })
+    }
+}
+
+impl DriverGainNode {
+    /// Called by the read-only exec helper. The enclosing process must still own this exact PCM.
+    pub fn read_for_parent(&self) -> Option<earph_core::devices::DriverGainLevels> {
+        let open_by_parent = || {
+            let status = bounded_read(
+                &PathBuf::from(format!("/proc/asound/card{}/pcm0p/sub0/status", self.card)),
+                4096,
+            )?;
+            let tid = std::str::from_utf8(&status)
+                .ok()?
+                .lines()
+                .find_map(|line| {
+                    let (key, val) = line.split_once(':')?;
+                    (key.trim() == "owner_pid")
+                        .then(|| val.trim().parse::<u32>().ok())
+                        .flatten()
+                })?;
+            // SAFETY: getppid takes no arguments and returns a process ID.
+            let parent = unsafe { libc::getppid() };
+            (parent > 1 && PathBuf::from(format!("/proc/{parent}/task/{tid}")).is_dir())
+                .then_some(())
+        };
+        open_by_parent()?;
+        let levels = self.read_levels()?;
+        open_by_parent()?;
+        Some(levels)
+    }
+    fn read_levels(&self) -> Option<earph_core::devices::DriverGainLevels> {
+        let card = self.card;
         let pcm_node = format!("pcmC{card}D0p");
         let ctl_node = format!("controlC{card}");
-        if !self.bound_playback(identity, &pcm_node) {
+        let matches_pcm = || {
+            fs::metadata(Path::new("/dev/snd").join(&pcm_node)).is_ok_and(|n| {
+                n.file_type().is_char_device()
+                    && (n.dev(), n.ino(), n.rdev()) == (self.device, self.inode, self.rdev)
+            })
+        };
+        if !matches_pcm() {
             return None;
         }
         let class = Path::new("/sys/class/sound");
@@ -262,14 +333,10 @@ impl Pcm {
         }
         let channel_centidb = control.gain(gain)?;
         let playback_enabled = control.enabled(switch)?;
-        if !control.bound(&ctl_node) || !self.bound_playback(identity, &pcm_node) {
+        if !control.bound(&ctl_node) || !matches_pcm() {
             return None;
         }
-        Some(DriverGainReadback {
-            epochs,
-            card_index: card,
-            device_index: identity.device_index,
-            subdevice_index: identity.subdevice_index,
+        Some(earph_core::devices::DriverGainLevels {
             channel_centidb,
             playback_enabled,
         })
