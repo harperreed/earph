@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-track-switch-allocations-linux-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "1cd46c8261429f87b3e72f709d5978a7db6532f2",
+  "product_source": "587475280d1bf012bb03a35f68a491a599704423",
+  "operator_source": "520a0a961fae581d355454876d3279f4af4a566e",
+  "outcome": "Sharing the queue entry removed renderer allocations and frees from accepting a ready source, appending its span and publishing its first accepted position. Creating the new input still allocated four times. Replacing the old track still freed four times.",
+  "method": "The Linux private ALSA file/null owner started A alone. After 310 submitted frames the fixture published B to the live queue. A thread-local counter covered every complete step_authorized call. Seven disjoint inner sections sampled that same counter without resetting it. Queue publication, printing and byte comparisons occurred outside the tracked operation.",
+  "geometry": {
+    "dsd_rate_hz": 2822400,
+    "stereo_carrier_rate_hz": 176400,
+    "period_frames": 31,
+    "first_b_source_boundary": 2051,
+    "total_frames": 4102,
+    "bytes": 24612,
+    "span_capacity": 256,
+    "warmed_renderer_read_syscalls": 0,
+    "source_a_dff_sha256": "359b974b1e463e9d33aab60e88ee60cc166f7fff4d53ba5f2655c5d651516ae2",
+    "source_b_dff_sha256": "c4fad207827f301b472efeefb4cb4203dea473a83400b571bdb7e880f72eb839",
+    "matched_capture_sha256": "9f0d12fad77a8d7e9103d250cc8a90b86a388ccf47a1c0f60df1bf02c8aa4300",
+    "original_equal_source_capture_sha256": "be33458bdcdac85273e829d47d81b1af00e59c62e8413678749aca7fa6ff73f5"
+  },
+  "content_check": "Track B inverts every payload bit of A. The probe verified both alternating marker bytes and all four payload bytes of every carrier frame. Reversing only the transmitted B payload bits reproduced the previously qualified full 4,102-frame capture digest. Both source entry IDs and the terminal position matched the owner.",
+  "phase_columns": [
+    "calls",
+    "submitted_frames",
+    "renderer_allocations",
+    "renderer_frees"
+  ],
+  "section_columns": [
+    "calls",
+    "renderer_allocations",
+    "renderer_frees"
+  ],
+  "baseline": {
+    "steps": 137,
+    "phases": {
+      "first-a": [1, 31, 64, 50],
+      "write": [131, 4009, 0, 0],
+      "reserve": [1, 0, 6, 0],
+      "ready": [1, 31, 1, 1],
+      "switch": [1, 0, 1, 5],
+      "first-b": [1, 31, 1, 1],
+      "terminal": [1, 0, 0, 11]
+    },
+    "sections": {
+      "lookup": [80, 1, 0],
+      "createOpening": [1, 5, 0],
+      "pollOpening": [2, 1, 0],
+      "dropOpening": [1, 0, 1],
+      "appendSpan": [1, 1, 0],
+      "replaceTrack": [1, 0, 5],
+      "acceptEntry": [1, 1, 1]
+    },
+    "summary_sha256": "c493b289f8ae4b7a869dbcc2007945d7733044b0f953b8959fb3794b867075b9",
+    "private_stdout_sha256": "24ba20eb4f02bfafd3ebd91f979f7a527acdc5a5803b233ea9784e94cdf8e2db",
+    "private_build_log_sha256": "b58d391a87cc66421f0f6b2b16ee250fb46c9a8f1c81daf4a71a3390c7dedbce",
+    "source_annotated_dsd_sha256": "5b1eaa522e4839d16012856a18516c27aaba38ff56f4d25bc13e8baee468babf"
+  },
+  "candidate": {
+    "steps": 138,
+    "phases": {
+      "first-a": [1, 31, 64, 50],
+      "write": [131, 4009, 0, 0],
+      "pending": [1, 0, 0, 0],
+      "reserve": [1, 0, 4, 0],
+      "ready": [1, 31, 0, 0],
+      "switch": [1, 0, 0, 4],
+      "first-b": [1, 31, 0, 0],
+      "terminal": [1, 0, 0, 11]
+    },
+    "sections": {
+      "lookup": [81, 0, 0],
+      "createOpening": [1, 4, 0],
+      "pollOpening": [2, 0, 0],
+      "dropOpening": [1, 0, 0],
+      "appendSpan": [1, 0, 0],
+      "replaceTrack": [1, 0, 4],
+      "acceptEntry": [1, 0, 0]
+    },
+    "summary_sha256": "d8f63ff89b25377ba63e634c0cc68ebb2ec23fd9b3a6717465a67b00ff3cfd76",
+    "private_stdout_sha256": "e825ea84813c8aa5b31f4b903ebfa0ea0b9c65b03971ecd677f413e8c4926c3a",
+    "private_build_log_sha256": "b2b97c4b9bbf7294018daf2242ccc4b63552dca3df2b7c37c62bebb00bec15e2",
+    "source_annotated_dsd_sha256": "3809b15cb9174b5c078b7dcf3116528569fa9b42da77787ba5877276c90c7652"
+  },
+  "checks": {
+    "worker": {
+      "passed": 27,
+      "log_sha256": "3d0d1ee9dd29fddbc71b52028b9da6bc34ff73d9169ab47003802be732a1a8f4"
+    },
+    "dsd_output": {
+      "passed": 2,
+      "log_sha256": "3a1a9eb363924fee1cdd38ac40b1f51b015d8a2fa221665645c6093658f54732"
+    },
+    "worker_playback": {
+      "passed": 3,
+      "log_sha256": "3c063eec049ef7a18a31576bf58395b623815e5207d6c23708c573197bb3a974"
+    }
+  },
+  "negative_checks": {
+    "entry_checker": "The baseline failed the entry-storage checker. The candidate passed all five sections and its complete first B write.",
+    "early_budget": "The undercharged draft attempted the absent input and returned AssetInvalid. The correction returned ResourceBudgetExceeded before acquiring decoder lanes or emitting preparation events.",
+    "early_budget_log_sha256": "879bd7fade39a94ddb147b7fd4001e80e7b7721ec1ac279b2e9144c367c928f6"
+  },
+  "fmt": "pass",
+  "strict_engine_all_targets_clippy": {
+    "result": "pass",
+    "log_sha256": "fe7fd952f121f2964df955895564a3e5ea855a34f0e4f4a634331b9802995754",
+    "interrupted_log_sha256": "26bd07484f915bfdca6e0f3fe135f5a5c8ccbe27000404b25696e2589e411282",
+    "note": "An earlier strict lint process exited 143 during dependency compilation. Its standalone rerun completed."
+  },
+  "reproduce": [
+    "With a private offline Linux Cargo runner, run docs/evidence/foundation/dsd-track-switch-20261126/qualify TESTED_COMMIT NEW_OUTPUT_DIRECTORY.",
+    "Run node docs/evidence/foundation/dsd-track-switch-20261126/check-entries.mjs NEW_OUTPUT_DIRECTORY/summary.json. The same checker rejects BASELINE_SOURCE."
+  ],
+  "limits": [
+    "The four remaining reservation allocations fall within construction of the per-source opening. The four frees at the switch fall within retirement of the old track. The instrumentation does not identify each individual allocation site within those sections.",
+    "The first native write and terminal teardown still use the Rust allocator. These measurements cover one late compatible DFF append on a software endpoint. They do not measure native-library heap calls, scheduler latency or physical hardware.",
+    "The matching equal-content baseline was an exploratory run. The matched old/new comparison uses distinct encoded source files."
+  ]
+}
