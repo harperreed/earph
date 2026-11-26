@@ -34,54 +34,83 @@ enum Reply {
     Failed(EngineError),
 }
 
+pub(super) enum Input {
+    Entry(Arc<QueueEntry>),
+    #[cfg(test)]
+    Path(String),
+}
+impl From<Arc<QueueEntry>> for Input {
+    fn from(entry: Arc<QueueEntry>) -> Self {
+        Self::Entry(entry)
+    }
+}
+#[cfg(test)]
+impl From<String> for Input {
+    fn from(path: String) -> Self {
+        Self::Path(path)
+    }
+}
+impl Input {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Entry(entry) => Path::new(&entry.path),
+            #[cfg(test)]
+            Self::Path(path) => Path::new(path),
+        }
+    }
+}
+
 struct Job {
-    path: String,
+    input: Input,
     epochs: Epochs,
     source_cancel: Arc<AtomicBool>,
-    retired: Arc<AtomicBool>,
-    output: SyncSender<Reply>,
-    seeks: Receiver<(u64, Epochs)>,
     #[cfg(test)]
     gate: Option<ReadGate>,
 }
 
 impl Job {
-    fn live(&self) -> bool {
-        !self.retired.load(Ordering::Acquire) && !self.source_cancel.load(Ordering::Acquire)
+    fn live(&self, retired: &AtomicBool) -> bool {
+        !retired.load(Ordering::Acquire) && !self.source_cancel.load(Ordering::Acquire)
     }
 
-    fn decode(&self, held: &mut Vec<Arc<PcmBlock>>) {
-        if !self.live() {
+    fn decode(
+        &self,
+        held: &mut Vec<Arc<PcmBlock>>,
+        retired: &AtomicBool,
+        output: &SyncSender<Reply>,
+        seeks: &Receiver<(u64, Epochs)>,
+    ) {
+        if !self.live(retired) {
             return;
         }
         #[cfg(test)]
         if let Some(gate) = &self.gate {
             gate.enter();
         }
-        let mut file = match LocalFile::open(Path::new(&self.path), self.epochs) {
+        let mut file = match LocalFile::open(self.input.path(), self.epochs) {
             Ok(file) => file,
             Err(err) => {
-                let _ = self.output.try_send(Reply::Failed(err));
+                let _ = output.try_send(Reply::Failed(err));
                 return;
             }
         };
         let first = match packet(&mut file, held) {
             Ok(block) => block,
             Err(err) => {
-                let _ = self.output.try_send(Reply::Failed(err));
+                let _ = output.try_send(Reply::Failed(err));
                 return;
             }
         };
         let mut reply = Some(Reply::Ready((file.format(), file.total_frames(), first)));
         let mut finished = false;
-        while self.live() {
-            if let Ok((frame, epochs)) = self.seeks.try_recv() {
+        while self.live(retired) {
+            if let Ok((frame, epochs)) = seeks.try_recv() {
                 let result = file.seek(frame, epochs);
                 finished = result.is_err();
                 reply = Some(Reply::Sought(result));
             }
             if let Some(message) = reply.take() {
-                match self.output.try_send(message) {
+                match output.try_send(message) {
                     Ok(()) => {}
                     Err(TrySendError::Full(message)) => reply = Some(message),
                     Err(TrySendError::Disconnected(_)) => break,
@@ -137,6 +166,9 @@ struct Lane {
     jobs: SyncSender<Work>,
     thread: thread::Thread,
     busy: Arc<AtomicBool>,
+    retired: Arc<AtomicBool>,
+    replies: Arc<Mutex<Receiver<Reply>>>,
+    seeks: SyncSender<(u64, Epochs)>,
 }
 
 impl Lane {
@@ -145,6 +177,12 @@ impl Lane {
         let (jobs, receive) = mpsc::sync_channel::<Work>(1);
         let busy = Arc::new(AtomicBool::new(false));
         let occupied = busy.clone();
+        let (output, replies) = mpsc::sync_channel(PACKETS);
+        let replies = Arc::new(Mutex::new(replies));
+        let stale_replies = replies.clone();
+        let (seeks, requests) = mpsc::sync_channel(1);
+        let retired = Arc::new(AtomicBool::new(false));
+        let reader_retired = retired.clone();
         let join = thread::Builder::new()
             .name("earph-pcm-decode".into())
             .stack_size(STACK_BYTES)
@@ -158,7 +196,18 @@ impl Lane {
                             let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
                         }
                         Work::Decode(job) => {
-                            job.decode(&mut held);
+                            job.decode(&mut held, &reader_retired, &output, &requests);
+                            // A failure can arrive while the owner still needs its terminal reply.
+                            // The next job may use the mailbox only after this reader releases it.
+                            while !reader_retired.load(Ordering::Acquire) {
+                                thread::park();
+                            }
+                            stale_replies
+                                .lock()
+                                .expect("retired decoder mailbox")
+                                .try_iter()
+                                .for_each(drop);
+                            requests.try_iter().for_each(drop);
                             while held.iter().any(|block| Arc::strong_count(block) > 1) {
                                 thread::park_timeout(Duration::from_millis(1));
                             }
@@ -174,6 +223,9 @@ impl Lane {
             jobs,
             thread: join.thread().clone(),
             busy,
+            retired,
+            replies,
+            seeks,
         })
     }
 
@@ -185,6 +237,7 @@ impl Lane {
         {
             return Ok(false);
         }
+        self.retired.store(false, Ordering::Release);
         let work = pending.take().expect("submitting a pending file job");
         if self.jobs.try_send(work).is_err() {
             // Only the receiving lane releases its busy flag, after removing this one job.
@@ -249,29 +302,21 @@ impl Decoders {
     pub fn open(
         self: &Arc<Self>,
         lane: usize,
-        path: String,
+        input: impl Into<Input>,
         epochs: Epochs,
         cancel: Arc<AtomicBool>,
     ) -> LocalReader {
-        let (output, replies) = mpsc::sync_channel(PACKETS);
-        let (seeks, requests) = mpsc::sync_channel(1);
-        let retired = Arc::new(AtomicBool::new(false));
         let job = Job {
-            path,
+            input: input.into(),
             epochs,
             source_cancel: cancel.clone(),
-            retired: retired.clone(),
-            output,
-            seeks: requests,
             #[cfg(test)]
             gate: None,
         };
         LocalReader {
             job: Some(Work::Decode(job)),
             lane_deadline: None,
-            replies,
-            seeks,
-            retired,
+            admitted: false,
             cancel,
             ended: false,
             lane,
@@ -283,20 +328,21 @@ impl Decoders {
 pub(super) struct LocalReader {
     job: Option<Work>,
     lane_deadline: Option<Instant>,
-    replies: Receiver<Reply>,
-    seeks: SyncSender<(u64, Epochs)>,
-    retired: Arc<AtomicBool>,
+    admitted: bool,
     cancel: Arc<AtomicBool>,
     ended: bool,
     lane: usize,
-    // Release the reply queue and all its packet references before retiring the last pool owner.
     pool: Arc<Decoders>,
 }
 
 impl Drop for LocalReader {
     fn drop(&mut self) {
-        self.retired.store(true, Ordering::Release);
-        self.wake();
+        if self.admitted {
+            self.pool.0[self.lane]
+                .retired
+                .store(true, Ordering::Release);
+            self.wake();
+        }
     }
 }
 
@@ -304,9 +350,9 @@ impl LocalReader {
     fn wake(&self) {
         self.pool.0[self.lane].thread.unpark();
     }
-    pub fn successor(&self, path: String, epochs: Epochs) -> Self {
+    pub fn successor(&self, entry: Arc<QueueEntry>, epochs: Epochs) -> Self {
         self.pool
-            .open(1 - self.lane, path, epochs, self.cancel.clone())
+            .open(1 - self.lane, entry, epochs, self.cancel.clone())
     }
     pub fn require_lane(&mut self) {
         if self.job.is_some() && self.lane_deadline.is_none() {
@@ -321,7 +367,15 @@ impl LocalReader {
         }
     }
     fn receive(&self) -> Result<Option<Reply>, EngineError> {
-        let reply = self.replies.try_recv();
+        if !self.admitted {
+            return Err(FAILED);
+        }
+        let reply = match self.pool.0[self.lane].replies.try_lock() {
+            Ok(replies) => replies.try_recv(),
+            // The decoder only locks this receiver after its old reader explicitly retires.
+            Err(std::sync::TryLockError::WouldBlock) => return Ok(None),
+            Err(std::sync::TryLockError::Poisoned(_)) => return Err(FAILED),
+        };
         if !matches!(reply, Ok(Reply::Failed(_))) {
             self.check()?;
         }
@@ -349,6 +403,7 @@ impl LocalReader {
                 }
                 return Ok(None);
             }
+            self.admitted = true;
         }
         match self.receive()? {
             Some(Reply::Ready(info)) => Ok(Some(info)),
@@ -374,7 +429,11 @@ impl LocalReader {
     }
     pub fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
         self.check()?;
-        self.seeks
+        if !self.admitted {
+            return Err(FAILED);
+        }
+        self.pool.0[self.lane]
+            .seeks
             .try_send((position, epochs))
             .map_err(|_| FAILED)?;
         self.wake();

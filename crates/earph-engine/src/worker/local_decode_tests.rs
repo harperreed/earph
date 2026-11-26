@@ -131,7 +131,7 @@ fn held_successor_keeps_the_active_pcm_playing_and_joins_the_exact_samples_after
     let mut held = pool.open(1, impulse(), epochs, cancel.clone());
     until(|| held.ready().unwrap());
     let view = Arc::new(Mutex::new(PlanView::default()));
-    view.lock().unwrap().entries = entries.clone();
+    view.lock().unwrap().replace_entries(entries.clone());
     let (events, _receiver) = mpsc::sync_channel(64);
     let capture = Path::new(&entries[0].path).with_file_name("output.pcm");
     let mut play = Playback::prepare(
@@ -242,7 +242,7 @@ fn an_unavailable_successor_lane_drains_the_current_track_and_reports_busy() {
     let (settings, queue) = tests::local_source_fixture(2);
     let entries = queue.snapshot().entries;
     let view = Arc::new(Mutex::new(PlanView::default()));
-    view.lock().unwrap().entries = entries.clone();
+    view.lock().unwrap().replace_entries(entries.clone());
     let pool = Decoders::new().unwrap();
     let cancel = Arc::new(AtomicBool::new(false));
     let mut held = pool.open(1, impulse(), settings.snapshot.epochs, cancel.clone());
@@ -262,4 +262,41 @@ fn an_unavailable_successor_lane_drains_the_current_track_and_reports_busy() {
     assert_eq!(error.code, ErrorCode::SourceBusy);
     assert_eq!(playback.last_counters.submitted, 65);
     assert!(receiver.try_iter().any(|event| matches!(event, Event::Item { id, status: PreparationStatus::Failed{code: ErrorCode::SourceBusy}, .. } if id == entries[1].id)));
+}
+
+#[test]
+fn retired_reader_leaves_no_unread_reply_in_the_next_lanes_epoch() {
+    let pool = Decoders::new().unwrap();
+    let first_epoch = Epochs::default().next_session().unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut retired = pool.open(0, impulse(), first_epoch, cancel.clone());
+    let (_, _, first) = until(|| retired.ready().unwrap());
+    let held = first.unwrap();
+
+    let second_epoch = first_epoch.next_stream().unwrap();
+    let mut replacement = pool.open(0, impulse(), second_epoch, cancel.clone());
+    drop(retired);
+    // The first reader has an unread EOF and its returned packet is still in use.
+    assert!(replacement.ready().unwrap().is_none());
+    let pending = pool.open(0, impulse(), first_epoch, cancel);
+    drop(pending);
+    drop(held);
+
+    let (_, _, first) = until(|| replacement.ready().unwrap());
+    let first = first.unwrap();
+    assert_eq!(first.header().epochs, second_epoch);
+    assert_eq!(first.header().frame_count, 8);
+    assert_eq!(first.integer_sample(0), Some(4096));
+    until(|| matches!(replacement.poll().unwrap(), Poll::End).then_some(()));
+    let sought = second_epoch.next_stream().unwrap();
+    replacement.seek(2, sought).unwrap();
+    let suffix = until(|| match replacement.poll().unwrap() {
+        Poll::Block(block) => Some(block),
+        Poll::Pending => None,
+        Poll::End => panic!("replacement consumed a stale EOF"),
+    });
+    assert_eq!(
+        (suffix.header().epochs, suffix.header().frame_count),
+        (sought, 6)
+    );
 }

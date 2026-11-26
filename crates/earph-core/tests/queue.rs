@@ -171,3 +171,20 @@ fn preparation_results_stay_with_entries_and_removed_work_is_rejected() {
     assert_eq!(queue.entries()[1].id, replacement);
     assert_eq!(queue.entries()[1].status, PreparationStatus::Unprepared);
 }
+
+#[test]
+fn queue_identity_clones_share_validated_utf8_and_preserve_wire_text() {
+    use earph_core::ids::QueueEntryId;
+    let text = "é".repeat(64);
+    let id = QueueEntryId::new(text.clone()).unwrap();
+    let retained = id.clone();
+    assert_eq!(id.as_str().as_ptr(), retained.as_str().as_ptr());
+    drop(id);
+    let encoded = serde_json::to_value(&retained).unwrap();
+    assert_eq!(encoded.as_str(), Some(text.as_str()));
+    assert_eq!(
+        serde_json::from_value::<QueueEntryId>(encoded).unwrap(),
+        retained
+    );
+    assert!(QueueEntryId::new(format!("{text}x")).is_err());
+}

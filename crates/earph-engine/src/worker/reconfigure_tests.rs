@@ -11,7 +11,7 @@ fn rate_change() -> (Playback, SyncSender<Event>, Receiver<Event>) {
     bytes[28..32].copy_from_slice(&176_400_u32.to_le_bytes());
     std::fs::write(&entries[1].path, bytes).unwrap();
     let view = Arc::new(Mutex::new(PlanView::default()));
-    view.lock().unwrap().entries = entries.clone();
+    view.lock().unwrap().replace_entries(entries.clone());
     let (events, receiver) = mpsc::sync_channel(1024);
     let playback = Playback::prepare(
         settings,
@@ -82,7 +82,7 @@ fn a_cancel_while_the_output_is_closed_for_a_format_change_opens_no_output() {
 fn a_control_that_meets_the_closed_output_reopens_it_in_the_next_epoch() {
     for control in ["settings", "mute", "pause", "seek"] {
         let (mut playback, events, receiver) = rate_change();
-        let entries = playback.view.lock().unwrap().entries.clone();
+        let entries = playback.view.lock().unwrap().owned_entries();
         let original = playback.settings.clone();
         assert!(!step_until(&mut playback, &events, closed).unwrap());
         receiver.try_iter().for_each(drop);

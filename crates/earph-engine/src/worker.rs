@@ -475,7 +475,7 @@ impl std::ops::Deref for Packet {
 }
 
 struct Track {
-    entry: Option<QueueEntry>,
+    entry: Option<Arc<QueueEntry>>,
     // Release the renderer's lease before shutting its local decoder down.
     packet: Option<Packet>,
     file: Reader,
@@ -483,7 +483,7 @@ struct Track {
 }
 
 struct Opening {
-    entry: QueueEntry,
+    entry: Arc<QueueEntry>,
     source: local_decode::LocalReader,
 }
 
@@ -517,7 +517,7 @@ impl Opening {
                     entry: Some(opening.entry),
                     packet: first.map(Packet::Local),
                     file: Reader::Local {
-                        source: Box::new(opening.source),
+                        source: opening.source,
                         format,
                         total_frames,
                     },
@@ -549,11 +549,11 @@ impl Opening {
 }
 
 impl Track {
-    fn successor(&self, entry: QueueEntry, epochs: Epochs) -> Result<Opening, EngineError> {
+    fn successor(&self, entry: Arc<QueueEntry>, epochs: Epochs) -> Result<Opening, EngineError> {
         let Reader::Local { source, .. } = &self.file else {
             return Err(FAILED);
         };
-        let source = source.successor(entry.path.clone(), epochs);
+        let source = source.successor(entry.clone(), epochs);
         Ok(Opening { entry, source })
     }
 
@@ -562,13 +562,13 @@ impl Track {
         self.offset = 0;
         self.file.seek(position, epochs)
     }
-    fn local_entry(&self) -> Result<&QueueEntry, EngineError> {
+    fn local_entry(&self) -> Result<&Arc<QueueEntry>, EngineError> {
         self.entry.as_ref().ok_or(FAILED)
     }
 }
 #[derive(Clone)]
 struct Span {
-    entry: QueueEntry,
+    entry: Arc<QueueEntry>,
     start: u64,
     source_start: u64,
     end: u64,
@@ -702,13 +702,9 @@ impl Playback {
             ErrorCode::ResourceBudgetExceeded,
             "profile metadata exceeds source admission",
         );
-        let metadata = entries
-            .iter()
-            .try_fold(
-                size_of::<Self>() as u64 + (entries.capacity() * size_of::<QueueEntry>()) as u64,
-                |n, e| n.checked_add(e.path.capacity() as u64 + e.id.as_str().len() as u64),
-            )
-            .ok_or(profile_budget)?;
+        let metadata = PlanView::storage_bytes(&entries, entries.capacity())
+            .and_then(|n| n.checked_add(size_of::<Self>()))
+            .ok_or(profile_budget)? as u64;
         let base = profile_bytes
             .checked_add(metadata)
             .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
@@ -728,8 +724,8 @@ impl Playback {
         }
         let pool = local_decode::Decoders::for_worker(decoders)?;
         let lane = pool.available(&cancel)?;
-        let entry = entries[selected_index].clone();
-        let source = pool.open(lane, entry.path.clone(), epochs, cancel.clone());
+        let entry = Arc::new(entries[selected_index].clone());
+        let source = pool.open(lane, entry.clone(), epochs, cancel.clone());
         let mut current = Some(Opening { entry, source }.wait(epochs, events)?);
         Self::prepare_current(settings, &mut current, cancel, view, progress, events, base)
     }
@@ -1195,7 +1191,7 @@ impl Playback {
             }
             view.epochs = Some(self.epochs());
             self.reservation.epochs = self.epochs();
-            let next = view.following(active);
+            let next = view.following_shared(active);
             view.reserved = next.as_ref().map(|entry| entry.id.clone());
             next
         };
@@ -2138,7 +2134,10 @@ impl Playback {
                         let Ok(view) = self.view.try_lock() else {
                             return Ok(false);
                         };
-                        if view.following(&self.current.local_entry()?.id).is_some() {
+                        if view
+                            .following_shared(&self.current.local_entry()?.id)
+                            .is_some()
+                        {
                             return Ok(false);
                         }
                         self.phase = RenderPhase::GraphTail;
@@ -4143,7 +4142,7 @@ pub(crate) mod tests {
         let (settings, queue) = local_source_fixture(2);
         let entries = queue.snapshot().entries;
         let view = Arc::new(Mutex::new(PlanView::default()));
-        view.lock().unwrap().entries = entries.clone();
+        view.lock().unwrap().replace_entries(entries.clone());
         let (events, _receiver) = mpsc::sync_channel(64);
         let progress = Arc::new(LocalProgress::default());
         let mut playback = Playback::prepare(
@@ -4194,7 +4193,7 @@ pub(crate) mod tests {
         let (settings, queue) = local_source_fixture(3);
         let entries = queue.snapshot().entries;
         let view = Arc::new(Mutex::new(PlanView::default()));
-        view.lock().unwrap().entries = entries.clone();
+        view.lock().unwrap().replace_entries(entries.clone());
         let (events, receiver) = mpsc::sync_channel(64);
         let mut playback = Playback::prepare(
             settings,
@@ -4265,7 +4264,7 @@ pub(crate) mod tests {
         let (settings, queue) = local_source_fixture(2);
         let view = Arc::new(Mutex::new(PlanView::default()));
         let entries = queue.snapshot().entries;
-        view.lock().unwrap().entries = entries.clone();
+        view.lock().unwrap().replace_entries(entries.clone());
         let first = entries[0].id.clone();
         let second = entries[1].id.clone();
         let (events, _receiver) = mpsc::sync_channel(128);
@@ -4457,7 +4456,7 @@ pub(crate) mod tests {
         let (mut worker, mut settings, old_token, _) = drain_proof(1);
         settings.snapshot.epochs.session += 1;
         settings.snapshot.session_id = Some(SessionId::new("replacement-session").unwrap());
-        let entries = worker.view.lock().unwrap().entries.clone();
+        let entries = worker.view.lock().unwrap().owned_entries();
         worker
             .send(Action::Start {
                 settings: settings.clone(),
@@ -5056,7 +5055,7 @@ pub(crate) mod tests {
         settings.snapshot.muted = true;
         settings.playing = false;
         let replacement_epochs = settings.snapshot.epochs;
-        let entries = view.lock().unwrap().entries.clone();
+        let entries = view.lock().unwrap().owned_entries();
         // Both sources share the queue view while each owns a separate native output.
         settings.snapshot.output.as_mut().unwrap().endpoint =
             file_endpoint(std::path::Path::new(&entries[0].path), "replacement.pcm");
@@ -5401,10 +5400,10 @@ pub(crate) mod tests {
     fn zero_queued_during_preparation_is_the_first_submitted_gain() {
         let (playback, _, _) = prepared_nonzero_frames(257);
         let settings = playback.settings.clone();
-        let entries = playback.view.lock().unwrap().entries.clone();
+        let entries = playback.view.lock().unwrap().owned_entries();
         drop(playback);
         let mut worker = Worker::spawn();
-        worker.view.lock().unwrap().entries = entries.clone();
+        worker.view.lock().unwrap().replace_entries(entries.clone());
         let (gate, reached, release) = preparation_gate();
         worker.send(Action::PausePreparation(gate)).unwrap();
         worker
@@ -6131,14 +6130,14 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     fn prepared_nonzero_frames(frames: usize) -> (Playback, SyncSender<Event>, Receiver<Event>) {
         let (worker, mut settings, _, _) = drain_proof(1);
-        let mut entries = worker.view.lock().unwrap().entries.clone();
+        let mut entries = worker.view.lock().unwrap().owned_entries();
         drop(worker);
         let source = std::path::Path::new(&entries[0].path).with_file_name("nonzero.wav");
         write_nonzero_wave(Path::new(&entries[0].path), &source, frames);
         entries[0].path = source.to_str().unwrap().into();
         settings.snapshot.muted = true;
         let view = Arc::new(Mutex::new(PlanView::default()));
-        view.lock().unwrap().entries = entries.clone();
+        view.lock().unwrap().replace_entries(entries.clone());
         let (events, receiver) = mpsc::sync_channel(1024);
         let playback = Playback::prepare(
             settings,
@@ -6892,7 +6891,7 @@ pub(crate) mod tests {
         next.snapshot.muted = true;
         next.playing = false;
         let next_epochs = next.snapshot.epochs;
-        let entries = view.lock().unwrap().entries.clone();
+        let entries = view.lock().unwrap().owned_entries();
         // Both sources share the queue view while each owns a separate native output.
         next.snapshot.output.as_mut().unwrap().endpoint =
             file_endpoint(std::path::Path::new(&entries[0].path), "replacement.pcm");
@@ -7172,7 +7171,7 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     fn retained_failure_is_reissued_and_its_old_ack_cannot_clear_a_new_source() {
         let (mut worker, mut settings, _, _) = drain_proof(1);
-        let valid_entries = worker.view.lock().unwrap().entries.clone();
+        let valid_entries = worker.view.lock().unwrap().owned_entries();
         let mut missing_entries = valid_entries.clone();
         missing_entries[0].path.push_str(".missing");
         settings.snapshot.epochs.session += 1;
@@ -7352,7 +7351,7 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             return;
         }
         let (mut worker, mut settings, _, _) = drain_proof(1);
-        let mut entries = worker.view.lock().unwrap().entries.clone();
+        let mut entries = worker.view.lock().unwrap().owned_entries();
         let path = std::path::Path::new(&entries[0].path).with_file_name("native-fault.wav");
         let mut bytes = std::fs::read(&entries[0].path).unwrap()[..44].to_vec();
         bytes[4..8].copy_from_slice(&(36_u32 + 8193 * 4).to_le_bytes());
@@ -7447,7 +7446,7 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
     #[cfg(target_os = "linux")]
     fn genuine_preparation_error_survives_stop_with_its_cancellation_flag_set() {
         let (mut worker, mut settings, _, _) = drain_proof(1);
-        let mut entries = worker.view.lock().unwrap().entries.clone();
+        let mut entries = worker.view.lock().unwrap().owned_entries();
         entries[0].path.push_str(".missing");
         settings.snapshot.epochs.session += 1;
         settings.snapshot.session_id = Some(SessionId::new("failed-prepare-before-stop").unwrap());

@@ -4,17 +4,17 @@ use crate::{EngineError, ErrorCode};
 use serde::{Deserialize, Serialize};
 
 macro_rules! identity {
-    ($($name:ident),+ $(,)?) => {$(
+    ($storage:ty, $store:expr, $text:expr; $($name:ident),+ $(,)?) => {$(
         #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(try_from = "String", into = "String")]
-        pub struct $name(String);
+        pub struct $name($storage);
         impl $name {
             pub fn new(value: impl Into<String>) -> Result<Self, EngineError> {
                 let value = value.into();
                 if value.is_empty() || value.len() > 128 || value.chars().any(char::is_control) {
                     return Err(EngineError::new(ErrorCode::AssetInvalid, "invalid opaque identifier"));
                 }
-                Ok(Self(value))
+                Ok(Self($store(value)))
             }
             pub fn as_str(&self) -> &str { &self.0 }
         }
@@ -22,10 +22,10 @@ macro_rules! identity {
             type Error = EngineError;
             fn try_from(value: String) -> Result<Self, Self::Error> { Self::new(value) }
         }
-        impl From<$name> for String { fn from(id: $name) -> Self { id.0 } }
+        impl From<$name> for String { fn from(id: $name) -> Self { $text(id.0) } }
     )+};
 }
-identity!(
+identity!(String, std::convert::identity, std::convert::identity;
     ZoneId,
     SessionId,
     DeviceId,
@@ -35,10 +35,12 @@ identity!(
     PreparedGraphId,
     RequestId,
     OwnerId,
-    QueueEntryId,
     StagedMediaId,
     RendererControllerId
 );
+
+// Queue reservations, receipts and rewind spans share these validated immutable bytes.
+identity!(std::sync::Arc<str>, std::sync::Arc::from, |s: std::sync::Arc<str>| s.to_string(); QueueEntryId);
 
 impl StagedMediaId {
     pub(crate) fn capacity_bytes(&self) -> usize {
@@ -75,8 +77,10 @@ impl DeviceId {
     }
 }
 impl QueueEntryId {
-    pub(crate) fn capacity_bytes(&self) -> usize {
-        self.0.capacity()
+    /// Charges the shared text, its two reference counts and their alignment.
+    pub fn capacity_bytes(&self) -> usize {
+        let word = size_of::<usize>();
+        2 * word + self.0.len().next_multiple_of(word)
     }
 }
 impl RequestId {

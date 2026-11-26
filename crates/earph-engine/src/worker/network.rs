@@ -179,7 +179,7 @@ pub(super) enum SourcePoll {
 }
 pub(super) enum Reader {
     Local {
-        source: Box<local_decode::LocalReader>,
+        source: local_decode::LocalReader,
         format: PcmFormat,
         total_frames: u64,
     },
