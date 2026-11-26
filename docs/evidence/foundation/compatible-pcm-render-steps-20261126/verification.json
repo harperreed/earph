@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "evidence_id": "compatible-local-pcm-render-steps-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "fail",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "outcome": "The render thread performed 17 Rust allocations and five frees across the reservation and compatible track change. Both tracks reached the capture with exact sample bytes. All eight source-Pending steps and all ordinary writes outside the two transition calls counted zero Rust heap operations.",
+  "product_source": "61d376474c101031be41fd0a86716725a85439d5",
+  "operator_source": {
+    "driver_path": "docs/evidence/foundation/ordinary-pcm-render-step-20261126/qualify",
+    "parser_path": "docs/evidence/foundation/ordinary-pcm-render-step-20261126/summarize.py",
+    "revision": "c856f4611a6906096e6665234dd301b5e221604e",
+    "driver_sha256": "fdb272cd7c2c78f80a7775d88a6557b754f9f84c427d3ff2a4e432a7f5881407",
+    "parser_sha256": "15de7599e2d3f9274935909738d1c0ff77a34ab9ce87f7f7731451da40f0472b",
+    "fixture_sha256": {
+      "qualify": "42e00bc3ecb79ad493a6e45fb097dfa023d4f31e2bf4e576d00686cd92b63819",
+      "whole_step.rs": "cb9b3fbd9460fb8686f9f4bc112156f0aef36e7ade218ec89522c84ec3f1b41c",
+      "verify.py": "062b2af0b0c6870dc2687c107531065242b8f07b7124904681eaac25e20a8d9c"
+    }
+  },
+  "fixture": {
+    "platform": "Linux x86-64, Rust 1.98.1 debug test, private ALSA file sink over null",
+    "rate_hz": 48000,
+    "channels": 2,
+    "sample_bits": 16,
+    "period_frames": 64,
+    "buffer_frames": 256,
+    "gain_db": 0,
+    "gain_ramp_frames": 0,
+    "graph": "none",
+    "inputs": [
+      {
+        "name": "first",
+        "frames": 32769,
+        "wav_sha256": "81c92f29bbf57e1ae7ecfd927108e3be60adb0c59ff85fd840bfb62ef9bc86fc",
+        "pcm_sha256": "efc6a946ea5d6776dd1b5a723f37973904b1ab0fc10aa60a12d1f4fedf873255"
+      },
+      {
+        "name": "second",
+        "frames": 65536,
+        "wav_sha256": "db043456e28a52e5c28e58879e4fd44c09a594ba70f5db314ea31bd47d7d8912",
+        "pcm_sha256": "832133345337d683a50d1bed51eba9009b81a451dc957896bf91abcd22ced4a9"
+      }
+    ],
+    "capture": {
+      "frames": 98305,
+      "bytes": 393220,
+      "sha256": "d82f78dac79cbc44dc139d16807cd65981e58bea625dadbff3a82dbfa8919292",
+      "byte_comparison": "The entire capture matched both WAV payloads concatenated in order.",
+      "first_frame": [
+        1200,
+        2200
+      ],
+      "last_frame_before_join": [
+        1214,
+        2279
+      ],
+      "first_frame_after_join": [
+        -4200,
+        -5200
+      ],
+      "last_frame": [
+        -4227,
+        -5260
+      ]
+    }
+  },
+  "method": [
+    "One established source was playing. After submitting 1,024 frames, the test appended its successor to LocalQueue and published the new PlanView. It measured the real Playback::step on the same thread throughout.",
+    "A separate private WAV held the alternate decoder lane. After the fourth pending call at first-source EOF, the fixture released that reader. Four more calls returned Pending before the successor was ready.",
+    "The thread-local allocator wrapped each full step. Markers surrounded the call for syscall attribution. The verifier rejoined split strace entries and returns per TID. The fixture read 51 published observations on the test thread. These reads, event inspection, formatting, append and fixture reader release occurred outside allocator tracking.",
+    "The fixture confirmed the actual Reserved and Ready events, source ID change, first submitted second-track frame, preserved epochs and final native counters."
+  ],
+  "measurement": {
+    "steps": 1548,
+    "host_progress_checks": 51,
+    "allocations": 17,
+    "frees": 5,
+    "transitions": [
+      {
+        "step": 16,
+        "phase": "reserve_successor",
+        "alloc": 11,
+        "free": 0,
+        "before": 1024,
+        "after": 1088,
+        "events": [
+          "reserved"
+        ]
+      },
+      {
+        "step": 521,
+        "phase": "ready_and_switch",
+        "alloc": 6,
+        "free": 5,
+        "before": 32769,
+        "after": 32833,
+        "events": [
+          "ready",
+          "switched",
+          "first_successor_write"
+        ]
+      }
+    ],
+    "pending": {
+      "steps": 8,
+      "frames_advanced": 0,
+      "allocations": 0,
+      "frees": 0,
+      "held_steps": [
+        513,
+        514,
+        515,
+        516
+      ],
+      "after_release_steps": [
+        517,
+        518,
+        519,
+        520
+      ]
+    },
+    "whole_step_groups": [
+      {
+        "class": "backend_drain",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "cached_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1364,
+        "submitted_frames": 87296
+      },
+      {
+        "class": "cached_write_and_release",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 86,
+        "submitted_frames": 5441
+      },
+      {
+        "class": "eof_or_idle",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "first_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "graph_tail",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 0
+      },
+      {
+        "class": "held_successor_pending",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 4,
+        "submitted_frames": 0
+      },
+      {
+        "class": "ready_and_switch",
+        "allocations_per_step": 6,
+        "frees_per_step": 5,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "refill_and_write",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 84,
+        "submitted_frames": 5376
+      },
+      {
+        "class": "reserve_successor",
+        "allocations_per_step": 11,
+        "frees_per_step": 0,
+        "steps": 1,
+        "submitted_frames": 64
+      },
+      {
+        "class": "source_pending",
+        "allocations_per_step": 0,
+        "frees_per_step": 0,
+        "steps": 4,
+        "submitted_frames": 0
+      }
+    ],
+    "renderer_tid": "1825902",
+    "renderer_source_reads": 0,
+    "source_reads_by_decoder": [
+      {
+        "tid": "1825903",
+        "source": "first",
+        "calls": 5,
+        "bytes": 115760
+      },
+      {
+        "tid": "1825904",
+        "source": "second",
+        "calls": 17,
+        "bytes": 262216
+      }
+    ],
+    "renderer_capture_writes": {
+      "calls": 1791,
+      "bytes": 393220
+    },
+    "traced_threads_exited_zero": 5
+  },
+  "source_attribution": [
+    "During step 16, Playback::advance called Playback::prefetch. PlanView::following cloned the successor QueueEntry, reservation publication cloned its identifiers, and Track::successor cloned the path. Decoders::open created two bounded channels and an Arc for retirement.",
+    "During step 521, Opening::poll emitted the Ready item and boxed its LocalReader. Playback::source_packet replaced the old Track, added the new span and published its identifiers. This step also submitted the first 64 successor frames. The allocator counted the complete call; it did not resolve each operation separately.",
+    "The next software target is reservation creation and reader installation across a compatible join. This measured boundary is distinct from ordinary packet refill and release, which had zero counted heap operations in the same run."
+  ],
+  "limits": [
+    "One local two-track signed16 WAV pair, with a deliberately occupied decoder lane and an available event reader. The bound and timing of Pending can differ on other workloads.",
+    "The tracer followed selected Linux read, write and futex system calls. ALSA performed regular-file capture writes on the render thread. Native allocator activity, an actual DAC, storage stalls, wall-clock continuity, scheduling guarantees and other codecs were outside this run.",
+    "No allocator call stacks were collected. Readiness, retirement and the first successor write shared a single measured call.",
+    "Initial source preparation, queue producer work, renderer destruction and shutdown were outside the allocator intervals. The traced test and worker threads exited successfully."
+  ],
+  "private_artifact_sha256": {
+    "join.json": "af360f1e27c58f184422a9cde1917d87ede23fc722377ebe412f3f90f2c9fcd0",
+    "run/worker-test": "7ada3260211d8926f0f2818375c31ee46b507e36e374ee7495dd4f219f6701f1",
+    "run/build.log": "ca22b983a22851c265dc9e90b3cd4ccd385093a19ccfc88e86bd1697299d70db",
+    "run/summary.json": "5e49954cf4772283452660956c3824cd1881547ddc75510fb31259da90f39500",
+    "run/measured.log": "87780af46907b2bed53cf3017f3ad8005fa21f27e8c1129d70a4a32617b224a5",
+    "run/syscalls.log": "35f32730d8169c4f9b634689945ac92b653778ff324bffae269511898577617f"
+  },
+  "reproduction": "Run the adjacent qualify with a fresh result directory and the private Linux runner. Use the serialized Rust 1.98.1 toolchain and offline locked dependencies. join.json is the independent byte, transition and syscall verification output."
+}

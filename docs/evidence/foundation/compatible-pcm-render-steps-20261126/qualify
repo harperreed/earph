@@ -1,0 +1,24 @@
+#!/bin/bash
+# ABOUTME: Use the qualified whole-step driver to measure a compatible two-track source transition.
+# ABOUTME: Keep the single-track operator and its historical receipts reproducible.
+set -euo pipefail
+if [[ $# != 2 ]]; then
+    echo 'usage: qualify NEW_OUTPUT_DIR PRIVATE_RUNNER' >&2
+    exit 2
+fi
+umask 077
+fixture=$(cd "$(dirname "$0")" && pwd)
+runner=$(realpath "$2")
+source_revision=61d376474c101031be41fd0a86716725a85439d5
+operator_revision=c856f4611a6906096e6665234dd301b5e221604e
+operator_dir=docs/evidence/foundation/ordinary-pcm-render-step-20261126
+mkdir "$1"
+out=$(cd "$1" && pwd)
+mkdir "$out/operator"
+for file in qualify summarize.py; do
+    git show "$operator_revision:$operator_dir/$file" > "$out/operator/$file"
+done
+chmod 700 "$out/operator/qualify"
+cp "$fixture/whole_step.rs" "$out/operator/whole_step.rs"
+"$out/operator/qualify" "$source_revision" "$out/run" "$runner"
+uv run --offline --no-project --python /usr/bin/python3 "$fixture/verify.py" "$out" > "$out/join.json"
