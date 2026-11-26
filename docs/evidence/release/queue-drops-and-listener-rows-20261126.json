@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "scoped",
+  "tested_scope": "Local music drops, readable queue rows, missing-file and DSD refusal on private software fixtures.",
+  "requirement_ids": [
+    "PLAY-01",
+    "PLAY-07",
+    "SAFE-04",
+    "CTL-03",
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-08",
+    "AC-13",
+    "AC-37",
+    "AC-39"
+  ],
+  "source_commit": "0ac51cc2493f1eca5cc240c7572b551e69dc3f02",
+  "command": "scripts/check --skip-installer-interruptions",
+  "exit": 0,
+  "log_sha256": "291654c861951b027b839eba35139624305935b800ded71cbd053c0fbe4d09ba",
+  "linux": {
+    "x11_source_commit": "b50093099e5c8a3deff79d905356a5095c32d2bc",
+    "x11_observation": "A GTK drag source sent three local URIs to the real X11 desktop. Its private owner queued first.wav, album/second.wav and third.wav in that order. It stayed muted with no selected output, consent or session.",
+    "x11_log_sha256": "0407c7cd2cd1a6afc1850569f36a2cc351adedb2091032c318f9d69059fd4206",
+    "x11_desktop_sha256": "bc9e6b77546b99416d835b0d13cf213bf40a065ad29bec94fc2cf1936288afb7",
+    "x11_engine_sha256": "18368f24dc551d7cef822c6c894729a2ffafdf5db7561b4280ff991776a5935e",
+    "queue_rows": "The widget showed Night train.flac and Queued. Opening Track details revealed its exact path and queue ID.",
+    "missing_source": "The Linux Queue view showed missing.wav with “Couldn’t read this file”. The controller reported “File not found”, issued no unmute and captured zero bytes.",
+    "missing_source_log_sha256": "e3f7c5c466da5bf1c24ede35dfcdcc6eac1ed4c1712db383bde5634f7a8ea90a",
+    "dsd": "The unqualified DSF source stayed muted. The owner refused unmute with SAFETY_POLICY_BLOCKED and the message “This version of Earph can't play DSD yet.” The private sink captured zero bytes.",
+    "dsd_log_sha256": "daaa7f8daa354712141a3b8b60c2e921e0689f864c37c14917fe2abbb8f73e33"
+  },
+  "macos": {
+    "platform": "arm64 macOS 27.2.1, Xcode 27.2 (27B52), Cargo 1.98.1",
+    "full_source_commit": "b50093099e5c8a3deff79d905356a5095c32d2bc",
+    "full_run": "Seven Core DSD tests, 13 desktop widget tests, strict Core/Engine/Desktop Clippy and 24 native desktop stages passed.",
+    "desktop_log_sha256": "9ebc6ba2af29bf048a7b1d6b9766f3a3c7c8efb1cfa80dda8394441188c2611c",
+    "drop": "Music registered an AppKit drop destination. The test called its appendFiles path with a file, folder and file. The owner returned three ordered receipts and stayed silent. Mixed remote URLs and 1,025 items were refused.",
+    "drop_registration_red_log_sha256": "788d9f59f152e84cd2abe3c82fd1e87d60949c6b2234eb42895b71f9a0a27384",
+    "drop_and_batch_pass_log_sha256": "35ca81b073798a1ea8142affda18b794275c139afeec2f9e379f511a1fc6a558",
+    "incremental": "The updated queue widget and gui_widgets test matched their files at 9f5194b51ae4c5798a6ca269bdf763eb2c2a6a40. All 14 widget tests and strict desktop Clippy passed. The Linux-only missing-file row assertion ran on Linux.",
+    "widgets_log_sha256": "7bf99ffd949e8534b123e4867ced52038d2593a5370fc773bd7d51d695d0ea14",
+    "desktop_clippy_log_sha256": "f012cb42ba80033ea6b8f19ba20bde34f8e5154cf764a07db62263311bfda3f3"
+  },
+  "limits": [
+    "The Linux canonical command excludes the two installer interruption suites. The Mac drop test covers destination registration and ordered appends without a Finder pointer drag. Physical output, an installed app and DSD hardware playback remain outside these runs."
+  ]
+}

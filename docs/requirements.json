@@ -249,7 +249,8 @@
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/macos-canonical-20261118.json",
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/local-playback/local-queue-linux-20261124.json"
+        "evidence/local-playback/local-queue-linux-20261124.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ]
     },
     {
@@ -434,7 +435,8 @@
       "evidence": [
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
-        "evidence/dsd/engine-retirement-linux-20261121.json"
+        "evidence/dsd/engine-retirement-linux-20261121.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ]
     },
     {
@@ -1159,7 +1161,8 @@
       "evidence": [
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
-        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json"
+        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ]
     },
     {
@@ -1446,7 +1449,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
-        "evidence/release/listener-and-sendspin-release-20261126.json"
+        "evidence/release/listener-and-sendspin-release-20261126.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ]
     },
     {
@@ -1954,7 +1958,8 @@
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
-        "evidence/release/listener-and-sendspin-release-20261126.json"
+        "evidence/release/listener-and-sendspin-release-20261126.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ]
     },
     {
@@ -2205,7 +2210,8 @@
       "status": "pass",
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/local-playback/local-queue-linux-20261124.json"
+        "evidence/local-playback/local-queue-linux-20261124.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ],
       "requirement_ids": [
         "PLAY-01"
@@ -2336,7 +2342,8 @@
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/pcm-packet-boundary-20261124.json",
-        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json"
+        "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-04",
@@ -2964,7 +2971,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
-        "evidence/release/listener-and-sendspin-release-20261126.json"
+        "evidence/release/listener-and-sendspin-release-20261126.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -3036,7 +3044,8 @@
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
-        "evidence/release/listener-and-sendspin-release-20261126.json"
+        "evidence/release/listener-and-sendspin-release-20261126.json",
+        "evidence/release/queue-drops-and-listener-rows-20261126.json"
       ],
       "requirement_ids": [
         "OBS-04",
