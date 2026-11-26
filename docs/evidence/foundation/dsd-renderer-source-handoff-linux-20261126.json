@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-renderer-source-handoff-linux-20261126",
+  "date_utc": "2026-11-26",
+  "product_source": "7055305858a0e2071acc2e62e63468a49a80472a",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "outcome": "The Linux renderer issued zero read calls while refilling four current carrier periods, admitting a live compatible append, submitting the remaining frames and closing at EOF. Both DFF payloads reproduced exactly at the private ALSA file output.",
+  "baseline": {
+    "product_source": "1e3a15eb1f2a230efe6daf9f9fbafc610f79a1f3",
+    "observed_read_calls": [
+      4,
+      81
+    ],
+    "phases": [
+      "four current periods after first submit",
+      "late append through EOF"
+    ],
+    "test_change": "The baseline ran four fixed step calls. The final fixture waits for four additional submitted periods to account for pending decoder replies."
+  },
+  "method": {
+    "case": "worker::dsd_tests::carrier_refills_and_late_source_admission_do_not_read_on_the_renderer",
+    "target": "Linux x86_64, Rust 1.98.1",
+    "engine_test_executable_sha256": "ff5b8511dcdb30452703cda86fe94783c25f6e700c54a4c7e566f735c6678899",
+    "counter": "The renderer reads its own Linux /proc/thread-self/io syscr field. An adjacent pair verifies one syscall per probe. Counts exclude each measurement probe and start after the first 31 carrier frames.",
+    "observed_read_calls": [
+      0,
+      0
+    ],
+    "source_rate_hz": 2822400,
+    "carrier_rate_hz": 176400,
+    "period_frames": 31,
+    "payload_bytes": [
+      4096,
+      4096
+    ],
+    "dff_sha256": [
+      "823e917fae3cd3f6a50bc58686e2364248d574f4a4e97553a8bec82873ffc27f",
+      "f80d17d36bf474ec86aa3f05640c07c7b204e004c509133267c68d3b4315ee41"
+    ],
+    "carrier_frames": 2048,
+    "carrier_bytes": 12288,
+    "identical_baseline_candidate_carrier_sha256": "a7de6e99f71c4425cce45952161cf09ffd8db32447d747f8a54696384c8ec624",
+    "unpacked_payload_sha256": "0581624987136537596eccc9f6a96fbfeb653f031ac2fd2521655a2a43386ceb",
+    "comparison": "The test verifies each alternating marker on both channels and each unpacked payload byte in source order."
+  },
+  "boundaries": [
+    "A delayed candidate header holds the last accepted prefix until compatibility is known. The held-source fixture closes after exactly 31 carrier frames, returns cancellation before releasing the decoder and then observes its exit.",
+    "The DSD activation budget includes both shared decoder lanes. A rejected budget returns before the DSD preparation step creates a pool, opens its missing input or emits a ready event. The owner separately classifies the selected source before DSD preparation.",
+    "Repeated source polling yields the action loop. The decoder can retain one of two lanes during a stalled filesystem operation until that operation returns."
+  ],
+  "checks": {
+    "engine_dsd_worker": 21,
+    "shared_local_decoder_worker": 6,
+    "engine_cli_dsd_process": 3,
+    "separate_dsf_dff_native_output": 1,
+    "strict_engine_all_targets_clippy": "pass",
+    "cargo_fmt_workspace": "pass",
+    "private_log_sha256": {
+      "red": "48177647701d2535d7e454cb985a4d7834f6ee1f58295ddab118904e0336490d",
+      "worker-final": "e2ed251a48c90702624439fb29e2e83ef7aaa48e336e5dcfbf0139426c2559b6",
+      "pcm-final": "f341f1a1d7aed6a697e984230a2d3929c2755ecad3c6823674994263f3ee0131",
+      "owner-final": "8afb2fe7262e2a945e68c262f81b407046e0d8c83bc73a779eed4e5abfb12041",
+      "output": "ab7b85c0154f6174e0e237687aef4f2b8c23e006253f1e232b7b15b2fd876631",
+      "clippy-final": "96b01b01b26d593a342f79336e1f5b61042a60ddbe8d4b84be0c9dda9646c892"
+    }
+  },
+  "reproduce": [
+    "cargo test --locked --offline -p earph-engine --lib worker::dsd",
+    "cargo test --locked --offline -p earph-engine --lib worker::local_decode_tests",
+    "cargo test --locked --offline -p earph-engine --test worker_playback dsd",
+    "cargo test --locked --offline -p earph-engine --test dsd_output"
+  ],
+  "limits": [
+    "The capture uses generated data and a private ALSA file/null endpoint. Production DSD submission still requires independent endpoint qualification.",
+    "The syscall counter covers renderer read calls during the stated interval. It does not measure every syscall, allocator operation, scheduler delay, native driver timing or physical device behavior.",
+    "The DSD packer, progress publication, native adapter and release of owned packet buffers remain separate real-time qualification work."
+  ]
+}
