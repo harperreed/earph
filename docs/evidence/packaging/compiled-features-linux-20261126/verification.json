@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "scope": "Rust feature sets, host build dependencies and recipient files for one unsigned native Linux candidate.",
+  "status": "partial",
+  "native_compile_scope_status": "pass",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+  "platform": "x86_64-unknown-linux-gnu",
+  "source_dirty": false,
+  "harness_rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "candidate_manifest_sha256": "bfd8aeff6c840baa5348ff84bf08d1ce67bdcdadf3da724c28e92666c7f7d9b4",
+  "workspace_dependency_inventory_sha256": "4175e9ed1c5b272d99869d79dd142c5b3f9d051255fe832207c70b286f8c8aa5",
+  "staging": {
+    "starting_target": "empty",
+    "offline": true,
+    "space_before_kib": 331836148,
+    "previous_full_shared_rust_target_kib": 30624356,
+    "prior_candidate_kib": 392272
+  },
+  "product_groups": {
+    "desktop": "cargo build --locked -p earph-desktop --bin earph-desktop",
+    "products": "cargo build --locked -p earph-engine --bin earph-engine --bin earph -p earph-harness --bin earph-harness -p earph-credentials --bin earph-credential-helper",
+    "origin": "The Linux packaging contract accepts prebuilt executables. The earlier candidate used files from a shared workspace target. This candidate built the GUI separately and kept the same common product group as the native macOS builder."
+  },
+  "build_invocations": {
+    "desktop": {
+      "cargo_artifact_events": 428,
+      "fresh_events": 0,
+      "rustc_compilations": 428,
+      "new_build_script_executions": 52,
+      "build_script_events": 52,
+      "raw_json_and_build_script_stdout_sha256": "e98d1210e3827e94305851b35401d6656b85b7081e8d0f747fa96b3d0e6912a4",
+      "private_verbose_stderr_sha256": "1a6d9b939e7f0f773dcbf089e99703b30fb133e7810395d57ed9415e173c7675",
+      "artifact_digest_snapshot_sha256": "1ef28198bb6da739126c2acb0067e44f1d25b28d03534d0063c76173561604a0"
+    },
+    "products": {
+      "cargo_artifact_events": 268,
+      "fresh_events": 204,
+      "rustc_compilations": 64,
+      "new_build_script_executions": 4,
+      "build_script_events": 29,
+      "raw_json_and_build_script_stdout_sha256": "9bacefced71488fc3b37b70aaf0e538b5b238fa360faa26aa53f4074b2036dc5",
+      "private_verbose_stderr_sha256": "a6a2cab6f862895e9f21618c35b6929d1282de56b0e0c0a34bf15568c0d2e02b",
+      "artifact_digest_snapshot_sha256": "0676008bd8179bfd44ea588b60a9efb5da6eb4526a9a6071ad1f659a4eb42419"
+    }
+  },
+  "compilations": 492,
+  "distinct_units": 492,
+  "distinct_external_packages": 342,
+  "compiled_registry_features_outside_inventory": [],
+  "roots": {
+    "desktop": {
+      "artifact": "earph-desktop",
+      "sha256": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+      "root_unit": "earph-desktop@0.1.0/earph-desktop#4b45d0a0f32b770c",
+      "total_distinct_units": 428,
+      "normal_dependency_only": 276,
+      "build_or_proc_macro_dependency_only": 127,
+      "used_in_both_roles": 25,
+      "distinct_external_packages": 342,
+      "earph_ffi_library_feature_sets": [
+        []
+      ],
+      "inventory_distribution_review_flags_reached": []
+    },
+    "player": {
+      "artifact": "earph",
+      "sha256": "2229bd8c5b356a79f7da53eaa4d3b0296fb57301b6ad787e949699a71e0d2044",
+      "root_unit": "earph-engine@0.1.0/earph#848eea1e59b17879",
+      "total_distinct_units": 265,
+      "normal_dependency_only": 173,
+      "build_or_proc_macro_dependency_only": 75,
+      "used_in_both_roles": 17,
+      "distinct_external_packages": 214,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": []
+    },
+    "engine": {
+      "artifact": "earph-engine",
+      "sha256": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+      "root_unit": "earph-engine@0.1.0/earph-engine#c2e823c7f969b495",
+      "total_distinct_units": 265,
+      "normal_dependency_only": 173,
+      "build_or_proc_macro_dependency_only": 75,
+      "used_in_both_roles": 17,
+      "distinct_external_packages": 214,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": []
+    },
+    "credential_helper": {
+      "artifact": "earph-credential-helper",
+      "sha256": "27f5c24a36b83e7827366d771e7f45d42af62047df201b6acaa499a9982e3a6f",
+      "root_unit": "earph-credentials@0.1.0/earph-credential-helper#94ad6c3ae79e0615",
+      "total_distinct_units": 130,
+      "normal_dependency_only": 80,
+      "build_or_proc_macro_dependency_only": 45,
+      "used_in_both_roles": 5,
+      "distinct_external_packages": 103,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": []
+    },
+    "package_verifier": {
+      "artifact": "earph-harness",
+      "sha256": "a55a7e6f846b1bea5039fb1c6e39f6b9e192023cae80fa1a135982c6757a8bb9",
+      "root_unit": "earph-harness@0.1.0/earph-harness#0afc8f080800949b",
+      "total_distinct_units": 34,
+      "normal_dependency_only": 7,
+      "build_or_proc_macro_dependency_only": 16,
+      "used_in_both_roles": 11,
+      "distinct_external_packages": 20,
+      "earph_ffi_library_feature_sets": [],
+      "inventory_distribution_review_flags_reached": []
+    }
+  },
+  "records": {
+    "unit_graph": {
+      "path": "unit-graph.json",
+      "sha256": "423b511c049de99925bfe8d9544bf6a64ba1f7fcc1331561c9078dd44fee2139"
+    },
+    "recipient_package": {
+      "path": "package.json",
+      "sha256": "fa1af472b0e6393225afb77c03f20b5666774963723afb2d9a1b2313bb5e5898"
+    }
+  },
+  "validation": [
+    "Collected Cargo JSON events and verbose compiler invocations from each actual build group. Matched each non-fresh artifact to its compiler invocation and compared enabled features with rustc feature cfg values.",
+    "Followed actual --extern inputs to compiled units. Linked OUT_DIR to the executed custom build script and its host dependencies. Matched each reused artifact to an earlier producer in this fresh target.",
+    "Verified the compiled feature inventory by package and version. The original workspace union was used only for comparison. A unit may appear in both normal and build-dependency roles.",
+    "Compared the Cargo output of each shipped executable with the frozen product and the candidate's manifest bytes. The package-verifier executable remained outside the candidate."
+  ],
+  "limits": [
+    "The records show compiled Rust units and dependencies. Native system libraries, native objects produced by build scripts and machine code retained after linking require separate evidence.",
+    "This evidence applies to this exact unsigned Linux development candidate. Legal approval, distribution, signing, installation and physical playback remain separate."
+  ]
+}
