@@ -48,8 +48,8 @@
       "depends_on": [
         "ARCH-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/ffi/macos-swift-hosted-20261120.json",
         "evidence/ffi/linux-kotlin-volume-20261120.json",
@@ -57,7 +57,8 @@
         "crates/earph-ffi/tests/client.rs",
         "crates/earph-desktop/tests/client.rs",
         "evidence/ffi/binding-version-cancellation-20261124.json",
-        "evidence/ffi/in-flight-cancellation-20261124.json"
+        "evidence/ffi/in-flight-cancellation-20261124.json",
+        "evidence/control/ac02-linux-20261125/control-transcripts.json"
       ]
     },
     {
@@ -1213,7 +1214,8 @@
         "evidence/ffi/macos-swift-hosted-20261120.json",
         "evidence/diagnostics/preview-linux-20261119.json",
         "evidence/control/ac36-linux-20261124/api-concurrency.json",
-        "evidence/control/owner-control-contract-20261124.json"
+        "evidence/control/owner-control-contract-20261124.json",
+        "evidence/control/ac02-linux-20261125/control-transcripts.json"
       ]
     },
     {
@@ -1301,7 +1303,8 @@
         "evidence/local-playback/hosted-stop-replay-linux-20261124.json",
         "evidence/control/packaged-cli-controls-20261124.json",
         "evidence/control/packaged-cli-handshake-linux-20261124.json",
-        "evidence/control/packaged-cli-handshake-macos-20261124.json"
+        "evidence/control/packaged-cli-handshake-macos-20261124.json",
+        "evidence/control/ac02-linux-20261125/control-transcripts.json"
       ]
     },
     {
@@ -1330,7 +1333,9 @@
         "evidence/ffi/linux-kotlin-volume-20261120.json",
         "evidence/desktop/kotlin-profile-replay-linux-20261119.json",
         "evidence/ffi/binding-version-cancellation-20261124.json",
-        "evidence/ffi/in-flight-cancellation-20261124.json"
+        "evidence/ffi/in-flight-cancellation-20261124.json",
+        "evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "evidence/control/ac02-linux-20261125/ffi-test-results.json"
       ]
     },
     {
@@ -1775,7 +1780,7 @@
         "control-transcripts.json",
         "ffi-test-results.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/ffi/linux-kotlin-volume-20261120.json",
         "evidence/ffi/macos-swift-hosted-20261120.json",
@@ -1785,7 +1790,9 @@
         "evidence/control/owner-control-contract-20261124.json",
         "evidence/control/packaged-cli-controls-20261124.json",
         "evidence/control/packaged-cli-handshake-linux-20261124.json",
-        "evidence/control/packaged-cli-handshake-macos-20261124.json"
+        "evidence/control/packaged-cli-handshake-macos-20261124.json",
+        "evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "evidence/control/ac02-linux-20261125/ffi-test-results.json"
       ],
       "requirement_ids": [
         "ARCH-02",

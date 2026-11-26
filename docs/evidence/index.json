@@ -1,9 +1,6 @@
 {
   "schema_version": 1,
   "gates": {
-    "ARCH-02": [
-      "software_record"
-    ],
     "ARCH-04": [
       "physical_setup"
     ],
@@ -157,6 +154,10 @@
       {
         "record": "docs/evidence/ffi/in-flight-cancellation-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "scope": "complete"
       }
     ],
     "ARCH-03": [
@@ -1305,6 +1306,10 @@
       {
         "record": "docs/evidence/control/owner-control-contract-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "scope": "complete"
       }
     ],
     "CTL-02": [
@@ -1423,6 +1428,10 @@
       {
         "record": "docs/evidence/control/packaged-cli-handshake-macos-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "scope": "complete"
       }
     ],
     "CTL-05": [
@@ -1460,6 +1469,14 @@
       },
       {
         "record": "docs/evidence/ffi/in-flight-cancellation-20261124.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/ffi-test-results.json",
         "scope": "scoped"
       }
     ],
@@ -1913,6 +1930,14 @@
       {
         "record": "docs/evidence/control/packaged-cli-handshake-macos-20261124.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/control/ac02-linux-20261125/ffi-test-results.json",
+        "scope": "complete"
       }
     ],
     "AC-09": [

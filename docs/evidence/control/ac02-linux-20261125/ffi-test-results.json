@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "evidence_id": "generated-bindings-lifetime-and-cancellation-ac02",
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-05"
+  ],
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "requirements": {
+    "CTL-05": "partial"
+  },
+  "acceptance": {
+    "AC-02": "pass"
+  },
+  "linux_swift": {
+    "binding_version": "0.1.0",
+    "actual_foreign_commands": 96,
+    "exact_cli_comparisons": 53,
+    "owner_exit_code": 0,
+    "engine_sha256": "2901b2b7b2d74f9d86a0be23653f04ec9eb1e9956ff7f5a07f448f146d58fb08",
+    "library_sha256": "f2597835f0c6325251372142ab1f058e330632523c1960e1e86a321bab2bb0f6",
+    "pre_cancelled_wait_qualified": true,
+    "foreign_in_flight_cancellation_qualified": true
+  },
+  "linux_swift_compiler": "Swift 6.4.3 for x86_64 Ubuntu 26.04. The release tarball matched its Swift.org OpenPGP signature.",
+  "linux_swift_summary_sha256": "f872f4e064723b9b6f9eaea062b425002365df033fb569206eb96e04963cad05",
+  "loader_regression": "The original operator set only the Darwin loader path. The generated Linux consumer failed to load libearph_ffi.so. With the correct Linux loader path the full control suite passed with an initially unset LD_LIBRARY_PATH.",
+  "prior_record": "docs/evidence/ffi/in-flight-cancellation-20261124.json",
+  "prior_record_sha256": "b9b5463b3f7577bb8de0578fbed3cba4a94d8a06830e5b4be08e84d24e358d7c",
+  "prior_platforms": {
+    "linux_kotlin": {
+      "binding_version": "0.1.0",
+      "actual_foreign_commands": 96,
+      "exact_cli_comparisons": 53,
+      "owner_exit_code": 0,
+      "cancellation_error": "OPERATION_CANCELLED",
+      "matching_new_queue_entries": 1,
+      "engine_sha256": "1d2b0dc1ad8b54ca9c40aa2c5d2d24e267d1d6a1bed21b12a5c6354187ceb57d",
+      "library_sha256": "46136ae7982f624ed73d1d1731d7222ef1daadcf1f36fb6edb531251010ce0e8"
+    },
+    "macos_arm64_swift": {
+      "binding_version": "0.1.0",
+      "actual_foreign_commands": 96,
+      "exact_cli_comparisons": 53,
+      "owner_exit_code": 0,
+      "cancellation_error": "OPERATION_CANCELLED",
+      "matching_new_queue_entries": 1,
+      "engine_sha256": "7aeb31d210ad2853167948951063541f50705f5b5a0379cc9a7b54e87fd1fd39",
+      "library_sha256": "0eec19e4c0908745915475d21d3127091ea0ba49c6da338e4f5fcb549ef8096d"
+    }
+  },
+  "limits": [
+    "No SDK package installation on a fresh consumer or real-time callback pressure was part of these runs."
+  ]
+}

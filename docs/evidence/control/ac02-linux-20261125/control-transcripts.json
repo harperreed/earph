@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "evidence_id": "active-controls-all-surfaces-linux",
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-02",
+    "CTL-01",
+    "CTL-04",
+    "CTL-05"
+  ],
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "requirements": {
+    "ARCH-02": "pass",
+    "CTL-01": "pass",
+    "CTL-04": "pass",
+    "CTL-05": "partial"
+  },
+  "acceptance": {
+    "AC-02": "pass"
+  },
+  "scope": "Four fresh owners started muted with an empty queue, no output selected and revision zero. The same clean Linux executable served each controller, on one private software endpoint with the same 48 kHz stereo WAV.",
+  "control_surfaces": {
+    "api": "Independent length-prefixed Unix socket client",
+    "cli": "Standalone Engine structured request CLI",
+    "rust": "Public earph_engine::request, compiled as a Rust consumer",
+    "swift": "Generated UniFFI LocalClient called from compiled Swift"
+  },
+  "operator": "scripts/ffi-active-playback.mjs",
+  "operator_commit": "093eb64",
+  "products": {
+    "engine": "2901b2b7b2d74f9d86a0be23653f04ec9eb1e9956ff7f5a07f448f146d58fb08",
+    "rust": "5b89c2b46ca1710cf08d4e2e3fe22253435c88c2152df8935f2038b57d37af57",
+    "swift": "df717e248c380edc00c590951ab34a3ef21aebd4741a96f602c0120ec992fb88",
+    "library": "f2597835f0c6325251372142ab1f058e330632523c1960e1e86a321bab2bb0f6"
+  },
+  "fixture_sha256": "41349ca39481d214bba05cdef0c728f53976f6af79e2c12c643dc8245c9d265e",
+  "outcomes": {
+    "owner_build": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "fc3fe614a9da629ed2beca510b428cde548e0ef7",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": false,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "source_inputs_sha256": "3ac627dba64baac8a675ad4a9a3e8da34de0e9c1ca80eee70d88b1bada5e4082",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "graph_sha256": "7f97f0862e29bc9e54f11a4799e0c5c90ec75b9bc881cd3962b5cb2c1630f9ab",
+    "profile_sha256": "1809586ddb41b97231ee3667791b36d107e9f585edc7ff3f8da18bf1324d0476",
+    "paused_seek_frame": 96000,
+    "receipts": [
+      {
+        "method": "output.select",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "output.consent",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "queue.append",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "queue.get",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "queue.select",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "sessions.start",
+        "status": "accepted",
+        "error": null
+      },
+      {
+        "method": "graph.prepare",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "graph.commit",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "graph.inspect",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "profiles.create",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "profiles.get",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "mute.set",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "sessions.start replay",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "sessions.pause",
+        "status": "rejected",
+        "error": "STALE_SESSION"
+      },
+      {
+        "method": "sessions.pause",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "sessions.seek",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "sessions.resume",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "future.unsupported",
+        "status": null,
+        "error": "CAPABILITY_UNSUPPORTED"
+      },
+      {
+        "method": "sessions.stop",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "method": "events.get",
+        "status": "applied",
+        "error": null
+      }
+    ]
+  },
+  "normalized_transcript_sha256": {
+    "api": "cd8fe06e9531a02f323e26e414ff9a876f3437170765cbecec8d4e8330d68ebf",
+    "cli": "cd8fe06e9531a02f323e26e414ff9a876f3437170765cbecec8d4e8330d68ebf",
+    "rust": "cd8fe06e9531a02f323e26e414ff9a876f3437170765cbecec8d4e8330d68ebf",
+    "swift": "cd8fe06e9531a02f323e26e414ff9a876f3437170765cbecec8d4e8330d68ebf"
+  },
+  "normalization": "Compare terminal status, typed error, configured graph and profile hashes and exact paused seek frame. Start also records its initial accepted receipt. Owner IDs, request IDs, timing and live counters differ between runs. An independent raw-protocol observer checked playback state for each controller.",
+  "cross_checks": [
+    "Signal Path GUI observations use the same owner/session revision as the service in docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json.",
+    "The companion ffi-test-results.json links Kotlin smoke and Swift/Kotlin cancellation.",
+    "Native GUI transport, profile and graph controls use the owner contract in docs/evidence/desktop/native-output-transport-linux-20261119.json and docs/evidence/desktop/native-profiles-dsp-linux-20261119.json."
+  ],
+  "limits": [
+    "This run concerns semantic equivalence. The private ALSA output provides no physical DAC or acoustic observation.",
+    "SDK distribution and real-time observer pressure remain open."
+  ]
+}
