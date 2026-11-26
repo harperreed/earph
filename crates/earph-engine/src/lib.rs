@@ -25,6 +25,7 @@ mod profiles;
 mod render;
 mod renderer;
 pub mod sendspin_credentials;
+pub mod sendspin_launch;
 mod sendspin_runtime;
 pub use sendspin_runtime::SendspinConfiguration;
 pub mod sendspin_schedule;

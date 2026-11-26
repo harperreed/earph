@@ -6,8 +6,7 @@ mod link;
 mod pairing;
 mod play;
 mod sendspin;
-#[path = "../../sendspin_launch.rs"]
-mod sendspin_launch;
+use earph_engine::sendspin_launch;
 
 use link::{Failure, Link, Outcome, Target, text};
 use serde_json::{Value, json};

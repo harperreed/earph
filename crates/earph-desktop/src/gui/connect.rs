@@ -60,6 +60,9 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             app.controller.handle(UiIntent::Disconnect);
         }
     });
+    ui.collapsing("Use a paired Music Assistant server", |ui| {
+        paired_server(ui, app)
+    });
     ui.label(format!(
         "Host observation: {:?}",
         app.controller.host_status()
@@ -92,5 +95,95 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
                 }
             });
         });
+    }
+}
+
+fn paired_server(ui: &mut egui::Ui, app: &mut GuiApp) {
+    ui.label("Read the paired identities from your desktop keyring. Enter the address of the matching server.");
+    if ui
+        .add_enabled(
+            !app.controller.reading_paired_servers(),
+            egui::Button::new("Read paired servers"),
+        )
+        .clicked()
+    {
+        app.paired_key = None;
+        if let Ok(read_id) = super::request_id() {
+            app.paired_read = Some((app.runtime.clone(), read_id.clone()));
+            app.controller.handle(UiIntent::ReadPaired {
+                read_id,
+                runtime: app.runtime.clone(),
+                keychain: None,
+            });
+        }
+    }
+    let matching = app.paired_read.as_ref().is_some_and(|(runtime, id)| {
+        runtime == &app.runtime && Some(id) == app.controller.paired_read_id()
+    });
+    let servers = if matching {
+        app.controller.paired_servers()
+    } else {
+        &[]
+    };
+    if app
+        .paired_key
+        .as_ref()
+        .is_none_or(|key| !servers.contains(key))
+    {
+        app.paired_key = match servers {
+            [key] => Some(key.clone()),
+            _ => None,
+        };
+    }
+    if let [key] = servers {
+        ui.label("One paired server found.");
+        ui.collapsing("Public server identity", |ui| {
+            ui.monospace(key);
+        });
+    } else {
+        for key in servers {
+            ui.radio_value(&mut app.paired_key, Some(key.clone()), key);
+        }
+    }
+    field(
+        ui,
+        "Server address (ws://IP:PORT/PATH)",
+        "paired-server-address",
+        &mut app.paired_server,
+        2048,
+    );
+    if let Some(state) = app
+        .controller
+        .state()
+        .filter(|state| app.controller.can_stop_for_setup(state))
+    {
+        if ui.button("Stop this idle Engine for setup").clicked() {
+            let basis = std::sync::Arc::new(state.clone());
+            app.controller.handle(UiIntent::StopIdleForSetup { basis });
+        }
+    } else if app.controller.attached() {
+        ui.label("An Engine is running. Starting with a different server requires a new Engine.");
+    }
+    let can_launch = !app.controller.attached()
+        && !app.controller.busy()
+        && app.paired_key.is_some()
+        && !app.paired_server.is_empty();
+    if ui
+        .add_enabled(
+            can_launch,
+            egui::Button::new("Start Engine with paired server"),
+        )
+        .clicked()
+        && let Some(server_key) = app.paired_key.clone()
+    {
+        app.controller.handle(UiIntent::LaunchPaired {
+            runtime: app.runtime.clone(),
+            keychain: None,
+            server: app.paired_server.clone(),
+            server_key,
+        });
+    }
+    if app.controller.paired_setup_configured() {
+        ui.label("The Engine is configured. Choose an output and use Join configured Sendspin server to connect.");
     }
 }

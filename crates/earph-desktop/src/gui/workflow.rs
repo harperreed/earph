@@ -40,6 +40,20 @@ pub enum UiIntent {
         runtime: String,
         executable: PathBuf,
     },
+    ReadPaired {
+        read_id: RequestId,
+        runtime: String,
+        keychain: Option<String>,
+    },
+    LaunchPaired {
+        runtime: String,
+        keychain: Option<String>,
+        server: String,
+        server_key: String,
+    },
+    StopIdleForSetup {
+        basis: Arc<StateView>,
+    },
     Disconnect,
     Refresh,
     QueueEdit {
@@ -345,6 +359,8 @@ pub struct GuiController {
     cleanup: Option<JoinHandle<Result<(), String>>>,
     closing: bool,
     host: OwnerHost,
+    paired: super::paired::Paired,
+    setup_stop: Option<RequestId>,
     host_error_reported: bool,
     runtime: Option<String>,
     pub(super) profiles: ProfileViews,
@@ -402,6 +418,8 @@ impl GuiController {
             cleanup: None,
             closing: false,
             host: OwnerHost::default(),
+            paired: Default::default(),
+            setup_stop: None,
             host_error_reported: false,
             runtime: None,
             profiles: ProfileViews::default(),
@@ -1362,6 +1380,45 @@ impl GuiController {
             .latest_state()
             .map(|observed| observed.received_at)
     }
+    pub fn paired_servers(&self) -> &[String] {
+        self.paired.servers()
+    }
+    pub fn paired_read_id(&self) -> Option<&RequestId> {
+        self.paired.read_id.as_ref()
+    }
+    pub fn paired_setup_configured(&self) -> bool {
+        self.connected
+            && self.host.paired_owner.as_ref().is_some_and(|owner| {
+                self.state().and_then(|state| state.owner_id.as_ref()) == Some(owner)
+            })
+            && self
+                .capabilities()
+                .is_some_and(|caps| caps.sources.contains(&SourceKind::Sendspin))
+    }
+    pub fn reading_paired_servers(&self) -> bool {
+        self.paired.reading()
+    }
+    pub fn can_stop_for_setup(&self, state: &StateView) -> bool {
+        self.control_edit_available()
+            && self.waiting_edit.is_none()
+            && self.local_play.is_none()
+            && !self.model().records().iter().any(|record| {
+                !record.owner_changed
+                    && !record.request.envelope().payload.is_query()
+                    && (record.in_flight
+                        || matches!(
+                            record.presentation,
+                            Presentation::Queued | Presentation::Accepted | Presentation::Uncertain
+                        ))
+            })
+            && !state.shutdown_requested
+            && state.source.is_none()
+            && state.session_id.is_none()
+            && state.transport == crate::TransportView::Idle
+            && state.operation.is_none()
+            && !state.profile_worker_busy
+            && matches!(&self.host.status, HostStatus::OwnedRunning {owner_id,..} if state.owner_id.as_ref()==Some(owner_id))
+    }
     pub fn host_status(&self) -> &HostStatus {
         &self.host.status
     }
@@ -1374,6 +1431,7 @@ impl GuiController {
             && self.cleanup.is_none()
             && self.local_work.is_none()
             && !self.host.launching()
+            && !self.paired.reading()
             && (!self.wait_for_child || !self.host.has_child())
     }
     pub fn receipts(&self) -> impl Iterator<Item = Receipt<'_>> {
@@ -1402,6 +1460,9 @@ impl GuiController {
         if !matches!(
             &intent,
             UiIntent::PlayLocal { .. }
+                | UiIntent::ReadPaired { .. }
+                | UiIntent::LaunchPaired { .. }
+                | UiIntent::StopIdleForSetup { .. }
                 | UiIntent::ReadDriverGain { .. }
                 | UiIntent::JoinSendspin { .. }
                 | UiIntent::Refresh
@@ -1432,7 +1493,53 @@ impl GuiController {
                     return Err("Disconnect the current client before launching".into());
                 }
                 self.host_error_reported = false;
-                self.host.launch(executable, runtime)
+                self.host.launch(executable, runtime, None)
+            }
+            UiIntent::ReadPaired {
+                read_id,
+                runtime,
+                keychain,
+            } => {
+                validate_runtime(&runtime)?;
+                self.paired.read(read_id, runtime, keychain)
+            }
+            UiIntent::LaunchPaired {
+                runtime,
+                keychain,
+                server,
+                server_key,
+            } => {
+                if self.client.is_some()
+                    || self.host.has_child()
+                    || self.host.launching()
+                    || self.cleanup.is_some()
+                {
+                    return Err("An Engine is already running or closing. The paired server was not applied.".into());
+                }
+                validate_runtime(&runtime)?;
+                let choice = self
+                    .paired
+                    .selected(&runtime, keychain, server, server_key)?;
+                let executable = std::env::current_exe()
+                    .map_err(|_| "Cannot locate packaged Engine")?
+                    .with_file_name("earph-engine");
+                self.host_error_reported = false;
+                self.host.launch(executable, runtime, Some(choice))
+            }
+            UiIntent::StopIdleForSetup { basis } => {
+                let state = self.state().ok_or("Observe the current idle Engine")?;
+                if !self.can_stop_for_setup(state)
+                    || state.revision != basis.revision
+                    || state.owner_id != basis.owner_id
+                {
+                    return Err("Only this window’s idle Engine can stop for setup. Refresh and check its current state.".into());
+                }
+                let request = Request::mutation(request_id()?, &basis, Command::OwnerShutdown)
+                    .map_err(|e| format!("{e:?}"))?;
+                let id = self.submit(request)?;
+                self.setup_stop = Some(id.clone());
+                self.shutdown = Some(id);
+                Ok(())
             }
             UiIntent::Disconnect => {
                 self.disconnect(false);
@@ -2371,6 +2478,10 @@ impl GuiController {
         self.invalidate_correction();
         self.diagnostics.clear_owner();
         self.closing |= close;
+        if close {
+            self.paired.cancel();
+        }
+        self.setup_stop = None;
         self.shutdown = None;
         if !close {
             self.wait_for_child = false;
@@ -2396,6 +2507,9 @@ impl GuiController {
         }
     }
     pub fn tick(&mut self, now: Instant) {
+        if let Some(Err(error)) = self.paired.poll() {
+            self.error = Some(error);
+        }
         self.poll_dropped_files();
         self.expire_local_play(now);
         self.poll_local();
@@ -2468,7 +2582,8 @@ impl GuiController {
         if let Some(id) = self.shutdown.clone() {
             match self.outcome(&id) {
                 Some((Presentation::Applied, _)) => {
-                    self.disconnect(true);
+                    let close = self.setup_stop.as_ref() != Some(&id) || self.quit.is_some();
+                    self.disconnect(close);
                 }
                 Some((p, _))
                     if self.quit.is_some()

@@ -32,6 +32,9 @@ pub struct GuiApp {
     dark: bool,
     applied_theme: Option<bool>,
     pub(super) confirm_shutdown: bool,
+    pub(super) paired_server: String,
+    pub(super) paired_read: Option<(String, earph_core::ids::RequestId)>,
+    pub(super) paired_key: Option<String>,
 }
 impl GuiApp {
     fn for_window(context: &egui::Context, runtime: Option<PathBuf>) -> Self {
@@ -74,6 +77,9 @@ impl GuiApp {
             dark: true,
             applied_theme: None,
             confirm_shutdown: false,
+            paired_server: String::new(),
+            paired_read: None,
+            paired_key: None,
         }
     }
     pub(super) fn launch_owner(&mut self) {

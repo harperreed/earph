@@ -48,6 +48,7 @@ impl HostStatus {
     }
 }
 struct LaunchReport {
+    paired: bool,
     runtime: String,
     child: Option<Child>,
     status: HostStatus,
@@ -55,6 +56,7 @@ struct LaunchReport {
 #[derive(Default)]
 pub(super) struct OwnerHost {
     pub status: HostStatus,
+    pub paired_owner: Option<OwnerId>,
     child: Option<Child>,
     launch: Option<JoinHandle<LaunchReport>>,
 }
@@ -65,7 +67,12 @@ impl OwnerHost {
     pub fn has_child(&self) -> bool {
         self.child.is_some()
     }
-    pub fn launch(&mut self, executable: PathBuf, runtime: String) -> Result<(), String> {
+    pub fn launch(
+        &mut self,
+        executable: PathBuf,
+        runtime: String,
+        paired: Option<super::paired::Selection>,
+    ) -> Result<(), String> {
         if self.launch.is_some() || self.child.is_some() {
             return Err(
                 "This controller still owns a launch or running child; attach without launching"
@@ -79,7 +86,7 @@ impl OwnerHost {
         self.launch = Some(
             thread::Builder::new()
                 .name("earph-owner-launch".into())
-                .spawn(move || launch(executable, runtime))
+                .spawn(move || launch(executable, runtime, paired))
                 .map_err(|e| e.to_string())?,
         );
         Ok(())
@@ -95,6 +102,12 @@ impl OwnerHost {
                     ) {
                         connected = Some(report.runtime);
                     }
+                    self.paired_owner = match &report.status {
+                        HostStatus::OwnedRunning { owner_id, .. } if report.paired => {
+                            Some(owner_id.clone())
+                        }
+                        _ => None,
+                    };
                     self.child = report.child;
                     self.status = report.status;
                 }
@@ -165,11 +178,20 @@ fn prefix(path: &Path) -> Result<String, String> {
         if truncated { " [truncated]" } else { "" }
     ))
 }
-fn launch(executable: PathBuf, runtime: String) -> LaunchReport {
+fn launch(
+    executable: PathBuf,
+    runtime: String,
+    paired: Option<super::paired::Selection>,
+) -> LaunchReport {
     let mut child = None;
     let result = (|| -> Result<HostStatus, String> {
         let client = OwnerClient::attach(runtime.clone()).map_err(|e| format!("{e:?}"))?;
         if let Ok(owner_id) = state(&client) {
+            if paired.is_some() {
+                return Err(
+                    "An Engine is already running. The paired server was not applied.".into(),
+                );
+            }
             return Ok(HostStatus::AttachedExisting { owner_id });
         }
         let parent = Path::new(&runtime)
@@ -194,10 +216,21 @@ fn launch(executable: PathBuf, runtime: String) -> LaunchReport {
             .mode(0o600)
             .open(&stderr_path)
             .map_err(|e| e.to_string())?;
+        let mut command = ProcessCommand::new(executable);
+        command.args(["owner", "--runtime"]).arg(&runtime);
+        if let Some(choice) = paired.as_ref() {
+            choice.check(Path::new(&runtime))?;
+            command
+                .arg("--sendspin-server")
+                .arg(&choice.server)
+                .arg("--server-key")
+                .arg(&choice.key);
+            if let Some(store) = &choice.keychain {
+                command.arg("--credential-store").arg(store);
+            }
+        }
         child = Some(
-            ProcessCommand::new(executable)
-                .args(["owner", "--runtime"])
-                .arg(&runtime)
+            command
                 .stdin(std::process::Stdio::null())
                 .stdout(output)
                 .stderr(errors)
@@ -218,6 +251,12 @@ fn launch(executable: PathBuf, runtime: String) -> LaunchReport {
                 if status.success()
                     && let Ok(owner_id) = state(&client)
                 {
+                    if paired.is_some() {
+                        return Err(
+                            "Another Engine started first. The paired server was not applied."
+                                .into(),
+                        );
+                    }
                     return Ok(HostStatus::AttachedExisting { owner_id });
                 }
                 return Err(format!(
@@ -247,6 +286,7 @@ fn launch(executable: PathBuf, runtime: String) -> LaunchReport {
         }
     })();
     LaunchReport {
+        paired: paired.is_some(),
         runtime,
         child,
         status: result.unwrap_or_else(|detail| HostStatus::Failed { detail }),

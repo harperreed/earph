@@ -174,6 +174,7 @@ pub(crate) fn execute(address: &str, action: &Action) -> Result<Vec<u8>, StoreEr
     let store = Store::open(address)?;
     match action {
         Action::Read => store.read(),
+        Action::PairedServers => crate::public_server_bytes(&store.read()?),
         Action::Commit(bytes) => store.commit(bytes),
     }
     // Connection teardown closes the session and invalidates any uninvoked prompt.
