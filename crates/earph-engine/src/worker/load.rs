@@ -80,11 +80,21 @@ impl LoadMeter {
     /// Reports the load beside the output's own facts.
     /// `underruns` is `None` for a backend that fails no call on an underrun.
     pub fn report(&self, underruns: Option<u64>, counters: &Counters) -> PlaybackLoad {
-        // Only Linux has run these measurements.
-        if !cfg!(target_os = "linux") {
+        if !cfg!(any(target_os = "linux", target_os = "macos")) {
             return PlaybackLoad::unsupported();
         }
         let scope = MetricScope::LastPlaybackObservation;
+        // Core Audio reports delivery or acquisition, without a consumed-frame count.
+        let queue_depth_frames = if cfg!(target_os = "macos") {
+            Metric::unavailable(UnavailableReason::Unsupported)
+        } else {
+            Metric::observed(
+                counters
+                    .consumed
+                    .map(|consumed| counters.submitted.saturating_sub(consumed)),
+                scope,
+            )
+        };
         PlaybackLoad {
             underruns: underruns.map_or(
                 Metric::unavailable(UnavailableReason::Unsupported),
@@ -92,12 +102,7 @@ impl LoadMeter {
             ),
             deadline_misses: Metric::observed(Some(self.deadline_misses), scope),
             cpu_load: Metric::observed(self.cpu_load, scope),
-            queue_depth_frames: Metric::observed(
-                counters
-                    .consumed
-                    .map(|consumed| counters.submitted.saturating_sub(consumed)),
-                scope,
-            ),
+            queue_depth_frames,
         }
     }
 }
@@ -108,7 +113,7 @@ fn duration(frames: u64, rate_hz: u32) -> Duration {
     Duration::from_nanos(u64::try_from(nanoseconds).unwrap_or(u64::MAX))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn thread_cpu() -> Option<Duration> {
     let time = rustix::time::clock_gettime(rustix::time::ClockId::ThreadCPUTime);
     Some(Duration::new(
@@ -116,7 +121,7 @@ fn thread_cpu() -> Option<Duration> {
         u32::try_from(time.tv_nsec).ok()?,
     ))
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn thread_cpu() -> Option<Duration> {
     None
 }
@@ -235,4 +240,41 @@ mod tests {
             .unwrap();
         assert!(load > 0.0 && load.is_finite(), "{load}");
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn mac_pcm_periods_report_worker_load_without_claiming_device_consumption() {
+    let mut meter = LoadMeter::start();
+    let counters = Counters {
+        submitted: 128,
+        consumed: None,
+        restart_cursor: Some(64),
+        delay: None,
+        basis: "core_audio_ioproc_delivery_not_audible_position",
+        starved: None,
+    };
+    let scope = MetricScope::LastPlaybackObservation;
+    let first = meter.report(None, &counters);
+    assert_eq!(first.deadline_misses, Metric::observed(Some(0), scope));
+    assert_eq!(first.cpu_load, Metric::observed(None, scope));
+
+    meter.spent(Duration::from_millis(2));
+    meter.produced(48, 48_000);
+    meter.close();
+    let last = meter.report(None, &counters);
+    assert_eq!(last.deadline_misses, Metric::observed(Some(1), scope));
+    assert!(
+        last.cpu_load
+            .value
+            .is_some_and(|v| v.is_finite() && v >= 0.0)
+    );
+    assert_eq!(
+        last.underruns,
+        Metric::unavailable(UnavailableReason::Unsupported)
+    );
+    assert_eq!(
+        last.queue_depth_frames,
+        Metric::unavailable(UnavailableReason::Unsupported)
+    );
 }

@@ -64,12 +64,14 @@ Backend format reports retain their actual measurement boundary.
 Unknown boundary strings become unavailable; arbitrary strings do not enter the report.
 DAC internals and unobserved output-route processing remain unknown.
 
-On Linux, the PCM playback worker measures underruns, deadline misses, CPU load, and queue depth.
-It carries them in its playback observation, and `metrics.get` reports the last retained values.
+On Linux and macOS, the worker measures deadline misses and CPU load for local files and HTTP PCM playback.
+Linux also reports native ALSA underruns and queue depth.
+Core Audio exposes neither a consumed-frame count nor an underrun count for these metrics.
+The worker includes its measurements in the playback observation. `metrics.get` reports the last retained values.
 State leaves them out.
 A metric is null with `not_observed` until the worker measures it.
 That covers an owner that has not played, an open first CPU window, and a failed output without a consumed count.
-A metric is null with `unsupported` where nothing measures it: every other platform, DSD playback, and Sendspin playback.
+DSD and Sendspin playback report these worker metrics as null with `unsupported`.
 The Sendspin source reports its own recovered underruns in `timing.underruns`.
 
 `underruns` counts the native ALSA underruns that failed an output call since the output opened.
