@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "evidence_id": "versioned-native-consumer-sdk-20261125",
+  "recorded_on": "2026-11-25",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-05"
+  ],
+  "requirements": {
+    "CTL-05": "pass"
+  },
+  "producer_source": "e264e04f6d783ffb560f27fcd46f41533d2a433c",
+  "sdk_version": "0.1.0",
+  "scope": "Separate unsigned native SDK archives for Linux x86-64 and macOS arm64. Each contains its matching library, both generated language sources, Swift C header/module map, examples, checksums, instructions and the audited source notices.",
+  "procedure": [
+    "The producer verified the native library SHA against a passing generated consumer receipt and its reported binding version against the native package. It checked the target binary format and ran package-verify before copying notices and original source archives.",
+    "Each archive was unpacked in a fresh directory outside the repository. Its members passed the published checksums. The standalone check compiled only the unpacked sources and examples against the archive library, using externally supplied compilers and JNA.",
+    "Each client issued state.get, released its first handle, attached a new handle and checked the owner again. Both state replies matched the owner CLI byte-for-byte. A previously cancelled token returned OPERATION_CANCELLED. The owner stayed muted, with no selected output or session, then exited with code zero."
+  ],
+  "archives": {
+    "linux": {
+      "archive": "earph-sdk-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+      "archive_bytes": 8310611,
+      "archive_sha256": "507c917364bf7b7d3dd428dd059a39d0c7702627e3fa100ea970dd2bdce5c967",
+      "sdk_manifest_sha256": "65a07d10956456ef76f744ffceee4516151d3e193e76035fa42973d35efaaf68",
+      "qualification_sha256": "f872f4e064723b9b6f9eaea062b425002365df033fb569206eb96e04963cad05",
+      "generator_sha256": "f5c42f03eac5f84993d547821210450ecb0ab505853631820a3b0d8ff7ed2de5",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "generated_sources_sha256": {
+        "swift/earph_ffi.swift": "57a0931d6e7c846814f321410fe8dbc9a0704f2e6400b2e56f412cd69d694c8b",
+        "swift/earph_ffiFFI.h": "ff974b2f9a90b031dd48bbac696bc8cc9ecb52ea3867c9a6597829a507d9be17",
+        "swift/earph_ffiFFI.modulemap": "defae014a523c246523ef0c711015b7e87bee744fd75f2cf357678c779ecc030",
+        "kotlin/uniffi/earph_ffi/earph_ffi.kt": "f13195a15bab7577c44434f70a6bccd878b46405860e8944a30553081f63d5b5"
+      },
+      "mpl_source_archives": 15,
+      "unpacked_consumer_check": {
+        "schema_version": 1,
+        "status": "pass",
+        "target": "x86_64-unknown-linux-gnu",
+        "version": "0.1.0",
+        "library_sha256": "f2597835f0c6325251372142ab1f058e330632523c1960e1e86a321bab2bb0f6",
+        "engine_sha256": "2901b2b7b2d74f9d86a0be23653f04ec9eb1e9956ff7f5a07f448f146d58fb08",
+        "swift": {
+          "version": "0.1.0",
+          "matching_owner_replies": 2,
+          "owner_survives_handle_release": true,
+          "cancelled_wait": "OPERATION_CANCELLED"
+        },
+        "kotlin": {
+          "version": "0.1.0",
+          "matching_owner_replies": 2,
+          "owner_survives_handle_release": true,
+          "cancelled_wait": "OPERATION_CANCELLED"
+        },
+        "owner_exit_code": 0,
+        "native_output_opened": false
+      },
+      "consumer_summary_sha256": "73700c6f3875063ae130d37804c4b6c56899cd4f5fe95c82532229ad4703280e"
+    },
+    "macos": {
+      "archive": "earph-sdk-0.1.0-aarch64-apple-darwin.tar.gz",
+      "archive_bytes": 1906355,
+      "archive_sha256": "403e0c16e21b742035e7056ca0c733ec29c443c639b5561b4a8c238634dfcc08",
+      "sdk_manifest_sha256": "dbab7f77f6ef80d9a4e1e16a709ddba3765ed898e3f0c0bea1acee9c0e6709c2",
+      "qualification_sha256": "b6bb3c295db0b3db8b44700e03e1e96796abad2bb8c87f6d5ed4b78fe8305fa8",
+      "generator_sha256": "ed6c636a611f0537748b045b8af65da9522d043513b32740118b7af54bf59560",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "generated_sources_sha256": {
+        "swift/earph_ffi.swift": "57a0931d6e7c846814f321410fe8dbc9a0704f2e6400b2e56f412cd69d694c8b",
+        "swift/earph_ffiFFI.h": "ff974b2f9a90b031dd48bbac696bc8cc9ecb52ea3867c9a6597829a507d9be17",
+        "swift/earph_ffiFFI.modulemap": "defae014a523c246523ef0c711015b7e87bee744fd75f2cf357678c779ecc030",
+        "kotlin/uniffi/earph_ffi/earph_ffi.kt": "f13195a15bab7577c44434f70a6bccd878b46405860e8944a30553081f63d5b5"
+      },
+      "mpl_source_archives": 15,
+      "unpacked_consumer_check": {
+        "schema_version": 1,
+        "status": "pass",
+        "target": "aarch64-apple-darwin",
+        "version": "0.1.0",
+        "library_sha256": "0eec19e4c0908745915475d21d3127091ea0ba49c6da338e4f5fcb549ef8096d",
+        "engine_sha256": "84a7c52526d3468797a83894d706c1720ec998bab2b5cd36cfcfbe440b0580d3",
+        "swift": {
+          "version": "0.1.0",
+          "matching_owner_replies": 2,
+          "owner_survives_handle_release": true,
+          "cancelled_wait": "OPERATION_CANCELLED"
+        },
+        "owner_exit_code": 0,
+        "native_output_opened": false
+      },
+      "consumer_summary_sha256": "43249936a0eb149febeeeaa5d8cfa439dd21a620bf81ad022fbc0eeeafdc6c96"
+    }
+  },
+  "producer_integrity": {
+    "linux_second_build_identical": true,
+    "existing_archive_refused_and_preserved": true,
+    "mismatched_library_receipt_refused": true,
+    "failed_output_directory_empty": true
+  },
+  "control_boundary": "LocalClient offers version, attach, byte-encoded control requests and cancellable requests. The generated interface exposes no audio callback or per-buffer PCM transport. See crates/earph-ffi/src/lib.rs.",
+  "related": [
+    "docs/evidence/control/ac02-linux-20261125/ffi-test-results.json",
+    "docs/evidence/ffi/in-flight-cancellation-20261124.json"
+  ],
+  "limits": [
+    "Kotlin executed on Linux x86-64. Swift executed on both targets. The macOS archive includes generated Kotlin sources; this run did not execute a macOS Kotlin consumer.",
+    "These are unsigned development SDK archives retained for handoff. Public distribution, authenticated release, hardware playback, mobile targets and broader realtime qualification remain separate."
+  ]
+}
