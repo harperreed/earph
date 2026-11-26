@@ -1558,7 +1558,8 @@
         "evidence/diagnostics/signal-path-comparison-20261124.json",
         "evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
         "evidence/diagnostics/native-signal-path-20261124.json",
-        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json"
+        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json"
       ]
     },
     {
@@ -1587,7 +1588,8 @@
         "evidence/desktop/rust-compiled-node-details-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/inspector-driver-gain-20261126.json",
-        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json"
       ]
     },
     {
@@ -2974,7 +2976,8 @@
         "evidence/desktop/rust-compiled-node-details-20261126.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/inspector-driver-gain-20261126.json",
-        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json"
+        "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json"
       ],
       "requirement_ids": [
         "OBS-01",

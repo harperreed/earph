@@ -2189,6 +2189,10 @@
       {
         "record": "docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -2230,6 +2234,10 @@
       },
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
         "scope": "scoped"
       }
     ],
@@ -4058,6 +4066,10 @@
       },
       {
         "record": "docs/evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
         "scope": "scoped"
       }
     ],
