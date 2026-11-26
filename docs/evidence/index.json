@@ -2192,6 +2192,10 @@
       {
         "record": "docs/evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/macos-kernel-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "COR-01": [
@@ -3086,6 +3090,10 @@
       {
         "record": "docs/evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/macos-kernel-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-49": [
@@ -3738,6 +3746,10 @@
       {
         "record": "docs/evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/diagnostics/macos-kernel-release-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-35": [

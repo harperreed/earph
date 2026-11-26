@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- The Mac owner preview and exported bundle both reported Darwin 27.2.0. An independent kernel query returned the same version. The default bundle still reports an incomplete reproduction and no attached tests. [Native Mac diagnostic export](../../evidence/diagnostics/macos-kernel-release-20261126.json)
+
 - The same revision passed 2,328 top-level Linux Rust tests, two nested cases and 39 Sendspin process cases. Mac passed 22 targeted Rust tests and all 24 native desktop stages. Two installer interruption cases retain separate guest evidence. [Combined software qualification](../../evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json)
 
 - The unsigned Mac ZIP passed verification after extraction under `Écoute Room`. The GUI and CLI reached one private owner. It remained idle and muted and quit cleanly. A second reader checked all 29 manifest members in the archived copy. [Archive digest and packaged startup](../../evidence/packaging/relocated-macos-zip-20261126.json)
