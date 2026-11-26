@@ -54,5 +54,32 @@
     "graph_service_log_sha256": "850b8802a88a89e813e2124bfc48d1babc4217833ff857d429f4e5c02cdcdf42",
     "profiles_log_sha256": "59cbcf75bff1681d35d9adaf4e7f7b7071c27a68c47be94827dd1bf07c9a0a32",
     "output": "Software fixtures only."
+  },
+  "final_verification": {
+    "source_commit": "25d095a8f284dc623d5d502e89dbef17e6ce098e",
+    "linux": {
+      "command": "scripts/check --skip-installer-interruptions",
+      "exit_code": 0,
+      "top_level_rust_cases_passed": 2380,
+      "nested_rust_cases_passed": 2,
+      "sendspin_cli_cases_passed": 26,
+      "sendspin_owner_cases_passed": 13,
+      "catalog_evidence_links": 1007,
+      "catalog_evidence_records": 374,
+      "log_sha256": "02e7c9b37b8ce6ad6265a4fe3878a100e1bd90e62ce94c103af331a517b8e9fe",
+      "scope": "The shared-host run excludes the two installer interruption tests."
+    },
+    "macos": {
+      "architecture": "arm64",
+      "rustc": "1.98.1",
+      "compiler_cases_passed": 15,
+      "graph_service_cases_passed": 60,
+      "profiles_cases_passed": 18,
+      "log_sha256": {
+        "compiler": "be1921fa2dd36c2f92d17fb87012c2c312329cd9c5cd445486f1e49710b0139c",
+        "graph_service": "11e0b82d1e2f4695d96077f40e711f952d6fab92e81bef80e86dfd72f415bb04",
+        "profiles": "17354a82496ac0404a1afc067822958e379cfa4eae59f5c14c7d628bab431537"
+      }
+    }
   }
 }
