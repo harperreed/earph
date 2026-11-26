@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "native_scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "title": "Select an existing stored Sendspin server and launch its Engine from the desktop",
+  "source_commit": "f829007be41da95890261cce28d98437ce2a0bb4",
+  "case": "use_a_stored_server_from_the_local_engine_window",
+  "operator": {
+    "command": "node scripts/paired-desktop/qualify.mjs ABS_ENGINE ABS_HELPER ABS_NATIVE_BRIDGE_TEST",
+    "sha256": "5fa3851af8e1b747ffcfe951249599f539fb04e4c0fb30fb03734d55d868b89c",
+    "test": "crates/earph-desktop/tests/native_bridge.rs",
+    "test_sha256": "a3eb7308bab998529606d171bfc6af23167f74d8ac77a0a96d6d23d17f46657a"
+  },
+  "observed": [
+    "Each run created a fresh isolated store. The actual credential helper read and committed a generated document with two distinct public server selectors.",
+    "The helper's PairedServers response contained exactly the expected 64 public bytes. The desktop never requested the identity document.",
+    "The ordinary launcher started a local Engine without Sendspin. Reading the paired list preserved its identity and kept the source, session and output empty.",
+    "A second controller changed the queue. The stale setup Stop failed. The current idle Engine remained running. A fresh explicit Stop completed and kept the window open.",
+    "The launch action refused an unlisted key. Selecting the second stored identity and launching created a new owned Engine. Its observed capabilities included Sendspin.",
+    "The configured owner remained idle with no source, session or output. Join stayed unavailable without output approval. An explicit shutdown completed.",
+    "A separate real-owner case refused paired launch from an attached external owner and retained its identity."
+  ],
+  "macos": {
+    "reported_build": "arm64 native Cargo and Swift",
+    "source_verification": "Matched all 24 changed files against the frozen product commit before the Linux-only qualifier directory adjustment.",
+    "products_sha256": {
+      "earph-engine": "456847e96c22e9a391937fc57fe4e0ae77402ca6ecd290f6868cc636493f0d9a",
+      "earph-credential-helper": "13e03285032233165f41a81a8a2399e749139b01cb0ace0370bed1766a5e2c91",
+      "earph-desktop": "1fc69c514b0cb6423ae77bf79eacecc405964198e29db5208da13425ae787c81",
+      "native_bridge": "d7f2f4021031646a9c5ab2a188f97b2dd21c83eb377afa05f250ba8e971c146b"
+    },
+    "store": "A new explicitly named file keychain. Compared user keychain search-list digests before and after creation. The default search list stayed unchanged.",
+    "checks": "Strict all-targets Clippy and 24 native desktop stages. The initial view link ran out of disk space after 17 successes. After archiving the earlier generated products, resumed the seven remaining stages with the same bridge, products and source.",
+    "logs_sha256": {
+      "original_absent_action": "56afb4e0a48a4f164458b602a12ee77284c4737e02f4353c6be783017f2c9b5f",
+      "helper_public_only_verb_refusal": "d5d37850ee482f9436f8133ec70282419b08942b1b61dc3db4dd25174df7fc81",
+      "helper_and_handoff": "cee8bbbcae42ae8fdf310844717f48bbb4097641bfcbeb78b3de035f595bd389",
+      "first_17_stages": "66356f2b7b9c491a8140f4c7faaba9d26c941fd24b98159d92d2f90e980988b3",
+      "last_7_stages": "4956a75f1f0d75e0ff7cebb649623f34af51fbdf72c88e040de4a887320fe971",
+      "clippy": "62007ea7a2722eaa324a1ab1f5dbdd0fd950039b45fcd1c96e91cf2d9043740c",
+      "source_file_hash_checks": "e326cca9936b6ef7854342abd0c3af371d2a355f7bed899bedde9ecb2b65d3fa"
+    }
+  },
+  "linux": {
+    "products_sha256": {
+      "earph-engine": "59746007a9fe39ff34967daeeab14bbeba50ac2177c30159d086724b03279ce7",
+      "earph-credential-helper": "6e246d2a7c46a6087b14b8d96d52aecfa4653055e685e9f9792a7311aab935ca",
+      "bridge-test": "3937f67c2c46c849cde91e860bf641ed103952971f004e829899103f952bb6c0"
+    },
+    "store": "Fresh private D-Bus and Secret Service with separate HOME and XDG directories. No system bus, installed keyring or playback was used by the workflow.",
+    "checks": "Two targeted native desktop cases and strict all-targets Clippy for earph-credentials, earph-engine and earph-desktop.",
+    "verification_notes": [
+      "The first shared-target compile selected an older credential artifact. Recompilation of this checkout's affected crates resolved the missing method.",
+      "The first private-bus fixture could not query AppArmor through a read-only sysfs namespace. The passing run used the unchanged host AppArmor policy and a fresh private directory."
+    ],
+    "logs_sha256": {
+      "helper_and_handoff": "70a173d04b5e3dfbfc8da56feb027a4146ef8cf955ba1673f5d5ddf631a9d208",
+      "external_owner_refusal": "e89fbf4fe0b67700b57cf2a75d78510836c5c2b9e357787f9ac263f8e65fde5f",
+      "clippy": "e529341a2ec634a6894e5d365d9d5016b8f0f37ea94e422d81bfbae8ce8df5df"
+    }
+  },
+  "limits": [
+    "The native bridge issued these actions to real processes. This receipt does not establish pointer interaction with the new controls or an actual fresh pairing.",
+    "No network session, Music Assistant server, physical output, audio, user credential or persistent GUI preference participated.",
+    "The separate configured-server GUI playback receipt remains the evidence for actual Join, Leave and rejoin. AC-37 remains partial."
+  ],
+  "related": [
+    "docs/evidence/desktop/configured-sendspin-join-linux-20261126.json",
+    "docs/evidence/desktop/configured-sendspin-join-macos-20261126.json"
+  ]
+}
