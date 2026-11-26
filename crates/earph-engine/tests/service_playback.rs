@@ -813,6 +813,71 @@ fn prepare_graph(controller: &Controller, graph: Value) -> (Value, Value) {
     (request, result)
 }
 
+fn headphones_draft() -> Value {
+    json!({"name":"File headphones","source_policy":"local_file","fidelity":"compatible_conversion",
+        "output":{"backend":"alsa","route":"system","device_id":"acceptance-output","manual_setup":"headphones"},
+        "volume":{"mode":"software","software_cap_millidecibels":-10000,"hardware_cap_millidecibels":null},
+        "latency":{"mode":"balanced","max_resident_bytes":268435456,"max_preparation_bytes":268435456,"max_latency_frames":null},"corrections":[]})
+}
+
+#[test]
+fn low_latency_profile_stays_editable_until_its_frame_limit_is_set() {
+    let dir = directory();
+    let source = dir.join("latency.wav");
+    wave(&source, 0, 1025);
+    let (config, _) = configuration(&dir);
+    let mut host = Host::start(&config);
+    let ctl = &host.controller;
+    select_output(ctl, "software", "compatible_conversion");
+    consent(ctl);
+    let mut draft = headphones_draft();
+    draft["latency"]["mode"] = json!("low_latency");
+    let graph = json!({"graph":delay_gain_graph(0, 0.5),"processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+    let create = ctl.document(
+        json!({"method":"profiles.create","id":"headphones","draft":draft,"graph":graph}),
+        None,
+    );
+    let saved = ctl.settled(&create)["receipt"]["result"]["value"].clone();
+    append_selected(ctl, &source);
+    start(ctl);
+    ctl.wait(|s| s["transport"] == "buffering");
+    let prepare = |revision: u64, saved: &Value| {
+        ctl.document(
+            json!({"method":"profiles.prepare","id":"headphones",
+        "expected_profile_revision":revision,"profile_sha256":saved["profile_sha256"]}),
+            None,
+        )
+    };
+    let refused = ctl.terminal(&prepare(1, &saved));
+    assert_eq!(
+        refused["receipt"]["error"]["code"], "CAPABILITY_UNSUPPORTED",
+        "{refused}"
+    );
+    assert_eq!(
+        refused["receipt"]["error"]["message"],
+        "set a frame limit before activating a Low Latency profile"
+    );
+    assert!(ctl.state()["configured_profile"].is_null());
+    assert!(ctl.query(json!({"method":"graph.inspect"}))["prepared"].is_null());
+
+    draft["latency"]["max_latency_frames"] = json!(0);
+    let update = ctl.document(
+        json!({"method":"profiles.update","id":"headphones","expected_profile_revision":1,
+        "draft":draft,"graph":graph}),
+        None,
+    );
+    let revised = ctl.settled(&update)["receipt"]["result"]["value"].clone();
+    let preview = ctl.settled(&prepare(2, &revised))["receipt"]["result"]["value"].clone();
+    let apply = ctl.document(json!({"method":"profiles.apply","id":"headphones","expected_profile_revision":2,
+        "profile_sha256":revised["profile_sha256"],"token":preview["token"],"graph_hash":preview["preview"]["graph_hash"]}), None);
+    ctl.settled(&apply);
+    let state = ctl.state();
+    assert_eq!(state["configured_profile"]["revision"], 2);
+    assert_eq!(state["muted"], true);
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+}
+
 #[test]
 fn executable_profile_application_stays_muted_and_renders_exact_saved_intent() {
     let directory = directory();
@@ -824,10 +889,7 @@ fn executable_profile_application_stays_muted_and_renders_exact_saved_intent() {
     select_output(controller, "software", "compatible_conversion");
     controller.apply(json!({"method":"volume.caps.set","software_millidecibels":-30000,"hardware_millidecibels":null}));
     consent(controller);
-    let draft = json!({"name":"File headphones","source_policy":"local_file","fidelity":"compatible_conversion",
-        "output":{"backend":"alsa","route":"system","device_id":"acceptance-output","manual_setup":"headphones"},
-        "volume":{"mode":"software","software_cap_millidecibels":-10000,"hardware_cap_millidecibels":null},
-        "latency":{"mode":"balanced","max_resident_bytes":268435456,"max_preparation_bytes":268435456,"max_latency_frames":null},"corrections":[]});
+    let draft = headphones_draft();
     let intent = json!({"graph":delay_gain_graph(0, 0.5),"processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
     let save = controller.document(
         json!({"method":"profiles.create","id":"headphones","draft":draft,"graph":intent}),

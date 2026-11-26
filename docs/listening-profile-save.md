@@ -26,6 +26,9 @@ Use the current Session ID during playback.
 | `profiles.bind` | `id`, `expected_profile_revision`, `profile_sha256`, `expected_device_epoch` | A persisted local association for a currently observed native device |
 
 The draft contains `name`, `source_policy`, `fidelity`, `output`, `volume`, `latency`, and `corrections`.
+You can save and edit a Low Latency profile with an empty frame limit.
+Set `latency.max_latency_frames` before preparing that profile for activation.
+Zero requires a graph with a known latency of zero frames.
 Its output selector contains backend, route, device ID, and an optional manual setup label.
 Its volume fields use integer `software_cap_millidecibels` and optional `hardware_cap_millidecibels` beside `mode`.
 The owner converts these caps into the saved document's dB values.

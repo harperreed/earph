@@ -157,6 +157,14 @@ impl ProfileApplicationBinding {
         {
             return Err(BUDGET);
         }
+        if self.latency.mode == ProfileLatencyMode::LowLatency
+            && self.latency.max_latency_frames.is_none()
+        {
+            return Err(EngineError::new(
+                ErrorCode::CapabilityUnsupported,
+                "set a frame limit before activating a Low Latency profile",
+            ));
+        }
         Ok(())
     }
 }

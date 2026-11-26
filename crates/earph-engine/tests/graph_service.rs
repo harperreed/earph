@@ -599,6 +599,28 @@ fn profile_semantic_hash_tracks_observed_native_identity_without_hardware_claims
 }
 
 #[test]
+fn activation_requires_an_explicit_frame_limit_only_for_low_latency() {
+    use earph_core::profiles::ProfileLatencyMode::{Balanced, LowLatency, QualityFocused};
+
+    let mut job = with_profile(request(&snapshot(), serde_json::json!({"kind":"bypass"})));
+    let application = Arc::make_mut(job.profile_application.as_mut().unwrap());
+    for mode in [QualityFocused, Balanced, LowLatency] {
+        application.latency.mode = mode;
+        application.latency.max_latency_frames = None;
+        if mode == LowLatency {
+            assert_eq!(
+                application.validate().unwrap_err().code,
+                ErrorCode::CapabilityUnsupported
+            );
+        } else {
+            application.validate().unwrap();
+        }
+        application.latency.max_latency_frames = Some(0);
+        application.validate().unwrap();
+    }
+}
+
+#[test]
 fn live_profile_preparation_enforces_declared_memory_limits() {
     let state = snapshot();
     for (resident, preparation) in [(1, 256 << 20), (1, 1)] {
