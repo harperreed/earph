@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "result": "pass_for_concurrent_unsubscribe",
+  "acceptance_scope": "AC-15 remains partial",
+  "requirement_ids": [
+    "SRC-01"
+  ],
+  "acceptance_ids": [
+    "AC-15"
+  ],
+  "baseline_receipt": "docs/evidence/network/music-assistant-controls-linux-20261125.json",
+  "change": "Provision one unsubscribe queue slot for each advertised service. Keep the Stop queue, dequeue priority, request count and shared byte budget.",
+  "regression": {
+    "test": "earph-network/tests/upnp_http.rs::all_service_unsubscribes_queue_together_and_stop_still_runs_first",
+    "base_commit": "8765c7ca9c49b06d87a7ed9a8c22907179984028",
+    "before": "The real HTTP listener queued three of four requests while owner polling paused.",
+    "after": "All three unsubscribe requests queued alongside Stop. The owner received Stop first.",
+    "passing_test_counts": {
+      "upnp_http": 9,
+      "upnp_event_wire": 3,
+      "upnp_event_delivery": 13
+    },
+    "red_log_sha256": "3f594baec925e13ef39901b8e15ce02b18e54dea1c426770216ef63759f9bb17",
+    "green_log_sha256": "3d33331480065a415679454adcbe76d6be9cb31d5dfb2213eeb62de9ae3d715a"
+  },
+  "real_replay": {
+    "source_commit": "1c14d43e2bec437f2922476c45f29e4a641d7ef3",
+    "source_dirty": false,
+    "engine_source_inputs_sha256": "c50a81ee59ae7206fb7c1ea5f146442af01fbd1a4ccd5e53d06d50c70b469bed",
+    "engine_sha256": "89c616711e6c73d41aa9032daa039a3b62d95af778c00a55f98e6844beaa80da",
+    "target": "x86_64-unknown-linux-gnu",
+    "server_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "server_version": "2.10.12",
+    "fixture_sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+    "topology": "Separate Music Assistant and Earph containers on one Docker internal bridge. The upstream SSDP client bound M-SEARCH to the private interface.",
+    "responses": {
+      "SUBSCRIBE": {
+        "/upnp/avt/events": 200,
+        "/upnp/rcs/events": 200,
+        "/upnp/cm/events": 200
+      },
+      "UNSUBSCRIBE": {
+        "/upnp/avt/events": 200,
+        "/upnp/rcs/events": 200,
+        "/upnp/cm/events": 200
+      }
+    },
+    "control_200_counts": {
+      "GetCurrentTransportActions": 1,
+      "GetDeviceCapabilities": 1,
+      "GetMediaInfo": 1,
+      "GetMute": 3,
+      "GetPositionInfo": 1,
+      "GetProtocolInfo": 1,
+      "GetTransportInfo": 2,
+      "GetTransportSettings": 1,
+      "GetVolume": 3,
+      "Pause": 1,
+      "Play": 2,
+      "SetAVTransportURI": 1,
+      "SetMute": 1,
+      "SetVolume": 1,
+      "Stop": 2
+    },
+    "notification_observer_calls": 11,
+    "clear_after_simultaneous_unsubscribe": true,
+    "capture_bytes": 1422720,
+    "track": {
+      "media_type": "track",
+      "duration_seconds": 44,
+      "source": "http_flac",
+      "received_format": {
+        "channels": "stereo",
+        "representation": "signed24",
+        "sample_rate_hz": 48000
+      },
+      "software_gain_db_after_remote_62_percent": -45.602,
+      "paused_position_frames": 116160,
+      "same_session_resumed_position_frames": 188928,
+      "stopped_transport": "idle",
+      "stopped_muted": true
+    },
+    "retirement": {
+      "peers": 0,
+      "renderer_running": false,
+      "ma_running": false
+    },
+    "shutdown_receipt": "applied"
+  },
+  "operator_observation": "An earlier post-fix run ended before playback when the observer stopped waiting for MA's delayed Universal Player association. All three unsubscribe responses also returned 200 during that run. The full replay waited for the association after discovery.",
+  "evidence_sha256": {
+    "native_build_log": "c9446df31bc6d8c65942db0645fd9175f18d492e0ba289c29d3f1f5f5b71d69e",
+    "controller": "68c1e817f69e20339c3bce5fea4dc8edbd330aad3e2bb605ab9cd80435c985a4",
+    "driver": "9bfc6f7e1f8bb439f5934beaf6e4700a29d25273389b726b26b4b0274db76bbc",
+    "owner_build_provenance": "08c38974bed1d259052491985fe17e0f4ff10fe06c4c6c6d002679cfff56614f",
+    "controller_events": "d9dee0a69535e8e741d71c71f5bfd0e8c74c8187f48560bdf6a558e575578268",
+    "run_steps": "cf80fdd0393e2bd6666f08531effb84f2b4c0f8d246e9b04fa01457c4a5683a8",
+    "retirement": "7d0f848b9546d836b7bf8c74875be3794d0b423e3bebdc88f2d137fc1fb84838",
+    "earlier_post_fix_controller_events": "fd22e6cfa10e129c840f9e02f28e116853ea72e27e8436ef1e68ee7b9c9105be"
+  },
+  "remaining": [
+    "Default-interface discovery, the fault-proxy case and renderer restart remain separate. This replay does not establish all of AC-15.",
+    "Seek remained unavailable in MA's advertised actions. Earlier independent GUPnP records cover explicit Seek and Next refusals.",
+    "Software file/null capture does not qualify physical output."
+  ]
+}
