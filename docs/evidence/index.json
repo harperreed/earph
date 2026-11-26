@@ -819,6 +819,10 @@
       {
         "record": "docs/evidence/output/opened-capability-20261125/invalidation-tests.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exercised-capability-20261126/capability-provenance.json",
+        "scope": "scoped"
       }
     ],
     "OUT-04": [
@@ -2220,6 +2224,10 @@
       },
       {
         "record": "docs/evidence/output/opened-capability-20261125/invalidation-tests.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/exercised-capability-20261126/capability-provenance.json",
         "scope": "scoped"
       }
     ],
