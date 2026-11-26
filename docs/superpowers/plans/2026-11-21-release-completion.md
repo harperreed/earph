@@ -10,6 +10,10 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- A reviewed virtual USB DAC matched on its original port. Its same-serial twin did not match. Unplugging the muted DAC returned a stale result before Stop. Moving it to another port required a fresh review even after ALSA reused the PCM name. The guest submitted zero samples. [Device and port verification](../../evidence/output/usb-port-bound-capture-20261126/verification.json)
+
+- After a mixed-format track failed, the desktop guided the operator through Stop, compatible track selection and fresh output approval. The same output reopened and the replacement stayed muted. [Desktop recovery](../../evidence/desktop/mixed-format-recovery-20261126.json)
+
 - In a private Linux guest, root connected to another user’s control socket and received EOF before sending a command. The owner’s user then read state and quit normally. On macOS the kernel identified a matching client, and a missing identity failed closed. [Local peer tests](../../evidence/diagnostics/private-owner-peer-user-20261126.json)
 
 - Graph retirement released both admitted pipelines without allocating or freeing memory on the renderer, including after the graph service stopped. The private Linux owner completed replacement and seek. [Graph retirement measurements](../../evidence/foundation/prepared-graph-retirement-20261126.json)
