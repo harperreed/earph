@@ -1230,6 +1230,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -1629,6 +1633,10 @@
       },
       {
         "record": "docs/evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "scope": "scoped"
       }
     ],
@@ -2312,6 +2320,10 @@
       {
         "record": "docs/evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2867,6 +2879,10 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "scope": "scoped"
       }
     ],
