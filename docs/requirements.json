@@ -180,7 +180,8 @@
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/foundation/prepared-graph-retirement-20261126.json",
         "evidence/foundation/dsd-close-recovery-20261126.json",
-        "evidence/release/private-owner-and-quit-helper-20261126.json"
+        "evidence/release/private-owner-and-quit-helper-20261126.json",
+        "evidence/foundation/sendspin-period-poll-20261126.json"
       ]
     },
     {
@@ -2137,7 +2138,8 @@
         "evidence/release/inspector-gain-and-dsd-mailboxes-20261126.json",
         "evidence/foundation/prepared-graph-retirement-20261126.json",
         "evidence/foundation/dsd-close-recovery-20261126.json",
-        "evidence/release/private-owner-and-quit-helper-20261126.json"
+        "evidence/release/private-owner-and-quit-helper-20261126.json",
+        "evidence/foundation/sendspin-period-poll-20261126.json"
       ],
       "requirement_ids": [
         "ARCH-05",
