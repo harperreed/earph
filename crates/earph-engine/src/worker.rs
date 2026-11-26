@@ -1018,8 +1018,10 @@ impl Playback {
             return Ok(());
         }
         let next = {
-            let Ok(mut view) = self.view.try_lock() else {
-                return Ok(());
+            let mut view = match self.view.try_lock() {
+                Ok(view) => view,
+                Err(std::sync::TryLockError::WouldBlock) => return Ok(()),
+                Err(std::sync::TryLockError::Poisoned(_)) => return Err(FAILED),
             };
             view.active = Some(self.current.local_entry()?.id.clone());
             view.epochs = Some(self.epochs());
@@ -1916,23 +1918,18 @@ impl Playback {
                             source_start: 0,
                             end: self.source_stream_position,
                         });
-                        let next = {
-                            let mut view = self.view.lock().map_err(|_| FAILED)?;
-                            view.active = Some(self.current.local_entry()?.id.clone());
-                            view.reserved = view
-                                .following(&self.current.local_entry()?.id)
-                                .map(|entry| entry.id);
-                            view.reserved.clone()
-                        };
-                        emit(
-                            events,
-                            Event::Reserved {
-                                epochs: self.epochs(),
-                                active: self.current.local_entry()?.id.clone(),
-                                next,
-                            },
-                        )?;
+                        // The old reservation already protects this track while an edit holds the queue.
                         self.prefetch(events)?;
+                        if self.next.is_none() && self.refused.is_none() {
+                            emit(
+                                events,
+                                Event::Reserved {
+                                    epochs: self.epochs(),
+                                    active: self.current.local_entry()?.id.clone(),
+                                    next: None,
+                                },
+                            )?;
+                        }
                     } else {
                         let Ok(view) = self.view.try_lock() else {
                             return Ok(false);
@@ -3476,6 +3473,72 @@ pub(crate) mod tests {
             fidelity: FidelityPolicy::CompatibleConversion,
         });
         (settings, queue)
+    }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn compatible_playback_uses_its_reserved_track_while_the_queue_is_locked() {
+        let (settings, queue) = local_source_fixture(3);
+        let entries = queue.snapshot().entries;
+        let view = Arc::new(Mutex::new(PlanView::default()));
+        view.lock().unwrap().entries = entries.clone();
+        let (events, receiver) = mpsc::sync_channel(64);
+        let mut playback = Playback::prepare(
+            settings,
+            entries.clone(),
+            Arc::new(AtomicBool::new(false)),
+            view.clone(),
+            Arc::new(Mutex::new(None)),
+            &events,
+        )
+        .unwrap();
+        assert_eq!(view.lock().unwrap().reserved.as_ref(), Some(&entries[1].id));
+        let (acquired, held) = mpsc::sync_channel(0);
+        let (release, wait) = mpsc::sync_channel(1);
+        thread::scope(|scope| {
+            let view = &view;
+            let editor = scope.spawn(move || {
+                let _guard = view.lock().unwrap();
+                acquired.send(()).unwrap();
+                wait.recv_timeout(Duration::from_secs(5)).is_ok()
+            });
+            held.recv().unwrap();
+            for _ in 0..16 {
+                assert!(!playback.step(&events).unwrap());
+                if playback.stream_position > 65 {
+                    break;
+                }
+            }
+            let announced_active = receiver.try_iter().any(|event| {
+                matches!(event, Event::Reserved { active, next: None, .. } if active == entries[1].id)
+            });
+            let _ = release.send(());
+            assert!(
+                editor.join().unwrap(),
+                "the compatible join waited for the queue lock"
+            );
+            assert!(
+                announced_active,
+                "the owner did not observe the reserved track becoming active"
+            );
+        });
+        assert!(playback.stream_position > 65);
+        assert_eq!(playback.current.local_entry().unwrap().id, entries[1].id);
+        for _ in 0..32 {
+            if playback.step(&events).unwrap() {
+                break;
+            }
+        }
+        assert_eq!(playback.phase, RenderPhase::Finished);
+        assert_eq!(playback.last_counters.submitted, 195);
+        let reservations: Vec<_> = receiver
+            .try_iter()
+            .filter_map(|event| match event {
+                Event::Reserved { active, next, .. } => Some((active, next)),
+                _ => None,
+            })
+            .collect();
+        assert!(reservations.contains(&(entries[1].id.clone(), Some(entries[2].id.clone()))));
+        assert_eq!(reservations.last(), Some(&(entries[2].id.clone(), None)));
     }
     #[cfg(target_os = "linux")]
     fn drain_proof(tracks: usize) -> (Worker, Settings, SourceTerminalToken, PlaybackObservation) {
