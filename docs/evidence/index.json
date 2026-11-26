@@ -1844,6 +1844,10 @@
       {
         "record": "docs/evidence/packaging/license-audit.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/compiled-features-macos-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "REL-02": [
@@ -2263,6 +2267,10 @@
       },
       {
         "record": "docs/evidence/packaging/license-audit.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/compiled-features-macos-20261126/verification.json",
         "scope": "scoped"
       }
     ],

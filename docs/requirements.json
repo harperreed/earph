@@ -1697,7 +1697,8 @@
         "evidence/packaging/candidate-linux-20261121.json",
         "evidence/packaging/simple-player-candidates-20261122.json",
         "evidence/release/gate-linux-20261123.json",
-        "evidence/packaging/license-audit.json"
+        "evidence/packaging/license-audit.json",
+        "evidence/packaging/compiled-features-macos-20261126/verification.json"
       ]
     },
     {
@@ -2897,7 +2898,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/release/gate-linux-20261123.json",
-        "evidence/packaging/license-audit.json"
+        "evidence/packaging/license-audit.json",
+        "evidence/packaging/compiled-features-macos-20261126/verification.json"
       ],
       "requirement_ids": [
         "REL-01",
