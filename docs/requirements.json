@@ -1120,7 +1120,8 @@
         "evidence/safety/owner-driver-gain-20261126/verification.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/desktop/driver-gain-form-20261126/verification.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/desktop/macos-selected-profile-activation-20261126.json"
       ]
     },
     {
@@ -1253,7 +1254,8 @@
         "evidence/profiles/macos-software-profile-association-20261119.json",
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/profiles/manual-setups-and-verified-association-20261124.json",
-        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
+        "evidence/desktop/macos-selected-profile-activation-20261126.json"
       ]
     },
     {
@@ -1421,7 +1423,8 @@
         "evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json",
         "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/desktop/macos-selected-profile-activation-20261126.json"
       ]
     },
     {
@@ -2763,7 +2766,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "evidence/desktop/driver-gain-form-20261126/verification.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/desktop/macos-selected-profile-activation-20261126.json"
       ],
       "requirement_ids": [
         "SAFE-01",
@@ -2817,7 +2821,8 @@
         "evidence/desktop/profile-output-intent-macos-20261126.json",
         "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
-        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json"
+        "evidence/desktop/profile-resolution-and-lifecycle-macos-20261126.json",
+        "evidence/desktop/macos-selected-profile-activation-20261126.json"
       ],
       "requirement_ids": [
         "PROF-01",
@@ -2897,7 +2902,8 @@
         "evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json",
         "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/desktop/macos-selected-profile-activation-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
