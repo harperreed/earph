@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "acceptance": {
+    "AC-23": "pass"
+  },
+  "title": "Saved profile reload, stale original receipts and separately authorized native exercise",
+  "provenance": {
+    "path": "docs/evidence/output/profile-reload-20261126/capability-provenance.json",
+    "sha256": "c7b8dd492940ae13a65f844e0845862b968a2ff6fe73c50b57cda733d349b8b2"
+  },
+  "setup": "Two uninstalled production owners used the same disposable runtime in successive private containers with networking disabled. Only the generated WAV, private ALSA output and task state were mounted. A paced reader counted every byte written to the file output.",
+  "procedure": [
+    "The first owner inspected and recorded the advertisement. It created a real executable profile and read it back. Capture remained empty.",
+    "The operator selected and approved the private output, started local playback muted, and recorded the negotiation. The separate Unmute request allowed the exercise. After actual native progress the owner recorded exercised evidence.",
+    "The operator stopped playback and compared all three receipts. The first owner completed shutdown.",
+    "The same owner executable and same kernel restarted with the actual libasound 1.2.14. All three old records became stale. Restoring libasound 1.2.15.3 restored the prior classifications without writing the ledgers. Both intermediate owners completed shutdown.",
+    "The distinct second build opened the same runtime and returned the identical profiles.get document.",
+    "Without a live session or output consent, the second owner compared all original capability records. The changed build gave environment_changed for every level.",
+    "Preparing a graph requires a session. The operator selected the output, approved it and explicitly started muted playback. It prepared and applied the reloaded profile using its original ID, revision and hash. Application revoked consent.",
+    "While muted, the second owner compared the same three old records again. All ledgers matched their original bytes through both changed-build comparisons.",
+    "The operator approved the applied profile and checked the capture again. Only a separate Unmute request initiated PCM. The owner recorded exercised evidence after healthy output progress. Both owners completed owner.shutdown and exited successfully."
+  ],
+  "comparisons": {
+    "initial_advertisement": [
+      "unknown",
+      "no_record"
+    ],
+    "live_original": {
+      "advertised": [
+        "current",
+        "advertisement_matches"
+      ],
+      "opened": [
+        "current",
+        "negotiation_matches"
+      ],
+      "exercised": [
+        "current",
+        "exercise_matches"
+      ]
+    },
+    "original_after_stop": {
+      "advertised": [
+        "current",
+        "advertisement_matches"
+      ],
+      "opened": [
+        "unknown",
+        "incomplete_observation"
+      ],
+      "exercised": [
+        "unknown",
+        "incomplete_observation"
+      ]
+    },
+    "same_owner_alternate_alsa": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    },
+    "same_owner_original_alsa_restored": {
+      "advertised": [
+        "current",
+        "advertisement_matches"
+      ],
+      "opened": [
+        "unknown",
+        "incomplete_observation"
+      ],
+      "exercised": [
+        "unknown",
+        "incomplete_observation"
+      ]
+    },
+    "changed_build_after_reloading_profile": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    },
+    "changed_build_after_applying_profile": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    },
+    "after_explicit_rerecord_of_exercised_only": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "current",
+        "exercise_matches"
+      ]
+    }
+  },
+  "original_ledgers_sha256": {
+    "device-evidence.json": "fb7abe0895d1a2c4a4af0ba8c7e1acdadfe7f3f5e3daad9f9e8338ca28035b31",
+    "opened-device-evidence.json": "6ba5102ee5aa95d20f9b8fe67b429467ca6c3d35d06143ae22591426ef69452b",
+    "exercised-device-evidence.json": "48b6106a4830ba5137e0ded11e3be8fa3d27aa67c8e54a4da9c8418336176358"
+  },
+  "capture_bytes": {
+    "before_first_explicit_playback": 0,
+    "after_first_muted_open": 0,
+    "after_first_separate_exercise_and_stop": 224640,
+    "after_backend_only_and_profile_read": 224640,
+    "after_restoring_original_backend": 224640,
+    "after_restart_and_profile_read": 224640,
+    "after_muted_prepare_and_apply": 224640,
+    "after_renewed_output_consent": 224640,
+    "additional_after_separate_unmute": 240000,
+    "additional_nonzero_pcm": true
+  },
+  "supplemental_fixture": {
+    "path": "docs/evidence/output/capability-20261124/invalidation-tests.json",
+    "sha256": "1cdd04d674197b3457e55f169f1e6a6320c761b561d3eb66636205a6dc9220ef",
+    "observation": "A separate unchanged-owner fixture changed the private endpoint advertisement and returned stale/advertisement_changed. It also covered incomplete evidence."
+  },
+  "retained_observations_sha256": {
+    "current": "379f1bd04008bf15fc27073fcfe1fbf1f2fb1a0f8b47c146d7acd2388abeaa05",
+    "historical": "760fc40b93facc3a908bda4229774d4997ce895be2f285f6bb775faa6a55d7a9",
+    "backend-only": "9baef995efe1729ac5c6a88cb4cbfb3edd565e76f8509ee67e77975af633dbc4",
+    "restored-backend": "760fc40b93facc3a908bda4229774d4997ce895be2f285f6bb775faa6a55d7a9",
+    "changed": "9baef995efe1729ac5c6a88cb4cbfb3edd565e76f8509ee67e77975af633dbc4",
+    "after-profile-apply": "9baef995efe1729ac5c6a88cb4cbfb3edd565e76f8509ee67e77975af633dbc4",
+    "new-exercise": "24a930750917c2b44ed0bdcd1f0df0ee85768ed466c89be20c4e4e27db8999d5",
+    "old-format-after-approved-new-exercise": "01ab53ffeed4a2a3b4f001cf144ba5ccca5d28482cdefba3afaec028d8145cb2"
+  },
+  "historical_fixture_boundary": "The earlier opened and exercised tests simulated an environment change by editing a saved digest. The current native comparisons changed observed producer inputs and left all original ledger bytes intact.",
+  "verdict": "The changed composite environment invalidated previously recorded capability evidence. The profile reload and non-emitting checks produced zero additional PCM. Fresh consent and a separate explicit playback action preceded the emitted-signal test.",
+  "limits": [
+    "The kernel release change was an offline input fixture. Native comparisons used two actual backend library versions and two real engine builds. The linked endpoint advertisement fixture changed a device hint. Physical replacement, firmware changes and OS boot transitions were outside these fixtures.",
+    "OUT-03 still needs an independent device capability measurement. A file capture and client estimates qualify only the software route."
+  ]
+}

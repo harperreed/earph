@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-03"
+  ],
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "requirements": {
+    "OUT-03": "partial"
+  },
+  "acceptance": {
+    "AC-23": "pass"
+  },
+  "title": "Capability evidence and its producers across two clean Linux engine builds",
+  "observed_environment": {
+    "os": "linux",
+    "architecture": "x86_64",
+    "kernel": "7.0.0-44-generic",
+    "kernel_release_file_sha256": "1e2bedb9df88d596a37f2577dd16ece60b0e83a74e5e205f896cb6720b572f55",
+    "alsa_library_version": "1.2.15.3",
+    "loaded_alsa_library_sha256": "40247a1edec481d7bbb229bbad85f3574448f689c3da7efc4768d4dcc7ef2dff",
+    "alsa_configuration_sha256": "48c373ec4a64bfd8b7269e506cc12bdd327e57b51666f1b2fd64abe999a81b47",
+    "container_image_id": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+    "route": "ALSA system file over null with a private paced pipe",
+    "physical_device_identity": null
+  },
+  "producers": {
+    "first": {
+      "commit": "c2f0a74b5ade84ace5c6e4a2d534b8f6031889c4",
+      "earph_engine_sha256": "73fde17e42100a5ca4451aefe7543d62164c022f9e3d8ce8ab30853aa04da1a3",
+      "source_inputs_sha256": "103bff8f5dbba99701c9703dc598c0426e8685ca55175c70273cf01c408fdbd2",
+      "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+      "target": "x86_64-unknown-linux-gnu",
+      "compiled_build_diagnostic_sha256": "6f244b8c84c03faab43afedd896807ea997e8906804dadec8c78914ba4a44d0b",
+      "environment_fingerprints": {
+        "advertised": "6b6d45729e9b1be3fd8659c6e7d633af1fc0df4c678ac568808e4ee6be7442c8",
+        "native": "e7b43ebf711b6ad29455498a30cdecf61bc7ae31d2637def2cd044464766f0be"
+      }
+    },
+    "second": {
+      "commit": "b2df663773afc9fd7dc42035453d21bc20c9de0d",
+      "earph_engine_sha256": "ece7356386d07d5900016d619a68d258bb3cf515522d83cdd805d2aab4ee0d79",
+      "source_inputs_sha256": "d2057ae4b130fc7535f21f6e4ee48e601f62ff4eae6af425c52395779d392dc2",
+      "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+      "target": "x86_64-unknown-linux-gnu",
+      "compiled_build_diagnostic_sha256": "5c7b1342e5e4206b45229a572b47a783473a853d40a5f237e038190a480e8f91",
+      "environment_fingerprints": {
+        "advertised": "5b74eda1edbe904b54528c7ac75245122cebf55c278a826d1e247754a0dc526d",
+        "native": "1a0f0de2a28301f6008462e3999e2b1d3a0ab3400edbe61d326926f8db5b3f62"
+      }
+    }
+  },
+  "fingerprint_verification": [
+    "Both owners supplied their own running_build records through diagnostics.preview. The selected ALSA library and kernel release bytes matched across owners.",
+    "Advertised evidence hashes the pinned discovery executable. Each production owner uses its own executable for discovery. Opened and exercised evidence use its serialized compiled build record.",
+    "The operator recomputed the first advertised, first native and replacement exercised fingerprints from those observed inputs. The second advertisement fingerprint is a calculation only."
+  ],
+  "levels": {
+    "advertised": {
+      "boundary": "alsa_pcm_hints",
+      "observation_sha256": "0fe157f87715f077ac95705780ea0e19506407154dbaac42fde9fbf4105e3467"
+    },
+    "opened": {
+      "boundary": "alsa_client_negotiation",
+      "format": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000.0
+      },
+      "format_sha256": "872f1044663c130524a4afe09dc171d71b6fd83ed0debc6e5cff9a395a3f04cc",
+      "device_format": null
+    },
+    "exercised": {
+      "first": {
+        "consumed_frames": 6912,
+        "method": "alsa_client_estimate",
+        "observation_sha256": "c04574b240248fc0f8eab1a1c72eea9b74bc123698c5b378e785345b5200062f",
+        "submitted_frames": 6912,
+        "underruns": 0
+      },
+      "second": {
+        "consumed_frames": 6016,
+        "method": "alsa_client_estimate",
+        "observation_sha256": "af62ad4d00f5e755e0acea716251164cda6588919be1a72cc9a603721e498a69",
+        "submitted_frames": 6016,
+        "underruns": 0
+      }
+    },
+    "independently_measured": null
+  },
+  "profile": {
+    "id": "headphones",
+    "revision": 1,
+    "profile_sha256": "9b77400c277c4a852b39e8ae661cd9143711e0c4200876bad1ef9eff840f172f",
+    "serialized_profiles_get_sha256": "122ab2f5955b94c886463b84a45792429b6ec7b6f3e3654696e137d574acb6bf",
+    "authored_graph_sha256": "48cd20bff0a5801b78fe28ef3d9aa2ed7388b13addfd4dde02c36433004eec2a",
+    "applied_graph_hash": "3cce52be9d837c6051017e6475a5bedaea08adf80d31f8b3441b401ee260b37b",
+    "graph": "A two-channel 48 kHz graph applied 0.5 gain.",
+    "volume_mode": "software"
+  },
+  "boundaries": [
+    "The two build-comparison owners used the same kernel, ALSA library, endpoint and saved profile. The separate backend case changed only the library. A logical advertisement fixture covers device hints. Physical identity and firmware changes remain unmeasured.",
+    "The recorded frame method is the ALSA client estimate. Physical format, audible output and independently measured device capability remain unknown."
+  ],
+  "independent_backend": {
+    "original_library_version": "1.2.15.3",
+    "substituted_library_version": "1.2.14",
+    "substituted_library_sha256": "0faa79c7a37189b9efcd9bff5874cd1af1c05b0cc66831733087d84cbe87e811",
+    "library_source_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "procedure": "The same executable loaded the genuine alternate Debian library at its normal path inside a disposable container. The probe read the mapped file and invoked snd_asoundlib_version. The owner inspected the same endpoint and identical saved profile."
+  },
+  "offline_os_release_input": {
+    "production_function_source_sha256": "9eb330d7a55c94770ab6c97e10185f1b5c8ff3f986fb074a6203e90b39cbf2b2",
+    "actual_release": "7.0.0-44-generic",
+    "alternate_release": "7.0.0-43-generic",
+    "alternate_input_sha256": "7b5c7a557ceb704b75c5ce8f0165005fb2bab2c7b0df182ad398e62f4a0dc0b3",
+    "results": {
+      "advertised": {
+        "current": "6b6d45729e9b1be3fd8659c6e7d633af1fc0df4c678ac568808e4ee6be7442c8",
+        "alternate": "3bc626e00b09ff6d53db421a4e6042f955a95c8f3d732b5eeee3642ee52ab4e8"
+      },
+      "native": {
+        "current": "e7b43ebf711b6ad29455498a30cdecf61bc7ae31d2637def2cd044464766f0be",
+        "alternate": "b889150df4e59c3664ed1b57735d3e54a68283ee4eb99c848155896810b44510"
+      }
+    },
+    "method": "A standalone Rust fixture compiled the unchanged system_file and environment functions from crates/earph-engine/src/devices/evidence.rs. Its file-open seam asserted the production OS-release path before using the selected input. The two runs used identical producer bytes and libasound 1.2.15.3. The control read the running kernel release. The alternate file contained the release name of an earlier kernel module directory and a newline.",
+    "limits": "This fixture exercised fingerprint construction. Production owners demonstrated stale classification on changed backend and build inputs. The machine continued running the original kernel."
+  }
+}
