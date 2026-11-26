@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "acceptance": {
+    "AC-33": "partial"
+  },
+  "evidence_id": "ac33-software-volume-policy-linux-20261126",
+  "scope": "Two Linux owner exercises on a clean uninstalled binary, plus retained versioned controller and software PCM results.",
+  "source": {
+    "reviewed_commit": "eed7d6d3208a00b970e42ee5d407b4b4719388df",
+    "live_owner_commit": "47709dba04d5d3d903c5bc3071386bcaad471dcc",
+    "live_owner_dirty": false,
+    "live_owner_sha256": "86e3574949d9f1c41007149dbef60749a89aae72bc55866d9674b76cfb626f0b",
+    "source_inputs_sha256": "3b4f298fd368a678ca4432f16563e4147b3f65e7455c4ab20a91eff92a410608",
+    "dependency_lock_sha256": "2890b7e9f7940bf25fb05026ea86cf8388e7f65c3060f8ef004ce2b8facb6e11",
+    "target": "x86_64-unknown-linux-gnu",
+    "build_identity": "Read from the running owner using diagnostics.preview. All three private owners and their structured CLI clients used the same executable."
+  },
+  "control_contention": {
+    "fixture": "Fresh private Unix owner, no sources or queued media, no configured ALSA PCM devices. Selected the synthetic system output, set its cap and consented to that synthetic output. The owner stayed idle.",
+    "first_use": {
+      "revision": 0,
+      "transport": "idle",
+      "muted": true,
+      "gain_db": -40,
+      "volume_policy": {
+        "hardware_cap_db": null,
+        "software_cap_db": 0
+      }
+    },
+    "shared_basis": {
+      "revision": 4,
+      "transport": "idle",
+      "muted": false,
+      "gain_db": -40,
+      "volume_policy": {
+        "hardware_cap_db": null,
+        "software_cap_db": -20
+      }
+    },
+    "procedure": "Start two separate earph-engine request processes. After both have spawned, release their stdin with the same owner, zone, session and expected_revision. Request volume.set at −31 dB with zero ramp and mute.set true. Read state.get, replay both documents exactly, then request 0 dB from the resulting revision.",
+    "requests": [
+      {
+        "method": "volume.set",
+        "status": "applied",
+        "error": null,
+        "revision": 5
+      },
+      {
+        "method": "mute.set",
+        "status": "applied",
+        "error": null,
+        "revision": 6
+      }
+    ],
+    "result": {
+      "revision": 6,
+      "transport": "idle",
+      "muted": true,
+      "gain_db": -31,
+      "volume_policy": {
+        "hardware_cap_db": null,
+        "software_cap_db": -20
+      }
+    },
+    "receipt_replays_identical": true,
+    "over_cap_error": {
+      "code": "SAFETY_POLICY_BLOCKED",
+      "message": "software gain or ramp exceeds the current cap"
+    },
+    "identical_state_after_replay_and_refusal": true,
+    "limit": "The owner applied volume first in this run. The named stale-volume test separately covers a later Mute or Silence winning before a guarded GUI volume request."
+  },
+  "imported_fixed_profile": {
+    "fixture": "Export a locally authored strict fixed/unity integer-bypass profile from one fresh idle owner. Import it into a second idle owner with the same device ID, a selected software profile, separate local caps and no consent.",
+    "procedure": [
+      "profiles.create",
+      "profiles.package_preview",
+      "profiles.export",
+      "profiles.package_inspect",
+      "profiles.import_package",
+      "state.get"
+    ],
+    "profile_sha256": "7962d707a241d856f4e55282957f4325ca72b196ee018ffe41cc27847efea224",
+    "manifest_sha256": "f3af8c970c143522b4c15189132953ceffdeba82bd9ef72e7f53c1829ab96133",
+    "stored_intent": {
+      "hardware_cap_db": null,
+      "mode": "fixed",
+      "software_cap_db": 0
+    },
+    "consumer_revisions": [
+      2,
+      4
+    ],
+    "unchanged_through_import": {
+      "local_caps_db": {
+        "hardware_cap_db": -30,
+        "software_cap_db": -25
+      },
+      "effective_caps_db": {
+        "hardware_cap_db": -30,
+        "software_cap_db": -25
+      },
+      "muted": true,
+      "software_gain_db": -40,
+      "configured_profile": null,
+      "selected_volume_mode": "software",
+      "output_consented": false,
+      "playback": null,
+      "transport": "idle"
+    },
+    "limit": "This exercises actual cross-owner import. Active playback and fresh fixed arming have separate retained engine evidence."
+  },
+  "hardware_mode": {
+    "request": "output.select with volume_mode hardware on the unopened synthetic endpoint",
+    "wire_error": {
+      "code": "CAPABILITY_UNSUPPORTED",
+      "message": "hardware volume set and readback are not implemented"
+    },
+    "admission": "The executable returned a top-level error before issuing an owner receipt. Current OutputConfiguration validation rejects hardware mode. This is a missing software backend, as well as a limit on hardware qualification.",
+    "source": "crates/earph-core/src/control.rs, OutputConfiguration::validate"
+  },
+  "retained_tests": {
+    "sha256": "f7d496e562bf8c0787583e89cf14f2cb0c13b9e45f182eca0008c89a4ac3e950",
+    "revision_sidecar": "18d857564dccd734f18e7bf08c1be426eb9e89a8",
+    "passed_tests": [
+      "renderer_db_zero_cap_failure_and_preset_keep_one_atomic_gain_ledger",
+      "owned_fixed_renderer_rejects_different_finite_gain_while_muted",
+      "worker::sendspin_tests::the_capture_follows_the_server_stage_and_full_volume_stays_bit_exact",
+      "worker::sendspin_tests::the_server_cannot_raise_the_output_above_the_earph_level_or_clear_an_earph_mute",
+      "observed_volume_preserves_a_later_mute_and_exact_silence",
+      "imported_caps_intersect_local_caps_and_never_copy_fixed_arming",
+      "executable_fixed_profiles_require_fresh_arming_and_restore_lower_gain",
+      "hardware_unmute_requires_known_readback_and_a_cap",
+      "exact_zero_cannot_authorize_dsd_fixed_hardware_or_strict_attenuation",
+      "output_change_loses_consent_and_persisted_restore_loses_arming",
+      "unqualified_dsd_refuses_unmute_and_pcm_processing_without_state_mutation"
+    ],
+    "limit": "These named tests passed. The same workspace run failed its separate renderer_owner target."
+  },
+  "controller_evidence": [
+    {
+      "path": "../../control/packaged-cli-controls-20261124.json",
+      "sha256": "178ae60c35d430ef131281829bfa2f538e8cd72081e3f56caa899add5fac771b",
+      "observation": "The friendly earph volume -37 changed one revision while muted. Its separate idle unmute request returned SAFETY_POLICY_BLOCKED."
+    },
+    {
+      "path": "../../local-playback/simple-player-20261121.json",
+      "sha256": "a84ab1d4382b8e7cc724bef7765d91502cb05cf00f8819465b0adbdad67475f1",
+      "observation": "The GUI preserved later Mute and Silence against guarded software-volume gestures."
+    },
+    {
+      "path": "../../desktop/native-zero-linux-20261120.json",
+      "sha256": "3eb532bf8997322e307d78bf4348f515a29452bed403d0134955fd3caa41cb0a",
+      "observation": "Linux native GUI exercised exact-zero while playing, retained the independent finite setting at −12 dB, then exited zero at −6 dB."
+    },
+    {
+      "path": "../../ffi/linux-kotlin-volume-20261120.json",
+      "sha256": "a9a1c1ad8eeb036921d8e4c76814c90dedfb033dec31d91f721cde034b174116",
+      "observation": "Generated Kotlin exercised eight volume commands, including exact-zero replay and atomic cap refusal against an idle owner."
+    },
+    {
+      "path": "../../ffi/macos-swift-hosted-20261120.json",
+      "sha256": "125485ac20018dc46b60fb43a99552982270e6e3af61ce3a830b59de5338082a",
+      "observation": "Each hosted Swift run records eight volume commands and eight exact CLI comparisons with an unopened output."
+    },
+    {
+      "path": "../../network/music-assistant-controls-linux-20261125.json",
+      "sha256": "56965df21ec525bb0504ef5b011e946ea2b5b4e7138a0c34feef1808e70eba0a",
+      "observation": "A real UPnP controller requested 62%, read back 0.62, and the owner reported −45.602 dB during playback. The versioned renderer reducer separately refused its maximum 30700 under a −60 dB software cap without changing state."
+    },
+    {
+      "path": "gain-ledger.json",
+      "sha256": "079d57ad33d76a55a24c59bbea4bd1683225014cb25f8e86957b81167eb02542",
+      "observation": "Sendspin maximum behind local gain and mute, independent PCM comparisons, fixed path and downstream limits."
+    },
+    {
+      "path": "../../dsd/engine-software-linux-20261121.json",
+      "sha256": "4f0b1d8cdd8a0a293f5bba470c78fb734861e2ec451e32f756fec421646e74ce",
+      "observation": "Private software worker exercised close-based pause, mute and seek with DoP. Public native submission authority remained unavailable. The retained DSD session rejected −1 dB, a 16-frame unity ramp, software Silence and unqualified Unmute. Its full state stayed unchanged after each request."
+    },
+    {
+      "path": "../../release/owner-safety-and-named-profiles-20261124.json",
+      "sha256": "1e9e427a94e23eeb79fefc3dec0c9f832bc990922ba6f52b38484ed1d84ba230",
+      "observation": "Separate safety evidence covers clipping counts, protective fidelity and non-finite handling in the prepared PCM graph."
+    }
+  ],
+  "open": [
+    "Native hardware set/readback and a controlled hardware reconnect remain unqualified. The backend cannot exercise a successful hardware-mode change today.",
+    "The concurrent CLI case used one local owner. Network mappings, generated bindings and GUI controls have separate recorded cases. It does not qualify simultaneous live actions on every controller.",
+    "DSD on an actual device, device-specific mute/transition safety, physical fixed output and acoustic level remain unqualified."
+  ]
+}

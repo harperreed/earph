@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "acceptance": {
+    "AC-33": "partial"
+  },
+  "evidence_id": "ac33-software-gain-ledger-linux-20261126",
+  "scope": "Observed command and sample boundaries for three PCM paths. Hardware gain, physical output and acoustic level are unknown.",
+  "upnp_software_stages": {
+    "path": [
+      "HTTP FLAC received as signed16",
+      "float64 graph",
+      "user software volume",
+      "integer quantization",
+      "private ALSA client"
+    ],
+    "samples": [
+      {
+        "first_frame": 180000,
+        "frames": 32768,
+        "sample_count": 65536,
+        "gain_db": -16,
+        "largest_absolute_error_in_signed16_counts": 0.49995551222647805,
+        "absolute_error_limit_counts": 0.500001
+      },
+      {
+        "first_frame": 1350000,
+        "frames": 32768,
+        "sample_count": 65536,
+        "gain_db": -24,
+        "largest_absolute_error_in_signed16_counts": 0.49979153183188174,
+        "absolute_error_limit_counts": 0.500001
+      }
+    ],
+    "correlation": "The same owner session and graph/device epochs covered both state.get and signal_path.get reads. The capture agreed with one application of each requested gain to the independently decoded source, within the stated rounding limit.",
+    "unknown": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ],
+    "source": {
+      "path": "../../network/ac18-linux-20261125/fidelity-snapshots.json",
+      "sha256": "384da877d6973b5eef5c0ed2ece56bdfe622c2804511aa41cfb27fce48863b01",
+      "observation": "Original and received formats, transformations, native inspection, and source-to-capture comparisons."
+    }
+  },
+  "sendspin_pcm": {
+    "local_gain_db": -6,
+    "server_volume": [
+      100,
+      50,
+      100
+    ],
+    "server_curve": "(v / 100)^1.5",
+    "expected": "Local attenuation alone at 100. At 50 the reference applies the local gain once and the independent server stage once, with integer rounding at each stage. Earph mute silences the final stretch through a server unmute and maximum volume.",
+    "comparison": "Exact signed16 audible samples and bounded sample magnitude in the retained worker test.",
+    "scope": "The worker consumed a real peer command and wrote private ALSA file/null. This is independent of the UPnP grid and of hardware volume.",
+    "test": "worker::sendspin_tests::the_server_cannot_raise_the_output_above_the_earph_level_or_clear_an_earph_mute",
+    "retained_test_log_sha256": "f7d496e562bf8c0787583e89cf14f2cb0c13b9e45f182eca0008c89a4ac3e950"
+  },
+  "local_software": {
+    "muted_and_zero_independent": true,
+    "exact_zero": {
+      "frames": 4096,
+      "nonzero_samples": 0
+    },
+    "finite_minus120_db": {
+      "frames": 4096,
+      "nonzero_samples": 8192,
+      "minimum": -8,
+      "maximum": -8
+    },
+    "factory_reset": {
+      "total_frames": 300000,
+      "accepted_unity_prefix": 4672,
+      "remaining_minus40_db_frames": 295328,
+      "suffix_mismatches": 0
+    },
+    "source": {
+      "path": "../../network/software-zero-linux-20261120.json",
+      "sha256": "f326982a015c1e5be4448828e7b3891ce7f8cfcd46348daf0d9a2d6d4b7356d4",
+      "observation": "Separate signed24 exact-zero and finite-gain renders, including the native prefix accepted before reset."
+    }
+  },
+  "fixed": {
+    "scope": "Current arming, unity and zero ramp precede unmute. The Linux fixed fixture preserved integer samples. A separately configured fixed graph produced its expected processed samples.",
+    "source": {
+      "path": "../../profiles/fixed-preparation-linux-precommit-20261119.json",
+      "sha256": "d35d9ad55b7e840ae4e32600b9d0e480f11736eaa344917799304642b1a32086",
+      "observation": "Owned ALSA file/null captured unity and processed fixed modes. Restart restored the lower level and cleared authority."
+    }
+  },
+  "boundaries": [
+    "No single run exercised upstream gain, correction preamp, user attenuation, mixing, protective alteration and hardware readback together. The signal path reports unknown upstream processing and route/DAC internals.",
+    "Hardware mode has no native set/readback producer. The independent stored hardware cap is a constraint. A numeric cap gives no evidence of the current hardware level.",
+    "The cited private sample comparisons end at the ALSA client. Each source record identifies its own build."
+  ]
+}
