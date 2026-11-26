@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "evidence_id": "dsd-close-recovery-linux-macos-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "02f89ee1e601e875943fc3b83d69771ae0591d3b",
+  "product_source": "e3bab22a39f82677d3d2310c6d008d0b903b0d21",
+  "linux_integrated_source": "50499c5acc67321ce4e12f2ccb82168f9592393d",
+  "linux_owner_binary_sha256": "643169a06c6978488e53f51460fcf128ee4d96347b45db616628d13675b6b99f",
+  "outcome": "The owner exits with its newest received, unreported DSD close available in one private recovery file after diagnostic delivery failure or timeout. Confirmed delivery and normal owner restarts preserve earlier recovery evidence.",
+  "boundary": "During service, a bounded background writer serializes to stderr. The owner retains the current close and may retain one newer worker-owned close pending exact acknowledgement. On return from serving, the owner retains its runtime lock, checks outstanding delivery and uses its existing atomic private writer. The exact JSON line uses the same serializer as stderr.",
+  "filename": "dsd-retirement-recovery.json",
+  "mode": "0600",
+  "required_runtime_mode": "0700",
+  "receipt_deadline_ms": 1000,
+  "behavior_checked": [
+    "A failed older stderr write plus a newer unacknowledged source yields exactly the newer JSON line on exit.",
+    "A held delivery never acknowledges success after the shutdown wait expires. The stored observation remains available.",
+    "The file contains the exact validated source token, native error and accepted DSD boundary. Restart remains muted and leaves output without consent.",
+    "A successful newer stderr report leaves an existing recovery file untouched. An ordinary socket owner with no pending fault creates none.",
+    "An unsafe destination symlink and a changed, accessible runtime are refused. The checked prior bytes remain intact."
+  ],
+  "canonical_case": "Private Linux ALSA file/null output accepted 31 DoP carrier frames. Existing tests inject a native close failure during takeover and cancellation. Their actual old source positions and capture bytes proceed through the background sink at /dev/full. Each recovered file matched the normal serialized record exactly.",
+  "software_captures": [
+    {
+      "report_sha256": "911aa2ca89e37e4604f950ae4158b2dc20ea2e327e8bd3e0e79e7840eacacb34",
+      "capture_sha256": "69b6076c89be89286773c17f94d079bbe05affeba1315a3e32806aa8d0084989",
+      "submitted_carrier_frames": 31,
+      "source_position_bits": 496,
+      "error": "OUTPUT_FAULT"
+    },
+    {
+      "report_sha256": "f9ffaeb6eb78bb5dd6c98f49615ccd1b7704029b7ce36a5f9290255fe42ca4bc",
+      "capture_sha256": "69b6076c89be89286773c17f94d079bbe05affeba1315a3e32806aa8d0084989",
+      "submitted_carrier_frames": 31,
+      "source_position_bits": 496,
+      "error": "OUTPUT_FAULT"
+    }
+  ],
+  "tests": {
+    "host": {
+      "passed_by_target": [
+        26
+      ],
+      "log_sha256": "752016d68214460af6bd035c2abed3e1deadab451eb067550b036788298e3fbb"
+    },
+    "worker": {
+      "passed_by_target": [
+        19
+      ],
+      "log_sha256": "41766763e75e5d26036a964e44925281427fd4be7a6c9d4fec9ac95dd9e84466"
+    },
+    "owner": {
+      "passed_by_target": [
+        1
+      ],
+      "log_sha256": "2d860ed4010016ee109b005ae71732edbc4316038447f0882e03d6ff64a73933"
+    },
+    "mac/verified": {
+      "passed_by_target": [
+        24,
+        1
+      ],
+      "log_sha256": "584561d62122bdb4b1a1b8cf5ee584361fe159d369c4a8b99713ba7d011ae6e2"
+    }
+  },
+  "regressions": {
+    "missing_recovery": {
+      "before": "The validated newer record disappeared on exit. Reading its expected file returned NotFound.",
+      "log_sha256": "eeff8c77c6b3db84979477555fbc9f0f924c8959695801e059155aa172face86"
+    },
+    "runtime_mode": {
+      "before": "The candidate permitted recovery after runtime mode changed to 0755.",
+      "log_sha256": "0814c38751e0692b40da7842fdb9e8593f48e43f8a41f12295d9f36581f75855"
+    },
+    "initial_lint": "An early strict lint caught two redundant borrowed token arguments. Final strict Clippy passed on both systems."
+  },
+  "strict_engine_clippy": {
+    "linux_log_sha256": "9b42ed40b8a4412ec9bd34b2c65cb00d85c11f5b0eefe5294d7e7ac0e12bbf67",
+    "darwin_log_sha256": "584561d62122bdb4b1a1b8cf5ee584361fe159d369c4a8b99713ba7d011ae6e2"
+  },
+  "fmt": "pass",
+  "limits": [
+    "The fallback covers validated failures received before the serving loop returns. Abrupt process termination before recovery and storage failure can prevent publication.",
+    "The test verifies software transport and scripted native close failures. It makes no physical device, acoustic or release-wide realtime claim.",
+    "If a blocked sink finishes after the bounded wait, stderr and the file may contain the same identifying record."
+  ]
+}

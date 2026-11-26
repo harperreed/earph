@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "source_commit": "50499c5acc67321ce4e12f2ccb82168f9592393d",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SAFE-05"
+  ],
+  "acceptance_ids": [
+    "AC-34"
+  ],
+  "scope": "Linux and macOS local control admission. The owner requires an OS-reported matching effective user before it reads a frame.",
+  "linux": {
+    "environment": "Disposable Ubuntu 26.04 x86-64 container, private PID and network namespaces, no network interface other than loopback, read-only root and temporary runtime.",
+    "image_id": "sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db",
+    "owner_uid": 1000,
+    "other_uid": 0,
+    "runtime_mode": "0700",
+    "socket_mode": "0600",
+    "probe": "The guest root connected to the private socket and read without sending a command. It received EOF with zero reply bytes. The original user then issued state.get and a normal quit, and the owner exited successfully.",
+    "owner_binary_sha256": "643169a06c6978488e53f51460fcf128ee4d96347b45db616628d13675b6b99f",
+    "cli_binary_sha256": "ee002ac816086b306f0dd9731c37ca2b223e3942998457af18d3f5e7d4e91cba",
+    "execution_log_sha256": "6f9792c403d26ce7120668370c8d50dd00c50493d84e8fde28faf0d329e8db7f"
+  },
+  "macos": {
+    "environment": "Native arm64 macOS 27.2.1 on the combined source",
+    "credential_check": "getpeereid matched the current effective user on a socket pair, refused a different expected user and refused an unreadable identity on a non-socket descriptor.",
+    "tests": [
+      "a_connected_peer_must_match_the_expected_owner",
+      "an_uncertain_socket_response_does_not_confirm_a_stop_receipt",
+      "cli_diagnostic_reads_use_actual_owner_and_preserve_unavailable_metrics"
+    ],
+    "baseline": "The matching-user regression failed on the former unconditional admission policy.",
+    "baseline_log_sha256": "718b422ee08d09b881ba8a1fd3ebe2a71bd540abc4e4e0715798ca748568182a",
+    "combined_results_sha256": "969579e58e2219ffa43d54bb705c47b94df86bc73f8905ed2c3cd0b622b233a4"
+  },
+  "limits": [
+    "The Mac run used one actual account. The Linux guest supplied two distinct effective users.",
+    "This result covers the local socket. Network administration and the rest of SAFE-05 require separate evidence."
+  ]
+}

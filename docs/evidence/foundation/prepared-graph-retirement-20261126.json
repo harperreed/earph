@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "evidence_id": "prepared-graph-retirement-linux-macos-20261126",
+  "date_utc": "2026-11-26",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "b4e9c076dbe63a6674edcb51256326fcf993f765",
+  "product_source": "c34391dbec5a8f78e899dd0e3e1a08c6be7b6a8f",
+  "linux_integrated_source": "50499c5acc67321ce4e12f2ccb82168f9592393d",
+  "linux_owner_binary_sha256": "643169a06c6978488e53f51460fcf128ee4d96347b45db616628d13675b6b99f",
+  "outcome": "An active graph and its prepared replacement both return ownership while the graph service mailbox remains locked. Each complete renderer drop measured zero Rust heap allocations and frees. Preparation destroyed both retained payloads and returned all charged bytes.",
+  "dedicated_return_slots": "Preparation reserves one return slot for each of the two admitted pipelines. Only its publisher requests the already initialized slot lock, using try_lock. The executor takes the payload after it holds the only slot reference. If it sees retirement before the publisher releases its reference, the executor retries after one millisecond. Source cancellation and the public graph, receipt and admission contracts remain intact.",
+  "two_owner_test": {
+    "name": "graph::retiring_both_admitted_pipelines_returns_while_preparation_is_held",
+    "environments": [
+      "Linux x86_64",
+      "Darwin arm64"
+    ],
+    "worker_signal_deadline_ms": 500,
+    "admitted": 2,
+    "held_mailbox": true,
+    "conditions": [
+      "graph service running",
+      "service already dropped"
+    ],
+    "per_condition_renderer_allocations": 0,
+    "per_condition_renderer_frees": 0,
+    "after_renderer_return_pending_payloads": 2,
+    "after_preparation_reclamation": {
+      "owners": 0,
+      "bytes": 0,
+      "retirements": 0
+    }
+  },
+  "adjacent_test": {
+    "name": "repeated_cross_thread_retirement_acknowledges_every_owner",
+    "actual_prepared_delay_graphs": 32,
+    "renderer_allocations_each": 0,
+    "renderer_frees_each": 0
+  },
+  "negative_checks": {
+    "old_wait": {
+      "platform": "Darwin arm64",
+      "observed": "Real active/candidate drops failed to return within the selected held-mailbox interval.",
+      "log_sha256": "947a2b2d0ec2344b176bef44d900cbeecbab2aecc047a367136e9e5adef106ee"
+    },
+    "intermediate_metadata_release": {
+      "platform": "Darwin arm64",
+      "observed": "The nonwaiting one-shot draft measured one renderer free when the service had already dropped.",
+      "log_sha256": "e3d83cf01d973a65e07d93910cabfc248be845be2ce6dcaa35374f8ba9641368"
+    },
+    "intermediate_type_check": {
+      "observed": "Rust rejected sharing a streaming kernel through a OnceLock because the kernel implements Send only. The final exclusive transfer preserves that constraint.",
+      "log_sha256": "27cd7d95c076b0620bdb5180242cd5d57c7beaa156028372be3e124be88c2383"
+    }
+  },
+  "real_owner": {
+    "platform": "Linux x86_64",
+    "output": "private ALSA file/null, stereo signed 24-bit PCM",
+    "replacement": {
+      "test": "executable_streaming_replacement_resumes_a_same_rate_graph_at_accepted_source_position",
+      "input_frames": 65537,
+      "input_sha256": "a1171a8c9e5d883866286c44c751990663233ee9090c8cb5e04cc96b6dab61a2",
+      "checked": "The running private owner installed a resampling graph, muted at its accepted source frontier, committed a same-rate delay/gain graph and reported the same source position and replacement boundary. After explicit unmute the entire suffix equalled the independently calculated PCM at the applied gain. The gated FIFO compared bytes inside the test."
+    },
+    "seek": {
+      "test": "executable_streaming_seek_starts_a_new_guard_at_the_exact_source_suffix",
+      "input_frames": 8199,
+      "input_sha256": "aabc7b9353e51c2cd3e479108b1ab9eeaf93330808907300e6472a8902bf337c",
+      "seek_frame": 17,
+      "accepted_source_frames": 8182,
+      "capture_bytes": 56406,
+      "capture_sha256": "59029b3309da1412e05bff8e0706cded44ba8d48fd1466ec90ab4a0642c0a3a4",
+      "checked": "The owner confirmed the seek receipt, reported zero accepted/generated counters on the new stream epoch and resumed the exact reference suffix."
+    }
+  },
+  "allocation_boundary": "Local streaming replacement records StreamingReplacementBoundary after a successful Output::suspend. ALSA stops and prepares its endpoint before returning. Core Audio pauses a running stream and opens a prepared endpoint. The worker records the boundary before graph activation acknowledgement and explicit unmute. This is a muted control operation outside an ordinary sample-write period.",
+  "checks": {
+    "graph": {
+      "passed": 59,
+      "log_sha256": "6b18f5553c42627b80b831cd50d8217ac4f9da441845e4a26a4e02e414efb430"
+    },
+    "replace": {
+      "passed": 1,
+      "log_sha256": "3292b3b08353d4eced0a049e07c24060d6ff23d23d3429a28050c0d0b1882c40"
+    },
+    "seek": {
+      "passed": 1,
+      "log_sha256": "9ab5d50af6920710c30a904b88035ba5139e307cb9f0c2e60c2f8b827a2cf6dc"
+    },
+    "mac/transfer": {
+      "passed": 59,
+      "log_sha256": "4dff48a304908ae8cf6649101b5833a5689c7283bf87984f5427de2a12d0c6a6"
+    }
+  },
+  "strict_engine_all_targets_clippy": {
+    "linux_log_sha256": "9b42ed40b8a4412ec9bd34b2c65cb00d85c11f5b0eefe5294d7e7ac0e12bbf67",
+    "darwin_log_sha256": "4dff48a304908ae8cf6649101b5833a5689c7283bf87984f5427de2a12d0c6a6"
+  },
+  "fmt": "pass",
+  "limits": [
+    "The bounded wait selected in the regression detects dependency on the held job mailbox. It does not establish a numerical worst-case scheduling bound.",
+    "Only complete pipeline Drop operations were heap-counted. Preparing the graph, native reconfiguration, position changes, building public observations and streaming boundary allocation remain outside those counts.",
+    "Both executable playback cases used private Linux software output. The Mac tests exercised the portable graph and ownership contract without device output."
+  ]
+}
