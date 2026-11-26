@@ -574,40 +574,91 @@ fn mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefi
         ErrorCode::FidelityPolicyConflict
     );
     assert!(!directory.join("capture.dop").exists());
-    let (settings, entries, view) = fixture(std::slice::from_ref(&first), "capture");
-    let mut playback = dsd::DsdPlayback::prepare(
-        settings,
-        entries,
-        Arc::new(AtomicBool::new(false)),
-        view.clone(),
-        Arc::default(),
-        &events,
-    )
-    .unwrap();
-    playback.settings.snapshot.muted = false;
-    playback
-        .step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture)
+    for (successor, fidelity, endpoint, capture) in [
+        (
+            &other,
+            FidelityPolicy::StrictPreservation,
+            "capture",
+            "capture.dop",
+        ),
+        (
+            &pcm,
+            FidelityPolicy::StrictPreservation,
+            "capture_a",
+            "capture-a.dop",
+        ),
+        (
+            &pcm,
+            FidelityPolicy::CompatibleConversion,
+            "capture_b",
+            "capture-b.dop",
+        ),
+    ] {
+        let (events, receiver) = mpsc::sync_channel(32);
+        let (mut settings, entries, view) = fixture(std::slice::from_ref(&first), endpoint);
+        settings.snapshot.output.as_mut().unwrap().fidelity = fidelity;
+        let mut playback = dsd::DsdPlayback::prepare(
+            settings,
+            entries,
+            Arc::new(AtomicBool::new(false)),
+            view.clone(),
+            Arc::default(),
+            &events,
+        )
         .unwrap();
-    let before = playback.observe().unwrap();
-    let mut appended = LocalQueue::default();
-    appended.append(first.to_str().unwrap()).unwrap();
-    appended.append(other.to_str().unwrap()).unwrap();
-    view.lock().unwrap().publish(appended.snapshot());
-    assert_eq!(
+        playback.settings.snapshot.muted = false;
         playback
             .step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture)
-            .unwrap_err()
-            .code,
-        ErrorCode::FormatUnsupported
-    );
-    playback.close(DsdCloseReason::Failed).unwrap();
-    let after = playback.observe().unwrap();
-    assert_eq!(after.source_position_bits, before.source_position_bits);
-    assert_eq!(after.last_boundary.unwrap().submitted_carrier_frames, 31);
-    assert_eq!(
-        consume(&fs::read(directory.join("capture.dop")).unwrap()),
-        known[..124]
-    );
+            .unwrap();
+        let before = playback.observe().unwrap();
+        assert_eq!(before.output.as_ref().unwrap().submitted_carrier_frames, 31);
+        let mut appended = LocalQueue::default();
+        let first_id = appended.append(first.to_str().unwrap()).unwrap();
+        let next_id = appended.append(successor.to_str().unwrap()).unwrap();
+        view.lock().unwrap().publish(appended.snapshot());
+        let error = playback
+            .step_authorized(&events, &dsd::SubmissionAuthority::SoftwareCapture)
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::FormatUnsupported);
+
+        let mut active = Some(ActiveSource::Dsd(Box::new(playback)));
+        let mut terminal = None;
+        action_failure(
+            &mut active,
+            &mut None,
+            &mut terminal,
+            None,
+            error,
+            FailureContext {
+                retirement: Some(&mut DsdRetirement::default()),
+                ..FailureContext::default()
+            },
+            &events,
+        );
+        assert!(active.is_none());
+        assert!(receiver.try_iter().any(|event| matches!(event,
+            Event::Item { id, status: PreparationStatus::Failed { code: ErrorCode::FormatUnsupported }, .. } if id == next_id)));
+        let terminal = terminal.unwrap();
+        assert_eq!(terminal.token.final_entry_id, first_id);
+        let SourceTerminalOutcome::Failed {
+            error,
+            observation: Some(LocalPlaybackObservation::Dsd(after)),
+            ..
+        } = terminal.outcome
+        else {
+            panic!("missing DSD failure observation");
+        };
+        assert_eq!(error.code, ErrorCode::FormatUnsupported);
+        assert!(after.output.is_none());
+        assert_eq!(after.source_position_bits, before.source_position_bits);
+        assert_eq!(after.source_position_bits, 31 * 16);
+        let boundary = after.last_boundary.as_ref().unwrap();
+        assert_eq!(boundary.reason, DsdCloseReason::Failed);
+        assert_eq!(boundary.source_entry_id, first_id);
+        assert_eq!(boundary.submitted_carrier_frames, 31);
+        let captured = fs::read(directory.join(capture)).unwrap();
+        assert_eq!(consume(&captured), known[..124]);
+    }
 }
 
 #[test]
