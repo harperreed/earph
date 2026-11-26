@@ -263,15 +263,42 @@ pub fn clock(frames: u64, rate: u64) -> String {
 }
 /// One line that describes the transport, position, and formats.
 pub fn progress_line(state: &Value, total_frames: Option<u64>) -> String {
-    let playback = &state["playback"];
+    // The owner can announce the next queue entry before its first playback observation.
+    let playback = if state["active_entry_id"].is_string()
+        && state["active_entry_id"] != state["playback"]["source_entry_id"]
+    {
+        &Value::Null
+    } else {
+        &state["playback"]
+    };
     let rate = playback["format"]["sample_rate_hz"].as_u64().unwrap_or(0);
-    let position = ["audible_source_position_frames", "source_position_frames"]
-        .iter()
-        .find_map(|key| playback[key].as_u64())
-        .unwrap_or(0);
-    let mut line = format!("{:<9} {}", text(&state["transport"]), clock(position, rate));
-    if let Some(total) = total_frames {
-        line.push_str(&format!(" / {}", clock(total, rate)));
+    let audible = playback["audible_source_position_frames"].as_u64();
+    let audible_entry = playback["audible_entry_id"].as_str();
+    let source_entry = playback["source_entry_id"].as_str();
+    let audible_for_track =
+        audible.filter(|_| audible_entry.is_some() && audible_entry == source_entry);
+    let position = audible_for_track
+        .map(|frames| ("audible estimate", frames))
+        .or_else(|| {
+            playback["source_position_frames"]
+                .as_u64()
+                .map(|frames| ("source", frames))
+        });
+    let mut line = format!("{:<9} ", text(&state["transport"]));
+    if let Some((basis, frames)) = position.filter(|_| rate > 0) {
+        line.push_str(&format!("{basis} {}", clock(frames, rate)));
+        if let Some(total) = total_frames {
+            line.push_str(&format!(" / {}", clock(total, rate)));
+        }
+        if audible_for_track.is_none() {
+            if audible.is_some() && audible_entry.is_some() && source_entry.is_some() {
+                line.push_str("  audible on another track");
+            } else {
+                line.push_str("  audible unknown");
+            }
+        }
+    } else {
+        line.push_str("position unknown");
     }
     // Core Audio reports its device rate as a fraction.
     let device_rate = playback["backend"]["device_format"]["sample_rate_hz"]
@@ -560,5 +587,41 @@ fn main() -> ExitCode {
             eprintln!("earph: {}", failure.message);
             ExitCode::from(failure.exit)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_identifies_audible_source_and_unknown_positions() {
+        let mut state = json!({"transport":"paused","playback":{
+            "format":{"sample_rate_hz":48000},"source_entry_id":"track","audible_entry_id":"track",
+            "source_position_frames":144000,"audible_source_position_frames":48000
+        }});
+        let progress = |state: &Value| progress_line(state, Some(288000));
+        assert!(progress(&state).contains("audible estimate 0:01 / 0:06"));
+        state["active_entry_id"] = json!("next");
+        let waiting_for_track = progress(&state);
+        assert!(
+            waiting_for_track.contains("position unknown"),
+            "{waiting_for_track}"
+        );
+        assert!(!waiting_for_track.contains("48000 Hz"));
+        state["active_entry_id"] = json!("track");
+        state["playback"]["audible_entry_id"] = json!("earlier");
+        assert!(progress(&state).contains("source 0:03 / 0:06"));
+        assert!(progress(&state).contains("audible on another track"));
+        state["playback"]["audible_source_position_frames"] = Value::Null;
+        assert!(progress(&state).contains("audible unknown"));
+        state["playback"]["source_position_frames"] = Value::Null;
+        assert!(progress(&state).contains("position unknown"));
+        state["playback"]["source_position_frames"] = json!(0);
+        assert!(progress(&state).contains("source 0:00 / 0:06"));
+        state["playback"]["format"] = Value::Null;
+        let without_rate = progress(&state);
+        assert!(without_rate.contains("position unknown"));
+        assert!(!without_rate.contains("0:00"));
     }
 }

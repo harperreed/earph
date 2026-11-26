@@ -47,6 +47,9 @@ It does not promise hardware-native pause or a measured DAC cursor.
 The file-to-null acceptance path proves exact byte continuity for this fallback.
 
 Source positions refer to frames within a queue entry.
+For PCM, `earph status` and the live player label the audible estimate when it belongs to the displayed track.
+When only the source cursor is available, they label it separately.
+If the owner lacks a matching observation or source rate, the clock reads `position unknown`.
 Output positions refer to the current output stream epoch.
 A reopen for a queue format change starts a new stream epoch, so its positions count from zero there.
 The worker maintains spans across compatible joins to map output consumption to an entry and source position.

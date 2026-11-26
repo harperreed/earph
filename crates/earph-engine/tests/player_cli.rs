@@ -360,7 +360,9 @@ fn another_terminal_can_watch_pause_and_stop_a_running_play() {
     bench.until_status("playing");
     let status = text(&bench.run(&["status"]).stdout);
     assert!(
-        status.contains("long.wav") && status.contains("-50.0 dB"),
+        status.contains("long.wav")
+            && status.contains("-50.0 dB")
+            && (status.contains("audible estimate 0:") || status.contains("source 0:")),
         "{status}"
     );
     bench.succeed("pause");
