@@ -1,0 +1,84 @@
+BOOT 7.0.0-44-generic x86_64
+NET lo
+PCM card=0 device=0 class=pcmC0D0p realpath=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0/pcmC0D0p
+PCM_DEVICE_LINK /sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0
+USB_INTERFACE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0 number=00 driver=snd-usb-audio
+USB_DEVICE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1 port=1 bus=1 device=2 vid=46f4 pid=0002 serial=EARPH-SYNTH-A
+PCM card=1 device=0 class=pcmC1D0p realpath=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1/pcmC1D0p
+PCM_DEVICE_LINK /sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1
+USB_INTERFACE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0 number=00 driver=snd-usb-audio
+USB_DEVICE path=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2 port=2 bus=1 device=3 vid=46f4 pid=0002 serial=EARPH-SYNTH-B
+USB_MIXER_BEGIN card=0
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Volume", index=0
+    Info: id=2, control=2, cmask=0x3, channels=2, type="S16"
+    Volume: min=-32767, max=2048, dBmin=-12799, dBmax=800
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Switch", index=0
+    Info: id=2, control=1, cmask=0x0, channels=1, type="INV_BOOLEAN"
+    Volume: min=0, max=1, dBmin=0, dBmax=0
+USB_MIXER_END card=0
+USB_MIXER_BEGIN card=1
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Volume", index=0
+    Info: id=2, control=2, cmask=0x3, channels=2, type="S16"
+    Volume: min=-32767, max=2048, dBmin=-12799, dBmax=800
+  Unit: 2
+    Control: name="Audio Output Volume Control Playback Switch", index=0
+    Info: id=2, control=1, cmask=0x0, channels=1, type="INV_BOOLEAN"
+    Volume: min=0, max=1, dBmin=0, dBmax=0
+USB_MIXER_END card=1
+MIXER_MUTATION_GUARD inherited=1 blocked_invalid_fd=5 allowed_read_invalid_fd=1
+state: RUNNING
+owner_pid   : 172
+CARD_ROUTE card=0 pcm=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0/pcmC0D0p ctl=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0/controlC0
+DESCRIPTOR_SHA card=0 de4fb8bce35720a171780b29f56ad784ad104471887351eedc7f96a3a1df36bb  /sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/descriptors
+CARD_ROUTE card=1 pcm=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1/pcmC1D0p ctl=/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1/controlC1
+DESCRIPTOR_SHA card=1 de4fb8bce35720a171780b29f56ad784ad104471887351eedc7f96a3a1df36bb  /sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/descriptors
+OPEN_PCM owner_tgid=163 opener_tid=172 fd=9 rdev=74:2 node=/dev/snd/pcmC0D0p
+HELD_CONTROL card=0 fd=3 flags=02104000 rdev=74:3 node=/dev/snd/controlC0
+HELD_CONTROL card=1 fd=4 flags=02104000 rdev=74:5 node=/dev/snd/controlC1
+PEER_PCM_CLOSED_WHILE_SELECTED_RUNNING
+OBSERVE_UNPLUG_NOW
+ELEMENT device=A phase=before numid=1 iface=3 index=0 device_no=0 subdevice=0 name=[Playback Channel Map] read=0
+TYPE device=A phase=before numid=1 type=INTEGER count=2
+VALUE device=A phase=before numid=1 channel_index=0 raw=3 raw_min=0 raw_max=36 dB=unknown
+VALUE device=A phase=before numid=1 channel_index=1 raw=4 raw_min=0 raw_max=36 dB=unknown
+ELEMENT device=A phase=before numid=2 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Switch] read=0
+TYPE device=A phase=before numid=2 type=BOOLEAN count=1
+VALUE device=A phase=before numid=2 channel_index=0 raw=1
+ELEMENT device=A phase=before numid=3 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Volume] read=0
+TYPE device=A phase=before numid=3 type=INTEGER count=2
+VALUE device=A phase=before numid=3 channel_index=0 raw=240 raw_min=0 raw_max=256 centidB=-50 centidB_min=-12799 centidB_max=800
+VALUE device=A phase=before numid=3 channel_index=1 raw=240 raw_min=0 raw_max=256 centidB=-50 centidB_min=-12799 centidB_max=800
+ELEMENT device=B phase=before numid=1 iface=3 index=0 device_no=0 subdevice=0 name=[Playback Channel Map] read=0
+TYPE device=B phase=before numid=1 type=INTEGER count=2
+VALUE device=B phase=before numid=1 channel_index=0 raw=0 raw_min=0 raw_max=36 dB=unknown
+VALUE device=B phase=before numid=1 channel_index=1 raw=0 raw_min=0 raw_max=36 dB=unknown
+ELEMENT device=B phase=before numid=2 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Switch] read=0
+TYPE device=B phase=before numid=2 type=BOOLEAN count=1
+VALUE device=B phase=before numid=2 channel_index=0 raw=1
+ELEMENT device=B phase=before numid=3 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Volume] read=0
+TYPE device=B phase=before numid=3 type=INTEGER count=2
+VALUE device=B phase=before numid=3 channel_index=0 raw=240 raw_min=0 raw_max=256 centidB=-50 centidB_min=-12799 centidB_max=800
+VALUE device=B phase=before numid=3 channel_index=1 raw=240 raw_min=0 raw_max=256 centidB=-50 centidB_min=-12799 centidB_max=800
+OBSERVE_UNPLUG_NOW
+ELEMENT device=A phase=after numid=1 iface=3 index=0 device_no=0 subdevice=0 name=[Playback Channel Map] read=-19
+ELEMENT device=A phase=after numid=2 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Switch] read=-19
+ELEMENT device=A phase=after numid=3 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Volume] read=-19
+ELEMENT device=B phase=after numid=1 iface=3 index=0 device_no=0 subdevice=0 name=[Playback Channel Map] read=0
+TYPE device=B phase=after numid=1 type=INTEGER count=2
+VALUE device=B phase=after numid=1 channel_index=0 raw=0 raw_min=0 raw_max=36 dB=unknown
+VALUE device=B phase=after numid=1 channel_index=1 raw=0 raw_min=0 raw_max=36 dB=unknown
+ELEMENT device=B phase=after numid=2 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Switch] read=0
+TYPE device=B phase=after numid=2 type=BOOLEAN count=1
+VALUE device=B phase=after numid=2 channel_index=0 raw=1
+ELEMENT device=B phase=after numid=3 iface=2 index=0 device_no=0 subdevice=0 name=[Audio Output Volume Control Playback Volume] read=0
+TYPE device=B phase=after numid=3 type=INTEGER count=2
+VALUE device=B phase=after numid=3 channel_index=0 raw=240 raw_min=0 raw_max=256 centidB=-50 centidB_min=-12799 centidB_max=800
+VALUE device=B phase=after numid=3 channel_index=1 raw=240 raw_min=0 raw_max=256 centidB=-50 centidB_min=-12799 centidB_max=800
+MIXER_READBACK_EXIT=0
+OWNER_EXIT=0
+WORKLOAD_EXIT=0
+PCM_OPENS A=1 B=0
+USB_GUEST_EXIT=0

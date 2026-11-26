@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "evidence_id": "open-pcm-mixer-20261126",
+  "acceptance_ids": [
+    "AC-33"
+  ],
+  "requirement_ids": [
+    "SAFE-03"
+  ],
+  "status": "partial",
+  "scope_status": "pass",
+  "scope": "A read-only observer bound ALSA mixer values to the PCM actually opened by the Earph owner. It kept both control handles across removal of the selected emulated UAC1 DAC.",
+  "setup": {
+    "kernel": "Ubuntu Linux 7.0.0-44-generic x86_64",
+    "vcpus": 1,
+    "ram_mib": 1536,
+    "qemu_version": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "network": "Loopback only in the guest. QEMU used -nic none.",
+    "audio": "Two QEMU USB DACs connected exclusively to -audiodev none. No PCI/USB passthrough, host sound or mounted host filesystem.",
+    "source": "Sparse, silent local WAV; fixed output explicitly consented, armed and unmuted inside this guest. The owner and reader ran as guest UID 1000 under no_new_privs.",
+    "product_source_declared_by_previous_ac14_record": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+    "owner_sha256": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
+    "reader_sha256": "3ab0406a39d5667a1a11c37fd05c3a300576cd85bbe72259721357cc706ebc4e",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs_sha256": "88a69f3a0716ef07c4b16de6a66f32850593b50c7b0330a69644c865d31e2966"
+  },
+  "route": {
+    "sysfs": [
+      {
+        "card": "0",
+        "pcm": "/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0/pcmC0D0p",
+        "ctl": "/sys/devices/pci0000:00/0000:00:01.0/usb1/1-1/1-1:1.0/sound/card0/controlC0"
+      },
+      {
+        "card": "1",
+        "pcm": "/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1/pcmC1D0p",
+        "ctl": "/sys/devices/pci0000:00/0000:00:01.0/usb1/1-2/1-2:1.0/sound/card1/controlC1"
+      }
+    ],
+    "selected_route": {
+      "backend": "alsa",
+      "buffer_frames": 32768,
+      "device_id": "synthetic-a",
+      "endpoint": "hw:0,0,0",
+      "fidelity": "strict_preservation",
+      "period_frames": 2048,
+      "profile_id": "silent",
+      "route": "direct_hardware",
+      "volume_mode": "fixed"
+    },
+    "live_owner_pcm": {
+      "owner_tgid": "163",
+      "opener_tid": "172",
+      "fd": "9",
+      "rdev": "74:2",
+      "node": "/dev/snd/pcmC0D0p"
+    },
+    "observer_control_fds": [
+      {
+        "card": "0",
+        "fd": "3",
+        "flags": "02104000",
+        "rdev": "74:3",
+        "node": "/dev/snd/controlC0"
+      },
+      {
+        "card": "1",
+        "fd": "4",
+        "flags": "02104000",
+        "rdev": "74:5",
+        "node": "/dev/snd/controlC1"
+      }
+    ],
+    "open_evidence": "The kernel PCM substream reported RUNNING and an opener TID in the owner’s thread group. A /proc owner FD referenced the same device number as the selected playback node. The reader held a verified O_RDONLY handle on each card. The PCM and control nodes shared the same card and USB interface in sysfs.",
+    "device_numbers": "rdev values use hexadecimal major:minor. Card numbers, control numids, PIDs, FDs, epochs and paths describe this guest boot only.",
+    "usb_feature_unit": "Both devices reported VID:PID 46f4:0002. Their descriptors match the previously decoded UAC1 stream-terminal → Feature Unit 2 → speaker chain. Each card reported volume selector 2, channel mask 0x3; master switch selector 1 was inverted.",
+    "usb_descriptor_sha256": [
+      "de4fb8bce35720a171780b29f56ad784ad104471887351eedc7f96a3a1df36bb",
+      "de4fb8bce35720a171780b29f56ad784ad104471887351eedc7f96a3a1df36bb"
+    ]
+  },
+  "driver_readbacks": {
+    "A_before": {
+      "volume_numid_3": [
+        {
+          "channel_index": 0,
+          "raw": 240,
+          "raw_min": 0,
+          "raw_max": 256,
+          "centidB": -50,
+          "centidB_min": -12799,
+          "centidB_max": 800
+        },
+        {
+          "channel_index": 1,
+          "raw": 240,
+          "raw_min": 0,
+          "raw_max": 256,
+          "centidB": -50,
+          "centidB_min": -12799,
+          "centidB_max": 800
+        }
+      ],
+      "playback_switch_numid_2": [
+        {
+          "channel_index": 0,
+          "raw": 1
+        }
+      ]
+    },
+    "B_before": {
+      "volume_numid_3": [
+        {
+          "channel_index": 0,
+          "raw": 240,
+          "raw_min": 0,
+          "raw_max": 256,
+          "centidB": -50,
+          "centidB_min": -12799,
+          "centidB_max": 800
+        },
+        {
+          "channel_index": 1,
+          "raw": 240,
+          "raw_min": 0,
+          "raw_max": 256,
+          "centidB": -50,
+          "centidB_min": -12799,
+          "centidB_max": 800
+        }
+      ],
+      "playback_switch_numid_2": [
+        {
+          "channel_index": 0,
+          "raw": 1
+        }
+      ]
+    },
+    "B_after": {
+      "volume_numid_3": [
+        {
+          "channel_index": 0,
+          "raw": 240,
+          "raw_min": 0,
+          "raw_max": 256,
+          "centidB": -50,
+          "centidB_min": -12799,
+          "centidB_max": 800
+        },
+        {
+          "channel_index": 1,
+          "raw": 240,
+          "raw_min": 0,
+          "raw_max": 256,
+          "centidB": -50,
+          "centidB_min": -12799,
+          "centidB_max": 800
+        }
+      ],
+      "playback_switch_numid_2": [
+        {
+          "channel_index": 0,
+          "raw": 1
+        }
+      ]
+    }
+  },
+  "selected_after_unplug_errno_by_numid": {
+    "1": -19,
+    "2": -19,
+    "3": -19
+  },
+  "qmp_removal": {
+    "removed": "dac-a",
+    "remained_enumerated": "dac-b",
+    "selected_pcm_open_events": 1,
+    "peer_pcm_open_events": 0,
+    "original_selected_control": "ENODEV on the original handle for switch and both-channel volume element",
+    "peer_control": "Original handle still reported playback enabled with both channels at -0.50 dB."
+  },
+  "owner_before": {
+    "transport": "playing",
+    "error": null,
+    "muted": false,
+    "output_consented": true,
+    "session_id": "endurance",
+    "device_epoch": 1,
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "output": {
+      "backend": "alsa",
+      "buffer_frames": 32768,
+      "device_id": "synthetic-a",
+      "endpoint": "hw:0,0,0",
+      "fidelity": "strict_preservation",
+      "period_frames": 2048,
+      "profile_id": "silent",
+      "route": "direct_hardware",
+      "volume_mode": "fixed"
+    },
+    "playback": {
+      "submitted_frames": 135440,
+      "consumed_frames": 101952,
+      "backend_delay_frames": 33488,
+      "audible_entry_id": "local-1"
+    }
+  },
+  "owner_after": {
+    "transport": "failed",
+    "error": "OUTPUT_FAULT",
+    "muted": true,
+    "output_consented": false,
+    "session_id": "endurance",
+    "device_epoch": 2,
+    "epochs": {
+      "session": 1,
+      "stream": 1
+    },
+    "output": {
+      "backend": "alsa",
+      "buffer_frames": 32768,
+      "device_id": "synthetic-a",
+      "endpoint": "hw:0,0,0",
+      "fidelity": "strict_preservation",
+      "period_frames": 2048,
+      "profile_id": "silent",
+      "route": "direct_hardware",
+      "volume_mode": "fixed"
+    },
+    "playback": {
+      "submitted_frames": 141824,
+      "consumed_frames": null,
+      "backend_delay_frames": null,
+      "audible_entry_id": null
+    }
+  },
+  "negotiated_client_format": {
+    "bytes_per_frame": 4,
+    "channels": 2,
+    "interleaved": true,
+    "representation": "signed16",
+    "sample_rate_hz": 48000.0
+  },
+  "controls": "Both control nodes used ordinary guest permissions during direct PCM setup. The observer requested READONLY|NONBLOCK. The unprivileged guest installed an inherited syscall filter allowing only ALSA version/card queries, element list/info/read, TLV read and PCM discovery/info/file-local subdevice preference. It denied element modifications and TLV writes. Five invalid-descriptor checks returned EPERM for prohibited operations and a permitted read returned EBADF.",
+  "limits": [
+    "An independent observer supplied these mixer readings. The frozen owner ran in fixed mode and produced no typed hardware-volume set/readback.",
+    "ALSA dB conversion describes driver-reported values. There was no physical gain measurement, acoustic verification, gain change, controller admission or hardware cap exercise.",
+    "The matching descriptor and route apply to this unambiguous single-feature-unit QEMU topology. The trial establishes no persistent identity, replacement routing, general mixer mapping or native macOS behavior."
+  ],
+  "prior_results": {
+    "idle_control_topology": "../usb-mixer-topology-20261126/verification.json",
+    "running_pcm_without_held_readback": "../../local-playback/ac14-linux-20261126/device-trace.json"
+  },
+  "earlier_attempts": [
+    {
+      "result": "Repacked root directory was inaccessible to UID 1000; shell exec denied before the workload.",
+      "guest_serial_sha256": "f588d66b9b03e3e97d37884bce5557148e1415caac8ef926ee5055b215ee27df"
+    },
+    {
+      "result": "The 640 MiB topology-only VM failed to unpack the larger owner initramfs. The final fixture used the prior two-DAC owner fixture’s 1536 MiB budget.",
+      "guest_serial_sha256": "b21ba9c8a581f3ab021c7bc7ba378d7e32f60500c06409a97555a010d0d4edd8"
+    },
+    {
+      "result": "Mode 0400 control nodes prevented the native direct PCM open, which reported DEVICE_UNAVAILABLE with native errno 13. The final fixture enforced read-only mixer operations separately from PCM admission.",
+      "guest_serial_sha256": "936a21fc3d59fe413b65c4c1ac30985fcdb2d91d538005d52aebe7244b44bde9"
+    },
+    {
+      "result": "The stripped guest Perl lacked strict.pm. The final guard uses built-in Perl operations only.",
+      "guest_serial_sha256": "9762f006f6ddff7f8ab6d807e8a216dcb1ebf08df374b1800f8fb747a8368ab4"
+    }
+  ],
+  "artifacts": {
+    "held-read": "b032c66cec6bc5a2e308baaadfdadd6342a90ac7355129144e9102abb989c093",
+    "read-only-mixer.pl": "d771c584ee577a2d991507ef18cf1ad1a0664eb15f675d58360dfb276534c1c8",
+    "prepare": "14c5e996c0c99c9c86e2da4771bd8ecdcdd9f8a968572edb0c535f7a942a2350",
+    "guest-observations.txt": "47fbfa5ffe36d757398856cef492391d4169d93d97d2d3c8e008de9810bb1930"
+  },
+  "raw_artifacts": {
+    "guest_serial_sha256": "6886a7fda69558c09d93cf234cd38eaf59e67dfd6e46087b66e1b1ad8adc2f2b",
+    "qmp_sha256": "f7356f77fd15a4c0272011c1b20de7836f99b0440bfe7f547afc1ff62e11ea20",
+    "operator_sha256": "7de1c780c3377a693a77462815a752825b3dd22be5084b6a59b88e98c60012de"
+  },
+  "reproduction": [
+    "Prepare a fresh directory with prepare AC14_INITRAMFS VMLINUZ READ_CONTROLS NEW_PRIVATE_DIRECTORY. It verifies the existing inputs before building the guest archive.",
+    "From the prepared directory, run ruby controlled-unplug.rb trial. Inspect trial/guest.serial and trial/qmp.json. Keep /dev/kvm available and pass no host audio or physical devices."
+  ]
+}

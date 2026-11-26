@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# ABOUTME: Compose the frozen two-DAC owner fixture with the prior read-only ALSA observer.
+# ABOUTME: Run the guest stage without rebuilding Earph, the kernel, or the control reader.
+set -euo pipefail
+if [[ $# != 4 ]]; then
+  echo 'Usage: prepare AC14_INITRAMFS VMLINUZ READ_CONTROLS NEW_PRIVATE_DIRECTORY' >&2
+  exit 2
+fi
+umask 077
+initrd=$(realpath "$1"); kernel=$(realpath "$2"); reader=$(realpath "$3")
+echo "1c0d3534b67ee147ce58d8fd45d99bcdbcf2d84529b33b57d1ed8e3991382fcc  $initrd" | sha256sum -c -
+echo "3ab0406a39d5667a1a11c37fd05c3a300576cd85bbe72259721357cc706ebc4e  $reader" | sha256sum -c -
+echo "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7  $kernel" | sha256sum -c -
+operator=$(realpath "$(dirname "$0")")
+mkdir -m 700 "$4"
+cd "$4"
+cp "$kernel" vmlinuz
+cp "$operator/../usb-mixer-topology-20261126/controlled-unplug.rb" .
+# Use the AC-14 guest RAM budget for its larger owner and bridge payload.
+sed -i "s/'-m','640M'/'-m','1536M'/" controlled-unplug.rb
+grep -q "'-m','1536M'" controlled-unplug.rb
+mkdir image
+(cd image && gzip -dc "$initrd" | cpio -idm --quiet --no-absolute-filenames)
+cp "$reader" image/bin/read-controls
+cp "$operator/held-read" image/held-read
+cp "$operator/read-only-mixer.pl" image/read-only-mixer.pl
+chmod 0755 image image/held-read image/read-only-mixer.pl
+chmod 0555 image/bin/read-controls
+chmod u+w image/init image/stream
+sed -i 's@exec setpriv --nnp sh /stream@exec setpriv --nnp perl /read-only-mixer.pl sh /stream@' image/init
+grep -q 'setpriv --nnp perl /read-only-mixer.pl sh /stream' image/init
+sed -i 's@^echo '\''OBSERVE_UNPLUG_NOW'\''$@sh /held-read "$owner" "$card" "$device" "$other" "$other_dev"@' image/stream
+grep -q '^sh /held-read ' image/stream
+# Finish through the public owner shutdown after the existing fault/closed-peer checks.
+sed -i '/^# Attach the existing native desktop model/,$d' image/stream
+cat >> image/stream <<'GUEST'
+change '{"method":"owner.shutdown"}' apply
+wait "$owner"
+touch done
+wait "$watcher"
+grep -Eq '^PCM_OPENS A=[1-9][0-9]* B=0$' pcm-watch.log
+echo 'OWNER_EXIT=0'
+GUEST
+(cd image && find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner=0:0 --quiet) | gzip -1n > initramfs.cpio.gz
+sha256sum vmlinuz initramfs.cpio.gz image/bin/earph-engine image/bin/read-controls

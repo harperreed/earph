@@ -1,0 +1,62 @@
+#!/bin/sh
+# ABOUTME: Match an active owner PCM and two read-only mixer FDs inside one disposable guest.
+# ABOUTME: Keep both mixer FDs open until QEMU removes only the selected virtual DAC.
+set -eu
+owner=$1 card=$2 device=$3 other=$4 other_dev=$5
+first=/dev/snd/pcmC${card}D${device}p
+status=/proc/asound/card$card/pcm${device}p/sub0/status
+peer=/proc/asound/card$other/pcm${other_dev}p/sub0/status
+interface=$(readlink -f "/sys/class/sound/pcmC${card}D${device}p/device")
+unit=$(dirname "$(dirname "$interface")")
+# The PCM device points at the sound card. Walk to its exact physical USB ancestor.
+while [ "$unit" != / ] && [ ! -r "$unit/idVendor" ]; do unit=$(dirname "$unit"); done
+test "$(cat "$unit/serial")" = EARPH-SYNTH-A
+for n in "$card" "$other"; do
+ ctl=$(readlink -f "/sys/class/sound/controlC$n")
+ case "$n" in "$card") pcm=$first;; *) pcm=/dev/snd/pcmC${other}D${other_dev}p;; esac
+ pcm_sys=$(readlink -f "/sys/class/sound/$(basename "$pcm")")
+ test "$(dirname "$ctl")" = "$(dirname "$pcm_sys")"
+ echo "CARD_ROUTE card=$n pcm=$pcm_sys ctl=$ctl"
+ ancestor=$pcm_sys
+ while [ "$ancestor" != / ] && [ ! -r "$ancestor/idVendor" ]; do ancestor=$(dirname "$ancestor"); done
+ test -r "$ancestor/serial"
+ echo "DESCRIPTOR_SHA card=$n $(busybox sha256sum "$ancestor/descriptors")"
+done
+read-controls "hw:$card" "hw:$other" "$unit/idVendor" > mixer-readback.log 2>&1 &
+reader=$!
+n=0
+until grep -q '^OBSERVE_UNPLUG_NOW$' mixer-readback.log; do
+ n=$((n+1)); test "$n" -lt 100 || { cat mixer-readback.log; exit 1; }
+ sleep 0.03
+done
+grep -q '^state: RUNNING' "$status"
+grep -q '^closed' "$peer"
+tid=$(awk '$1=="owner_pid" {print $3}' "$status")
+test -n "$tid"; tgid=$(awk '$1=="Tgid:"{print $2}' "/proc/$tid/status")
+test "$tgid" = "$owner"
+found=0
+for fd in /proc/"$owner"/fd/*; do
+ test "$(readlink "$fd" || :)" = "$first" || continue
+ test "$(stat -Lc '%t:%T' "$fd")" = "$(stat -c '%t:%T' "$first")"
+ echo "OPEN_PCM owner_tgid=$tgid opener_tid=$tid fd=${fd##*/} rdev=$(stat -c '%t:%T' "$first") node=$first"
+ found=$((found+1))
+done
+test "$found" = 1
+for n in "$card" "$other"; do
+ node=/dev/snd/controlC$n; found=0
+ for fd in /proc/"$reader"/fd/*; do
+  test "$(readlink "$fd" || :)" = "$node" || continue
+  info=/proc/$reader/fdinfo/${fd##*/}
+  flags=$(awk '$1=="flags:"{print $2}' "$info")
+  test -n "$flags" && test "$((flags & 3))" = 0
+  test "$(stat -Lc '%t:%T' "$fd")" = "$(stat -c '%t:%T' "$node")"
+  echo "HELD_CONTROL card=$n fd=${fd##*/} flags=$flags rdev=$(stat -c '%t:%T' "$node") node=$node"
+  found=$((found+1))
+ done
+ test "$found" = 1
+done
+echo 'PEER_PCM_CLOSED_WHILE_SELECTED_RUNNING'
+echo 'OBSERVE_UNPLUG_NOW'
+wait "$reader" || { cat mixer-readback.log; exit 1; }
+cat mixer-readback.log
+grep -q '^closed' "$peer"
