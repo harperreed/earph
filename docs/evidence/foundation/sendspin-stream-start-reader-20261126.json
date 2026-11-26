@@ -31,7 +31,7 @@
         "sha256": "a488471147dcc8646b462f8660bc4469d6c69ed5330a33766fa60e74c9c23baa"
       }
     },
-    "observed": "Before the fix the output contained only silence. After the fix the test heard the pattern while the reader still held the snapshot. It verified zero dropped frames. A second comparison checked all 4800 stereo pairs and the surrounding silence.",
+    "observed": "Before the fix the output contained only silence. After the fix the file sink received the pattern while the reader still held the snapshot. The worker reported zero dropped frames. A second comparison checked all 4800 stereo pairs and the surrounding silence.",
     "logs_sha256": {
       "red.log": "01dcf24212cfc4ba911e381109c5797db5b1b10f50235eba76f12ec4e0c8f2a7",
       "green.log": "e375e99ca28bd3c66e679cb7c940baf72bc6cc94b17cc20f130e82e25a8cd8fa",
