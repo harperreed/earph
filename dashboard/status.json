@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T20:59:51.330Z",
-  "headline": "In a candidate test, Earph kept the same room correction across three listening modes.",
+  "updated_at": "2026-11-26T21:02:09.785Z",
+  "headline": "Switching listening modes kept the same room correction in the Linux playback test.",
   "focus": "Normal PCM playback works in software tests. You can choose an output without looking it up in a DAC catalog. The Bluetooth headphone skip check and recovery across two physical outputs still need listening tests. Earph cannot yet play DSD to a real DAC.",
-  "summary": "The test switched from Quality Focused to Balanced and then Low Latency. A 255-frame limit was too low, so Balanced stayed active. At 256 frames, all 2,566 recorded samples matched. This was a software test. The candidate is still undergoing its full Linux check.",
+  "summary": "The test switched from Quality Focused to Balanced and then Low Latency. At a 255-frame limit, Earph kept Balanced active. At 256 frames, it applied Low Latency and all 2,566 recorded samples matched. On Linux and Mac, the optional inspector now shows the format and delay at each processing stage.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -48,8 +48,8 @@
   },
   "checks": [
     {
-      "title": "Both inspectors showed formats and timing for each stage",
-      "detail": "The candidate Mac window passed all seven checks, including four processing stages and both converter delays. Independent screenshot checks found all 17 labels. Earlier text recognition sometimes failed. The current main release count remains 34 of 59 requirements and 24 of 41 scenarios."
+      "title": "The Linux playback and Mac window checks passed",
+      "detail": "Linux passed 2,376 top-level tests, two nested tests, all 39 Sendspin cases and four release checks. The two installer interruption tests have separate guest results. The same Mac binary passed seven native window tests, and an independent screenshot check found all 17 labels. Earlier connection and text-recognition failures remain recorded."
     },
     {
       "title": "Both desktop controllers selected a previously paired server",
@@ -1800,8 +1800,12 @@
   ],
   "activity": [
     {
+      "title": "Listening modes and inspector details landed on local main",
+      "detail": "Main now includes the correction playback checks, stage formats and latency details, and a startup change that avoids unnecessary device endpoint hashing. The release gate remains at 34 of 59 requirements and 24 of 41 scenarios."
+    },
+    {
       "title": "Candidate playback kept the imported stereo correction",
-      "detail": "The Linux capture used a private output. It does not establish audible switching or elapsed device latency. Candidate 20b53e0 passed the 13 Sendspin owner and 26 command-line cases after an earlier connection reset. The combined Linux check is pending. The latest landed product milestone is 1b49d85."
+      "detail": "The private Linux candidate capture verified all 2,566 samples across the three modes. The Sendspin cases passed after an earlier connection reset. Physical switching and elapsed device latency still need measurement."
     },
     {
       "title": "The network controller respected the local volume limit",
