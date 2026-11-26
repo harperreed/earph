@@ -1323,8 +1323,8 @@
       "depends_on": [
         "ARCH-02"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/ffi/integration-20261118.json",
         "evidence/ffi/macos-swift-hosted-20261120.json",
@@ -1336,7 +1336,8 @@
         "evidence/ffi/binding-version-cancellation-20261124.json",
         "evidence/ffi/in-flight-cancellation-20261124.json",
         "evidence/control/ac02-linux-20261125/control-transcripts.json",
-        "evidence/control/ac02-linux-20261125/ffi-test-results.json"
+        "evidence/control/ac02-linux-20261125/ffi-test-results.json",
+        "evidence/ffi/versioned-consumer-sdk-20261125.json"
       ]
     },
     {

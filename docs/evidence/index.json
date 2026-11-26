@@ -86,9 +86,6 @@
       "software_record",
       "physical_setup"
     ],
-    "CTL-05": [
-      "software_record"
-    ],
     "OBS-02": [
       "software_record"
     ],
@@ -1482,6 +1479,10 @@
       {
         "record": "docs/evidence/control/ac02-linux-20261125/ffi-test-results.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/versioned-consumer-sdk-20261125.json",
+        "scope": "complete"
       }
     ],
     "CTL-06": [
