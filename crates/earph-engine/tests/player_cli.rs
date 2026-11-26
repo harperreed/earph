@@ -540,10 +540,10 @@ fn seek_moves_running_playback_and_rejects_bad_positions() {
     let seek = bench.run(&["seek", "1:30"]);
     assert_eq!(seek.status.code(), Some(0), "{}", text(&seek.stderr));
     assert!(text(&seek.stdout).contains("1:30"));
-    bench.until_status("playing   1:3");
+    bench.until_status("playing   audible estimate 1:3");
     let past = bench.run(&["seek", "500"]);
     assert_eq!(past.status.code(), Some(1), "{}", text(&past.stderr));
-    bench.until_status("playing   1:3");
+    bench.until_status("playing   audible estimate 1:3");
     bench.succeed("stop");
     assert_eq!(finish(play).status.code(), Some(0));
     assert_eq!(bench.run(&["seek", "10"]).status.code(), Some(3));
