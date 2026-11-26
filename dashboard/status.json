@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T11:33:32.860Z",
-  "headline": "Local main now includes the allocation-free PCM join and the verified DSD close.",
-  "focus": "The separate startup candidate opens the player against one owner and checks that owner’s identity before Quit. Native Mac tests passed. Running the packaged Linux desktop through startup and Quit is still pending.",
-  "summary": "Local main at 5f2705d passes 34 of 59 requirements and 24 of 41 scenarios. All remaining items have partial evidence. The index covers 314 records and 788 links.",
+  "updated_at": "2026-11-26T11:54:11.890Z",
+  "headline": "The DSD renderer delivered exact carrier bytes without reading source files.",
+  "focus": "The combined Linux and native Mac checks are running on the candidate. Work continues on the owner's read-only device gain query.",
+  "summary": "Candidate 084d3c1 and local main 5f2705d both pass 34 of 59 requirements and 24 of 41 scenarios. The candidate index covers 317 records and 796 links. Main covers 314 records and 788 links.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The private DSD capture matched all 12,288 carrier bytes",
+      "detail": "The baseline renderer made four and 81 source reads in the measured intervals. The staged decoder reduced both counts to zero. The capture preserves the source bytes across the join. Physical playback and timing remain open."
+    },
     {
       "title": "The combined Linux and Mac checks passed",
       "detail": "Source 1e3a15e passed 2,299 top-level Linux Rust tests, two nested results and 39 Sendspin process checks. The Mac passed 11 focused Rust cases and all 23 native desktop stages. The shared Linux run excluded the two installer interruption sweeps qualified separately in disposable guests."
@@ -1686,8 +1690,8 @@
   ],
   "pending": [
     {
-      "title": "Verify automatic startup and Quit in the Linux package",
-      "detail": "On local main, the packaged desktop attached manually and showed the queued file on Ubuntu. Startup candidate b5fed78 passed Mac tests with a six-second launch and a replacement owner at the same runtime. The replacement stayed alive after Quit."
+      "title": "Finish combined qualification of packaged startup and the DSD changes",
+      "detail": "The unsigned Linux package passed automatic and manual launch from a path containing non-UTF-8 bytes. On Mac, the packaged owner and CLI Quit passed. Mac GUI Quit still needs a direct check."
     },
     {
       "title": "Physical power loss and the installer quit timeout remain open",
@@ -1699,6 +1703,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Unsigned package trials confirmed startup and shutdown",
+      "detail": "The separately rebuilt Linux desktop opened idle and restarted paused. Playback stayed muted, and no engines remained after Quit. The Mac trial used the packaged owner and CLI to check shutdown."
+    },
     {
       "title": "Compatible PCM joins and the DSD close landed on local main",
       "detail": "Main also includes the Mac correction review guard, the packaged Ubuntu attachment check and the mixer readback on emulated USB. The separate startup candidate passed all 23 native Mac desktop stages."
