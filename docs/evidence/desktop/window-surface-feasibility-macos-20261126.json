@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "Untimed feasibility probe for reading an already rendered test-owned AppKit window on arm64 macOS 27.2.1. This probe did not run queue edits.",
+  "source_commit": "81da18a4438459cd74e09c76ba2025f5f6749d0c",
+  "requirement_ids": ["CTL-03"],
+  "acceptance_ids": ["AC-32", "AC-37"],
+  "acceptance": {"AC-32": "partial", "AC-37": "partial"},
+  "probe": {
+    "swift_source_sha256": "c1d2076877963ef4237142e222a079f108aa08547b0a2b2569c5dd147934f2a4",
+    "result_stdout_sha256": "51c0844404816af7231773c875339bf407acb5ff3ab8a7f5cb15366d5e73e2e9",
+    "fixture": "An NSHostingView displayed text and a queue button. An observed property changed the text after 250 ms. The test let AppKit run for another 250 ms without requesting a draw.",
+    "hosting_view_draw_callbacks_total": 1,
+    "draw_contexts_with_readable_bitmap": 0,
+    "public_cgimages_in_owned_layer_tree": 0,
+    "current_process_metadata_included_exact_window_and_pid": true,
+    "screen_capture_preflight": false,
+    "pixel_capture_requested": false,
+    "permission_requested": false
+  },
+  "measurement_boundaries": {
+    "queue_model": "The existing 24-edit fixture stops when the controller has the expected row count and reports a fresh queue. Its earlier p95 of 206.599 ms measures main-actor model adoption.",
+    "window_draw": "The callback count cannot identify the text revision or queue controls that were drawn. No timing result was derived from callbacks.",
+    "rendered_pixels": "NSView.cacheDisplay renders into a supplied buffer. It served the diagnostics control test, but would introduce a render into the observation being timed here.",
+    "composited_window": "The SDK documents retrieval of current-process shareable metadata without requesting consent. Its pixel-capture method does not give that same explicit no-prompt guarantee for this case. The test stopped before capture.",
+    "physical_display_and_accessibility": "Neither was sampled."
+  },
+  "apple_documentation": [
+    "https://developer.apple.com/documentation/screencapturekit/scshareablecontent",
+    "https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager",
+    "https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-in-macos"
+  ],
+  "sdk_contracts_checked": [
+    "SCShareableContent.h, getCurrentProcessShareableContentWithCompletionHandler:",
+    "SCScreenshotManager.h, captureImageWithFilter:configuration:completionHandler:"
+  ],
+  "result": "Mac window-pixel propagation remains unmeasured. The existing model result and the separately measured Linux framebuffer result retain their original scopes."
+}

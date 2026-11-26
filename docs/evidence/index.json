@@ -272,6 +272,26 @@
       {
         "record": "docs/evidence/foundation/held-progress-source-retirement-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "ARCH-06": [
@@ -1242,6 +1262,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -1649,6 +1673,22 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/queue-read-fence-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-diagnostics-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2058,6 +2098,14 @@
       {
         "record": "docs/evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -2179,6 +2227,26 @@
       },
       {
         "record": "docs/evidence/foundation/held-progress-source-retirement-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/bounded-alsa-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/ordinary-pcm-progress-allocation-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/prepared-graph-progress-allocation-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2348,6 +2416,22 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/queue-read-fence-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/native-diagnostics-macos-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2397,6 +2481,14 @@
       },
       {
         "record": "docs/evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/queue-fence-and-fault-writer-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/plain-pcm-progress-linux-20261126.json",
         "scope": "scoped"
       }
     ],
@@ -2915,6 +3007,14 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/ac32-macos-20261126/prepared-cpu-margin.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/window-surface-feasibility-macos-20261126.json",
         "scope": "scoped"
       }
     ],

@@ -29,6 +29,7 @@ mod dsd_tests;
 mod entry_seek;
 mod event_delivery;
 mod load;
+mod local_progress;
 mod network;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/reconfigure_tests.rs"]
@@ -37,6 +38,7 @@ mod sendspin;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/sendspin_tests.rs"]
 mod sendspin_tests;
+use local_progress::{LocalProgress, PcmProgress, ProcessingProgress};
 use network::{HttpSource, NetworkPreparation, Reader};
 use std::{
     path::Path,
@@ -254,28 +256,6 @@ impl SourceTerminalToken {
             && self.origin_epochs.session == snapshot.epochs.session
             && self.graph_epoch == snapshot.graph_epoch
             && self.device_epoch == snapshot.device_epoch
-    }
-}
-
-// One worker publishes and invalidates samples. The host only takes them.
-#[derive(Default)]
-pub(crate) struct LocalProgress {
-    slot: Mutex<Option<(Epochs, LocalPlaybackObservation)>>,
-    valid: AtomicBool,
-}
-impl LocalProgress {
-    fn publish(&self, sample: impl FnOnce() -> (Epochs, LocalPlaybackObservation)) {
-        if let Ok(mut slot) = self.slot.try_lock() {
-            *slot = Some(sample());
-            self.valid.store(true, Ordering::Release);
-        }
-    }
-    fn invalidate(&self) {
-        self.valid.store(false, Ordering::Release);
-    }
-    pub(crate) fn take(&self) -> Option<(Epochs, LocalPlaybackObservation)> {
-        let mut slot = self.slot.try_lock().ok()?;
-        slot.take().filter(|_| self.valid.load(Ordering::Acquire))
     }
 }
 
@@ -936,6 +916,11 @@ impl Playback {
                 events,
             );
         }
+        if self.pipeline.is_some() {
+            // Core already advanced the stream epoch. Retire the obsolete progress while the
+            // worker still owns the old graph's immutable stage and source metadata.
+            self.progress.invalidate();
+        }
         if incoming_stream
             || self
                 .pipeline
@@ -1312,68 +1297,73 @@ impl Playback {
         }
     }
     fn processing_observation(&self) -> Option<PlaybackProcessingObservation> {
-        self.pipeline
-            .as_ref()
-            .map(|p| PlaybackProcessingObservation {
-                streaming: p.stream_render().map(|r| {
-                    let positions = r.output_positions();
-                    StreamingRuntimeObservation {
-                        source_epochs: self.source_epochs,
-                        output_epochs: positions.epochs,
-                        source_accepted_frames: r.stream().stats().source_frames,
-                        generated_output_frames: positions.generated,
-                        submission_frontier_frames: positions.next_submission,
-                        backend_origin_frames: positions.backend_origin,
-                        retained_start_frames: positions.retained_start,
-                    }
-                }),
-                source_boundary: self.replacement_boundary.clone(),
-                resident_bytes: p.resources().pipeline_bytes,
-                audio_payload_bytes: if p.stream_render().is_some() {
-                    None
-                } else {
-                    Some(p.render().map_or(0, |r| r.resources().audio_payload_bytes))
-                },
-                failure_node: p
-                    .stream_render()
-                    .and_then(|r| {
-                        let stage = r.stream().failure()?.stage?;
-                        let graph = r.stream().island(stage)?;
-                        let node = graph
-                            .plan()
-                            .schedule()
-                            .get(graph.failure_node_index()?)?
-                            .id();
-                        let earph_core::graph_control::GraphTiming::Streaming { stages } =
-                            &p.preview().timing
-                        else {
-                            return None;
-                        };
-                        stages
-                            .get(stage)?
-                            .original_nodes
-                            .contains(node)
-                            .then(|| node.clone())
-                    })
-                    .or_else(|| {
-                        p.render().and_then(|r| {
-                            r.graph().failure_node_index().and_then(|index| {
-                                r.graph()
-                                    .plan()
-                                    .schedule()
-                                    .get(index)
-                                    .map(|node| node.id().clone())
-                            })
+        self.processing_progress()
+            .map(ProcessingProgress::into_observation)
+    }
+    fn processing_progress(&self) -> Option<ProcessingProgress> {
+        self.pipeline.as_ref().map(|p| ProcessingProgress {
+            streaming: p.stream_render().map(|r| {
+                let positions = r.output_positions();
+                StreamingRuntimeObservation {
+                    source_epochs: self.source_epochs,
+                    output_epochs: positions.epochs,
+                    source_accepted_frames: r.stream().stats().source_frames,
+                    generated_output_frames: positions.generated,
+                    submission_frontier_frames: positions.next_submission,
+                    backend_origin_frames: positions.backend_origin,
+                    retained_start_frames: positions.retained_start,
+                }
+            }),
+            source_boundary: self.replacement_boundary.clone(),
+            resident_bytes: p.resources().pipeline_bytes,
+            audio_payload_bytes: if p.stream_render().is_some() {
+                None
+            } else {
+                Some(p.render().map_or(0, |r| r.resources().audio_payload_bytes))
+            },
+            failure_node: p
+                .stream_render()
+                .and_then(|r| {
+                    let stage = r.stream().failure()?.stage?;
+                    let graph = r.stream().island(stage)?;
+                    let node = graph
+                        .plan()
+                        .schedule()
+                        .get(graph.failure_node_index()?)?
+                        .id();
+                    let earph_core::graph_control::GraphTiming::Streaming { stages } =
+                        &p.preview().timing
+                    else {
+                        return None;
+                    };
+                    stages
+                        .get(stage)?
+                        .original_nodes
+                        .contains(node)
+                        .then(|| node.as_str().into())
+                })
+                .or_else(|| {
+                    p.render().and_then(|r| {
+                        r.graph().failure_node_index().and_then(|index| {
+                            r.graph()
+                                .plan()
+                                .schedule()
+                                .get(index)
+                                .map(|node| node.id().as_str().into())
                         })
-                    }),
-                graph_hash: p.preview().graph_hash.clone(),
-                timing: p.preview().timing.playback_timing(),
-                saturation_count: self.saturation_count,
-                graph_peak: self.graph_peak,
-                prequantization_peak: self.prequantization_peak,
-            })
+                    })
+                }),
+            graph_hash: p.preview().graph_hash.as_str().into(),
+            timing: p.preview().timing.playback_timing(),
+            saturation_count: self.saturation_count,
+            graph_peak: self.graph_peak,
+            prequantization_peak: self.prequantization_peak,
+        })
     }
     fn observation(&self, counters: Counters) -> PlaybackObservation {
+        self.pcm_progress(counters).into_observation()
+    }
+    fn pcm_progress(&self, counters: Counters) -> PcmProgress {
         let filter_phase = self.pipeline.as_ref().is_some_and(|p| {
             p.preview().transformations.iter().any(|t| {
                 matches!(
@@ -1400,28 +1390,27 @@ impl Playback {
                     .find(|span| position >= span.start)
                     .map(|span| {
                         (
-                            span.entry.id.clone(),
+                            (&span.entry.id).into(),
                             span.source_start + position.min(span.end).saturating_sub(span.start),
                         )
                     })
             });
-        PlaybackObservation {
+        PcmProgress {
+            processing: self.processing_progress(),
             output_activity: self.output.activity(),
             load: self.load.report(self.output.underruns(), &counters),
-            processing: self.processing_observation(),
             format: self.format(),
             submitted_frames: counters.submitted,
             consumed_frames: counters.consumed,
             backend_delay_frames: counters.delay,
             consumption_basis: counters.basis,
-            source_entry_id: self
+            source: (&self
                 .current
-                .entry
-                .as_ref()
+                .local_entry()
                 .expect("local playback observation")
-                .id
-                .clone(),
-            source_position_frames: if self
+                .id)
+                .into(),
+            source_position: if self
                 .pipeline
                 .as_ref()
                 .is_some_and(|p| p.stream_render().is_some())
@@ -1435,12 +1424,11 @@ impl Playback {
                         packet.header().frame_position + packet.header().frame_count
                     })
             },
-            audible_entry_id: audible.as_ref().map(|(id, _)| id.clone()),
-            audible_source_position_frames: audible.map(|(_, position)| position),
+            audible,
             input_peak: self.input_peak,
             output_peak: self.output_peak,
             modified: self.modified || self.backend.preservation == PreservationState::Modified,
-            backend: Some(self.backend.clone()),
+            backend: self.backend.clone(),
         }
     }
     fn reposition(
@@ -1783,7 +1771,7 @@ impl Playback {
         // The output and graph need their restart frontiers even when the host holds a sample.
         let counters = self.refresh_local_counters()?;
         self.progress
-            .publish(|| (self.epochs(), self.observation(counters).into()));
+            .publish_pcm(self.epochs(), || self.pcm_progress(counters));
         Ok(())
     }
     fn stage_stream(&mut self) -> Result<(), EngineError> {
@@ -3996,6 +3984,54 @@ pub(crate) mod tests {
     }
     #[cfg(target_os = "linux")]
     #[test]
+    fn plain_pcm_progress_matches_native_observations_on_both_compatible_tracks() {
+        let (settings, queue) = local_source_fixture(2);
+        let entries = queue.snapshot().entries;
+        let view = Arc::new(Mutex::new(PlanView::default()));
+        view.lock().unwrap().entries = entries.clone();
+        let (events, _receiver) = mpsc::sync_channel(64);
+        let progress = Arc::new(LocalProgress::default());
+        let mut playback = Playback::prepare(
+            settings,
+            entries.clone(),
+            Arc::new(AtomicBool::new(false)),
+            view,
+            progress.clone(),
+            &events,
+        )
+        .unwrap();
+        let mut seen = [false; 2];
+        for _ in 0..64 {
+            if playback.step(&events).unwrap() {
+                break;
+            }
+            if let Some((epochs, observation)) = progress.take() {
+                let pcm = observation.pcm().unwrap();
+                assert_eq!(epochs, playback.epochs());
+                assert_eq!(*pcm, playback.observation(playback.last_counters));
+                for (seen, entry) in seen.iter_mut().zip(&entries) {
+                    *seen |= pcm.source_entry_id == entry.id;
+                }
+                if pcm.source_entry_id == entries[1].id {
+                    // Project a lagging consumed cursor against the two real submitted spans.
+                    let counters = Counters {
+                        consumed: Some(23),
+                        ..playback.last_counters
+                    };
+                    progress.publish_pcm(epochs, || playback.pcm_progress(counters));
+                    let delayed = progress.take().unwrap().1;
+                    let delayed = delayed.pcm().unwrap();
+                    assert_eq!(delayed.source_entry_id, entries[1].id);
+                    assert_eq!(delayed.audible_entry_id.as_ref(), Some(&entries[0].id));
+                    assert_eq!(delayed.audible_source_position_frames, Some(23));
+                }
+            }
+        }
+        assert_eq!(seen, [true, true]);
+        assert_eq!(playback.last_counters.submitted, 130);
+    }
+    #[cfg(target_os = "linux")]
+    #[test]
     fn compatible_playback_uses_its_reserved_track_while_the_queue_is_locked() {
         let (settings, queue) = local_source_fixture(3);
         let entries = queue.snapshot().entries;
@@ -4588,10 +4624,17 @@ pub(crate) mod tests {
         pause.snapshot.muted = true;
         playback.reposition(pause, None, &events, true).unwrap();
         let observed = playback.observe().unwrap();
+        playback.publish_local_progress().unwrap();
+        let old_epochs = playback.epochs();
         let (settings, activation, pipeline) = prepare_activation(&playback.settings, &observed);
         playback
             .activate_graph(settings, activation, pipeline, &events)
             .unwrap();
+        assert_ne!(playback.epochs(), old_epochs);
+        assert!(
+            playback.progress.take().is_none(),
+            "retired epoch still owns a progress sample"
+        );
         let observation = playback.observe().unwrap();
         let processing = observation.processing.unwrap();
         assert_ne!(processing.graph_hash, old_hash);
@@ -4608,6 +4651,13 @@ pub(crate) mod tests {
         playback.set_gain().unwrap();
         playback.step(&events).unwrap();
         assert!(playback.source_position > accepted);
+        let (_, published) = playback.progress.take().unwrap();
+        let retained = published.pcm().unwrap().processing.as_ref().unwrap();
+        assert!(Arc::ptr_eq(
+            retained.source_boundary.as_ref().unwrap(),
+            &boundary
+        ));
+        assert!(retained.streaming.is_none());
         assert!(!source_cancel.load(Ordering::Acquire));
     }
     #[test]

@@ -92,6 +92,10 @@
   Select the semantic node before checking a field's label relationship.
   Reuse the [widget helper](crates/earph-desktop/tests/gui_widgets.rs); tree iteration order does not establish a node's role.
 
+- On macOS, canonicalize an existing test artifact directory before requesting a package export.
+  The owner rejects symlink ancestors, including the system’s `/tmp` alias for `/private/tmp`.
+  Keep the no-follow check intact. [Matched export test](docs/evidence/desktop/queue-read-fence-macos-20261126.json)
+
 - Successful GUI diagnostic reads retire after adoption into current typed views.
   Inspect those views instead of requiring receipt-history rows.
   Preview commands change candidate authority; replay after receipt eviction can capture again.

@@ -2,19 +2,21 @@
 // ABOUTME: Uses actual Store publications and native field editing without output, mocks, or global clipboard access.
 import AppKit
 import Combine
+import CryptoKit
 import Darwin
 import SwiftUI
+import Vision
 
 @main
 struct BatchIntegrationTests {
     @MainActor
     static func main() throws {
-        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|control-timing|all]") }
+        guard (4...5).contains(CommandLine.arguments.count) else { throw RegressionFailure.message("usage: batch-integration-tests FRESH_RUNTIME ABSOLUTE_ENGINE NEW_ARTIFACT_DIRECTORY [batch|profile|join|control-timing|diagnostics|all]") }
         let runtime = CommandLine.arguments[1]
         let executable = CommandLine.arguments[2]
         let directory = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
         let mode = CommandLine.arguments.count == 5 ? CommandLine.arguments[4] : "all"
-        try require(["batch", "profile", "join", "control-timing", "all"].contains(mode), "Unknown regression mode")
+        try require(["batch", "profile", "join", "control-timing", "diagnostics", "all"].contains(mode), "Unknown regression mode")
         try require(runtime.hasPrefix("/") && runtime.utf8.count <= 60 && !FileManager.default.fileExists(atPath: runtime), "Use a fresh short absolute runtime")
         try require(executable.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: executable), "Use the actual absolute Engine executable")
         try require(!FileManager.default.fileExists(atPath: directory.path), "Use a new artifact directory")
@@ -56,11 +58,14 @@ struct BatchIntegrationTests {
             try require(store.snapshot?.state["owner_id"] == owner, "Automatic connection must keep an attached owner")
             try write(.object(["owner_id": owner, "pid": ownedPID.map(JSONValue.uint) ?? .null, "runtime": .string(runtime)]), to: directory.appendingPathComponent("owned-process.json"))
             try silent(store)
-            if mode == "control-timing" {
+            if mode == "diagnostics" {
+                try diagnosticControls(store, directory: directory)
+            } else if mode == "control-timing" {
                 try controlTiming(store, runtime: runtime, engine: executable, directory: directory)
             } else if mode == "join" {
                 try joinRegression(store, directory: directory)
             } else {
+                if mode == "all" { try diagnosticControls(store, directory: directory) }
                 if mode != "profile" { try batchRegression(store, runtime: runtime, directory: directory) }
                 if mode != "batch" { try profileRegression(store, directory: directory) }
                 try silent(store)
@@ -81,6 +86,126 @@ struct BatchIntegrationTests {
             try? Data(String(describing: error).utf8).write(to: directory.appendingPathComponent("failure.txt"))
             throw error
         }
+    }
+
+    @MainActor
+    static func diagnosticControls(_ store: ControllerStore, directory: URL) throws {
+        let hosting = NSHostingView(rootView: DiagnosticRegressionHost(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 980),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+
+        // Capture only the test window. Recognized labels locate real rendered controls.
+        func press(_ label: String) throws {
+            hosting.layoutSubtreeIfNeeded()
+            guard let bitmap = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+                throw RegressionFailure.message("Cannot capture the diagnostic window")
+            }
+            hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+            guard let image = bitmap.cgImage else { throw RegressionFailure.message("Missing diagnostic pixels") }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first }
+            for line in lines {
+                guard let range = line.string.range(of: label, options: .caseInsensitive),
+                      let bounds = try line.boundingBox(for: range)?.boundingBox else { continue }
+                let point = NSPoint(x: bounds.midX * hosting.bounds.width,
+                                    y: (hosting.isFlipped ? 1 - bounds.midY : bounds.midY) * hosting.bounds.height)
+                try clickOwnedWindow(window, at: hosting.convert(point, to: nil))
+                return
+            }
+            throw RegressionFailure.message("Missing visible diagnostic control \(label) among \(lines.map(\.string))")
+        }
+        func enter(_ text: String, placeholder: String) throws {
+            guard let field = textFields(hosting).first(where: { $0.placeholderString == placeholder }),
+                  window.makeFirstResponder(field),
+                  let editor = window.fieldEditor(true, for: field) as? NSTextView else {
+                throw RegressionFailure.message("Missing editable field \(placeholder)")
+            }
+            editor.selectAll(nil)
+            editor.insertText(text, replacementRange: editor.selectedRange())
+            try require(window.makeFirstResponder(nil), "Commit \(placeholder)")
+        }
+        func receipt(_ method: String, expected: String) -> JSONValue? {
+            store.value("receipts").array.last {
+                $0["method"].string == method && $0["presentation"].string?.lowercased() == "applied"
+                    && $0["outcome"]["result"]["value"]["expected_sha256"].string == expected
+            }?["outcome"]["result"]["value"]
+        }
+        func sha256(_ bytes: Data) -> String {
+            SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        }
+
+        try waitStore(store) { store.flag("diagnostic_read_available") && !textFields(hosting).isEmpty }
+        try press("Capture Redacted Preview")
+        try waitStore(store) { store.value("diagnostics")["preview"]["report"]["bytes"].string != nil }
+        let preview = store.value("diagnostics")["preview"]["report"]
+        guard let previewText = preview["bytes"].string, let digest = preview["sha256"].string else {
+            throw RegressionFailure.message("Missing preview bytes or digest")
+        }
+        func previewEditor(_ view: NSView) -> NSTextView? {
+            if let editor = view as? NSTextView, editor.accessibilityLabel() == "Exact redacted diagnostic preview" {
+                return editor
+            }
+            return view.subviews.lazy.compactMap(previewEditor).first
+        }
+        try waitStore(store) { previewEditor(hosting)?.string == previewText }
+        let bytes = Data(previewText.utf8)
+        let bundle = try JSONDecoder().decode(JSONValue.self, from: bytes)
+        let omissions = Set(bundle["omitted_categories"].array.compactMap(\.string))
+        try require(bundle["policy_version"].uint == 1 && omissions.isSuperset(of: ["credentials", "private_paths", "audio"]),
+                    "The preview must describe the redaction policy used")
+        try require(sha256(bytes) == digest, "Digest must match the exact preview bytes")
+        try require(!previewText.contains(directory.path) && !previewText.contains(store.runtime), "Preview leaked a private path")
+        let destination = directory.appendingPathComponent("export")
+        try enter(destination.path, placeholder: "Destination Directory")
+        try waitStore(store) { store.value("diagnostics")["directory"].string == destination.path }
+        try require(!store.flag("diagnostic_preview_reviewed"), "A fresh preview needs explicit review")
+        try press("Export Reviewed Preview")
+        try require(!FileManager.default.fileExists(atPath: destination.path)
+                    && !store.value("receipts").array.contains { $0["method"].string == "diagnostics.export" },
+                    "The disabled export control must not send an operation")
+        try press("Mark Preview Reviewed")
+        try waitStore(store) { store.flag("diagnostic_preview_reviewed") }
+        try press("Export Reviewed Preview")
+        try waitStore(store) { receipt("diagnostics.export", expected: digest) != nil }
+        let exported = receipt("diagnostics.export", expected: digest)!
+        try require(exported["effect"].string == "installed_verified" && exported["observed_bundle_sha256"].string == digest,
+                    "Export must report installed bytes and digest")
+        let file = destination.appendingPathComponent("diagnostics.json")
+        let manifest = destination.appendingPathComponent("manifest.json")
+        let installed = try Data(contentsOf: file)
+        let manifestBytes = try Data(contentsOf: manifest)
+        let manifestValue = try JSONDecoder().decode(JSONValue.self, from: manifestBytes)
+        try require(installed == bytes && manifestValue["diagnostics_sha256"].string == digest, "Export must preserve the exact preview")
+        let wrong = String(repeating: digest.first == "0" ? "1" : "0", count: 64)
+        for (expected, result) in [(digest, "matching"), (wrong, "conflicting")] {
+            try enter(expected, placeholder: "Inspection SHA-256")
+            try waitStore(store) { store.flag("diagnostic_read_available") }
+            try press("Inspect Diagnostic Artifact")
+            try waitStore(store) { receipt("diagnostics.inspect", expected: expected) != nil }
+            let inspected = receipt("diagnostics.inspect", expected: expected)!
+            try require(inspected["effect"].string == "unchanged" && inspected["inspection"].string == result,
+                        "Inspection must report \(result) with unchanged files")
+            if result == "matching" {
+                try require(inspected["observed_bundle_sha256"].string == digest, "Inspection must return the exact installed digest")
+            } else {
+                try require(inspected["reason"].string == "invalid_object" && inspected["observed_bundle_sha256"] == .null,
+                            "A wrong digest must leave the artifact unverified")
+            }
+        }
+        let finalBytes = try Data(contentsOf: file)
+        let finalManifest = try Data(contentsOf: manifest)
+        try require(finalBytes == bytes && finalManifest == manifestBytes, "Inspections must preserve both files")
+        try silent(store)
+        try write(.object(["preview_sha256": .string(digest), "bytes": .uint(UInt64(bytes.count)),
+                           "manifest_sha256": .string(sha256(manifestBytes)), "export": .string("installed_verified"),
+                           "matching_inspection": .string("matching"), "wrong_digest_inspection": .string("conflicting")]),
+                  to: directory.appendingPathComponent("diagnostics-controls.json"))
     }
 
     @MainActor
@@ -410,3 +535,10 @@ private struct ProfileRegressionHost: View {
     }
 }
 private enum RegressionFailure: Error { case message(String) }
+
+private struct DiagnosticRegressionHost: View {
+    @ObservedObject var store: ControllerStore
+    var body: some View {
+        DiagnosticsView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+    }
+}

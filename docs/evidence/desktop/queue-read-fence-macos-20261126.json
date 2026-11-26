@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "scope": "Native Mac desktop queue and control tests with a real owner and concurrent queue changes.",
+  "date_utc": "2026-11-26",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commits": {
+    "queue_retry": "af27cc4b5998264f2906e02f27046530d6cc8060",
+    "package_test_path": "cb692cec79dfc19b8375dc5deb6b320d1f41644c"
+  },
+  "result": "A queue page or final state from a newer revision caused one immediate fresh read. A second collision used the existing 500 ms delay. A previous 65-row view stayed stale while a shortened 63-row queue reloaded. Stale edits were refused. Malformed replies and transport failures kept their existing backoff.",
+  "baseline": "Both changed-revision cases initially left the controller idle. The 65-to-63 case initially left the previous rows looking current after the second page offset became invalid.",
+  "checks": {
+    "desktop_rust_cases": 282,
+    "native_stages": 23,
+    "clippy": "pass",
+    "fmt": "pass",
+    "package_fixture": "The original package export test used a path under the /tmp symlink. A matched owner and destination reproduced refusal for the symlink spelling and success for the canonical parent. The production no-follow check stayed in force. The corrected fixture passed export, inspection, import and collision handling."
+  },
+  "logs_sha256": {
+    "red.log": "ceb192f71cd14e5ec847c586e52f3dee2bfb05024bca1d7310944778ca7b0f37",
+    "shrink-red.log": "af5caedd4bd030d5b6aeccbbd4f7391d6cd0b0c0340d7d6e16f8a7d69dac8cd9",
+    "final.log": "59c77553bc4cf59ac5c0a2e9cdf647fbab50333ed8a3c22dcf582b37505b1dff",
+    "remaining.log": "97784e1815789afaaed3d0cb00680a685977702b020151bd82ea235923936ecc",
+    "standalone-path.log": "e28551502919965d1fab2992e4de45b735243be660d7bc18b4d1241235c643be",
+    "package-path-green.log": "2ab0676b8125205afca4e0c6c935f056fba646abc60082db00300e1dda19c392",
+    "native-desktop.log": "95f27830da737de2118458ea2dc0181571ccd0e02e0c6b03688b0554640eca96"
+  },
+  "limits": [
+    "The broad Rust suite completed across two invocations and the corrected fixture rerun. The uninstalled native suite used its own windows and runtimes.",
+    "A separate private Linux display trial measures the queue timing. This test does not measure a physical display or qualify live Mac audio."
+  ]
+}

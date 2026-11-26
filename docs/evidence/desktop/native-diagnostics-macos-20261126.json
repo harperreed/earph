@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "pass",
+  "scope": "The native macOS Diagnostics screen captured, displayed, reviewed, exported and inspected one redacted preview from a private idle owner.",
+  "requirement_ids": ["CTL-03"],
+  "acceptance_ids": ["AC-37"],
+  "requirements": {"CTL-03": "partial"},
+  "acceptance": {"AC-37": "partial"},
+  "source_commit": "57db7a743bbeca90a42295b805edbccc6661e15e",
+  "harness_commit": "fa5690a60404f2ee735e76c847debdfa52bbeff6",
+  "build": {
+    "platform": "arm64 macOS 27.2.1 (26B131)",
+    "swift": "Apple Swift 6.4.2",
+    "deployment_target": "arm64-apple-macosx26.0",
+    "warnings_as_errors": true,
+    "engine_sha256": "d3be5347292f17808284ef9ed69252296a65fbb926cfd664c176603dfd120a8e",
+    "desktop_bridge_sha256": "d6e344f4bb5bf7233e52514bfee3ddac7ad1a140932c7c985ebac74a9e54dc7d",
+    "test_executable_sha256": "6a118bf9f1735f4409eef1c1e7ed7835bf2960e0f1bb170eab7b3293f32868e9",
+    "swift_test_source_sha256": "e889c7bb6bf8ac0fc1d67edbc9de4dec2b506a5ddbf2a19839b977113cd327f3"
+  },
+  "method": [
+    "The complete native batch harness hosted the production DiagnosticsView and launched the uninstalled engine in a fresh private runtime.",
+    "On-device text recognition found rendered button labels in the test window. Window-local AppKit mouse events pressed each control. Standard AppKit field editors supplied the destination and both digests.",
+    "The test read the displayed preview bytes from the native text editor and hashed them independently with CryptoKit. Its redaction policy included credentials, private paths and audio. The test checked that its runtime and destination parent paths were absent.",
+    "Clicking Export before review sent no export request and created no destination. Mark Preview Reviewed enabled export.",
+    "The native controller reported an Applied export with installed_verified. The diagnostics bytes matched the displayed preview and the manifest named its exact digest.",
+    "The correct digest produced an Applied inspection with matching, the observed digest and unchanged files. A different valid digest produced an Applied inspection with conflicting, invalid_object and no observed digest.",
+    "The test compared both files again after inspection. The owner stayed idle and muted, selected no output and exited normally."
+  ],
+  "observed": {
+    "preview_bytes": 3373,
+    "preview_and_export_sha256": "95249e69d3d2c1fe5133636652d19509187906163856eaa1fc580a934422e95e",
+    "manifest_sha256": "9bfb3565d69680d8a30661819eb303f07293d76a826902f2a7a4c5430df43a25",
+    "inspection_with_correct_digest": "matching",
+    "inspection_with_wrong_digest": "conflicting",
+    "both_files_unchanged_after_inspection": true,
+    "batch_mode": "all",
+    "batch_exit": 0
+  },
+  "linux_comparison": "docs/evidence/desktop/native-diagnostics-linux-20261120.json",
+  "limits": [
+    "This result covers the Diagnostics screen in the test-owned AppKit window and the Rust bridge used by the desktop application.",
+    "Screen-reader navigation, installed or signed applications, physical playback and the remaining desktop workflows require separate evidence."
+  ]
+}

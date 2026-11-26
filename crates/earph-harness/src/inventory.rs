@@ -262,7 +262,19 @@ pub fn snapshot() -> Result<(Value, String), String> {
             }
             None => {
                 election(package, None)?;
-                let paths = license_paths(root)?;
+                let mut paths = license_paths(root)?;
+                // These vendored components carry separate notices in the locked crate archives.
+                let nested: &[&str] = match (package["name"].as_str(), package["version"].as_str())
+                {
+                    (Some("aws-lc-sys"), Some("0.47.0")) => &["aws-lc/third_party/fiat/LICENSE"],
+                    (Some("ring"), Some("0.17.14")) => &[
+                        "src/polyfill/once_cell/LICENSE-APACHE",
+                        "src/polyfill/once_cell/LICENSE-MIT",
+                        "third_party/fiat/LICENSE",
+                    ],
+                    _ => &[],
+                };
+                paths.extend(nested.iter().map(|notice| root.join(notice)));
                 if paths.is_empty() {
                     return Err(format!(
                         "dependency needs manual license review: {}",
@@ -279,10 +291,13 @@ pub fn snapshot() -> Result<(Value, String), String> {
         ));
         for path in paths {
             let bytes = read_bounded(&path, 1024 * 1024)?;
-            let name = path
-                .file_name()
-                .ok_or("missing license filename")?
-                .to_string_lossy();
+            let name = match path.strip_prefix(root) {
+                Ok(relative) => relative.as_os_str(),
+                Err(_) => path
+                    .file_name()
+                    .ok_or("missing reviewed license filename")?,
+            }
+            .to_string_lossy();
             license_files.push(json!({"name":name,"sha256":sha256(&bytes)}));
             notices.push_str(&format!(
                 "--- {name} ---\n{}\n",
