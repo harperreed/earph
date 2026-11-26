@@ -1438,6 +1438,14 @@
       {
         "record": "docs/evidence/local-playback/native-status-20261122.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/configured-sendspin-join-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/configured-sendspin-join-macos-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -1927,6 +1935,14 @@
       },
       {
         "record": "docs/evidence/local-playback/native-status-20261122.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/configured-sendspin-join-linux-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/configured-sendspin-join-macos-20261126.json",
         "scope": "scoped"
       }
     ],

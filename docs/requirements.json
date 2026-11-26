@@ -1290,7 +1290,9 @@
         "evidence/desktop/native-zero-linux-20261120.json",
         "evidence/desktop/macos-native-controls-20261121.json",
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/local-playback/native-status-20261122.json"
+        "evidence/local-playback/native-status-20261122.json",
+        "evidence/desktop/configured-sendspin-join-linux-20261126.json",
+        "evidence/desktop/configured-sendspin-join-macos-20261126.json"
       ]
     },
     {
@@ -2590,7 +2592,9 @@
       "status": "partial",
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
-        "evidence/local-playback/native-status-20261122.json"
+        "evidence/local-playback/native-status-20261122.json",
+        "evidence/desktop/configured-sendspin-join-linux-20261126.json",
+        "evidence/desktop/configured-sendspin-join-macos-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"
