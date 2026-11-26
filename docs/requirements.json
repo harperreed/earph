@@ -1056,7 +1056,8 @@
         "evidence/desktop/native-zero-linux-20261120.json",
         "evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
-        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json"
+        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
+        "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json"
       ]
     },
     {
@@ -1413,7 +1414,8 @@
         "evidence/desktop/rust-compiled-node-details-20261126.json",
         "evidence/desktop/driver-gain-form-20261126/verification.json",
         "evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json",
-        "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json"
+        "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
+        "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json"
       ]
     },
     {
@@ -2298,7 +2300,8 @@
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
-        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json"
+        "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
+        "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json"
       ],
       "requirement_ids": [
         "PLAY-06",
@@ -2744,7 +2747,8 @@
         "evidence/safety/owner-driver-gain-20261126/verification.json",
         "evidence/release/owner-gain-dsd-carrier-linux-20261126.json",
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
-        "evidence/desktop/driver-gain-form-20261126/verification.json"
+        "evidence/desktop/driver-gain-form-20261126/verification.json",
+        "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json"
       ],
       "requirement_ids": [
         "SAFE-01",
@@ -2875,7 +2879,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/verification.json",
         "evidence/desktop/rust-compiled-node-details-20261126.json",
         "evidence/desktop/packaged-local-playback-20261126/gui-acceptance.json",
-        "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json"
+        "evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
+        "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json"
       ],
       "requirement_ids": [
         "CTL-03"

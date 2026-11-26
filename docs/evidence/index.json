@@ -1432,6 +1432,10 @@
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-02": [
@@ -1921,6 +1925,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "scope": "scoped"
       }
     ],
@@ -2706,6 +2714,10 @@
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
+        "scope": "scoped"
       }
     ],
     "AC-21": [
@@ -2781,6 +2793,10 @@
       },
       {
         "record": "docs/evidence/desktop/driver-gain-form-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "scope": "scoped"
       }
     ],
@@ -2919,6 +2935,10 @@
       },
       {
         "record": "docs/evidence/desktop/packaged-local-playback-20261126/screenshots-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "scope": "scoped"
       }
     ],
