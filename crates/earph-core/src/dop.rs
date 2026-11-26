@@ -187,6 +187,11 @@ impl DsdPlaybackObservation {
     }
 }
 const INVALID: EngineError = EngineError::new(ErrorCode::AssetInvalid, "invalid DSD transport");
+/// Public playback currently stops before the first DSD output write.
+pub const DSD_PLAYBACK_UNAVAILABLE: EngineError = EngineError::new(
+    ErrorCode::SafetyPolicyBlocked,
+    "This version of Earph can't play DSD yet.",
+);
 const UNSUPPORTED: EngineError =
     EngineError::new(ErrorCode::FormatUnsupported, "unqualified DoP format");
 const CONFLICT: EngineError = EngineError::new(

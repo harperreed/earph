@@ -195,11 +195,14 @@ fn unqualified_dsd_refuses_unmute_and_pcm_processing_without_state_mutation() {
         ("pcm-seek", Command::Seek { position_frames: 0 }),
     ] {
         let before = s.snapshot();
-        assert_eq!(
-            s.submit(command(&s, id, payload)).status,
-            ReceiptStatus::Rejected,
-            "{id}"
-        );
+        let receipt = s.submit(command(&s, id, payload));
+        assert_eq!(receipt.status, ReceiptStatus::Rejected, "{id}");
+        if id == "unmute" {
+            assert_eq!(
+                receipt.error.unwrap().message,
+                "This version of Earph can't play DSD yet."
+            );
+        }
         assert_eq!(s.snapshot(), before, "{id}");
     }
 }

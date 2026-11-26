@@ -2176,10 +2176,7 @@ impl Session {
                             ));
                         }
                         Some(SampleDomain::Dsd) => {
-                            return Err(EngineError::new(
-                                ErrorCode::SafetyPolicyBlocked,
-                                "DSD endpoint qualification is unavailable",
-                            ));
+                            return Err(crate::dop::DSD_PLAYBACK_UNAVAILABLE);
                         }
                         Some(SampleDomain::Pcm) => {}
                     }
@@ -2356,10 +2353,7 @@ impl Session {
         )?;
         if state.sample_domain() == SampleDomain::Dsd {
             state.validate_dsd_passthrough()?;
-            return Err(EngineError::new(
-                ErrorCode::SafetyPolicyBlocked,
-                "DSD endpoint qualification is unavailable",
-            ));
+            return Err(crate::dop::DSD_PLAYBACK_UNAVAILABLE);
         }
         Ok(())
     }

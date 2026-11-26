@@ -13,18 +13,13 @@ pub(super) const INCOMPATIBLE: EngineError = EngineError::new(
 );
 pub(super) const CANCELLED: EngineError =
     EngineError::new(ErrorCode::OperationCancelled, "DSD source cancelled");
-const UNQUALIFIED: EngineError = EngineError::new(
-    ErrorCode::SafetyPolicyBlocked,
-    "DSD endpoint qualification is unavailable",
-);
-
 /// No production constructor exists until concrete endpoint qualification is implemented.
 pub(super) enum SubmissionAuthority {
     #[cfg(all(test, target_os = "linux"))]
     SoftwareCapture,
 }
 fn public_submission_authority(_: &SessionSnapshot) -> Result<SubmissionAuthority, EngineError> {
-    Err(UNQUALIFIED)
+    Err(DSD_PLAYBACK_UNAVAILABLE)
 }
 struct Track {
     entry: Arc<QueueEntry>,
@@ -206,10 +201,7 @@ impl DsdPlayback {
             .is_none_or(|o| o.backend != earph_core::control::OutputBackend::Alsa)
             || !cfg!(target_os = "linux")
         {
-            return Err(EngineError::new(
-                ErrorCode::CapabilityUnsupported,
-                "typed DSD output is unavailable on this backend",
-            ));
+            return Err(crate::output::DSD_UNSUPPORTED);
         }
         let epochs = settings.snapshot.epochs;
         let selected = settings.snapshot.active_entry_id.as_ref().ok_or(FAILED)?;

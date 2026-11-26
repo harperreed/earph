@@ -371,6 +371,10 @@ fn generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint() {
     let unmute = c.send(Command::Mute { muted: false });
     assert_eq!(unmute["receipt"]["status"], "rejected", "{unmute}");
     assert_eq!(unmute["receipt"]["error"]["code"], "SAFETY_POLICY_BLOCKED");
+    assert_eq!(
+        unmute["receipt"]["error"]["message"],
+        "This version of Earph can't play DSD yet."
+    );
     let seek = c.send(
         serde_json::from_value(json!({"method":"transport.seek_dsd","position_bits":16})).unwrap(),
     );

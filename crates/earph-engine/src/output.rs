@@ -232,9 +232,9 @@ impl DsdOutput {
         }
     }
 }
-const DSD_UNSUPPORTED: EngineError = EngineError::new(
+pub(crate) const DSD_UNSUPPORTED: EngineError = EngineError::new(
     ErrorCode::CapabilityUnsupported,
-    "typed DSD output is unavailable on this backend",
+    "Earph can't play DSD on this output.",
 );
 
 pub(crate) fn open(
