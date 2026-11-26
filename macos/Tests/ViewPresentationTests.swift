@@ -50,8 +50,7 @@ struct ViewPresentationTests {
         let expectations = [
             "fixed_rate_eq": ["Compiled nodes", "Linear gain: 0.5", "Bypass: on", "Path latency: 3 frames", "Integer native output"],
             "resampling_and_eq": ["Compiled nodes", "Not observed", "Authored graph node", "None by quantization policy",
-                                  "Stage 1 processes at 48000 Hz", "Stage 2 resamples 48000 Hz to 44100 Hz",
-                                  "Stage 3 resamples 44100 Hz to 48000 Hz", "Stage 4 processes at 48000 Hz"]
+                                  "Stage 1 processes 48000 Hz", "Stage 2 resamples 48000 Hz", "Float64", "Converter delay 117 output frames", "Converter delay 139 output frames", "Tail 293 frames"]
         ]
         for (graph, labels) in expectations {
             guard let resolved = evidence["cases"].array.first(where: { $0["graph"].string == graph })?["resolved"] else {

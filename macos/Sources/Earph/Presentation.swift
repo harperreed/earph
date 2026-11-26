@@ -143,12 +143,21 @@ struct CompiledSignalPath {
 
     private static func rateStage(_ stage: JSONValue) -> String {
         let title = "Stage \(stage["alias"].text)"
-        guard let input = stage["input_format"]["sample_rate_hz"].uint,
-              let output = stage["output_format"]["sample_rate_hz"].uint else { return "\(title) rate unknown" }
+        let input = SignalPathFormats.describe(stage["input_format"])
+        let output = SignalPathFormats.describe(stage["output_format"])
         switch stage["kind"].string {
-        case "same_rate_island" where input == output: return "\(title) processes at \(input) Hz"
-        case "src": return "\(title) resamples \(input) Hz to \(output) Hz"
-        default: return "\(title) rate unknown"
+        case "same_rate_island":
+            let formats = input == output ? input : "\(input) → \(output)"
+            guard let latency = stage["latency_frames"].uint, let tail = stage["tail_frames"].uint else {
+                return "\(title) processes \(formats)\nStage timing unknown"
+            }
+            return "\(title) processes \(formats)\nStage latency \(latency) frames · Tail \(tail) frames"
+        case "src":
+            let timing = stage["truncated_library_output_delay_frames"].uint.map {
+                "Converter delay \($0) output frames (truncated)"
+            } ?? "Converter delay unknown"
+            return "\(title) resamples \(input) → \(output)\n\(timing)"
+        default: return "\(title) format and timing unknown"
         }
     }
 

@@ -100,7 +100,7 @@ struct SignalPathView: View {
                 }
                 if !compiled.rateStages.isEmpty {
                     Divider()
-                    Text("Sample rate by stage").font(.headline)
+                    Text("Formats and timing by stage").font(.headline)
                     ForEach(compiled.rateStages, id: \.self) { Text($0) }
                 }
                 Divider()

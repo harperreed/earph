@@ -43,6 +43,16 @@ struct PresentationTests {
         precondition(path.conversions == ["Sample format · Integer native output · Dither: None by quantization policy"])
         let streaming = CompiledSignalPath(.object(["nodes_unavailable_reason": .string("not_observed"), "conversions": .array([])]))
         precondition(streaming.nodeStatus == "Not observed" && streaming.conversionStatus == "No conversions")
+        let input: JSONValue = .object(["sample_rate_hz": .uint(48000), "channels": .string("stereo"), "representation": .string("float64")])
+        let output: JSONValue = .object(["sample_rate_hz": .uint(44100), "channels": .string("stereo"), "representation": .string("float64")])
+        func stage(delay: JSONValue) -> String {
+            let src: JSONValue = .object(["alias": .uint(2), "kind": .string("src"), "input_format": input, "output_format": output, "truncated_library_output_delay_frames": delay])
+            let timing: JSONValue = .object(["kind": .string("streaming"), "stages": .array([src])])
+            return CompiledSignalPath(.object(["timing": timing])).rateStages[0]
+        }
+        precondition(stage(delay: .uint(117)).contains("Converter delay 117 output frames (truncated)"), "Missing converter delay in output frames")
+        precondition(stage(delay: .null).contains("Converter delay unknown"), "Missing delay must stay unknown")
+
         let unresolved = CompiledSignalPath(.null)
         precondition(unresolved.nodeStatus == "Unknown" && unresolved.conversionStatus == "Unknown")
     }
