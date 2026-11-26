@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scope": "scoped",
+  "requirement_ids": [
+    "CTL-03",
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-32"
+  ],
+  "claim": "Native Linux idle control timing on a private virtual X11 display. All 48 final CLI edits applied and both desktops painted the matching revision and fresh queue. The fixed desktop missed the 250 ms queue paint p95 under these conditions.",
+  "builds": {
+    "frozen_owner_and_baseline_source": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+    "compiler_receipt": {
+      "commit": "136cf3018c642a6843bb2f8e15d7c77bc29c565f",
+      "path": "docs/evidence/packaging/compiled-features-linux-20261126/verification.json",
+      "sha256": "c3b2eb6bbe93485cd58944806fb9ee3fa1a6b640835801c553a212f704c80145"
+    },
+    "engine_and_request_cli_sha256": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+    "baseline_desktop_sha256": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+    "fixed_desktop_sha256": "3b6e03e2ce712957c0a8bab4cfc6fe274919b515d3a38f630767782af77d6a08",
+    "fixed_source": "e256d3f02e399d647cb3b5c7768ac5d67afca738",
+    "integrated_equivalent": "4029d1e2df906df6a4b15cea50f2a4c951173866",
+    "fixed_provenance": "The frozen executable shared an inode with the earph_desktop-53d9df3b6f4ecb64 build artifact. Its debug strings identify the clean desktop-observation-latency worktree at e256d3f. The logged native Rust test invocation compiled that worktree in the same target. The twelve changed input hashes in the paired receipt matched the integrated sources.",
+    "paired_receipt": {
+      "path": "docs/evidence/desktop/desktop-control-latency-20261126.json",
+      "sha256": "bc424fc73606e8d1a23427d89c33485b2ad205aa2fd0970eede6a04dce07ad8c",
+      "linux_tests_log_sha256": "6b10fb15d14c9808e86844eb8faa9ead6fd8e5aac4f5bd90e15364f97a12d6d1"
+    }
+  },
+  "fixture": {
+    "launcher": "private-display DESKTOP ENGINE X11_TOOLS_ROOT NEW_RESULTS_DIR",
+    "framebuffer": "Set QUEUE_FRAMEBUFFER=1 for the final paired protocol.",
+    "observation": "The GUI attached over its Runtime directory field. The observer selected Queue. Distinct real earph-engine request processes appended the same 8-frame silent mono 48 kHz signed-16 WAV. Each request used the observed owner and revision. A separate state.get confirmed idle, muted, no source, no output and no consent after every finished sample. The owner applied owner.shutdown after the final sample.",
+    "delay": "Pre-command delay in milliseconds equals (trial * 73) modulo 451 for trials 0 through 23, matching macos/Tests/BatchIntegrationTests.swift.",
+    "command": "Monotonic elapsed time from immediately before running the external CLI to validation of its terminal Applied receipt, including process and IPC costs.",
+    "accessibility": "The native AT-SPI Name property must show the exact revision or queue total. A fresh queue also requires enabled Add file. GuiController::queue_edit_available checks the fenced basis and stale flag. Native queries begin before the CLI returns and use a separate thread from the CLI. Negative timestamps mark the start of the last unsuccessful observation.",
+    "pixels": "A second thread read a bounded 640 by 720 crop from the private X11 framebuffer. Between reads it waited 8 ms. It kept changed frames. After AT-SPI verified the attached revision, count and enabled button, the observer compared the final widget rectangles with every retained frame. Each sample rejected a matching initial frame and a blank rectangle. Pixel time is the end of the first read matching the final revision glyphs or matching both fresh count and button pixels.",
+    "p95": "The 23rd ascending time of 24 observations gives nearest-rank p95. Each series uses its own clock origin per trial.",
+    "fixed_sampling": "The terminal receipt belongs to the external CLI. The GUI shows its updated owner revision and queue total. The desktop receipt list tracks the desktop's own requests.",
+    "isolation": "Distinct PID, IPC and network namespaces, fresh per-series /tmp, HOME, XDG directories, Xvfb and accessibility bus. No host runtime, hardware sound device, or host display mounted. Xvfb disabled TCP. Software rendering used llvmpipe. The owner started without a configured output or external network source."
+  },
+  "final_pair": {
+    "baseline_set": "baseline-final",
+    "fixed_set": "fixed-final",
+    "fixed_queue_paint_at_or_above_250ms_revisions": [
+      17,
+      20,
+      21,
+      22
+    ],
+    "fixed_p95_queue_sample": {
+      "revision": 17,
+      "command_ns": 61204672,
+      "state_pixels_ns": 199128333,
+      "queue_pixels_ns": 262191395
+    },
+    "interpretation": "At revision 17 the Applied receipt returned at 61.2 ms. The revised owner label painted at 199.1 ms. The fresh queue painted another 63.1 ms later. The spec's two p95 budgets apply independently. Subtracting percentiles does not identify a component cost.",
+    "known_conditions": [
+      "The Linux private native PCM test and strict Engine Clippy ran at approximately 06:39\u201306:42 UTC. The combined scoped workspace suite began around 06:43 UTC and overlapped the final pair.",
+      "An isolated installer guest shared this host at approximately 06:41\u201306:48 UTC. It ran on pinned vCPU 7, first with 896 MiB and later with 3 GiB. The final fixed series started around 06:49 UTC.",
+      "The observer ran against software-rendered development binaries on this shared Linux host. Host CPU, scheduler delay, disk contention and renderer overhead were not separately metered. The results do not establish causation or physical display latency."
+    ],
+    "limits": [
+      "Full AC-32 additionally requires reference hardware, bounded modes, stress and endurance. These measurements cover idle control only.",
+      "Full AC-37 additionally requires the other packaged native GUI workflows on qualified systems. This run used uninstalled binaries. It covered local queue visibility.",
+      "Viewport polling and pixel-read cadence are part of the measured observer boundary. The earliest matching read gives an upper bound on X11 presentation."
+    ]
+  },
+  "runs": [
+    {
+      "set": "probe1",
+      "desktop": "baseline",
+      "samples": 0,
+      "complete": false,
+      "result": "Attach timed out before sampling. The fixture corrected focus and explicitly clicked the runtime field.",
+      "process_log_sha256": "0379bce1591ddb7e2a83e05acabf99e2a1c8738fa03f7c17f55a9ef5d79e0c14"
+    },
+    {
+      "set": "probe2",
+      "desktop": "baseline",
+      "samples": 12,
+      "complete": false,
+      "result": "The original native count object expired after the label tree changed. This observer did not check queue freshness.",
+      "process_log_sha256": "04ce633dc45bf781a74f5eb694caa63a02755191b1c2fa58f039de8261c2b85e",
+      "original_samples_sha256": "78447b791832dda37bd3785b2b456507e5065bd21ac6aa52a6540b11d0b91e88"
+    },
+    {
+      "set": "probe3",
+      "desktop": "baseline",
+      "samples": 24,
+      "complete": true,
+      "result": "The observer read neighboring accessible labels and excluded the stale-queue warning. Its queries traversed multiple nodes.",
+      "process_log_sha256": "3835f2b0c7d1d06271d262dd8b3fdc7fca6f0d215175f70bd16ab5f1944e3740",
+      "original_samples_sha256": "941157c4b86b37fdd87f0a7507817e6b2f5cf2889c940b1d9ae370aeb625ac9b",
+      "nearest_rank_p95_ns": {
+        "command_ns": 120300516,
+        "state_ns": 778519235,
+        "queue_ns": 1268501990
+      }
+    },
+    {
+      "set": "fixed1",
+      "desktop": "fixed",
+      "samples": 24,
+      "complete": true,
+      "result": "Direct AT-SPI calls checked the named count and the initially located Add file button.",
+      "process_log_sha256": "3835f2b0c7d1d06271d262dd8b3fdc7fca6f0d215175f70bd16ab5f1944e3740",
+      "original_samples_sha256": "0a6e3e5f568905d034915ad2c0eab9251e429ae08ece19c9a3c1a9ca4422d422",
+      "nearest_rank_p95_ns": {
+        "command_ns": 116498534,
+        "state_ns": 580551988,
+        "queue_ns": 581939926
+      }
+    },
+    {
+      "set": "baseline1",
+      "desktop": "baseline",
+      "samples": 24,
+      "complete": true,
+      "result": "Same direct accessibility observer as fixed1.",
+      "process_log_sha256": "3835f2b0c7d1d06271d262dd8b3fdc7fca6f0d215175f70bd16ab5f1944e3740",
+      "original_samples_sha256": "b55d921229fd9f542f8ae8943ca3e2c6a0dbec68daf2edd0f7c04fa62a64340c",
+      "nearest_rank_p95_ns": {
+        "command_ns": 111371048,
+        "state_ns": 742964451,
+        "queue_ns": 1136971395
+      }
+    },
+    {
+      "set": "fixed-pixels1",
+      "desktop": "fixed",
+      "samples": 18,
+      "complete": false,
+      "result": "The observer lost the native Add file object when a status label shifted. The recorder was still sampling its own empty display after the fixture error. The private namespace was subsequently retired.",
+      "process_log_sha256": "23779d1b9c76974124fb2bd36544dcce6592dae10eb2aca4276f009002c3a040",
+      "original_samples_sha256": "1eb921d379996e6ee0af0c596575a89a73d19609dbeea4740d83c7fb0d4e5829"
+    },
+    {
+      "set": "fixed-pixels2",
+      "desktop": "fixed",
+      "samples": 24,
+      "complete": true,
+      "result": "The named button was reacquired after a label shift. This run overlapped the lingering private sampler.",
+      "process_log_sha256": "3835f2b0c7d1d06271d262dd8b3fdc7fca6f0d215175f70bd16ab5f1944e3740",
+      "original_samples_sha256": "078c8f607167fe8bab5d15d6ded2ed56ba12ad07ebe8222c9289b8283a14cf4b",
+      "nearest_rank_p95_ns": {
+        "command_ns": 88248849,
+        "state_ns": 560764892,
+        "queue_ns": 615116616,
+        "state_pixels_ns": 205135986,
+        "queue_pixels_ns": 259133697
+      }
+    },
+    {
+      "set": "baseline-pixels2",
+      "desktop": "baseline",
+      "samples": 8,
+      "complete": false,
+      "result": "The ninth append CLI exited 3. The original exception omitted its diagnostic. No exact replay was attempted.",
+      "process_log_sha256": "046ee2b369daff438e84fffc968f7c554942757de5681f344588d8de1b2e166c",
+      "original_samples_sha256": "64517a77f0cce98bcc9f008ff8f795a338ad78b21cc69e68e6b7d6c0f98dc364"
+    },
+    {
+      "set": "baseline-pixels3",
+      "desktop": "baseline",
+      "samples": 21,
+      "complete": false,
+      "result": "The twenty-second append CLI exited 3 with DEVICE_UNAVAILABLE and 'local IPC disconnected or exceeded its deadline'. The previous private sampler was retired during this series.",
+      "process_log_sha256": "11b65bbf9140ccee7d5fa411d3595e0636cbf126da0d05a4b4bd198f5b5c81ac",
+      "original_samples_sha256": "fc16f867511e922b7dd6b366a248c692ec9282efcd2e7f833083aa508a43d242"
+    },
+    {
+      "set": "baseline-final",
+      "desktop": "baseline",
+      "samples": 24,
+      "complete": true,
+      "result": "The final baseline ran after the previous private sampler had exited.",
+      "process_log_sha256": "3835f2b0c7d1d06271d262dd8b3fdc7fca6f0d215175f70bd16ab5f1944e3740",
+      "original_samples_sha256": "eedbfc45061d54402fec40e5696c9e76a429f271e734a368fffe5d45da81ff04",
+      "nearest_rank_p95_ns": {
+        "command_ns": 193456237,
+        "state_ns": 878507965,
+        "queue_ns": 1083819597,
+        "state_pixels_ns": 684192146,
+        "queue_pixels_ns": 895606723
+      }
+    },
+    {
+      "set": "fixed-final",
+      "desktop": "fixed",
+      "samples": 24,
+      "complete": true,
+      "result": "The final candidate followed the baseline in a distinct namespace with an empty owner and queue.",
+      "process_log_sha256": "3835f2b0c7d1d06271d262dd8b3fdc7fca6f0d215175f70bd16ab5f1944e3740",
+      "original_samples_sha256": "2d3b6bc3f2a41f67665fbdc31baa1337dd53c9d22f390caac9df9925de02c107",
+      "nearest_rank_p95_ns": {
+        "command_ns": 93203309,
+        "state_ns": 422678687,
+        "queue_ns": 602433496,
+        "state_pixels_ns": 200219113,
+        "queue_pixels_ns": 262191395
+      }
+    }
+  ],
+  "sample_file": "samples.ndjson",
+  "sample_lines": 203,
+  "sample_sha256": "e9b6a87dc9aa63fb57e3dadea5cb257e9b5928b9d2eef26d09b61e48402160a3",
+  "fixture_sha256": {
+    "private-display": "92844db4f99665103968e25f20860c540bc333f9d1653de2438f99ac21df64b0",
+    "observe.py": "0fec8b1507796923335287f3095535b526bad529a7ca19b6397468570c9c734e"
+  }
+}

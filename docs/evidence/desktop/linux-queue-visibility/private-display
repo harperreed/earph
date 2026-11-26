@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs one desktop timing trial set inside a private Linux display and network namespace.
+# ABOUTME: Accepts existing uninstalled products, extracted X11 tools and a fresh results directory.
+set -euo pipefail
+umask 077
+if [[ $# != 4 ]]; then
+  echo "Usage: private-display DESKTOP ENGINE X11_TOOLS_ROOT NEW_RESULTS_DIR" >&2
+  exit 2
+fi
+desktop=$(realpath "$1")
+engine=$(realpath "$2")
+tools=$(realpath "$3")
+mkdir -m 700 "$4"
+results=$(realpath "$4")
+mkdir -m 700 "$results/tmp"
+script=$(realpath "$(dirname "$0")/observe.py")
+exec bwrap --die-with-parent --unshare-net --unshare-ipc --unshare-pid --clearenv \
+  --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib \
+  --symlink usr/lib64 /lib64 --proc /proc --dev /dev --dir /run \
+  --bind "$results/tmp" /tmp --dir /binset --ro-bind "$desktop" /binset/earph-desktop \
+  --ro-bind "$engine" /binset/earph-engine --ro-bind "$tools" /x11 \
+  --ro-bind "$script" /observe.py --bind "$results" /results --chdir /results \
+  --setenv PATH /usr/bin:/bin --setenv LC_ALL C.UTF-8 --setenv HOME /tmp/home \
+  --setenv XDG_RUNTIME_DIR /tmp/xdg --setenv XDG_CONFIG_HOME /tmp/config \
+  --setenv XDG_CACHE_HOME /tmp/cache --setenv XDG_DATA_HOME /tmp/data \
+  --setenv QUEUE_FRAMEBUFFER "${QUEUE_FRAMEBUFFER:-0}" --setenv DISPLAY :73 --setenv XAUTHORITY /tmp/authority \
+  --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv GALLIUM_DRIVER llvmpipe \
+  --setenv WINIT_UNIX_BACKEND x11 --setenv GTK_A11Y 1 --setenv ACCESSKIT_BACKEND unix \
+  --setenv QT_ACCESSIBILITY 1 --setenv LD_LIBRARY_PATH /x11/usr/lib/x86_64-linux-gnu \
+  -- bash -ec '
+    umask 077
+    mkdir -m 700 /tmp/{xdg,home,.X11-unix}
+    touch "$XAUTHORITY"
+    xauth -q -f "$XAUTHORITY" add "$DISPLAY" . "$(mcookie)"
+    /x11/usr/bin/Xvfb "$DISPLAY" -screen 0 1350x950x24 -nolisten tcp -auth "$XAUTHORITY" >xvfb.log 2>&1 &
+    xpid=$!
+    trap "kill $xpid 2>/dev/null || true" EXIT
+    for i in {1..60}; do if xdpyinfo >/dev/null 2>&1; then break; fi; sleep .1; done
+    xdpyinfo >/dev/null
+    dbus-run-session -- /usr/bin/python3 /observe.py
+  '
