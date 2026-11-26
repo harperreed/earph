@@ -118,9 +118,9 @@ struct CompiledSignalPath {
     let conversionStatus: String?
 
     init(_ resolved: JSONValue) {
-        if case .array(let items) = resolved["compiled_nodes"] {
+        if case .array(let items) = resolved["compiled_nodes"], !items.isEmpty {
             nodes = items.map(Node.init)
-            nodeStatus = items.isEmpty ? "No compiled nodes" : nil
+            nodeStatus = nil
         } else {
             nodes = []
             nodeStatus = Self.label(resolved["nodes_unavailable_reason"])
