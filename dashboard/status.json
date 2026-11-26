@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-26T02:02:50.169Z",
-  "headline": "The pinned Sendspin player role passed on local main.",
-  "focus": "Verify Earph’s own server discovery on Linux. The macOS candidate has exercised discovery on a private loopback.",
-  "summary": "Local main at 561df22 passes 31 of 59 requirements and 22 of 41 scenarios. All remaining scenarios have partial evidence. The remaining requirements have overlapping blockers in software (23), physical testing (16), signing (1) and legal review (1).",
+  "updated_at": "2026-11-26T02:13:58.149Z",
+  "headline": "Earph discovered Music Assistant and resumed playback with only fresh audio.",
+  "focus": "Complete the combined Linux workspace check on source fb8fa05.",
+  "summary": "The candidate at 4b6121e passes 31 of 59 requirements and 23 of 41 scenarios. Local main at 7fa92a6 passes 31 of 59 and 22 of 41. Earph discovered the server on the selected Linux interface, paired explicitly, played WAV and FLAC, and reconnected.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -39,7 +39,7 @@
     },
     "M3": {
       "state": "active",
-      "detail": "Four of eight requirements and four of eight scenarios pass on local main. The pinned Sendspin player role and server queue controls passed with Music Assistant. The macOS discovery candidate ran on private loopback. Real Linux discovery, independent-clock timing and DSD endpoint carriage remain open."
+      "detail": "Four of eight requirements and five of eight scenarios pass on the candidate. Earph discovered Music Assistant, paired explicitly and resumed playback without old samples. macOS Bonjour discovery also passed. Independent-clock timing and DSD endpoint carriage remain open."
     },
     "M4": {
       "state": "active",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Reconnect produced silence followed by the fresh test tone",
+      "detail": "Both captured channels contained 11,897 frames of silence followed by 106,799 fresh 3 kHz frames. Neither channel contained old samples. The Linux run used real Music Assistant 2.10.12."
+    },
     {
       "title": "The integrated Linux suite finished with zero failures",
       "detail": "Source c2f0a74 produced 208 test summaries with 2,223 passing results and 23 ignored. The run excluded the two installer interruption sweeps. It covered exercised ALSA capability records and explicit DSP latency limits."
@@ -1523,6 +1527,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Earph’s own discovery completed the Sendspin lifecycle scenario",
+      "detail": "Candidate 4b6121e qualifies AC-16 with selected-interface Linux discovery, pairing, playback and reconnect, plus macOS Bonjour evidence. The combined Linux check for fb8fa05 is running."
+    },
     {
       "title": "Local main integrated Sendspin player qualification and exercised ALSA evidence",
       "detail": "Main at 561df22 qualifies SRC-02. The separate discovery candidate has macOS loopback evidence. Linux discovery against the real server is pending, so AC-16 stays partial."
