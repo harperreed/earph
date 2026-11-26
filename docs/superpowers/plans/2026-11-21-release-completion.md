@@ -10,6 +10,8 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Use the [live catalog](../../requirements.json) for current status. The reconciliation table below records the earlier baseline.
 
+- Normal AppKit Quit closed both the extracted Mac application and its private engine. A cold relaunch in the same runtime produced a different owner, paused and muted with no selected output. A second Quit closed both processes. [Packaged Mac application Quit](../../evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json)
+
 - Sharing DSD queue entries eliminated the allocation on the first write of the next track. The two different tracks yielded identical 24,612-byte captures before and after the change. Opening the next source still allocates four times, and retiring the previous source frees four times. [Track-switch measurements](../../evidence/foundation/dsd-track-switch-20261126/verification.json)
 
 - The packaged Ubuntu window applied two saved profiles. Their displayed IDs, revisions and digests matched the owner. The cap moved from −20 to −30 dB while the same session stayed muted at −40 dB. Both changes revoked consent and produced zero capture bytes. [Owner results](../../evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json) [Window captures](../../evidence/desktop/packaged-profile-switch-20261126/screenshots-manifest.json)

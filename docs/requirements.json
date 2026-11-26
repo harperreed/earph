@@ -1427,7 +1427,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
-        "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json"
+        "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json"
       ]
     },
     {
@@ -1878,7 +1879,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "evidence/packaging/relocated-macos-zip-20261126.json",
-        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json"
       ]
     },
     {
@@ -2911,7 +2913,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/macos-selected-profile-activation-20261126.json",
-        "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json"
+        "evidence/desktop/packaged-profile-switch-20261126/gui-acceptance.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -3195,7 +3198,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/native-package-path.json",
         "evidence/desktop/packaged-owner-startup-20261126/macos-runtime-selection.json",
         "evidence/packaging/relocated-macos-zip-20261126.json",
-        "evidence/packaging/macos-startup-dynamic-images-20261126.json"
+        "evidence/packaging/macos-startup-dynamic-images-20261126.json",
+        "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json"
       ],
       "requirement_ids": [
         "REL-03",

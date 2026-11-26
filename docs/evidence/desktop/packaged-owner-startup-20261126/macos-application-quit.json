@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "source_commit": "91afd2fb22173167f200a564ec51b3feecd1cf96",
+  "requirement_ids": [
+    "CTL-03",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-50"
+  ],
+  "scope": "Normal AppKit Quit and cold relaunch of the same extracted unsigned app in its private home.",
+  "archive_sha256": "657d748848eb7d474eee313443d351d7bda8e95369e1221ce35d4eb33942ee85",
+  "products": {
+    "desktop": "f89f199d65ab35316b3eabb33d0a3339a08f20a52654be5cd40db357f43fb291",
+    "engine": "82f4048a19e46052b59cd52472b14b7f20fd69a55802e99e4ffcfcd1e0ed5516",
+    "player": "a444562b49e283ec131daef578032890ec5ba4a3516d8667244d8e7851d0075b",
+    "credential_helper": "295c5132655f43d54b453e55ac6005957c7cda5749a6b65bf2b9c912c3e73766"
+  },
+  "operator_sha256": {
+    "quit_probe": "d615478f618eb8c2f112ecc3127077662f109b8dd919b20c503ede0c9bc154df",
+    "initial": "28be90bbbe02cddd75d5fb09dbe6ebc8ffff3aa00ccbd0b5336008d75fafe3fb",
+    "restart": "a88f4153150e46c012ee1521a0f232416b9a8a532f0ab70818b8fe9e8cb0ecae"
+  },
+  "procedure": [
+    "Verify the ZIP digest and the manifest after extraction. Start the packaged app with a fresh private Foundation home and explicit runtime.",
+    "Read status through the packaged CLI. Match the owner announcement, parent PID, exact engine executable and open runtime lock.",
+    "Pass the child app PID and expected bundle path to QuitProbe. Wait for the GUI to exit and for the identified engine child to disappear.",
+    "Launch the same executable in the same private home and runtime. Require a different owner ID. Repeat the AppKit Quit request and both process checks."
+  ],
+  "isolated_first_launch": {
+    "transport": "idle",
+    "muted": true,
+    "revision": 0,
+    "consent": false,
+    "source": null,
+    "output": null,
+    "matching_packaged_engine_children": 1,
+    "gui_quit_request_exit": 0,
+    "gui_exit": 0,
+    "owner_reaped": true,
+    "observed_exit_ms": 315,
+    "log_sha256": "492bc0458cf71cdbddf6380d54a4f4f148357c826365419c27b03390fe4f52f4"
+  },
+  "paired_first_launch": {
+    "transport": "idle",
+    "muted": true,
+    "revision": 0,
+    "consent": false,
+    "source": null,
+    "output": null,
+    "matching_packaged_engine_children": 1,
+    "gui_quit_request_exit": 0,
+    "gui_exit": 0,
+    "owner_reaped": true,
+    "observed_exit_ms": 295,
+    "log_sha256": "b87f0a5de396c825330abf20189812f644b8d3a8e7f08be1d5e0ee34cd66e5bf"
+  },
+  "paired_cold_restart": {
+    "transport": "paused",
+    "muted": true,
+    "revision": 1,
+    "consent": false,
+    "source": null,
+    "output": null,
+    "matching_packaged_engine_children": 1,
+    "gui_quit_request_exit": 0,
+    "gui_exit": 0,
+    "owner_reaped": true,
+    "observed_exit_ms": 234,
+    "fresh_owner_after_restart": true,
+    "log_sha256": "2add6cd26768f35387b567de81319a341e84528fbde9a31fe4a2b70f66522e59"
+  },
+  "earlier_observer": "The first restart observer required idle on every launch. The matched repeat distinguished a fresh idle owner from a safely restored paused owner.",
+  "limits": [
+    "The normal AppKit termination request exercises the application delegate. The trial did not click the menu or send a keyboard shortcut.",
+    "The test used a private uninstalled copy with no selected source or output. It does not qualify audible playback, installation, signing or notarization."
+  ]
+}
