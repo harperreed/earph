@@ -263,6 +263,29 @@ pub fn clock(frames: u64, rate: u64) -> String {
 }
 /// One line that describes the transport, position, and formats.
 pub fn progress_line(state: &Value, total_frames: Option<u64>) -> String {
+    let dsd = &state["dsd_playback"];
+    if dsd.is_object() {
+        let rate = dsd["source_format"]["bit_rate_hz"].as_u64();
+        let position = dsd["source_position_bits"].as_u64();
+        let total = dsd["total_source_bits"].as_u64();
+        let same_track = state["active_entry_id"].is_null()
+            || state["active_entry_id"] == dsd["source_entry_id"];
+        let mut line = format!("{:<9} ", text(&state["transport"]));
+        match (same_track, rate.filter(|rate| *rate > 0), position, total) {
+            (true, Some(rate), Some(position), Some(total)) => {
+                line.push_str(&format!(
+                    "DSD source {} / {}  audible unknown",
+                    clock(position, rate),
+                    clock(total, rate)
+                ));
+            }
+            _ => line.push_str("position unknown"),
+        }
+        if state["muted"] == true {
+            line.push_str("  muted");
+        }
+        return line;
+    }
     // The owner can announce the next queue entry before its first playback observation.
     let playback = if state["active_entry_id"].is_string()
         && state["active_entry_id"] != state["playback"]["source_entry_id"]
@@ -593,6 +616,26 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dsd_progress_uses_the_accepted_source_bits_for_the_displayed_track() {
+        let mut state = json!({
+            "transport":"paused","active_entry_id":"dsf","muted":true,
+            "dsd_playback":{
+                "source_format":{"bit_rate_hz":2_822_400}, "source_entry_id":"dsf",
+                "source_position_bits":2_822_400, "decoded_position_bits":5_644_800,
+                "total_source_bits":8_467_200
+            }
+        });
+        let line = progress_line(&state, Some(1));
+        assert!(
+            line.contains("DSD source 0:01 / 0:03  audible unknown"),
+            "{line}"
+        );
+        assert!(line.contains("muted"));
+        state["active_entry_id"] = json!("other");
+        assert!(progress_line(&state, None).contains("position unknown"));
+    }
 
     #[test]
     fn progress_identifies_audible_source_and_unknown_positions() {

@@ -229,6 +229,12 @@ fn generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint() {
     c.append(&source);
     c.start();
     let state = c.wait(|s| s["transport"] == "buffering" || s["transport"] == "failed");
+    let status = Process::new(env!("CARGO_BIN_EXE_earph"))
+        .arg("--runtime")
+        .arg(&c.runtime)
+        .arg("status")
+        .output()
+        .unwrap();
     let queue = c.queue();
     let unmute = c.send(Command::Mute { muted: false });
     assert_eq!(unmute["receipt"]["status"], "rejected", "{unmute}");
@@ -242,6 +248,16 @@ fn generated_dsf_prepares_as_dsd_without_qualifying_or_writing_the_endpoint() {
     join.join().unwrap().unwrap();
     assert_eq!(shutdown["receipt"]["status"], "applied", "{shutdown}");
     assert_eq!(state["transport"], "buffering", "{state}; queue={queue}");
+    assert!(
+        status.status.success(),
+        "{}",
+        String::from_utf8_lossy(&status.stderr)
+    );
+    let display = String::from_utf8(status.stdout).unwrap();
+    assert!(
+        display.contains("DSD source 0:00 / 0:00  audible unknown"),
+        "{display}"
+    );
     assert!(state["playback"].is_null(), "{state}");
     assert_eq!(
         state["dsd_playback"]["source_format"]["bit_rate_hz"],
