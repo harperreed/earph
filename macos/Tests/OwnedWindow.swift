@@ -5,6 +5,8 @@ import Vision
 
 private enum OwnedWindowError: Error { case missingMouseEvents, missingPixels }
 
+@MainActor private var textRecognitionRevision = VNRecognizeTextRequest.defaultRevision
+
 @MainActor
 func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
     view.layoutSubtreeIfNeeded()
@@ -22,11 +24,24 @@ func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
     }
     context.draw(content, in: bounds)
     guard let image = context.makeImage() else { throw OwnedWindowError.missingPixels }
-    let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    request.usesLanguageCorrection = false
-    try VNImageRequestHandler(cgImage: image).perform([request])
-    return (request.results ?? []).compactMap { $0.topCandidates(1).first }
+    func recognize(revision: Int) throws -> [VNRecognizedText] {
+        let request = VNRecognizeTextRequest()
+        request.revision = revision
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first }
+    }
+    do {
+        return try recognize(revision: textRecognitionRevision)
+    } catch {
+        // Some Mac runners cannot start the default Vision model. Keep the accurate recognizer and the same pixels.
+        guard let previous = VNRecognizeTextRequest.supportedRevisions.integerLessThan(textRecognitionRevision) else { throw error }
+        FileHandle.standardError.write(Data("Vision revision \(textRecognitionRevision) failed: \(error). Trying supported revision \(previous).\n".utf8))
+        let result = try recognize(revision: previous)
+        textRecognitionRevision = previous
+        return result
+    }
 }
 
 @MainActor
