@@ -1238,6 +1238,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -1641,6 +1645,10 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "scope": "scoped"
       }
     ],
@@ -2336,6 +2344,10 @@
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -2899,6 +2911,10 @@
       },
       {
         "record": "docs/evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/linux-queue-visibility/queue-read-retry.json",
         "scope": "scoped"
       }
     ],

@@ -970,7 +970,8 @@
         "evidence/dsp/ac32-linux-20261126/low-latency-activation.json",
         "evidence/desktop/desktop-control-latency-20261126.json",
         "evidence/desktop/linux-queue-visibility/verification.json",
-        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json"
+        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
       ]
     },
     {
@@ -1343,7 +1344,8 @@
         "evidence/desktop/desktop-control-latency-20261126.json",
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
-        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json"
+        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
       ]
     },
     {
@@ -2578,7 +2580,8 @@
         "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
         "evidence/desktop/desktop-control-latency-20261126.json",
         "evidence/desktop/linux-queue-visibility/verification.json",
-        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json"
+        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
       ],
       "requirement_ids": [
         "DSP-08",
@@ -2713,7 +2716,8 @@
         "evidence/desktop/desktop-control-latency-20261126.json",
         "evidence/desktop/linux-queue-visibility/verification.json",
         "evidence/release/desktop-control-and-pcm-reader-linux-20261126.json",
-        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json"
+        "evidence/desktop/linux-queue-visibility/repaint-on-reply.json",
+        "evidence/desktop/linux-queue-visibility/queue-read-retry.json"
       ],
       "requirement_ids": [
         "CTL-03"
