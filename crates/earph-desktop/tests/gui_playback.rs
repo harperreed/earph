@@ -2,6 +2,9 @@
 // ABOUTME: Verifies automatic preparation, explicit consent, cancellation, and exact request ownership.
 #![cfg(target_os = "linux")]
 mod common;
+#[allow(dead_code)]
+#[path = "../../earph-media/tests/support/dsd.rs"]
+mod dsd_containers;
 use common::{process::ProcessOwner, unique};
 use earph_core::{
     control::{Command, OutputBackend, OutputConfiguration, OutputRoute},
@@ -117,7 +120,8 @@ impl Playback {
         let fifo = directory.join("capture.fifo");
         let consumer = (frames > 48000).then(|| PacedCapture::start(&fifo, capture.clone()));
         let destination = if consumer.is_some() { &fifo } else { &capture };
-        fs::write(&config, format!("pcm.null {{ type null }}\npcm.capture {{ type file slave.pcm null file \"{}\" format raw }}\n", destination.display())).unwrap();
+        let endpoint = unique();
+        fs::write(&config, format!("pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n", destination.display())).unwrap();
         let source = directory.join("tone.wav");
         let mut wav = [
             b"RIFF".as_slice(),
@@ -155,7 +159,7 @@ impl Playback {
         let output = OutputConfiguration {
             backend: OutputBackend::Alsa,
             route: OutputRoute::System,
-            endpoint: "capture".into(),
+            endpoint,
             device_id: DeviceId::new("product-play-capture").unwrap(),
             profile_id: ProfileId::new("product-play-profile").unwrap(),
             period_frames: 64,
@@ -1284,4 +1288,96 @@ fn gpui_transport_controls_the_software_capture_owner() {
         fs::read(&playback.capture).unwrap().iter().any(|b| *b != 0),
         "no unmuted software output"
     );
+}
+
+#[test]
+fn mixed_format_recovery_restarts_the_selected_pcm_muted_on_the_same_output() {
+    let mut p = Playback::new(true);
+    let pcm = p.gui.queue().unwrap().entries[0].clone();
+    let dff = p.owner.artifacts.join("incompatible.dff");
+    fs::write(&dff, dsd_containers::dff(&[0x69; 248], 2_822_400)).unwrap();
+    for path in [dff.to_str().unwrap(), pcm.path.as_str()] {
+        p.gui.handle(UiIntent::QueueEdit {
+            basis: Arc::new(p.gui.state().unwrap().clone()),
+            command: Command::QueueAppend { path: path.into() },
+        });
+        settle(&mut p.gui);
+    }
+    let replacement = p.gui.queue().unwrap().entries[2].id.clone();
+    assert_ne!(replacement, pcm.id);
+    p.play();
+    until(&mut p.gui, |g| {
+        g.state()
+            .is_some_and(|s| s.transport == TransportView::Failed)
+    });
+    let failed = p.gui.state().unwrap().clone();
+    assert_eq!(failed.error, Some(earph_core::ErrorCode::FormatUnsupported));
+    assert!(failed.muted && !failed.output_consented && failed.session_id.is_some());
+    assert_eq!(
+        fs::metadata(&p.capture).unwrap().len(),
+        u64::from(p.frames) * 4
+    );
+    let labels = common::widgets::signal_path_labels(p.owner.runtime.to_str().unwrap());
+    assert!(
+        labels
+            .iter()
+            .any(|s| s.contains("Stop") && s.contains("compatible track")),
+        "{labels:?}"
+    );
+
+    p.gui.handle(UiIntent::Stop);
+    until(&mut p.gui, |g| {
+        g.state()
+            .is_some_and(|s| s.transport == TransportView::Idle && s.session_id.is_none())
+    });
+    settle(&mut p.gui);
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueSelect {
+            id: Some(replacement.clone()),
+        },
+    });
+    settle(&mut p.gui);
+    assert_eq!(p.gui.queue().unwrap().selected.as_ref(), Some(&replacement));
+    let output = failed.output.unwrap();
+    edit(
+        &mut p.gui,
+        Command::OutputConsent {
+            device_id: output.device_id.clone(),
+            profile_id: output.profile_id.clone(),
+        },
+    );
+    p.gui.handle(UiIntent::StartLocal {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        takeover: false,
+    });
+    until(&mut p.gui, |g| {
+        g.state().is_some_and(|s| {
+            s.transport == TransportView::Buffering
+                && s.playback.as_ref().is_some_and(|p| p.backend.is_some())
+        })
+    });
+    let ready = p.gui.state().unwrap();
+    assert_eq!(ready.output.as_ref(), Some(&output));
+    assert_eq!(ready.active_entry_id.as_ref(), Some(&replacement));
+    assert!(ready.session_id.is_some() && ready.session_id != failed.session_id);
+    assert!(ready.epochs.session > failed.epochs.session && ready.muted && ready.output_consented);
+    assert_eq!(ready.playback.as_ref().unwrap().submitted_frames, 0);
+    println!(
+        "FORMAT_RECOVERY {}",
+        serde_json::json!({
+            "failed_error": failed.error,
+            "failed_revision": failed.revision,
+            "failed_session_epoch": failed.epochs.session,
+            "first_pcm_bytes": p.frames * 4,
+            "restarted_revision": ready.revision,
+            "restarted_session_epoch": ready.epochs.session,
+            "selected_entry": replacement,
+            "retained_endpoint": output.endpoint,
+            "replacement_submitted_frames": ready.playback.as_ref().unwrap().submitted_frames,
+            "muted": ready.muted,
+            "output_consented": ready.output_consented,
+        })
+    );
+    p.close();
 }
