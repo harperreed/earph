@@ -1,0 +1,14 @@
+{
+  "base_image": "docker.io/library/ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+  "archive": "https://us.archive.ubuntu.com/ubuntu/",
+  "packages": [
+    {
+      "name": "libasound2",
+      "version": "1.2.6.1-1ubuntu1",
+      "architecture": "amd64",
+      "path": "pool/main/a/alsa-lib/libasound2_1.2.6.1-1ubuntu1_amd64.deb",
+      "bytes": 389902,
+      "sha256": "cb208a762817bde5b83d1d52b7b89c747e9b484c857ea114bf97bacc1b29ecae"
+    }
+  ]
+}

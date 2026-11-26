@@ -1,0 +1,726 @@
+{
+  "schema_version": 1,
+  "evidence_id": "linux-package-runtime-abi-20261126",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "scope": "Offline startup of four packaged x86_64 Linux development executables in five root profiles, including one private X11 display.",
+  "status": "partial",
+  "date_utc": "2026-11-26",
+  "assessment_revision": "4382c3a03f8b7823e07ebfe56d956d67dd4bb6b1",
+  "results": [
+    "On Ubuntu 22.04.5 with the matching ALSA library, all four processes failed ELF version checks before entering Earph code.",
+    "On Ubuntu 24.04.5 and the Debian 13.6 fixture, both CLIs printed help and the helper handled empty input. The desktop loader rejected atan2f@GLIBC_2.43 in libm.",
+    "On minimal Ubuntu 26.04.1, both CLIs lacked libasound.so.2. The helper handled empty input and the desktop reached its window system.",
+    "On Ubuntu 26.04.1 with the recorded libraries, Xvfb and software GL, the Earph desktop displayed a 1024 by 768 window. Both CLIs printed help and the helper handled empty input."
+  ],
+  "candidate": {
+    "manifest_sha256": "000ccc4fa6bd49663e8ee2e31e4bf8ee4cd4fae32051c49bf08f430330433286",
+    "release": "unreleased-development-candidate",
+    "workspace_version": "0.1.0",
+    "target": "x86_64-unknown-linux-gnu",
+    "declared_build": {
+      "workspace_version": "0.1.0",
+      "target": "x86_64-unknown-linux-gnu",
+      "source_commit": "7b3ec7a12df9bb8deed0255c38996aff4f46a48d",
+      "source_archive_sha256": null,
+      "profile": "debug",
+      "rustc_version": "rustc 1.98.1 (48a229cea 2026-09-01)"
+    },
+    "product_provenance_state": "declared-unverified",
+    "products": {
+      "earph": {
+        "sha256": "2229bd8c5b356a79f7da53eaa4d3b0296fb57301b6ad787e949699a71e0d2044",
+        "byte_length": 98238256,
+        "interp": "/lib64/ld-linux-x86-64.so.2",
+        "needed": [
+          "libasound.so.2",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libc.so.6",
+          "ld-linux-x86-64.so.2"
+        ],
+        "undefined_imports": 245,
+        "floor_related_imports": [
+          [
+            "pidfd_getpid",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ],
+          [
+            "pidfd_spawnp",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ]
+        ]
+      },
+      "earph-credential-helper": {
+        "sha256": "27f5c24a36b83e7827366d771e7f45d42af62047df201b6acaa499a9982e3a6f",
+        "byte_length": 26446040,
+        "interp": "/lib64/ld-linux-x86-64.so.2",
+        "needed": [
+          "libgcc_s.so.1",
+          "libc.so.6",
+          "ld-linux-x86-64.so.2"
+        ],
+        "undefined_imports": 130,
+        "floor_related_imports": [
+          [
+            "pidfd_getpid",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ],
+          [
+            "pidfd_spawnp",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ]
+        ]
+      },
+      "earph-desktop": {
+        "sha256": "26da2359b19016265f9bf8459f1d7e4913552ae0bb283620c04cb673771382ac",
+        "byte_length": 179467576,
+        "interp": "/lib64/ld-linux-x86-64.so.2",
+        "needed": [
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libc.so.6",
+          "ld-linux-x86-64.so.2"
+        ],
+        "undefined_imports": 172,
+        "floor_related_imports": [
+          [
+            "atan2f",
+            "libm.so.6",
+            "GLIBC_2.43"
+          ],
+          [
+            "pidfd_getpid",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ],
+          [
+            "pidfd_spawnp",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ]
+        ]
+      },
+      "earph-engine": {
+        "sha256": "48107f7ed4f134771a07eb2d22e13170874c8966b5f071bb1d9bb24c1c955f8b",
+        "byte_length": 91463560,
+        "interp": "/lib64/ld-linux-x86-64.so.2",
+        "needed": [
+          "libasound.so.2",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libc.so.6",
+          "ld-linux-x86-64.so.2"
+        ],
+        "undefined_imports": 244,
+        "floor_related_imports": [
+          [
+            "pidfd_getpid",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ],
+          [
+            "pidfd_spawnp",
+            "libc.so.6",
+            "GLIBC_2.39"
+          ]
+        ]
+      }
+    }
+  },
+  "full_elf_imports": "linux-runtime-abi-20261126/elf-imports.tsv",
+  "operator_sha256": {
+    "run-root": "d026776860e2d9050c117d0bb868036545f775cdbdd7e920bcc4a360c87758f5",
+    "build-root": "d89cf6e3d9a4d1748891af19f347ce842a87c11d137fa4b9fd9bd6c25e1d0898",
+    "elf-imports.tsv": "c98c4914708c3587ffd0a7e4f1df8b17ab7e31ffbea35ce3bf25ce0bb329c1f2"
+  },
+  "roots": [
+    {
+      "root": "ubuntu22-alsa",
+      "os": "Ubuntu 22.04.5 LTS",
+      "glibc": "2.35",
+      "libc6_package": "2.35-0ubuntu3.18",
+      "transcript_sha256": "cda9878a95aee1cb01212bc2a2428b5c3931e7223084ad37a010deac2afa89dd",
+      "base_image": "docker.io/library/ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+      "supplement_manifest": "ubuntu22-alsa.json",
+      "supplement_manifest_sha256": "8b55e9ff153969d004b8157b970485e1efc352e17ea3c5992c4edd8d5aa39c6c",
+      "supplement_packages": 1,
+      "supplement_download_bytes": 389902,
+      "local_image_id": "sha256:2e82bbed099482f112aa205317cd61df5814692ae829ddc81bbbcb8e3c89cc9f",
+      "supplement_tar_sha256": "6df91a099fa483e39a1162a23a60dcd43355cef59a3edf7a37d578fdd78f341c",
+      "os_and_runtime_hashes": {
+        "/etc/os-release": "594d5ddd35aedb47f00d9c34d140017907a5b9f93c975aba125fc924daac5c07",
+        "/lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "045fdb0436a8fb0d651f039e3444a9cbffc011d379c82b979cebf43571053eca"
+      },
+      "products": {
+        "earph": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "unseen",
+          "exit": 1,
+          "result": "required symbol versions unavailable",
+          "missing_versions": [
+            "GLIBC_2.38",
+            "GLIBC_2.39"
+          ]
+        },
+        "earph-credential-helper": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1"
+          ],
+          "loader_list_exit": 0,
+          "entry": "unseen",
+          "exit": 1,
+          "result": "required symbol versions unavailable",
+          "missing_versions": [
+            "GLIBC_2.39"
+          ]
+        },
+        "earph-desktop": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "unseen",
+          "exit": 1,
+          "result": "required symbol versions unavailable",
+          "missing_versions": [
+            "GLIBC_2.38",
+            "GLIBC_2.39",
+            "GLIBC_2.43"
+          ]
+        },
+        "earph-engine": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "unseen",
+          "exit": 1,
+          "result": "required symbol versions unavailable",
+          "missing_versions": [
+            "GLIBC_2.38",
+            "GLIBC_2.39"
+          ]
+        }
+      },
+      "resolved_sonames": {
+        "/lib/x86_64-linux-gnu/libasound.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "962ca764da620b3febbe82e399a85c59be847966c940571df6b1c5d2825988ba"
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+        },
+        "/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "fc9d43b2f6c20e53b009238f767c5b949d202389e20de9e202ea684b4ba3729a"
+        },
+        "/lib/x86_64-linux-gnu/libm.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "045fdb0436a8fb0d651f039e3444a9cbffc011d379c82b979cebf43571053eca"
+        },
+        "/lib64/ld-linux-x86-64.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a"
+        }
+      }
+    },
+    {
+      "root": "ubuntu24-alsa",
+      "os": "Ubuntu 24.04.5 LTS",
+      "glibc": "2.39",
+      "libc6_package": "2.39-0ubuntu8.9",
+      "transcript_sha256": "3a73e3e873bf82379fba59911a51ba75d11beba37facfb3f2b0e3a1e7f61053c",
+      "base_image": "docker.io/library/ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+      "supplement_manifest": "ubuntu24-alsa.json",
+      "supplement_manifest_sha256": "d1b6b33430ad24b136db399e80b4de5b157944715141d54f550636ed148ae4ad",
+      "supplement_packages": 1,
+      "supplement_download_bytes": 398504,
+      "local_image_id": "sha256:9a399684fcef99c370332567fd85f4e740242179423c1a61997dc7f48f37ad70",
+      "supplement_tar_sha256": "220b6d21b3721f8642a928d3a5c0c5aaa32c4c673b5cee52598da84eecd5e643",
+      "os_and_runtime_hashes": {
+        "/etc/os-release": "87458b3b1f1ca0e5c693ade771de7007c3783bdc692fa6b39eb6414bf2af2763",
+        "/lib64/ld-linux-x86-64.so.2": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0"
+      },
+      "products": {
+        "earph": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 0,
+          "result": "printed product help"
+        },
+        "earph-credential-helper": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 1,
+          "result": "reached helper entry and refused empty input"
+        },
+        "earph-desktop": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "unseen",
+          "exit": 1,
+          "result": "required symbol versions unavailable",
+          "missing_versions": [
+            "GLIBC_2.43"
+          ]
+        },
+        "earph-engine": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 0,
+          "result": "printed product help"
+        }
+      },
+      "resolved_sonames": {
+        "/lib/x86_64-linux-gnu/libasound.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "dd998a6e4f9b998d9de4501357cd9ac722711bfb0d473e4f98d8765c9ccc602c"
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf"
+        },
+        "/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb"
+        },
+        "/lib/x86_64-linux-gnu/libm.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0"
+        },
+        "/lib64/ld-linux-x86-64.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da"
+        }
+      }
+    },
+    {
+      "root": "debian13",
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "glibc": "2.41",
+      "libc6_package": "2.41-12+deb13u3",
+      "transcript_sha256": "32fc69a071f3519ee8a8575e3cd8e511382faa505c19faf9c4bcbdfa68d9487d",
+      "base_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+      "os_and_runtime_hashes": {
+        "/etc/os-release": "14c430da04c2d571793fc68a8f5e17fce3d7a746e316c3f23192590861b18bd7",
+        "/lib64/ld-linux-x86-64.so.2": "438c546d8e8cc48496bf3a95f753051afd9db66a629a74e31a9ded71586b56e0",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "fa430b8f298f817a266046af84a77533185ad6fc4406c7d3787b5a0a0c207826",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3",
+        "/etc/debian_version": "0e0936b6bda722af8314d4c385779deab398a7c5004437680860c36e4b659bfc"
+      },
+      "products": {
+        "earph": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 0,
+          "result": "printed product help"
+        },
+        "earph-credential-helper": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 1,
+          "result": "reached helper entry and refused empty input"
+        },
+        "earph-desktop": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "unseen",
+          "exit": 1,
+          "result": "required symbol versions unavailable",
+          "missing_versions": [
+            "GLIBC_2.43"
+          ]
+        },
+        "earph-engine": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 0,
+          "result": "printed product help"
+        }
+      },
+      "resolved_sonames": {
+        "/lib/x86_64-linux-gnu/libasound.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "0faa79c7a37189b9efcd9bff5874cd1af1c05b0cc66831733087d84cbe87e811"
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "fa430b8f298f817a266046af84a77533185ad6fc4406c7d3787b5a0a0c207826"
+        },
+        "/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af"
+        },
+        "/lib/x86_64-linux-gnu/libm.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+        },
+        "/lib64/ld-linux-x86-64.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "438c546d8e8cc48496bf3a95f753051afd9db66a629a74e31a9ded71586b56e0"
+        }
+      },
+      "debian_version": "13.6"
+    },
+    {
+      "root": "ubuntu26-minimal",
+      "os": "Ubuntu 26.04.1 LTS",
+      "glibc": "2.43",
+      "libc6_package": "2.43-2ubuntu2.4",
+      "transcript_sha256": "31e5bb7f61c25724c8eacc8a06a18872d5cd4ad6f1580c888928c295362f61a9",
+      "base_image": "docker.io/library/ubuntu@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db",
+      "os_and_runtime_hashes": {
+        "/etc/os-release": "cf72627ff81aef345d0a9f3807eb80f1035e0f80fe2932d12d94efc02fd68104",
+        "/lib64/ld-linux-x86-64.so.2": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8"
+      },
+      "products": {
+        "earph": {
+          "listed_sonames": [
+
+          ],
+          "loader_list_exit": 127,
+          "entry": "unseen",
+          "exit": 127,
+          "result": "required library unavailable",
+          "missing_library": "libasound.so.2"
+        },
+        "earph-credential-helper": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 1,
+          "result": "reached helper entry and refused empty input"
+        },
+        "earph-desktop": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 1,
+          "result": "reached window initialization without a display"
+        },
+        "earph-engine": {
+          "listed_sonames": [
+
+          ],
+          "loader_list_exit": 127,
+          "entry": "unseen",
+          "exit": 127,
+          "result": "required library unavailable",
+          "missing_library": "libasound.so.2"
+        }
+      },
+      "resolved_sonames": {
+        "/lib64/ld-linux-x86-64.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14"
+        },
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7"
+        },
+        "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee"
+        },
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8"
+        }
+      }
+    },
+    {
+      "root": "ubuntu26-desktop",
+      "os": "Ubuntu 26.04.1 LTS",
+      "glibc": "2.43",
+      "libc6_package": "2.43-2ubuntu2.4",
+      "transcript_sha256": "26bc613d6b0d7138d229e5b61ea8e11ea7267c455bb9339f0097361c5423478c",
+      "base_image": "docker.io/library/ubuntu@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db",
+      "supplement_manifest": "ubuntu26-desktop.json",
+      "supplement_manifest_sha256": "7c155e709e81c550944bf35acc59b9fb782bf6b7fa5dcd745f908ebd18ad2082",
+      "supplement_packages": 83,
+      "supplement_download_bytes": 51020502,
+      "local_image_id": "sha256:943165a1465b3faad937294eba966889f13e0002ecd6d537218a35447ab80c81",
+      "supplement_tar_sha256": "9f667b8e005d7258d20ee5f88111ffef3873dab5c322bd3194c650005dfe8467",
+      "os_and_runtime_hashes": {
+        "/etc/os-release": "cf72627ff81aef345d0a9f3807eb80f1035e0f80fe2932d12d94efc02fd68104",
+        "/lib64/ld-linux-x86-64.so.2": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14",
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7",
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8"
+      },
+      "products": {
+        "earph": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 0,
+          "result": "printed product help"
+        },
+        "earph-credential-helper": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 1,
+          "result": "reached helper entry and refused empty input"
+        },
+        "earph-desktop": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 1,
+          "result": "reached window initialization without a display"
+        },
+        "earph-engine": {
+          "listed_sonames": [
+            "ld-linux-x86-64.so.2",
+            "libasound.so.2",
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libm.so.6"
+          ],
+          "loader_list_exit": 0,
+          "entry": "reached",
+          "exit": 0,
+          "result": "printed product help"
+        }
+      },
+      "resolved_sonames": {
+        "/lib/x86_64-linux-gnu/libasound.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0",
+          "sha256": "40247a1edec481d7bbb229bbad85f3574448f689c3da7efc4768d4dcc7ef2dff"
+        },
+        "/lib64/ld-linux-x86-64.so.2": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14"
+        },
+        "/usr/lib/x86_64-linux-gnu/libc.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+          "sha256": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7"
+        },
+        "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+          "sha256": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee"
+        },
+        "/usr/lib/x86_64-linux-gnu/libm.so.6": {
+          "resolved_file": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+          "sha256": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8"
+        }
+      },
+      "window": {
+        "title": "Earph",
+        "width": 1024,
+        "height": 768,
+        "map_state": "IsViewable",
+        "window_pid_matched_product": true,
+        "software_gl": "llvmpipe requested",
+        "mapped_libraries": {
+          "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2": "bda779ea9e9ad234f60315477d7cfd0bdde861cd8ddd9df8cdaf62f18c4cec14",
+          "/usr/lib/x86_64-linux-gnu/libGL.so.1.7.0": "ef85065ae96bff373db8ed59e1f4a77191cae4411f3dd7128d14a4c34af18a18",
+          "/usr/lib/x86_64-linux-gnu/libGLX.so.0.0.0": "0754505cc97c5c2251aebc10b5ab6ccbb9ad02d765bee07115bc9c09daf13002",
+          "/usr/lib/x86_64-linux-gnu/libGLX_mesa.so.0.0.0": "864200bd459ead8a3027bedb768e1f7189b1526fc93ab5280b3edcad0cfc11fe",
+          "/usr/lib/x86_64-linux-gnu/libGLdispatch.so.0.0.0": "8c3dbc80a9e435d15bb6394f609f90b823175a92e9ca41133294b5b8fcac50b2",
+          "/usr/lib/x86_64-linux-gnu/libLLVM.so.21.1": "12dca1fc2d9f5d4ff35315fc2aa3a97b615b41ec6a71d3ce545efb62c075d902",
+          "/usr/lib/x86_64-linux-gnu/libX11-xcb.so.1.0.0": "6a9047ac83e4e1afb8032e62332aa449e7c6307c731f621054c9c0573a460899",
+          "/usr/lib/x86_64-linux-gnu/libX11.so.6.4.0": "badd43566333da97d916ab365c61227751d49cd5c0df5d49dabdbd67b8c6fd19",
+          "/usr/lib/x86_64-linux-gnu/libXau.so.6.0.0": "2b742de65acd00f154ed156720af66c0c0af9a58360ba041f25a41e2f775fab5",
+          "/usr/lib/x86_64-linux-gnu/libXcursor.so.1.0.2": "0d8321ceafa73ca8f3921221055051be4e4a2ad75aa59f946578182e1ca45832",
+          "/usr/lib/x86_64-linux-gnu/libXdmcp.so.6.0.0": "24beecbb0faf600d1a646b5edfc8c144da6f2965cb427598f4e17edc1285a733",
+          "/usr/lib/x86_64-linux-gnu/libXext.so.6.4.0": "9e358938dc783704b75a8a27f07b9a2cc7dfb7ff73fd05cbcfe634b8c2afc74a",
+          "/usr/lib/x86_64-linux-gnu/libXfixes.so.3.1.0": "04f371370ab65d552b214c9d57ac8b05c8fd9127b1bd55e29bd297f417241de0",
+          "/usr/lib/x86_64-linux-gnu/libXi.so.6.1.0": "05aeb2b462c5bd22e969a47c269c7fe0c77edd7bc1e89f3f0dead169f5df222c",
+          "/usr/lib/x86_64-linux-gnu/libXrender.so.1.3.0": "708d1c6a5d8aa5169d61e5b79973bf012047de0fb881d2836d44b3167a1a51a5",
+          "/usr/lib/x86_64-linux-gnu/libXxf86vm.so.1.0.0": "ed342de4e4469f5192d5a570b1da0a7ba42fa580b0bdae98b31715de006b2c7c",
+          "/usr/lib/x86_64-linux-gnu/libbsd.so.0.12.2": "c71b8a0d7e94c5e34f6c328c5dd1ba7f325d3300c97a54a7c69ef9a6c2caa8b3",
+          "/usr/lib/x86_64-linux-gnu/libc.so.6": "85e64f97e348786a8fb4d9f3d52fec289e2fb86bba20f0731dfe61990525e0f7",
+          "/usr/lib/x86_64-linux-gnu/libdrm.so.2.131.0": "c8be7d3863453898666977c12b0b392014a1c728d84215d885d574882d6e7b89",
+          "/usr/lib/x86_64-linux-gnu/libdrm_amdgpu.so.1.131.0": "edc5af5a40623befde7f1214950cb0046e04e9a39f925e6959e71f01d2d34d9c",
+          "/usr/lib/x86_64-linux-gnu/libdrm_intel.so.1.131.0": "b4efda864f3ff03ec175787fc83c330981cf3a50704127debb782c325055054e",
+          "/usr/lib/x86_64-linux-gnu/libedit.so.2.0.76": "438090e1cd463d9f89c9259ce9e99f229eae56c857b5e525d581e338f61aa1ce",
+          "/usr/lib/x86_64-linux-gnu/libelf-0.194.so": "f77db7b4cfa02c98aa5918caf1f02b6cf37a5998e2e5cc8e43e664dbb72c87fa",
+          "/usr/lib/x86_64-linux-gnu/libexpat.so.1.11.2": "2e5f66e2784c2746775567ff9916f6e7503182a8f1f2deb8ca729dfc1463849f",
+          "/usr/lib/x86_64-linux-gnu/libffi.so.8.2.0": "1a0dc86f787f73e025a6e521056360afcbe70f2a82cd808132fefc2b4ee95daa",
+          "/usr/lib/x86_64-linux-gnu/libgallium-26.0.8-1ubuntu0.3.so": "64c5508bb7167947f932c950d5e2d2c314f631fc3919de82f757c3769758b79f",
+          "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee",
+          "/usr/lib/x86_64-linux-gnu/libm.so.6": "1c488db6f4fe8cecb72456bc018de000b7a9b539c2994864b0416b5e8371b3d8",
+          "/usr/lib/x86_64-linux-gnu/libmd.so.0.1.0": "f115fa619f586e47ddfbec21bfd50069fbe5d21f388f8d9a07a984cb075d7efa",
+          "/usr/lib/x86_64-linux-gnu/libpciaccess.so.0.11.1": "d8cabd96e1a585bb48e13e8447ba72c6fe48735ba60f7c8c46b2763d45a2c400",
+          "/usr/lib/x86_64-linux-gnu/libsensors.so.5.0.0": "ed2a8c4a99433a3f4203f26d863aa46bfa3a60a596cccc93955ca778fed56d7c",
+          "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.35": "5bb0d21308f123b6ad46c6f35b42cedfcb8d6d439a53aa3dae04d880aaffdde3",
+          "/usr/lib/x86_64-linux-gnu/libtinfo.so.6.6": "085dbbe5dc38619276bdd0af37ae588969b1308baded09a2990ce8824a602912",
+          "/usr/lib/x86_64-linux-gnu/libxcb-dri3.so.0.1.0": "d2f0488a28a351718192c01bba15f60556f514db555dfbce9a132dedd1401e98",
+          "/usr/lib/x86_64-linux-gnu/libxcb-glx.so.0.0.0": "e58a788c3968ffd7e960451b9506054abfaf0deb0eab888955c9de948c2c7c7d",
+          "/usr/lib/x86_64-linux-gnu/libxcb-present.so.0.0.0": "085bc629d45125f8c3b0f09f9c37ee65d35b1ea55e1f047cffd6aef4ce218b5a",
+          "/usr/lib/x86_64-linux-gnu/libxcb-randr.so.0.1.0": "a9444026ba3c927a917ff5a0ce47318bed09ab8f9382fe231c72b33da4ec8bbc",
+          "/usr/lib/x86_64-linux-gnu/libxcb-shm.so.0.0.0": "58fcb847e2009affbd7eeb1f6d39949f29ccc153f230e0b0d23de00d2b5c1353",
+          "/usr/lib/x86_64-linux-gnu/libxcb-sync.so.1.0.0": "bf494083f05bc427135042b5cdaa5bf5fbe0886f34f611151dde0056257022c9",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xfixes.so.0.0.0": "37c933b3e89f66330a930207b3133ce5b2c7aade777c7711b70945cc7d4b2333",
+          "/usr/lib/x86_64-linux-gnu/libxcb-xkb.so.1.0.0": "8bd1f0d28e17c99b45c30f72fdc048c5ea511b359abe20a92c8da9c2d39d7bfe",
+          "/usr/lib/x86_64-linux-gnu/libxcb.so.1.1.0": "6af94be329e17e57f1cc0f5e4afb5bdfe669a5168accdc31b03274110b937b41",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0.13.1": "b6df348078e99c8ba85f4aa4203fecff6a1e3e2b668c5bc815f6dad686560c51",
+          "/usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.13.1": "8b7d244ea1df8b1c073069344f8c705bab90d6b6bcafb96f1c2eccc2312f4946",
+          "/usr/lib/x86_64-linux-gnu/libxml2.so.16.1.2": "302dfa1295c6f917758243ef0f118f7144026b51a5f5cd1610fba849c968f73b",
+          "/usr/lib/x86_64-linux-gnu/libxshmfence.so.1.0.0": "8b4406ff7f9f2b2830e6d135f9e7ffe991d32832b8fc3569fed189517b557d2b",
+          "/usr/lib/x86_64-linux-gnu/libz.so.1.3.1": "27fa6c6cb94fb5b099ead61758a300dbc392d1dbf307fff6c16a9b8e57fdc9de",
+          "/usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7": "060eeb79531d435306665fd78329d8a9dd579f95876c5960bb67937825362a80"
+        }
+      }
+    }
+  ],
+  "method": [
+    "Read the ELF interpreter, DT_NEEDED, undefined dynamic symbols and version-provider table from each unchanged package file. Compare each file hash and length with package.json.",
+    "Start a fresh platform-specific disposable container for each root with networking disabled, a read-only filesystem, all capabilities dropped and a non-root user. Mount only the candidate read-only. Use temporary local home, runtime and data directories. Override each image entrypoint with /bin/sh.",
+    "Run the root's own native loader with --list. Hash each resolved ordinary shared object. Run the real program with its own interpreter and observe the loader's transfer-of-control marker. A loader-list exit of zero can accompany missing symbol versions; record the product process status independently.",
+    "Use earph --help and earph-engine render-graph --help. Give earph-credential-helper credential-helper EOF through an anonymous pipe. Its actual entry point returns status 1 without opening a credential store.",
+    "Run the desktop first with both display protocols unset. Where available, start Xvfb inside the container with TCP listening disabled. Check the Earph window is viewable and that its X11 PID matches the packaged desktop; hash its mapped libraries.",
+    "The supplemental roots use exact public Ubuntu package payloads. Their manifests pin each URL path, version, byte length and SHA-256. Package scripts did not execute. Build the root using build-root, then pass its image ID and the candidate directory to run-root."
+  ],
+  "limits": [
+    "These observations apply to the four hashed x86_64 development binaries. The package declares its build source as unverified.",
+    "The Debian root uses the cached Music Assistant image filesystem. Its overridden entrypoint ran only the qualification script. Each Ubuntu base is an official amd64 container image.",
+    "A mapped private software window proves startup. This test did not exercise physical graphics, audio, controller attachment, credential storage, production installation, migration, signatures or rollback.",
+    "The project has not designated a minimum supported Linux release. This matrix describes observed startup and load failures across these exact roots."
+  ],
+  "private_x11_first_attempt": {
+    "outcome": "Xvfb accepted a local connection. The desktop entered the Winit X11 path, reported missing libXcursor.so.1 and exited 1. Xvfb had zero child windows.",
+    "base_and_other_packages": "Use ubuntu26-desktop.json with the following two packages removed.",
+    "removed_packages": [
+      "libxcursor1",
+      "libxfixes3"
+    ],
+    "local_image_id": "sha256:ccfd3112e399ec656e70cf3ec25c21baa4b1a52acfa974f0d1d2b3219128ee7c",
+    "supplement_tar_sha256": "ded9f29d1c3eb841d4db8bd2c31e32ae88d92a1d6b3b6e652d195a2d9d146ed5",
+    "transcript_sha256": "99f8e259e7d2426ed022e95ba2b9460678e6307508cdaa6c944c2d5b31636518",
+    "runner_sha256": "5ea776a1f26ae6899ccb1ceeafbf21de5f87254ab48e0a8a023a2ea3c9c3271b"
+  },
+  "ubuntu_archives": {
+    "gpgv_verified_public_signing_key": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+    "indexes": {
+      "jammy": {
+        "inrelease_sha256": "c14060cd8c6d625874dfcb9523a35a395bf4865c28b6b6a82569ef326fe92dc6",
+        "main_binary_amd64_packages_xz_sha256": "37cb57f1554cbfa71c5a29ee9ffee18a9a8c1782bb0568e0874b7ff4ce8f9c11"
+      },
+      "noble": {
+        "inrelease_sha256": "cdb2f31d809f589719a53c6ad15f255b27569c4059542ada282aaa21b8e164b0",
+        "main_binary_amd64_packages_xz_sha256": "2a6a199e1031a5c279cb346646d594993f35b1c03dd4a82aaa0323980dd92451"
+      },
+      "resolute": {
+        "inrelease_sha256": "45f95ce276cdba3e41870516a130e03c58b8b7a79e9546b0efe9e526d255740c",
+        "binary_amd64_packages_sha256": {
+          "main": "92eb335c0ed27983d41a5a0efdf0edce3e67bfa34e8e987af9df260ca72d9bf9",
+          "universe": "9c009342905706a05822f6e751f5b1ac34b687f054bfca9a0a652178445fc44c"
+        }
+      },
+      "resolute-updates": {
+        "inrelease_sha256": "46171cfbaa33748be34cf5c72da3dda91bfedf8b4ba39a748740a50e3c655330",
+        "binary_amd64_packages_sha256": {
+          "main": "93343ee25de2ce85d8c542d69579aed774d2a025d6c127cab40a3f317eabd44f",
+          "universe": "38ef798cba0e2dd7c382455e4e3e64ba2cc3ad35545147f5ad541814d2db6350"
+        }
+      }
+    },
+    "verification": "Verified archive InRelease signatures and the matching package index hashes. Matched the downloaded package sizes and SHA-256 values to distro package records before extracting each payload."
+  }
+}

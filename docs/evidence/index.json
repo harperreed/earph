@@ -2152,6 +2152,10 @@
       {
         "record": "docs/evidence/packaging/guest-restart-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/linux-package-runtime-abi-20261126.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -2741,6 +2745,10 @@
       },
       {
         "record": "docs/evidence/packaging/guest-restart-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/linux-package-runtime-abi-20261126.json",
         "scope": "scoped"
       }
     ],
