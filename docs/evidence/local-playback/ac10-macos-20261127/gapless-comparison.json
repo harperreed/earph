@@ -27,7 +27,9 @@
     "output": "Core Audio AudioQueue system route, 64-frame periods, 4096-frame buffer",
     "return": "phoaudio virtual duplex driver 0.1.0, stereo 48 kHz Float32 input and output, 512-frame device buffer",
     "recorder": "loopcheck run --record, bound to its compiled virtual driver UID",
-    "recorder_sha256": "545ae54f4a9a965dcb0ea2534ccfa0df58b3c2e1459eede4c8031a81e859fe80"
+    "recorder_sha256": "545ae54f4a9a965dcb0ea2534ccfa0df58b3c2e1459eede4c8031a81e859fe80",
+    "device_identity": "dev.phoaudio.driver.loopback",
+    "physical_output": false
   },
   "fixture": {
     "reference": "../ac10-linux-20261124/gapless-comparison.json",
@@ -100,7 +102,8 @@
           "archive_first_frame": 128,
           "frames": 64
         }
-      ]
+      ],
+      "graph_sha256": null
     },
     {
       "mode": "peq",
@@ -156,7 +159,8 @@
           "archive_first_frame": 320,
           "frames": 333
         }
-      ]
+      ],
+      "graph_sha256": "d6d8a20123d8f7a45d4735ae82efb71ecb4432452c36adc76cc2af92ebec5f4b"
     },
     {
       "mode": "convolution",
@@ -212,7 +216,8 @@
           "archive_first_frame": 781,
           "frames": 322
         }
-      ]
+      ],
+      "graph_sha256": "70845cdcd65ef41700dc3a57e82e6386dc0dcd44f92cb50f93e45f734b5e8bba"
     }
   ],
   "boundary_capture": {
@@ -221,5 +226,50 @@
     "frames": 1103,
     "encoding": "Signed 32-bit PCM, 48 kHz. Channels 1\u20132 contain the returned whole-file audio and channels 3\u20134 the returned split audio. The windows match the Linux archive sample-for-sample at signed 24-bit precision."
   },
-  "limits": "The output and return share one virtual device clock. Physical DAC joins and any acoustic or hardware claim remain unverified."
+  "limits": "The output and return share one virtual device clock. Physical DAC joins and any acoustic or hardware claim remain unverified.",
+  "commit": "ea3b64a44d870c43dd49ecd2748f6bc41b789cba",
+  "build_id": "b8552bced764f08cb1416cf25a8c86bbce6e3d667e1b572f28ae73c9229c3e55",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph 0.1.0 with phoaudio loopcheck at the recorded executable digest",
+  "started_at": "2026-11-27T23:13:14Z",
+  "finished_at": "2026-11-27T23:16:28Z",
+  "time_boundary": "File timestamps of virtual route observations immediately before and after the capture series, to one second.",
+  "fixture_sha256": [
+    "aabc7b9353e51c2cd3e479108b1ab9eeaf93330808907300e6472a8902bf337c",
+    "69058047759d0b8c3d9108429ac552d56e10721be44fab46247697cf476ac3eb",
+    "4b161432ad55cea256f870618b7ddfad2ac0f4cbd5f3cb225f0f109d9e299875"
+  ],
+  "graph_sha256": null,
+  "graph_hash_scope": "Each case reports its own graph. Bypass has no processing graph.",
+  "command": [
+    "earph-engine owner --runtime <private>",
+    "earph-engine request --runtime <private>",
+    "loopcheck run --record <capture.wav> --seconds 6 --times <callback-times.csv>"
+  ],
+  "expected_result": "All stereo samples match the unsplit return and the Linux reference. Both filter tails drain once and no recorder gaps, overlaps or overruns occur.",
+  "observed_result": "All six returns matched their aligned Linux reference. Bypass returned 8,199 frames. EQ returned 8,468 and FIR returned 8,457. Each split pair shared one output start and closed successfully.",
+  "artifacts": [
+    {
+      "path": "boundary-captures.wav",
+      "sha256": "7871855091eb0ddf8eaf1b1ebcdb136756bc9e01ba836e4a02baaabf76e670f8",
+      "bytes": 17692
+    },
+    {
+      "path": "aligned-returns.zip",
+      "sha256": "9945543556547b610c7be5ddcbb2911e60d5bca7b74cda5a0a204b9bc2c54ff5",
+      "bytes": 279232
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../../packaging/macos-listener-controls-20261127/verified.json",
+      "sha256": "bcdfdebe112ea2ef701edcfbff308af78ce64346771b534f50d6a51079d253e6",
+      "bytes": 6045
+    },
+    {
+      "path": "../ac10-linux-20261124/gapless-comparison.json",
+      "sha256": "367b8009e0796951843b420c53d227c3f9287c30a54843a288882b25fcbee3d3",
+      "bytes": 3641
+    }
+  ]
 }
