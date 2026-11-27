@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": ["SRC-01"],
+  "acceptance_ids": ["AC-15"],
+  "source_commit": "b6ee5a63f4dda0ed2720b3412f092d71238a5927",
+  "scope": "Explicitly selected IPv4 UPnP discovery on one macOS loopback interface, using the ordinary uninstalled owner.",
+  "platform": {"system": "macOS 27.2.1", "architecture": "arm64", "rustc": "1.98.1", "xcode": "27.2 (27B52)"},
+  "owner_sha256": "175046c43cc738528c92e2dee9682db629ad9468ac8da4f600dafbd7266be805",
+  "verification": {
+    "baseline": "The previous owner parser did not accept the selected-interface option. A separate regression caught the previous public method returning InvalidInput instead of Unsupported.",
+    "kernel": "Both production sockets reported the requested lo0 index. The sender reported 127.0.0.1 for the outgoing multicast interface. A real received datagram failed admission against a different expected index.",
+    "negative": "An unowned address on lo0 and a nonexistent index both failed socket acquisition. The owner refused missing index and index without discovery. The existing no-index library method returned Unsupported.",
+    "end_to_end": "An actual private owner answered M-SEARCH from its loopback port 1900. The identity in its reply matched the HTTP description fetched from the announced address. It stayed idle and muted without output consent and exited successfully after guarded shutdown.",
+    "tests": "Five native SSDP tests, the native owner parser test, strict all-target engine/network Clippy, the dependency inventory and the regenerated SBOM passed. The two added nix features use the already-pinned package and preserve the existing notices.",
+    "working_source": "SHA-256 manifests of the changed product and test sources plus Cargo.lock matched between the native checkout and the source commit."
+  },
+  "reproduce": [
+    "On macOS run cargo test --locked -p earph-network --lib upnp::ssdp and cargo test --locked -p earph-engine --bin earph-engine selected_discovery.",
+    "Build earph-engine. In private scratch, record the verified lo0 index in a text file as 'lo0 index N'. Supply a fresh private scratch directory for owner runtimes.",
+    "Run node private-owner.mjs ENGINE_PATH INDEX_FILE SCRATCH_DIRECTORY. The client sends its M-SEARCH at multicast TTL zero on 127.0.0.1. The owner's send and receive sockets stay bound to lo0."
+  ],
+  "digests": {
+    "local_native_input_manifest_sha256": "3d09498a8c02bfded49b7b709aba5d8d8f03c32bf1205200bdd0428c93dea67c",
+    "owner_check_log_sha256": "b21ccc38cd77797abe6a0dff5aa2d32cde09e94ff338987e154d4d635d981ef4",
+    "owner_operator_sha256": "c9c39f09162e297bc0f9600db8725ec766679753df7ee8411700f0d567050dbd"
+  },
+  "limits": [
+    "One actual loopback interface. The mismatch check changed the expected metadata index while the datagram arrived on lo0. No second network adapter participated.",
+    "External Music Assistant and independent-controller interoperability on macOS, genuine two-interface isolation, production package behavior and physical audio remain outside this record."
+  ]
+}
