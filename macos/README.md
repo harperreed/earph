@@ -1,9 +1,19 @@
 # Earph for macOS
 
-This frontend uses SwiftUI windows and AppKit text controls.
-Rust owns the Engine connection, command fencing, review gates, and cleanup.
+Earph Native is the compact SwiftUI music player. The desktop controller also uses SwiftUI and provides the full setup and diagnostic screens.
+Both use the same Rust engine for the queue, output, volume, and playback.
 
-## Play a local file
+## Listen with Earph Native
+
+Choose **Add folder…** or drop an album folder onto the window. Open **Output** and choose your speakers, headphones, or DAC.
+Choosing the device gives Earph permission to play there. Press **Play** to start the music.
+If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
+Open **Signal** to inspect the audio path. Double-click a playlist row to play it, or press Space to play or pause.
+
+Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.
+Set `EARPH_RUNTIME` to use a different private directory.
+
+## Play a local file in the desktop controller
 
 1. Choose **Open…** or press Command-O to add audio files.
 2. Choose **Play** in the toolbar. An empty selection starts the first queued file.
@@ -36,8 +46,14 @@ Keep explicit buffer choices when they suit the selected output.
 
 ## Build and check
 
-Build the generated desktop UniFFI bindings before compiling the app.
-The repository packaging script supplies the generated module and static library.
+On a Mac, build and test Earph Native with a fresh output directory:
+
+```sh
+scripts/build-macos-desktop --listener --check --output "$PWD/target/native-listener"
+```
+
+The script builds the Rust engine and generates the UniFFI bindings used by Swift.
+Omit `--listener` to build the full desktop controller.
 
 Run the native control contract without the Engine:
 
