@@ -29,11 +29,19 @@ const SERVER: &str = concat!(
 );
 const UDN_FILE: &str = "renderer-udn";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Discovery {
+    Disabled,
+    Address,
+    #[cfg(target_os = "macos")]
+    Indexed(std::num::NonZeroU32),
+}
+
 /// Explicit library configuration. An owner binds no renderer without one.
 pub struct RendererConfiguration {
     address: SocketAddrV4,
     identity: DeviceIdentity,
-    discovery: bool,
+    discovery: Discovery,
 }
 
 impl RendererConfiguration {
@@ -48,26 +56,41 @@ impl RendererConfiguration {
         Ok(Self {
             address,
             identity,
-            discovery: false,
+            discovery: Discovery::Disabled,
         })
+    }
+    /// Opts in to SSDP on the selected Darwin interface index and configured IPv4 address.
+    #[cfg(target_os = "macos")]
+    pub fn with_discovery_index(mut self, index: std::num::NonZeroU32) -> Self {
+        self.discovery = Discovery::Indexed(index);
+        self
     }
     /// Also advertises and answers SSDP on the selected interface.
     pub fn with_discovery(mut self) -> Self {
-        self.discovery = true;
+        self.discovery = Discovery::Address;
         self
     }
     /// Binds the listener and reports what it serves.
     /// Discovery acquires its sockets before the listener serves any request.
     pub(crate) fn bind(self) -> Result<(HttpSurface, RendererListener), EngineError> {
-        let (discovery, advertised) = (self.discovery, self.identity.clone());
+        let discovery = self.discovery;
+        let advertised = self.identity.clone();
         let mut discovery_failed = false;
         let surface = HttpSurface::bind_with_discovery(self.address, self.identity, |address| {
-            if !discovery {
+            if discovery == Discovery::Disabled {
                 return Ok(None);
             }
             Advertisement::new(address, advertised)
                 .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
                 .and_then(|advertisement| {
+                    #[cfg(target_os = "macos")]
+                    if let Discovery::Indexed(index) = discovery {
+                        return SsdpEndpoint::bind_selected_multicast(
+                            advertisement,
+                            DISCOVERY_TTL,
+                            index,
+                        );
+                    }
                     SsdpEndpoint::bind_multicast(advertisement, DISCOVERY_TTL)
                 })
                 .map(Some)
@@ -88,7 +111,7 @@ impl RendererConfiguration {
         })?;
         let listener = RendererListener {
             address: surface.local_addr(),
-            discovery,
+            discovery: discovery != Discovery::Disabled,
         };
         Ok((surface, listener))
     }
@@ -97,7 +120,7 @@ impl RendererConfiguration {
 /// The renderer that the owner command line selects with `--renderer-listen`.
 pub struct RendererListen {
     address: SocketAddrV4,
-    discovery: bool,
+    discovery: Discovery,
 }
 
 impl RendererListen {
@@ -112,8 +135,14 @@ impl RendererListen {
                 ErrorCode::AssetInvalid,
                 "--renderer-listen needs one concrete IPv4 address and port, such as 192.0.2.10:49152",
             ))?,
-            discovery,
+            discovery: if discovery { Discovery::Address } else { Discovery::Disabled },
         })
+    }
+    /// Opts in to SSDP on the selected Darwin interface index and configured IPv4 address.
+    #[cfg(target_os = "macos")]
+    pub fn with_discovery_index(mut self, index: std::num::NonZeroU32) -> Self {
+        self.discovery = Discovery::Indexed(index);
+        self
     }
     /// Builds the configuration with this runtime's stable device identity.
     /// Also returns a newly created UDN. Store it once the renderer has started.
@@ -124,10 +153,9 @@ impl RendererListen {
         let (udn, created) = device_udn(runtime)?;
         let configuration = RendererConfiguration::new(self.address, &udn, DEVICE_NAME, SERVER)?;
         Ok((
-            if self.discovery {
-                configuration.with_discovery()
-            } else {
-                configuration
+            RendererConfiguration {
+                discovery: self.discovery,
+                ..configuration
             },
             created.then_some(udn),
         ))

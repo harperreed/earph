@@ -17,7 +17,7 @@ use std::{
 
 const MAX_BYTES: u64 = 1_048_576;
 const USAGE: &str = "\
-usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-listen IPV4:PORT [--renderer-discovery]] [--sendspin-server URL --server-key KEY [CREDENTIAL_OPTIONS]]
+usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-listen IPV4:PORT [--renderer-discovery [--renderer-interface-index INDEX]]] [--sendspin-server URL --server-key KEY [CREDENTIAL_OPTIONS]]
        earph-engine request --runtime ABSOLUTE_PRIVATE_DIRECTORY
        earph-engine import-fir --runtime ABSOLUTE_PRIVATE_DIRECTORY FILE
        earph-engine measure-capture --help
@@ -28,7 +28,9 @@ usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-liste
         Name the address of one interface; 0.0.0.0 and host names are refused. Port 0 picks a free port.
         A controller acts only after a local renderer.grants.replace command names its address.
   --renderer-discovery
-        Also announce the renderer by SSDP multicast on that interface. Linux only.
+        Also announce the renderer by SSDP multicast on that interface.
+  --renderer-interface-index INDEX
+        Required with discovery on macOS. Use the index of the selected IPv4 interface.
   --sendspin-server ws://IP:PORT/PATH --server-key KEY
         Enable Sendspin for one paired server. A controller must explicitly start playback.
         KEY is the 43-character unpadded URL-safe base64 server public key.
@@ -39,6 +41,7 @@ usage: earph-engine owner --runtime ABSOLUTE_PRIVATE_DIRECTORY [--renderer-liste
 struct OwnerOptions {
     listen: Option<String>,
     discovery: bool,
+    interface_index: Option<String>,
     server: Option<String>,
     key: Option<String>,
     helper: Option<String>,
@@ -56,6 +59,7 @@ fn owner_options(options: &[std::ffi::OsString]) -> Option<OwnerOptions> {
                 parsed.discovery = true;
                 continue;
             }
+            "--renderer-interface-index" => &mut parsed.interface_index,
             "--renderer-listen" => &mut parsed.listen,
             "--sendspin-server" => &mut parsed.server,
             "--server-key" => &mut parsed.key,
@@ -137,8 +141,31 @@ fn execute() -> Result<u8, EngineError> {
         return Ok(2);
     };
     // Refuse an unclear renderer choice before this process touches the runtime.
+    if options.interface_index.is_some() && (!cfg!(target_os = "macos") || !options.discovery) {
+        return Err(EngineError::new(
+            ErrorCode::AssetInvalid,
+            "--renderer-interface-index requires macOS renderer discovery",
+        ));
+    }
     let renderer = match (options.listen, options.discovery) {
-        (Some(listen), discovery) => Some(RendererListen::parse(&listen, discovery)?),
+        (Some(listen), discovery) => {
+            let renderer = RendererListen::parse(&listen, discovery)?;
+            #[cfg(target_os = "macos")]
+            let renderer = if discovery {
+                let index = options
+                    .interface_index
+                    .as_deref()
+                    .and_then(|s| s.parse().ok())
+                    .ok_or(EngineError::new(
+                        ErrorCode::AssetInvalid,
+                        "macOS discovery requires a positive --renderer-interface-index",
+                    ))?;
+                renderer.with_discovery_index(index)
+            } else {
+                renderer
+            };
+            Some(renderer)
+        }
         (None, true) => {
             return Err(EngineError::new(
                 ErrorCode::AssetInvalid,
@@ -294,5 +321,24 @@ fn main() -> ExitCode {
             );
             ExitCode::from(3)
         }
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod selected_discovery_tests {
+    #[test]
+    fn the_owner_accepts_an_explicit_discovery_interface_index() {
+        let args = [
+            "--renderer-listen",
+            "127.0.0.1:0",
+            "--renderer-discovery",
+            "--renderer-interface-index",
+            "1",
+        ]
+        .map(std::ffi::OsString::from);
+        assert!(
+            super::owner_options(&args).is_some(),
+            "the selected interface must be expressible through the ordinary owner command"
+        );
     }
 }
