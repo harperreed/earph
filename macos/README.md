@@ -5,6 +5,9 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 
 ## Listen with Earph Native
 
+On Apple silicon with macOS 26 or later, unzip the [native player preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-334cccbd.zip) and open **Earph Native.app**.
+This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-swift-listener-20261127/listener-playing.png) · [Mac verification](../docs/evidence/packaging/macos-swift-listener-20261127/verified.json)
+
 Choose **Add folder…** or drop an album folder onto the window. Open **Output** and choose your speakers, headphones, or DAC.
 Choosing the device gives Earph permission to play there. Press **Play** to start the music.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
@@ -53,7 +56,13 @@ scripts/build-macos-desktop --listener --check --output "$PWD/target/native-list
 ```
 
 The script builds the Rust engine and generates the UniFFI bindings used by Swift.
-Omit `--listener` to build the full desktop controller.
+To package the native build, run:
+
+```sh
+scripts/package-macos-listener --build "$PWD/target/native-listener" --output "$PWD/target/Earph-Native.zip"
+```
+
+Omit `--listener` from the build command to build the full desktop controller.
 
 Run the native control contract without the Engine:
 
