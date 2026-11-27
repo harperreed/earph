@@ -749,6 +749,8 @@ pub(crate) use required_lead_time_ms;
 /// The lead time that the player declares before any device latency.
 /// The server must send each chunk this far ahead of its timestamp. Admitted, not measured.
 pub const REQUIRED_LEAD_TIME_MS: u64 = required_lead_time_ms!();
+/// Base player buffer before device and processing latency.
+pub(crate) const MIN_BUFFER_MS: u32 = 200;
 
 /// Returns the longest buffer, in frames, of an output that gets no write bound.
 /// Such an output takes scheduled audio until its buffer is full, and a full clear leaves all of it to play on.
@@ -807,6 +809,12 @@ impl LatencyAdmission {
     /// The schedule writes each chunk that much earlier, so the server must send it that much earlier.
     pub fn lead_time_ms(self) -> u64 {
         self.lead_time_ms
+    }
+    /// Leaves space in the declared server buffer for this device and the base buffer.
+    pub(crate) fn max_processing_delay_frames(self, sample_rate: u32) -> u64 {
+        let available_ms = u64::from(earph_sendspin::player::MAX_MIN_BUFFER_MS - MIN_BUFFER_MS)
+            .saturating_sub(self.lead_time_ms);
+        available_ms * u64::from(sample_rate) / 1000
     }
 }
 

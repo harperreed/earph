@@ -144,6 +144,9 @@ impl PlayerCommand {
         })
     }
 }
+/// Largest minimum buffer the player can declare to the server.
+pub const MAX_MIN_BUFFER_MS: u32 = 5000;
+
 /// Numeric player state only. Engine must independently establish availability and authority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerState {
@@ -160,7 +163,7 @@ impl PlayerState {
         min_buffer_ms: u32,
     ) -> Result<Self, PlayerError> {
         if output_delay_ms > 5000
-            || min_buffer_ms > 5000
+            || min_buffer_ms > MAX_MIN_BUFFER_MS
             || required_lead_time_ms > MAX_TIME_US as u64
         {
             return Err(PlayerError::NumericRange);

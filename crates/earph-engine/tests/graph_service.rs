@@ -203,6 +203,49 @@ mod graph {
     }
 
     #[test]
+    fn a_retired_sendspin_source_releases_its_last_observation_off_the_render_thread() {
+        use earph_core::{
+            network_source::SourceFormatFact,
+            sendspin_source::{SendspinSourceObservation, SendspinTransportPhase},
+        };
+        let mut state = crate::snapshot();
+        let observed = state.observation.pcm().unwrap();
+        let format = observed.format;
+        let input = SendspinGraphInput {
+            format,
+            backend: Arc::new(observed.backend.clone().unwrap()),
+            generation: Arc::new(AtomicU64::new(1)),
+            observed_generation: 1,
+            source_bytes: 0,
+            max_processing_delay_frames: 230400,
+        };
+        let generation = input.generation.clone();
+        let mut stream = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 128);
+        stream.received_format = SourceFormatFact::known(format);
+        stream.output_format = SourceFormatFact::known(format);
+        state.observation = stream.into();
+        state.source = Some(earph_core::control::SourceKind::Sendspin);
+        let request = crate::request(&state, serde_json::json!({"kind":"bypass"}));
+        let mut service = GraphService::spawn(None).unwrap();
+        service
+            .submit_with_input(request, state, crate::active_source(), Some(input))
+            .unwrap();
+        let pipeline = crate::completion(&mut service)
+            .result
+            .unwrap()
+            .pipeline
+            .unwrap()
+            .activate();
+        assert!(pipeline.matches_sendspin(&generation));
+        generation.store(2, Ordering::Release);
+        assert!(pipeline.sendspin_restarted());
+        drop(generation);
+        let (_, count) = crate::allocations::tracked(|| drop(pipeline));
+        assert_eq!((count.allocations, count.frees), (0, 0));
+        crate::retired(&service);
+    }
+
+    #[test]
     fn admission_waits_for_retirement_acknowledgement() {
         let state = crate::snapshot();
         let request = crate::request(&state, serde_json::json!({"kind":"bypass"}));

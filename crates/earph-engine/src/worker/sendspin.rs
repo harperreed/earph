@@ -35,7 +35,7 @@ pub(super) const GRAPH_SOURCE_CHANGED: EngineError = EngineError::new(
 /// The declared lead adds the applied device latency of the opened output.
 const REQUIRED_LEAD_TIME_MS: u64 = crate::sendspin_schedule::REQUIRED_LEAD_TIME_MS;
 /// The server should keep this much audio queued at the player. Admitted, not measured.
-const MIN_BUFFER_MS: u32 = 200;
+const MIN_BUFFER_MS: u32 = crate::sendspin_schedule::MIN_BUFFER_MS;
 const SAMPLE_RATE_HZ: u32 = 48000;
 /// Idle silence keeps this many periods in the output, and at least `IDLE_DEPTH_MIN_MS`.
 /// Core Audio starts after two accepted periods. Its hardware route fails when a callback finds less than one.
@@ -310,6 +310,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     /// A stream restart or replacement output invalidates every outstanding preview.
     graph_generation: Arc<AtomicU64>,
     pipeline: Option<PreparedPipeline>,
+    processing: Option<SendspinProcessingObservation>,
     connection_epochs: Epochs,
     period: PcmBlock,
     /// The frame range of `period` that the output has not accepted yet.
@@ -480,6 +481,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             backend: output.observation().map(Arc::new),
             graph_generation: Arc::new(AtomicU64::new(0)),
             pipeline: None,
+            processing: None,
             connection_epochs: epochs,
             output,
             period,
@@ -562,6 +564,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             generation: self.graph_generation.clone(),
             observed_generation: generation,
             source_bytes: source_bytes as u64,
+            max_processing_delay_frames: self
+                .device_latency()
+                .0
+                .max_processing_delay_frames(SAMPLE_RATE_HZ),
         })
     }
 
@@ -646,6 +652,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             format: preview.source_format,
             activation_frame: self.submitted_frames,
         };
+        let graph_epoch = settings.snapshot.graph_epoch.checked_add(1).ok_or(BUDGET)?;
         pipeline.reset(activation.epochs).map_err(render_error)?;
         // The native client and the server connection keep their original epochs.
         // A partially written period belongs to the old graph. Silence its remaining frames.
@@ -653,6 +660,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             silence_period_suffix(&mut self.period, offset)?;
         }
         self.pipeline = Some(pipeline.activate());
+        self.processing = Some(SendspinProcessingObservation {
+            graph_epoch,
+            saturation_count: 0,
+        });
         self.settings = settings;
         self.set_gain()?;
         self.state = state;
@@ -700,6 +711,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         {
             let epochs = render.graph().epochs().next_stream()?;
             render.reset(epochs).map_err(render_error)?;
+            if let Some(processing) = &mut self.processing {
+                processing.saturation_count = 0;
+            }
             let (gain, ramp) = gain_target(&self.settings.snapshot);
             render.set_gain_target(gain, ramp).map_err(render_error)?;
         }
@@ -720,9 +734,13 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             header.frame_position,
             frames as u64,
         )?;
-        render
+        let report = render
             .process(&self.period, 0, frames)
             .map_err(render_error)?;
+        let processing = self.processing.as_mut().ok_or(FAILED)?;
+        processing.saturation_count = processing
+            .saturation_count
+            .saturating_add(report.saturation_count);
         for index in 0..frames * 2 {
             let sample = render.period().integer_sample(index).ok_or(FAILED)?;
             self.period.set_integer_sample(index, sample)?;
@@ -800,6 +818,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             } else {
                 SourceFormatFact::known(self.period.header().format)
             },
+            processing: self
+                .processing
+                .filter(|_| phase == SendspinTransportPhase::Streaming),
             timing: SendspinTiming {
                 qualification: match facts.qualification {
                     Qualification::Unqualified => SendspinTimingQualification::Unqualified,
@@ -1354,7 +1375,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     /// Puts idle silence into the period when a live stream has no audio due and the output runs low.
     /// A stream end suspends the output, so nothing feeds it between streams.
-    /// Idle silence bypasses the gain, so a ramp still starts with the first scheduled frame.
+    /// The direct path keeps its gain ramp for scheduled audio. A graph can emit delayed audio here.
     fn idle(&mut self) -> Result<bool, EngineError> {
         if !self.reducer.timeline.stream_active() {
             return Ok(false);

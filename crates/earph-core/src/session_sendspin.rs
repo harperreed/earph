@@ -14,6 +14,19 @@ const BUSY: EngineError = EngineError::new(
     "wait for the earlier Sendspin connection to disconnect",
 );
 
+fn supports_graph(
+    graph: &crate::graph::GraphDocument,
+    processing: crate::graph::GraphProcessingRequest,
+) -> bool {
+    matches!(
+        processing,
+        crate::graph::GraphProcessingRequest::Float64 { .. }
+    ) && graph
+        .nodes
+        .iter()
+        .all(|node| !matches!(node.kind, crate::graph::NodeKind::Src { .. }))
+}
+
 impl Session {
     /// Records that this owner was launched with a Sendspin server configuration.
     pub fn enable_sendspin(&mut self) {
@@ -60,14 +73,7 @@ impl Session {
             }
             Command::GraphValidate { graph, processing }
             | Command::GraphPrepare { graph, processing } => {
-                if !matches!(
-                    processing,
-                    crate::graph::GraphProcessingRequest::Float64 { .. }
-                ) || graph
-                    .nodes
-                    .iter()
-                    .any(|node| matches!(node.kind, crate::graph::NodeKind::Src { .. }))
-                {
+                if !supports_graph(graph, *processing) {
                     return Err(EngineError::new(
                         ErrorCode::FidelityPolicyConflict,
                         "Sendspin requires a same-rate floating-point PCM graph",
@@ -139,16 +145,24 @@ impl Session {
                 "explicit takeover required",
             ));
         }
-        // A configured pipeline would block unmute for the whole session.
+        // A compatible saved filter can be installed once the new stream declares its format.
         let outgoing_renderer = self
             .network
             .active
             .as_ref()
             .is_some_and(|source| self.renderer_owns_active_source(&source.binding));
-        if self.graph.configured.is_some() || (self.graph.active.is_some() && !outgoing_renderer) {
+        if self
+            .graph
+            .configured
+            .as_ref()
+            .is_some_and(|intent| !supports_graph(&intent.graph, intent.processing))
+            || (self.graph.active.is_some()
+                && !outgoing_renderer
+                && self.state.source != Some(SourceKind::Sendspin))
+        {
             return Err(EngineError::new(
                 ErrorCode::FidelityPolicyConflict,
-                "Sendspin cannot run with a PCM pipeline",
+                "Sendspin requires compatible same-rate processing",
             ));
         }
         let session_id = command.session_id.clone().ok_or(STALE)?;
@@ -297,6 +311,7 @@ impl Session {
             return;
         };
         connection.open = false;
+        self.graph.active = None;
         // A command that has not left never reaches the server of an ended session.
         connection.upstream.clear();
         if let Some(observation) = &mut connection.observation {

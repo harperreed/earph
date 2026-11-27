@@ -417,7 +417,7 @@ pub(super) struct MeasuredPlaybackFacts<'a> {
     output_peak: Option<f64>,
     backend_delay_frames: Option<u64>,
     backend: Option<&'a BackendObservation>,
-    processing: Option<&'a PlaybackProcessingObservation>,
+    saturation_count: Option<u64>,
     load: PlaybackLoad,
 }
 
@@ -892,6 +892,28 @@ impl Session {
             .map(|admission| admission.domain)
     }
     fn measured_playback_facts(&self) -> Option<MeasuredPlaybackFacts<'_>> {
+        if let Some(p) = self.state.observation.sendspin() {
+            let active = self.graph.active.as_ref()?;
+            let processing = p.processing?;
+            let format = p.received_format.format?;
+            if p.phase != crate::sendspin_source::SendspinTransportPhase::Streaming
+                || processing.graph_epoch != self.state.graph_epoch
+                || p.output_format.format != Some(format)
+                || active.source_format != format
+            {
+                return None;
+            }
+            return Some(MeasuredPlaybackFacts {
+                format,
+                modified: true,
+                input_peak: None,
+                output_peak: None,
+                backend_delay_frames: None,
+                backend: None,
+                saturation_count: Some(processing.saturation_count),
+                load: PlaybackLoad::unsupported(),
+            });
+        }
         if let Some(p) = self.state.observation.network() {
             Some(MeasuredPlaybackFacts {
                 format: p.format,
@@ -900,7 +922,7 @@ impl Session {
                 output_peak: p.output_peak,
                 backend_delay_frames: p.backend_delay_frames,
                 backend: p.backend.as_ref(),
-                processing: p.processing.as_ref(),
+                saturation_count: p.processing.as_ref().map(|p| p.saturation_count),
                 load: p.load,
             })
         } else {
@@ -911,7 +933,7 @@ impl Session {
                 output_peak: p.output_peak,
                 backend_delay_frames: p.backend_delay_frames,
                 backend: p.backend.as_ref(),
-                processing: p.processing.as_ref(),
+                saturation_count: p.processing.as_ref().map(|p| p.saturation_count),
                 load: p.load,
             })
         }

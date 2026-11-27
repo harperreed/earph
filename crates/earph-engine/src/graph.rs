@@ -84,6 +84,7 @@ pub struct GraphSuccess {
 }
 
 struct Payload {
+    sendspin: Option<SendspinGraphInput>,
     preview: Arc<GraphPreview>,
     _intent: Arc<GraphIntent>,
     mode: Mode,
@@ -110,17 +111,20 @@ enum Mode {
 /// This owner never frees graph storage on the playback worker.
 pub struct PreparedPipeline {
     payload: Option<Box<Payload>>,
-    sendspin: Option<SendspinGraphInput>,
     handoff: Arc<ReturnSlot>,
     candidate: bool,
 }
 impl PreparedPipeline {
     pub(crate) fn sendspin_restarted(&self) -> bool {
-        self.sendspin.as_ref().is_some_and(|bound| !bound.current())
+        self.payload
+            .as_ref()
+            .and_then(|p| p.sendspin.as_ref())
+            .is_some_and(|bound| !bound.current())
     }
     pub(crate) fn matches_sendspin(&self, generation: &Arc<AtomicU64>) -> bool {
-        self.sendspin
+        self.payload
             .as_ref()
+            .and_then(|p| p.sendspin.as_ref())
             .is_some_and(|bound| Arc::ptr_eq(&bound.generation, generation) && bound.current())
     }
     pub fn preview(&self) -> &Arc<GraphPreview> {
@@ -229,6 +233,7 @@ pub(crate) struct SendspinGraphInput {
     pub observed_generation: u64,
     /// Reserved transport and decoded-timeline storage, excluding the output and period.
     pub source_bytes: u64,
+    pub max_processing_delay_frames: u64,
 }
 
 impl SendspinGraphInput {
@@ -389,7 +394,8 @@ impl GraphService {
                 } else if let Ok(success) = &mut completion.result
                     && let Some(pipeline) = &mut success.pipeline
                 {
-                    pipeline.sendspin = completion.sendspin.take();
+                    pipeline.payload.as_mut().expect("owned pipeline").sendspin =
+                        completion.sendspin.take();
                 }
                 self.cancellation = None;
                 if completion.result.as_ref().is_err()
@@ -1063,6 +1069,16 @@ fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphD
     let plan = earph_dsp::compile_with_asset_admission(&request.intent.graph, &context, &resolved)
         .map_err(compiler_error)?;
     check()?;
+    if sendspin
+        .as_ref()
+        .is_some_and(|input| plan.latency_frames() > input.max_processing_delay_frames)
+    {
+        return Err(EngineError::new(
+            ErrorCode::ResourceBudgetExceeded,
+            "graph and device latency exceed the Sendspin server buffer",
+        )
+        .into());
+    }
     if !float
         && (plan.preservation() != PreservationDecision::RetainInteger
             || !plan.transformations().is_empty())
@@ -1229,6 +1245,7 @@ fn retained_pipeline(
     }
     let pipeline_bytes = preview.resources.pipeline_bytes;
     let payload = Box::new(Payload {
+        sendspin: None,
         preview: preview.clone(),
         _intent: request.intent.clone(),
         mode,
@@ -1242,7 +1259,6 @@ fn retained_pipeline(
         preview,
         pipeline: Some(PreparedPipeline {
             payload: Some(payload),
-            sendspin: None,
             handoff,
             candidate: true,
         }),

@@ -3814,7 +3814,7 @@ pub(crate) mod tests {
         release: Receiver<()>,
     }
     #[cfg(target_os = "linux")]
-    struct PreparationRelease(Option<SyncSender<()>>);
+    pub(crate) struct PreparationRelease(Option<SyncSender<()>>);
     #[cfg(target_os = "linux")]
     impl Drop for PreparationRelease {
         fn drop(&mut self) {
@@ -3842,6 +3842,29 @@ pub(crate) mod tests {
             PreparationRelease(Some(release)),
         )
     }
+    #[cfg(target_os = "linux")]
+    pub(crate) fn fill_ordinary_queue(worker: &mut Worker) -> PreparationRelease {
+        let (playback, _, _) = prepared_nonzero_frames(257);
+        let settings = playback.settings.clone();
+        let entries = playback.view.lock().unwrap().owned_entries();
+        drop(playback);
+        worker.view.lock().unwrap().replace_entries(entries.clone());
+        let (gate, reached, release) = preparation_gate();
+        worker.send(Action::PausePreparation(gate)).unwrap();
+        worker
+            .send(Action::Start {
+                settings: settings.clone(),
+                entries,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        reached.recv_timeout(Duration::from_secs(5)).unwrap();
+        while worker.has_capacity_for(false, 1) {
+            worker.send(Action::Settings(settings.clone())).unwrap();
+        }
+        release
+    }
+
     #[cfg(target_os = "linux")]
     pub(super) fn install_preparation_gate(gate: PreparationGate) {
         PREPARATION_GATE.with(|slot| assert!(slot.borrow_mut().replace(gate).is_none()));

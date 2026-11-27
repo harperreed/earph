@@ -84,7 +84,7 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 15] = [
+                let cases: [(&str, fn()); 16] = [
                     (
                         "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
                         upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
@@ -92,6 +92,10 @@ mod linux {
                     (
                         "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
                         an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again,
+                    ),
+                    (
+                        "rejects_filter_latency_beyond_the_server_buffer_without_stopping",
+                        rejects_filter_latency_beyond_the_server_buffer_without_stopping,
                     ),
                     (
                         "applies_a_same_rate_fir_to_scheduled_audio",
@@ -512,6 +516,25 @@ mod linux {
             assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
             reply["receipt"]["result"]["value"].clone()
         }
+        fn graph_command(&self, peer: &mut peer::PlayerPeer, id: &str, payload: &Value) -> Value {
+            let receipt = self.graph_receipt(peer, id, payload);
+            assert_eq!(receipt["status"], "applied", "{receipt}");
+            receipt
+        }
+        fn graph_receipt(&self, peer: &mut peer::PlayerPeer, id: &str, payload: &Value) -> Value {
+            let before = self.state();
+            let request = json!({"schema_version":1,"request_id":id,"zone_id":"main",
+                "owner_id":before["owner_id"],"session_id":before["session_id"],
+                "expected_revision":before["revision"],"payload":payload});
+            let first = self.send(&request);
+            assert_eq!(first["receipt"]["status"], "accepted", "{first}");
+            let mut receipt = Value::Null;
+            peer.serve_until(id, || {
+                receipt = self.send(&request)["receipt"].take();
+                receipt["status"] != "accepted"
+            });
+            receipt
+        }
         fn state(&self) -> Value {
             self.query("state.get")
         }
@@ -813,16 +836,16 @@ mod linux {
         }
     }
 
-    fn attenuation_fir(bench: &Bench, method: &str) -> Value {
+    fn one_tap_fir(bench: &Bench, method: &str, coefficient: f64) -> Value {
         let path = bench.directory.join("attenuation.wav");
-        // Stereo, one 64-bit float tap per channel: the candidate would halve the signal.
+        // Stereo, one 64-bit float tap per channel.
         let mut fir = b"RIFF4\0\0\0WAVEfmt \x10\0\0\0\x03\0\x02\0".to_vec();
         fir.extend(48000_u32.to_le_bytes());
         fir.extend(768000_u32.to_le_bytes());
         fir.extend([16, 0, 64, 0]);
         fir.extend(b"data\x10\0\0\0");
-        fir.extend(0.5_f64.to_le_bytes());
-        fir.extend(0.5_f64.to_le_bytes());
+        fir.extend(coefficient.to_le_bytes());
+        fir.extend(coefficient.to_le_bytes());
         fs::write(&path, fir).unwrap();
         let asset =
             earph_engine::assets::import_via_owner(&bench.directory.join("rt"), &path).unwrap();
@@ -838,29 +861,62 @@ mod linux {
             "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}})
     }
 
+    fn rejects_filter_latency_beyond_the_server_buffer_without_stopping() {
+        let bench = Bench::gated(true);
+        let mut payload = one_tap_fir(&bench, "graph.prepare", 0.5);
+        let mut peer = bench.connect("buffer-budget");
+        peer.start_stream();
+        bench.serve(&mut peer, "the owner receives the stream format", |bench| {
+            bench.state()["sendspin_playback"]["received_format"]["format"].is_object()
+        });
+        // 4,800 ms plus the base 200 ms fits the server state. One extra frame does not.
+        payload["graph"]["nodes"][1]["kind"] = json!({"kind":"delay","delay_frames":230400});
+        payload["method"] = json!("graph.validate");
+        bench.graph_command(&mut peer, "maximum-lead", &payload);
+        payload["method"] = json!("graph.prepare");
+        payload["graph"]["nodes"][1]["kind"]["delay_frames"] = json!(230401);
+        let receipt = bench.graph_receipt(&mut peer, "beyond-maximum-lead", &payload);
+        assert_eq!(receipt["status"], "failed", "{receipt}");
+        assert_eq!(
+            receipt["error"]["code"], "RESOURCE_BUDGET_EXCEEDED",
+            "{receipt}"
+        );
+        assert!(
+            receipt["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("Sendspin")
+        );
+        let marker = [1000_i16.to_le_bytes(), 1000_i16.to_le_bytes()]
+            .concat()
+            .repeat(CHUNK_FRAMES);
+        peer.send_chunk(peer.server_now_us() + 200_000, &marker);
+        bench.serve(
+            &mut peer,
+            "audio plays following the refused graph",
+            |bench| {
+                let playback = bench.state()["sendspin_playback"].take();
+                playback["submitted_frames"].as_u64().unwrap()
+                    - playback["timing"]["idle_silence_frames"].as_u64().unwrap()
+                    - playback["timing"]["inserted_silence_frames"]
+                        .as_u64()
+                        .unwrap()
+                    == CHUNK_FRAMES as u64
+            },
+        );
+        bench.end("sessions.stop");
+        let capture = bench.capture();
+        assert!(capture.windows(marker.len()).any(|window| window == marker));
+    }
+
     fn applies_a_same_rate_fir_to_scheduled_audio() {
         let bench = Bench::gated(true);
-        let payload = attenuation_fir(&bench, "graph.prepare");
+        let payload = one_tap_fir(&bench, "graph.prepare", 0.5);
         let mut peer = bench.connect("live-fir");
         peer.start_stream();
         bench.serve(&mut peer, "the owner receives the stream format", |bench| {
             bench.state()["sendspin_playback"]["received_format"]["format"].is_object()
         });
-        let applied = |peer: &mut peer::PlayerPeer, id: &str, payload| {
-            let before = bench.state();
-            let request = json!({"schema_version":1,"request_id":id,"zone_id":"main",
-                "owner_id":before["owner_id"],"session_id":before["session_id"],
-                "expected_revision":before["revision"],"payload":payload});
-            let first = bench.send(&request);
-            assert_eq!(first["receipt"]["status"], "accepted", "{first}");
-            let mut receipt = Value::Null;
-            peer.serve_until(id, || {
-                receipt = bench.send(&request)["receipt"].take();
-                receipt["status"] != "accepted"
-            });
-            assert_eq!(receipt["status"], "applied", "{receipt}");
-            receipt
-        };
         // The existing client must already have delivered real program audio at unity.
         let marker = [1000_i16.to_le_bytes(), 1000_i16.to_le_bytes()].concat();
         let intro = marker.repeat(CHUNK_FRAMES);
@@ -877,7 +933,7 @@ mod linux {
             "the unfiltered introduction reaches the output",
             |b| scheduled_frames(b) == CHUNK_FRAMES as u64,
         );
-        let stale = applied(&mut peer, "prepare-before-restart", payload.clone());
+        let stale = bench.graph_command(&mut peer, "prepare-before-restart", &payload);
         let stale = &stale["result"]["value"];
         peer.start_stream();
         peer.send_chunk(peer.server_now_us() + 200_000, &[0; 4]);
@@ -894,13 +950,13 @@ mod linux {
         assert_ne!(refuse["status"], "accepted", "{refuse}");
         assert_eq!(refuse["error"]["code"], "STALE_SESSION", "{refuse}");
         assert_eq!(bench.state()["muted"], false);
-        let prepared = applied(&mut peer, "prepare-attenuation", payload);
+        let prepared = bench.graph_command(&mut peer, "prepare-attenuation", &payload);
         let prepared = &prepared["result"]["value"];
         let hash = &prepared["preview"]["graph_hash"];
-        applied(
+        bench.graph_command(
             &mut peer,
             "apply-attenuation",
-            json!({"method":"graph.commit",
+            &json!({"method":"graph.commit",
             "token":prepared["token"],"graph_hash":hash}),
         );
         assert_eq!(bench.query("graph.inspect")["active"]["graph_hash"], *hash);
@@ -929,12 +985,17 @@ mod linux {
                 .as_u64()
                 .unwrap()
         };
+        assert_eq!(peer.last_player_state["required_lead_time_ms"], 156);
+        assert_eq!(peer.last_player_state["min_buffer_ms"], 206);
+        assert_eq!(peer.last_player_state["output_delay_ms"], 0);
         let before_idle = idle(&bench);
         bench.serve(
             &mut peer,
             "the native client renders the remaining filter delay",
             |b| idle(b) >= before_idle + 256,
         );
+        // The server cancels this future chunk. Its samples must never enter the next stream.
+        peer.send_chunk(peer.server_now_us() + 500_000, &intro);
         peer.end_stream();
         bench.serve(&mut peer, "stream end suspends this client", |b| {
             b.state()["transport"] == "buffering"
@@ -970,27 +1031,109 @@ mod linux {
         });
         bench.end("sessions.stop");
         drop(peer);
+        let restarted = bench.start("filtered-again");
+        assert_eq!(restarted["status"], "accepted", "{restarted}");
+        let mut peer = peer::PlayerPeer::accept(&bench.listener);
+        peer.activate_player();
+        peer.start_stream();
+        bench.serve(&mut peer, "the next session discovers its format", |b| {
+            b.phase() == "streaming"
+        });
+        assert_eq!(
+            bench.command(json!({"method":"mute.set","muted":false}), None)["error"]["code"],
+            "SAFETY_POLICY_BLOCKED"
+        );
+        let prepared = bench.graph_command(&mut peer, "prepare-restored-filter", &payload);
+        let prepared = &prepared["result"]["value"];
+        bench.graph_command(
+            &mut peer,
+            "install-restored-filter",
+            &json!({"method":"graph.commit",
+            "token":prepared["token"],"graph_hash":prepared["preview"]["graph_hash"]}),
+        );
+        bench.apply(json!({"method":"mute.set","muted":false}));
+        peer.send_chunk(peer.server_now_us() + 200_000, &intro);
+        bench.serve(&mut peer, "the restored filter receives the marker", |b| {
+            scheduled_frames(b) == CHUNK_FRAMES as u64
+        });
+        let before_idle = idle(&bench);
+        bench.serve(&mut peer, "the restored filter finishes the marker", |b| {
+            idle(b) >= before_idle + 256
+        });
+        let inverted = one_tap_fir(&bench, "graph.prepare", -0.999999);
+        let prepared = bench.graph_command(&mut peer, "prepare-inversion", &inverted);
+        let prepared = &prepared["result"]["value"];
+        bench.graph_command(
+            &mut peer,
+            "apply-inversion",
+            &json!({"method":"graph.commit",
+            "token":prepared["token"],"graph_hash":prepared["preview"]["graph_hash"]}),
+        );
+        bench.apply(json!({"method":"mute.set","muted":false}));
+        let minimum = [i16::MIN.to_le_bytes(), 0_i16.to_le_bytes()]
+            .concat()
+            .repeat(CHUNK_FRAMES);
+        peer.send_chunk(peer.server_now_us() + 200_000, &minimum);
+        bench.serve(
+            &mut peer,
+            "the quantizer receives the full-scale marker",
+            |b| scheduled_frames(b) == (2 * CHUNK_FRAMES) as u64,
+        );
+        let before_idle = idle(&bench);
+        bench.serve(
+            &mut peer,
+            "all saturated samples reach the native client",
+            |b| idle(b) >= before_idle + 256,
+        );
+        let metrics = bench.query("metrics.get");
+        assert_eq!(
+            metrics["report"]["saturation_count"]["value"], CHUNK_FRAMES as u64,
+            "{metrics}"
+        );
+        let path = bench.query("signal_path.get");
+        assert_eq!(
+            path["report"]["observed"]["protective_alteration"], "saturated",
+            "{path}"
+        );
+        bench.end("sessions.stop");
+        drop(peer);
         let capture = bench.capture();
         let expected: Vec<_> = pattern
-            .chunks_exact(2)
-            .flat_map(|s| {
-                ((f64::from(i16::from_le_bytes([s[0], s[1]])) * 0.5).round() as i16).to_le_bytes()
-            })
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|sample| (i16::from_le_bytes(*sample) / 2).to_le_bytes())
             .collect();
-        let intro_start = capture.chunks_exact(4).position(|f| f != [0; 4]).unwrap() * 4;
-        assert!(capture[intro_start..].starts_with(&intro));
-        let rest = &capture[intro_start + intro.len()..];
-        let first = rest.chunks_exact(4).position(|f| f != [0; 4]).unwrap() * 4;
+        fn after_marker<'a>(capture: &'a [u8], marker: &[u8]) -> &'a [u8] {
+            let (frames, remainder) = capture.as_chunks::<4>();
+            assert!(remainder.is_empty());
+            let first = frames
+                .iter()
+                .position(|frame| *frame != [0; 4])
+                .expect("captured audio");
+            capture[first * 4..]
+                .strip_prefix(marker)
+                .expect("complete marker at its expected gain")
+        }
+        let after = after_marker(&capture, &intro);
+        let after = after_marker(after, &expected);
+        let filtered_intro = [500_i16.to_le_bytes(), 500_i16.to_le_bytes()]
+            .concat()
+            .repeat(CHUNK_FRAMES);
+        let after = after_marker(after, &filtered_intro);
+        let saturated = [i16::MAX.to_le_bytes(), 0_i16.to_le_bytes()]
+            .concat()
+            .repeat(CHUNK_FRAMES);
         assert!(
-            rest[first..].starts_with(&expected),
-            "the FIR changed or lost scheduled frames"
+            after_marker(after, &saturated)
+                .iter()
+                .all(|byte| *byte == 0)
         );
-        assert!(rest[first + expected.len()..].iter().all(|b| *b == 0));
     }
 
     fn validates_a_same_rate_fir_without_changing_the_stream() {
         let mut bench = Bench::launch(server_public());
-        let payload = attenuation_fir(&bench, "graph.validate");
+        let payload = one_tap_fir(&bench, "graph.validate", 0.5);
         let mut peer = bench.connect("live-fir-preview");
         assert_eq!(bench.command(payload.clone(), None)["status"], "rejected");
         peer.start_stream();
@@ -999,17 +1142,7 @@ mod linux {
         });
         let mut validate_during_audio = |peer: &mut peer::PlayerPeer| {
             let before = bench.state();
-            let request = json!({"schema_version":1,"request_id":"live-fir-validation","zone_id":"main",
-            "owner_id":before["owner_id"],"session_id":before["session_id"],
-            "expected_revision":before["revision"],"payload":&payload});
-            let first = bench.send(&request);
-            assert_eq!(first["receipt"]["status"], "accepted", "{first}");
-            let mut terminal = Value::Null;
-            peer.serve_until("graph validation finishes", || {
-                terminal = bench.send(&request)["receipt"].take();
-                terminal["status"] != "accepted"
-            });
-            assert_eq!(terminal["status"], "applied", "{terminal}");
+            let terminal = bench.graph_command(peer, "live-fir-validation", &payload);
             let preview = &terminal["result"]["value"];
             assert_eq!(preview["timing_kind"], "same_rate");
             assert_eq!(preview["latency_frames"], 256);
