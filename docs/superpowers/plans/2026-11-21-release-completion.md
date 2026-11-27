@@ -12,13 +12,15 @@ Doctor Biz chose the compact player as the desktop design. It opens its own engi
 Choose **Open folder…** in the playlist, click **OUT**, choose your speakers, then press **Play**.
 Doctor Biz approved treating a listener’s explicit click on an output as consent for that route.
 Listing or connecting a device grants no consent.
-A Linux window test selected the second track before setup. Approving the output stayed silent.
-Play then rendered the second and third tracks in order. [Compact player checks](../../evidence/desktop/compact-first-listen-linux-20261127.json)
+On Linux, connecting a second output during a song made it available after **Refresh**.
+Selecting it continued the same track beyond the intro. Both private output captures confirmed the switch.
+[Mid-song switch test](../../evidence/desktop/compact-output-choice-linux-20261127.json)
 
-On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-macOS-arm64-860dfbbd.zip) and open **Earph.app**.
+On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-macOS-arm64-43dddc0b.zip) and open **Earph.app**.
 Each launch uses a fresh queue and settings. This preview is unnotarized.
-Native tests also played seven silent FLACs through a virtual output using the packaged command-line client.
-The next compact player feature is applying a saved EQ from **Signal**. [Mac preview checks](../../evidence/packaging/macos-compact-first-listen-20261127/verified.json)
+The packaged Mac controller chose a virtual output in one step and refreshed its device list during playback.
+The packaged CLI played seven silent FLACs. Switching between physical Mac outputs still needs a listening check.
+[Mac preview checks](../../evidence/packaging/macos-compact-output-choice-20261127/verified.json)
 
 Doctor Biz heard the [earlier Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Preview-macOS-arm64-ce4cae9.zip) play through speakers.
 The Bluetooth listening check on Orbit still needs five or six track changes. The installed copies stay on hold.
