@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T01:02:29.680Z",
-  "headline": "Earph’s EQ, room-correction filters and sample-rate conversion passed their numerical tests.",
-  "focus": "Normal PCM playback works in software tests. You can choose an output without looking it up in a DAC catalog. The Bluetooth headphone skip check and recovery across two physical outputs still need listening tests. Earph cannot yet play DSD to a real DAC.",
-  "summary": "Eleven of the 18 work packages are complete. You can already play a tagged track and see its title and artist when Earph opens it. The seven active packages below show what the team needs to finish.",
+  "updated_at": "2026-11-27T01:43:14.781Z",
+  "headline": "Try the Mac preview with your own music. It shows cover art when Earph opens a track with an embedded picture.",
+  "focus": "In the preview, open Music and drop a folder onto the queue. Choose the track you want to hear. The signal-path inspector now shows where Earph changes sample rate and which filters ran.",
+  "summary": "Normal PCM playback works in software tests. The Bluetooth headphone skip check and recovery across two physical outputs still need listening tests. Earph still cannot play DSD to a real DAC. Eleven of 18 work packages are complete.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -35,7 +35,7 @@
     },
     "M2": {
       "state": "active",
-      "detail": "Thirteen of 16 requirements and eight of 11 scenarios pass on local main. A silent Linux guest played for two hours on an emulated USB DAC. Mac endurance, played PCM/DSD transitions, Core Audio joins and physical latency remain open."
+      "detail": "Fourteen of 16 requirements and nine of 11 scenarios pass on local main. Both desktop inspectors matched the player’s active graph across sample-rate changes. Mac endurance, physical latency and a played PCM/DSD transition remain open."
     },
     "M3": {
       "state": "active",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The downloadable archive and the combined software checks passed verification",
+      "detail": "The unpacked arm64 preview started its own idle, muted player and quit cleanly. Linux passed 2,399 top-level Rust tests, two nested tests and 39 Sendspin process cases. The first SBOM check caught an old lockfile digest. All four release checks passed after the correction. Two installer interruption tests remain covered separately in a disposable guest."
+    },
     {
       "title": "The song label change passed the Linux suite and Mac display checks",
       "detail": "Linux passed 2,389 top-level Rust tests, two nested tests, 39 Sendspin cases and four release checks. The gate holds at 34 of 59 requirements and 24 of 41 scenarios. The evidence index links 376 records in 1,013 places."
@@ -1812,8 +1816,8 @@
       "detail": "Verify safe mute, stop and transitions between ordinary PCM and DSD on a named DAC. Earph still refuses real DSD playback."
     },
     {
-      "title": "Explain every processing step (T17)",
-      "detail": "Show which filters ran, their gain and their delay when a track changes sample rate inside the graph. Compare both desktop inspectors with the player’s actual graph."
+      "title": "Explain playback and export diagnostics (T17)",
+      "detail": "The inspector shows the filters, gain, delay and sample-rate changes Earph actually used. Decide which details belong in a diagnostic export, then check the packaged recovery workflow."
     },
     {
       "title": "Qualify the release and installer (T18)",
@@ -1835,6 +1839,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The Mac preview, embedded covers and signal-path inspector landed on local main",
+      "detail": "The preview opens a separate player on Apple silicon. Both desktop inspectors matched the active processing steps, conversion reasons, timing and known output facts. The release gate now counts 35 of 59 requirements and 25 of 41 scenarios passing."
+    },
     {
       "title": "EQ, FIR correction and resampling work package completed",
       "detail": "The EQ tests checked frequency response. FIR tests checked reference output, delay and filter tails. Each resampling preset passed its gain, alias rejection, sample-count and ratio checks. The release gate remains 34 of 59 requirements and 24 of 41 scenarios."
