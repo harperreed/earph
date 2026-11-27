@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "evidence_id": "sendspin-fir-application-linux-20261127",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SRC-03"
+  ],
+  "acceptance_ids": [
+    "AC-17"
+  ],
+  "product_source": "9b6d42ec50eb284a5ee3f4de06f95ce4603d5bd6",
+  "qualification_source_note": "The scoped test binaries used this worktree content immediately before commit.",
+  "owner": {
+    "case": "crates/earph-engine/tests/sendspin_owner.rs::applies_a_same_rate_fir_to_scheduled_audio",
+    "transport": "An authenticated fixture server sent timestamped stereo PCM to the real owner. An isolated ALSA file client backed by null supplied native output bytes.",
+    "format": "48 kHz signed 16-bit little-endian stereo",
+    "frames_compared": 43200,
+    "expected_half_gain_interval_sha256": "fa107b944aec1b15bf56c8fcf37dd7fbb974720a8d970fd829c9e0348d6bed70",
+    "comparison": "The owner submitted the complete generated left/right pattern at exactly half its source amplitude. The test compared each output byte. Idle input flushed the final delayed samples.",
+    "wire_timing": {
+      "fir_latency_frames": 256,
+      "required_lead_time_ms": 156,
+      "min_buffer_ms": 206,
+      "output_delay_ms": 0
+    },
+    "lifecycle": "The owner rejected an earlier same-format stream token. A future marker cancelled by stream end was absent from the replacement stream. A reconnect stayed muted until a filter was installed. A fresh session rendered a marker at half gain after reapplying the saved filter.",
+    "quantizer": "A near-unity inverting filter mapped 1,200 left-channel minimum samples to the maximum. The right channel stayed silent. The capture matched all 1,200 frames, metrics counted 1,200 saturations, and the signal path reported saturated.",
+    "test_binary_sha256": "1a4348c41dce8a3fbcbb4e9ff13bc8d2ca82c1e0c8b6e6258ddd5f7bd18bd037"
+  },
+  "admission": {
+    "server_buffer": "A delay of 230,400 frames fit a five-second server buffer at 48 kHz on this output. One extra frame failed preparation with RESOURCE_BUDGET_EXCEEDED. The stream then played a complete unfiltered marker.",
+    "worker_queue": "With the ordinary command queue full, graph commit returned SOURCE_BUSY. The live snapshot, checkpoint bytes, candidate pipeline, and Core preparation token were preserved.",
+    "retirement": "Dropping the last graph reference to the live source performed zero allocations and zero frees on the releasing thread."
+  },
+  "scheduling": "A 480-frame lead left 224 frames after the FIR delay. A further 96 reported backend frames left 128. An absent backend measurement stayed unknown.",
+  "remaining": [
+    "This single Linux client provides no cross-device synchronization measurement.",
+    "Changing latency profiles during playback and independent physical output clocks remain open."
+  ],
+  "checks": {
+    "real_owner_cases": 16,
+    "engine_sendspin_tests": 125,
+    "graph_service_tests": 62,
+    "core_sendspin_control_tests": 21,
+    "lint": "All-target Clippy passed for Core, Engine and Sendspin with warnings denied.",
+    "format": "The workspace formatting check passed."
+  },
+  "private_log_sha256": {
+    "owner-red": "cf3e10173110f7ebb619d6122772111297038d098385fb9480711e012f15997d",
+    "owner-final": "dfbda81aa2dc15640cddda3876f48574168ecbc882cb4cc2ae811c9c4daa95a0",
+    "queue-owner-red": "3a28a7a4b3b6ee7d31a46dd7236f9a8a51020160b825959a45270e9534368793",
+    "queue-owner-green": "98d3090f39585c26cad250d01bf44ead72e64481b74ae02d93cad81b25678c59",
+    "clipping-admitted-red": "abef576f7264f8800c6d4216abb932303f12d096af9465f90494adf795f127f6",
+    "retirement-red": "b5768c6d80082ab53d7c1ce281850b10886a12a9556da85661571e512aa17fde",
+    "buffer-red": "70955b3a211e1b0a8024785336cafc3e61b568a1c3065332eabe59829863aa44",
+    "engine-final": "3f3118c189b5c86f0b54d89605b85b583d0473703e9daf524e90357afa81525b",
+    "graph-final": "12b55767c773f0ded663eac239b64a7af3bc96630cd4398fb4b323f0f018f040",
+    "core-final": "f859f7ab4f753b33aa24d63efd57fdf520bffc061dd0f7c50d2f0b50b2a94fe1",
+    "clippy-final": "dbcec7a4de91bb93c5ab40f5ce5992ac70a3b8b59533069670e80c1243bd305f"
+  }
+}
