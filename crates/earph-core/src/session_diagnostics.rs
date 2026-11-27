@@ -118,7 +118,7 @@ impl Session {
                 resolved,
                 observed: self.measured_playback_facts().map(|playback| {
                     // The quantizer clamps instead of wrapping. Its count is the one source.
-                    let saturated = playback.processing.is_some_and(|p| p.saturation_count > 0);
+                    let saturated = playback.saturation_count.is_some_and(|count| count > 0);
                     ObservedPath {
                         // Session retains the last observation without its own epoch/time envelope.
                         sample_epochs: None,
@@ -167,7 +167,6 @@ impl Session {
             Ok(Some(QueryResult::SignalPath(Arc::new(read))))
         } else {
             let playback = self.measured_playback_facts();
-            let processing = playback.as_ref().and_then(|p| p.processing);
             // DSD and Sendspin playback carry no worker load.
             let load = match (&playback, &self.state.observation.0) {
                 (Some(playback), _) => playback.load,
@@ -190,7 +189,7 @@ impl Session {
                     MetricScope::LastPlaybackObservation,
                 ),
                 saturation_count: Metric::observed(
-                    processing.map(|p| p.saturation_count),
+                    playback.as_ref().and_then(|p| p.saturation_count),
                     MetricScope::GraphProcessingSinceReset,
                 ),
                 backend_delay_frames: Metric::observed(

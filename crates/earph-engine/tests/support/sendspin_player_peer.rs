@@ -37,6 +37,7 @@ pub struct PlayerPeer {
     commands: std::collections::VecDeque<Value>,
     /// The payload of the client's hello.
     hello: Value,
+    pub last_player_state: Value,
 }
 /// Builds the server's first Noise message for one client and one secret.
 fn offer(
@@ -106,6 +107,7 @@ impl PlayerPeer {
             client_public,
             commands: Default::default(),
             hello: Value::Null,
+            last_player_state: Value::Null,
         };
         peer.send_json("server/hello", json!({"name":"Server"}));
         peer.hello = peer.await_json("client/hello", false);
@@ -360,6 +362,9 @@ impl PlayerPeer {
     fn application(&mut self, message: &Complete, answer_time: bool) -> Option<Envelope> {
         assert_eq!(message.id, 0, "the client sends JSON only");
         let envelope = Envelope::parse(&message.body).unwrap();
+        if envelope.kind == "client/state" && envelope.payload["player"].is_object() {
+            self.last_player_state = envelope.payload["player"].clone();
+        }
         if envelope.kind == "client/command" {
             self.commands
                 .push_back(envelope.payload["controller"].clone());

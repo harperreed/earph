@@ -206,7 +206,7 @@ Capabilities list `sendspin` only for an owner launched with this configuration.
 
 `sources.sendspin.start { device_id, takeover, drift_correction }` starts a new muted session.
 `drift_correction` is optional and defaults to `false`; see [Drift correction](#drift-correction).
-It needs an approved matching output, no configured or active pipeline, and a disconnected source.
+It needs an approved matching output and a disconnected source. If a compatible filter was saved, the session stays muted until that filter is prepared and committed.
 `takeover` is optional and defaults to `false`. With an existing session, only `takeover: true` starts; see [Source takeover](#source-takeover).
 `sources.sendspin.get {}` reports the phase, the connection generation, the source observation, and the last failure.
 State reports the source as `sendspin_playback` with timing qualification `unqualified` and no audible position.
@@ -215,7 +215,17 @@ During a stream, local `graph.validate` can preview a same-rate Float64 graph, i
 Validation requires matching received and worker-output PCM formats and an output policy that permits processing.
 The preview reports the opened backend’s client format separately.
 The preview reports the graph’s declared latency and includes the live transport, timeline, and output in memory admission.
-Playback keeps its current samples, gain, and schedule. Sendspin still refuses `graph.prepare` and graph activation.
+Validation leaves playback untouched. Use `graph.prepare` and `graph.commit` to install the filter at a muted output boundary.
+The preparation token expires when the stream restarts, even if the replacement uses the same format.
+After commit, unmute to hear the filter. The scheduler includes its declared delay in frames exactly once.
+The player requests additional server lead and buffer time, rounded up to whole milliseconds.
+Preparation refuses a graph when its delay and the device delay would exceed the five-second server buffer.
+The existing stream keeps playing after this refusal.
+For an active graph, `metrics.get` reports the quantizer saturation count since its latest reset.
+`signal_path.get` reports protective saturation when that count is positive.
+A reconnect mutes the session. Prepare and commit the saved filter against the new stream before unmuting.
+Between chunks, idle silence carries the delayed samples through the filter.
+A server stream end cancels pending audio and clears filter history immediately.
 
 Unmute waits until the server knows that the player is available.
 The server moves transport between `buffering` and `playing` inside the session.
@@ -276,7 +286,7 @@ Into Sendspin, `sources.sendspin.start` with `takeover: true` during local playb
 6. The worker opens the output for the Sendspin source. Sendspin owns the output. Unmute waits until the server knows the player.
 
 An outgoing HTTP or renderer source retires through its own retirement action at step 3, and the worker defers the Sendspin start until that retirement ends.
-An unmuted HTTP or renderer source has an active graph, and Sendspin refuses a pipeline, so that takeover fails with `FIDELITY_POLICY_CONFLICT`.
+An active pipeline owned by another local source prevents takeover. A renderer-owned graph retires with its source.
 Sendspin cannot take over its own session: a second start fails with `SOURCE_BUSY` until the first connection is `disconnected`.
 A stop or a shutdown after either commit acts on the new session and cancels what the handover left pending.
 
@@ -532,7 +542,8 @@ So a clockless output gets idle silence no faster than real time.
 Idle silence ends before a waiting chunk's target, so it makes no chunk late.
 During contiguous playback it starts only below two thirds of that depth.
 It then ends contiguous playback, and the next chunk anchors again.
-Idle silence bypasses the gain, so a gain ramp still starts with the first scheduled frame.
+With direct playback, idle silence bypasses gain and leaves the ramp for the first scheduled frame.
+With an active graph, idle periods carry delayed audio through both gain stages.
 
 The scheduler counts the frames that the output still holds as its delay.
 ALSA reports that delay. For Core Audio the worker counts the accepted frames past the restart cursor.
@@ -627,7 +638,8 @@ Every other output failure ends the source, and Core Audio has no underrun recov
 Audio beyond the timeline budget ends the source with `RESOURCE_BUDGET_EXCEEDED`.
 
 `timing.anchors` counts the anchors and `timing.underruns` counts the recovered underruns since the source started.
-`timing.idle_silence_frames` counts the idle silence that the output accepted.
+`timing.idle_silence_frames` counts accepted frames filled from idle input.
+An active filter can emit delayed audio during these frames.
 It grows with waiting time, so it stays apart from `timing.inserted_silence_frames`.
 That counter holds only the scheduler's bounded silence: the anchor pads and the short gaps.
 `submitted_frames` includes both.

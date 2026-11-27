@@ -104,6 +104,28 @@ pub(crate) fn serve(
                         network_retirement = None;
                     }
                 }
+                Ok(Event::SendspinGraphActivated(ack)) => {
+                    if session
+                        .graph_activation()
+                        .is_some_and(|a| a.request_id == ack.request_id && a.epochs == ack.epochs)
+                        && let Err(error) = session.complete_sendspin_graph_activation(
+                            ack,
+                            monotonic(&clock),
+                            |staged| {
+                                let bytes =
+                                    serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
+                                runtime::write_checkpoint(
+                                    directory,
+                                    &format!("{token}-graph-{}", staged.snapshot().revision),
+                                    &bytes,
+                                )
+                            },
+                        )
+                    {
+                        worker.cancel_active();
+                        return Err(error);
+                    }
+                }
                 Ok(Event::NetworkGraphActivated(ack)) => {
                     if let Err(error) = reconcile_network_graph_activation(
                         &mut session,
@@ -799,6 +821,7 @@ fn action_required(command: &Command, source: Option<SourceKind>) -> bool {
                 ..
             } | Command::Stop
                 | Command::Pause
+                | Command::GraphCommit { .. }
                 | Command::OwnerShutdown
                 | Command::Mute { .. }
                 | Command::VolumeSet { .. }
@@ -1245,6 +1268,7 @@ fn observation(
             unreachable!("retirement evidence is adopted independently from current playback")
         }
         Event::GraphActivated(_)
+        | Event::SendspinGraphActivated(_)
         | Event::GraphFailed { .. }
         | Event::Network(_, _)
         | Event::NetworkRetired(_)
@@ -1451,6 +1475,11 @@ impl GraphJobs {
         {
             cancel.cancel();
         }
+        if let Some(candidate) = &self.ready
+            && candidate.sendspin_restarted()
+        {
+            session.discard_graph_candidate(candidate.preview());
+        }
         if self.ready.as_ref().is_some_and(|p| {
             session
                 .graph_inspection()
@@ -1594,7 +1623,8 @@ impl GraphJobs {
     fn validate_activation(&self, session: &Session) -> Result<(), EngineError> {
         let activation = session.graph_activation().ok_or(IO)?;
         if self.ready.as_ref().is_none_or(|p| {
-            p.binding() != &activation.previous_binding
+            p.sendspin_restarted()
+                || p.binding() != &activation.previous_binding
                 || p.preview().graph_hash != activation.prepared.preview.graph_hash
         }) {
             return Err(EngineError::new(
@@ -2035,6 +2065,156 @@ pub(crate) mod tests {
             payload,
         }
     }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn full_worker_queue_preserves_the_sendspin_candidate_and_checkpoint() {
+        use earph_core::{
+            network_source::SourceFormatFact,
+            sendspin_source::{
+                SendspinSourceEvent, SendspinSourceObservation, SendspinTransportPhase,
+            },
+        };
+        let dir = private_recovery_runtime();
+        let (mut session, ack, _) =
+            activation_resources(0, dir.join("test.wav").to_str().unwrap(), true);
+        let format = ack.observation.format;
+        let backend = Arc::new(ack.observation.backend.clone().unwrap());
+        reconcile_graph_activation(&mut session, ack, 7, |_| Ok(())).unwrap();
+        let state = session.snapshot();
+        let output = state.output.unwrap();
+        let mut session = Session::restore_owner(
+            state.zone_id,
+            state.owner_id.unwrap(),
+            ControlLimits::default(),
+            session.checkpoint(),
+        )
+        .unwrap();
+        session.enable_local_playback();
+        session.enable_sendspin();
+        let approve = command(
+            &session,
+            "restore-output",
+            Command::OutputConsent {
+                device_id: output.device_id,
+                profile_id: output.profile_id,
+            },
+        );
+        assert_eq!(
+            session.submit_graph(approve, 7).status,
+            ReceiptStatus::Applied
+        );
+        let mut start = command(
+            &session,
+            "start-player",
+            Command::SendspinStart {
+                device_id: session.snapshot().output.unwrap().device_id,
+                takeover: false,
+                drift_correction: false,
+                controller: false,
+            },
+        );
+        start.session_id = Some(SessionId::new("player").unwrap());
+        let started = session.submit_graph(start, 8);
+        assert_eq!(started.status, ReceiptStatus::Accepted, "{started:?}");
+        let connection = session.sendspin_connection().unwrap();
+        let mut observed = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 128);
+        observed.received_format = SourceFormatFact::known(format);
+        observed.output_format = SourceFormatFact::known(format);
+        session
+            .advance_sendspin(
+                connection.generation,
+                SendspinSourceEvent {
+                    epochs: connection.epochs,
+                    observation: observed,
+                    error: None,
+                },
+                9,
+            )
+            .unwrap();
+        let intent = session.graph_inspection().configured.unwrap();
+        let prepare = command(
+            &session,
+            "prepare-filter",
+            Command::GraphPrepare {
+                graph: intent.graph.clone(),
+                processing: intent.processing,
+            },
+        );
+        assert_eq!(
+            session.submit_graph(prepare, 10).status,
+            ReceiptStatus::Accepted
+        );
+        let job = session.graph_job().unwrap();
+        let mut graphs = GraphJobs::spawn(dir.clone()).unwrap();
+        graphs
+            .service
+            .submit_with_input(
+                job.clone(),
+                session.snapshot(),
+                Arc::new(AtomicBool::new(false)),
+                Some(crate::graph::SendspinGraphInput {
+                    format,
+                    backend,
+                    generation: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+                    observed_generation: 1,
+                    source_bytes: 0,
+                    max_processing_delay_frames: 230400,
+                }),
+            )
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let ready = loop {
+            if let Some(done) = graphs.service.try_completion() {
+                break done.result.unwrap();
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        };
+        session
+            .complete_graph_preparation(&job.request_id, &job.binding, 11, Ok(ready.preview))
+            .unwrap();
+        graphs.ready = ready.pipeline;
+        let prepared = session.graph_inspection().prepared.unwrap();
+        let commit = command(
+            &session,
+            "commit-filter",
+            Command::GraphCommit {
+                token: prepared.token.clone(),
+                graph_hash: prepared.preview.graph_hash.clone(),
+            },
+        );
+        let before = session.snapshot();
+        let checkpoint = serde_json::to_vec(&session.checkpoint()).unwrap();
+        runtime::write_checkpoint(&dir, "initial", &checkpoint).unwrap();
+        let mut worker = Worker::spawn();
+        let release = crate::worker::tests::fill_ordinary_queue(&mut worker);
+        let mut artifacts = crate::profiles::ArtifactJobs::spawn(dir.clone());
+        let mut devices = crate::devices::DeviceJobs::spawn(None, dir.clone()).unwrap();
+        let mut control = OwnerControl {
+            session: &mut session,
+            worker: &mut worker,
+            graphs: &mut graphs,
+            artifacts: &mut artifacts,
+            devices: &mut devices,
+            directory: &dir,
+            token: "queue",
+            clock: &Instant::now(),
+            live_binding: &Arc::new(std::sync::Mutex::new(None)),
+            network_retirement: &mut None,
+        };
+        let result = control.execute(commit, Ingress::Local).unwrap();
+        drop(release);
+        assert_eq!(result.receipt.error.unwrap().code, ErrorCode::SourceBusy);
+        assert_eq!(control.session.snapshot(), before);
+        assert_eq!(control.session.graph_inspection().prepared, Some(prepared));
+        assert!(control.graphs.ready.is_some());
+        assert_eq!(
+            runtime::read_checkpoint(&dir, "recheck").unwrap().unwrap(),
+            checkpoint
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     fn activation() -> (Session, GraphActivationAck) {
         activation_at_revision(0)
     }

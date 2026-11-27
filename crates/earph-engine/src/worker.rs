@@ -200,6 +200,7 @@ pub(crate) enum Event {
         actual: earph_core::network_source::NetworkExecutionFence,
     },
     GraphActivated(GraphActivationAck),
+    SendspinGraphActivated(earph_core::sendspin_source::SendspinGraphActivationAck),
     GraphFailed {
         epochs: Epochs,
         request_id: RequestId,
@@ -3270,6 +3271,22 @@ fn run(
                     activation,
                     pipeline,
                 } => {
+                    if let Some(ActiveSource::Sendspin(source)) = playback.as_mut() {
+                        let epochs = activation.epochs;
+                        let id = activation.request_id.clone();
+                        if let Err(error) = source.activate_graph(settings, activation, pipeline) {
+                            let _ = source.close(Some(error));
+                            let _ = emit(
+                                &events,
+                                Event::GraphFailed {
+                                    epochs,
+                                    request_id: id,
+                                    error,
+                                },
+                            );
+                        }
+                        continue;
+                    }
                     if playback.as_ref().is_some_and(ActiveSource::is_dsd) {
                         drop(pipeline);
                         let _ = emit(
@@ -3797,7 +3814,7 @@ pub(crate) mod tests {
         release: Receiver<()>,
     }
     #[cfg(target_os = "linux")]
-    struct PreparationRelease(Option<SyncSender<()>>);
+    pub(crate) struct PreparationRelease(Option<SyncSender<()>>);
     #[cfg(target_os = "linux")]
     impl Drop for PreparationRelease {
         fn drop(&mut self) {
@@ -3825,6 +3842,29 @@ pub(crate) mod tests {
             PreparationRelease(Some(release)),
         )
     }
+    #[cfg(target_os = "linux")]
+    pub(crate) fn fill_ordinary_queue(worker: &mut Worker) -> PreparationRelease {
+        let (playback, _, _) = prepared_nonzero_frames(257);
+        let settings = playback.settings.clone();
+        let entries = playback.view.lock().unwrap().owned_entries();
+        drop(playback);
+        worker.view.lock().unwrap().replace_entries(entries.clone());
+        let (gate, reached, release) = preparation_gate();
+        worker.send(Action::PausePreparation(gate)).unwrap();
+        worker
+            .send(Action::Start {
+                settings: settings.clone(),
+                entries,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        reached.recv_timeout(Duration::from_secs(5)).unwrap();
+        while worker.has_capacity_for(false, 1) {
+            worker.send(Action::Settings(settings.clone())).unwrap();
+        }
+        release
+    }
+
     #[cfg(target_os = "linux")]
     pub(super) fn install_preparation_gate(gate: PreparationGate) {
         PREPARATION_GATE.with(|slot| assert!(slot.borrow_mut().replace(gate).is_none()));

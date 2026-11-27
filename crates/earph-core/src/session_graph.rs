@@ -52,18 +52,21 @@ enum InstalledSourceObservation {
         total_frames: u64,
     },
     Network(crate::network_source::NetworkPlaybackObservation),
+    Sendspin(PcmFormat),
 }
 impl InstalledSourceObservation {
     fn format(&self) -> PcmFormat {
         match self {
             Self::Local { observation, .. } => observation.format,
             Self::Network(p) => p.format,
+            Self::Sendspin(format) => *format,
         }
     }
     fn backend(&self) -> Option<&BackendObservation> {
         match self {
             Self::Local { observation, .. } => observation.backend.as_ref(),
             Self::Network(p) => p.backend.as_ref(),
+            Self::Sendspin(_) => None,
         }
     }
 }
@@ -375,6 +378,17 @@ impl Session {
         self.graph.ready = None;
         if let Some(mut activation) = self.graph.activation.take() {
             self.settle_graph_record(&mut activation.record, status, Some(error), None);
+        }
+    }
+    /// Release a prepared token when its worker reports that the underlying stream changed.
+    pub fn discard_graph_candidate(&mut self, preview: &Arc<GraphPreview>) {
+        if self
+            .graph
+            .ready
+            .as_ref()
+            .is_some_and(|r| Arc::ptr_eq(&r.prepared.preview, preview))
+        {
+            self.graph.ready = None;
         }
     }
     pub fn expire_graph_work(&mut self, now_ns: u64) {
@@ -827,6 +841,30 @@ impl Session {
             persist,
         )
     }
+    pub fn complete_sendspin_graph_activation(
+        &mut self,
+        ack: crate::sendspin_source::SendspinGraphActivationAck,
+        now_ns: u64,
+        persist: impl FnOnce(&Session) -> Result<(), EngineError>,
+    ) -> Result<(), EngineError> {
+        if self.state.source != Some(SourceKind::Sendspin)
+            || self
+                .sendspin_connection()
+                .is_none_or(|fence| fence.epochs != ack.source_epochs)
+            || self.current_source_format() != Some(ack.format)
+        {
+            return Err(STALE);
+        }
+        self.complete_source_graph_activation(
+            ack.request_id,
+            ack.epochs,
+            ack.graph_hash,
+            ack.activation_frame,
+            InstalledSourceObservation::Sendspin(ack.format),
+            now_ns,
+            persist,
+        )
+    }
     pub fn complete_network_graph_activation(
         &mut self,
         ack: crate::network_source::NetworkGraphActivationAck,
@@ -903,7 +941,9 @@ impl Session {
                     device_epoch: p.device_epoch,
                 })
             }
-            InstalledSourceObservation::Local { .. } => None,
+            InstalledSourceObservation::Local { .. } | InstalledSourceObservation::Sendspin(_) => {
+                None
+            }
         };
         let id = &request_id;
         let hash = graph_hash.as_str();
@@ -1037,6 +1077,9 @@ impl Session {
         };
         staged.state.muted = true;
         match installed {
+            InstalledSourceObservation::Sendspin(_) => {
+                staged.state.transport = TransportState::Playing;
+            }
             InstalledSourceObservation::Local { observation, .. } => {
                 staged.state.active_entry_id = Some(observation.source_entry_id.clone());
                 staged.state.reserved_next_entry_id = staged

@@ -35,7 +35,7 @@ pub(super) const GRAPH_SOURCE_CHANGED: EngineError = EngineError::new(
 /// The declared lead adds the applied device latency of the opened output.
 const REQUIRED_LEAD_TIME_MS: u64 = crate::sendspin_schedule::REQUIRED_LEAD_TIME_MS;
 /// The server should keep this much audio queued at the player. Admitted, not measured.
-const MIN_BUFFER_MS: u32 = 200;
+const MIN_BUFFER_MS: u32 = crate::sendspin_schedule::MIN_BUFFER_MS;
 const SAMPLE_RATE_HZ: u32 = 48000;
 /// Idle silence keeps this many periods in the output, and at least `IDLE_DEPTH_MIN_MS`.
 /// Core Audio starts after two accepted periods. Its hardware route fails when a callback finds less than one.
@@ -309,6 +309,9 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     backend: Result<Arc<earph_core::session::BackendObservation>, EngineError>,
     /// A stream restart or replacement output invalidates every outstanding preview.
     graph_generation: Arc<AtomicU64>,
+    pipeline: Option<PreparedPipeline>,
+    processing: Option<SendspinProcessingObservation>,
+    connection_epochs: Epochs,
     period: PcmBlock,
     /// The frame range of `period` that the output has not accepted yet.
     pending: Option<(usize, usize)>,
@@ -439,13 +442,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         let output = super::sendspin_tests::underrun_seam(output);
         // The schedule writes each chunk earlier by the applied device latency,
         // so the server must send it that much earlier.
-        let latency = output.device_latency().map(|device| device.frames);
-        let lead = LatencyAdmission::new(SAMPLE_RATE_HZ, latency).lead_time_ms();
-        // A server may hold a live source at the buffer floor, so that floor grows as well.
-        let floor = MIN_BUFFER_MS.saturating_add(u32::try_from(lead).unwrap_or(u32::MAX));
-        let state = PlayerState::new(OUTPUT_DELAY_MS, REQUIRED_LEAD_TIME_MS + lead, floor)
-            .map_err(player_error)?
-            .with_volume(stage.volume(), stage.muted());
+        let state = Self::player_state(&*output, 0, &stage)?;
         let retained = settings
             .snapshot
             .profile_storage_bytes
@@ -483,6 +480,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             reducer,
             backend: output.observation().map(Arc::new),
             graph_generation: Arc::new(AtomicU64::new(0)),
+            pipeline: None,
+            processing: None,
+            connection_epochs: epochs,
             output,
             period,
             pending: None,
@@ -522,7 +522,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     fn event(&self, error: Option<ErrorCode>) -> SendspinSourceEvent {
         SendspinSourceEvent {
-            epochs: self.settings.snapshot.epochs,
+            epochs: self.connection_epochs,
             observation: self.published,
             error,
         }
@@ -564,12 +564,24 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             generation: self.graph_generation.clone(),
             observed_generation: generation,
             source_bytes: source_bytes as u64,
+            max_processing_delay_frames: self
+                .device_latency()
+                .0
+                .max_processing_delay_frames(SAMPLE_RATE_HZ),
         })
     }
 
     fn set_gain(&mut self) -> Result<(), EngineError> {
         let (gain, ramp) = gain_target(&self.settings.snapshot);
-        self.gain.set_target(gain, ramp)?;
+        if let Some(render) = self
+            .pipeline
+            .as_mut()
+            .and_then(PreparedPipeline::render_mut)
+        {
+            render.set_gain_target(gain, ramp).map_err(render_error)?;
+        } else {
+            self.gain.set_target(gain, ramp)?;
+        }
         if gain.is_none()
             && ramp == 0
             && let Some((offset, _)) = self.pending
@@ -593,14 +605,6 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     /// Refuses controls that this source cannot honor. Returns every other action unchanged.
     pub(super) fn refuse(&self, action: Action) -> Option<Action> {
         let event = match action {
-            Action::ActivateGraph { activation, .. } => Event::GraphFailed {
-                epochs: activation.epochs,
-                request_id: activation.request_id,
-                error: EngineError::new(
-                    ErrorCode::FidelityPolicyConflict,
-                    "Sendspin cannot accept a PCM pipeline",
-                ),
-            },
             Action::Seek { .. } | Action::SeekDsd { .. } => {
                 Event::Sendspin(self.event(Some(ErrorCode::CapabilityUnsupported)))
             }
@@ -609,6 +613,146 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         let _ = self.events.send(event);
         None
     }
+    pub(super) fn activate_graph(
+        &mut self,
+        settings: Settings,
+        activation: GraphActivationRequest,
+        mut pipeline: PreparedPipeline,
+    ) -> Result<(), EngineError> {
+        let binding = pipeline.binding();
+        let preview = pipeline.preview();
+        if self.flags.cancel.load(Ordering::Acquire)
+            || !pipeline.matches_sendspin(&self.graph_generation)
+            || self.settings.snapshot.epochs.session != binding.epochs.session
+            || self.settings.snapshot.owner_id.as_ref() != Some(&binding.owner_id)
+            || self.settings.snapshot.session_id.as_ref() != Some(&binding.session_id)
+            || self.settings.snapshot.device_epoch != binding.device_epoch
+            || binding != &activation.previous_binding
+            || settings.snapshot.epochs != activation.epochs
+            || !settings.snapshot.muted
+            || self.reducer.timeline.format().is_none()
+            || preview.graph_hash != activation.prepared.preview.graph_hash
+            || preview.source_format != self.period.header().format
+            || preview.native_output_format != preview.source_format
+            || preview.backend.as_ref() != self.backend.as_ref().ok().map(Arc::as_ref)
+            || pipeline.render().is_none()
+        {
+            return Err(GRAPH_SOURCE_CHANGED);
+        }
+        let frames = preview
+            .timing
+            .latency_frames()
+            .ok_or(GRAPH_SOURCE_CHANGED)?;
+        let state = Self::player_state(&*self.output, frames, &self.stage)?;
+        let ack = SendspinGraphActivationAck {
+            request_id: activation.request_id,
+            epochs: activation.epochs,
+            source_epochs: self.connection_epochs,
+            graph_hash: preview.graph_hash.clone(),
+            format: preview.source_format,
+            activation_frame: self.submitted_frames,
+        };
+        let graph_epoch = settings.snapshot.graph_epoch.checked_add(1).ok_or(BUDGET)?;
+        pipeline.reset(activation.epochs).map_err(render_error)?;
+        // The native client and the server connection keep their original epochs.
+        // A partially written period belongs to the old graph. Silence its remaining frames.
+        if let Some((offset, _)) = self.pending {
+            silence_period_suffix(&mut self.period, offset)?;
+        }
+        self.pipeline = Some(pipeline.activate());
+        self.processing = Some(SendspinProcessingObservation {
+            graph_epoch,
+            saturation_count: 0,
+        });
+        self.settings = settings;
+        self.set_gain()?;
+        self.state = state;
+        self.reducer.declared = None;
+        self.scheduler.set_processing_delay(frames);
+        self.previous_end = None;
+        if let Some(held) = &mut self.held {
+            held.scheduled = false;
+        }
+        self.silence = 0;
+        self.repeat = 0;
+        emit(&self.events, Event::SendspinGraphActivated(ack))
+    }
+
+    fn player_state(
+        output: &dyn Output,
+        processing_delay_frames: u64,
+        stage: &crate::sendspin_volume::ServerStage,
+    ) -> Result<PlayerState, EngineError> {
+        let latency = output.device_latency().map(|device| device.frames);
+        let delay_ms = processing_delay_frames
+            .checked_mul(1000)
+            .ok_or(BUDGET)?
+            .div_ceil(u64::from(SAMPLE_RATE_HZ));
+        let lead = LatencyAdmission::new(SAMPLE_RATE_HZ, latency)
+            .lead_time_ms()
+            .checked_add(delay_ms)
+            .ok_or(BUDGET)?;
+        let floor = MIN_BUFFER_MS
+            .checked_add(u32::try_from(lead).map_err(|_| BUDGET)?)
+            .ok_or(BUDGET)?;
+        Ok(
+            PlayerState::new(OUTPUT_DELAY_MS, REQUIRED_LEAD_TIME_MS + lead, floor)
+                .map_err(player_error)?
+                .with_volume(stage.volume(), stage.muted()),
+        )
+    }
+
+    /// Drops filter history after a discontinuity without changing the connection epoch.
+    fn reset_filter(&mut self) -> Result<(), EngineError> {
+        if let Some(render) = self
+            .pipeline
+            .as_mut()
+            .and_then(PreparedPipeline::render_mut)
+        {
+            let epochs = render.graph().epochs().next_stream()?;
+            render.reset(epochs).map_err(render_error)?;
+            if let Some(processing) = &mut self.processing {
+                processing.saturation_count = 0;
+            }
+            let (gain, ramp) = gain_target(&self.settings.snapshot);
+            render.set_gain_target(gain, ramp).map_err(render_error)?;
+        }
+        Ok(())
+    }
+
+    /// Quantize a graph period once and keep it available for partial native writes.
+    fn process_filter(&mut self, frames: usize) -> Result<(), EngineError> {
+        let render = self
+            .pipeline
+            .as_mut()
+            .and_then(PreparedPipeline::render_mut)
+            .ok_or(FAILED)?;
+        let header = self.period.header();
+        self.period.set_span(
+            render.graph().epochs(),
+            header.sequence,
+            header.frame_position,
+            frames as u64,
+        )?;
+        let report = render
+            .process(&self.period, 0, frames)
+            .map_err(render_error)?;
+        let processing = self.processing.as_mut().ok_or(FAILED)?;
+        processing.saturation_count = processing
+            .saturation_count
+            .saturating_add(report.saturation_count);
+        for index in 0..frames * 2 {
+            let sample = render.period().integer_sample(index).ok_or(FAILED)?;
+            self.period.set_integer_sample(index, sample)?;
+        }
+        self.period.set_span(
+            header.epochs,
+            header.sequence,
+            header.frame_position,
+            frames as u64,
+        )
+    }
+
     /// Stops the output, cancels the connection, and reports the closed source once.
     /// A close without an error is local: a stop, a pause, a takeover by another source, or a shutdown.
     /// The server then learns the reason from a goodbye.
@@ -674,6 +818,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             } else {
                 SourceFormatFact::known(self.period.header().format)
             },
+            processing: self
+                .processing
+                .filter(|_| phase == SendspinTransportPhase::Streaming),
             timing: SendspinTiming {
                 qualification: match facts.qualification {
                     Qualification::Unqualified => SendspinTimingQualification::Unqualified,
@@ -828,6 +975,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             match self.reducer.player(event, available, written)? {
                 TimelineAction::Started => {
                     self.invalidate_graph_input();
+                    self.reset_filter()?;
                     self.unanchor();
                 }
                 // A full clear cannot retract the audio that the output already holds.
@@ -886,6 +1034,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     /// The next anchor counts those held frames as its delay.
     /// `release` stops the output instead and drops what it holds: nothing feeds it between streams.
     fn halt(&mut self, release: bool) -> Result<(), EngineError> {
+        self.reset_filter()?;
         self.pending = None;
         self.release()?;
         self.unanchor();
@@ -901,7 +1050,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             return Ok(());
         }
         self.output_discarded_frames += held.unwrap_or(0);
-        match self.output.discard(self.settings.snapshot.epochs) {
+        match self.output.discard(self.connection_epochs) {
             Ok(()) => {
                 self.backend = self.output.observation().map(Arc::new);
                 self.primed = false;
@@ -952,7 +1101,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     fn recover(&mut self, error: EngineError) -> Result<(), EngineError> {
         // Only an output that accepted frames can underrun. This bound also ends a repeating fault.
         self.invalidate_graph_input();
-        if !self.primed || !self.output.recover(self.settings.snapshot.epochs)? {
+        self.reset_filter()?;
+        if !self.primed || !self.output.recover(self.connection_epochs)? {
             return Err(error);
         }
         self.backend = self.output.observation().map(Arc::new);
@@ -1206,14 +1356,18 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             scalars / 2
         };
         self.period.set_span(
-            self.settings.snapshot.epochs,
+            self.connection_epochs,
             self.sequence,
             self.submitted_frames,
             frames as u64,
         )?;
         self.sequence += 1;
         // Scheduled silence passes the gain too, so a ramp advances with it.
-        self.gain.process(&mut self.period)?;
+        if self.pipeline.is_some() {
+            self.process_filter(frames)?;
+        } else {
+            self.gain.process(&mut self.period)?;
+        }
         // The server stage comes second and only attenuates, so the output never exceeds Earph's level.
         self.stage.process(&mut self.period)?;
         self.pending = Some((0, frames));
@@ -1221,7 +1375,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     /// Puts idle silence into the period when a live stream has no audio due and the output runs low.
     /// A stream end suspends the output, so nothing feeds it between streams.
-    /// Idle silence bypasses the gain, so a ramp still starts with the first scheduled frame.
+    /// The direct path keeps its gain ramp for scheduled audio. A graph can emit delayed audio here.
     fn idle(&mut self) -> Result<bool, EngineError> {
         if !self.reducer.timeline.stream_active() {
             return Ok(false);
@@ -1248,12 +1402,16 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             self.period.set_integer_sample(index, 0)?;
         }
         self.period.set_span(
-            self.settings.snapshot.epochs,
+            self.connection_epochs,
             self.sequence,
             self.submitted_frames,
             frames as u64,
         )?;
         self.sequence += 1;
+        if self.pipeline.is_some() {
+            self.process_filter(frames)?;
+            self.stage.process(&mut self.period)?;
+        }
         self.span = Span::Idle;
         self.pending = Some((0, frames));
         Ok(true)

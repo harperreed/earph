@@ -199,6 +199,7 @@ pub struct ScheduleSnapshot {
 #[derive(Clone, Copy, Debug)]
 pub struct Scheduler {
     sample_rate: u32,
+    processing_delay_frames: u64,
     stats: ScheduleSnapshot,
     head: Head,
     drift: Drift,
@@ -224,6 +225,7 @@ impl Scheduler {
             return Err(ScheduleError::ZeroSampleRate);
         }
         Ok(Self {
+            processing_delay_frames: 0,
             sample_rate,
             stats: ScheduleSnapshot {
                 anchored: false,
@@ -283,12 +285,18 @@ impl Scheduler {
         self.stats
     }
 
+    /// A filter change anchors the next chunk against its actual signal delay.
+    pub(crate) fn set_processing_delay(&mut self, frames: u64) {
+        self.processing_delay_frames = frames;
+        self.reset();
+    }
+
     /// Decide what to do with the head chunk. An error leaves the scheduler unchanged.
     pub fn decide(&mut self, chunk: ChunkFacts) -> Result<Decision, ScheduleError> {
         let rate = i128::from(self.sample_rate);
         // An unknown delay counts as zero.
         let delay = mul(
-            i128::from(chunk.delay_frames.unwrap_or(0)),
+            i128::from(chunk.delay_frames.unwrap_or(0)) + i128::from(self.processing_delay_frames),
             MICROS_PER_SECOND,
         )?;
         // Time until a frame written now reaches its target, in frame-microseconds.
@@ -741,6 +749,8 @@ pub(crate) use required_lead_time_ms;
 /// The lead time that the player declares before any device latency.
 /// The server must send each chunk this far ahead of its timestamp. Admitted, not measured.
 pub const REQUIRED_LEAD_TIME_MS: u64 = required_lead_time_ms!();
+/// Base player buffer before device and processing latency.
+pub(crate) const MIN_BUFFER_MS: u32 = 200;
 
 /// Returns the longest buffer, in frames, of an output that gets no write bound.
 /// Such an output takes scheduled audio until its buffer is full, and a full clear leaves all of it to play on.
@@ -799,6 +809,12 @@ impl LatencyAdmission {
     /// The schedule writes each chunk that much earlier, so the server must send it that much earlier.
     pub fn lead_time_ms(self) -> u64 {
         self.lead_time_ms
+    }
+    /// Leaves space in the declared server buffer for this device and the base buffer.
+    pub(crate) fn max_processing_delay_frames(self, sample_rate: u32) -> u64 {
+        let available_ms = u64::from(earph_sendspin::player::MAX_MIN_BUFFER_MS - MIN_BUFFER_MS)
+            .saturating_sub(self.lead_time_ms);
+        available_ms * u64::from(sample_rate) / 1000
     }
 }
 

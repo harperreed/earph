@@ -107,9 +107,10 @@ pub struct SendspinTiming {
     /// Times a correcting source anchored a chunk again for such a drift.
     /// That anchor drops late audio or inserts silence, and `anchors` counts it too.
     pub resyncs: u64,
-    /// Silence frames that the scheduler placed before or between chunks.
+    /// Zero-input frames that the scheduler placed before or between chunks.
     pub inserted_silence_frames: u64,
-    /// Silence frames that kept the output running while a stream had no audio due.
+    /// Idle input frames that kept the output running while a stream had no audio due.
+    /// An active filter may produce delayed audio during these frames.
     /// They grow with waiting time, so they stay apart from the scheduler's bounded silence.
     pub idle_silence_frames: u64,
     /// Received frames that arrived too late and never reached the output.
@@ -222,6 +223,13 @@ pub enum SendspinConnectionEnd {
     UpgradeRefused,
 }
 
+/// Quantizer observations for the active graph since its latest reset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SendspinProcessingObservation {
+    pub graph_epoch: u64,
+    pub saturation_count: u64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SendspinSourceObservation {
     pub phase: SendspinTransportPhase,
@@ -256,6 +264,8 @@ pub struct SendspinSourceObservation {
     pub received_format: SourceFormatFact<PcmFormat>,
     /// The format that the open output takes. Unknown while this source holds no output.
     pub output_format: SourceFormatFact<PcmFormat>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub processing: Option<SendspinProcessingObservation>,
     pub timing: SendspinTiming,
 }
 impl SendspinSourceObservation {
@@ -273,6 +283,7 @@ impl SendspinSourceObservation {
             original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
             received_format: SourceFormatFact::unknown(SourceFormatUnknown::NoStream),
             output_format: SourceFormatFact::unknown(SourceFormatUnknown::NoOutput),
+            processing: None,
             timing: SendspinTiming::UNANCHORED,
         }
     }
@@ -285,6 +296,16 @@ pub struct SendspinSourceEvent {
     pub epochs: Epochs,
     pub observation: SendspinSourceObservation,
     pub error: Option<ErrorCode>,
+}
+
+/// Confirms a muted filter switch at a native submission boundary.
+pub struct SendspinGraphActivationAck {
+    pub request_id: crate::ids::RequestId,
+    pub epochs: Epochs,
+    pub source_epochs: Epochs,
+    pub graph_hash: String,
+    pub activation_frame: u64,
+    pub format: PcmFormat,
 }
 
 #[cfg(test)]
