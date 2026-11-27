@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "evidence_id": "sendspin-fir-preview-linux-20261127",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": ["SRC-03"],
+  "acceptance_ids": ["AC-17"],
+  "product_source": "a4b15353712fd5cc4f72780682da450e6f3afcee",
+  "baseline_test_source": "5d5d402b56dc91758a7bd3f7d4e63032e11ccef7",
+  "baseline": "A real owner refused graph.validate with FIDELITY_POLICY_CONFLICT after its peer started a matching stream. The independent macOS Core admission test reproduced the same refusal.",
+  "linux_owner": {
+    "case": "crates/earph-engine/tests/sendspin_owner.rs::validates_a_same_rate_fir_without_changing_the_stream",
+    "method": "A generated authenticated peer sent timestamped stereo PCM over the private test interface. The owner wrote to a named ALSA file output backed by null. Validation began after the output accepted nonzero samples, while further dated audio remained queued.",
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "pcm_representation": "signed16",
+    "leading_reference_silence_frames": 4800,
+    "pattern_frames": 43200,
+    "pattern_bytes": 172800,
+    "expected_and_matched_pattern_sha256": "9d4b31f9e7e99644f98aed44176b4bb6aa87d49107e2151ddc71714d0920ab9e",
+    "pattern_comparison": "The test compared the complete captured nonzero interval byte-for-byte against the generated pattern. This digest identifies that interval. Startup and trailing silence lie outside it.",
+    "preview": "The owner imported one Float64 FIR tap of 0.5 per channel. Validation was accepted, and replay of its request reached Applied. Its same-rate preview reported 256 frames of algorithmic latency, matched the received PCM and named the ALSA client negotiation boundary. Physical device format remained unknown.",
+    "resources": "The reported native-output storage was positive and matched the preview. Aggregate preparation peak exceeded the configured transport payload ceiling. Graph service resident bytes returned to zero.",
+    "playback": "The owner retained its session, revision, epochs, gain, mute, consent and transport. No configured, prepared or active graph appeared. The original scheduled PCM passed through unchanged.",
+    "early_validation": "The owner refused validation before receiving the stream format.",
+    "test_binary_sha256": "00d27a90c5afb68e46523524a9811eb091b763afdaa4ebae690444b32237d3bf",
+    "qualification_source_note": "The owner trial used the product source above. The subsequent restart fixture correction and compiler-cancellation test adaptation changed test code only."
+  },
+  "linux_restart": {
+    "case": "worker::sendspin_tests::a_same_format_stream_restart_refuses_the_previous_graph_preview",
+    "method": "The private worker received two real stream/start messages on one authenticated connection. One-frame chunks on each side exposed distinct format revisions at identical PCM format. The consumer withheld the old graph result until it observed the second revision.",
+    "outcome": "The old result returned STALE_SESSION. A fresh validation against the replacement stream succeeded without an installable pipeline.",
+    "test_binary_sha256": "0f19cceddb868d05e442cc19a1659abc037dbf006ba3a775bd7afd7b77f407d1"
+  },
+  "other_checks": [
+    "The portable Core Sendspin control suite passed all 21 tests on macOS. It covered missing or mismatched formats, strict fidelity and refusal to prepare an installable pipeline.",
+    "Linux passed the existing graph preparation cancellation regression, strict all-target Clippy for Core, Network and Engine, and workspace formatting."
+  ],
+  "private_log_sha256": {
+    "mac_core_baseline": "d32d34376e9bc201a131366e68de2bc44313740a5b4446df7a664dce77094ce4",
+    "mac_core_suite_and_library_clippy_before_restart_correction": "e5b8a9bda9f4c3dc03c42db94c73dc6f23533cf36e0f6f8915c8a7ecc4c56d91",
+    "linux_owner_baseline": "b08ab319016f707357a0354e203c406216018cec8bf7520008875c65cef4657d",
+    "linux_owner_candidate": "caafe18a2ba4cc66e52166f99c74e3df3cb488875be62f28c31acff34c47f47b",
+    "linux_restart": "c71a7bfe809624cf9c4254f0f9fc731b5373e4c1fc364c39f33e8635913e9197",
+    "linux_clippy": "9e40afc4b7eb73bf328f3024b548c7ad9cabf32ae698879e60f829ea3bb4a366",
+    "linux_existing_cancellation": "d4a907803c36b18945c9f2b0504e7c6c212ac2b69d416753b0a81d89bd0d966d"
+  },
+  "remaining": "Live FIR application, scheduler compensation, changing latency mode, simultaneous independent output clocks and physical synchronization remain outside this preview. The run measures no acoustic or DAC latency."
+}
