@@ -2230,6 +2230,21 @@ fn an_output_that_reports_a_backend_delay_has_no_bound_so_a_generous_report_star
 }
 
 #[test]
+fn a_same_format_stream_restart_refuses_the_previous_graph_preview() {
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::a_same_format_stream_restart_refuses_the_previous_graph_preview",
+    ) else {
+        return;
+    };
+    let mut settings = clocked_settings(20);
+    let output = settings.snapshot.output.as_mut().unwrap();
+    output.fidelity = FidelityPolicy::CompatibleConversion;
+    output.volume_mode = VolumeMode::Software;
+    let pcm = &pattern()[..CHUNK_FRAMES * 4];
+    drift_fixture::play(settings, pcm, Scenario::RestartDuringValidation);
+}
+
+#[test]
 fn a_clear_soon_after_an_anchor_counts_only_the_scheduled_frames_as_held() {
     let Some(directory) = isolate(
         "worker::sendspin_tests::a_clear_soon_after_an_anchor_counts_only_the_scheduled_frames_as_held",

@@ -1403,6 +1403,7 @@ struct GraphJobs {
     ready: Option<PreparedPipeline>,
 }
 struct PendingGraph {
+    sendspin: Option<crate::graph::SendspinGraphInput>,
     request: earph_core::graph_control::GraphJobRequest,
     snapshot: earph_core::session::SessionSnapshot,
     source_cancel: Arc<AtomicBool>,
@@ -1525,11 +1526,33 @@ impl GraphJobs {
             now_ns,
         )
     }
-    fn submit(&mut self, session: &Session, worker: &Worker) -> Result<(), EngineError> {
+    fn submit(&mut self, session: &Session, worker: &mut Worker) -> Result<(), EngineError> {
+        let source_cancel = worker.source_cancellation()?;
+        let snapshot = session.snapshot();
+        let sendspin = if snapshot.source == Some(SourceKind::Sendspin) {
+            let (reply, receive) = std::sync::mpsc::sync_channel(1);
+            worker.send(Action::InspectSendspinGraph {
+                source: source_cancel.clone(),
+                reply,
+            })?;
+            Some(
+                receive
+                    .recv_timeout(Duration::from_millis(20))
+                    .map_err(|_| {
+                        EngineError::new(
+                            ErrorCode::SourceBusy,
+                            "Sendspin output observation unavailable; retry validation",
+                        )
+                    })??,
+            )
+        } else {
+            None
+        };
         let pending = PendingGraph {
+            sendspin,
             request: session.graph_job().ok_or(IO)?,
-            snapshot: session.snapshot(),
-            source_cancel: worker.source_cancellation()?,
+            snapshot,
+            source_cancel,
         };
         match self.start(&pending) {
             Ok(cancel) => {
@@ -1546,10 +1569,11 @@ impl GraphJobs {
         }
     }
     fn start(&mut self, pending: &PendingGraph) -> Result<GraphCancellation, EngineError> {
-        self.service.submit(
+        self.service.submit_with_input(
             pending.request.clone(),
             pending.snapshot.clone(),
             pending.source_cancel.clone(),
+            pending.sendspin.clone(),
         )
     }
     fn validate_activation(&self, session: &Session) -> Result<(), EngineError> {

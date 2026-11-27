@@ -1114,6 +1114,10 @@ impl PlayerPeriod {
     }
 }
 impl SendspinObserver {
+    /// Configured aggregate transport payload ceiling, including producer, event and protocol storage.
+    pub fn transport_payload_limit(&self) -> usize {
+        self.shared.limits.total_payload_bytes
+    }
     pub fn player_period(&self) -> PlayerPeriod {
         PlayerPeriod {
             shared: self.shared.clone(),

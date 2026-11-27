@@ -679,13 +679,34 @@ mod linux {
         /// Returns the sent frame count and the anchor silence that the scheduler placed before it.
         fn stream(&self, peer: &mut peer::PlayerPeer) -> (u64, u64) {
             peer.start_stream();
-            self.stream_audio(peer)
+            self.stream_audio(peer, None)
         }
-        fn stream_audio(&self, peer: &mut peer::PlayerPeer) -> (u64, u64) {
+        fn stream_audio(
+            &self,
+            peer: &mut peer::PlayerPeer,
+            mut during_audio: Option<&mut dyn FnMut(&mut peer::PlayerPeer)>,
+        ) -> (u64, u64) {
             let sent = [vec![0; PREAMBLE_FRAMES * 4], pattern()].concat();
             let first = peer.server_now_us() + 200_000;
             for (index, chunk) in sent.chunks(CHUNK_FRAMES * 4).enumerate() {
                 peer.send_chunk(first + index as i64 * 25_000, chunk);
+                if index == 14
+                    && let Some(run) = during_audio.take()
+                {
+                    self.serve(
+                        peer,
+                        "the native output accepts nonzero pattern frames",
+                        |bench| {
+                            let seen = bench.state()["sendspin_playback"].take();
+                            let timing = &seen["timing"];
+                            seen["submitted_frames"].as_u64().unwrap()
+                                > PREAMBLE_FRAMES as u64
+                                    + timing["inserted_silence_frames"].as_u64().unwrap()
+                                    + timing["idle_silence_frames"].as_u64().unwrap()
+                        },
+                    );
+                    run(peer);
+                }
                 // The transport ends a connection that holds more than 32 undrained events.
                 let paced = Instant::now() + Duration::from_millis(5);
                 peer.serve_until("chunk pacing", || Instant::now() >= paced);
@@ -818,59 +839,61 @@ mod linux {
         bench.serve(&mut peer, "the owner observes the received PCM", |bench| {
             bench.state()["sendspin_playback"]["received_format"]["format"].is_object()
         });
-        let before = bench.state();
-        let request = json!({"schema_version":1,"request_id":"live-fir-validation","zone_id":"main",
+        let mut validate_during_audio = |peer: &mut peer::PlayerPeer| {
+            let before = bench.state();
+            let request = json!({"schema_version":1,"request_id":"live-fir-validation","zone_id":"main",
             "owner_id":before["owner_id"],"session_id":before["session_id"],
-            "expected_revision":before["revision"],"payload":payload});
-        let first = bench.send(&request);
-        assert_eq!(first["receipt"]["status"], "accepted", "{first}");
-        let mut terminal = Value::Null;
-        peer.serve_until("graph validation finishes", || {
-            terminal = bench.send(&request)["receipt"].take();
-            terminal["status"] != "accepted"
-        });
-        assert_eq!(terminal["status"], "applied", "{terminal}");
-        let preview = &terminal["result"]["value"];
-        assert_eq!(preview["timing_kind"], "same_rate");
-        assert_eq!(preview["latency_frames"], 256);
-        let source = &before["sendspin_playback"]["received_format"]["format"];
-        assert_eq!(&preview["source_format"], source);
-        assert_eq!(&preview["native_output_format"], source);
-        let backend = &preview["backend"];
-        assert_eq!(backend["backend"], "alsa");
-        assert_eq!(backend["measurement_boundary"], "alsa_client_negotiation");
-        assert!(backend["device_format"].is_null());
-        assert!(backend["audio_storage_bytes"].as_u64().unwrap() > 0);
-        assert_eq!(
-            preview["resources"]["backend_audio_bytes"],
-            backend["audio_storage_bytes"]
-        );
-        let transport = earph_network::sendspin::DriverLimits::default().total_payload_bytes;
-        assert!(
-            preview["resources"]["aggregate_peak_bytes"]
-                .as_u64()
-                .unwrap()
-                > transport as u64
-        );
-        let after = bench.state();
-        for field in [
-            "session_id",
-            "revision",
-            "epochs",
-            "graph_epoch",
-            "muted",
-            "software_gain_db",
-            "output_consented",
-            "transport",
-        ] {
-            assert_eq!(after[field], before[field], "{field}");
-        }
-        let inspect = bench.query("graph.inspect");
-        for field in ["configured", "prepared", "active"] {
-            assert!(inspect[field].is_null(), "{field}: {inspect}");
-        }
-        assert_eq!(inspect["service"]["resident_bytes"], 0);
-        let (_, pad) = bench.stream_audio(&mut peer);
+            "expected_revision":before["revision"],"payload":&payload});
+            let first = bench.send(&request);
+            assert_eq!(first["receipt"]["status"], "accepted", "{first}");
+            let mut terminal = Value::Null;
+            peer.serve_until("graph validation finishes", || {
+                terminal = bench.send(&request)["receipt"].take();
+                terminal["status"] != "accepted"
+            });
+            assert_eq!(terminal["status"], "applied", "{terminal}");
+            let preview = &terminal["result"]["value"];
+            assert_eq!(preview["timing_kind"], "same_rate");
+            assert_eq!(preview["latency_frames"], 256);
+            let source = &before["sendspin_playback"]["received_format"]["format"];
+            assert_eq!(&preview["source_format"], source);
+            assert_eq!(&preview["native_output_format"], source);
+            let backend = &preview["backend"];
+            assert_eq!(backend["backend"], "alsa");
+            assert_eq!(backend["measurement_boundary"], "alsa_client_negotiation");
+            assert!(backend["device_format"].is_null());
+            assert!(backend["audio_storage_bytes"].as_u64().unwrap() > 0);
+            assert_eq!(
+                preview["resources"]["backend_audio_bytes"],
+                backend["audio_storage_bytes"]
+            );
+            let transport = earph_network::sendspin::DriverLimits::default().total_payload_bytes;
+            assert!(
+                preview["resources"]["aggregate_peak_bytes"]
+                    .as_u64()
+                    .unwrap()
+                    > transport as u64
+            );
+            let after = bench.state();
+            for field in [
+                "session_id",
+                "revision",
+                "epochs",
+                "graph_epoch",
+                "muted",
+                "software_gain_db",
+                "output_consented",
+                "transport",
+            ] {
+                assert_eq!(after[field], before[field], "{field}");
+            }
+            let inspect = bench.query("graph.inspect");
+            for field in ["configured", "prepared", "active"] {
+                assert!(inspect[field].is_null(), "{field}: {inspect}");
+            }
+            assert_eq!(inspect["service"]["resident_bytes"], 0);
+        };
+        let (_, pad) = bench.stream_audio(&mut peer, Some(&mut validate_during_audio));
         bench.end("sessions.stop");
         drop(peer);
         bench.shutdown();

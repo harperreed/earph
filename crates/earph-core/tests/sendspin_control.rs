@@ -172,9 +172,25 @@ fn graph_validation_needs_a_live_matching_format_and_cannot_install_a_pipeline()
             .status,
             ReceiptStatus::Rejected
         );
-        observed.output_format = SourceFormatFact::known(format);
+        observed.output_format = SourceFormatFact::known(
+            PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap(),
+        );
         session
             .advance_sendspin(connection.generation, event(observed), 2)
+            .unwrap();
+        assert_eq!(
+            submit(
+                &mut session,
+                "mismatched-output",
+                Some("player-1"),
+                validate.clone()
+            )
+            .status,
+            ReceiptStatus::Rejected
+        );
+        observed.output_format = SourceFormatFact::known(format);
+        session
+            .advance_sendspin(connection.generation, event(observed), 3)
             .unwrap();
         let mut prepare = validate.clone();
         prepare["method"] = json!("graph.prepare");

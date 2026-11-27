@@ -22,10 +22,15 @@ use earph_sendspin::{
     session::SessionEvent,
     timing::{TimingError, UsableMapping},
 };
+use std::sync::atomic::AtomicU64;
 
 /// The declared player state, the timeline, and the scheduler use one constant external output delay.
 /// No measurement of the path after the backend exists, so this delay is zero.
 const OUTPUT_DELAY_MS: u32 = 0;
+pub(super) const GRAPH_SOURCE_CHANGED: EngineError = EngineError::new(
+    ErrorCode::StaleSession,
+    "Sendspin stream changed before graph validation",
+);
 /// The server must send each chunk this far ahead of its timestamp. Admitted, not measured.
 /// The declared lead adds the applied device latency of the opened output.
 const REQUIRED_LEAD_TIME_MS: u64 = crate::sendspin_schedule::REQUIRED_LEAD_TIME_MS;
@@ -301,6 +306,9 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     state: PlayerState,
     reducer: Reducer,
     output: Box<dyn Output>,
+    backend: Result<Arc<earph_core::session::BackendObservation>, EngineError>,
+    /// A stream restart or replacement output invalidates every outstanding preview.
+    graph_generation: Arc<AtomicU64>,
     period: PcmBlock,
     /// The frame range of `period` that the output has not accepted yet.
     pending: Option<(usize, usize)>,
@@ -473,6 +481,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             flags,
             state,
             reducer,
+            backend: output.observation().map(Arc::new),
+            graph_generation: Arc::new(AtomicU64::new(0)),
             output,
             period,
             pending: None,
@@ -517,6 +527,46 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             error,
         }
     }
+    fn invalidate_graph_input(&self) {
+        // The playback worker owns the only writer. Saturation permanently refuses further previews.
+        let generation = self.graph_generation.load(Ordering::Relaxed);
+        self.graph_generation
+            .store(generation.saturating_add(1), Ordering::Release);
+    }
+
+    /// Snapshot the observed stream and opened client only on an explicit local validation.
+    pub(super) fn graph_input(
+        &self,
+        source: &Arc<AtomicBool>,
+    ) -> Result<crate::graph::SendspinGraphInput, EngineError> {
+        if !Arc::ptr_eq(source, &self.flags.cancel)
+            || source.load(Ordering::Acquire)
+            || self.reducer.timeline.format().is_none()
+            || !self.reducer.timeline.stream_active()
+        {
+            return Err(GRAPH_SOURCE_CHANGED);
+        }
+        let generation = self.graph_generation.load(Ordering::Acquire);
+        if generation == u64::MAX {
+            return Err(GRAPH_SOURCE_CHANGED);
+        }
+        let format = self.period.header().format;
+        let decoded = format.storage_bytes(MAX_DECODED_FRAMES as u64)?;
+        let source_bytes = self
+            .observer
+            .transport_payload_limit()
+            .checked_add(decoded)
+            .and_then(|n| n.checked_add(self.reducer.timeline.metadata_capacity_bytes()))
+            .ok_or(BUDGET)?;
+        Ok(crate::graph::SendspinGraphInput {
+            format,
+            backend: self.backend.clone()?,
+            generation: self.graph_generation.clone(),
+            observed_generation: generation,
+            source_bytes: source_bytes as u64,
+        })
+    }
+
     fn set_gain(&mut self) -> Result<(), EngineError> {
         let (gain, ramp) = gain_target(&self.settings.snapshot);
         self.gain.set_target(gain, ramp)?;
@@ -566,6 +616,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         if self.published.phase == SendspinTransportPhase::Closed {
             return Ok(());
         }
+        self.invalidate_graph_input();
         // Network sends the goodbye on its own thread. The output stops here without a wait for it.
         // A source that failed gives no reason: none of the specification's reasons would be true.
         match error {
@@ -775,7 +826,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             let written = self.written_until()?;
             let available = lease.player_available();
             match self.reducer.player(event, available, written)? {
-                TimelineAction::Started => self.unanchor(),
+                TimelineAction::Started => {
+                    self.invalidate_graph_input();
+                    self.unanchor();
+                }
                 // A full clear cannot retract the audio that the output already holds.
                 TimelineAction::Cleared(_) if full_clear => self.halt(false)?,
                 TimelineAction::Cleared(_) => self.retract(written)?,
@@ -785,6 +839,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         // A stream end or a lost player role stops the stream. Neither drains audio.
         // Both release the output: nothing feeds it between streams.
         if streaming && !self.reducer.timeline.stream_active() {
+            self.invalidate_graph_input();
             self.halt(true)?;
         }
         Ok(())
@@ -848,6 +903,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.output_discarded_frames += held.unwrap_or(0);
         match self.output.discard(self.settings.snapshot.epochs) {
             Ok(()) => {
+                self.backend = self.output.observation().map(Arc::new);
                 self.primed = false;
                 self.pacer.reset();
                 // A reopened output counts its starved frames from zero.
@@ -895,9 +951,11 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     /// Every other failure returns unchanged. Gain and session settings stay as they are.
     fn recover(&mut self, error: EngineError) -> Result<(), EngineError> {
         // Only an output that accepted frames can underrun. This bound also ends a repeating fault.
+        self.invalidate_graph_input();
         if !self.primed || !self.output.recover(self.settings.snapshot.epochs)? {
             return Err(error);
         }
+        self.backend = self.output.observation().map(Arc::new);
         self.primed = false;
         self.pacer.reset();
         self.underruns += 1;
