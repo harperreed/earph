@@ -86,8 +86,12 @@ struct ListenerViewTests {
         let signal = NSHostingView(rootView: ListenerSignalReadView(read: read, filename: "Night Ferry.wav", state: signalState))
         window.contentView = signal
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        let signalText = try recognizedText(in: signal).map(\.string).joined(separator: " ")
-        for label in ["Night Ferry.wav", "Equalizer", "Calculated delay", "ALSA client", "Unknown", "Technical details"] {
+        let signalLines = try recognizedText(in: signal).map(\.string)
+        let signalText = signalLines.joined(separator: " ")
+        guard signalLines.contains(where: { $0.contains("Calculated") && $0.contains("3 frames") }) else {
+            throw ListenerViewCheck.missingLabel("Calculated processing delay in \(signalText)")
+        }
+        for label in ["Night Ferry.wav", "Equalizer", "ALSA client", "Unknown", "Technical details"] {
             guard signalText.localizedCaseInsensitiveContains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(signalText)") }
         }
         guard !signalText.localizedCaseInsensitiveContains("Compiled nodes") else {

@@ -11,7 +11,7 @@ struct ListenerSignalTests {
         let state = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")))
         let summary = ListenerSignalSummary(read: read, filename: "Night Ferry.wav", state: state)
         precondition(summary.source.contains("Night Ferry.wav") && summary.source.contains("48000 Hz"))
-        precondition(summary.processing.contains("Equalizer") && summary.processing.contains("3 frames"))
+        precondition(summary.processing.contains("Equalizer") && summary.processing.split(separator: "\n").contains("Calculated delay: 3 frames"))
         precondition(summary.output.contains("ALSA") && summary.output.contains("Signed 16-bit"))
         precondition(summary.device == "Unknown")
         for transport in ["failed", "suspended", "reconfiguring"] {
