@@ -23,6 +23,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- Earph previewed a same-rate FIR filter during Sendspin playback. All 43,200 patterned stereo frames matched the source on a private Linux output. Applying the filter during playback remains open. [Live preview and stream restart](../../evidence/sendspin/fir-preview-linux-20261127.json)
+
 - Open **First-time Music Assistant pairing** in Connect to get the terminal commands for this player. After Music Assistant confirms pairing, return to **Read paired servers**. Pairing entirely inside the window remains open. [Desktop setup guide checks](../../evidence/desktop/first-pairing-terminal-guide-20261126.json)
 
 - A Mac player answered discovery on its selected loopback interface. The reply identified the same player as its device description. A test with an independent controller on a physical Mac network remains open. [Mac discovery](../../evidence/network/macos-selected-ssdp-20261126/verification.json)
