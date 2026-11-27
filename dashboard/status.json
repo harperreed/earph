@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T01:54:09.636Z",
+  "updated_at": "2026-11-27T02:16:24.707Z",
   "headline": "The Mac preview plays music through speakers.",
-  "focus": "A listener tried the downloadable Mac preview and confirmed that music played through the speakers. To try your own music, drop a folder onto the queue and choose a song. The Bluetooth headphone skip check is still open.",
-  "summary": "Earph shows a track’s embedded title, artist and cover when it opens the track. The inspector shows where the player changes sample rate and which filters ran. Earph cannot yet play DSD to a real DAC. Eleven of 18 work packages are complete.",
+  "focus": "A listener confirmed that the downloadable Mac preview plays through speakers. To try your music, drop a folder onto its queue and choose a song. A newer build now explains first-time Music Assistant pairing. The Bluetooth headphone skip check is still open.",
+  "summary": "The download is the tested album-cover preview. Newer changes on local main add a first-time pairing guide and a filter preview for active Sendspin playback. Earph still cannot play DSD to a real DAC. Eleven of 18 work packages are complete.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The combined network and desktop checks passed on local main",
+      "detail": "Linux passed 2,402 top-level Rust tests, two nested tests, 26 Sendspin command cases and 14 owner cases. All 11 dashboard checks passed. The index has 382 evidence records and 1,028 links. The release gate remains 35 of 59 requirements and 25 of 41 scenarios."
+    },
     {
       "title": "The downloadable archive and the combined software checks passed verification",
       "detail": "The unpacked arm64 preview started its own idle, muted player and quit cleanly. Linux passed 2,399 top-level Rust tests, two nested tests and 39 Sendspin process cases. The first SBOM check caught an old lockfile digest. All four release checks passed after the correction. Two installer interruption tests remain covered separately in a disposable guest."
@@ -869,6 +873,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "A network player previewed a correction filter during playback",
+      "detail": "The private Linux player reported 256 frames of filter delay while its 43,200 incoming stereo frames passed through unchanged. Applying the filter during playback and compensating for that delay remain open."
+    },
     {
       "title": "A listener heard the Mac preview through speakers",
       "detail": "This was a listening report. The seven-song and six-track-change software checks used a silent virtual output. A Bluetooth headphone test and a physical frame count remain open."
@@ -1809,15 +1817,15 @@
     },
     {
       "title": "First-run desktop controls (T13)",
-      "detail": "Pair a new Music Assistant server from the desktop. Repeat the Ubuntu package’s correction, profile and playback checks in the packaged Mac app."
+      "detail": "Both desktop windows now show the terminal commands for first-time Music Assistant pairing. Pairing entirely in the window and the full packaged Mac correction and recovery journey still need work."
     },
     {
       "title": "Music Assistant over UPnP on Mac (T14)",
-      "detail": "Let the Mac player advertise itself on the chosen network interface. Check discovery, playback and notifications with Music Assistant and a second controller."
+      "detail": "The Mac player answered discovery on one explicitly chosen private interface. Check two real interfaces and verify discovery, playback and notifications with Music Assistant and a second controller."
     },
     {
       "title": "Keep network players in time (T15)",
-      "detail": "Adjust the Sendspin playback rate as clocks drift. Test the correction on simulated clocks, then measure two independent outputs through a timing change."
+      "detail": "Earph can preview a filter during Sendspin playback. Applying the filter and accounting for its delay are still open. Continuous rate correction needs a two-clock test."
     },
     {
       "title": "Play DSD safely on a supported output (T16)",
@@ -1847,6 +1855,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Both desktops now explain first-time Music Assistant pairing",
+      "detail": "The new build shows how to pair through the packaged terminal player and find the saved server afterward. The downloadable Mac preview predates this guide."
+    },
     {
       "title": "Speaker playback confirmed on the Mac preview",
       "detail": "A listener reported that the preview plays through speakers. The release catalog still has 35 of 59 requirements and 25 of 41 scenarios passing."
