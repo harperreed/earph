@@ -1,0 +1,50 @@
+{
+  "capabilities": [
+    "devices",
+    "diagnostics",
+    "output_activity",
+    "physical_output",
+    "profiles",
+    "schema_version",
+    "sources"
+  ],
+  "concurrency": {
+    "initial_revision": 0,
+    "final_revision": 1,
+    "first_outcomes": [
+      "applied",
+      "rejected"
+    ],
+    "refusal_code": "STALE_REVISION",
+    "identical_replayed_receipt": true,
+    "queue_entries": 1
+  },
+  "playback": {
+    "requested": "accepted",
+    "terminal": "applied",
+    "capture_bytes_during_incomplete_request": 131072,
+    "submitted_with_slow_client": [
+      10368,
+      40320
+    ],
+    "submitted_after_disconnect": 66816,
+    "final_submitted": 196608,
+    "expected_frames": 196608,
+    "pcm_bytes": 786432,
+    "pcm_sha256": "39c12f5de7ff90f4538e8cc093707206bff01b88aa4d5ddf81e777a294fb288a"
+  },
+  "events": {
+    "initial_cursor": 0,
+    "normal_mutations_while_cursor_lagged": 1024,
+    "gap": true,
+    "returned_events": 128,
+    "has_more": true,
+    "snapshot_sequence": 1085,
+    "snapshot_transport": "playing",
+    "snapshot_revision": 1033,
+    "resumed_gap": false,
+    "resumed_events": 1
+  },
+  "started_at": "2026-11-24T15:11:58Z",
+  "finished_at": "2026-11-24T15:12:03Z"
+}
