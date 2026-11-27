@@ -310,6 +310,13 @@ struct PlaybackSelection: Equatable {
     }
 }
 
+func playbackClock(_ seconds: UInt64) -> String {
+    if seconds >= 3_600 {
+        return String(format: "%llu:%02llu:%02llu", seconds / 3_600, (seconds / 60) % 60, seconds % 60)
+    }
+    return String(format: "%llu:%02llu", seconds / 60, seconds % 60)
+}
+
 struct PlaybackVolume {
     let decibels: Double?
     let maximumDecibels: Double?

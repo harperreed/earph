@@ -28,6 +28,8 @@ struct ListenerTimelineTests {
         precondition(timeline.seekCommand(at: .nan) == nil)
         let boundary = try PlaybackTimeline(observation(audibleID: "previous"))!
         precondition(boundary.fraction == nil && boundary.elapsed == nil)
+        let longMix = try PlaybackTimeline(observation(total: 3_723 * 48_000))!
+        precondition(longMix.duration == "1:02:03")
         let huge = try PlaybackTimeline(observation(total: UInt64.max))!
         precondition(huge.seekCommand(at: 1) == LocalSeekUnit.pcmFrames.command(UInt64.max - 1))
         let stale = try observation(boundsID: "previous")

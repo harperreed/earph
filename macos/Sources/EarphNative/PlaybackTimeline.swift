@@ -37,8 +37,6 @@ struct PlaybackTimeline {
     }
 
     private func time(_ frame: UInt64) -> String {
-        let seconds = frame / rate
-        let remainder = String(format: "%02llu", seconds % 60)
-        return "\(seconds / 60):\(remainder)"
+        playbackClock(frame / rate)
     }
 }
