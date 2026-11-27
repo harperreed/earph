@@ -1,0 +1,39 @@
+// ABOUTME: Checks the listener clock against source frames and the owner's active queue entry.
+// ABOUTME: Exercises seek boundaries and unknown positions at a gapless track change.
+import Foundation
+
+@main
+struct ListenerTimelineTests {
+    static func main() throws {
+        func observation(source: String = "local_file", boundsID: String = "track",
+                         audibleID: String = "track", total: UInt64 = 960_000) throws -> NativeSnapshot {
+            let status: JSONValue = .object(["format": .object(["sample_rate_hz": .uint(48_000)])])
+            return try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "basis_token": .string("observed"),
+                "flags": .object(["control_edit_available": .bool(true),
+                                  "seek_bounds": .object(["entry_id": .string(boundsID), "total_frames": .uint(total)])]),
+                "state": .object(["source": .string(source), "active_entry_id": .string("track"),
+                                  "playback": .object(["source_entry_id": .string("track"),
+                                                       "audible_entry_id": .string(audibleID),
+                                                       "audible_source_position_frames": .uint(240_000)])]),
+                "queue": .object(["entries": .array([.object(["id": .string("track"), "status": status])])])
+            ]).encoded())
+        }
+
+        let timeline = try PlaybackTimeline(observation())!
+        precondition(timeline.elapsed == "0:05" && timeline.duration == "0:20")
+        precondition(timeline.fraction == 0.25)
+        precondition(timeline.seekCommand(at: 0.25) == LocalSeekUnit.pcmFrames.command(240_000))
+        precondition(timeline.seekCommand(at: 1) == LocalSeekUnit.pcmFrames.command(959_999))
+        precondition(timeline.seekCommand(at: .nan) == nil)
+        let boundary = try PlaybackTimeline(observation(audibleID: "previous"))!
+        precondition(boundary.fraction == nil && boundary.elapsed == nil)
+        let huge = try PlaybackTimeline(observation(total: UInt64.max))!
+        precondition(huge.seekCommand(at: 1) == LocalSeekUnit.pcmFrames.command(UInt64.max - 1))
+        let stale = try observation(boundsID: "previous")
+        let network = try observation(source: "sendspin")
+        let empty = try observation(total: 0)
+        precondition([stale, network, empty].allSatisfy { PlaybackTimeline($0) == nil })
+        print("PASS listener timeline uses the audible source clock and bounds seeks to the active local track")
+    }
+}
