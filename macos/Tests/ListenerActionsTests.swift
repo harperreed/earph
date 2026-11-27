@@ -130,6 +130,7 @@ struct ListenerActionsTests {
         guard var restored = chosen.state["output"].object else { throw DraftError.invalid("Missing selected output.") }
         restored["profile_id"] = .string("restored-profile")
         restored["period_frames"] = .uint(128)
+        restored["fidelity"] = .string("strict_preservation")
         try require(NativeActions(store: store, snapshot: observed).command("control_edit", method: "output.select", fields: ["output": .object(restored)]),
                     "The test must install a different saved geometry.")
         let saved = try wait(store) { snapshot in
@@ -140,7 +141,7 @@ struct ListenerActionsTests {
         try require(NativeActions(store: store, snapshot: saved).chooseListenerOutput(device), "Clicking the saved device must confirm it.")
         let confirmed = try wait(store) { $0.canDiscoverListenerOutputs && $0.state["output_consented"].bool }
         try require(confirmed.state["output"] == .object(restored) && confirmed.state["session_id"] == .null && confirmed.state["muted"].bool,
-                    "Choosing a saved route must preserve its identity, geometry and silence.")
+                    "Choosing a saved route must preserve its strict fidelity, identity, geometry and silence.")
     }
 
     @MainActor
