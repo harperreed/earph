@@ -570,6 +570,10 @@
       {
         "record": "docs/evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac10-macos-20261127/gapless-comparison.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-04": [
@@ -3825,6 +3829,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac10-macos-20261127/gapless-comparison.json",
         "scope": "complete"
       }
     ],

@@ -318,7 +318,8 @@
         "crates/earph-engine/tests/service_playback.rs",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json"
+        "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
+        "evidence/local-playback/ac10-macos-20261127/gapless-comparison.json"
       ]
     },
     {
@@ -2297,7 +2298,8 @@
       "status": "pass",
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
-        "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json"
+        "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
+        "evidence/local-playback/ac10-macos-20261127/gapless-comparison.json"
       ],
       "requirement_ids": [
         "PLAY-03",
