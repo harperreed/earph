@@ -129,7 +129,7 @@ impl Worker {
             decision: decision.clone(),
             wake,
         }))?;
-        // Only wait for the worker's identity check. Native seek and all I/O proceed independently.
+        // Wait for the worker to claim the cursor. Seeking or reopening proceeds independently.
         let _ = notified.recv_timeout(Duration::from_millis(20));
         match decision.compare_exchange(PENDING, WITHDRAWN, Ordering::AcqRel, Ordering::Acquire) {
             Err(CLAIMED) => Ok(()),

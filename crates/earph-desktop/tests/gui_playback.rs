@@ -1971,7 +1971,7 @@ fn gpui_switches_to_headphones_connected_during_playback() {
     headphones_reader = PacedCapture::start(&root.join("headphones.fifo"), headphones_pcm.clone());
     // A restarted track would replay this positive intro into the second output.
     let mut source = stereo_tone(p.frames, -12000);
-    for frame in source[44..44 + 4800 * 4].chunks_exact_mut(4) {
+    for frame in source[44..44 + 4800 * 4].as_chunks_mut::<4>().0 {
         frame[..2].copy_from_slice(&12000_i16.to_le_bytes());
         frame[2..].copy_from_slice(&(-12000_i16).to_le_bytes());
     }
@@ -2013,7 +2013,9 @@ fn gpui_switches_to_headphones_connected_during_playback() {
     drop(headphones_reader);
     let left_range = |bytes: &[u8]| {
         bytes
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|frame| i16::from_le_bytes([frame[0], frame[1]]))
             .fold((0_i16, 0_i16), |(min, max), sample| {
                 (min.min(sample), max.max(sample))

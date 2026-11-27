@@ -1314,7 +1314,7 @@ impl Playback {
                 next: reserved,
             },
         )?;
-        let opened = match Self::open_output(
+        let mut opened = match Self::open_output(
             &self.settings,
             self.format(),
             self.admitted_bytes,
@@ -1329,7 +1329,6 @@ impl Playback {
                 return Err(error);
             }
         };
-        let mut opened = opened;
         if self.cancel.load(Ordering::Acquire) {
             return opened.output.stop();
         }
@@ -3055,7 +3054,7 @@ fn run(
                 takeover_failure = None;
             }
             let action = match action {
-                Action::ControlEntry(seek) => match seek.claim(&mut playback) {
+                Action::ControlEntry(control) => match control.claim(&mut playback) {
                     Some(action) => action,
                     None => continue,
                 },
@@ -3346,7 +3345,7 @@ fn run(
                     Ok(())
                 }
                 Action::ControlEntry(_) => {
-                    unreachable!("guarded seek resolved against the current source")
+                    unreachable!("guarded control resolved against the current track")
                 }
                 Action::Shutdown => {
                     shutting_down.store(true, Ordering::Release);
