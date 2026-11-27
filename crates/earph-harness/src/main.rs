@@ -209,15 +209,13 @@ fn run(args: &[String]) -> Result<Value, CliFailure> {
             index,
         ] => {
             // Index paths start at the repository root, which is the working directory.
-            let report = gate::evaluate(
-                Path::new("."),
-                &read_bounded(Path::new(catalog), 2 * 1024 * 1024)?,
-                &read_bounded(Path::new(index), 2 * 1024 * 1024)?,
-            )?;
+            let catalog = read_bounded(Path::new(catalog), 2 * 1024 * 1024)?;
+            let index = read_bounded(Path::new(index), 2 * 1024 * 1024)?;
             if *command == "evidence-index-check" {
-                let (records, links) = report.coverage();
+                let (records, links) = gate::index_coverage(Path::new("."), &catalog, &index)?;
                 return Ok(json!({"status":"pass","records":records,"links":links}));
             }
+            let report = gate::evaluate(Path::new("."), &catalog, &index)?;
             eprint!("{}", report.summary_text());
             Ok(serde_json::to_value(report).map_err(|e| e.to_string())?)
         }

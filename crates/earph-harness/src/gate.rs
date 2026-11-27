@@ -3,6 +3,7 @@
 use crate::{catalog::validate_catalog, read_bounded};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+mod qualification;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Component, Path},
@@ -65,12 +66,15 @@ pub struct Evidence {
     pub record_status: Option<String>,
     pub names_id: bool,
     pub counts_as_pass: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verification_error: Option<String>,
 }
 #[derive(Debug, Serialize)]
 pub struct Row {
     pub id: String,
     pub milestone: String,
     pub status: &'static str,
+    pub verified: bool,
     pub blocked_by: Vec<GateKind>,
     pub evidence: Vec<Evidence>,
 }
@@ -85,6 +89,8 @@ pub struct Counts {
 pub struct Summary {
     pub requirements: Counts,
     pub scenarios: Counts,
+    pub verified_requirements: usize,
+    pub verified_scenarios: usize,
     /// First-release requirements blocked by each gate kind.
     pub blocked_by: BTreeMap<GateKind, usize>,
 }
@@ -96,6 +102,8 @@ pub struct Report {
     pub requirements: Vec<Row>,
     pub scenarios: Vec<Row>,
     pub deferred: Vec<String>,
+    /// Complete records whose execution details or artifact bytes could not be verified.
+    pub evidence_validation: BTreeMap<String, String>,
 }
 
 impl Report {
@@ -123,19 +131,24 @@ impl Report {
             .map(|(kind, count)| format!("{} {count}", gate_name(*kind)))
             .collect();
         format!(
-            "release gate: {}\n{}{}requirements blocked by: {}\ndeferred: {}\n",
+            "release gate: {}\n{}{}verified requirements: {} of {}\nverified scenarios: {} of {}\nrequirements blocked by: {}\ncomplete records awaiting verification: {}\ndeferred: {}\n",
             if self.release_ready {
                 "READY"
             } else {
                 "NOT READY"
             },
-            line("requirements", &self.summary.requirements),
-            line("scenarios", &self.summary.scenarios),
+            line("catalog requirements", &self.summary.requirements),
+            line("catalog scenarios", &self.summary.scenarios),
+            self.summary.verified_requirements,
+            self.summary.requirements.first_release,
+            self.summary.verified_scenarios,
+            self.summary.scenarios.first_release,
             if blocked.is_empty() {
                 "nothing".into()
             } else {
                 blocked.join(", ")
             },
+            self.evidence_validation.len(),
             self.deferred.len()
         )
     }
@@ -182,7 +195,15 @@ fn says_pass(record: &Value, id: &str) -> bool {
             .all(|key| record[key].get(id).is_none_or(|v| v == "pass"))
 }
 
-fn inspect(root: &Path, id: &str, link: &Link) -> Result<Evidence, String> {
+// Several requirements can cite the same complete record. Bind verification to the exact bytes.
+type CheckedRecords = BTreeMap<String, (String, Result<(), String>)>;
+
+fn inspect(
+    root: &Path,
+    id: &str,
+    link: &Link,
+    checked: Option<&mut CheckedRecords>,
+) -> Result<Evidence, String> {
     let path = Path::new(&link.record);
     if !(link.record.starts_with("docs/") || link.record.starts_with("crates/"))
         || path
@@ -194,20 +215,28 @@ fn inspect(root: &Path, id: &str, link: &Link) -> Result<Evidence, String> {
             link.record
         ));
     }
-    let file = root.join(path);
-    if !file.is_file() {
-        return Err(format!("{id}: missing record: {}", link.record));
+    let file = root
+        .join(path)
+        .canonicalize()
+        .map_err(|_| format!("{id}: missing record: {}", link.record))?;
+    if !file.starts_with(root) || !file.is_file() {
+        return Err(format!(
+            "{id}: record is not a repository file: {}",
+            link.record
+        ));
     }
     let kind = match path.extension().and_then(|e| e.to_str()) {
         Some("json") => "record",
         Some("rs") => "test_source",
         _ => "document",
     };
-    let record: Value = if kind == "record" {
-        serde_json::from_slice(&read_bounded(&file, MAX_BYTES)?)
-            .map_err(|_| format!("{id}: invalid record JSON: {}", link.record))?
+    let (record, bytes) = if kind == "record" {
+        let bytes = read_bounded(&file, MAX_BYTES)?;
+        let record: Value = serde_json::from_slice(&bytes)
+            .map_err(|_| format!("{id}: invalid record JSON: {}", link.record))?;
+        (record, bytes)
     } else {
-        Value::Null
+        (Value::Null, Vec::new())
     };
     let counts_as_pass = says_pass(&record, id) && link.scope == Scope::Complete;
     if link.scope == Scope::Complete && !counts_as_pass {
@@ -216,6 +245,23 @@ fn inspect(root: &Path, id: &str, link: &Link) -> Result<Evidence, String> {
             link.record
         ));
     }
+    let mut verification_error = None;
+    if counts_as_pass && let Some(checked) = checked {
+        let digest = crate::sha256(&bytes);
+        match checked.entry(link.record.clone()) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert((digest, qualification::verify(root, &file, &record)));
+            }
+            std::collections::btree_map::Entry::Occupied(entry) if entry.get().0 != digest => {
+                return Err(format!(
+                    "{id}: evidence record changed during verification: {}",
+                    link.record
+                ));
+            }
+            _ => {}
+        }
+        verification_error = checked[&link.record].1.as_ref().err().cloned();
+    }
     Ok(Evidence {
         record: link.record.clone(),
         kind,
@@ -223,10 +269,17 @@ fn inspect(root: &Path, id: &str, link: &Link) -> Result<Evidence, String> {
         record_status: record["status"].as_str().map(str::to_owned),
         names_id: names(&record, id),
         counts_as_pass,
+        verification_error,
     })
 }
 
-fn row(root: &Path, entry: &Entry, index: &Index, problems: &mut Vec<String>) -> Row {
+fn row(
+    root: &Path,
+    entry: &Entry,
+    index: &Index,
+    problems: &mut Vec<String>,
+    mut checked: Option<&mut CheckedRecords>,
+) -> Row {
     let id = &entry.id;
     let links = index.links.get(id).map(Vec::as_slice).unwrap_or_default();
     let indexed: BTreeSet<_> = links.iter().map(|link| link.record.clone()).collect();
@@ -243,7 +296,7 @@ fn row(root: &Path, entry: &Entry, index: &Index, problems: &mut Vec<String>) ->
     }
     let mut evidence = Vec::new();
     for link in links {
-        match inspect(root, id, link) {
+        match inspect(root, id, link, checked.as_deref_mut()) {
             Ok(item) => evidence.push(item),
             Err(problem) => problems.push(problem),
         }
@@ -267,6 +320,10 @@ fn row(root: &Path, entry: &Entry, index: &Index, problems: &mut Vec<String>) ->
         id: id.clone(),
         milestone: entry.milestone.clone(),
         status,
+        verified: checked.is_some()
+            && evidence
+                .iter()
+                .any(|e| e.counts_as_pass && e.verification_error.is_none()),
         blocked_by: index.gates.get(id).cloned().unwrap_or_default(),
         evidence,
     }
@@ -285,6 +342,23 @@ fn counts(rows: &[Row]) -> Counts {
 /// Checks that the catalog and the index agree, then reports the release verdict.
 /// An `Err` lists every inconsistency; a not-ready release is an `Ok` report.
 pub fn evaluate(root: &Path, catalog: &[u8], index: &[u8]) -> Result<Report, String> {
+    inspect_catalog(root, catalog, index, Some(&mut CheckedRecords::new()))
+}
+
+/// Check only the catalog's links and claims, independent of historical checkouts and artifacts.
+pub fn index_coverage(root: &Path, catalog: &[u8], index: &[u8]) -> Result<(usize, usize), String> {
+    Ok(inspect_catalog(root, catalog, index, None)?.coverage())
+}
+
+fn inspect_catalog(
+    root: &Path,
+    catalog: &[u8],
+    index: &[u8],
+    mut checked: Option<&mut CheckedRecords>,
+) -> Result<Report, String> {
+    let root = root
+        .canonicalize()
+        .map_err(|_| "cannot resolve repository root")?;
     validate_catalog(catalog)?;
     let catalog: Catalog = serde_json::from_slice(catalog).map_err(|e| e.to_string())?;
     if index.len() > MAX_BYTES {
@@ -311,12 +385,12 @@ pub fn evaluate(root: &Path, catalog: &[u8], index: &[u8]) -> Result<Report, Str
     let mut requirements: Vec<Row> = catalog
         .requirements
         .iter()
-        .map(|entry| row(root, entry, &index, &mut problems))
+        .map(|entry| row(&root, entry, &index, &mut problems, checked.as_deref_mut()))
         .collect();
     let mut scenarios: Vec<Row> = catalog
         .acceptance_scenarios
         .iter()
-        .map(|entry| row(root, entry, &index, &mut problems))
+        .map(|entry| row(&root, entry, &index, &mut problems, checked.as_deref_mut()))
         .collect();
     for row in &requirements {
         let gated = !row.blocked_by.is_empty();
@@ -368,18 +442,27 @@ pub fn evaluate(root: &Path, catalog: &[u8], index: &[u8]) -> Result<Report, Str
     for kind in requirements.iter().flat_map(|row| &row.blocked_by) {
         *blocked_by.entry(*kind).or_insert(0) += 1;
     }
+    let evidence_validation: BTreeMap<_, _> = checked
+        .into_iter()
+        .flat_map(std::mem::take)
+        .filter_map(|(path, (_, result))| result.err().map(|error| (path, error)))
+        .collect();
+    let verified = |rows: &[Row]| rows.iter().filter(|row| row.verified).count();
     let summary = Summary {
         requirements: counts(&requirements),
         scenarios: counts(&scenarios),
+        verified_requirements: verified(&requirements),
+        verified_scenarios: verified(&scenarios),
         blocked_by,
     };
     Ok(Report {
         schema_version: 1,
-        release_ready: summary.requirements.pass == summary.requirements.first_release
-            && summary.scenarios.pass == summary.scenarios.first_release,
+        release_ready: summary.verified_requirements == summary.requirements.first_release
+            && summary.verified_scenarios == summary.scenarios.first_release,
         summary,
         requirements,
         scenarios,
         deferred,
+        evidence_validation,
     })
 }

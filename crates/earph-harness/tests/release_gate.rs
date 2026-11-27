@@ -40,6 +40,138 @@ fn root_with(record: &Value) -> support::TestDir {
     root
 }
 
+fn verified_root() -> support::TestDir {
+    use earph_harness::sha256;
+    let root = root_with(&passing_record());
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(&root.0)
+            .args([
+                "-c",
+                "user.name=Qualification fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let lock = b"# Release gate test fixture\n";
+    fs::write(root.0.join("Cargo.lock"), lock).unwrap();
+    git(&["init", "--quiet"]);
+    git(&["add", "Cargo.lock"]);
+    git(&["commit", "--quiet", "-m", "Record the test dependency lock"]);
+    let commit = git(&["rev-parse", "HEAD"]);
+    let path = root.0.join(RECORD);
+    let observed = b"stereo playback completed\n";
+    fs::write(path.with_file_name("observation.txt"), observed).unwrap();
+    let mut record = passing_record();
+    record.as_object_mut().unwrap().extend(json!({
+        "schema_version": 1, "evidence_id": "release-gate-test",
+        "commit": commit.trim(), "build_id": sha256(b"fixture build"),
+        "dependency_lock_sha256": sha256(lock), "harness_version":"fixture 1",
+        "environment":{"os":"linux","os_version":"test","architecture":"x86_64",
+            "backend":"virtual","device_identity":"test sink","measurement_boundary":"engine_output"},
+        "expected_result":"stereo playback completes","observed_result":"stereo playback completed",
+        "started_at":"2026-11-26T10:00:00Z","finished_at":"2026-11-26T10:00:00.012Z",
+        "command":["fixture","play"],"fixture_sha256":sha256(b"stereo"),"graph_sha256":null,
+        "limitations":["No DSP graph was configured."],
+        "artifacts":[{"path":"observation.txt","bytes":observed.len(),"sha256":sha256(observed)}]
+    }).as_object().unwrap().clone());
+    fs::write(path, serde_json::to_vec(&record).unwrap()).unwrap();
+    root
+}
+
+#[test]
+fn an_unverifiable_completion_claim_blocks_release() {
+    let root = root_with(&passing_record());
+    let (catalog, index) = all_pass();
+    let report = gate(&root.0, &catalog, &index).unwrap();
+    assert_eq!(
+        report["release_ready"], false,
+        "a pass label alone cannot prove the run"
+    );
+    assert!(
+        report["evidence_validation"][RECORD]
+            .as_str()
+            .unwrap()
+            .contains("commit")
+    );
+}
+
+#[test]
+fn a_physical_run_needs_its_boundary_and_actual_success() {
+    let root = verified_root();
+    let (catalog, index) = all_pass();
+    let path = root.0.join(RECORD);
+    let mut record: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    record["started_at"] = json!("2026-11-27T22:55:01.252081+00:00");
+    record["finished_at"] = json!("2026-11-27T22:55:03.500000+00:00");
+    record["environment"]["physical_output"] = json!(true);
+    record["procedure"] = json!(["Submit the generated track and read the output observation"]);
+    record["observed_result"] = json!({"status":"pass","dropped_frames":0,"muted":false});
+    let evaluate = |run: &Value| {
+        fs::write(&path, serde_json::to_vec(run).unwrap()).unwrap();
+        gate(&root.0, &catalog, &index).unwrap()
+    };
+    assert_eq!(evaluate(&record)["release_ready"], true);
+    for (pointer, replacement) in [
+        ("/environment/os_version", Value::Null),
+        ("/environment/measurement_boundary", Value::Null),
+        ("/procedure", json!([])),
+        ("/started_at", json!("2026-02-30T00:00:00Z")),
+        ("/finished_at", json!("2026-11-26T00:00:00Z")),
+        ("/observed_result", json!({"status":"fail"})),
+        ("/observed_result", json!({"pass":false})),
+        ("/observed_result", json!(false)),
+        ("/dependency_lock_sha256", json!("0".repeat(64))),
+        ("/graph_sha256", json!("missing")),
+        ("/artifacts/0/path", json!("/outside/record")),
+    ] {
+        let mut changed = record.clone();
+        *changed.pointer_mut(pointer).unwrap() = replacement;
+        let report = evaluate(&changed);
+        assert_eq!(report["release_ready"], false, "{pointer}");
+        assert!(
+            report["evidence_validation"][RECORD].is_string(),
+            "{pointer}"
+        );
+    }
+}
+
+#[test]
+fn an_exact_record_can_verify_an_id_alongside_an_older_claim() {
+    let root = verified_root();
+    let (mut catalog, mut index) = all_pass();
+    let earlier = "docs/evidence/unit/earlier.json";
+    fs::write(
+        root.0.join(earlier),
+        serde_json::to_vec(&passing_record()).unwrap(),
+    )
+    .unwrap();
+    catalog["requirements"][0]["evidence"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(earlier));
+    index["links"]["R-1"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"record":earlier,"scope":"complete"}));
+    let report = gate(&root.0, &catalog, &index).unwrap();
+    assert_eq!(report["release_ready"], true);
+    assert_eq!(report["summary"]["verified_requirements"], 2);
+    assert_eq!(report["summary"]["verified_scenarios"], 2);
+    assert!(report["evidence_validation"][earlier].is_string());
+}
+
 fn gate(root: &Path, catalog: &Value, index: &Value) -> Result<Value, String> {
     let report = evaluate(
         root,
@@ -67,7 +199,7 @@ fn all_pass() -> (Value, Value) {
 
 #[test]
 fn complete_passing_records_for_every_first_release_entry_make_the_release_ready() {
-    let root = root_with(&passing_record());
+    let root = verified_root();
     let (catalog, index) = all_pass();
     let report = gate(&root.0, &catalog, &index).unwrap();
     assert_eq!(report["release_ready"], true);
@@ -286,7 +418,7 @@ fn harness(root: &Path, command: &str) -> std::process::Output {
 
 #[test]
 fn command_exits_zero_only_for_a_ready_release() {
-    let root = root_with(&passing_record());
+    let root = verified_root();
     let (catalog, index) = all_pass();
     let write = |catalog: &Value| {
         fs::write(
@@ -304,6 +436,21 @@ fn command_exits_zero_only_for_a_ready_release() {
     let ready = harness(&root.0, "release-gate");
     assert_eq!(ready.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&ready.stderr).contains("release gate: READY"));
+
+    fs::write(
+        root.0.join(RECORD).with_file_name("observation.txt"),
+        "changed",
+    )
+    .unwrap();
+    let changed = harness(&root.0, "release-gate");
+    assert_eq!(changed.status.code(), Some(1));
+    let result: Value = serde_json::from_slice(&changed.stdout).unwrap();
+    assert!(
+        result["evidence_validation"][RECORD]
+            .as_str()
+            .unwrap()
+            .contains("observation.txt")
+    );
 
     let mut stale = catalog.clone();
     stale["requirements"][0]["verification_status"] = json!("partial");
@@ -356,7 +503,12 @@ fn real_catalog_is_consistent_and_reports_a_stable_evidence_verdict() {
         for (actual, expected) in reported.iter().zip(in_scope) {
             assert_eq!(actual["id"], expected["id"]);
             assert_eq!(actual["status"], expected[status_key], "{}", actual["id"]);
-            ready &= expected[status_key] == "pass";
+            ready &= actual["evidence"].as_array().unwrap().iter().any(|e| {
+                e["counts_as_pass"] == true
+                    && report["evidence_validation"]
+                        .get(e["record"].as_str().unwrap())
+                        .is_none()
+            });
         }
     }
     assert_eq!(report["release_ready"], ready);

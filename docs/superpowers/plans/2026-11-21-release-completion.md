@@ -731,6 +731,20 @@ The command prints a JSON report on standard output and a short summary on stand
 It exits 0 for a ready release, 1 for an unready release, and 2 for an inconsistent catalog or index.
 `scripts/check` runs `evidence-index-check`, which applies the same consistency rules without the verdict.
 
+Read the catalog counts as coverage claimed by the indexed records.
+The verified counts include only IDs with at least one complete record whose execution fields and artifact checks pass.
+The release requires verified coverage for every in-scope ID. The JSON `evidence_validation` map names the first problem for each unverified complete record.
+An older record can remain available alongside another record that verifies the same ID.
+
+Use [the evidence template](../../evidence-template.json) to record a run.
+Identify the exact source commit, binary digest, lockfile digest, environment, fixture, graph, command and harness version.
+Describe the expected and observed results. Record the start and finish in UTC or explicitly labeled Unix nanoseconds.
+For physical output, record `environment.physical_output`, the measurement boundary and the procedure.
+Resolve artifact paths relative to the declaring record. Keep them within the repository.
+The gate reads each listed artifact and checks its SHA-256 and any declared byte count.
+It also checks `linked_evidence` paths and hashes and verifies `Cargo.lock` at the recorded Git revision.
+If an execution detail is unavailable, retain the original record and identify what still needs verification.
+
 ### Rules
 
 A link counts as a pass only if the index declares `complete` scope and the record agrees.
