@@ -275,7 +275,7 @@
         "PLAY-01"
       ],
       "implementation_status": "implemented",
-      "verification_status": "partial",
+      "verification_status": "pass",
       "evidence": [
         "crates/earph-engine/tests/service_playback.rs",
         "crates/earph-engine/tests/worker_playback.rs",
@@ -292,7 +292,8 @@
         "evidence/desktop/entry-seek-and-lifecycle-macos-20261126.json",
         "evidence/release/entry-seek-and-sendspin-linux-20261126.json",
         "evidence/desktop/entry-bound-seek-controls-20261126.json",
-        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json"
+        "evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
+        "evidence/local-playback/mac-speaker-seek-20261127/transport-qualification.json"
       ]
     },
     {

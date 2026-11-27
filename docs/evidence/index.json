@@ -7,9 +7,6 @@
     "ARCH-05": [
       "software_record"
     ],
-    "PLAY-02": [
-      "physical_setup"
-    ],
     "PLAY-03": [
       "physical_setup"
     ],
@@ -543,6 +540,10 @@
       {
         "record": "docs/evidence/release/desktop-seek-and-dsd-boundary-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/mac-speaker-seek-20261127/transport-qualification.json",
+        "scope": "complete"
       }
     ],
     "PLAY-03": [

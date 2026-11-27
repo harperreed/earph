@@ -45,6 +45,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- PLAY-02 passed. Doctor Biz approved a silent seek on the build Mac’s idle built-in speakers in a private session. The packaged CLI sought to 12 seconds on an M4 Max MacBook Pro, then paused, resumed and stopped on the same route. Core Audio reported no audible-position estimate. The Linux capture verified output position and sample boundaries. [Physical seek and transport checks](../../evidence/local-playback/mac-speaker-seek-20261127/transport-qualification.json)
+
 - Earph previewed a same-rate FIR filter during Sendspin playback. All 43,200 patterned stereo frames matched the source on a private Linux output. Applying the filter during playback remains open. [Live preview and stream restart](../../evidence/sendspin/fir-preview-linux-20261127.json)
 
 - Open **First-time Music Assistant pairing** in Connect to get the terminal commands for this player. After Music Assistant confirms pairing, return to **Read paired servers**. Pairing entirely inside the window remains open. [Desktop setup guide checks](../../evidence/desktop/first-pairing-terminal-guide-20261126.json)

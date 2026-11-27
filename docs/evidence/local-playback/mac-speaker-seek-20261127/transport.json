@@ -1,0 +1,87 @@
+{
+  "started_at": "2026-11-27T22:58:14.147409+00:00",
+  "finished_at": "2026-11-27T22:58:15.769742+00:00",
+  "source_commit": "ea3b64a44d870c43dd49ecd2748f6bc41b789cba",
+  "architecture": "arm64",
+  "macos": "27.2.1",
+  "hardware": "M4 Max MacBook Pro",
+  "route": "built-in speakers",
+  "device_was_idle": true,
+  "fixture": "32 seconds of digital silence, stereo signed 16-bit PCM at 48 kHz",
+  "fixture_sha256": "2cd3e90c08a318fb441b9c392178455965e981d927c8b26a5e1f93bb4f76a391",
+  "cli_sha256": "583071a9ddd64832447e437d8de7839a896ce8f7514d4fa9d898720dba5c920d",
+  "engine_sha256": "b8552bced764f08cb1416cf25a8c86bbce6e3d667e1b572f28ae73c9229c3e55",
+  "seek_seconds": 12,
+  "target_frame": 576000,
+  "seek_exit": 0,
+  "before": {
+    "transport": "playing",
+    "decoded_position_frames": 11520,
+    "audible_position_frames": null,
+    "seekable": true,
+    "epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "software_gain_db": -40.0,
+    "format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "submitted": 11072
+  },
+  "after": {
+    "transport": "playing",
+    "decoded_position_frames": 586368,
+    "audible_position_frames": null,
+    "seekable": true,
+    "epochs": {
+      "session": 1,
+      "stream": 1
+    },
+    "software_gain_db": -40.0,
+    "format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "submitted": 10304
+  },
+  "paused": {
+    "transport": "paused",
+    "decoded_position_frames": 578752,
+    "audible_position_frames": null,
+    "seekable": true,
+    "epochs": {
+      "session": 1,
+      "stream": 2
+    },
+    "software_gain_db": -40.0,
+    "format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "submitted": 0
+  },
+  "resumed": {
+    "transport": "playing",
+    "decoded_position_frames": 588672,
+    "audible_position_frames": null,
+    "seekable": true,
+    "epochs": {
+      "session": 1,
+      "stream": 2
+    },
+    "software_gain_db": -40.0,
+    "format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "submitted": 9728
+  },
+  "normal_stop": true,
+  "play_exit": 0
+}

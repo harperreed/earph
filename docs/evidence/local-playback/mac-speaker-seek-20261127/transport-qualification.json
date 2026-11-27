@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "evidence_id": "physical-mac-seek-and-transport-20261127",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-02"
+  ],
+  "acceptance_ids": [
+    "AC-09"
+  ],
+  "commit": "ea3b64a44d870c43dd49ecd2748f6bc41b789cba",
+  "build_id": "b8552bced764f08cb1416cf25a8c86bbce6e3d667e1b572f28ae73c9229c3e55",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "environment": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "Core Audio system",
+    "backend_version": "macOS 27.2.1 system framework",
+    "device_identity": "Mac16,6 built-in MacBook Pro speakers",
+    "firmware_or_driver": "Apple built-in audio driver supplied with macOS 27.2.1",
+    "measurement_boundary": "Engine state and CLI acknowledgements on the physical output"
+  },
+  "fixture_sha256": [
+    "2cd3e90c08a318fb441b9c392178455965e981d927c8b26a5e1f93bb4f76a391"
+  ],
+  "graph_sha256": null,
+  "harness_version": "Earph CLI 0.1.0 in the e251cf48 native preview",
+  "command": [
+    "earph --runtime <private> play silence.wav --output <exact built-in speaker UID>",
+    "earph --runtime <private> seek 12",
+    "earph --runtime <private> pause",
+    "earph --runtime <private> resume",
+    "earph --runtime <private> stop"
+  ],
+  "procedure": "Identify the unique live built-in output with a speaker terminal. Confirm the device is idle immediately before opening. Write a 32-second RIFF/WAVE file of zero-valued stereo signed 16-bit samples at 48000 Hz. Read status --json before seek, after seek and after pause and resume. Compare the owner, session, entry, endpoint and gain across seek.",
+  "started_at": "2026-11-27T22:58:14.147409+00:00",
+  "finished_at": "2026-11-27T22:58:15.769742+00:00",
+  "expected_result": "The CLI seeks to 576000 source frames on the same playing entry. The stream epoch advances. The private player pauses, resumes and stops normally. Unknown audible position remains distinct from decode progress.",
+  "observed_result": {
+    "before_decoded": 11520,
+    "after_decoded": 586368,
+    "stream_epochs": [
+      0,
+      1
+    ],
+    "audible_position_frames": null,
+    "same_owner_session_entry_and_endpoint": true,
+    "software_gain_db": -40.0,
+    "transport_sequence": [
+      "playing",
+      "playing",
+      "paused",
+      "playing",
+      "stopped"
+    ],
+    "seek_exit": 0,
+    "player_exit": 0
+  },
+  "artifacts": [
+    {
+      "path": "transport.json",
+      "sha256": "5bca9109322782c3a473850cfc26db439293d1a8d06f1e140a3cd620211851bb",
+      "bytes": 2263
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac09-linux-20261124/transport-timeline.json",
+      "sha256": "3021820285f9dade8b5a2855f5aac16cd429af02e12023af97f1dbc59033a782"
+    },
+    {
+      "path": "../ac09-linux-20261124/recovery-state.json",
+      "sha256": "93ef2e0a3416a1694580683dc6c9bef0e0e62751dae22619d26f62e2e7feacfa"
+    },
+    {
+      "path": "../ac09-linux-20261124/recovery-authorization.json",
+      "sha256": "e221d7805461cf26b0ef438256e41bf81898657e930efb41ce1b6c8140cea09e"
+    }
+  ],
+  "limitations": [
+    "No DSP graph was configured.",
+    "Digital silence exercises the physical route without measuring acoustic latency.",
+    "Linux captures in the linked transport timeline cover audible-position accounting, exact PCM at seek boundaries, and unsupported seeks. Separate restart records cover queue recovery."
+  ],
+  "reviewer": null
+}
