@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T04:44:09.660Z",
-  "headline": "The compact Mac player is ready to try with your own music.",
-  "focus": "The compact player opens to a fresh queue. The packaged Mac player ran seven silent FLAC tracks on a virtual output. Listening through speakers and switching tracks on Bluetooth headphones still need checks on this build.",
-  "summary": "The earlier Mac preview remains available below the compact download. A listener confirmed speaker playback with that earlier version. Next in the compact player is access to saved EQ settings in Signal.",
+  "updated_at": "2026-11-27T05:36:13.109Z",
+  "headline": "Earph Native is ready to try on Mac.",
+  "focus": "Open or drop an album in Earph Native, choose an output and press Play. You can pause, resume, skip or seek within a song. The queue reopened muted in the Mac test.",
+  "summary": "The native player passed playback checks on one virtual Core Audio output. Physical headphone switching still needs a listening test. The compact GPUI player and the earlier speaker-tested preview are also available.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Mac output selection passed on one virtual device",
+      "detail": "The packaged controller observed two active queue entries and refreshed the device list during playback. The packaged CLI played seven silent FLACs. The full workspace check is running."
+    },
     {
       "title": "The compact player passed its first-listen checks",
       "detail": "All 38 unit tests, 10 window tests, 11 design views and the compact player’s check with the engine passed. The compact player landed on local main. The Linux workspace check passed 2,405 Rust tests with zero failures. It excluded the two installer interruption sweeps on the shared desktop. The catalog, evidence index, dependency inventory and SBOM checks also passed. The release gate remains 35 of 59 requirements and 25 of 41 scenarios."
@@ -1863,6 +1867,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "One-click output selection is available in the compact Mac download",
+      "detail": "In the Linux player, one click switched ordinary PCM playback to a newly available software output. The track continued past the intro. Choosing an output while idle submitted zero frames."
+    },
     {
       "title": "The compact Mac preview is available for Apple silicon",
       "detail": "The app opened from Finder on macOS 27.2.1. The packaged command-line player played seven silent FLACs through a virtual output. On Linux, the compact window let the listener select the second track before setting up an output. Approving the output stayed silent, and Play rendered that track and the next one in order."
