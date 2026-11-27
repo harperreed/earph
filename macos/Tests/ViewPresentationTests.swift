@@ -14,6 +14,7 @@ struct ViewPresentationTests {
         try readCompiledPaths(at: URL(fileURLWithPath: CommandLine.arguments[2]))
         try changeProfileSelection()
         try pressPreparedProfile()
+        try readFirstPairingGuide()
         try pressServerJoin()
         try pressServerQueueControls()
         try pressServerPlaybackControls()
@@ -44,6 +45,28 @@ struct ViewPresentationTests {
         window.orderOut(nil)
         print("PASS owned ContentView construction and controller cleanup; diagnostic PNG: \(path)")
     }
+    @MainActor
+    static func readFirstPairingGuide() throws {
+        let view = FirstPairingInstructions(
+            client: URL(fileURLWithPath: "/Test/Earph.app/Contents/MacOS/earph"),
+            runtime: "/Test/Music Room", keychain: URL(fileURLWithPath: "/Test/Music.keychain-db")
+        )
+        let hosting = NSHostingView(rootView: view.padding())
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        for word in ["sendspin init", "sendspin token", "sendspin pair", "Music.keychain-db",
+                     "Music Room", "8927/sendspin", "permanent secret", "Read paired servers"]
+            where !text.localizedCaseInsensitiveContains(word) {
+            throw ViewCheckFailure.message("Missing \(word) in first-pair instructions: \(text)")
+        }
+        print("PASS first-time pairing instructions show the packaged CLI, current store and return to the desktop")
+    }
+
     @MainActor
     static func readCompiledPaths(at url: URL) throws {
         let evidence = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))

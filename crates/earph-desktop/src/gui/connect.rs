@@ -60,6 +60,9 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             app.controller.handle(UiIntent::Disconnect);
         }
     });
+    ui.collapsing("First-time Music Assistant pairing", |ui| {
+        first_pairing(ui, &app.runtime)
+    });
     ui.collapsing("Use a paired Music Assistant server", |ui| {
         paired_server(ui, app)
     });
@@ -96,6 +99,38 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             });
         });
     }
+}
+
+fn first_pairing(ui: &mut egui::Ui, runtime: &str) {
+    use std::path::Path;
+    ui.label("Open a terminal in this desktop session. Run each command in order. Earph uses your desktop keyring.");
+    let client = std::env::current_exe()
+        .ok()
+        .map(|p| p.with_file_name("earph"));
+    let quote = |path: &str| {
+        (Path::new(path).is_absolute() && !path.chars().any(char::is_control))
+            .then(|| format!("'{}'", path.replace('\'', "'\\''")))
+    };
+    let Some((client, runtime)) = client
+        .as_deref()
+        .and_then(Path::to_str)
+        .and_then(quote)
+        .zip(quote(runtime))
+    else {
+        ui.label("Use the packaged Earph app and enter an absolute runtime directory above to see the commands.");
+        return;
+    };
+    let command = format!("{client} --runtime {runtime} sendspin");
+    ui.label("Create a player identity once. If Earph says it already exists, continue with the next command.");
+    ui.monospace(format!("{command} init"));
+    ui.label("Show the player’s permanent secret token in your private terminal.");
+    ui.monospace(format!("{command} token"));
+    ui.label("Replace SERVER-IP with your Music Assistant server’s numeric IP address. Use its own port and path if they differ.");
+    ui.monospace(format!(
+        "{command} pair --server 'ws://SERVER-IP:8927/sendspin'"
+    ));
+    ui.label("While pair waits, enter the permanent secret token only in Music Assistant’s player setup.");
+    ui.label("When the terminal reports paired, open Use a paired Music Assistant server. Choose Read paired servers and select that server.");
 }
 
 fn paired_server(ui: &mut egui::Ui, app: &mut GuiApp) {
