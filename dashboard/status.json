@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T16:23:11.473Z",
-  "headline": "Updated Mac previews are ready to download.",
-  "focus": "Earph Native kept both songs visible during playback controls. At startup it selected the Mac’s default output from the device list and preserved a saved choice.",
-  "summary": "Both Mac apps played through a virtual output and quit cleanly. During playback, clicking Signal showed the output client on Mac and the software output format on Linux. Physical headphone switching still needs a listening check.",
+  "updated_at": "2026-11-27T23:05:44.794Z",
+  "headline": "Earph Native recognizes the MacBook’s built-in speakers.",
+  "focus": "Both Mac Signal views showed the formats recorded for Music Assistant playback and cleared them after reconnect or close.",
+  "summary": "The packaged CLI played a silent 48 kHz WAV on an M4 Max MacBook Pro’s built-in speakers. It accepted a seek to 12 seconds, then paused, resumed and stopped. Audible seek position remains unknown.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -31,7 +31,7 @@
     },
     "M1": {
       "state": "active",
-      "detail": "Nine of 20 requirements and four of seven scenarios pass on local main. The owner enforced strict, compatible and expert PCM policies. Capability invalidation passed across profile reloads. Physical outputs, independent measurements and the Bluetooth headphone skip count remain open."
+      "detail": "Ten of 20 requirements and four of seven scenarios pass. The packaged CLI passed the Mac speaker transport check. PCM policy and profile reload checks passed. AirPods, physical latency and independent output measurements remain open."
     },
     "M2": {
       "state": "active",
@@ -48,8 +48,8 @@
   },
   "checks": [
     {
-      "title": "Output selection and Signal checks",
-      "detail": "Mac GPUI refreshed outputs with two active entries. Its CLI played seven silent FLACs. GPUI passed 40 unit, 10 window and three live ALSA tests. Swift hid stale readings on failed or suspended output. The Linux rerun on ea3b64a passed 2,410 top-level Rust tests, two nested tests, 40 Sendspin process cases and all four release checks. It excluded two installer interruption sweeps on the shared desktop."
+      "title": "Playback and Signal checks",
+      "detail": "Mac GPUI refreshed outputs with two active entries and played seven silent FLACs via CLI. GPUI passed 40 unit, 10 window and three live ALSA tests. Swift hid stale readings on failed or suspended output. Linux ea3b64a passed 2,410 Rust tests plus two nested, 40 Sendspin cases and four release checks. The shared desktop excluded two installer interruption sweeps. The catalog passes 36/59 requirements and 25/41 scenarios. VoiceOver remains open."
     },
     {
       "title": "The compact player passed its first-listen checks",
