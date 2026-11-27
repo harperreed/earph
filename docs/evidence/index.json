@@ -1324,6 +1324,10 @@
         "scope": "complete"
       },
       {
+        "record": "docs/evidence/dsp/numerical-replay-20261127/resampler-benchmarks.json",
+        "scope": "complete"
+      },
+      {
         "record": "docs/evidence/dsp/numerical-replay-20261127/peq-qualification.json",
         "scope": "scoped"
       },
@@ -4161,6 +4165,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac27-software-20261124/resampler-benchmarks.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/numerical-replay-20261127/resampler-benchmarks.json",
         "scope": "complete"
       }
     ],

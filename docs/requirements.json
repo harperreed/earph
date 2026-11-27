@@ -878,6 +878,7 @@
         "evidence/dsp/ac25-linux-20261124/peq-qualification.json",
         "evidence/dsp/ac26-linux-20261124/fir-provenance.json",
         "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json",
+        "evidence/dsp/numerical-replay-20261127/resampler-benchmarks.json",
         "evidence/dsp/numerical-replay-20261127/peq-qualification.json",
         "evidence/dsp/numerical-replay-20261127/fir-qualification.json"
       ]
@@ -2716,7 +2717,8 @@
       "status": "pass",
       "evidence": [
         "evidence/dsp/offline-20261124/component-results.json",
-        "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json"
+        "evidence/dsp/ac27-software-20261124/resampler-benchmarks.json",
+        "evidence/dsp/numerical-replay-20261127/resampler-benchmarks.json"
       ],
       "requirement_ids": [
         "DSP-02"
