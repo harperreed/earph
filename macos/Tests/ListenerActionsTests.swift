@@ -2,6 +2,13 @@
 // ABOUTME: Uses only the specified virtual Core Audio device and keeps playback idle and muted.
 import AppKit
 import Foundation
+import SwiftUI
+
+private struct LiveSignalPanel: View {
+    @ObservedObject var store: ControllerStore
+
+    var body: some View { ListenerSignal(actions: NativeActions(store: store, snapshot: store.snapshot)) }
+}
 
 @main
 struct ListenerActionsTests {
@@ -17,6 +24,7 @@ struct ListenerActionsTests {
             throw DraftError.invalid("Use a fresh short runtime and an existing engine executable.")
         }
         try checkProjection()
+        try checkSignalBinding()
         _ = NSApplication.shared
         let store = ControllerStore()
         store.runtime = runtime
@@ -30,6 +38,38 @@ struct ListenerActionsTests {
         }
         try close(store)
         print("PASS native output discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", exact virtual route choice and restored output settings"))
+    }
+
+    static func checkSignalBinding() throws {
+        let binding: [String: JSONValue] = ["owner_id": .string("owner"), "zone_id": .string("zone"),
+            "session_id": .string("session"), "epochs": .object(["session": .uint(1), "stream": .uint(2)]),
+            "graph_epoch": .uint(3), "device_epoch": .uint(4), "event_sequence": .uint(8)]
+        let path = JSONValue.object(["binding": .object(binding), "report": .object(["schema_version": .uint(1)])])
+        func snapshot(_ edits: [String: JSONValue] = [:]) throws -> NativeSnapshot {
+            var state = binding
+            state["active_entry_id"] = .string("song-a")
+            state.merge(edits) { _, value in value }
+            return try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(state),
+                "flags": .object(["connected": .bool(true)]), "diagnostics": .object(["signal_path": path])]).encoded())
+        }
+        let playing = try snapshot()
+        guard let context = ListenerSignalContext(playing) else { throw DraftError.invalid("Missing signal context.") }
+        try require(context.currentRead(in: playing, since: 8) == path, "The current track must show its measured signal.")
+        for key in ["owner_id", "zone_id", "session_id", "epochs", "device_epoch", "graph_epoch", "active_entry_id"] {
+            let value: JSONValue = key == "epochs" ? .object(["session": .uint(1), "stream": .uint(9)]) :
+                (binding[key]?.uint == nil ? .string("another") : .uint(9))
+            let changed = try snapshot([key: value])
+            try require(context.currentRead(in: changed, since: 8) == nil, "The previous signal must disappear after \(key) changes.")
+        }
+        let next = try snapshot(["active_entry_id": .string("song-b"), "event_sequence": .uint(9)])
+        try require(ListenerSignalContext(next)?.currentRead(in: next, since: 9) == nil,
+                    "A gapless track change must hide the old read even when the stream epochs match.")
+        let progress = try snapshot(["event_sequence": .uint(20)])
+        try require(ListenerSignalContext(progress) == context && context.currentRead(in: progress, since: 8) == path,
+                    "Progress events must preserve the track's valid read.")
+        let opening = try snapshot(["source": .string("local_file"), "active_entry_id": .string("song-b"),
+                                    "playback": .object(["source_entry_id": .string("song-a")])])
+        try require(ListenerSignalContext(opening) == nil, "Wait for the next track's own playback observations.")
     }
 
     static func checkProjection() throws {
@@ -79,12 +119,24 @@ struct ListenerActionsTests {
                     "One choice must approve this exact silent route.")
         try require(chosen.root["receipts"].array.contains { $0["method"].string == "output.choose" && $0["presentation"].string == "applied" },
                     "The Engine must confirm output.choose.")
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 360),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        panel.contentView = NSHostingView(rootView: LiveSignalPanel(store: store))
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil) }
+        let observed = try wait(store) { snapshot in
+            snapshot.canDiscoverListenerOutputs && snapshot.root["diagnostics"]["signal_path"]["binding"]["device_epoch"] == chosen.state["device_epoch"]
+        }
         guard var restored = chosen.state["output"].object else { throw DraftError.invalid("Missing selected output.") }
         restored["profile_id"] = .string("restored-profile")
         restored["period_frames"] = .uint(128)
-        try require(NativeActions(store: store, snapshot: chosen).command("control_edit", method: "output.select", fields: ["output": .object(restored)]),
+        try require(NativeActions(store: store, snapshot: observed).command("control_edit", method: "output.select", fields: ["output": .object(restored)]),
                     "The test must install a different saved geometry.")
-        let saved = try wait(store) { $0.canDiscoverListenerOutputs && $0.state["output"] == .object(restored) && !$0.state["output_consented"].bool }
+        let saved = try wait(store) { snapshot in
+            snapshot.canDiscoverListenerOutputs && snapshot.state["output"] == .object(restored) && !snapshot.state["output_consented"].bool
+                && snapshot.state["device_epoch"] != chosen.state["device_epoch"]
+                && snapshot.root["diagnostics"]["signal_path"]["binding"]["device_epoch"] == snapshot.state["device_epoch"]
+        }
         try require(NativeActions(store: store, snapshot: saved).chooseListenerOutput(device), "Clicking the saved device must confirm it.")
         let confirmed = try wait(store) { $0.canDiscoverListenerOutputs && $0.state["output_consented"].bool }
         try require(confirmed.state["output"] == .object(restored) && confirmed.state["session_id"] == .null && confirmed.state["muted"].bool,
