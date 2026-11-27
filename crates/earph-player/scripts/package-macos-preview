@@ -1,0 +1,148 @@
+#!/usr/bin/env -S uv run --no-project --script
+# ABOUTME: Packages the compact Apple silicon player from two locked Cargo build reports.
+# ABOUTME: Keeps each preview launch private and supplies the source archives for both dependency graphs.
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import tempfile
+import tomllib
+
+PLAYER = Path(__file__).resolve().parents[1]
+ROOT = PLAYER.parents[1]
+
+
+def digest(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def collect(report, lock, products, archives):
+    """Select the built executables and exact registry archives from Cargo's messages."""
+    checksums = {(p["name"], p["version"]): p.get("checksum")
+                 for p in tomllib.loads(lock.read_text())["package"]}
+    finished = False
+    for line in report.read_text().splitlines():
+        message = json.loads(line)
+        if message["reason"] == "build-finished":
+            finished = message["success"]
+        if message["reason"] != "compiler-artifact":
+            continue
+        binary = message.get("executable")
+        if binary and message["target"]["name"] in products:
+            products[message["target"]["name"]] = Path(binary)
+        if message["package_id"].startswith("path+"):
+            continue
+        if not message["package_id"].startswith("registry+https://github.com/rust-lang/crates.io-index#"):
+            raise ValueError("Unsupported dependency source: " + message["package_id"])
+        manifest = Path(message["manifest_path"])
+        crate = tomllib.loads(manifest.read_text())["package"]
+        checksum = checksums[crate["name"], crate["version"]]
+        name = f'{crate["name"]}-{crate["version"]}.crate'
+        if name in archives:
+            if archives[name][1] != checksum:
+                raise ValueError(f"Conflicting archive {name}")
+            continue
+        source_index = manifest.parents[1]
+        archive = source_index.parents[1] / "cache" / source_index.name / name
+        if not checksum or digest(archive) != checksum:
+            raise ValueError(f"Cargo.lock checksum mismatch for {name}")
+        archives[name] = (archive, checksum, crate.get("license") or crate.get("license-file", "See archive"))
+    if not finished:
+        raise ValueError(f"Cargo did not finish successfully in {report}")
+
+
+def system_linked_arm64(binary):
+    arch = subprocess.check_output(["lipo", "-archs", binary], text=True).strip().split()
+    if arch != ["arm64"]:
+        raise ValueError(f"Expected arm64 executable at {binary}")
+    images = subprocess.check_output(["otool", "-L", binary], text=True).splitlines()[1:]
+    for line in images:
+        if not line.strip().startswith(("/System/Library/", "/usr/lib/")):
+            raise ValueError(f"External library in {binary.name}: {line.strip()}")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Package the compact player for Apple silicon and macOS 26 or later.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Build on Apple silicon from the repository root:
+  export MACOSX_DEPLOYMENT_TARGET=26.0
+  cargo build --locked -p earph-engine -p earph-desktop -p earph-credentials \\
+    --bin earph-engine --bin earph-player-bridge --bin earph --bin earph-credential-helper \\
+    --message-format=json-render-diagnostics > engine.jsonl
+  cargo build --locked --manifest-path crates/earph-player/Cargo.toml \\
+    --features gpui/runtime_shaders --message-format=json-render-diagnostics > compact.jsonl
+  crates/earph-player/scripts/package-macos-preview --compact-build compact.jsonl \\
+    --engine-build engine.jsonl --output Earph-Compact-macOS-arm64.zip
+""",
+    )
+    parser.add_argument("--compact-build", type=Path, required=True)
+    parser.add_argument("--engine-build", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True, help="New .zip path. Its parent directory must exist.")
+    args = parser.parse_args()
+    output = args.output.absolute()
+    if output.exists() or output.is_symlink() or output.suffix != ".zip":
+        parser.error("Choose a new .zip path.")
+    products = dict.fromkeys(["earph-player", "earph-player-bridge", "earph-engine", "earph", "earph-credential-helper"])
+    archives = {}
+    collect(args.compact_build, PLAYER / "Cargo.lock", products, archives)
+    collect(args.engine_build, ROOT / "Cargo.lock", products, archives)
+    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+        folder = Path(temporary) / "Earph Compact Preview"
+        contents = folder / "Earph.app/Contents"
+        binaries = contents / "MacOS"
+        resources = contents / "Resources"
+        sources = resources / "Sources"
+        binaries.mkdir(parents=True)
+        sources.mkdir(parents=True)
+        for name, origin in products.items():
+            if origin is None:
+                raise ValueError(f"Missing built product {name}")
+            system_linked_arm64(origin)
+            shutil.copy2(origin, binaries / name)
+        launcher = PLAYER / "scripts/launch-macos-preview"
+        shutil.copy2(launcher, binaries / "EarphPreview")
+        wrapper = folder / "Try Earph.command"
+        wrapper.write_text('#!/bin/bash\n# ABOUTME: Starts the isolated preview from its extracted folder.\n'
+                           '# ABOUTME: Uses the same launcher as opening the app.\n'
+                           'exec "$(dirname "$0")/Earph.app/Contents/MacOS/EarphPreview"\n')
+        wrapper.chmod(0o755)
+        version = tomllib.loads((PLAYER / "Cargo.toml").read_text())["package"]["version"]
+        with (contents / "Info.plist").open("wb") as stream:
+            plistlib.dump({"CFBundleExecutable": "EarphPreview", "CFBundleIdentifier": "com.harperreed.earph.compact-preview",
+                           "CFBundleName": "Earph", "CFBundlePackageType": "APPL", "CFBundleVersion": version,
+                           "CFBundleShortVersionString": version, "LSMinimumSystemVersion": "26.0",
+                           "NSHighResolutionCapable": True}, stream)
+        for doc in ["LICENSE", "THIRD_PARTY_NOTICES.txt", "SENDSPIN-SPEC-LICENSE.md", "Cargo.lock"]:
+            shutil.copy2(ROOT / doc, resources / doc)
+        shutil.copy2(PLAYER / "Cargo.lock", resources / "compact-Cargo.lock")
+        for notice in (PLAYER / "assets/fonts").glob("*-OFL.txt"):
+            shutil.copy2(notice, resources / notice.name)
+        inventory = []
+        for name, (archive, checksum, license_text) in sorted(archives.items()):
+            shutil.copyfile(archive, sources / name)
+            inventory.append(f"{name}\t{checksum}\t{license_text}\n")
+        (sources / "INDEX.tsv").write_text("archive\tsha256\tdeclared_license\n" + "".join(inventory))
+        (sources / "README.txt").write_text(
+            "These original crates.io source archives cover registry packages emitted by both Mac builds, "
+            "including build tools. Each archive contains the distributed crate sources and its upstream notices. "
+            "Open it with tar -xzf. INDEX.tsv lists the checksum from the matching Cargo.lock. "
+            "The parent Resources folder includes Earph's license and the licenses for the player typefaces.\n")
+        archive = Path(temporary) / "candidate.zip"
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl", folder, archive], check=True)
+        os.link(archive, output)
+    print(json.dumps({"file": output.name, "bytes": output.stat().st_size, "sha256": digest(output),
+                      "registry_archives": len(archives), "executables": sorted(products)}))
+
+
+if __name__ == "__main__":
+    main()

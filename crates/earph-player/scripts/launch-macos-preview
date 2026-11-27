@@ -1,0 +1,13 @@
+#!/bin/bash
+# ABOUTME: Gives this preview its own private home and engine runtime on every launch.
+# ABOUTME: Resolves the player and its bridge beside this launcher in the extracted app.
+set -euo pipefail
+umask 077
+bundle_bin=$(cd "$(dirname "$0")" && pwd -P)
+preview=$(mktemp -d /private/tmp/earph-compact-preview.XXXXXXXX)
+mkdir -m 700 "$preview/home"
+export HOME="$preview/home" CFFIXED_USER_HOME="$preview/home" EARPH_RUNTIME="$preview/owner"
+export EARPH_PLAYER_BRIDGE="$bundle_bin/earph-player-bridge"
+cd "$preview"
+printf 'Earph preview folder: %s\n' "$preview"
+exec "$bundle_bin/earph-player"

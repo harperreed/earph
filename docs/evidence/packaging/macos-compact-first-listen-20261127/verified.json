@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date_utc": "2026-11-27",
+  "scope": "Apple silicon compact preview, private startup and local FLAC playback",
+  "source": {
+    "base": "76694b0",
+    "compact_player_src_tree": "38e39889bdcceb610d7e57d69ef86382812cdf0c",
+    "bridge_source_blob": "e754317a28b11cfe003bde8fc191dcd9da584f2c",
+    "package_script_blob": "0acc0bb31e56bc61730dfc48979c7254dbe4752e",
+    "launcher_script_blob": "fac478974b1032c886cb2a555f290bc782287cb7"
+  },
+  "archive": {
+    "file": "Earph-Compact-macOS-arm64.zip",
+    "bytes": 109686547,
+    "sha256": "a81c1fbec819be989e8f3ec47f9f776596405a1468aaba0a3d4145af19b1dd23",
+    "registry_archives": 574,
+    "executables": [
+      "earph",
+      "earph-credential-helper",
+      "earph-engine",
+      "earph-player",
+      "earph-player-bridge"
+    ]
+  },
+  "inventory": "The ZIP contains both Cargo.lock files, three player typeface licenses and original archives for the registry packages in both native builds. Build tools are included.",
+  "independent_archive_check": {
+    "zip_crc": "pass",
+    "sha256": "a81c1fbec819be989e8f3ec47f9f776596405a1468aaba0a3d4145af19b1dd23",
+    "source_hashes_verified": 574,
+    "unexpected_files": 0
+  },
+  "platform": {
+    "build_and_test": "macOS 27.2.1 arm64",
+    "executable_minimum": "macOS 26.0",
+    "dynamic_links": "Apple system libraries only",
+    "compact_gpu_shaders": "gpui/runtime_shaders"
+  },
+  "native_window": "macos_host opened the real borderless AppKit window and checked its transparent background, shadow setting and keyboard target.",
+  "extracted_command": {
+    "extracted_launcher": true,
+    "bridge_reaped": true,
+    "owner_executable_matched": true,
+    "runtime_lock_matched": true,
+    "private_foundation_home": true,
+    "private_default_runtime_created": false,
+    "transport": "idle",
+    "muted": true,
+    "output": null,
+    "consent": false,
+    "app_exit": 0,
+    "owner_reaped": true
+  },
+  "extracted_app": {
+    "launch_services_open": true,
+    "private_owner": true,
+    "normal_appkit_quit": true,
+    "owner_and_bridge_reaped": true
+  },
+  "playback": {
+    "operator": "The packaged CLI played seven silent FLAC files through the private owner launched by Try Earph.command.",
+    "output": "Core Audio reported one matching live, idle, 48 kHz virtual phoaudio Loopback. Earph listed its UID and selected that endpoint.",
+    "observed_in_order": [
+      "Preview Song 1",
+      "Preview Song 2",
+      "Preview Song 3",
+      "Preview Song 4",
+      "Preview Song 5",
+      "Preview Song 6",
+      "Preview Song 7"
+    ],
+    "submitted_frames_at_observation": [
+      8448,
+      72128,
+      146496,
+      220224,
+      288960,
+      364096,
+      434752
+    ]
+  },
+  "limits": [
+    "The Mac playback check used the CLI. It did not click the output picker or open an album in the extracted window.",
+    "Physical audio, Bluetooth skips, macOS 26 execution and first launch after a quarantined download were not tested.",
+    "This private preview has no Developer ID signature or notarization."
+  ]
+}
