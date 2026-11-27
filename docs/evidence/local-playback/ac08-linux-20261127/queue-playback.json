@@ -59,18 +59,15 @@
   "artifacts": [
     {
       "path": "generated-queue.zip",
-      "bytes": 43733,
-      "sha256": "5beae1663f9e747d35099dd27882bbaf8b93620925948d409990fc2dfcf52ae0"
+      "bytes": 46815,
+      "sha256": "be94f7f6d4b3e3d14bb76a5bf2f3e4cbe895866ca2a582dd3b0dc9ca8c22616c"
     }
   ],
   "linked_evidence": [
     {
       "path": "../local-queue-linux-20261124.json",
       "sha256": "c93c32213f6b1ea7242d81afbadfcfe1dc923ebef35fa4c54cf49e22e7379412"
-    },
-    {
-      "path": "../../../../scripts/qualify-local-queue.mjs",
-      "sha256": "e9bc163f4e81c750665959eed92fc912654c6a8cc18630c054b707cc1227c78b"
     }
-  ]
+  ],
+  "harness_sha256": "e9bc163f4e81c750665959eed92fc912654c6a8cc18630c054b707cc1227c78b"
 }
