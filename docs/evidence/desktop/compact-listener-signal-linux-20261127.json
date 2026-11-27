@@ -1,0 +1,23 @@
+{
+  "date_utc": "2026-11-27",
+  "product_commit": "ea3b64a44d870c43dd49ecd2748f6bc41b789cba",
+  "compact_player": {
+    "command": "crates/earph-player/scripts/check --engine",
+    "exit_status": 0,
+    "unit_tests": 40,
+    "window_tests": 10,
+    "owner_playback_tests": 3,
+    "signal": "The listener opened Signal during playback and displayed the observed output client on a private ALSA device."
+  },
+  "workspace": {
+    "command": "scripts/check --skip-installer-interruptions",
+    "exit_status": 0,
+    "top_level_rust_tests": 2410,
+    "nested_rust_tests": 2,
+    "sendspin_cli_cases": 26,
+    "sendspin_owner_cases": 14,
+    "validators": ["catalog", "evidence index", "dependency inventory", "SBOM"],
+    "excluded": "Two installer interruption sweeps on the shared desktop.",
+    "log_sha256": "4d52b4374c0f8e1563c51566b3871605f6b8d0bddf9840b329fa1da124891696"
+  }
+}

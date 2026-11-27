@@ -29,7 +29,8 @@ On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https:/
 Each launch uses a fresh queue and settings. This preview is unnotarized.
 The packaged Mac controller chose a virtual output in one step and refreshed its device list during playback.
 The packaged CLI played seven silent FLACs. Switching between physical Mac outputs still needs a listening check.
-**Signal** opens during playback and shows the engine’s reported path. [Mac preview checks](../../evidence/packaging/macos-compact-signal-20261127/verified.json)
+**Signal** showed the output client during playback on virtual Mac and Linux devices.
+[Mac preview checks](../../evidence/packaging/macos-compact-signal-20261127/verified.json) · [Linux playback and workspace checks](../../evidence/desktop/compact-listener-signal-linux-20261127.json)
 
 Doctor Biz heard the [earlier Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Preview-macOS-arm64-ce4cae9.zip) play through speakers.
 The Bluetooth listening check on Orbit still needs five or six track changes. The installed copies stay on hold.
