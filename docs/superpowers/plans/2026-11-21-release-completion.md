@@ -11,7 +11,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 Earph plays local PCM music, changes tracks and applies saved EQ in software playback tests.
 The [Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Preview-macOS-arm64-ce4cae9.zip) runs beside the installed player on Apple silicon with macOS 26 or later. Unzip it and open **Try Earph.command**. Each launch starts with a fresh queue and settings. The preview is unnotarized. [Package and launch check](../../evidence/packaging/macos-album-cover-preview-20261126/verification.json)
 
-The next everyday check is listening through Bluetooth headphones on Orbit and switching tracks five or six times. The installed copies stay on hold.
+Doctor Biz heard the Mac preview play through the speakers. The next everyday check is listening through Bluetooth headphones on Orbit and switching tracks five or six times. The installed copies stay on hold.
 
 Drop local files or a folder onto Music on macOS or Queue on Linux. Earph adds the tracks in order. If playback is idle, press Play to start.
 Linux queue rows show the filename and a readable error if Earph cannot open the track. [Listener checks](../../evidence/release/queue-drops-and-listener-rows-20261126.json)
