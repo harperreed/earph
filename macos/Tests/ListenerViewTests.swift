@@ -1,0 +1,77 @@
+// ABOUTME: Renders the listener with the recorded public queue fixture in a test-owned window.
+// ABOUTME: Checks visible music and controls, then saves only the contents of that window.
+import AppKit
+import SwiftUI
+
+private enum ListenerViewCheck: Error { case usage, missingPixels, closeTimeout, missingLabel(String) }
+
+@main
+struct ListenerViewTests {
+    @MainActor static func main() throws {
+        guard CommandLine.arguments.count == 2 else { throw ListenerViewCheck.usage }
+        _ = NSApplication.shared
+        let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("fixtures/local-track-display.json")
+        let receipt = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
+        let display = receipt["receipt"]["result"]["value"]
+        let snapshot = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "queue": display["queue"], "queue_track_labels": display["labels"],
+            "state": .object(["source": .string("local_file"), "active_entry_id": display["queue"]["selected"],
+                              "transport": .string("paused")]),
+            "flags": .object(["connected": .bool(true)])
+        ]).encoded())
+        let store = ControllerStore()
+        let ids = ["first", "playing", "third"]
+        let entries = ids.map { JSONValue.object(["id": .string($0), "path": .string("/fixture/\($0).wav")]) }
+        let advanced = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "flags": .object(["connected": .bool(true), "play_local_available": .bool(true)]),
+            "state": .object(["owner_id": .string("fixture"), "source": .string("local_file"),
+                              "active_entry_id": .string("playing"), "transport": .string("playing")]),
+            "queue": .object(["entries": .array(entries), "selected": .string("first")])
+        ]).encoded())
+        let navigation = ListenerPanel(actions: NativeActions(store: store, snapshot: advanced))
+        precondition(navigation.neighbor(-1)?.id == "first" && navigation.neighbor(1)?.id == "third",
+                     "Skip must follow the active track after gapless advancement")
+        store.selectTrack("third", owner: advanced.state["owner_id"])
+        precondition(navigation.neighbor(-1)?.id == "first" && navigation.neighbor(1)?.id == "third",
+                     "Selecting a different playlist row must not change the playing track’s neighbors")
+        let hosting = NSHostingView(rootView: ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot)))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        for label in ["Night Ferry", "Harbor Trio", "Playlist", "Output", "Signal"] {
+            guard text.localizedCaseInsensitiveContains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(text)") }
+        }
+        let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
+        guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
+        try png.write(to: directory.appendingPathComponent("listener.png"), options: .atomic)
+        let failedEntry = JSONValue.object(["id": .string("missing"), "path": .string("/fixture/missing.wav"),
+                                            "status": .object(["state": .string("failed"), "code": .string("ASSET_INVALID")])])
+        let failed = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "flags": .object(["connected": .bool(true), "attached": .bool(true)]),
+            "state": .object(["source": .string("local_file"), "session_id": .string("fixture-session"),
+                              "transport": .string("failed")]),
+            "output_recovery": .string("Reconnect the headphones and choose an output."),
+            "queue": .object(["entries": .array([failedEntry])]),
+            "queue_status_labels": .object(["missing": .string("Couldn’t read this file")])
+        ]).encoded())
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: failed))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let failedText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        for label in ["read this file", "Reconnect the headphones", "Stop"] {
+            guard failedText.contains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(failedText)") }
+        }
+        var closed = false
+        store.close { closed = true }
+        let deadline = Date().addingTimeInterval(5)
+        while !closed && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        guard closed else { throw ListenerViewCheck.closeTimeout }
+        print("PASS listener shows the recorded track, native controls and a failed file’s reason")
+    }
+}

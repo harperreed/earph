@@ -215,29 +215,29 @@ struct ServerQueueControls: View {
     }
 }
 
+func localCoverImage(_ thumbnail: JSONValue) -> CGImage? {
+    guard let w = thumbnail["width"].uint, (1...96).contains(w),
+          let h = thumbnail["height"].uint, (1...96).contains(h),
+          let rgba = thumbnail["rgba"].string else { return nil }
+    let width = Int(w), height = Int(h)
+    let byteCount = width * height * 4
+    guard rgba.utf8.count == 4 * ((byteCount + 2) / 3),
+          let bytes = Data(base64Encoded: rgba), bytes.count == byteCount,
+          let provider = CGDataProvider(data: bytes as CFData),
+          let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                   bytesPerRow: width * 4, space: space,
+                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+}
+
 private struct LocalAlbumCover: View, Equatable {
     let thumbnail: JSONValue
     let title: String?
     let artist: String?
 
-    private var image: CGImage? {
-        guard let w = thumbnail["width"].uint, (1...96).contains(w),
-              let h = thumbnail["height"].uint, (1...96).contains(h),
-              let rgba = thumbnail["rgba"].string else { return nil }
-        let width = Int(w), height = Int(h)
-        let byteCount = width * height * 4
-        guard rgba.utf8.count == 4 * ((byteCount + 2) / 3),
-              let bytes = Data(base64Encoded: rgba), bytes.count == byteCount,
-              let provider = CGDataProvider(data: bytes as CFData),
-              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-                       bytesPerRow: width * 4, space: space,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    }
-
     var body: some View {
-        if let image {
+        if let image = localCoverImage(thumbnail) {
             HStack(spacing: 12) {
                 Image(image, scale: 1, label: Text("Album cover"))
                     .resizable().scaledToFit().frame(width: 72, height: 72)
@@ -255,12 +255,22 @@ struct QueueRow: Identifiable {
     let name: String
     let artist: String
     let status: String
+    let failed: Bool
+    let duration: String?
     init?(_ value: JSONValue, statuses: JSONValue, tags: JSONValue) {
         guard let id = value["id"].string, let path = value["path"].string else { return nil }
         self.id = id
         self.name = tags[id]["title"].string ?? URL(fileURLWithPath: path).lastPathComponent
         self.artist = tags[id]["artist"].string ?? ""
-        self.status = statuses[id].string ?? "Unknown"
+        let preparation = value["status"]
+        failed = preparation["state"].string == "failed"
+        status = statuses[id].string ?? (failed ? "Couldn’t play this track" : "Unknown")
+        let dsd = preparation["state"].string == "dsd_ready"
+        if dsd || preparation["state"].string == "ready",
+           let total = preparation[dsd ? "total_source_bits" : "total_frames"].uint,
+           let rate = preparation["format"][dsd ? "bit_rate_hz" : "sample_rate_hz"].uint, rate > 0 {
+            duration = playbackClock(total / rate)
+        } else { duration = nil }
     }
 }
 

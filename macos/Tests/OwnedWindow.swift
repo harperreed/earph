@@ -8,7 +8,7 @@ private enum OwnedWindowError: Error { case missingMouseEvents, missingPixels }
 @MainActor private var textRecognitionRevision = VNRecognizeTextRequest.defaultRevision
 
 @MainActor
-func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
+func ownedWindowPixels(in view: NSView) throws -> CGImage {
     view.layoutSubtreeIfNeeded()
     guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw OwnedWindowError.missingPixels }
     view.cacheDisplay(in: view.bounds, to: bitmap)
@@ -16,7 +16,7 @@ func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
           let context = CGContext(data: nil, width: content.width, height: content.height,
                                   bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { throw OwnedWindowError.missingPixels }
-    // AppKit caches the view without its window background. Vision needs the visible contrast.
+    // AppKit caches the view without its window background. Fill the same system color before compositing.
     let bounds = CGRect(x: 0, y: 0, width: content.width, height: content.height)
     view.effectiveAppearance.performAsCurrentDrawingAppearance {
         context.setFillColor((view.window?.backgroundColor ?? .windowBackgroundColor).cgColor)
@@ -24,6 +24,12 @@ func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
     }
     context.draw(content, in: bounds)
     guard let image = context.makeImage() else { throw OwnedWindowError.missingPixels }
+    return image
+}
+
+@MainActor
+func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
+    let image = try ownedWindowPixels(in: view)
     func recognize(revision: Int) throws -> [VNRecognizedText] {
         let request = VNRecognizeTextRequest()
         request.revision = revision
