@@ -3,6 +3,7 @@
 import AppKit
 import CoreAudio
 import Foundation
+import IOKit.audio
 import SwiftUI
 
 private struct LiveSignalPanel: View {
@@ -43,6 +44,10 @@ struct ListenerActionsTests {
     }
 
     static func checkStartupOutput() throws {
+        try require(ListenerOutputStartup.isSpeakerTerminal(kAudioStreamTerminalTypeSpeaker)
+                    && ListenerOutputStartup.isSpeakerTerminal(UInt32(OUTPUT_SPEAKER))
+                    && !ListenerOutputStartup.isSpeakerTerminal(UInt32(OUTPUT_HEADPHONES)),
+                    "Recognize both built-in speaker terminal codes and exclude the headphone terminal.")
         func snapshot(_ devices: [String], complete: Bool = true, edits: [String: JSONValue] = [:]) throws -> NativeSnapshot {
             var state: [String: JSONValue] = ["owner_id": .string("owner"), "transport": .string("idle"), "muted": .bool(true)]
             state.merge(edits) { _, new in new }

@@ -27,10 +27,14 @@ struct ListenerSignalSummary {
         // The owner can retain observed formats after Stop. A current report alone does not open an output.
         let observed = active && hasLiveObservation ? report["observed"] : .null
         let backend = observed["backend"]
+        let sendspin = SendspinSignalFormats(state: state, read: read)
         switch kind {
         case "local_file": source = [filename ?? "Local file", SignalPathFormats.describe(observed["playback_format"])].joined(separator: " · ")
         case "http_flac": source = "Network stream · " + SignalPathFormats.describe(observed["playback_format"])
-        case "sendspin": source = "Sendspin · " + SignalPathFormats.describe(observed["playback_format"])
+        case "sendspin":
+            if let sendspin {
+                source = "Sendspin · Received: \(sendspin.received)\nOriginal recording: \(sendspin.original)"
+            } else { source = "Sendspin · No current stream reading" }
         case nil: source = "No active source"
         default: source = "Unknown source"
         }
@@ -50,6 +54,7 @@ struct ListenerSignalSummary {
             processing = requested["graph_configured"] == .bool(false) ? "No DSP graph configured" : "Compiled processing unknown"
         }
         if !active { output = "No active output reading" }
+        else if let sendspin { output = "Output stream · \(sendspin.output)" }
         else if let name = backend["backend"].string {
             let api = ["alsa": "ALSA", "core_audio": "Core Audio"][name] ?? "Audio backend"
             output = "\(api) client · \(SignalPathFormats.describe(backend["client_format"]))"
@@ -161,7 +166,7 @@ struct ListenerSignalReadView: View {
             DisclosureGroup("Technical details") {
                 Text("The full report can retain the last observed formats after playback stops.")
                     .font(.caption).foregroundStyle(.secondary)
-                SignalPathView(read: read)
+                SignalPathView(read: read, state: state)
             }
         }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
     }

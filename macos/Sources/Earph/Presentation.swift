@@ -93,6 +93,31 @@ struct SignalPathFormats {
     }
 }
 
+struct SendspinSignalFormats {
+    let original: String
+    let received: String
+    let output: String
+
+    init?(state: JSONValue, read: JSONValue) {
+        let binding = read["binding"]
+        let observation = state["sendspin_playback"]
+        guard read["report"]["requested"]["source"].string == "sendspin", state["source"].string == "sendspin",
+              state["owner_id"].string != nil, state["session_id"].string != nil,
+              ["owner_id", "zone_id", "session_id", "epochs", "device_epoch", "graph_epoch", "revision"]
+                .allSatisfy({ state[$0] != .null && state[$0] == binding[$0] }),
+              ["playing", "buffering", "draining"].contains(state["transport"].string ?? ""),
+              let phase = observation["phase"].string,
+              ["preparing", "awaiting_stream", "streaming"].contains(phase) else { return nil }
+        let declared = observation["original_format"]["format"]
+        if let rate = declared["sample_rate_hz"].uint, let channels = declared["channels"].uint,
+           let bits = declared["bits_per_sample"].uint {
+            original = "\(rate) Hz · \(channels) channels · \(bits)-bit"
+        } else { original = "Unknown" }
+        received = phase == "streaming" ? SignalPathFormats.describe(observation["received_format"]["format"]) : "Unknown"
+        output = SignalPathFormats.describe(observation["output_format"]["format"])
+    }
+}
+
 struct CompiledSignalPath {
     struct Node {
         let title: String

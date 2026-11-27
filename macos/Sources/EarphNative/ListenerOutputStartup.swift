@@ -1,6 +1,7 @@
 // ABOUTME: Discovers outputs once during launch and selects the default for a fresh, silent listener.
 // ABOUTME: Reads Core Audio device properties without opening a stream or changing system settings.
 import CoreAudio
+import IOKit.audio
 
 struct ListenerOutputStartup {
     private var ownerID: String?
@@ -42,12 +43,16 @@ struct ListenerOutputStartup {
         try AudioHardwareSystem.shared.defaultOutputDevice?.uid
     }
 
-    private static func isSystemSpeaker(_ output: ListenerOutput) -> Bool {
+    static func isSystemSpeaker(_ output: ListenerOutput) -> Bool {
         guard let device = try? AudioHardwareSystem.shared.device(forUID: output.id),
               output.matches(endpoint: try? device.uid),
               (try? device.transportType) == kAudioDeviceTransportTypeBuiltIn else { return false }
         return (try? device.streams.contains { stream in
-            try stream.direction == .output && stream.terminalType == kAudioStreamTerminalTypeSpeaker
+            try stream.direction == .output && isSpeakerTerminal(stream.terminalType)
         }) == true
+    }
+
+    static func isSpeakerTerminal(_ terminal: UInt32) -> Bool {
+        terminal == kAudioStreamTerminalTypeSpeaker || terminal == UInt32(OUTPUT_SPEAKER)
     }
 }
