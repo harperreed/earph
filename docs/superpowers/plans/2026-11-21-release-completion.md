@@ -8,7 +8,12 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 ## Using the player today
 
-Doctor Biz chose the compact player as the desktop design. It opens its own engine.
+Doctor Biz chose two compact Mac players with the same listening workflow.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-334cccbd.zip) uses standard SwiftUI controls.
+Choose **Add folder…**, select a device in **Output**, then press **Play**.
+The native app restores the playlist muted on relaunch. [Playing window](../../evidence/packaging/macos-swift-listener-20261127/listener-playing.png) · [Mac checks](../../evidence/packaging/macos-swift-listener-20261127/verified.json)
+
+The compact GPUI player opens its own engine.
 Choose **Open folder…** in the playlist, click **OUT**, choose your speakers, then press **Play**.
 Doctor Biz approved treating a listener’s explicit click on an output as consent for that route.
 Listing or connecting a device grants no consent.
