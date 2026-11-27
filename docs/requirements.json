@@ -1471,7 +1471,8 @@
         "evidence/release/music-table-and-sendspin-state-20261126.json",
         "evidence/desktop/inspector-stage-timing-20261126.json",
         "evidence/desktop/local-track-labels-20261126/verification.json",
-        "evidence/desktop/track-covers-20261126/verification.json"
+        "evidence/desktop/track-covers-20261126/verification.json",
+        "evidence/desktop/first-pairing-terminal-guide-20261126.json"
       ]
     },
     {
@@ -3021,7 +3022,8 @@
         "evidence/release/music-table-and-sendspin-state-20261126.json",
         "evidence/desktop/inspector-stage-timing-20261126.json",
         "evidence/desktop/local-track-labels-20261126/verification.json",
-        "evidence/desktop/track-covers-20261126/verification.json"
+        "evidence/desktop/track-covers-20261126/verification.json",
+        "evidence/desktop/first-pairing-terminal-guide-20261126.json"
       ],
       "requirement_ids": [
         "CTL-03"

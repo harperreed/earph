@@ -22,6 +22,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- Open **First-time Music Assistant pairing** in Connect to get the terminal commands for this player. After Music Assistant confirms pairing, return to **Read paired servers**. Pairing entirely inside the window remains open. [Desktop setup guide checks](../../evidence/desktop/first-pairing-terminal-guide-20261126.json)
+
 - A Mac player answered discovery on its selected loopback interface. The reply identified the same player as its device description. A test with an independent controller on a physical Mac network remains open. [Mac discovery](../../evidence/network/macos-selected-ssdp-20261126/verification.json)
 
 - Linux and Mac queue rows showed the embedded title and artist after Earph opened a local track. All 1,025 stereo frames matched in the Linux capture. Unopened tracks use their filenames. [Queue rows and audio capture](../../evidence/desktop/local-track-labels-20261126/verification.json)

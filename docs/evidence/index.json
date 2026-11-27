@@ -2145,6 +2145,10 @@
       {
         "record": "docs/evidence/desktop/track-covers-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/first-pairing-terminal-guide-20261126.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3446,6 +3450,10 @@
       },
       {
         "record": "docs/evidence/desktop/track-covers-20261126/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/first-pairing-terminal-guide-20261126.json",
         "scope": "scoped"
       }
     ],
