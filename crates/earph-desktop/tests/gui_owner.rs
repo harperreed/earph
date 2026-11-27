@@ -218,8 +218,7 @@ fn quit_stops_the_engine_this_controller_launched() {
     ));
 }
 
-#[test]
-fn quit_during_startup_retires_the_owner_before_the_window_closes() {
+fn delayed_engine() -> (PathBuf, PathBuf) {
     let directory = PathBuf::from("/tmp").join(unique());
     fs::create_dir(&directory).unwrap();
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
@@ -233,6 +232,12 @@ fn quit_during_startup_retires_the_owner_before_the_window_closes() {
     )
     .unwrap();
     fs::set_permissions(&launcher, fs::Permissions::from_mode(0o700)).unwrap();
+    (runtime, launcher)
+}
+
+#[test]
+fn quit_during_startup_retires_the_owner_before_the_window_closes() {
+    let (runtime, launcher) = delayed_engine();
     let mut gui = GuiController::new();
     gui.handle(UiIntent::Launch {
         runtime: runtime.to_str().unwrap().into(),
@@ -249,6 +254,36 @@ fn quit_during_startup_retires_the_owner_before_the_window_closes() {
         });
     }
     assert!(exited, "Quit completed while the startup owner still ran");
+}
+
+#[test]
+fn closing_the_player_pipe_retires_an_engine_still_starting() {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+    };
+
+    let (runtime, launcher) = delayed_engine();
+    let mut bridge = Command::new(env!("CARGO_BIN_EXE_earph-player-bridge"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = bridge.stdin.take().unwrap();
+    writeln!(
+        input,
+        "{}",
+        serde_json::json!({
+            "version":1, "kind":"launch", "runtime":runtime, "executable":launcher
+        })
+    )
+    .unwrap();
+    drop(input);
+    let status = bridge.wait().unwrap();
+    let survivor = stop_fixture_owner(&runtime);
+    assert!(runtime.join("owner.lock").is_file(), "engine never started");
+    assert!(status.success(), "bridge quit failed: {status}");
+    assert!(survivor.is_none(), "bridge left its startup owner running");
 }
 
 fn stop_fixture_owner(runtime: &std::path::Path) -> Option<earph_desktop::StateView> {

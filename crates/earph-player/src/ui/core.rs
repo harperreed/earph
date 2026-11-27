@@ -282,7 +282,10 @@ fn transport(
             sized(play, middle)
                 .id("play-pause")
                 .debug_selector(|| "play-pause".into())
-                .when(!player.transport_available, |key| key.opacity(0.48))
+                .when(
+                    !player.transport_available && !player.needs_output(),
+                    |key| key.opacity(0.48),
+                )
                 .on_click(super::parts::observed_click(cx, player, Action::PlayPause)),
         )
         .child(

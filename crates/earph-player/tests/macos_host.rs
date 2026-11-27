@@ -5,6 +5,7 @@ fn main() {
     use earph_player::{
         assets::{self, Assets},
         cli::Options,
+        demo::View,
         host,
     };
     use gpui::Application;
@@ -13,7 +14,13 @@ fn main() {
 
     Application::new().with_assets(Assets).run(|cx| {
         assets::load_fonts(cx).unwrap();
-        let host = host::open(Options::default(), cx);
+        let host = host::open(
+            Options {
+                view: Some(View::Empty),
+                ..Default::default()
+            },
+            cx,
+        );
         cx.foreground_executor()
             .spawn({
                 let mut app = cx.to_async();

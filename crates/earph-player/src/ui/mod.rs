@@ -20,7 +20,7 @@ use smallvec::smallvec;
 use crate::artwork::Composition;
 use crate::cli::{AppearanceChoice, Options};
 use crate::layout::{Layout, Rect};
-use crate::model::{Action, Artwork, Editor, PULSE_TICK_MS, Player};
+use crate::model::{Action, Artwork, Editor, PULSE_TICK_MS, Palette, Player};
 use crate::tokens::radius;
 use theme::{Theme, Type, color, solid};
 
@@ -50,9 +50,10 @@ impl PlayerView {
         window.set_window_title("Earph");
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
-        let engine = options.runtime.clone().map(|runtime| {
+        let engine = options.view.is_none().then(|| {
             player.engine_status = Some("Connecting to engine".into());
             player.transport_available = false;
+            player.queue_edit_available = false;
             let bridge = std::env::var_os("EARPH_PLAYER_BRIDGE")
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|| {
@@ -60,7 +61,10 @@ impl PlayerView {
                         .expect("player executable path")
                         .with_file_name("earph-player-bridge")
                 });
-            crate::engine::Engine::attach(runtime, bridge)
+            match &options.runtime {
+                Some(runtime) => crate::engine::Engine::attach(runtime.clone(), bridge),
+                None => crate::engine::Engine::launch(bridge),
+            }
         });
         cx.on_release(|view, _| {
             if let Some(mut engine) = view.engine.take() {
@@ -120,8 +124,15 @@ impl PlayerView {
     /// Applies an action, then resizes the host window if the open windows changed.
     pub fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         self.input_error = None;
+        let was_open = self.player.output_open;
+        let select_for_setup = matches!(action, Action::PlayTrack(_)) && self.player.needs_output();
+        let action = if action == Action::PlayPause && self.player.needs_output() {
+            Action::SetPalette(Palette::Output, true)
+        } else {
+            action
+        };
         if action == Action::AddFile {
-            self.pick_file(cx);
+            self.pick_path(false, cx);
         } else if let Some(result) = self
             .engine
             .as_ref()
@@ -129,11 +140,22 @@ impl PlayerView {
         {
             if let Err(error) = result {
                 self.show_error(error);
+            } else if select_for_setup {
+                self.player.apply(Action::SetPalette(Palette::Output, true));
             }
         } else if self.engine.is_some() && !action.live_presentation() {
-            self.show_error("Open the desktop controller for output and DSP settings.".into());
+            self.show_error("Open the desktop controller for DSP settings.".into());
         } else {
             self.player.apply(action);
+        }
+        if !was_open
+            && !select_for_setup
+            && self.player.output_open
+            && self.player.output_setup.can_edit
+            && let Some(engine) = &self.engine
+            && let Err(error) = engine.discover_outputs()
+        {
+            self.show_error(error);
         }
         self.fit_window(window);
         cx.notify();
@@ -157,17 +179,17 @@ impl PlayerView {
         self.input_error = Some(error);
     }
 
-    fn pick_file(&mut self, cx: &mut Context<Self>) {
+    fn pick_path(&mut self, directory: bool, cx: &mut Context<Self>) {
         let Some(engine) = &self.engine else {
-            if self.options.view.is_none() {
-                self.show_error("Start with --runtime DIRECTORY to add files.".into());
-            }
             return;
         };
+        if !self.player.queue_edit_available {
+            return;
+        }
         let basis = engine.queue_context();
         let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
-            files: true,
-            directories: false,
+            files: !directory,
+            directories: directory,
             multiple: false,
             prompt: Some("Add to playlist".into()),
         });
@@ -188,6 +210,13 @@ impl PlayerView {
             }
         })
         .detach();
+    }
+
+    /// Adds a file or album folder dropped on the compact window.
+    pub fn drop_path(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        if let Some(engine) = &self.engine {
+            self.add_path(path, engine.queue_context(), cx);
+        }
     }
 
     fn add_path(
@@ -353,9 +382,7 @@ impl Render for PlayerView {
                     cx.notify();
                     return;
                 };
-                if let Some(engine) = &view.engine {
-                    view.add_path(path.clone(), engine.queue_context(), cx);
-                }
+                view.drop_path(path.clone(), cx);
             }));
         }
         if self.options.desk {

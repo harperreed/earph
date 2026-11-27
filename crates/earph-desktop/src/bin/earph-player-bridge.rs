@@ -36,14 +36,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let controller = NativeController::new();
     let result = serve(&controller);
     controller.send(serde_json::json!({"version":1,"kind":"quit"}).to_string())?;
-    let deadline = Instant::now() + Duration::from_secs(6);
+    let mut quit_deadline = None;
     loop {
         let snapshot: serde_json::Value = serde_json::from_str(&controller.tick()?)?;
         if snapshot["flags"]["ready_to_close"] == true {
             break;
         }
-        if Instant::now() >= deadline {
-            return Err("desktop Quit exceeded deadline".into());
+        // The controller gives a pending launch its own timeout before it starts Quit.
+        if snapshot["host"]["kind"] != "starting" {
+            let deadline =
+                quit_deadline.get_or_insert_with(|| Instant::now() + Duration::from_secs(6));
+            if Instant::now() >= *deadline {
+                return Err("desktop Quit exceeded deadline".into());
+            }
         }
         thread::sleep(Duration::from_millis(20));
     }

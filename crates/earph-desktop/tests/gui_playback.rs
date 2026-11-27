@@ -106,6 +106,29 @@ impl Drop for PacedCapture {
         }
     }
 }
+fn stereo_tone(frames: u32, left: i16) -> Vec<u8> {
+    let mut wav = [
+        b"RIFF".as_slice(),
+        &(36 + frames * 4).to_le_bytes(),
+        b"WAVEfmt ",
+        &16u32.to_le_bytes(),
+        &1u16.to_le_bytes(),
+        &2u16.to_le_bytes(),
+        &48000u32.to_le_bytes(),
+        &192000u32.to_le_bytes(),
+        &4u16.to_le_bytes(),
+        &16u16.to_le_bytes(),
+        b"data",
+        &(frames * 4).to_le_bytes(),
+    ]
+    .concat();
+    for _ in 0..frames {
+        wav.extend_from_slice(&left.to_le_bytes());
+        wav.extend_from_slice(&(-left).to_le_bytes());
+    }
+    wav
+}
+
 impl Playback {
     fn new(consent: bool) -> Self {
         Self::with_frames(consent, 48000)
@@ -123,25 +146,7 @@ impl Playback {
         let endpoint = unique();
         fs::write(&config, format!("pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n", destination.display())).unwrap();
         let source = directory.join("tone.wav");
-        let mut wav = [
-            b"RIFF".as_slice(),
-            &(36 + frames * 4).to_le_bytes(),
-            b"WAVEfmt ",
-            &16u32.to_le_bytes(),
-            &1u16.to_le_bytes(),
-            &2u16.to_le_bytes(),
-            &48000u32.to_le_bytes(),
-            &192000u32.to_le_bytes(),
-            &4u16.to_le_bytes(),
-            &16u16.to_le_bytes(),
-            b"data",
-            &(frames * 4).to_le_bytes(),
-        ]
-        .concat();
-        for _ in 0..frames {
-            wav.extend_from_slice(&1000i16.to_le_bytes());
-            wav.extend_from_slice(&(-1000i16).to_le_bytes());
-        }
+        let wav = stereo_tone(frames, 1000);
         fs::write(&source, wav).unwrap();
         let owner = ProcessOwner::with_configuration(Some(&config));
         let proxy = (frames > 48000).then(|| common::proxy::Proxy::forward(owner.runtime.clone()));
@@ -1748,7 +1753,7 @@ fn gpui_transport_controls_the_software_capture_owner() {
             "EARPH_PLAYER_BRIDGE",
             env!("CARGO_BIN_EXE_earph-player-bridge"),
         )
-        .args(["--ignored", "--nocapture"])
+        .args(["--ignored", "--exact", "play_pause_and_quit", "--nocapture"])
         .status()
         .unwrap();
     assert!(status.success());
@@ -1857,4 +1862,51 @@ fn mixed_format_recovery_restarts_the_selected_pcm_muted_on_the_same_output() {
         })
     );
     p.close();
+}
+
+#[test]
+#[ignore = "cross-workspace GPUI test; run the player check with --engine"]
+fn gpui_first_listen_starts_a_fresh_owner_and_plays_an_album() {
+    use std::os::unix::fs::DirBuilderExt;
+    let root = PathBuf::from("/tmp").join(unique());
+    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    let album = root.join("album");
+    fs::create_dir(&album).unwrap();
+    let frames = 48000u32;
+    fs::write(album.join("00-skip.wav"), stereo_tone(frames, -2000)).unwrap();
+    fs::write(album.join("01-first.wav"), stereo_tone(frames, 10000)).unwrap();
+    fs::write(album.join("02-second.wav"), stereo_tone(frames, -10000)).unwrap();
+    let capture = root.join("heard.pcm");
+    let config = root.join("alsa.conf");
+    let endpoint = unique();
+    fs::write(&config, format!(
+        "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"Album test speakers\" }} }}\n",
+        capture.display()
+    )).unwrap();
+    let runtime = root.join("owner");
+    let test =
+        std::env::var_os("EARPH_PLAYER_LIVE_TEST").expect("Run player scripts/check --engine");
+    let status = std::process::Command::new(test)
+        .env("EARPH_RUNTIME", &runtime)
+        .env("EARPH_TEST_ALBUM", &album)
+        .env("EARPH_TEST_CAPTURE", &capture)
+        .env(
+            "EARPH_PLAYER_BRIDGE",
+            env!("CARGO_BIN_EXE_earph-player-bridge"),
+        )
+        .env("ALSA_CONFIG_PATH", config)
+        .args(["--ignored", "--exact", "first_listen", "--nocapture"])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let data = fs::read(capture).unwrap();
+    let track_bytes = frames as usize * 4;
+    assert_eq!(data.len(), 2 * track_bytes);
+    for (track, sign) in data.chunks_exact(track_bytes).zip([1i32, -1]) {
+        let frame = &track[track_bytes - 4..];
+        let left = i16::from_le_bytes([frame[0], frame[1]]);
+        let right = i16::from_le_bytes([frame[2], frame[3]]);
+        assert!(i32::from(left) * sign > 0 && i32::from(right) * sign < 0);
+    }
+    fs::remove_dir_all(root).unwrap();
 }

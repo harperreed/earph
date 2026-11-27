@@ -92,6 +92,21 @@ pub struct Device {
     pub capability: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OutputSetup {
+    pub devices: Vec<OutputDevice>,
+    pub selected: Option<String>,
+    pub approved: bool,
+    pub can_edit: bool,
+    pub notice: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutputDevice {
+    pub endpoint: String,
+    pub name: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BandKind {
     Peak,
@@ -222,6 +237,8 @@ pub enum Action {
     SetRate(usize),
     SetDsdTransport(usize),
     SetDevice(usize),
+    RefreshOutputs,
+    ApproveOutput,
     SelectBand(usize),
     PlayTrack(usize),
     OpenCommands,
@@ -239,8 +256,8 @@ impl Action {
                 | Self::OpenCommands
                 | Self::CloseCommands
                 | Self::ToggleCollapsed
-                | Self::TogglePalette(Palette::Playlist)
-                | Self::SetPalette(Palette::Playlist, _)
+                | Self::TogglePalette(Palette::Playlist | Palette::Output)
+                | Self::SetPalette(Palette::Playlist | Palette::Output, _)
                 | Self::CloseEditor
         )
     }
@@ -269,8 +286,10 @@ pub struct Player {
     pub engine_context: Option<serde_json::Value>,
     pub position_known: bool,
     pub transport_available: bool,
+    pub queue_edit_available: bool,
     pub engine_status: Option<String>,
     pub observed_output: Option<String>,
+    pub output_setup: OutputSetup,
     pub queue: Vec<Track>,
     pub current: Option<usize>,
     pub position_seconds: u32,
@@ -318,9 +337,11 @@ impl Player {
         Self {
             engine_status: None,
             observed_output: None,
+            output_setup: OutputSetup::default(),
             engine_context: None,
             position_known: true,
             transport_available: true,
+            queue_edit_available: true,
             queue: Vec::new(),
             current: None,
             position_seconds: 0,
@@ -406,6 +427,13 @@ impl Player {
 
     pub fn track(&self) -> Option<&Track> {
         self.current.and_then(|index| self.queue.get(index))
+    }
+
+    pub fn needs_output(&self) -> bool {
+        self.engine_status.is_some()
+            && self.is_loaded()
+            && !self.playing
+            && !self.output_setup.approved
     }
 
     pub fn is_loaded(&self) -> bool {
@@ -661,7 +689,9 @@ impl Player {
             Action::CloseCommands => self.commands = None,
             Action::OpenAbout => self.about_open = true,
             Action::CloseAbout => self.about_open = false,
-            Action::SetFilter(_)
+            Action::RefreshOutputs
+            | Action::ApproveOutput
+            | Action::SetFilter(_)
             | Action::SetModulator(_)
             | Action::SetRate(_)
             | Action::SetDsdTransport(_)
@@ -820,7 +850,7 @@ impl Player {
             Action::ToggleCollapsed,
         );
         choice(None, "Player", "About", "version", false, Action::OpenAbout);
-        if self.engine_context.is_some() {
+        if self.engine_status.is_some() {
             commands.retain(|c| {
                 c.action.live_presentation()
                     || matches!(
@@ -907,6 +937,18 @@ impl Player {
 mod tests {
     use super::*;
     use crate::demo;
+
+    #[test]
+    fn live_player_opens_output_from_the_command_palette() {
+        let mut player = Player::empty();
+        player.engine_status = Some("Connecting to engine".into());
+        assert!(
+            player
+                .all_commands()
+                .iter()
+                .any(|c| c.action == Action::SetPalette(Palette::Output, true))
+        );
+    }
 
     #[test]
     fn display_text_matches_the_handoff_for_the_demo_album() {

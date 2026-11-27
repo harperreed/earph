@@ -12,7 +12,7 @@ fn open(cx: &mut TestAppContext, player: Player) -> (Entity<PlayerView>, &mut Vi
     cx.update(|cx| assets::load_fonts(cx).expect("the bundled fonts load"));
     let options = Options {
         runtime: None,
-        view: None,
+        view: Some(View::Empty),
         artwork: Artwork::Album,
         appearance: AppearanceChoice::Light,
         material: Material::Opaque,
@@ -181,4 +181,12 @@ fn collapsed_transport_clicks_do_not_drag_the_window(cx: &mut TestAppContext) {
     let playing = view.read_with(cx, |view, _| view.player.playing);
     click(cx, "play-pause");
     assert_ne!(view.read_with(cx, |view, _| view.player.playing), playing);
+}
+
+#[gpui::test]
+fn the_live_playlist_offers_a_folder_picker(cx: &mut TestAppContext) {
+    let mut player = Player::empty();
+    player.engine_status = Some("Connected".into());
+    let (_, cx) = open(cx, player);
+    assert!(cx.debug_bounds("playlist-add-folder").is_some());
 }

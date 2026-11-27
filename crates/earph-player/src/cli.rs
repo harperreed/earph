@@ -6,7 +6,8 @@ use crate::model::Artwork;
 pub const USAGE: &str = "\
 Usage: earph-player [OPTIONS]
 
-Opens the player. Without options it starts empty and follows the system appearance.
+Opens the player and connects to its local Engine, starting it if needed.
+The runtime defaults to ~/.earph. Set EARPH_RUNTIME to use a separate directory.
 
   --runtime DIRECTORY  Attach to the local Engine. Closing the player stops that Engine.
 

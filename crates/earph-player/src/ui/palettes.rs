@@ -54,6 +54,7 @@ fn playlist_rows(player: &Player, theme: &Theme, cx: &mut Context<PlayerView>) -
         };
         row(theme)
             .id(("track", index))
+            .debug_selector(move || format!("track-{index}"))
             .cursor_pointer()
             .text_color(if played { theme.sub } else { theme.ink })
             .when(current, |row| row.semibold().bg(theme.current_row_tint))
@@ -95,7 +96,7 @@ fn playlist_rows(player: &Player, theme: &Theme, cx: &mut Context<PlayerView>) -
 }
 
 /// The drop zone shown while nothing is queued.
-fn drop_zone(theme: &Theme, cx: &mut Context<PlayerView>) -> Div {
+fn drop_zone(available: bool, theme: &Theme, cx: &mut Context<PlayerView>) -> Div {
     let open_hint = if cfg!(target_os = "macos") {
         "⌘O"
     } else {
@@ -137,8 +138,10 @@ fn drop_zone(theme: &Theme, cx: &mut Context<PlayerView>) -> Div {
                 .gap(px(8.0))
                 .font_weight(FontWeight::MEDIUM)
                 .id("add-files")
-                .cursor_pointer()
-                .on_click(on_click(cx, Action::AddFile))
+                .when(available, |key| {
+                    key.cursor_pointer().on_click(on_click(cx, Action::AddFile))
+                })
+                .when(!available, |key| key.opacity(0.48))
                 .child("Add files…")
                 .child(
                     small(open_hint)
@@ -151,7 +154,7 @@ fn drop_zone(theme: &Theme, cx: &mut Context<PlayerView>) -> Div {
 /// The 380 × 244 playlist.
 pub fn playlist(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<PlayerView>) -> Div {
     let body = if player.queue.is_empty() {
-        drop_zone(theme, cx).into_any_element()
+        drop_zone(player.queue_edit_available, theme, cx).into_any_element()
     } else {
         playlist_rows(player, theme, cx).into_any_element()
     };
@@ -162,11 +165,31 @@ pub fn playlist(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Pla
                 .child(
                     mini_key("+", theme)
                         .id("playlist-add")
-                        .cursor_pointer()
-                        .on_click(on_click(cx, Action::AddFile)),
+                        .when(player.queue_edit_available, |key| {
+                            key.cursor_pointer().on_click(on_click(cx, Action::AddFile))
+                        })
+                        .when(!player.queue_edit_available, |key| key.opacity(0.48)),
                 )
                 .child(mini_key("−", theme))
-                .child(mini_key("···", theme))
+                .when(player.engine_status.is_some(), |footer| {
+                    footer.child(
+                        key(theme)
+                            .id("playlist-add-folder")
+                            .debug_selector(|| "playlist-add-folder".into())
+                            .px(px(8.0))
+                            .h(px(24.0))
+                            .when(player.queue_edit_available, |key| {
+                                key.cursor_pointer().on_click(
+                                    cx.listener(|view, _, _, cx| view.pick_path(true, cx)),
+                                )
+                            })
+                            .when(!player.queue_edit_available, |key| key.opacity(0.48))
+                            .child("Open folder…"),
+                    )
+                })
+                .when(player.engine_status.is_none(), |footer| {
+                    footer.child(mini_key("···", theme))
+                })
                 .child(foot_note(player.list_note(), theme)),
         )
 }
@@ -446,8 +469,142 @@ pub fn signal(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Playe
         )
 }
 
+fn live_output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<PlayerView>) -> Div {
+    let setup = &player.output_setup;
+    let devices = setup
+        .devices
+        .iter()
+        .enumerate()
+        .map(|(index, device)| {
+            let selected = setup.selected.as_deref() == Some(&device.endpoint);
+            let endpoint = device.endpoint.clone();
+            let context = player.engine_context.clone();
+            row(theme)
+                .id(("output-device", index))
+                .debug_selector(move || format!("output-device-{index}"))
+                .child(
+                    div()
+                        .size(px(12.0))
+                        .flex_none()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(theme.ink)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(selected, |radio| {
+                            radio.child(div().size(px(6.0)).rounded_full().bg(theme.ink))
+                        }),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .child(device.name.clone()),
+                )
+                .when(device.name != device.endpoint, |row| {
+                    row.child(
+                        number(device.endpoint.clone())
+                            .max_w(px(96.0))
+                            .truncate()
+                            .text_color(theme.sub),
+                    )
+                })
+                .when(!selected && setup.can_edit, |row| {
+                    row.cursor_pointer()
+                        .on_click(cx.listener(move |view, _, _, cx| {
+                            cx.stop_propagation();
+                            if !view.check_context(&context, cx) {
+                                return;
+                            }
+                            view.input_error = None;
+                            if let Some(engine) = &view.engine
+                                && let Err(error) = engine.select_output(&view.player, &endpoint)
+                            {
+                                view.show_error(error);
+                            }
+                            cx.notify();
+                        }))
+                })
+        })
+        .collect::<Vec<_>>();
+    let selected_name = setup.selected.as_ref().map(|endpoint| {
+        setup
+            .devices
+            .iter()
+            .find(|device| &device.endpoint == endpoint)
+            .map_or(endpoint.as_str(), |device| device.name.as_str())
+    });
+    let footer_label = match (selected_name, setup.approved) {
+        (Some(name), true) => format!("Approved · {name}"),
+        (Some(name), false) => name.into(),
+        (None, _) => "Choose an output to play music".into(),
+    };
+    palette_frame("Output", "output", Palette::Output, rect, theme, cx)
+        .child(
+            row(theme)
+                .child(div().flex_1().child("Speakers & headphones"))
+                .child(
+                    key(theme)
+                        .id("refresh-outputs")
+                        .debug_selector(|| "refresh-outputs".into())
+                        .px(px(8.0))
+                        .h(px(22.0))
+                        .child("Refresh")
+                        .when(setup.can_edit, |key| {
+                            key.cursor_pointer()
+                                .on_click(on_click(cx, Action::RefreshOutputs))
+                        })
+                        .when(!setup.can_edit, |key| key.opacity(0.48)),
+                ),
+        )
+        .child(
+            div()
+                .id("output-list")
+                .flex_1()
+                .min_h(px(0.0))
+                .overflow_y_scroll()
+                .children(devices)
+                .when(!setup.notice.is_empty(), |list| {
+                    list.child(
+                        div()
+                            .px(px(12.0))
+                            .py(px(8.0))
+                            .text_color(theme.sub)
+                            .child(setup.notice.clone()),
+                    )
+                }),
+        )
+        .child(
+            footer()
+                .child(div().flex_1().min_w(px(0.0)).truncate().child(footer_label))
+                .when(selected_name.is_some() && !setup.approved, |footer| {
+                    footer.child(
+                        key(theme)
+                            .id("approve-output")
+                            .debug_selector(|| "approve-output".into())
+                            .px(px(8.0))
+                            .h(px(24.0))
+                            .child("Approve output")
+                            .when(setup.can_edit, |key| {
+                                key.cursor_pointer().on_click(super::parts::observed_click(
+                                    cx,
+                                    player,
+                                    Action::ApproveOutput,
+                                ))
+                            })
+                            .when(!setup.can_edit, |key| key.opacity(0.48)),
+                    )
+                }),
+        )
+}
+
 /// The 320 × 244 output palette.
 pub fn output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<PlayerView>) -> Div {
+    if player.engine_status.is_some() {
+        return live_output(player, theme, rect, cx);
+    }
     let devices = player.devices.iter().enumerate().map(|(index, device)| {
         let selected = index == player.device;
         row(theme)

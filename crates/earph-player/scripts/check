@@ -30,7 +30,7 @@ if [[ "$engine" == true ]]; then
     export EARPH_PLAYER_LIVE_TEST CARGO_TARGET_DIR="${EARPH_ENGINE_TARGET_DIR:-$root/target}"
     (cd "$root" && cargo build --locked -p earph-engine --bin earph-engine &&
         cargo test --locked -p earph-desktop --test player_bridge &&
-        cargo test --locked -p earph-desktop --test gui_playback gpui_transport_controls_the_software_capture_owner -- --ignored)
+        cargo test --locked -p earph-desktop --test gui_playback gpui_ -- --ignored --test-threads=1)
 fi
 if [[ "$design" == true ]]; then
     node scripts/render-design-reference.mjs target/design-reference

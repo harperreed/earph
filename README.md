@@ -4,8 +4,11 @@ Earph plays local music on macOS and Linux. You can inspect the audio path and a
 
 ## Play a track
 
-On Mac, open **Music** and choose **Open**. On Linux, use **Add file** in **Queue**.
-Choose and approve your headphones or speakers in **Output**. Select a track and press **Play**.
+In the compact player, choose **Open folder…** in the playlist or drop an album folder onto the window.
+Click **OUT**, choose your headphones or speakers, then click **Approve output**. Press **Play**.
+
+In the desktop controller, choose **Music → Open** on Mac or **Queue → Add file** on Linux.
+Choose and approve your output, then play a track.
 
 From a terminal, run `earph play "track.flac"` with the path to your file.
 If you have several outputs, run `earph devices`, then `earph play "track.flac" --output "NAME"` with the name you want.
