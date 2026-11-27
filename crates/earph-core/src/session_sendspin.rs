@@ -58,7 +58,8 @@ impl Session {
                     "sessions.resume and sessions.seek act on local playback; send sources.sendspin.command to the Sendspin server",
                 ))
             }
-            Command::GraphValidate { graph, processing } => {
+            Command::GraphValidate { graph, processing }
+            | Command::GraphPrepare { graph, processing } => {
                 if !matches!(
                     processing,
                     crate::graph::GraphProcessingRequest::Float64 { .. }
@@ -69,15 +70,16 @@ impl Session {
                 {
                     return Err(EngineError::new(
                         ErrorCode::FidelityPolicyConflict,
-                        "Sendspin validation requires a same-rate floating-point PCM graph",
+                        "Sendspin requires a same-rate floating-point PCM graph",
                     ));
                 }
                 Ok(())
             }
+            Command::GraphCommit { .. } => Ok(()),
             command if command.prepares_graph() || command.activates_graph() => {
                 Err(EngineError::new(
                     ErrorCode::FidelityPolicyConflict,
-                    "Sendspin cannot apply a PCM pipeline or profile",
+                    "Sendspin cannot apply this profile",
                 ))
             }
             _ => Ok(()),
@@ -356,6 +358,12 @@ impl Session {
                 SendspinTransportPhase::AwaitingStream | SendspinTransportPhase::Streaming
             );
             let prepared = was_prepared || available;
+            if observation.phase == SendspinTransportPhase::Reconnecting
+                && self.graph.active.is_some()
+            {
+                self.graph.active = None;
+                next.muted = true;
+            }
             next.transport = match observation.phase {
                 SendspinTransportPhase::Streaming => TransportState::Playing,
                 _ if prepared => TransportState::Buffering,
@@ -412,6 +420,8 @@ impl Session {
             }
         };
         self.state = next;
+        self.graph.active = None;
+        self.invalidate_graph_work(error);
         self.sendspin.error = event.error;
         self.adopt_sendspin(observation, false, was_prepared);
         self.finish_pending(status, Some(error), None);

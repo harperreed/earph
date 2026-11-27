@@ -199,6 +199,7 @@ pub struct ScheduleSnapshot {
 #[derive(Clone, Copy, Debug)]
 pub struct Scheduler {
     sample_rate: u32,
+    processing_delay_frames: u64,
     stats: ScheduleSnapshot,
     head: Head,
     drift: Drift,
@@ -224,6 +225,7 @@ impl Scheduler {
             return Err(ScheduleError::ZeroSampleRate);
         }
         Ok(Self {
+            processing_delay_frames: 0,
             sample_rate,
             stats: ScheduleSnapshot {
                 anchored: false,
@@ -283,12 +285,18 @@ impl Scheduler {
         self.stats
     }
 
+    /// A filter change anchors the next chunk against its actual signal delay.
+    pub(crate) fn set_processing_delay(&mut self, frames: u64) {
+        self.processing_delay_frames = frames;
+        self.reset();
+    }
+
     /// Decide what to do with the head chunk. An error leaves the scheduler unchanged.
     pub fn decide(&mut self, chunk: ChunkFacts) -> Result<Decision, ScheduleError> {
         let rate = i128::from(self.sample_rate);
         // An unknown delay counts as zero.
         let delay = mul(
-            i128::from(chunk.delay_frames.unwrap_or(0)),
+            i128::from(chunk.delay_frames.unwrap_or(0)) + i128::from(self.processing_delay_frames),
             MICROS_PER_SECOND,
         )?;
         // Time until a frame written now reaches its target, in frame-microseconds.

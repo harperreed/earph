@@ -104,6 +104,28 @@ pub(crate) fn serve(
                         network_retirement = None;
                     }
                 }
+                Ok(Event::SendspinGraphActivated(ack)) => {
+                    if session
+                        .graph_activation()
+                        .is_some_and(|a| a.request_id == ack.request_id && a.epochs == ack.epochs)
+                        && let Err(error) = session.complete_sendspin_graph_activation(
+                            ack,
+                            monotonic(&clock),
+                            |staged| {
+                                let bytes =
+                                    serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
+                                runtime::write_checkpoint(
+                                    directory,
+                                    &format!("{token}-graph-{}", staged.snapshot().revision),
+                                    &bytes,
+                                )
+                            },
+                        )
+                    {
+                        worker.cancel_active();
+                        return Err(error);
+                    }
+                }
                 Ok(Event::NetworkGraphActivated(ack)) => {
                     if let Err(error) = reconcile_network_graph_activation(
                         &mut session,
@@ -1245,6 +1267,7 @@ fn observation(
             unreachable!("retirement evidence is adopted independently from current playback")
         }
         Event::GraphActivated(_)
+        | Event::SendspinGraphActivated(_)
         | Event::GraphFailed { .. }
         | Event::Network(_, _)
         | Event::NetworkRetired(_)
@@ -1451,6 +1474,11 @@ impl GraphJobs {
         {
             cancel.cancel();
         }
+        if let Some(candidate) = &self.ready
+            && candidate.sendspin_restarted()
+        {
+            session.discard_graph_candidate(candidate.preview());
+        }
         if self.ready.as_ref().is_some_and(|p| {
             session
                 .graph_inspection()
@@ -1594,7 +1622,8 @@ impl GraphJobs {
     fn validate_activation(&self, session: &Session) -> Result<(), EngineError> {
         let activation = session.graph_activation().ok_or(IO)?;
         if self.ready.as_ref().is_none_or(|p| {
-            p.binding() != &activation.previous_binding
+            p.sendspin_restarted()
+                || p.binding() != &activation.previous_binding
                 || p.preview().graph_hash != activation.prepared.preview.graph_hash
         }) {
             return Err(EngineError::new(

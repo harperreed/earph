@@ -200,6 +200,7 @@ pub(crate) enum Event {
         actual: earph_core::network_source::NetworkExecutionFence,
     },
     GraphActivated(GraphActivationAck),
+    SendspinGraphActivated(earph_core::sendspin_source::SendspinGraphActivationAck),
     GraphFailed {
         epochs: Epochs,
         request_id: RequestId,
@@ -3270,6 +3271,22 @@ fn run(
                     activation,
                     pipeline,
                 } => {
+                    if let Some(ActiveSource::Sendspin(source)) = playback.as_mut() {
+                        let epochs = activation.epochs;
+                        let id = activation.request_id.clone();
+                        if let Err(error) = source.activate_graph(settings, activation, pipeline) {
+                            let _ = source.close(Some(error));
+                            let _ = emit(
+                                &events,
+                                Event::GraphFailed {
+                                    epochs,
+                                    request_id: id,
+                                    error,
+                                },
+                            );
+                        }
+                        continue;
+                    }
                     if playback.as_ref().is_some_and(ActiveSource::is_dsd) {
                         drop(pipeline);
                         let _ = emit(

@@ -466,3 +466,13 @@ mod tests {
         assert_eq!(timing["device_latency_applied"], true);
     }
 }
+
+/// Confirms a muted filter switch at a native submission boundary.
+pub struct SendspinGraphActivationAck {
+    pub request_id: crate::ids::RequestId,
+    pub epochs: Epochs,
+    pub source_epochs: Epochs,
+    pub graph_hash: String,
+    pub activation_frame: u64,
+    pub format: PcmFormat,
+}

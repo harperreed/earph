@@ -110,10 +110,19 @@ enum Mode {
 /// This owner never frees graph storage on the playback worker.
 pub struct PreparedPipeline {
     payload: Option<Box<Payload>>,
+    sendspin: Option<SendspinGraphInput>,
     handoff: Arc<ReturnSlot>,
     candidate: bool,
 }
 impl PreparedPipeline {
+    pub(crate) fn sendspin_restarted(&self) -> bool {
+        self.sendspin.as_ref().is_some_and(|bound| !bound.current())
+    }
+    pub(crate) fn matches_sendspin(&self, generation: &Arc<AtomicU64>) -> bool {
+        self.sendspin
+            .as_ref()
+            .is_some_and(|bound| Arc::ptr_eq(&bound.generation, generation) && bound.current())
+    }
     pub fn preview(&self) -> &Arc<GraphPreview> {
         &self.payload.as_ref().expect("owned pipeline").preview
     }
@@ -377,6 +386,10 @@ impl GraphService {
                         .is_some_and(|input| !input.current())
                 {
                     completion.result = Err(STALE.into());
+                } else if let Ok(success) = &mut completion.result
+                    && let Some(pipeline) = &mut success.pipeline
+                {
+                    pipeline.sendspin = completion.sendspin.take();
                 }
                 self.cancellation = None;
                 if completion.result.as_ref().is_err()
@@ -626,8 +639,7 @@ fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphD
         if snapshot.source == Some(earph_core::control::SourceKind::Sendspin) {
             let observed = snapshot.observation.sendspin().ok_or(STALE)?;
             let input = sendspin.as_ref().ok_or(STALE)?;
-            if !request.validate_only
-                || observed.received_format.format != Some(input.format)
+            if observed.received_format.format != Some(input.format)
                 || observed.output_format.format != Some(input.format)
             {
                 return Err(STALE.into());
@@ -1230,6 +1242,7 @@ fn retained_pipeline(
         preview,
         pipeline: Some(PreparedPipeline {
             payload: Some(payload),
+            sendspin: None,
             handoff,
             candidate: true,
         }),

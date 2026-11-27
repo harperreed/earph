@@ -128,7 +128,7 @@ fn report(
 }
 
 #[test]
-fn graph_validation_needs_a_live_matching_format_and_cannot_install_a_pipeline() {
+fn graph_jobs_require_a_live_matching_format_and_respect_strict_fidelity() {
     use earph_core::{
         audio::{ChannelLayout, PcmFormat, PcmRepresentation},
         network_source::SourceFormatFact,
@@ -194,13 +194,18 @@ fn graph_validation_needs_a_live_matching_format_and_cannot_install_a_pipeline()
             .unwrap();
         let mut prepare = validate.clone();
         prepare["method"] = json!("graph.prepare");
-        rejected(
-            &mut session,
-            "prepare",
-            Some("player-1"),
-            prepare,
-            ErrorCode::FidelityPolicyConflict,
-        );
+        let mut preparing = session.clone();
+        let preparation = submit(&mut preparing, "prepare", Some("player-1"), prepare);
+        if fidelity == "strict_preservation" {
+            assert_eq!(
+                preparation.error.unwrap().code,
+                ErrorCode::FidelityPolicyConflict
+            );
+        } else {
+            assert_eq!(preparation.status, ReceiptStatus::Accepted);
+            assert!(!preparing.graph_job().unwrap().validate_only);
+            assert!(preparing.graph_inspection().active.is_none());
+        }
         let result = submit(&mut session, "validate", Some("player-1"), validate.clone());
         if fidelity == "strict_preservation" {
             assert_eq!(

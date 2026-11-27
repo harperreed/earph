@@ -158,6 +158,28 @@ fn delay_counts_once_and_unknown_delay_is_zero_and_flagged() {
 }
 
 #[test]
+fn the_installed_filter_moves_the_anchor_once_with_or_without_a_device_reading() {
+    let mut scheduler = Scheduler::new(RATE).unwrap();
+    scheduler.set_processing_delay(256);
+    // A 480-frame lead minus the FIR's 256 frames leaves 224 frames to pad.
+    assert_eq!(
+        scheduler.decide(chunk(1_000_000, 990_000, None)),
+        Ok(write(224, 0))
+    );
+    assert!(!scheduler.snapshot().delay_known);
+    scheduler.reset();
+    assert_eq!(
+        scheduler.decide(chunk(1_000_000, 990_000, Some(96))),
+        Ok(write(128, 0))
+    );
+    scheduler.set_processing_delay(0);
+    assert_eq!(
+        scheduler.decide(chunk(1_000_000, 990_000, Some(240))),
+        Ok(write(240, 0))
+    );
+}
+
+#[test]
 fn mapping_revision_change_is_recorded_without_a_new_anchor() {
     let mut scheduler = Scheduler::new(RATE).unwrap();
     assert_eq!(scheduler.snapshot().mapping_revision, None);
