@@ -128,6 +128,95 @@ fn report(
 }
 
 #[test]
+fn graph_validation_needs_a_live_matching_format_and_cannot_install_a_pipeline() {
+    use earph_core::{
+        audio::{ChannelLayout, PcmFormat, PcmRepresentation},
+        network_source::SourceFormatFact,
+    };
+    let format = PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
+    let port = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo",
+        "precision":"float64","max_quantum_frames":64});
+    let validate = json!({"method":"graph.validate","graph":{"schema_version":1,
+        "nodes":[{"id":"in","kind":{"kind":"input"},"format":port},
+            {"id":"out","kind":{"kind":"output"},"format":port}],
+        "edges":[{"from":"in","to":"out","from_port":0,"to_port":0}],"output":"out"},
+        "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+    for fidelity in ["compatible_conversion", "strict_preservation"] {
+        let mut session = configured();
+        let mut route = output();
+        route["output"]["fidelity"] = json!(fidelity);
+        applied(&mut session, "output", None, route);
+        applied(&mut session, "consent", None, consent());
+        assert_eq!(
+            submit(&mut session, "start", Some("player-1"), start()).status,
+            ReceiptStatus::Accepted
+        );
+        let connection = session.sendspin_connection().unwrap();
+        let mut observed = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 128);
+        observed.received_format = SourceFormatFact::known(format);
+        let event = |observation| SendspinSourceEvent {
+            epochs: connection.epochs,
+            observation,
+            error: None,
+        };
+        session
+            .advance_sendspin(connection.generation, event(observed), 1)
+            .unwrap();
+        assert_eq!(
+            submit(
+                &mut session,
+                "unknown-output",
+                Some("player-1"),
+                validate.clone()
+            )
+            .status,
+            ReceiptStatus::Rejected
+        );
+        observed.output_format = SourceFormatFact::known(
+            PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap(),
+        );
+        session
+            .advance_sendspin(connection.generation, event(observed), 2)
+            .unwrap();
+        assert_eq!(
+            submit(
+                &mut session,
+                "mismatched-output",
+                Some("player-1"),
+                validate.clone()
+            )
+            .status,
+            ReceiptStatus::Rejected
+        );
+        observed.output_format = SourceFormatFact::known(format);
+        session
+            .advance_sendspin(connection.generation, event(observed), 3)
+            .unwrap();
+        let mut prepare = validate.clone();
+        prepare["method"] = json!("graph.prepare");
+        rejected(
+            &mut session,
+            "prepare",
+            Some("player-1"),
+            prepare,
+            ErrorCode::FidelityPolicyConflict,
+        );
+        let result = submit(&mut session, "validate", Some("player-1"), validate.clone());
+        if fidelity == "strict_preservation" {
+            assert_eq!(
+                result.error.unwrap().code,
+                ErrorCode::FidelityPolicyConflict
+            );
+        } else {
+            assert_eq!(result.status, ReceiptStatus::Accepted, "{result:?}");
+            assert!(session.graph_job().unwrap().validate_only);
+        }
+        assert!(session.graph_inspection().prepared.is_none());
+        assert!(session.graph_inspection().active.is_none());
+    }
+}
+
+#[test]
 fn start_requires_a_configured_owner_an_approved_matching_output_and_no_pipeline() {
     let mut bare = owner();
     applied(&mut bare, "select", None, output());

@@ -214,6 +214,12 @@ impl Session {
         match self.state.source {
             Some(SourceKind::LocalFile) => self.state.observation.pcm().map(|p| p.format),
             Some(SourceKind::HttpFlac) => self.state.observation.network().map(|p| p.format),
+            Some(SourceKind::Sendspin) => self.state.observation.sendspin().and_then(|p| {
+                let received = p.received_format.format?;
+                (p.phase == crate::sendspin_source::SendspinTransportPhase::Streaming
+                    && p.output_format.format == Some(received))
+                .then_some(received)
+            }),
             _ => None,
         }
     }
@@ -482,7 +488,7 @@ impl Session {
                 }
                 if !matches!(
                     self.state.source,
-                    Some(SourceKind::LocalFile | SourceKind::HttpFlac)
+                    Some(SourceKind::LocalFile | SourceKind::HttpFlac | SourceKind::Sendspin)
                 ) || self.current_source_format().is_none()
                     || self.local_boundary.is_some()
                     || !matches!(

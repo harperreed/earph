@@ -539,7 +539,7 @@ impl Fixture {
             monotonic(&self.clock),
             |_| unreachable!(),
             |_, _| Ok(()),
-            |s| graphs.submit(s, self.worker.as_ref().unwrap()),
+            |s| graphs.submit(s, self.worker.as_mut().unwrap()),
         );
         assert_eq!(receipt.status, ReceiptStatus::Accepted);
         let end = Instant::now() + Duration::from_secs(10);

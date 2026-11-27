@@ -211,6 +211,12 @@ It needs an approved matching output, no configured or active pipeline, and a di
 `sources.sendspin.get {}` reports the phase, the connection generation, the source observation, and the last failure.
 State reports the source as `sendspin_playback` with timing qualification `unqualified` and no audible position.
 
+During a stream, local `graph.validate` can preview a same-rate Float64 graph, including an imported FIR.
+Validation requires matching received and worker-output PCM formats and an output policy that permits processing.
+The preview reports the opened backend’s client format separately.
+The preview reports the graph’s declared latency and includes the live transport, timeline, and output in memory admission.
+Playback keeps its current samples, gain, and schedule. Sendspin still refuses `graph.prepare` and graph activation.
+
 Unmute waits until the server knows that the player is available.
 The server moves transport between `buffering` and `playing` inside the session.
 It cannot create a session, change epochs, unmute Earph, or change Earph's volume.

@@ -73,6 +73,7 @@ impl GraphCancellation {
 }
 
 pub struct GraphCompletion {
+    sendspin: Option<SendspinGraphInput>,
     pub request_id: RequestId,
     pub binding: GraphBinding,
     pub result: Result<GraphSuccess, GraphDiagnostic>,
@@ -211,7 +212,25 @@ struct Retirement {
     thread: thread::Thread,
     accounting: Arc<Accounting>,
 }
+#[derive(Clone)]
+pub(crate) struct SendspinGraphInput {
+    pub format: PcmFormat,
+    pub backend: Arc<earph_core::session::BackendObservation>,
+    pub generation: Arc<AtomicU64>,
+    pub observed_generation: u64,
+    /// Reserved transport and decoded-timeline storage, excluding the output and period.
+    pub source_bytes: u64,
+}
+
+impl SendspinGraphInput {
+    pub(crate) fn current(&self) -> bool {
+        self.observed_generation != u64::MAX
+            && self.generation.load(Ordering::Acquire) == self.observed_generation
+    }
+}
+
 struct Job {
+    sendspin: Option<SendspinGraphInput>,
     request: GraphJobRequest,
     snapshot: Box<SessionSnapshot>,
     cancellation: GraphCancellation,
@@ -298,11 +317,22 @@ impl GraphService {
             preparing_or_candidate: accounting.candidate.load(Ordering::Acquire),
         }
     }
+    #[cfg(test)]
     pub fn submit(
         &mut self,
         request: GraphJobRequest,
         snapshot: SessionSnapshot,
         source_cancel: Arc<AtomicBool>,
+    ) -> Result<GraphCancellation, EngineError> {
+        self.submit_with_input(request, snapshot, source_cancel, None)
+    }
+
+    pub(crate) fn submit_with_input(
+        &mut self,
+        request: GraphJobRequest,
+        snapshot: SessionSnapshot,
+        source_cancel: Arc<AtomicBool>,
+        sendspin: Option<SendspinGraphInput>,
     ) -> Result<GraphCancellation, EngineError> {
         if source_cancel.load(Ordering::Acquire) {
             return Err(CANCELLED);
@@ -325,6 +355,7 @@ impl GraphService {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         state.pending = Some(Job {
+            sendspin,
             request,
             snapshot: Box::new(snapshot),
             cancellation: cancellation.clone(),
@@ -338,7 +369,15 @@ impl GraphService {
     }
     pub fn try_completion(&mut self) -> Option<GraphCompletion> {
         match self.completions.try_recv() {
-            Ok(completion) => {
+            Ok(mut completion) => {
+                if completion.result.is_ok()
+                    && completion
+                        .sendspin
+                        .as_ref()
+                        .is_some_and(|input| !input.current())
+                {
+                    completion.result = Err(STALE.into());
+                }
                 self.cancellation = None;
                 if completion.result.as_ref().is_err()
                     || completion
@@ -407,32 +446,17 @@ fn run(
         }
         if let Some(job) = state.pending.take() {
             drop(state);
-            let Job {
-                request,
-                snapshot,
-                cancellation,
-                source_cancel,
-                retirement,
-                started,
-            } = job;
-            let request_id = request.request_id.clone();
-            let binding = request.binding.clone();
+            let request_id = job.request.request_id.clone();
+            let binding = job.request.binding.clone();
             // Contain compiler panics so the one retirement executor remains alive.
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                prepare(
-                    &request,
-                    &snapshot,
-                    &cancellation,
-                    &source_cancel,
-                    &retirement,
-                    started,
-                    asset_store.as_deref(),
-                )
+                prepare(&job, asset_store.as_deref())
             }))
             .unwrap_or_else(|_| {
                 Err(EngineError::new(ErrorCode::OutputFault, "graph preparation panicked").into())
             });
             let completion = GraphCompletion {
+                sendspin: job.sendspin,
                 request_id,
                 binding,
                 result,
@@ -476,19 +500,24 @@ enum PreparationPurpose<'a> {
     MutedProfileApplication(&'a SessionSnapshot),
 }
 
-fn prepare(
-    request: &GraphJobRequest,
-    snapshot: &SessionSnapshot,
-    cancellation: &GraphCancellation,
-    source_cancel: &Arc<AtomicBool>,
-    retirement: &Arc<Retirement>,
-    started: Instant,
-    asset_store: Option<&Path>,
-) -> Result<GraphSuccess, GraphDiagnostic> {
+fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphDiagnostic> {
+    let Job {
+        request,
+        snapshot,
+        source_cancel,
+        cancellation,
+        retirement,
+        started,
+        sendspin,
+    } = job;
+    let snapshot = snapshot.as_ref();
     let check = || -> Result<(), GraphDiagnostic> {
         let elapsed = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
         if cancellation.0.load(Ordering::Acquire) || source_cancel.load(Ordering::Acquire) {
             return Err(CANCELLED.into());
+        }
+        if sendspin.as_ref().is_some_and(|input| !input.current()) {
+            return Err(STALE.into());
         }
         if snapshot
             .monotonic_ns
@@ -593,7 +622,20 @@ fn prepare(
         )
         .into());
     }
-    let (source, playback_backend) = playback_facts(snapshot)?;
+    let (source, playback_backend) =
+        if snapshot.source == Some(earph_core::control::SourceKind::Sendspin) {
+            let observed = snapshot.observation.sendspin().ok_or(STALE)?;
+            let input = sendspin.as_ref().ok_or(STALE)?;
+            if !request.validate_only
+                || observed.received_format.format != Some(input.format)
+                || observed.output_format.format != Some(input.format)
+            {
+                return Err(STALE.into());
+            }
+            (input.format, Some(input.backend.as_ref().clone()))
+        } else {
+            playback_facts(snapshot)?
+        };
     let native = requested_native_format(source, output, request, playback_backend.as_ref())?;
     if let Some(backend) = &playback_backend
         && (backend.backend != output.backend
@@ -799,9 +841,13 @@ fn prepare(
     } else {
         backend_audio_bytes
     };
-    let existing_route_bytes = source
+    let period_bytes = source
         .storage_bytes(quantum as u64)
         .map_err(GraphDiagnostic::from)? as u64;
+    let existing_route_bytes = sum(&[
+        period_bytes,
+        sendspin.as_ref().map_or(0, |input| input.source_bytes),
+    ])?;
     let asset_admission =
         assets::GraphAssets::inspect(&request.intent.graph).map_err(GraphDiagnostic::from)?;
     let asset_scratch = asset_admission.scratch_bytes();
@@ -951,6 +997,7 @@ fn prepare(
             context,
             source,
             native,
+            playback_backend,
         )?;
         check()?;
         if request.validate_only {
@@ -1106,6 +1153,7 @@ fn prepare(
         context,
         source,
         native,
+        playback_backend,
     )?;
     check()?;
     if request.validate_only {
@@ -1290,8 +1338,8 @@ fn prepared_preview(
     context: CompileContext,
     source: PcmFormat,
     native: PcmFormat,
+    playback_backend: Option<earph_core::session::BackendObservation>,
 ) -> Result<Arc<GraphPreview>, GraphDiagnostic> {
-    let (_, playback_backend) = playback_facts(snapshot)?;
     let maximum = compiled.bounds.iter().copied().fold(1.0_f64, f64::max);
     let mut transformations: Vec<_> = compiled
         .transformations
@@ -1329,6 +1377,7 @@ fn prepared_preview(
             snapshot,
             source,
             native,
+            playback_backend.as_ref(),
         )?,
         kernel_hash: compiled.kernel_hash,
         implementation_version: compiled.implementation_version,
@@ -1492,6 +1541,7 @@ fn activation_hash(
     snapshot: &SessionSnapshot,
     source: PcmFormat,
     native: PcmFormat,
+    playback_backend: Option<&earph_core::session::BackendObservation>,
 ) -> Result<String, GraphDiagnostic> {
     struct HashWriter(Sha256);
     impl Write for HashWriter {
@@ -1514,18 +1564,18 @@ fn activation_hash(
         preservation: &'a earph_core::session::PreservationState,
     }
     // Storage affects admission, while these existing facts define route identity.
-    let backend_identity = snapshot
-        .observation
-        .pcm()
-        .and_then(|p| p.backend.as_ref())
-        .map(|b| BackendIdentity {
-            backend: &b.backend,
-            device_identity_sha256: &b.device_identity_sha256,
-            client_format: &b.client_format,
-            device_format: &b.device_format,
-            measurement_boundary: b.measurement_boundary,
-            preservation: &b.preservation,
-        });
+    let backend_identity = match snapshot.source {
+        Some(earph_core::control::SourceKind::Sendspin) => playback_backend,
+        _ => snapshot.observation.pcm().and_then(|p| p.backend.as_ref()),
+    }
+    .map(|b| BackendIdentity {
+        backend: &b.backend,
+        device_identity_sha256: &b.device_identity_sha256,
+        client_format: &b.client_format,
+        device_format: &b.device_format,
+        measurement_boundary: b.measurement_boundary,
+        preservation: &b.preservation,
+    });
     // This tuple intentionally omits binding IDs, epochs, revision, clocks, and TTL.
     // Output device/profile IDs remain because they describe the selected route.
     serde_json::to_writer(

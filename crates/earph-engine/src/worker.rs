@@ -113,6 +113,10 @@ impl StopRequest {
     }
 }
 pub(crate) enum Action {
+    InspectSendspinGraph {
+        source: Arc<AtomicBool>,
+        reply: SyncSender<Result<crate::graph::SendspinGraphInput, EngineError>>,
+    },
     #[cfg(target_os = "linux")]
     InspectAlsaPcm(crate::devices::PcmClaim),
     StartNetwork {
@@ -3025,6 +3029,14 @@ fn run(
                 _ => action,
             };
             let result = match action {
+                Action::InspectSendspinGraph { source, reply } => {
+                    let result = match playback.as_ref() {
+                        Some(ActiveSource::Sendspin(current)) => current.graph_input(&source),
+                        _ => Err(sendspin::GRAPH_SOURCE_CHANGED),
+                    };
+                    let _ = reply.try_send(result);
+                    Ok(())
+                }
                 #[cfg(target_os = "linux")]
                 Action::InspectAlsaPcm(claim) => {
                     let lease = playback

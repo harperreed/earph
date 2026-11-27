@@ -86,15 +86,16 @@ mod graph {
         for source_cancelled in [false, true] {
             let cancellation = GraphCancellation(Arc::new(AtomicBool::new(!source_cancelled)));
             let source = Arc::new(AtomicBool::new(source_cancelled));
-            let result = prepare(
-                &request,
-                &state,
-                &cancellation,
-                &source,
-                &service.retirement,
-                Instant::now(),
-                None,
-            );
+            let job = Job {
+                request: request.clone(),
+                snapshot: Box::new(state.clone()),
+                cancellation,
+                source_cancel: source,
+                retirement: service.retirement.clone(),
+                started: Instant::now(),
+                sendspin: None,
+            };
+            let result = prepare(&job, None);
             assert_eq!(result.err().unwrap().code, ErrorCode::OperationCancelled);
             assert_eq!(service.resources().resident_bytes, 0);
         }

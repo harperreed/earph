@@ -58,6 +58,22 @@ impl Session {
                     "sessions.resume and sessions.seek act on local playback; send sources.sendspin.command to the Sendspin server",
                 ))
             }
+            Command::GraphValidate { graph, processing } => {
+                if !matches!(
+                    processing,
+                    crate::graph::GraphProcessingRequest::Float64 { .. }
+                ) || graph
+                    .nodes
+                    .iter()
+                    .any(|node| matches!(node.kind, crate::graph::NodeKind::Src { .. }))
+                {
+                    return Err(EngineError::new(
+                        ErrorCode::FidelityPolicyConflict,
+                        "Sendspin validation requires a same-rate floating-point PCM graph",
+                    ));
+                }
+                Ok(())
+            }
             command if command.prepares_graph() || command.activates_graph() => {
                 Err(EngineError::new(
                     ErrorCode::FidelityPolicyConflict,

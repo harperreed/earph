@@ -50,6 +50,7 @@ fn media_mapping(binding: Binding, now: i64) -> UsableMapping {
 pub(in crate::worker) enum Scenario {
     Drift { correct: bool },
     ClearAfterAnchor,
+    RestartDuringValidation,
 }
 
 pub(in crate::worker) fn play(
@@ -95,6 +96,9 @@ pub(in crate::worker) fn play(
             && source.reducer.timeline.stream_active()
     });
 
+    if matches!(scenario, Scenario::RestartDuringValidation) {
+        graph_preview_across_restart(&mut source, &mut peer);
+    }
     // The peer still delivers every chunk over its socket. Only media time is stepped.
     // Keep server time beyond the startup mapping already seen by the timeline.
     let start = peer.server_now_us();
@@ -103,7 +107,7 @@ pub(in crate::worker) fn play(
     let mut chunks = pcm.chunks(CHUNK_FRAMES * 4).peekable();
     let lead_us = match scenario {
         Scenario::Drift { .. } => 300_000,
-        Scenario::ClearAfterAnchor => 200_000,
+        Scenario::ClearAfterAnchor | Scenario::RestartDuringValidation => 200_000,
     };
     let mut next_send = start;
     loop {
@@ -153,4 +157,92 @@ pub(in crate::worker) fn play(
     source.close(None).unwrap();
     OUTPUT_TIME.set(None);
     source.published.timing
+}
+
+/// Holds a real validation result at the consumer until the peer has replaced its stream.
+fn graph_preview_across_restart(
+    source: &mut SendspinPlayback<FixtureClock>,
+    peer: &mut PlayerPeer,
+) {
+    use earph_core::graph_control::{GraphBinding, GraphJobRequest};
+    use serde_json::json;
+    let state = {
+        let mut state = source.settings.snapshot.clone();
+        state.source = Some(earph_core::control::SourceKind::Sendspin);
+        state.observation = source.observed(SendspinTransportPhase::Streaming).into();
+        state
+    };
+    let quantum = state.output.as_ref().unwrap().period_frames;
+    let port = json!({"domain":"pcm","precision":"float64","sample_rate_hz":48000,
+        "channels":"stereo","max_quantum_frames":quantum});
+    let intent = serde_json::from_value(json!({
+        "graph":{"schema_version":1,"output":"out",
+            "nodes":[{"id":"in","format":port,"kind":{"kind":"input"}},
+                {"id":"out","format":port,"kind":{"kind":"output"}}],
+            "edges":[{"from":"in","to":"out","from_port":0,"to_port":0}]},
+        "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}
+    }))
+    .unwrap();
+    let request = GraphJobRequest {
+        request_id: earph_core::ids::RequestId::new("stream-preview").unwrap(),
+        binding: GraphBinding {
+            owner_id: state.owner_id.clone().unwrap(),
+            session_id: state.session_id.clone().unwrap(),
+            epochs: state.epochs,
+            device_epoch: state.device_epoch,
+            expected_revision: state.revision,
+        },
+        intent: Arc::new(intent),
+        validate_only: true,
+        deadline_monotonic_ns: state.monotonic_ns + 5_000_000_000,
+        active_native_format: None,
+        renderer_application: None,
+        profile_application: None,
+    };
+    let mut graphs = crate::graph::GraphService::spawn(None).unwrap();
+    let cancel = source.flags.cancel.clone();
+    let probe_revision = |peer: &mut PlayerPeer, source: &mut SendspinPlayback<FixtureClock>| {
+        peer.send_chunk(peer.server_now_us(), &[0; 4]);
+        wait("the timeline receives the one-frame format probe", || {
+            matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+                && source.reducer.timeline.usage().allocated_frames == 1
+        });
+        let chunk = source.reducer.timeline.take_chunk().unwrap();
+        let revision = chunk.format_revision();
+        source.reducer.timeline.release_chunk(chunk).unwrap();
+        revision
+    };
+    let old_revision = probe_revision(peer, source);
+    let old_input = source.graph_input(&cancel).unwrap();
+    graphs
+        .submit_with_input(
+            request.clone(),
+            state.clone(),
+            cancel.clone(),
+            Some(old_input.clone()),
+        )
+        .unwrap();
+    peer.start_stream();
+    assert!(probe_revision(peer, source) > old_revision);
+    let current = source.graph_input(&cancel).unwrap();
+    assert_eq!(old_input.format, current.format);
+    let mut stale = None;
+    wait("the retired stream validation settles", || {
+        stale = graphs.try_completion();
+        stale.is_some()
+    });
+    assert_eq!(
+        stale.unwrap().result.err().unwrap().code,
+        ErrorCode::StaleSession
+    );
+    graphs
+        .submit_with_input(request, state, cancel, Some(current))
+        .unwrap();
+    wait("the replacement stream validates on a fresh read", || {
+        graphs.try_completion().is_some_and(|result| {
+            let ready = result.result.unwrap();
+            assert!(ready.pipeline.is_none());
+            true
+        })
+    });
 }
