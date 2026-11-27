@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "status": "pass",
+  "scope": "Compact GPUI window on a private Linux ALSA output",
+  "source_commit": "6038eb3919c0e9bb9df2a916da69f43df23abd8f",
+  "check": "crates/earph-player/scripts/check --engine",
+  "first_listen": {
+    "initial_state": "New private runtime without an owner, queue or output",
+    "album_input": "The window's folder-drop handler added three ordered stereo WAV files.",
+    "starting_track": "Clicking the second row selected it in the owner and opened Output.",
+    "output": "The window listed the private speaker, selected it and approved it. Both actions left the capture absent.",
+    "playback": "Clicking Play captured the second and third tracks in order.",
+    "frames_per_track": 48000,
+    "capture_bytes": 384000,
+    "order_check": "The last stereo frame of each track had the expected channel signs."
+  },
+  "existing_owner": "A second real window attached to a configured owner, played, paused, resumed and quit.",
+  "limits": "The GPUI test supplied the folder path directly. It used a private software sink."
+}

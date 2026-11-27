@@ -13,11 +13,15 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import tomllib
+import zipfile
 
 PLAYER = Path(__file__).resolve().parents[1]
 ROOT = PLAYER.parents[1]
+MAX_ATTACHMENT = 64 * 1024**2
+SOURCE_PART = 48 * 1024**2
 
 
 def digest(path):
@@ -70,6 +74,65 @@ def system_linked_arm64(binary):
             raise ValueError(f"External library in {binary.name}: {line.strip()}")
 
 
+def registry_notices(archives, target):
+    """Keep upstream notices in the app, including declarations embedded in source."""
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as notices:
+        for name, (archive, _, _) in sorted(archives.items()):
+            has_license = False
+            with tarfile.open(archive, "r:gz") as source:
+                for member in source:
+                    if not member.isfile():
+                        continue
+                    path = Path(member.name)
+                    if path.is_absolute() or ".." in path.parts or path.parts[0] != name.removesuffix(".crate"):
+                        raise ValueError(f"Unexpected source path in {name}: {path}")
+                    parts = [part.upper() for part in path.parts[1:]]
+                    license_doc = any(part.startswith(("LICENSE", "LICENCE", "COPYING", "UNLICENSE", "OFL"))
+                                      or part.endswith(("-LICENSE", "-LICENCE")) for part in parts)
+                    required = license_doc or any(part.startswith(("NOTICE", "COPYRIGHT", "PATENTS", "AUTHORS")) for part in parts)
+                    manifest = len(parts) == 1 and (parts[0] == "CARGO.TOML" or parts[0].startswith("README"))
+                    if required or manifest:
+                        notices.writestr(member.name, source.extractfile(member).read())
+                    has_license |= license_doc
+            if not has_license:
+                # Preserve inline copyright and license terms when a crate has no separate license file.
+                notices.write(archive, f"original-crates/{name}", compress_type=zipfile.ZIP_STORED)
+
+
+def source_attachments(archives, folder, version):
+    parts = []
+    names = []
+    size = 0
+    for name, (archive, _, _) in sorted(archives.items()):
+        length = archive.stat().st_size
+        if names and size + length > SOURCE_PART:
+            parts.append(names)
+            names, size = [], 0
+        names.append(name)
+        size += length
+    if names:
+        parts.append(names)
+    attachments, locations = [], {}
+    for number, names in enumerate(parts, start=1):
+        temp = folder / f"source-{number}.zip"
+        with zipfile.ZipFile(temp, "w") as part:
+            for name in names:
+                # A fixed ZIP timestamp makes an unchanged source set reusable.
+                part.writestr(zipfile.ZipInfo(name), archives[name][0].read_bytes())
+        checksum = digest(temp)
+        name = f"Earph-Compact-{version}-Sources-{number:02}-{checksum[:16]}.zip"
+        path = temp.rename(folder / name)
+        attachments.append((path, checksum))
+        locations.update(dict.fromkeys(names, name))
+    return attachments, locations
+
+
+def publish_local(path, destination, checksum):
+    if destination.is_file() and not destination.is_symlink() and digest(destination) == checksum:
+        return
+    os.link(path, destination)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Package the compact player for Apple silicon and macOS 26 or later.",
@@ -97,7 +160,8 @@ def main():
     collect(args.compact_build, PLAYER / "Cargo.lock", products, archives)
     collect(args.engine_build, ROOT / "Cargo.lock", products, archives)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
-        folder = Path(temporary) / "Earph Compact Preview"
+        stage = Path(temporary)
+        folder = stage / "Earph Compact Preview"
         contents = folder / "Earph.app/Contents"
         binaries = contents / "MacOS"
         resources = contents / "Resources"
@@ -127,21 +191,32 @@ def main():
         shutil.copy2(PLAYER / "Cargo.lock", resources / "compact-Cargo.lock")
         for notice in (PLAYER / "assets/fonts").glob("*-OFL.txt"):
             shutil.copy2(notice, resources / notice.name)
+        registry_notices(archives, resources / "Registry-notices.zip")
+        attachments, locations = source_attachments(archives, stage, version)
         inventory = []
-        for name, (archive, checksum, license_text) in sorted(archives.items()):
-            shutil.copyfile(archive, sources / name)
-            inventory.append(f"{name}\t{checksum}\t{license_text}\n")
-        (sources / "INDEX.tsv").write_text("archive\tsha256\tdeclared_license\n" + "".join(inventory))
+        for name, (_, checksum, license_text) in sorted(archives.items()):
+            inventory.append(f"{name}\t{checksum}\t{license_text}\t{locations[name]}\n")
+        (sources / "INDEX.tsv").write_text("archive\tsha256\tdeclared_license\tsource_zip\n" + "".join(inventory))
         (sources / "README.txt").write_text(
-            "These original crates.io source archives cover registry packages emitted by both Mac builds, "
-            "including build tools. Each archive contains the distributed crate sources and its upstream notices. "
-            "Open it with tar -xzf. INDEX.tsv lists the checksum from the matching Cargo.lock. "
-            "The parent Resources folder includes Earph's license and the licenses for the player typefaces.\n")
-        archive = Path(temporary) / "candidate.zip"
+            "This app contains the Earph, typeface and registry notices in Contents/Resources.\n"
+            "The Earph progress page offers the original sources alongside the player download.\n"
+            "The source downloads cover registry packages from both Mac builds, including build tools.\n"
+            "Download the listed ZIP files to inspect the sources offline. Compare their SHA-256 hashes.\n"
+            "Inside each ZIP, unpack any .crate with tar -xzf. INDEX.tsv lists each Cargo.lock checksum.\n\n"
+            "file\tbytes\tsha256\n" + "".join(
+                f"{path.name}\t{path.stat().st_size}\t{checksum}\n" for path, checksum in attachments))
+        archive = stage / "candidate.zip"
         subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl", folder, archive], check=True)
+        for path in [archive, *(part for part, _ in attachments)]:
+            if path.stat().st_size >= MAX_ATTACHMENT:
+                raise ValueError(f"{path.name} exceeds the artifact host's 64 MiB attachment limit")
+        downloads = []
+        for path, checksum in attachments:
+            publish_local(path, output.parent / path.name, checksum)
+            downloads.append({"file": path.name, "bytes": path.stat().st_size, "sha256": checksum})
         os.link(archive, output)
     print(json.dumps({"file": output.name, "bytes": output.stat().st_size, "sha256": digest(output),
-                      "registry_archives": len(archives), "executables": sorted(products)}))
+                      "registry_archives": len(archives), "executables": sorted(products), "sources": downloads}))
 
 
 if __name__ == "__main__":

@@ -8,10 +8,18 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 ## Using the player today
 
-Earph plays local PCM music, changes tracks and applies saved EQ in software playback tests.
-The [Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Preview-macOS-arm64-ce4cae9.zip) runs beside the installed player on Apple silicon with macOS 26 or later. Unzip it and open **Try Earph.command**. Each launch starts with a fresh queue and settings. The preview is unnotarized. [Package and launch check](../../evidence/packaging/macos-album-cover-preview-20261126/verification.json)
+Doctor Biz chose the compact player as the desktop design. It opens its own engine.
+Choose **Open folder…** in the playlist, click **OUT**, choose and approve your speakers, then press **Play**.
+A Linux window test selected the second track before setup. Approving the output stayed silent.
+Play then rendered the second and third tracks in order. [Compact player checks](../../evidence/desktop/compact-first-listen-linux-20261127.json)
 
-Doctor Biz heard the Mac preview play through the speakers. The next everyday check is listening through Bluetooth headphones on Orbit and switching tracks five or six times. The installed copies stay on hold.
+On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-macOS-arm64-860dfbbd.zip) and open **Earph.app**.
+Each launch uses a fresh queue and settings. This preview is unnotarized.
+Native tests also played seven silent FLACs through a virtual output using the packaged command-line client.
+The next compact player feature is applying a saved EQ from **Signal**. [Mac preview checks](../../evidence/packaging/macos-compact-first-listen-20261127/verified.json)
+
+Doctor Biz heard the [earlier Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Preview-macOS-arm64-ce4cae9.zip) play through speakers.
+The Bluetooth listening check on Orbit still needs five or six track changes. The installed copies stay on hold.
 
 Drop local files or a folder onto Music on macOS or Queue on Linux. Earph adds the tracks in order. If playback is idle, press Play to start.
 Linux queue rows show the filename and a readable error if Earph cannot open the track. [Listener checks](../../evidence/release/queue-drops-and-listener-rows-20261126.json)
