@@ -1004,6 +1004,17 @@ impl Session {
                     Command::DiagnosticsCancel { .. } => {
                         self.diagnostic_cancel_reply(&c.request_id)
                     }
+                    Command::QueueCover {} => {
+                        let cover = self
+                            .state
+                            .active_entry_id
+                            .as_ref()
+                            .filter(|_| self.state.source == Some(SourceKind::LocalFile))
+                            .and_then(|id| self.queue.covers.get(id));
+                        Some(QueryResult::QueueCover(crate::queue::QueueCoverRead {
+                            cover,
+                        }))
+                    }
                     Command::QueueDisplay { offset, limit } => self
                         .queue
                         .display_page(offset, limit)
@@ -1501,6 +1512,22 @@ impl Session {
                 "owner shutdown has stopped job admission",
             ));
         }
+        if matches!(command.payload, Command::QueueCover {}) {
+            if command.owner_id.is_some() && command.owner_id != self.state.owner_id
+                || command.session_id.is_some() && command.session_id != self.state.session_id
+            {
+                return Err(STALE);
+            }
+            if command
+                .expected_revision
+                .is_some_and(|revision| revision != self.state.revision)
+            {
+                return Err(EngineError::new(
+                    ErrorCode::StaleRevision,
+                    "refresh expected revision",
+                ));
+            }
+        }
         if (command.payload.is_diagnostic() || command.payload.is_diagnostic_artifact())
             && command.owner_id.is_some()
             && command.owner_id != self.state.owner_id
@@ -1564,6 +1591,7 @@ impl Session {
                 | Command::DevicesInspect { .. }
                 | Command::QueueGet { .. }
                 | Command::QueueDisplay { .. }
+                | Command::QueueCover {}
                 | Command::SourcesGet { .. }
                 | Command::RendererGet {}
                 | Command::RendererGrantsReplace { .. }
@@ -2288,6 +2316,7 @@ impl Session {
         let invalidated =
             next.epochs != self.state.epochs || next.device_epoch != self.state.device_epoch;
         if clear_active {
+            self.queue.covers = Default::default();
             self.local_boundary = None;
             self.local_admission = None;
         }
@@ -2542,16 +2571,30 @@ impl Session {
         status: crate::queue::PreparationStatus,
         labels: Option<Arc<crate::queue::LocalTrackLabels>>,
     ) -> Result<(), EngineError> {
+        self.set_queue_preparation_with_cover(epochs, id, status, labels, None)
+    }
+
+    pub fn set_queue_preparation_with_cover(
+        &mut self,
+        epochs: Epochs,
+        id: &QueueEntryId,
+        status: crate::queue::PreparationStatus,
+        labels: Option<Arc<crate::queue::LocalTrackLabels>>,
+        cover: Option<Arc<crate::queue::TrackCover>>,
+    ) -> Result<(), EngineError> {
         if epochs != self.state.epochs {
             return Err(STALE);
         }
-        if self.defer_graph_readiness(id, status, &labels)? {
+        if self.defer_graph_readiness(id, status, &labels, &cover)? {
             return Ok(());
         }
         let sequence = self.next_session_event_sequence(false)?;
         self.queue.update_status(id, status)?;
         if matches!(status, crate::queue::PreparationStatus::Ready { .. }) {
             self.queue.set_labels(id, labels);
+            self.queue
+                .covers
+                .set(self.state.active_entry_id.as_ref(), id, cover);
         }
         if self.state.source == Some(SourceKind::LocalFile)
             && self.state.active_entry_id.as_ref() == Some(id)
@@ -2984,6 +3027,7 @@ impl Session {
             self.graph.active = None;
             self.local_boundary = None;
             self.local_admission = None;
+            self.queue.covers = Default::default();
         }
         if let Some((status, error, activation)) = completion {
             self.finish_pending(status, error, activation);

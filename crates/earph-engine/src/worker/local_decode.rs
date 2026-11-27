@@ -23,6 +23,7 @@ pub(super) struct Ready {
     pub format: PcmFormat,
     pub total_frames: u64,
     pub first: Option<Arc<PcmBlock>>,
+    pub cover: Option<Arc<earph_core::queue::TrackCover>>,
     pub labels: Option<Arc<earph_core::queue::LocalTrackLabels>>,
 }
 
@@ -82,6 +83,7 @@ impl Job {
     fn decode(
         &self,
         held: &mut Vec<Arc<PcmBlock>>,
+        retained_cover: &mut Option<Arc<earph_core::queue::TrackCover>>,
         retired: &AtomicBool,
         output: &SyncSender<Reply>,
         seeks: &Receiver<(u64, Epochs)>,
@@ -110,10 +112,12 @@ impl Job {
         let labels = file.track_labels();
         let labels =
             (labels.title.is_some() || labels.artist.is_some()).then(|| Arc::new(labels.clone()));
+        *retained_cover = file.take_cover().map(Arc::new);
         let mut reply = Some(Reply::Ready(Ready {
             format: file.format(),
             total_frames: file.total_frames(),
             first,
+            cover: retained_cover.clone(),
             labels,
         }));
         let mut finished = false;
@@ -218,7 +222,16 @@ impl Lane {
                             let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
                         }
                         Work::Decode(job) => {
-                            job.decode(&mut held, &reader_retired, &output, &requests);
+                            // An abandoned Ready reply can die on the renderer. Keep the allocation
+                            // here until the reader retires and all its stale replies are drained.
+                            let mut retained_cover = None;
+                            job.decode(
+                                &mut held,
+                                &mut retained_cover,
+                                &reader_retired,
+                                &output,
+                                &requests,
+                            );
                             // A failure can arrive while the owner still needs its terminal reply.
                             // The next job may use the mailbox only after this reader releases it.
                             while !reader_retired.load(Ordering::Acquire) {
@@ -234,6 +247,7 @@ impl Lane {
                                 thread::park_timeout(Duration::from_millis(1));
                             }
                             held.clear();
+                            drop(retained_cover);
                         }
                     }
                     occupied.store(false, Ordering::Release);

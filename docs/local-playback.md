@@ -102,6 +102,24 @@ The reply contains the queue page and a `labels` map keyed by entry ID.
 Each label contains a nullable `title` and `artist`, each limited to 256 UTF-8 bytes.
 Restarting clears the observed tags. Earph reads them again when it opens the file.
 
+### Embedded album covers
+
+The Music view on macOS and the local queue on Linux show artwork for the active local PCM track.
+Earph reads embedded PNG and JPEG pictures from the admitted audio file during preparation.
+It prefers a front cover. An unclassified picture can supply the thumbnail when no front cover is present.
+Files without a usable picture keep playing.
+
+The picture must fit within 256 KiB of encoded data and 1,024 pixels on each side.
+The reader also limits decoded image storage to 2 MiB. A large RGB photo can exceed that limit.
+The thumbnail preserves aspect ratio and fits within 96 × 96 pixels. Linked pictures are ignored.
+
+Controllers can request `queue.cover` for the active track.
+The applied result has kind `queue_cover` and contains one nullable `cover`.
+A cover includes `entry_id`, `width`, `height`, and `rgba`.
+Decode `rgba` as standard padded base64, with four straight-alpha RGBA bytes per pixel in row order.
+For a read tied to an observation, supply its owner, session and expected revision.
+Discard a reply if the active entry or observed owner context changes before display.
+
 ### A track that cannot play
 
 For WAV, FLAC and AIFF playback, Earph checks the next track while the current one plays.

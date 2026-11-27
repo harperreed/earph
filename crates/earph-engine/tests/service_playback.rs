@@ -2471,3 +2471,103 @@ fn shutdown_preserves_the_exact_uncollected_stop_receipt() {
         serde_json::from_slice(&fs::read(controller.runtime.join("queue.json")).unwrap()).unwrap();
     assert_eq!(retained["queue"]["entries"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn cover_reads_follow_the_prepared_entry_and_never_change_its_samples() {
+    use sha2::{Digest, Sha256};
+    let dir = directory();
+    let track = include_bytes!("../../earph-media/tests/fixtures/front-cover.flac");
+    let mut invalid = track.to_vec();
+    let png = invalid
+        .windows(8)
+        .position(|v| v == b"\x89PNG\r\n\x1a\n")
+        .unwrap();
+    invalid[png] = 0;
+    let (config, capture) = configuration(&dir);
+    let mut host = Host::start(&config);
+    let ctl = &host.controller;
+    select_fixed(ctl);
+    assert!(ctl.query(json!({"method":"queue.cover"}))["cover"].is_null());
+    for (name, source, has_cover) in [
+        ("album.flac", track.as_slice(), true),
+        ("unreadable-cover.flac", invalid.as_slice(), false),
+    ] {
+        let path = dir.join(name);
+        fs::write(&path, source).unwrap();
+        append_selected(ctl, &path);
+        start(ctl);
+        ctl.wait(|state| state["transport"] == "buffering");
+        let mut replies = Vec::new();
+        for (kind, method) in [
+            ("state", json!({"method":"state.get"})),
+            (
+                "display",
+                json!({"method":"queue.display","offset":0,"limit":64}),
+            ),
+            ("cover", json!({"method":"queue.cover"})),
+        ] {
+            let reply = ctl.send(&ctl.document(method, None));
+            assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
+            if has_cover {
+                fs::write(
+                    dir.join(format!("held-{kind}.json")),
+                    serde_json::to_vec_pretty(&reply).unwrap(),
+                )
+                .unwrap();
+            }
+            replies.push(reply["receipt"].clone());
+        }
+        let id = &replies[0]["result"]["value"]["active_entry_id"];
+        assert_eq!(replies[0]["result"]["value"]["source"], "local_file");
+        assert_eq!(replies[0]["result"]["value"]["muted"], true);
+        assert_eq!(
+            &replies[1]["result"]["value"]["queue"]["entries"][0]["id"],
+            id
+        );
+        for read in &replies[1..] {
+            assert_eq!(read["revision"], replies[0]["revision"]);
+            assert_eq!(read["epochs"], replies[0]["epochs"]);
+            assert_eq!(read["session_id"], replies[0]["session_id"]);
+        }
+        if has_cover {
+            for (field, value, reason) in [
+                ("owner_id", json!("prior-owner"), "STALE_SESSION"),
+                ("session_id", json!("prior-session"), "STALE_SESSION"),
+                ("expected_revision", json!(0), "STALE_REVISION"),
+            ] {
+                let mut request = ctl.document(json!({"method":"queue.cover"}), None);
+                request[field] = value;
+                let reply = ctl.send(&request);
+                assert_eq!(
+                    reply["receipt"]["status"], "rejected",
+                    "{field} must fence the read"
+                );
+                assert_eq!(reply["receipt"]["error"]["code"], reason);
+                assert!(reply["receipt"]["result"].is_null());
+            }
+        }
+        let observed = &replies[2]["result"]["value"]["cover"];
+        assert_eq!(observed.is_object(), has_cover);
+        if has_cover {
+            assert_eq!(&observed["entry_id"], id);
+            assert_eq!(observed["width"], 96);
+            assert_eq!(observed["height"], 96);
+        }
+        ctl.apply(json!({"method":"mute.set","muted":false}));
+        ctl.wait(|s| s["transport"] == "idle");
+        assert!(ctl.query(json!({"method":"queue.cover"}))["cover"].is_null());
+        let raw = fs::read(&capture).unwrap();
+        assert_eq!(raw.len(), 4097 * 4);
+        assert_eq!(
+            Sha256::digest(&raw)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>(),
+            "eaac91bd9b03346b337dab413fca2881df077e28400a92e92c64661f53f5abe9"
+        );
+        ctl.apply(json!({"method":"queue.remove","id":id}));
+        ctl.apply(json!({"method":"mute.set","muted":true}));
+    }
+    ctl.apply(json!({"method":"owner.shutdown"}));
+    assert!(host.child.wait().unwrap().success());
+}

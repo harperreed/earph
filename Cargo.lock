@@ -1100,6 +1100,7 @@ dependencies = [
 name = "earph-core"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -1217,6 +1218,7 @@ dependencies = [
  "earph-core",
  "earph-dsp",
  "earph-network",
+ "image",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -2200,6 +2202,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

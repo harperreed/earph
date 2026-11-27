@@ -200,6 +200,7 @@ pub(crate) enum Event {
         epochs: Epochs,
         id: QueueEntryId,
         labels: Option<Arc<earph_core::queue::LocalTrackLabels>>,
+        cover: Option<Arc<earph_core::queue::TrackCover>>,
         status: PreparationStatus,
     },
     Ready {
@@ -464,6 +465,7 @@ fn item(
             id: id.clone(),
             status,
             labels: None,
+            cover: None,
         },
     )
 }
@@ -517,6 +519,7 @@ impl Opening {
                 total_frames,
                 first,
                 labels,
+                cover,
             }) => {
                 emit(
                     events,
@@ -528,6 +531,7 @@ impl Opening {
                             total_frames,
                         },
                         labels,
+                        cover,
                     },
                 )?;
                 Ok(Some(Track {

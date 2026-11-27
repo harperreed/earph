@@ -260,6 +260,7 @@ enum Task {
     Before,
     Capabilities,
     Page(usize),
+    Cover,
     After,
     Preflight {
         mutation_id: RequestId,
@@ -331,6 +332,9 @@ pub struct GuiController {
     disconnected: Option<PresentationModel>,
     capabilities: Option<CapabilitiesView>,
     queue: Option<QueueDisplayView>,
+    cover: Option<Arc<earph_core::queue::QueueCover>>,
+    candidate_cover: Option<Arc<earph_core::queue::QueueCover>>,
+    owner_without_covers: Option<OwnerId>,
     queue_basis: Option<Arc<StateView>>,
     queue_stale: bool,
     dropped_files: queue_drop::DroppedFiles,
@@ -390,6 +394,9 @@ impl GuiController {
             disconnected: Some(PresentationModel::default()),
             capabilities: None,
             queue: None,
+            cover: None,
+            candidate_cover: None,
+            owner_without_covers: None,
             queue_basis: None,
             queue_stale: true,
             dropped_files: Default::default(),
@@ -923,6 +930,18 @@ impl GuiController {
     pub fn queue(&self) -> Option<&QueueView> {
         self.queue.as_ref().map(|read| &read.queue)
     }
+    pub fn queue_cover(&self) -> Option<&Arc<earph_core::queue::QueueCover>> {
+        let cover = self.cover.as_ref()?;
+        let state = self.state()?;
+        let basis = self.queue_basis.as_ref()?;
+        (!self.queue_stale
+            && self.connected
+            && state.source == Some(SourceKind::LocalFile)
+            && state.active_entry_id.as_ref() == Some(&cover.entry_id)
+            && same_context(basis, state))
+        .then_some(cover)
+    }
+
     pub fn current_queue_display(&self) -> Option<&QueueDisplayView> {
         self.queue.as_ref().filter(|_| !self.queue_stale)
     }
@@ -2221,7 +2240,12 @@ impl GuiController {
         }
     }
     fn start_query(&mut self, command: Command, task: Task) -> Result<(), String> {
-        let request = if let Task::Diagnostic { basis, .. } = &task {
+        let request = if matches!(task, Task::Cover) {
+            Request::queue_cover(
+                request_id()?,
+                self.basis.as_deref().ok_or("Missing cover read context")?,
+            )
+        } else if let Task::Diagnostic { basis, .. } = &task {
             if self.state().is_none_or(|state| {
                 state.owner_id != basis.owner_id || state.zone_id != basis.zone_id
             }) {
@@ -2655,7 +2679,12 @@ impl GuiController {
                 .clone();
             let background_observation = matches!(
                 task,
-                Task::Observe | Task::Before | Task::Capabilities | Task::Page(_) | Task::After
+                Task::Observe
+                    | Task::Before
+                    | Task::Capabilities
+                    | Task::Page(_)
+                    | Task::Cover
+                    | Task::After
             );
             if let Task::Diagnostic {
                 basis,
@@ -2675,6 +2704,17 @@ impl GuiController {
             }
             let play_preflight = matches!(&task, Task::Preflight { play: Some(_), .. });
             let holds_read = matches!(task, Task::ProfileResult(_));
+            if matches!(task, Task::Cover)
+                && matches!(&reply, Some(Ok(Reply::OwnerError(e))) if e.error.code == earph_core::ErrorCode::CapabilityUnsupported)
+            {
+                self.owner_without_covers =
+                    self.basis.as_ref().and_then(|state| state.owner_id.clone());
+                if let Err(error) = self.start_query(Command::State, Task::After) {
+                    self.queue_stale = true;
+                    self.observation_error = Some(error);
+                }
+                return;
+            }
             if let Some(Ok(Reply::Receipt(receipt))) = &reply
                 && let Some(ResultView::GraphDiagnostic(diagnostic)) = &receipt.result
             {
@@ -2691,9 +2731,15 @@ impl GuiController {
                 if *offset > 0
                     && receipt.error.as_ref().is_some_and(|e| e.code == earph_core::ErrorCode::AssetInvalid)
                     && self.basis.as_ref().is_some_and(|basis| receipt.revision > basis.revision));
-            if presentation == Presentation::Applied || page_disappeared {
+            let cover_changed = matches!((&task, presentation, &reply),
+                (Task::Cover, Presentation::Rejected, Some(Ok(Reply::Receipt(receipt))))
+                if receipt.error.as_ref().is_some_and(|error| matches!(error.code, earph_core::ErrorCode::StaleRevision | earph_core::ErrorCode::StaleSession)));
+            if presentation == Presentation::Applied || page_disappeared || cover_changed {
                 if let Some(Ok(Reply::Receipt(receipt))) = reply {
-                    let result = if page_disappeared {
+                    let result = if cover_changed {
+                        self.retry_changed_queue_fence();
+                        Err("Playback changed before reading the current cover".into())
+                    } else if page_disappeared {
                         self.retry_changed_queue_fence();
                         Err("Queue changed before its next page; previous queue stays stale".into())
                     } else {
@@ -3016,6 +3062,7 @@ impl GuiController {
                 }
                 self.basis = Some(state);
                 self.candidate = None;
+                self.candidate_cover = None;
                 if self.capabilities.is_none() {
                     self.start_query(Command::Capabilities, Task::Capabilities)
                 } else {
@@ -3093,6 +3140,31 @@ impl GuiController {
                 candidate.entries.extend(page.entries);
                 let next = candidate.entries.len();
                 if next == candidate.total {
+                    // Request pixels only for an admitted PCM entry. An unchanged active cover
+                    // remains valid through repeated reads of the same observation context.
+                    let active_ready = basis.source == Some(SourceKind::LocalFile)
+                        && candidate.entries.iter().any(|entry| {
+                            Some(&entry.id) == basis.active_entry_id.as_ref()
+                                && matches!(
+                                    entry.status,
+                                    earph_core::queue::PreparationStatus::Ready { .. }
+                                )
+                        });
+                    if active_ready
+                        && (self.owner_without_covers.is_none()
+                            || self.owner_without_covers != basis.owner_id)
+                    {
+                        self.candidate_cover = self.cover.clone().filter(|cover| {
+                            Some(&cover.entry_id) == basis.active_entry_id.as_ref()
+                                && self
+                                    .queue_basis
+                                    .as_ref()
+                                    .is_some_and(|prior| same_context(prior, basis))
+                        });
+                        if self.candidate_cover.is_none() {
+                            return self.start_query(Command::QueueCover {}, Task::Cover);
+                        }
+                    }
                     self.start_query(Command::State, Task::After)
                 } else {
                     self.start_query(
@@ -3103,6 +3175,23 @@ impl GuiController {
                         Task::Page(next),
                     )
                 }
+            }
+            Task::Cover => {
+                let basis = self.basis.as_ref().ok_or("Missing cover read context")?;
+                let Some(ResultView::QueueCover(read)) = receipt.result else {
+                    return Err("Queue cover unavailable".into());
+                };
+                if receipt.revision != basis.revision
+                    || receipt.epochs != basis.epochs
+                    || read.cover.as_ref().is_some_and(|cover| {
+                        Some(&cover.entry_id) != basis.active_entry_id.as_ref()
+                    })
+                {
+                    self.retry_changed_queue_fence();
+                    return Err("Playback changed during cover read".into());
+                }
+                self.candidate_cover = read.cover;
+                self.start_query(Command::State, Task::After)
             }
             Task::After => {
                 let Some(ResultView::State(state)) = receipt.result else {
@@ -3118,6 +3207,7 @@ impl GuiController {
                     );
                 }
                 self.queue = self.candidate.take();
+                self.cover = self.candidate_cover.take();
                 // Only the start observation predates every page. Playback progress can
                 // advance the final sequence while pages are in flight.
                 self.queue_basis = self.basis.take();

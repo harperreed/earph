@@ -646,3 +646,129 @@ fn flac_selects_the_first_usable_title_and_artist_independently() {
     }
     assert_eq!(index, 514);
 }
+
+#[test]
+fn local_cover_reads_the_embedded_pixels_without_changing_audio() {
+    let with_cover = include_bytes!("fixtures/front-cover.flac");
+    let mut next = 4;
+    let picture = loop {
+        let header = &with_cover[next..next + 4];
+        if header[0] & 127 == 6 {
+            break next;
+        }
+        assert_eq!(header[0] & 128, 0);
+        next += 4 + u32::from_be_bytes([0, header[1], header[2], header[3]]) as usize;
+    };
+    let mut absent = with_cover.to_vec();
+    absent[picture] = (absent[picture] & 128) | 1; // A FLAC padding block.
+    let mut unreadable = with_cover.to_vec();
+    let png = unreadable
+        .windows(8)
+        .position(|bytes| bytes == b"\x89PNG\r\n\x1a\n")
+        .unwrap();
+    unreadable[png] = 0;
+    let mut reference = None;
+    for (name, bytes, expected_cover) in [
+        ("album.flac", with_cover.as_slice(), true),
+        ("absent.flac", absent.as_slice(), false),
+        ("invalid-image.flac", unreadable.as_slice(), false),
+    ] {
+        let path = directory().join(name);
+        fs::write(&path, bytes).unwrap();
+        let mut file = LocalFile::open(&path, Epochs::default()).unwrap();
+        let cover = file.take_cover();
+        assert_eq!(cover.is_some(), expected_cover, "{name}");
+        if let Some(cover) = cover {
+            assert_eq!((cover.width, cover.height), (96, 96));
+            let pixels = cover.pixels().unwrap();
+            for ((x, y), color) in [
+                ((1, 1), [22, 34, 50, 255]),
+                ((64, 1), [97, 189, 177, 255]),
+                ((1, 64), [247, 141, 117, 255]),
+                ((64, 64), [233, 226, 187, 255]),
+            ] {
+                let n = (y * 96 + x) * 4;
+                assert_eq!(&pixels[n..n + 4], &color);
+            }
+        }
+        let mut audio = Vec::new();
+        while let Some(block) = file.next_block().unwrap() {
+            let count = block.header().frame_count as usize * 2;
+            audio.extend((0..count).map(|i| block.integer_sample(i).unwrap()));
+        }
+        assert_eq!(audio.len(), 4097 * 2);
+        if let Some(first) = &reference {
+            assert_eq!(&audio, first);
+        } else {
+            reference = Some(audio);
+        }
+    }
+}
+
+#[test]
+fn ordinary_large_jpeg_cover_is_resized_and_preserves_all_samples() {
+    let original = include_bytes!("fixtures/front-cover.flac");
+    let jpeg = include_bytes!("fixtures/front-cover-800.jpg");
+    let mut start = 4;
+    while original[start] & 127 != 6 {
+        let size = u32::from_be_bytes([
+            0,
+            original[start + 1],
+            original[start + 2],
+            original[start + 3],
+        ]);
+        start += 4 + size as usize;
+    }
+    let old_size = u32::from_be_bytes([
+        0,
+        original[start + 1],
+        original[start + 2],
+        original[start + 3],
+    ]) as usize;
+    let mut picture = Vec::new();
+    for part in [
+        3u32.to_be_bytes().as_slice(),
+        &10u32.to_be_bytes(),
+        b"image/jpeg",
+        &0u32.to_be_bytes(),
+        &800u32.to_be_bytes(),
+        &800u32.to_be_bytes(),
+        &24u32.to_be_bytes(),
+        &0u32.to_be_bytes(),
+        &(jpeg.len() as u32).to_be_bytes(),
+        jpeg,
+    ] {
+        picture.extend_from_slice(part);
+    }
+    let mut track = original[..start + 1].to_vec();
+    track.extend_from_slice(&(picture.len() as u32).to_be_bytes()[1..]);
+    track.extend_from_slice(&picture);
+    track.extend_from_slice(&original[start + 4 + old_size..]);
+    let path = directory().join("jpeg.flac");
+    fs::write(&path, track).unwrap();
+    let mut file = LocalFile::open(&path, Epochs::default()).unwrap();
+    let cover = file.take_cover().expect("800 px front cover");
+    assert_eq!((cover.width, cover.height), (96, 96));
+    let pixels = cover.pixels().unwrap();
+    let offset = (48 * 96 + 64) * 4;
+    assert!(
+        pixels[offset..offset + 3]
+            .iter()
+            .zip([233, 226, 187])
+            .all(|(a, b)| a.abs_diff(b) <= 4)
+    );
+    let source = directory().join("original.flac");
+    fs::write(&source, original).unwrap();
+    let mut reference = LocalFile::open(&source, Epochs::default()).unwrap();
+    let mut frames = 0;
+    while let Some(block) = file.next_block().unwrap() {
+        let prior = reference.next_block().unwrap().unwrap();
+        assert_eq!(block.header().frame_count, prior.header().frame_count);
+        for i in 0..block.header().frame_count as usize * 2 {
+            assert_eq!(block.integer_sample(i), prior.integer_sample(i));
+        }
+        frames += block.header().frame_count;
+    }
+    assert!(reference.next_block().unwrap().is_none());
+    assert_eq!(frames, 4097);
+}

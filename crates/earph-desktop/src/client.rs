@@ -51,6 +51,17 @@ impl Request {
         }
         Self::query_envelope(id, zone, None, payload)
     }
+    pub(crate) fn queue_cover(id: RequestId, state: &StateView) -> Result<Self, RequestError> {
+        Self::encode(CommandEnvelope {
+            schema_version: 1,
+            request_id: id,
+            zone_id: state.zone_id.clone(),
+            owner_id: Some(state.owner_id.clone().ok_or(RequestError::MissingOwner)?),
+            session_id: state.session_id.clone(),
+            expected_revision: Some(state.revision),
+            payload: Command::QueueCover {},
+        })
+    }
     /// Binds native discovery to the observed owner without capturing playback state.
     pub fn device_query(
         id: RequestId,
@@ -230,6 +241,7 @@ impl Request {
                 | Command::DevicesEvidenceCapabilities {}
                 | Command::QueueGet { .. }
                 | Command::QueueDisplay { .. }
+                | Command::QueueCover {}
                 | Command::NetworkGet {}
                 | Command::RendererGet {}
                 | Command::ProfilesList { .. }
@@ -503,7 +515,14 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                             )
                 })
         }
-        (_, Some(ResultView::QueueDisplay(_))) => false,
+        (Command::QueueCover {}, Some(ResultView::QueueCover(read))) => {
+            receipt.status == ReplyStatus::Applied
+                && read
+                    .cover
+                    .as_ref()
+                    .is_none_or(|cover| cover.image.pixels().is_some())
+        }
+        (_, Some(ResultView::QueueCover(_) | ResultView::QueueDisplay(_))) => false,
         (
             Command::DevicesEvidenceCapabilities {},
             Some(ResultView::DeviceEvidenceCapabilities(_)),

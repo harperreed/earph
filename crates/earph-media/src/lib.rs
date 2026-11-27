@@ -2,6 +2,7 @@
 // ABOUTME: Preserves integer samples at the worker-to-engine boundary.
 #![forbid(unsafe_code)]
 mod admission;
+mod cover;
 pub use admission::is_dsd;
 pub mod cli_io;
 pub mod correction_text;
@@ -55,6 +56,7 @@ pub struct LocalFile {
     decoder: Box<dyn AudioDecoder>,
     track_id: u32,
     track_labels: LocalTrackLabels,
+    cover: Option<earph_core::queue::TrackCover>,
     pcm: PcmState,
     epochs: Epochs,
     pending: Option<PcmBlock>,
@@ -127,12 +129,13 @@ impl LocalFile {
             .make_audio_decoder(params, &Default::default())
             .map_err(|_| UNSUPPORTED)?;
         let track_id = track.id;
-        let track_labels = labels::read(reader.metadata(), track_id, wave_labels);
+        let (track_labels, cover) = labels::read(reader.metadata(), track_id, wave_labels);
         let mut file = Self {
             reader,
             decoder,
             track_id,
             track_labels,
+            cover,
             pcm: PcmState::new(format, Some(total_frames)),
             epochs,
             pending: None,
@@ -141,6 +144,10 @@ impl LocalFile {
         file.pending = file.decode_block()?;
         Ok(file)
     }
+    pub fn take_cover(&mut self) -> Option<earph_core::queue::TrackCover> {
+        self.cover.take()
+    }
+
     pub fn track_labels(&self) -> &LocalTrackLabels {
         &self.track_labels
     }
