@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T05:36:13.109Z",
+  "updated_at": "2026-11-27T05:40:02.885Z",
   "headline": "Earph Native is ready to try on Mac.",
   "focus": "Open or drop an album in Earph Native, choose an output and press Play. You can pause, resume, skip or seek within a song. The queue reopened muted in the Mac test.",
   "summary": "The native player passed playback checks on one virtual Core Audio output. Physical headphone switching still needs a listening test. The compact GPUI player and the earlier speaker-tested preview are also available.",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Mac output selection passed on one virtual device",
-      "detail": "The packaged controller observed two active queue entries and refreshed the device list during playback. The packaged CLI played seven silent FLACs. The full workspace check is running."
+      "detail": "The packaged controller observed two active queue entries and refreshed the device list during playback. The packaged CLI played seven silent FLACs. Linux passed 2,410 top-level Rust tests, two nested tests, 26 Sendspin CLI cases and 14 owner cases on 915c989. Catalog, evidence index, dependency and SBOM checks passed. The shared desktop run excluded two installer interruption sweeps."
     },
     {
       "title": "The compact player passed its first-listen checks",
