@@ -97,6 +97,18 @@ struct ListenerViewTests {
         guard !signalText.localizedCaseInsensitiveContains("Compiled nodes") else {
             throw DraftError.invalid("Technical graph details should start collapsed.")
         }
+        let streamFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
+        let captures = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: streamFile))
+        for (index, capture) in captures.enumerated() {
+            signal.rootView = ListenerSignalReadView(read: capture["read"], filename: nil, state: capture["state"])
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            let rows = try recognizedText(in: signal).map(\.string)
+            let formats = rows.filter { $0.contains("48000") }
+            let expected = [2, 1, 0, 0][index]
+            guard formats.count == expected else {
+                throw ListenerViewCheck.missingLabel("Expected \(expected) stream format rows, found \(rows)")
+            }
+        }
         var closed = false
         store.close { closed = true }
         let deadline = Date().addingTimeInterval(5)

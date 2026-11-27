@@ -1,0 +1,230 @@
+[
+  {
+    "read": {
+      "binding": {
+        "device_epoch": 1,
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "event_sequence": 13,
+        "graph_epoch": 0,
+        "owner_id": "o-f1-18eb74caa473e288-0",
+        "revision": 13,
+        "session_id": "ac16-lifecycle",
+        "zone_id": "main"
+      },
+      "report": {
+        "requested": {
+          "source": "sendspin",
+          "graph_configured": false
+        }
+      }
+    },
+    "state": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "event_sequence": 13,
+      "graph_epoch": 0,
+      "owner_id": "o-f1-18eb74caa473e288-0",
+      "revision": 13,
+      "sendspin_playback": {
+        "phase": "streaming",
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        },
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      "session_id": "ac16-lifecycle",
+      "source": "sendspin",
+      "transport": "playing",
+      "zone_id": "main"
+    }
+  },
+  {
+    "read": {
+      "binding": {
+        "device_epoch": 1,
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "event_sequence": 17,
+        "graph_epoch": 0,
+        "owner_id": "o-f1-18eb74caa473e288-0",
+        "revision": 17,
+        "session_id": "ac16-lifecycle",
+        "zone_id": "main"
+      },
+      "report": {
+        "requested": {
+          "source": "sendspin",
+          "graph_configured": false
+        }
+      }
+    },
+    "state": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "event_sequence": 17,
+      "graph_epoch": 0,
+      "owner_id": "o-f1-18eb74caa473e288-0",
+      "revision": 17,
+      "sendspin_playback": {
+        "phase": "preparing",
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        },
+        "received_format": {
+          "format": null,
+          "unknown_reason": "no_stream"
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      "session_id": "ac16-lifecycle",
+      "source": "sendspin",
+      "transport": "buffering",
+      "zone_id": "main"
+    }
+  },
+  {
+    "read": {
+      "binding": {
+        "device_epoch": 1,
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "event_sequence": 17,
+        "graph_epoch": 0,
+        "owner_id": "o-f1-18eb74caa473e288-0",
+        "revision": 17,
+        "session_id": "ac16-lifecycle",
+        "zone_id": "main"
+      },
+      "report": {
+        "requested": {
+          "source": "sendspin",
+          "graph_configured": false
+        }
+      }
+    },
+    "state": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "event_sequence": 17,
+      "graph_epoch": 0,
+      "owner_id": "o-f1-18eb74caa473e288-0",
+      "revision": 17,
+      "sendspin_playback": {
+        "phase": "reconnecting",
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        },
+        "received_format": {
+          "format": null,
+          "unknown_reason": "no_stream"
+        },
+        "output_format": {
+          "format": null,
+          "unknown_reason": "no_output"
+        }
+      },
+      "session_id": "ac16-lifecycle",
+      "source": "sendspin",
+      "transport": "buffering",
+      "zone_id": "main"
+    }
+  },
+  {
+    "read": {
+      "binding": {
+        "device_epoch": 1,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        },
+        "event_sequence": 23,
+        "graph_epoch": 0,
+        "owner_id": "o-f1-18eb74caa473e288-0",
+        "revision": 23,
+        "session_id": null,
+        "zone_id": "main"
+      },
+      "report": {
+        "requested": {
+          "source": null,
+          "graph_configured": false
+        }
+      }
+    },
+    "state": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "event_sequence": 23,
+      "graph_epoch": 0,
+      "owner_id": "o-f1-18eb74caa473e288-0",
+      "revision": 23,
+      "sendspin_playback": {
+        "phase": "closed",
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        },
+        "received_format": {
+          "format": null,
+          "unknown_reason": "no_stream"
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      "session_id": null,
+      "source": null,
+      "transport": "idle",
+      "zone_id": "main"
+    }
+  }
+]

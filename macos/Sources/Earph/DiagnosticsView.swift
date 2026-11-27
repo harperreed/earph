@@ -24,7 +24,7 @@ struct DiagnosticsView: View {
                     Button("Read Recovery Events") { read("events.get", fields: ["cursor": .null]) }
                 }.disabled(!actions.flag("diagnostic_read_available"))
                 if diagnostic["signal_path"] != .null {
-                    SignalPathView(read: diagnostic["signal_path"])
+                    SignalPathView(read: diagnostic["signal_path"], state: actions.flag("connected") ? actions.snapshot?.state ?? .null : .null)
                     ExactObservation("Full signal path report", value: diagnostic["signal_path"])
                 }
                 ExactObservation("Metrics", value: diagnostic["metrics"])
@@ -82,13 +82,20 @@ struct DiagnosticsView: View {
 
 struct SignalPathView: View {
     let read: JSONValue
+    var state: JSONValue = .null
 
     var body: some View {
         let formats = SignalPathFormats(read)
         let compiled = CompiledSignalPath(read["report"]["resolved"])
         GroupBox("Signal Path") {
             VStack(alignment: .leading, spacing: 8) {
-                LabeledContent("Source PCM", value: formats.source)
+                if let stream = SendspinSignalFormats(state: state, read: read) {
+                    LabeledContent("Original recording", value: stream.original)
+                    LabeledContent("Received stream", value: stream.received)
+                    LabeledContent("Output stream", value: stream.output)
+                } else {
+                    LabeledContent("Source PCM", value: formats.source)
+                }
                 LabeledContent("Graph destination", value: formats.destination)
                 LabeledContent("Observed output client", value: formats.client)
                 LabeledContent("Observed device", value: formats.device)
