@@ -12,6 +12,19 @@ pub fn signal_path_labels(runtime: &str) -> Vec<String> {
 }
 
 pub fn view_labels(runtime: &str, view: &str) -> Vec<String> {
+    let mut output = view_frame(runtime, view);
+    output.textures_delta.clear();
+    output
+        .platform_output
+        .accesskit_update
+        .unwrap()
+        .nodes
+        .into_iter()
+        .filter_map(|(_, node)| node.label().or_else(|| node.value()).map(str::to_owned))
+        .collect()
+}
+
+pub fn view_frame(runtime: &str, view: &str) -> egui::FullOutput {
     let mut controller = GuiController::new();
     controller.handle(UiIntent::Attach {
         runtime: runtime.into(),
@@ -47,20 +60,11 @@ pub fn view_labels(runtime: &str, view: &str) -> Vec<String> {
         target_node: target,
         data: None,
     });
-    let mut output = context.run_ui(
+    context.run_ui(
         egui::RawInput {
             events: vec![event],
             ..Default::default()
         },
         |ui| app.draw(ui),
-    );
-    output.textures_delta.clear();
-    output
-        .platform_output
-        .accesskit_update
-        .unwrap()
-        .nodes
-        .into_iter()
-        .filter_map(|(_, node)| node.label().or_else(|| node.value()).map(str::to_owned))
-        .collect()
+    )
 }

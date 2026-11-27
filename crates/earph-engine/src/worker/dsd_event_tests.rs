@@ -66,7 +66,7 @@ fn shutdown_preserves_a_full_dsd_queue_and_its_bound_stop() {
     let source = &settings.snapshot;
     let ready_item = |entry: &QueueEntry| {
         assert!(matches!(worker.events.try_recv(), Ok(Event::Item {
-            epochs, id, status: PreparationStatus::DsdReady { .. }, labels: None
+            epochs, id, status: PreparationStatus::DsdReady { .. }, labels: None, cover: None
         }) if epochs == source.epochs && id == entry.id));
     };
     for entry in &entries {

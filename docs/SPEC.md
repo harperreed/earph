@@ -1173,7 +1173,7 @@ These examples define proposed semantics, not an already shipped wire protocol. 
 | State/events | `state.get`, `events.subscribe`, `operations.get` | Snapshot revision, sequence cursor, gap recovery and operation status |
 | Devices | `devices.list`, `devices.inspect`, `devices.test` | Evidence-aware capabilities; emitted-signal tests require explicit authorization |
 | Sessions | `sessions.start`, `sessions.stop`, `sessions.pause`, `sessions.resume`, `sessions.seek` | Explicit source/target, ownership policy and receipt |
-| Local queue | `queue.get`, `queue.display`, `queue.append`, `queue.remove`, `queue.reorder` | Local authority and expected queue revision |
+| Local queue | `queue.get`, `queue.display`, `queue.cover`, `queue.append`, `queue.remove`, `queue.reorder` | Local authority and expected queue revision |
 | Volume | `volume.set`, `mute.set`, `volume.policy.get` | Mode-aware gain handling; cannot circumvent safety caps |
 | Graph | `graph.validate`, `graph.prepare`, `graph.commit`, `graph.inspect` | Plan preview, expected revision, prepared token and active graph hash |
 | Profiles | `profiles.list`, `profiles.create`, `profiles.update`, `profiles.resolve`, `profiles.apply` | Intent/resolved distinction and explicit selection reason |

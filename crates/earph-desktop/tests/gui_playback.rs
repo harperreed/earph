@@ -214,6 +214,143 @@ impl Playback {
 }
 
 #[test]
+fn active_cover_reaches_the_native_bridge_and_the_queue_texture_and_clears_on_stop() {
+    let mut p = Playback::new(true);
+    let entry = p.gui.queue().unwrap().entries[0].clone();
+    fs::write(
+        &entry.path,
+        include_bytes!("../../earph-media/tests/fixtures/front-cover.flac"),
+    )
+    .unwrap();
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueSelect {
+            id: Some(entry.id.clone()),
+        },
+    });
+    settle(&mut p.gui);
+    p.gui.handle(UiIntent::StartLocal {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        takeover: false,
+    });
+    until(&mut p.gui, |gui| gui.queue_cover().is_some());
+    let cover = p.gui.queue_cover().unwrap();
+    assert_eq!(cover.entry_id, entry.id);
+    let rgba = cover.image.pixels().unwrap();
+    let mut ui = common::widgets::view_frame(p.owner.runtime.to_str().unwrap(), "Queue");
+    let pixels_match = ui.textures_delta.set.values().flatten().any(|delta| {
+        let eframe::egui::epaint::ImageData::Color(image) = &delta.image;
+        image.size == [96, 96]
+            && image
+                .pixels
+                .iter()
+                .zip(rgba.as_chunks::<4>().0)
+                .all(|(rendered, expected)| &rendered.to_array() == expected)
+    });
+    ui.textures_delta.clear();
+    assert!(
+        pixels_match,
+        "the real Queue texture must contain every captured cover pixel"
+    );
+    let bridge = earph_desktop::gui::NativeController::new();
+    bridge
+        .send(
+            serde_json::json!({"version":1,"kind":"attach","runtime":p.owner.runtime}).to_string(),
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let native = loop {
+        let snap: serde_json::Value = serde_json::from_str(&bridge.tick().unwrap()).unwrap();
+        if snap["queue_cover"].is_object() {
+            break snap;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "native bridge must expose the active cover"
+        );
+        thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(native["queue_cover"]["entry_id"], entry.id.as_str());
+    assert_eq!(native["queue_cover"]["rgba"], cover.image.rgba);
+    fs::write(
+        p.owner.artifacts.join("native-cover.json"),
+        serde_json::to_vec(&native).unwrap(),
+    )
+    .unwrap();
+    p.gui.handle(UiIntent::Stop);
+    until(&mut p.gui, |gui| {
+        gui.state().is_some_and(|state| state.source.is_none()) && gui.queue_cover().is_none()
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let snap: serde_json::Value = serde_json::from_str(&bridge.tick().unwrap()).unwrap();
+        if snap["state"]["source"].is_null() && snap["queue_cover"].is_null() {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the stopped bridge must clear its cover"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    p.close();
+}
+
+#[test]
+fn changed_cover_basis_retries_the_stale_queue_read() {
+    let mut p = Playback::new(true);
+    let entry = p.gui.queue().unwrap().entries[0].clone();
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueSelect { id: Some(entry.id) },
+    });
+    settle(&mut p.gui);
+    p.gui.handle(UiIntent::StartLocal {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        takeover: false,
+    });
+    until(&mut p.gui, |gui| {
+        !gui.queue_stale()
+            && gui
+                .state()
+                .is_some_and(|state| state.active_entry_id.is_some())
+            && gui.queue().is_some_and(|queue| {
+                matches!(
+                    queue.entries[0].status,
+                    earph_core::queue::PreparationStatus::Ready { .. }
+                )
+            })
+    });
+
+    // Relay the first valid page only after another listener changes its revision.
+    let proxy = common::proxy::Proxy::hold_first_queue_reply(p.owner.runtime.clone());
+    let mut observer = GuiController::new();
+    observer.handle(UiIntent::Attach {
+        runtime: proxy.runtime.to_str().unwrap().into(),
+    });
+    until(&mut observer, |_| proxy.entered.try_recv().is_ok());
+    p.gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(p.gui.state().unwrap().clone()),
+        command: Command::QueueAppend { path: entry.path },
+    });
+    until(&mut p.gui, |gui| {
+        gui.queue().is_some_and(|queue| queue.total == 2)
+    });
+    proxy.release();
+    until(&mut observer, |gui| {
+        gui.queue_stale()
+            && [gui.observation_error(), gui.error()]
+                .contains(&Some("Playback changed before reading the current cover"))
+    });
+    until(&mut observer, |gui| {
+        !gui.queue_stale() && gui.queue().is_some_and(|queue| queue.total == 2)
+    });
+    observer.handle(UiIntent::CloseController);
+    until(&mut observer, GuiController::ready_to_close);
+    p.close();
+}
+
+#[test]
 fn prepared_local_track_displays_embedded_title_and_artist_in_queue() {
     let mut p = Playback::new(true);
     let entry = p.gui.queue().unwrap().entries[0].clone();

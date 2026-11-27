@@ -17,6 +17,10 @@ pub(super) enum View {
 }
 pub struct GuiApp {
     pub(super) controller: GuiController,
+    pub(super) cover_texture: Option<(
+        std::sync::Arc<earph_core::queue::QueueCover>,
+        egui::TextureHandle,
+    )>,
     pub(super) runtime: String,
     pub(super) executable: String,
     pub(super) native_executable: Option<PathBuf>,
@@ -62,6 +66,7 @@ impl GuiApp {
         };
         Self {
             controller,
+            cover_texture: None,
             runtime: String::new(),
             executable,
             native_executable,

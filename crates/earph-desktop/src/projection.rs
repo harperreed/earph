@@ -202,6 +202,7 @@ pub enum ResultView {
     Capabilities(CapabilitiesView),
     Queue(QueueView),
     QueueDisplay(Box<QueueDisplayView>),
+    QueueCover(earph_core::queue::QueueCoverRead),
     Devices(Arc<DeviceQueryResultView>),
     DeviceDriverGain(Arc<earph_core::devices::DeviceDriverGain>),
     DeviceEvidence(Arc<earph_core::devices::DeviceEvidenceRead>),

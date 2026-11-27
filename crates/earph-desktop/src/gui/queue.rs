@@ -12,6 +12,7 @@ use std::{path::Path, sync::Arc};
 
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ui.heading("Local queue");
+    show_cover(ui, app);
     ui.label("Drop music files or folders here to add them to the queue.");
     let files = ui.input_mut(|input| std::mem::take(&mut input.raw.dropped_files));
     if !files.is_empty() {
@@ -222,5 +223,33 @@ fn playback_button(ui: &mut egui::Ui, controller: &mut super::GuiController) {
                 entry_id: selected.cloned(),
             }
         });
+    }
+}
+
+fn show_cover(ui: &mut egui::Ui, app: &mut GuiApp) {
+    let Some(cover) = app.controller.queue_cover() else {
+        app.cover_texture = None;
+        return;
+    };
+    if app
+        .cover_texture
+        .as_ref()
+        .is_none_or(|(prior, _)| !Arc::ptr_eq(prior, cover))
+    {
+        let Some(rgba) = cover.image.pixels() else {
+            return;
+        };
+        let size = [
+            usize::from(cover.image.width),
+            usize::from(cover.image.height),
+        ];
+        let image = egui::ColorImage::from_rgba_unmultiplied(size, &rgba);
+        let texture =
+            ui.ctx()
+                .load_texture("local album cover", image, egui::TextureOptions::LINEAR);
+        app.cover_texture = Some((cover.clone(), texture));
+    }
+    if let Some((_, texture)) = &app.cover_texture {
+        ui.add(egui::Image::new(texture).alt_text("Album cover"));
     }
 }

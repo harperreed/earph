@@ -107,7 +107,7 @@ impl NativeState {
             "configured":controller.paired_setup_configured(),"reading":controller.reading_paired_servers(),
             "can_stop":controller.state().is_some_and(|s| controller.can_stop_for_setup(s)),
         });
-        let view = json!({
+        let mut view = json!({
             "version":1,"generation":self.generation,
             "tick_interval_ms":controller.tick_interval().as_millis(),
             "basis_token":basis_token,"queue_basis_token":queue_basis_token,
@@ -160,6 +160,7 @@ impl NativeState {
             },
             "receipts":receipts,"local_draft":local_draft
         });
+        view["queue_cover"] = json!(controller.queue_cover());
         serde_json::to_string(&view).map_err(|error| NativeError::Internal {
             detail: error.to_string(),
         })

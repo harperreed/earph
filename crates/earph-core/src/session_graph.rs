@@ -32,6 +32,7 @@ struct Activation {
     intent: Arc<GraphIntent>,
     record: Option<Record>,
     readiness: Arc<BTreeMap<QueueEntryId, DeferredReadiness>>,
+    covers: crate::queue::PreparedCovers,
 }
 #[derive(Clone, Default)]
 pub(super) struct GraphControl {
@@ -79,6 +80,7 @@ impl Session {
         id: &QueueEntryId,
         status: crate::queue::PreparationStatus,
         labels: &Option<Arc<crate::queue::LocalTrackLabels>>,
+        cover: &Option<Arc<crate::queue::TrackCover>>,
     ) -> Result<bool, EngineError> {
         if !matches!(status, crate::queue::PreparationStatus::Ready { .. })
             || self.graph.activation.is_none()
@@ -93,6 +95,9 @@ impl Session {
             ));
         }
         let activation = self.graph.activation.as_mut().ok_or(STALE)?;
+        activation
+            .covers
+            .set(self.state.active_entry_id.as_ref(), id, cover.clone());
         let readiness = Arc::make_mut(&mut activation.readiness);
         readiness.retain(|id, _| entries.iter().any(|entry| &entry.id == id));
         readiness.insert(
@@ -121,6 +126,7 @@ impl Session {
             && activation.readiness.contains_key(id)
         {
             Arc::make_mut(&mut activation.readiness).remove(id);
+            activation.covers.set(None, id, None);
         }
     }
     pub fn graph_inspection(&self) -> GraphInspection {
@@ -601,6 +607,7 @@ impl Session {
                     intent: ready.intent,
                     record: None,
                     readiness: Arc::new(BTreeMap::new()),
+                    covers: Default::default(),
                 });
                 self.state.revision = revision;
                 self.state.epochs = epochs;
@@ -976,6 +983,11 @@ impl Session {
                         return Err(error);
                     }
                     staged.queue.set_labels(entry, ready.labels.clone());
+                    staged.queue.covers.set(
+                        Some(&observation.source_entry_id),
+                        entry,
+                        activation.covers.get(entry).map(|c| c.image.clone()),
+                    );
                 }
             }
             if let Err(error) = staged.queue.update_status(
@@ -3377,8 +3389,10 @@ mod tests {
                 Some("Night Ferry"),
                 None,
             ));
+            let art =
+                Arc::new(crate::queue::TrackCover::from_pixels(1, 1, &[1, 2, 3, 255]).unwrap());
             for (id, total_frames) in [(&current, 48000), (&next, 12000)] {
-                s.set_queue_preparation_with_labels(
+                s.set_queue_preparation_with_cover(
                     s.state.epochs,
                     id,
                     crate::queue::PreparationStatus::Ready {
@@ -3386,9 +3400,11 @@ mod tests {
                         total_frames,
                     },
                     Some(titles.clone()),
+                    Some(art.clone()),
                 )
                 .unwrap();
             }
+            assert!(s.queue.covers.get(&current).is_none());
             assert_eq!(s.queue_snapshot(), before);
             assert_eq!(s.snapshot(), snapshot);
             assert!(s.queue.display_page(0, 2).unwrap().labels.is_empty());
@@ -3427,6 +3443,8 @@ mod tests {
                 assert_eq!(s.queue_snapshot(), before);
             } else {
                 result.unwrap();
+                assert_eq!(s.queue.covers.get(&current).unwrap().image, art);
+                assert_eq!(s.queue.covers.get(&next).unwrap().image, art);
                 assert_eq!(
                     s.queue.display_page(0, 1).unwrap().labels.get(&current),
                     Some(&titles)

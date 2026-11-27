@@ -14,12 +14,15 @@ pub(super) fn read(
     mut metadata: Metadata<'_>,
     track_id: u32,
     mut media: LocalTrackLabels,
-) -> LocalTrackLabels {
+) -> (LocalTrackLabels, Option<earph_core::queue::TrackCover>) {
+    let mut selected = None;
     let mut track = LocalTrackLabels::default();
     while let Some(revision) = metadata.current() {
+        crate::cover::select(&mut selected, &revision.media.visuals, false);
         overlay(&mut media, first_usable(&revision.media.tags));
         for entry in &revision.per_track {
             if entry.track_id == u64::from(track_id) {
+                crate::cover::select(&mut selected, &entry.metadata.visuals, true);
                 overlay(&mut track, first_usable(&entry.metadata.tags));
             }
         }
@@ -27,10 +30,13 @@ pub(super) fn read(
             break;
         }
     }
-    LocalTrackLabels {
-        title: track.title.or(media.title),
-        artist: track.artist.or(media.artist),
-    }
+    (
+        LocalTrackLabels {
+            title: track.title.or(media.title),
+            artist: track.artist.or(media.artist),
+        },
+        selected.and_then(|(_, bytes)| crate::cover::thumbnail(&bytes)),
+    )
 }
 
 /// Symphonia 0.6.1 reads WAVE INFO but omits it from the returned reader's metadata log.
@@ -153,7 +159,7 @@ mod tests {
         log.push(first.build());
         log.push(second.build());
         assert_eq!(
-            read(log.metadata(), 7, LocalTrackLabels::default()),
+            read(log.metadata(), 7, LocalTrackLabels::default()).0,
             LocalTrackLabels::new(Some("Selected"), Some("Artist"))
         );
     }

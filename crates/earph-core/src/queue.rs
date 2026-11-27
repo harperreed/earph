@@ -37,6 +37,106 @@ pub struct QueueEntry {
     pub status: PreparationStatus,
 }
 
+/// A bounded straight-alpha RGBA8 thumbnail. The standard base64 text is row-major.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrackCover {
+    pub width: u16,
+    pub height: u16,
+    pub rgba: String,
+}
+
+impl TrackCover {
+    pub const SIDE: u16 = 96;
+
+    fn bytes(width: u16, height: u16) -> Option<usize> {
+        ((1..=Self::SIDE).contains(&width) && (1..=Self::SIDE).contains(&height))
+            .then(|| usize::from(width) * usize::from(height) * 4)
+    }
+
+    pub fn from_pixels(width: u16, height: u16, pixels: &[u8]) -> Option<Self> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        (Self::bytes(width, height) == Some(pixels.len())).then(|| Self {
+            width,
+            height,
+            rgba: STANDARD.encode(pixels),
+        })
+    }
+
+    pub fn pixels(&self) -> Option<Vec<u8>> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let len = Self::bytes(self.width, self.height)?;
+        if self.rgba.len() != len.div_ceil(3) * 4 {
+            return None;
+        }
+        STANDARD
+            .decode(&self.rgba)
+            .ok()
+            .filter(|rgba| rgba.len() == len)
+    }
+}
+
+/// Current PCM entry and its prepared embedded cover.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueCover {
+    pub entry_id: QueueEntryId,
+    #[serde(flatten)]
+    pub image: Arc<TrackCover>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueCoverRead {
+    #[serde(deserialize_with = "crate::serde_helpers::nullable")]
+    pub cover: Option<Arc<QueueCover>>,
+}
+
+/// Keep the active cover through prefetch, plus at most one prepared successor.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct PreparedCovers {
+    entries: [Option<Arc<QueueCover>>; 2],
+}
+
+impl PreparedCovers {
+    pub(crate) fn get(&self, id: &QueueEntryId) -> Option<Arc<QueueCover>> {
+        self.entries
+            .iter()
+            .flatten()
+            .find(|entry| &entry.entry_id == id)
+            .cloned()
+    }
+
+    pub(crate) fn set(
+        &mut self,
+        active: Option<&QueueEntryId>,
+        id: &QueueEntryId,
+        image: Option<Arc<TrackCover>>,
+    ) {
+        if let Some(slot) = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.as_ref().is_some_and(|e| &e.entry_id == id))
+        {
+            *slot = None;
+        }
+        if let Some(image) = image {
+            let free = self.entries.iter().position(Option::is_none);
+            let index = free.unwrap_or_else(|| {
+                usize::from(
+                    self.entries[0]
+                        .as_ref()
+                        .is_some_and(|e| Some(&e.entry_id) == active),
+                )
+            });
+            self.entries[index] = Some(Arc::new(QueueCover {
+                entry_id: id.clone(),
+                image,
+            }));
+        }
+    }
+}
+
 /// Display text from the selected audio track's embedded tags.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -106,6 +206,7 @@ pub struct QueueDisplayPage {
 
 #[derive(Debug, Default, Clone)]
 pub struct LocalQueue {
+    pub(crate) covers: PreparedCovers,
     labels: Arc<BTreeMap<QueueEntryId, Arc<LocalTrackLabels>>>,
     entries: Vec<QueueEntry>,
     selected: Option<QueueEntryId>,
@@ -198,6 +299,7 @@ impl LocalQueue {
             .collect();
         Ok(Self {
             entries,
+            covers: PreparedCovers::default(),
             labels: Arc::default(),
             selected: snapshot.selected,
             counter: snapshot.counter,
@@ -232,6 +334,7 @@ impl LocalQueue {
     pub fn remove(&mut self, id: &QueueEntryId) -> Result<(), EngineError> {
         let index = self.index(id)?;
         self.entries.remove(index);
+        self.covers.set(None, id, None);
         self.set_labels(id, None);
         if self.selected.as_ref() == Some(id) {
             self.selected = None;
@@ -267,6 +370,7 @@ impl LocalQueue {
         self.entries[index].status = status;
         if !matches!(status, PreparationStatus::Ready { .. }) {
             self.set_labels(id, None);
+            self.covers.set(None, id, None);
         }
         Ok(())
     }
@@ -290,6 +394,45 @@ pub(crate) fn validate_path(path: &str) -> Result<(), EngineError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn current_and_reserved_covers_follow_entry_ids_and_stay_out_of_checkpoints() {
+        let mut queue = LocalQueue::default();
+        let a = queue.append("a.flac").unwrap();
+        let b = queue.append("b.flac").unwrap();
+        let c = queue.append("c.flac").unwrap();
+        let image = Arc::new(TrackCover::from_pixels(1, 1, &[3, 5, 7, 255]).unwrap());
+        queue.covers.set(Some(&a), &a, Some(image.clone()));
+        queue.covers.set(Some(&a), &b, Some(image.clone()));
+        queue.covers.set(Some(&b), &c, Some(image.clone()));
+        assert!(queue.covers.get(&a).is_none());
+        assert_eq!(queue.covers.get(&b).unwrap().image, image);
+        assert_eq!(queue.covers.get(&c).unwrap().image, image);
+        assert!(
+            LocalQueue::restore(queue.snapshot())
+                .unwrap()
+                .covers
+                .get(&b)
+                .is_none()
+        );
+        queue
+            .update_status(&b, PreparationStatus::Unprepared)
+            .unwrap();
+        assert!(queue.covers.get(&b).is_none());
+        queue.remove(&c).unwrap();
+        assert!(queue.covers.get(&c).is_none());
+        assert!(TrackCover::from_pixels(0, 4, &[]).is_none());
+        assert!(TrackCover::from_pixels(97, 1, &[0; 388]).is_none());
+        assert!(
+            TrackCover {
+                width: 1,
+                height: 1,
+                rgba: "AAAAAAAA".into()
+            }
+            .pixels()
+            .is_none()
+        );
+    }
 
     #[test]
     fn local_track_labels_fit_a_single_line_at_utf8_boundaries() {

@@ -1246,8 +1246,9 @@ fn observation(
             id,
             status,
             labels,
+            cover,
         } => {
-            let _ = session.set_queue_preparation_with_labels(epochs, &id, status, labels);
+            let _ = session.set_queue_preparation_with_cover(epochs, &id, status, labels, cover);
         }
         Event::Ready {
             epochs,
