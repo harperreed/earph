@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T01:50:22.272Z",
-  "headline": "Try the Mac preview with your own music. It shows cover art when Earph opens a track with an embedded picture.",
-  "focus": "Open Music in the Mac preview and drop a folder onto the queue. Seven songs played in order through a silent virtual output. Six manual changes also played the chosen song. The Bluetooth headphone check still needs a real listen.",
+  "updated_at": "2026-11-27T01:54:09.636Z",
+  "headline": "The Mac preview plays music through speakers.",
+  "focus": "A listener tried the downloadable Mac preview and confirmed that music played through the speakers. To try your own music, drop a folder onto the queue and choose a song. The Bluetooth headphone skip check is still open.",
   "summary": "Earph shows a track’s embedded title, artist and cover when it opens the track. The inspector shows where the player changes sample rate and which filters ran. Earph cannot yet play DSD to a real DAC. Eleven of 18 work packages are complete.",
   "task_states": {
     "T01": "done",
@@ -869,6 +869,10 @@
     }
   ],
   "verified": [
+    {
+      "title": "A listener heard the Mac preview through speakers",
+      "detail": "This was a listening report. The seven-song and six-track-change software checks used a silent virtual output. A Bluetooth headphone test and a physical frame count remain open."
+    },
     {
       "title": "The selected title followed each of six Mac track changes",
       "detail": "The same packaged owner played Juniper Road and Red Kite. Each selected table row in the matching Mac test window showed the right title. This covered the virtual output. The Bluetooth skip count remains unknown."
@@ -1843,6 +1847,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Speaker playback confirmed on the Mac preview",
+      "detail": "A listener reported that the preview plays through speakers. The release catalog still has 35 of 59 requirements and 25 of 41 scenarios passing."
+    },
     {
       "title": "The Mac preview played seven songs and followed six manual track changes",
       "detail": "The packaged player played seven tagged FLACs in order through a silent virtual output. The Mac controller then alternated between two tracks six times. A matching test window showed the selected title each time. Physical headphones still need a listening check."
