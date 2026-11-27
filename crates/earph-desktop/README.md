@@ -253,7 +253,13 @@ Open the connection settings. Choose **Use a paired Music Assistant server**. On
 
 Choose **Read paired servers**, then select the stored public identity for the server address you enter. If this window started an idle Engine, choose **Stop this idle Engine for setup**. Wait for its exit. Choose **Start Engine with paired server**. The window keeps this selection until you close it.
 
-After the Engine confirms its Sendspin capability, select and approve an output. Choose **Join configured Sendspin server** to connect. An active or externally started Engine keeps its existing configuration. Pair new servers with the existing CLI.
+After the Engine confirms its Sendspin capability, select and approve an output. Choose **Join configured Sendspin server** to connect. An active or externally started Engine keeps its existing configuration.
+
+For a new server, open **First-time Music Assistant pairing** in Connect.
+On macOS, choose the existing unlocked keychain you want to use.
+The guide shows the packaged CLI commands for this window’s runtime and store.
+Run them in a private terminal. Enter the permanent secret token in Music Assistant’s player setup while `pair` waits.
+After the CLI confirms pairing, return to **Read paired servers** and select that server.
 
 The private-store qualifier seeds two synthetic identities and exercises the same desktop bridge. Its three arguments are absolute paths to the Engine, credential helper and compiled `native_bridge` test executable. It creates a private keychain or a private Secret Service and keeps the output closed.
 

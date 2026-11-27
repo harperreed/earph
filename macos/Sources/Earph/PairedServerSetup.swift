@@ -13,12 +13,22 @@ struct PairedServerSetup: View {
     @State private var listedRuntime: String?
     @State private var readID: String?
     var body: some View {
+        Section {
+            DisclosureGroup("First-time Music Assistant pairing") {
+                FirstPairingInstructions(
+                    client: Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("earph"),
+                    runtime: store.runtime, keychain: keychain
+                )
+            }
+        }
         Section("Use a paired Music Assistant server") {
             Button("Choose existing keychain…") {
                 let panel = NSOpenPanel()
                 panel.canChooseDirectories = false
                 panel.allowsMultipleSelection = false
                 panel.prompt = "Use Keychain"
+                panel.directoryURL = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)
+                    .first?.appendingPathComponent("Keychains", isDirectory: true)
                 if panel.runModal() == .OK {
                     keychain = panel.url
                     selected = nil
@@ -67,5 +77,41 @@ struct PairedServerSetup: View {
                 Text("The Engine is configured. Choose an output and use Join configured Sendspin server to connect.")
             }
         }
+    }
+}
+
+struct FirstPairingInstructions: View {
+    let client: URL?
+    let runtime: String
+    let keychain: URL?
+
+    private func shellPath(_ path: String) -> String? {
+        guard path.hasPrefix("/"), path.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let keychain {
+                if let client = client.flatMap({ shellPath($0.path) }),
+                   let runtime = shellPath(runtime), let store = shellPath(keychain.path) {
+                    let command = "\(client) --runtime \(runtime) \\\n  --credential-store \(store) \\\n  sendspin"
+                    Text("Open Terminal. Run each command in order with the keychain you selected.")
+                    Text("Create a player identity once. If Earph says it already exists, continue with the next command.")
+                    Text(verbatim: "\(command) init").font(.body.monospaced()).textSelection(.enabled)
+                    Text("Show the player’s permanent secret token in your private terminal.")
+                    Text(verbatim: "\(command) token").font(.body.monospaced()).textSelection(.enabled)
+                    Text("Replace SERVER-IP with your Music Assistant server’s numeric IP address. Use its own port and path if they differ.")
+                    Text(verbatim: "\(command) pair --server 'ws://SERVER-IP:8927/sendspin'").font(.body.monospaced()).textSelection(.enabled)
+                    Text("While pair waits, enter the permanent secret token only in Music Assistant’s player setup.")
+                    Text("When the terminal reports paired, choose Read paired servers below and select that server.")
+                } else {
+                    Text("Use the packaged Earph app and an absolute runtime and keychain path to see the commands.")
+                }
+            } else {
+                Text("Choose an existing unlocked keychain below. If you use your login keychain, choose login.keychain-db in your Library/Keychains folder. Earph will show commands for the file you select.")
+            }
+        }
+        .lineLimit(nil)
     }
 }
