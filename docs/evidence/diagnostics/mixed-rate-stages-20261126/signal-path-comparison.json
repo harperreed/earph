@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-26",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "OBS-01",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "source_commit": "46d27b9ff3d9fae7e4e4fe6b03faa37f43b56b21",
+  "scope": "A private Linux window read the committed mixed-rate graph after the local source entered muted buffering. The inspector showed each authored node in its compiled stage. An explicit unmute command let the source drain to the file sink.",
+  "previous_record": {
+    "path": "docs/evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
+    "sha256": "45cacc28dd0ac8264b1ab76fc24f58731db55427b2b91ba756df617113b7d928"
+  },
+  "graph_fixture": {
+    "path": "fixtures/contracts/mixed-rate-inspector-graph.json",
+    "sha256": "796eb3860c1bf1a69170a1a344c54b3627a513a85b247a0cab2e1b3164d67159"
+  },
+  "expected_stage_facts": {
+    "path": "fixtures/contracts/mixed-rate-inspector-timing.json",
+    "sha256": "694face7ee8b1334050199e7c8e44b46a9f54cba89b67c89ca6359cd1172a897"
+  },
+  "linux": {
+    "executable_sha256": {
+      "earph-desktop": "a124f2b98a24dda31e8f7c73c2e3caa0373756ff766eaa564e8d1092fe375fd6",
+      "earph-engine": "8f58de22525395b3724d15f81c88b9544d4ad76b6854cd4129d68bf3b58c272d"
+    },
+    "signal_path": [
+      "The standard Read diagnostic signal path button issued the ordinary query and the supplemental query. The painted compiler report equaled the complete resolved object from a separate signal_path.stages query.",
+      "Stage 1 showed the explicit bypass. Stage 4 showed PEQ, a three-frame delay at 48 kHz, linear gain 0.5, output and their implementation versions. The two converters reported both clock domains and their algorithm version.",
+      "The only converter delay available was the library output delay, 117 frames at 44.1 kHz and 139 at 48 kHz. Aggregate latency remained unknown.",
+      "The prepared preview equaled the active graph.inspect result. The final processing observation reported the same graph hash."
+    ],
+    "signed16_stereo_source_frames": 1319,
+    "source_wav_sha256": "a594908340a639b88ec7b1ff38f86577e612dbb9c17eb357b509b72d2627b80c",
+    "graph_hash": "e15b2cb02b7fd0059941578b44cb3e8ed04326fef00370af3b2669f158496661",
+    "submitted_frames": 2868,
+    "consumed_frames": 2868,
+    "consumption_basis": "alsa_client_estimate",
+    "capture_bytes": 11472,
+    "capture_sha256": "59bf27f1eb81ea69f8f23739346ddd4d7e1a16e2530403fa80dc4aed1220eee0",
+    "capture_comparison": "All bytes equal the prior mixed-rate capture. The backend used the ALSA file plugin over null in a private network, display and device namespace.",
+    "retained_log_sha256": {
+      "gui-mixed-full.json": "d7ccdf9749ada5ecde91ed7ce68bf3e4a6a0dd3b8462a3b0d3555ab6756a0dc6",
+      "detailed-mixed.json": "941caf70acd38de781223c14a79b5217e0d295bfdfbeb2c8259d541c500dd72b",
+      "api-mixed.json": "c9b94871a113a818df4fc60fae6a550d733689e549f7e888f0dae9c0581051c2",
+      "graph-mixed.json": "9d04c1fcf6947d4f7e7ea06579070bec9c5c9aa06072dafbba789ce0ef5c98b2",
+      "preview-mixed.json": "045b89d2d66d0fa90132046a747d0d4375daf48c8840f0b97d0e17bfb7877573",
+      "state-finished.json": "a6cae6de6f3a086496bddde7819320966668b52c3c686c2fe37c836fa4e66a2b"
+    },
+    "requested": {
+      "muted": true,
+      "software_gain_db": -72.0
+    },
+    "resolved_transformations": [
+      "integer_to_float64",
+      "src",
+      "src",
+      "peq",
+      "delay",
+      "gain",
+      "bounded_iir_truncation",
+      "software_volume",
+      "quantization"
+    ],
+    "conversion_reasons": [
+      "float64_graph_processing",
+      "authored_graph_node",
+      "authored_graph_node",
+      "integer_native_output"
+    ],
+    "observed_backend": {
+      "backend": "alsa",
+      "client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "device_format": null,
+      "measurement_boundary": "alsa_client_negotiation",
+      "preservation": "unverified"
+    },
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ],
+    "operator_observation": "The first attempt lost a transient accessibility node during the transition to muted buffering. The final operator waited for the visible Preparing playback label before selecting the inspector. The desktop exited successfully."
+  },
+  "native_mac": {
+    "tests": [
+      "All 18 rate compiler cases passed, including two converters and a separate middle island running at 44.1 kHz.",
+      "The real graph preparation service and typed Session returned the committed stage fixture. Removing supplementary fields produced the complete standard report at that cut.",
+      "Nine egui diagnostics widget cases passed. The Swift presentation fixture checked the same recorded stage facts. Four-crate strict all-target Clippy passed.",
+      "A retained previous owner returned CAPABILITY_UNSUPPORTED for an unknown method. A real owner decoder produced that exact error for the GUI regression. The fix kept the GUI connected, preserved the ordinary report and retired the completed read."
+    ],
+    "retained_log_sha256": {
+      "mac-red.log": "a39bc99256dca56d019573305d9d56d878060780d867302d695da7f3b9b9abfd",
+      "mac-facts-green.log": "b005442317cbbe410e5e9053deff16e867661e3e7f9a819668ae057db2c806a5",
+      "mac-views.log": "e70ab7fbca2b0573f34e3dfdefb46fecc53a02615f2f34d4ba9cedc97becc606",
+      "legacy-red.log": "1aba9eab4caedaddf2d2f177f2509bbbc0a17ee8c751e3494c015d3a91784c19",
+      "mac-legacy-green.log": "65ead8f8eed75b0248602515b354bffe7fbcecaef3901f7392819a4dc6d64e72",
+      "mac-final-lint.log": "6b2cb696b6c8a926cdc2e6e6bfcdafc55400aa8f4f1c3f78f469a72ad7149c67"
+    },
+    "log_scope": "Each hash identifies its original run. The compiler and widget logs also contain subsequent staging errors. The final log records the successful Swift and strict Clippy runs after the sparse checkout received its required fixture."
+  },
+  "limits": "Node details describe the compiled schedule. Counters and captured PCM apply to this software sink. The native Swift check exercised presentation. No physical-device or downstream acoustic measurements were taken."
+}
