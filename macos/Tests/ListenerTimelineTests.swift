@@ -6,13 +6,16 @@ import Foundation
 struct ListenerTimelineTests {
     static func main() throws {
         func observation(source: String = "local_file", boundsID: String = "track",
-                         audibleID: String = "track", total: UInt64 = 960_000) throws -> NativeSnapshot {
+                         audibleID: String = "track", total: UInt64 = 960_000,
+                         token: String = "first", stream: UInt64 = 2) throws -> NativeSnapshot {
             let status: JSONValue = .object(["format": .object(["sample_rate_hz": .uint(48_000)])])
             return try NativeSnapshot(json: JSONValue.object([
-                "version": .uint(1), "basis_token": .string("observed"),
+                "version": .uint(1), "basis_token": .string(token),
                 "flags": .object(["control_edit_available": .bool(true),
                                   "seek_bounds": .object(["entry_id": .string(boundsID), "total_frames": .uint(total)])]),
-                "state": .object(["source": .string(source), "active_entry_id": .string("track"),
+                "state": .object(["owner_id": .string("owner"), "zone_id": .string("zone"), "session_id": .string("session"),
+                                  "epochs": .object(["session": .uint(1), "stream": .uint(stream)]),
+                                  "revision": .uint(27), "device_epoch": .uint(4), "graph_epoch": .uint(1), "source": .string(source), "active_entry_id": .string("track"),
                                   "playback": .object(["source_entry_id": .string("track"),
                                                        "audible_entry_id": .string(audibleID),
                                                        "audible_source_position_frames": .uint(240_000)])]),
@@ -20,7 +23,12 @@ struct ListenerTimelineTests {
             ]).encoded())
         }
 
-        let timeline = try PlaybackTimeline(observation())!
+        let initial = try observation()
+        let refreshed = try observation(token: "fresh-500")
+        let replaced = try observation(token: "fresh-501", stream: 3)
+        precondition(PlaybackTimeline.seekCommand(at: 0.25, began: initial, current: refreshed) == LocalSeekUnit.pcmFrames.command(240_000))
+        precondition(PlaybackTimeline.seekCommand(at: 0.25, began: initial, current: replaced) == nil)
+        let timeline = PlaybackTimeline(initial)!
         precondition(timeline.elapsed == "0:05" && timeline.duration == "0:20")
         precondition(timeline.fraction == 0.25)
         precondition(timeline.seekCommand(at: 0.25) == LocalSeekUnit.pcmFrames.command(240_000))

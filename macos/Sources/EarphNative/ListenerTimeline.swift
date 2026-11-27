@@ -1,5 +1,5 @@
 // ABOUTME: Shows the audible song position with the standard Mac slider.
-// ABOUTME: Submits one seek against the observation that began the gesture.
+// ABOUTME: Submits one seek when the engine still owns the track that the listener began scrubbing.
 import SwiftUI
 
 struct ListenerTimeline: View {
@@ -31,7 +31,11 @@ struct ListenerTimeline: View {
             return
         }
         defer { captured = nil; draft = nil }
-        guard let captured, let draft, let command = PlaybackTimeline(captured)?.seekCommand(at: draft) else { return }
-        store.send("control_edit", fields: ["command": command], captured: captured)
+        guard let captured, let draft, let current = store.snapshot else { return }
+        guard let command = PlaybackTimeline.seekCommand(at: draft, began: captured, current: current) else {
+            store.error = "Playback changed while you were seeking. Choose the position again."
+            return
+        }
+        store.send("control_edit", fields: ["command": command], captured: current)
     }
 }

@@ -29,6 +29,17 @@ struct PlaybackTimeline {
     func time(at fraction: Double) -> String? { frame(at: fraction).map(time) }
     func seekCommand(at fraction: Double) -> JSONValue? { frame(at: fraction).map(LocalSeekUnit.pcmFrames.command) }
 
+    static func seekCommand(at fraction: Double, began: NativeSnapshot, current: NativeSnapshot) -> JSONValue? {
+        // Render tokens expire while the thumb is held. Require the same engine context before using a fresh token.
+        let context = ["owner_id", "zone_id", "session_id", "revision", "epochs", "output", "device_epoch", "graph_epoch", "active_entry_id"]
+        guard began.state["owner_id"].string != nil, began.state["session_id"].string != nil,
+              current.flag("control_edit_available"), current.root["basis_token"].string != nil,
+              context.allSatisfy({ began.state[$0] == current.state[$0] }),
+              let original = PlaybackTimeline(began), let latest = PlaybackTimeline(current),
+              original.total == latest.total, original.rate == latest.rate else { return nil }
+        return latest.seekCommand(at: fraction)
+    }
+
     private func frame(at fraction: Double) -> UInt64? {
         guard fraction.isFinite, (0...1).contains(fraction) else { return nil }
         let frame = fraction * Double(total)
