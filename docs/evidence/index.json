@@ -912,6 +912,10 @@
       {
         "record": "docs/evidence/sendspin/fir-preview-linux-20261127.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/fir-application-linux-20261127.json",
+        "scope": "scoped"
       }
     ],
     "SRC-04": [
@@ -4023,6 +4027,10 @@
       },
       {
         "record": "docs/evidence/sendspin/fir-preview-linux-20261127.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/fir-application-linux-20261127.json",
         "scope": "scoped"
       }
     ],

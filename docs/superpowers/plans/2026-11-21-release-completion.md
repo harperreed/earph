@@ -51,7 +51,7 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - Both Mac Signal views displayed received and output PCM during recorded Music Assistant playback. At stream end they kept only the still-open output. Reconnect and retirement removed both readings. The native listener also recognized the MacBook’s built-in speaker terminal during discovery. [Rendered Mac checks](../../evidence/desktop/macos-sendspin-signal-20261127/observations.json) · [Packaged preview](../../evidence/desktop/macos-sendspin-signal-20261127/package.json)
 
-- Earph previewed a same-rate FIR filter during Sendspin playback. All 43,200 patterned stereo frames matched the source on a private Linux output. Applying the filter during playback remains open. [Live preview and stream restart](../../evidence/sendspin/fir-preview-linux-20261127.json)
+- A Linux player applied a FIR filter during a Sendspin stream. All 43,200 stereo frames matched the expected half-volume result. The player told the server about the filter delay and reported the exact clipping count in a separate trial. Synchronization across physical devices remains open. [Live filter and stream restart](../../evidence/sendspin/fir-application-linux-20261127.json)
 
 - Open **First-time Music Assistant pairing** in Connect to get the terminal commands for this player. After Music Assistant confirms pairing, return to **Read paired servers**. Pairing entirely inside the window remains open. [Desktop setup guide checks](../../evidence/desktop/first-pairing-terminal-guide-20261126.json)
 
