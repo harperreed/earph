@@ -1,0 +1,220 @@
+{
+  "binding": {
+    "device_epoch": 1,
+    "epochs": {
+      "session": 1,
+      "stream": 1
+    },
+    "event_sequence": 14,
+    "graph_epoch": 1,
+    "monotonic_ns": 17204992250,
+    "owner_id": "o-41-18eba36691c9b1c7-0",
+    "revision": 9,
+    "session_id": "inspector-live",
+    "zone_id": "main"
+  },
+  "report": {
+    "cut": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "event_sequence": 14,
+      "graph_epoch": 1,
+      "monotonic_ns": 17204992250,
+      "revision": 9
+    },
+    "observed": {
+      "backend": {
+        "backend": "alsa",
+        "client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "device_format": null,
+        "measurement_boundary": "alsa_client_negotiation",
+        "preservation": "unverified"
+      },
+      "modified": false,
+      "playback_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "protective_alteration": "none",
+      "sample_epochs": null,
+      "sample_monotonic_ns": null
+    },
+    "requested": {
+      "gain_ramp_frames": 0,
+      "graph_configured": true,
+      "hardware_cap_db": null,
+      "muted": true,
+      "output": {
+        "backend": "alsa",
+        "buffer_frames": 256,
+        "fidelity": "compatible_conversion",
+        "period_frames": 64,
+        "route": "system",
+        "volume_mode": "software"
+      },
+      "software_cap_db": 0.0,
+      "software_gain_db": -18.0,
+      "software_gain_zero": false,
+      "source": "local_file"
+    },
+    "resolved": {
+      "compiled_nodes": [
+        {
+          "alias": 1,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "input",
+          "path_latency_frames": 0
+        },
+        {
+          "alias": 2,
+          "bypass": true,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "bypass",
+          "path_latency_frames": 0
+        },
+        {
+          "alias": 3,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-peq-rbj-tdf2-modal-interval-v1",
+          "kind": "peq",
+          "path_latency_frames": 0
+        },
+        {
+          "alias": 4,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "delay",
+          "path_latency_frames": 3
+        },
+        {
+          "alias": 5,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": 0.5,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "gain",
+          "path_latency_frames": 3
+        },
+        {
+          "alias": 6,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "output",
+          "path_latency_frames": 3
+        }
+      ],
+      "conversions": [
+        {
+          "dither": null,
+          "kind": "sample_format",
+          "reason": "float64_graph_processing"
+        },
+        {
+          "dither": "none_by_quantization_policy",
+          "kind": "sample_format",
+          "reason": "integer_native_output"
+        }
+      ],
+      "native_output_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "nodes_unavailable_reason": null,
+      "preparation_epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "preparation_revision": 7,
+      "preservation": "process_float64",
+      "processing_input_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "processing_output_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "required_headroom_db": 12.975593727954202,
+      "source_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "timing": {
+        "kind": "same_rate",
+        "latency_frames": 3,
+        "sample_rate_hz": 48000,
+        "tail_frames": 272
+      },
+      "transformations": [
+        "integer_to_float64",
+        "peq",
+        "delay",
+        "gain",
+        "bounded_iir_truncation",
+        "software_volume",
+        "quantization"
+      ]
+    },
+    "schema_version": 1,
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ]
+  }
+}

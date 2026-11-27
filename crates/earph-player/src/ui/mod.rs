@@ -400,7 +400,10 @@ impl Render for PlayerView {
             desk = desk.child(palettes::playlist(player, &theme, rect, cx));
         }
         if let Some(rect) = layout.signal {
-            desk = desk.child(palettes::signal(player, &theme, rect, cx));
+            desk = desk.child(match self.engine.as_ref() {
+                Some(engine) => palettes::live_signal(engine.signal_rows(), rect, &theme, cx),
+                None => palettes::signal(player, &theme, rect, cx),
+            });
         }
         if let Some(rect) = layout.output {
             desk = desk.child(palettes::output(player, &theme, rect, cx));

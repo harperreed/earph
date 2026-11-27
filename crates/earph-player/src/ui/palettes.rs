@@ -422,6 +422,26 @@ fn eq_editor(player: &Player, theme: &Theme, cx: &mut Context<PlayerView>) -> Di
         )
 }
 
+pub fn live_signal(
+    observations: Vec<(&'static str, String)>,
+    rect: Rect,
+    theme: &Theme,
+    cx: &mut Context<PlayerView>,
+) -> Div {
+    let mut palette = palette_frame("Signal", "signal", Palette::Signal, rect, theme, cx);
+    for (label, value) in observations {
+        palette = palette.child(
+            row(theme)
+                .when(label == "Output client", |item| {
+                    item.debug_selector(|| "observed-signal-output".into())
+                })
+                .child(div().text_color(theme.sub).child(label))
+                .child(div().flex_1().text_right().child(value)),
+        );
+    }
+    palette
+}
+
 /// The 320 × 300 signal palette; 320 × 552 with the EQ editor open.
 pub fn signal(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<PlayerView>) -> Div {
     let (top, bottom) = Stage::ALL.split_at(3);

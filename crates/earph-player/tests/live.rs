@@ -135,6 +135,20 @@ fn switch_while_playing(cx: &mut TestAppContext) {
     let endpoint = std::env::var("EARPH_TEST_HEADPHONES").unwrap();
     let capture = std::path::PathBuf::from(std::env::var_os("EARPH_TEST_CAPTURE").unwrap());
     wait(&view, cx, |p| p.playing && p.output_setup.can_edit);
+    click(cx, "palette-signal");
+    assert!(
+        view.read_with(cx, |view, _| view.player.signal_open),
+        "a listener can open Signal during playback"
+    );
+    assert!(
+        cx.debug_bounds("observed-signal-output").is_some(),
+        "Signal shows the observed output"
+    );
+    assert!(
+        cx.debug_bounds("switch-bit-perfect").is_none(),
+        "a demo switch must not appear during playback"
+    );
+    click(cx, "palette-signal");
     click(cx, "palette-output");
     wait(&view, cx, |p| {
         p.output_setup.devices.len() == 1 && p.output_setup.can_edit

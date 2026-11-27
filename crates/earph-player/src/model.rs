@@ -255,8 +255,8 @@ impl Action {
                 | Self::OpenCommands
                 | Self::CloseCommands
                 | Self::ToggleCollapsed
-                | Self::TogglePalette(Palette::Playlist | Palette::Output)
-                | Self::SetPalette(Palette::Playlist | Palette::Output, _)
+                | Self::TogglePalette(_)
+                | Self::SetPalette(_, _)
                 | Self::CloseEditor
         )
     }

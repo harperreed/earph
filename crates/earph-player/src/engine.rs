@@ -255,6 +255,79 @@ impl Engine {
             .map_err(|e| format!("Engine action unavailable: {e}"))
     }
 
+    /// The current owner snapshot supplies each fact independently; the queue only names the active entry.
+    pub(crate) fn signal_rows(&self) -> Vec<(&'static str, String)> {
+        let snapshot = &self.snapshot;
+        let state = &snapshot["state"];
+        if snapshot["flags"]["connected"] != true || state["owner_id"].as_str().is_none() {
+            return vec![("Signal", "Waiting for the audio engine".into())];
+        }
+        if state["session_id"].as_str().is_none() || state["source"].is_null() {
+            return vec![("Source", "No active source".into())];
+        }
+        if !matches!(
+            state["transport"].as_str(),
+            Some("playing" | "buffering" | "draining")
+        ) {
+            return vec![("Output", "No active output reading".into())];
+        }
+        let active = state["active_entry_id"].as_str();
+        let local = state["source"] == "local_file";
+        let source = match state["source"].as_str() {
+            Some("local_file") => active
+                .filter(|_| snapshot["flags"]["queue_stale"] != true)
+                .and_then(|id| entries(snapshot).iter().find(|row| row["id"] == id))
+                .and_then(|row| row["path"].as_str())
+                .and_then(|path| Path::new(path).file_name())
+                .and_then(|name| name.to_str())
+                .unwrap_or("Local file"),
+            Some("sendspin") => "Sendspin",
+            Some("http_flac") => "Network stream",
+            _ => "Unknown",
+        };
+        let mut rows = vec![("Source", source.to_owned())];
+        let playback =
+            if local && active.is_some() && state["playback"]["source_entry_id"].as_str() == active
+            {
+                &state["playback"]
+            } else if state["source"] == "http_flac" {
+                &state["network_playback"]
+            } else {
+                &Value::Null
+            };
+        if let Some(format) = signal_format(&playback["format"]) {
+            rows.push(("Source PCM", format));
+        }
+        let graph = &playback["processing"];
+        let processing = if graph["graph_hash"].is_string() {
+            graph["latency_frames"].as_u64().map_or_else(
+                || "Active graph · total delay unknown".into(),
+                |frames| format!("Active graph · calculated delay {frames} frames"),
+            )
+        } else if playback.is_object() && playback.get("processing").is_some() {
+            "No active DSP graph".into()
+        } else {
+            "Unknown".into()
+        };
+        rows.push(("Processing", processing));
+        let backend = &playback["backend"];
+        if let Some(format) = signal_format(&backend["client_format"]) {
+            let api = match backend["backend"].as_str() {
+                Some("alsa") => "ALSA",
+                Some("core_audio") => "Core Audio",
+                _ => "Audio",
+            };
+            rows.push(("Output client", format!("{api} · {format}")));
+        } else {
+            rows.push(("Output", "No current reading".into()));
+        }
+        rows.push((
+            "Device format",
+            signal_format(&backend["device_format"]).unwrap_or_else(|| "Unknown".into()),
+        ));
+        rows
+    }
+
     pub fn queue_context(&self) -> Value {
         self_context(&self.snapshot)
     }
@@ -437,6 +510,24 @@ fn self_context(snapshot: &Value) -> Value {
     ])
 }
 
+fn signal_format(format: &Value) -> Option<String> {
+    let hz = format["sample_rate_hz"].as_f64()?;
+    let layout = match &format["channels"] {
+        v if v == "stereo" || v == 2 => "stereo".into(),
+        v if v == "mono" || v == 1 => "mono".into(),
+        v => format!("{} channels", v.as_u64()?),
+    };
+    let representation = match format["representation"].as_str()? {
+        "signed16" => "16-bit",
+        "signed24" => "24-bit",
+        "signed32" => "32-bit",
+        "float32" => "Float32",
+        "float64" => "Float64",
+        _ => return None,
+    };
+    Some(format!("{hz} Hz · {layout} · {representation}"))
+}
+
 fn entries(snapshot: &Value) -> &[Value] {
     snapshot["queue"]["entries"]
         .as_array()
@@ -447,6 +538,37 @@ fn entries(snapshot: &Value) -> &[Value] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_terminal_transport_cannot_present_the_last_pcm_backend_as_open() {
+        let state: Value = serde_json::from_str(include_str!(
+            "../../../macos/Tests/fixtures/listener-signal-state.json"
+        ))
+        .unwrap();
+        let mut engine = Engine {
+            actions: None,
+            finished: mpsc::channel().1,
+            latest: Default::default(),
+            snapshot: json!({"state":state,"flags":{"connected":true}}),
+        };
+        assert!(
+            engine
+                .signal_rows()
+                .iter()
+                .any(|(label, value)| *label == "Output client"
+                    && value.contains("ALSA")
+                    && value.contains("48000 Hz"))
+        );
+        for transport in ["failed", "suspended", "reconfiguring"] {
+            engine.snapshot["state"]["transport"] = json!(transport);
+            assert!(
+                engine
+                    .signal_rows()
+                    .iter()
+                    .all(|(label, _)| *label != "Output client")
+            );
+        }
+    }
+
     #[test]
     fn a_normal_launch_uses_the_private_runtime_and_packaged_engine() {
         let bridge = Path::new("/app/earph-player-bridge");

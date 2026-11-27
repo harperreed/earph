@@ -1,9 +1,68 @@
-// ABOUTME: Shows the signal path measured for the current track, device and processing graph.
+// ABOUTME: Separates observed playback formats from calculated graph steps in the listener.
 // ABOUTME: Refreshes the diagnostic read once when playback moves to a different signal path.
+import Foundation
+
+struct ListenerSignalSummary {
+    let source: String
+    let processing: String
+    let output: String
+    let device: String
+
+    init(read: JSONValue, filename: String?, state: JSONValue) {
+        let report = read["report"]
+        let requested = report["requested"]
+        let resolved = report["resolved"]
+        let kind = requested["source"].string
+        let active = kind != nil && state["source"].string == kind
+            && state["owner_id"].string != nil && state["owner_id"] == read["binding"]["owner_id"]
+            && state["session_id"].string != nil && state["session_id"] == read["binding"]["session_id"]
+            && ["playing", "buffering", "draining"].contains(state["transport"].string ?? "")
+        let hasLiveObservation: Bool
+        switch kind {
+        case "local_file": hasLiveObservation = state["active_entry_id"].string != nil
+            && state["playback"]["source_entry_id"] == state["active_entry_id"]
+        case "http_flac": hasLiveObservation = state["network_playback"] != .null
+        default: hasLiveObservation = false
+        }
+        // The owner can retain observed formats after Stop. A current report alone does not open an output.
+        let observed = active && hasLiveObservation ? report["observed"] : .null
+        let backend = observed["backend"]
+        switch kind {
+        case "local_file": source = [filename ?? "Local file", SignalPathFormats.describe(observed["playback_format"])].joined(separator: " · ")
+        case "http_flac": source = "Network stream · " + SignalPathFormats.describe(observed["playback_format"])
+        case "sendspin": source = "Sendspin · " + SignalPathFormats.describe(observed["playback_format"])
+        case nil: source = "No active source"
+        default: source = "Unknown source"
+        }
+        if !active { processing = "No active processing reading" }
+        else if resolved != .null {
+            let names = ["peq": "Equalizer", "convolution": "FIR filter", "src": "Sample-rate conversion",
+                         "delay": "Delay", "gain": "Gain", "matrix": "Channel mix", "sum": "Mix",
+                         "integer_to_float64": "Float conversion", "software_volume": "Software volume",
+                         "quantization": "Quantization", "compensation": "Delay compensation",
+                         "bounded_iir_truncation": "Bounded filter tail", "backend_adapter_conversion": "Output conversion"]
+            let steps = resolved["transformations"].array.compactMap { $0.string }.map { names[$0] ?? "Other processing" }
+            let timing = resolved["timing"]
+            let delay = timing["kind"].string == "same_rate" ? timing["latency_frames"].uint : nil
+            let timingText = delay.map { "Calculated delay: \($0) frames" } ?? "Total graph delay unknown"
+            processing = [steps.isEmpty ? "No graph transformations listed" : steps.joined(separator: " → "), timingText].joined(separator: "\n")
+        } else {
+            processing = requested["graph_configured"] == .bool(false) ? "No DSP graph configured" : "Compiled processing unknown"
+        }
+        if !active { output = "No active output reading" }
+        else if let name = backend["backend"].string {
+            let api = ["alsa": "ALSA", "core_audio": "Core Audio"][name] ?? "Audio backend"
+            output = "\(api) client · \(SignalPathFormats.describe(backend["client_format"]))"
+        } else { output = "Output format unknown" }
+        device = SignalPathFormats.describe(backend["device_format"])
+    }
+}
+
+#if canImport(SwiftUI)
 import SwiftUI
 
 struct ListenerSignalContext: Equatable {
-    private static let bindingFields = ["owner_id", "zone_id", "session_id", "epochs", "device_epoch", "graph_epoch"]
+    private static let bindingFields = ["owner_id", "zone_id", "session_id", "epochs", "device_epoch", "graph_epoch", "revision"]
     private let binding: [JSONValue]
     private let entry: JSONValue
     private let format: JSONValue
@@ -48,7 +107,9 @@ struct ListenerSignal: View {
                 Button("Refresh", systemImage: "arrow.clockwise") { read() }.disabled(!available)
             }
             if let firstEvent, let path = context?.currentRead(in: actions.snapshot, since: firstEvent) {
-                ScrollView { SignalPathView(read: path) }.frame(maxHeight: 310)
+                ScrollView {
+                    ListenerSignalReadView(read: path, filename: filename, state: actions.snapshot?.state ?? .null)
+                }.frame(maxHeight: 390)
             } else {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
             }
@@ -64,6 +125,15 @@ struct ListenerSignal: View {
         }
     }
 
+
+    private var filename: String? {
+        guard let snapshot = actions.snapshot, !snapshot.flag("queue_stale"),
+              snapshot.state["source"].string == "local_file",
+              let id = snapshot.state["active_entry_id"].string,
+              let path = snapshot.root["queue"]["entries"].array.first(where: { $0["id"].string == id })?["path"].string else { return nil }
+        return URL(fileURLWithPath: path).lastPathComponent
+    }
+
     private var notice: String {
         if !actions.flag("connected") { return "Connecting to the audio engine…" }
         if let error = actions.value("action_error").string { return error }
@@ -75,3 +145,32 @@ struct ListenerSignal: View {
 
     private func read() { requested = actions.command("diagnostic_action", method: "signal_path.get") }
 }
+
+struct ListenerSignalReadView: View {
+    let read: JSONValue
+    let filename: String?
+    let state: JSONValue
+
+    var body: some View {
+        let path = ListenerSignalSummary(read: read, filename: filename, state: state)
+        VStack(alignment: .leading, spacing: 10) {
+            item("Source", path.source)
+            item("Processing", path.processing)
+            item("Output", path.output)
+            item("Device format", path.device)
+            DisclosureGroup("Technical details") {
+                Text("The full report can retain the last observed formats after playback stops.")
+                    .font(.caption).foregroundStyle(.secondary)
+                SignalPathView(read: read)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+    }
+
+    private func item(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+#endif
