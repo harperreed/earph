@@ -287,7 +287,8 @@ Into Sendspin, `sources.sendspin.start` with `takeover: true` during local playb
 6. The worker opens the output for the Sendspin source. Sendspin owns the output. Unmute waits until the server knows the player.
 
 An outgoing HTTP or renderer source retires through its own retirement action at step 3, and the worker defers the Sendspin start until that retirement ends.
-An active pipeline owned by another local source prevents takeover. A renderer-owned graph retires with its source.
+A saved local graph prevents takeover while another source is active. Stop that source before joining Sendspin with its saved filter.
+A renderer-owned graph can retire with its source when the owner has no saved local graph.
 Sendspin cannot take over its own session: a second start fails with `SOURCE_BUSY` until the first connection is `disconnected`.
 A stop or a shutdown after either commit acts on the new session and cancels what the handover left pending.
 

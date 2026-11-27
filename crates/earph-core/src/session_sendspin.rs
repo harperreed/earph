@@ -145,24 +145,30 @@ impl Session {
                 "explicit takeover required",
             ));
         }
-        // A compatible saved filter can be installed once the new stream declares its format.
-        let outgoing_renderer = self
-            .network
-            .active
-            .as_ref()
-            .is_some_and(|source| self.renderer_owns_active_source(&source.binding));
         if self
             .graph
             .configured
             .as_ref()
             .is_some_and(|intent| !supports_graph(&intent.graph, intent.processing))
+        {
+            return Err(EngineError::new(
+                ErrorCode::FidelityPolicyConflict,
+                "Sendspin requires compatible same-rate processing",
+            ));
+        }
+        let outgoing_renderer = self
+            .network
+            .active
+            .as_ref()
+            .is_some_and(|source| self.renderer_owns_active_source(&source.binding));
+        if (self.state.source.is_some() && self.graph.configured.is_some())
             || (self.graph.active.is_some()
                 && !outgoing_renderer
                 && self.state.source != Some(SourceKind::Sendspin))
         {
             return Err(EngineError::new(
                 ErrorCode::FidelityPolicyConflict,
-                "Sendspin requires compatible same-rate processing",
+                "stop the current source before joining Sendspin with this filter",
             ));
         }
         let session_id = command.session_id.clone().ok_or(STALE)?;
