@@ -493,7 +493,8 @@
         "evidence/network/music-assistant-controls-linux-20261125.json",
         "evidence/network/music-assistant-event-teardown-linux-20261125.json",
         "evidence/network/ac15-linux-20261126/upnp-conformance.json",
-        "evidence/network/ac15-linux-20261126/controller-results.json"
+        "evidence/network/ac15-linux-20261126/controller-results.json",
+        "evidence/network/macos-selected-ssdp-20261126/verification.json"
       ]
     },
     {
@@ -2435,7 +2436,8 @@
         "evidence/network/music-assistant-controls-linux-20261125.json",
         "evidence/network/music-assistant-event-teardown-linux-20261125.json",
         "evidence/network/ac15-linux-20261126/upnp-conformance.json",
-        "evidence/network/ac15-linux-20261126/controller-results.json"
+        "evidence/network/ac15-linux-20261126/controller-results.json",
+        "evidence/network/macos-selected-ssdp-20261126/verification.json"
       ],
       "requirement_ids": [
         "SRC-01"

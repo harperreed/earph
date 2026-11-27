@@ -811,6 +811,10 @@
       {
         "record": "docs/evidence/network/ac15-linux-20261126/controller-results.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/macos-selected-ssdp-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "SRC-02": [
@@ -3935,6 +3939,10 @@
       {
         "record": "docs/evidence/network/ac15-linux-20261126/controller-results.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/macos-selected-ssdp-20261126/verification.json",
+        "scope": "scoped"
       }
     ],
     "AC-16": [
