@@ -476,7 +476,7 @@ fn live_output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Play
         .iter()
         .enumerate()
         .map(|(index, device)| {
-            let selected = setup.selected.as_deref() == Some(&device.endpoint);
+            let selected = setup.approved && setup.selected.as_deref() == Some(&device.endpoint);
             let endpoint = device.endpoint.clone();
             let context = player.engine_context.clone();
             row(theme)
@@ -529,17 +529,16 @@ fn live_output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Play
                 })
         })
         .collect::<Vec<_>>();
-    let selected_name = setup.selected.as_ref().map(|endpoint| {
-        setup
-            .devices
-            .iter()
-            .find(|device| &device.endpoint == endpoint)
-            .map_or(endpoint.as_str(), |device| device.name.as_str())
-    });
-    let footer_label = match (selected_name, setup.approved) {
-        (Some(name), true) => format!("Approved · {name}"),
-        (Some(name), false) => name.into(),
-        (None, _) => "Choose an output to play music".into(),
+    let footer_label = match setup.selected.as_deref().filter(|_| setup.approved) {
+        Some(endpoint) => {
+            let name = setup
+                .devices
+                .iter()
+                .find(|device| device.endpoint == endpoint)
+                .map_or(endpoint, |device| device.name.as_str());
+            format!("Output · {name}")
+        }
+        None => "Choose an output to play music".into(),
     };
     palette_frame("Output", "output", Palette::Output, rect, theme, cx)
         .child(
@@ -559,45 +558,27 @@ fn live_output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Play
                         .when(!setup.can_edit, |key| key.opacity(0.48)),
                 ),
         )
+        .when(!setup.notice.is_empty(), |frame| {
+            frame.child(
+                div()
+                    .id("output-notice")
+                    .max_h(px(72.0))
+                    .overflow_y_scroll()
+                    .px(px(12.0))
+                    .py(px(8.0))
+                    .text_color(theme.sub)
+                    .child(setup.notice.clone()),
+            )
+        })
         .child(
             div()
                 .id("output-list")
                 .flex_1()
                 .min_h(px(0.0))
                 .overflow_y_scroll()
-                .children(devices)
-                .when(!setup.notice.is_empty(), |list| {
-                    list.child(
-                        div()
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_color(theme.sub)
-                            .child(setup.notice.clone()),
-                    )
-                }),
+                .children(devices),
         )
-        .child(
-            footer()
-                .child(div().flex_1().min_w(px(0.0)).truncate().child(footer_label))
-                .when(selected_name.is_some() && !setup.approved, |footer| {
-                    footer.child(
-                        key(theme)
-                            .id("approve-output")
-                            .debug_selector(|| "approve-output".into())
-                            .px(px(8.0))
-                            .h(px(24.0))
-                            .child("Approve output")
-                            .when(setup.can_edit, |key| {
-                                key.cursor_pointer().on_click(super::parts::observed_click(
-                                    cx,
-                                    player,
-                                    Action::ApproveOutput,
-                                ))
-                            })
-                            .when(!setup.can_edit, |key| key.opacity(0.48)),
-                    )
-                }),
-        )
+        .child(footer().child(div().flex_1().min_w(px(0.0)).truncate().child(footer_label)))
 }
 
 /// The 320 × 244 output palette.

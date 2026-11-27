@@ -238,7 +238,6 @@ pub enum Action {
     SetDsdTransport(usize),
     SetDevice(usize),
     RefreshOutputs,
-    ApproveOutput,
     SelectBand(usize),
     PlayTrack(usize),
     OpenCommands,
@@ -690,7 +689,6 @@ impl Player {
             Action::OpenAbout => self.about_open = true,
             Action::CloseAbout => self.about_open = false,
             Action::RefreshOutputs
-            | Action::ApproveOutput
             | Action::SetFilter(_)
             | Action::SetModulator(_)
             | Action::SetRate(_)

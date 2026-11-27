@@ -387,6 +387,8 @@ pub enum Command {
     OwnerShutdown,
     #[serde(rename = "output.select")]
     OutputSelect { output: OutputConfiguration },
+    #[serde(rename = "output.choose")]
+    OutputChoose { output: OutputConfiguration },
     #[serde(rename = "output.consent")]
     OutputConsent {
         device_id: DeviceId,
@@ -734,7 +736,7 @@ impl CommandEnvelope {
         {
             crate::queue::validate_path(path)?;
         }
-        if let Command::OutputSelect { output } = &self.payload {
+        if let Command::OutputSelect { output } | Command::OutputChoose { output } = &self.payload {
             output.validate()?;
         }
         if let Command::DevicesInspect { endpoint, .. }

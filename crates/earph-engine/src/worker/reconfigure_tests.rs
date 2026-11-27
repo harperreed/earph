@@ -55,6 +55,29 @@ fn next_epoch(playback: &Playback) -> Settings {
 }
 
 #[test]
+fn a_failed_route_change_leaves_the_old_device_closed() {
+    let (mut playback, events, reader) = rate_change();
+    reader.try_iter().for_each(drop);
+    let mut settings = next_epoch(&playback);
+    // A Linux fixture cannot open the Core Audio backend.
+    settings.snapshot.output.as_mut().unwrap().backend =
+        earph_core::control::OutputBackend::CoreAudio;
+    let error = playback.change_output(settings, 0, &events).unwrap_err();
+    assert_eq!(error.code, ErrorCode::CapabilityUnsupported);
+    assert!(playback.output.suspend(playback.epochs()).is_err());
+    assert!(
+        !reader.try_iter().any(|event| matches!(
+            event,
+            Event::Item {
+                status: PreparationStatus::Failed { .. },
+                ..
+            }
+        )),
+        "an unavailable output must not invalidate the track"
+    );
+}
+
+#[test]
 fn a_cancel_while_the_output_is_closed_for_a_format_change_opens_no_output() {
     let (mut playback, events, receiver) = rate_change();
     assert!(!step_until(&mut playback, &events, closed).unwrap());

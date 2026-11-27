@@ -174,6 +174,7 @@ impl Engine {
         let setup = output_setup(&snapshot);
         // Discover once the owner is ready, including after a queue selection.
         let discover_when_ready = player.output_open
+            && snapshot["error"].is_null()
             && setup.can_edit
             && snapshot["discovery"]["owner_id"] != state["owner_id"]
             && (!player.output_setup.can_edit
@@ -189,7 +190,7 @@ impl Engine {
                 .map_or(endpoint, |device| device.name.as_str())
                 .to_owned();
             if state["output_consented"] != true {
-                label.push_str(" · approval needed");
+                label.push_str(" · choose in Output");
             }
             if state["muted"] == true {
                 label.push_str(" · muted");
@@ -285,30 +286,25 @@ impl Engine {
         {
             return Err("This output is unavailable. Refresh the list and choose again.".into());
         }
-        let output = json!({
-            "backend":native_backend(), "endpoint":endpoint, "route":"system",
-            "device_id":"player-output", "profile_id":"listening", "period_frames":64,
-            "buffer_frames":if cfg!(target_os = "macos") { 4096 } else { 256 },
-            "volume_mode":"software", "fidelity":"compatible_conversion"
-        });
+        let current = &self.snapshot["state"]["output"];
+        let output = if current["endpoint"] == endpoint
+            && current["backend"] == native_backend()
+            && current["route"] == "system"
+            && current["volume_mode"] == "software"
+        {
+            current.clone()
+        } else {
+            json!({
+                "backend":native_backend(), "endpoint":endpoint, "route":"system",
+                "device_id":"player-output", "profile_id":"listening", "period_frames":64,
+                "buffer_frames":if cfg!(target_os = "macos") { 4096 } else { 256 },
+                "volume_mode":"software", "fidelity":"compatible_conversion"
+            })
+        };
         self.send(
             json!({"kind":"control_edit","basis_token":self.snapshot["basis_token"],
-            "command":{"method":"output.select","output":output}}),
+            "command":{"method":"output.choose","output":output}}),
         )
-    }
-
-    fn approve_output(&self, player: &Player) -> Result<(), String> {
-        let output = &self.snapshot["state"]["output"];
-        if !player.output_setup.can_edit
-            || player.output_setup.approved
-            || !output["endpoint"].is_string()
-            || !output["device_id"].is_string()
-            || !output["profile_id"].is_string()
-        {
-            return Err("Choose an available output before approving audio.".into());
-        }
-        self.send(json!({"kind":"control_edit","basis_token":self.snapshot["basis_token"],
-            "command":{"method":"output.consent","device_id":output["device_id"],"profile_id":output["profile_id"]}}))
     }
 
     fn select_track(&self, index: usize) -> Result<(), String> {
@@ -339,7 +335,6 @@ impl Engine {
         };
         Some(match action {
             Action::RefreshOutputs => self.discover_outputs(),
-            Action::ApproveOutput => self.approve_output(player),
             Action::PlayPause if player.playing => self.send(json!({"kind":"control_edit","basis_token":token,"command":{"method":"sessions.pause"}})),
             Action::PlayPause => play(player.current),
             Action::PlayTrack(i) if player.needs_output() => self.select_track(i),
@@ -364,7 +359,11 @@ fn output_setup(snapshot: &Value) -> OutputSetup {
     let state = &snapshot["state"];
     if snapshot["flags"]["connected"] != true {
         return OutputSetup {
-            notice: "Connecting to the audio engine…".into(),
+            notice: snapshot["bridge_error"]
+                .as_str()
+                .or(snapshot["error"].as_str())
+                .unwrap_or("Connecting to the audio engine…")
+                .into(),
             ..Default::default()
         };
     }
@@ -373,7 +372,10 @@ fn output_setup(snapshot: &Value) -> OutputSetup {
         && discovery["owner_id"] == state["owner_id"]
         && discovery["backend"] == native_backend();
     let observation = &discovery["observation"];
-    let can_edit = snapshot["flags"]["control_edit_available"] == true;
+    let backends = snapshot["capabilities"]["devices"]["backends"].as_array();
+    let discoverable =
+        backends.is_some_and(|backends| backends.iter().any(|backend| backend == native_backend()));
+    let can_edit = discoverable && snapshot["flags"]["control_edit_available"] == true;
     let selected = state["output"]["endpoint"].as_str().map(str::to_owned);
     let mut setup = OutputSetup {
         selected,
@@ -414,8 +416,13 @@ fn output_setup(snapshot: &Value) -> OutputSetup {
             .as_str()
             .unwrap_or("Could not list outputs. Refresh to retry.")
             .into();
+    } else if backends.is_some() && !discoverable {
+        setup.notice = "This engine cannot list local audio outputs.".into();
     } else {
         setup.notice = "Finding outputs…".into();
+    }
+    if let Some(error) = snapshot["error"].as_str() {
+        setup.notice = error.to_owned();
     }
     setup
 }
@@ -479,6 +486,7 @@ mod tests {
     fn output_discovery_uses_only_selectable_endpoints_from_the_observed_owner() {
         let mut snapshot = json!({
             "flags":{"connected":true,"control_edit_available":true},
+            "capabilities":{"devices":{"backends":[native_backend()]}},
             "state":{"owner_id":"current"},
             "discovery":{"owner_id":"current","backend":native_backend(),"observation":{
                 "kind":"list", "complete":false, "devices":[
@@ -497,6 +505,10 @@ mod tests {
             }]
         );
         assert!(setup.notice.contains("Some outputs"));
+        assert!(setup.can_edit);
+        let caps = snapshot["capabilities"].take();
+        assert!(!output_setup(&snapshot).can_edit);
+        snapshot["capabilities"] = caps;
         snapshot["discovery"]["owner_id"] = json!("previous");
         assert!(output_setup(&snapshot).devices.is_empty());
         snapshot["discovery"]["owner_id"] = json!("current");
@@ -510,15 +522,16 @@ mod tests {
     }
 
     #[test]
-    fn selecting_a_speaker_and_approving_audio_use_separate_observed_actions() {
+    fn choosing_an_output_once_uses_the_rendered_endpoint_and_owner_basis() {
         let (actions, requests) = mpsc::sync_channel(2);
         let mut engine = Engine {
             actions: Some(actions),
             finished: mpsc::channel().1,
             latest: Default::default(),
             snapshot: json!({
-                "basis_token":"before-select", "flags":{"connected":true,"control_edit_available":true},
-                "state":{"owner_id":"owner"},
+                "basis_token":"playing", "flags":{"connected":true,"control_edit_available":true},
+            "capabilities":{"devices":{"backends":[native_backend()]}},
+                "state":{"owner_id":"owner","transport":"playing"},
                 "discovery":{"owner_id":"owner","backend":native_backend(),"observation":{
                     "kind":"list","complete":true,"devices":[{"endpoint":"sink","selection":{"backend":native_backend(),"endpoint":"sink"}}]
                 }}
@@ -526,26 +539,42 @@ mod tests {
         };
         let mut player = Player::empty();
         player.output_setup = output_setup(&engine.snapshot);
-        assert!(engine.approve_output(&player).is_err());
         assert!(engine.select_output(&player, "removed").is_err());
         engine.select_output(&player, "sink").unwrap();
-        let select = requests.try_recv().unwrap();
-        assert_eq!(select["basis_token"], "before-select");
-        assert_eq!(select["command"]["method"], "output.select");
-        assert_eq!(select["command"]["output"]["endpoint"], "sink");
+        let choose = requests.try_recv().unwrap();
+        assert_eq!(choose["kind"], "control_edit");
+        assert_eq!(choose["basis_token"], "playing");
+        assert_eq!(choose["command"]["method"], "output.choose");
+        assert_eq!(choose["command"]["output"]["endpoint"], "sink");
         assert!(requests.try_recv().is_err());
 
-        engine.snapshot["basis_token"] = json!("after-select");
-        engine.snapshot["state"]["output"] =
-            json!({"endpoint":"sink","device_id":"actual-device","profile_id":"actual-profile"});
+        engine.snapshot["basis_token"] = json!("restored");
+        engine.snapshot["state"]["output"] = json!({"backend":native_backend(),"endpoint":"sink","device_id":"restored-device","profile_id":"restored-profile",
+            "route":"system","period_frames":128,"buffer_frames":2048,"volume_mode":"software","fidelity":"compatible_conversion"});
         player.output_setup = output_setup(&engine.snapshot);
-        engine.approve_output(&player).unwrap();
+        engine.select_output(&player, "sink").unwrap();
+        let restored = requests.try_recv().unwrap();
+        assert_eq!(restored["basis_token"], "restored");
+        assert_eq!(restored["command"]["method"], "output.choose");
         assert_eq!(
-            requests.try_recv().unwrap(),
-            json!({"version":1,"kind":"control_edit","basis_token":"after-select",
-            "command":{"method":"output.consent","device_id":"actual-device","profile_id":"actual-profile"}})
+            restored["command"]["output"],
+            engine.snapshot["state"]["output"]
         );
         assert!(requests.try_recv().is_err());
+    }
+
+    #[test]
+    fn the_output_palette_shows_why_the_owner_refused_a_device() {
+        let snapshot = json!({
+            "flags":{"connected":true,"control_edit_available":true},
+            "capabilities":{"devices":{"backends":[native_backend()]}},
+            "state":{"owner_id":"owner"},
+            "error":"Headphones disconnected. Select an available output."
+        });
+        assert_eq!(
+            output_setup(&snapshot).notice,
+            snapshot["error"].as_str().unwrap()
+        );
     }
 
     #[test]
@@ -553,6 +582,7 @@ mod tests {
         let (actions, requests) = mpsc::sync_channel(3);
         let snapshot = json!({
             "flags":{"connected":true,"control_edit_available":true,"queue_edit_available":true},
+            "capabilities":{"devices":{"backends":[native_backend()]}},
             "state":{"owner_id":"owner","revision":4},
             "queue":{"selected":"first","entries":[{"id":"first"},{"id":"second"}]},
             "basis_token":"observed-state", "queue_basis_token":"observed-queue"

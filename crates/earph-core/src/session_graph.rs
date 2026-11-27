@@ -1279,6 +1279,81 @@ mod tests {
             payload,
         }
     }
+    #[test]
+    fn choosing_an_output_authorizes_one_route_and_keeps_the_local_session() {
+        let mut s = fixture();
+        s.state.software_gain_db = -6.0;
+        let before = s.snapshot();
+        let mut output = before.output.clone().unwrap();
+        output.endpoint = "second".into();
+        let choose = |output| {
+            serde_json::from_value(serde_json::json!({
+                "method":"output.choose", "output":output
+            }))
+            .expect("the output choice command")
+        };
+        let mut stale = command(&s, "old-choice", choose(output.clone()));
+        stale.owner_id = Some(OwnerId::new("previous").unwrap());
+        assert_eq!(
+            s.submit_graph(stale, 1).error.unwrap().code,
+            ErrorCode::StaleSession
+        );
+        assert_eq!(s.snapshot().output, before.output);
+        let switch = command(&s, "switch", choose(output.clone()));
+        assert_eq!(s.submit_graph(switch, 2).status, ReceiptStatus::Accepted);
+        let changed = s.snapshot();
+        assert_eq!(changed.session_id, before.session_id);
+        assert_eq!(changed.active_entry_id, before.active_entry_id);
+        assert_eq!(changed.output, Some(output));
+        assert!(changed.output_consented && changed.muted && !s.wants_playback());
+        assert_eq!(changed.software_gain_db, -40.0);
+        assert!(changed.device_epoch > before.device_epoch);
+        assert!(changed.epochs.stream > before.epochs.stream);
+    }
+
+    #[test]
+    fn choosing_the_restored_route_confirms_it_without_changing_its_gain() {
+        let mut s = fixture();
+        s.state.output_consented = false;
+        s.state.software_gain_db = -54.0;
+        let before = s.snapshot();
+        let confirm = command(
+            &s,
+            "confirm",
+            Command::OutputChoose {
+                output: before.output.clone().unwrap(),
+            },
+        );
+        assert_eq!(s.submit_graph(confirm, 1).status, ReceiptStatus::Applied);
+        let after = s.snapshot();
+        assert!(after.output_consented && after.muted);
+        assert_eq!(after.software_gain_db, -54.0);
+        assert_eq!(after.device_epoch, before.device_epoch);
+        assert_eq!(after.epochs, before.epochs);
+    }
+
+    #[test]
+    fn a_live_graph_bound_to_the_old_device_keeps_its_route() {
+        let mut s = fixture();
+        let p = ready(&mut s, "prepared", 0.5);
+        let activation = commit(&s, "activate", &p);
+        assert_eq!(
+            s.submit_graph(activation.clone(), 20).status,
+            ReceiptStatus::Accepted
+        );
+        let ack = profile_ack(&s, &activation, &p);
+        s.complete_graph_activation(ack, 21, |_| Ok(())).unwrap();
+        let before = s.snapshot();
+        let mut output = before.output.clone().unwrap();
+        output.endpoint = "other".into();
+        let change = command(&s, "route-choice", Command::OutputChoose { output });
+        assert_eq!(
+            s.submit_graph(change, 21).error.unwrap().code,
+            ErrorCode::SourceBusy
+        );
+        assert_eq!(s.snapshot().output, before.output);
+    }
+
     fn prepare(s: &Session, id: &str) -> CommandEnvelope {
         let port = PortFormat {
             domain: SampleDomain::Pcm,

@@ -7,7 +7,8 @@ use crate::{
     graph::{GraphCancellation, GraphService, PreparedPipeline},
     ipc, runtime,
     worker::{
-        Action, DsdRetirementFailure, Event, Settings, SourceTerminalToken, StopRequest, Worker,
+        Action, DsdRetirementFailure, EntryChange, Event, Settings, SourceTerminalToken,
+        StopRequest, Worker,
     },
 };
 use earph_core::{
@@ -523,6 +524,18 @@ impl OwnerControl<'_> {
                     dispatched_early = true;
                 }
             }
+            let entry_change = match &command.payload {
+                Command::SeekEntry { entry_id, position } => {
+                    Some((entry_id.clone(), EntryChange::Seek(*position)))
+                }
+                Command::OutputChoose { .. } if staged.snapshot().epochs != before.epochs => {
+                    Some((
+                        before.active_entry_id.clone().ok_or(IO)?,
+                        EntryChange::Output,
+                    ))
+                }
+                _ => None,
+            };
             let bytes = serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
             let mut gate = None;
             let persisted = runtime::checkpoint_transaction(
@@ -530,8 +543,8 @@ impl OwnerControl<'_> {
                 &format!("{token}-{}", staged.snapshot().revision),
                 &bytes,
                 || {
-                    // A guarded seek edits no queue. Its native cursor check follows durable publication.
-                    if matches!(command.payload, Command::SeekEntry { .. }) {
+                    // The guarded control checks the actual track after publishing the checkpoint.
+                    if entry_change.is_some() {
                         return Ok(());
                     }
                     #[cfg(target_os = "linux")]
@@ -556,13 +569,13 @@ impl OwnerControl<'_> {
                 }
                 error.error()
             })?;
-            if let Command::SeekEntry { entry_id, position } = &command.payload {
+            if let Some((entry_id, change)) = entry_change {
                 let settings = Settings {
                     pcm_processing: staged.has_pcm_processing(),
                     snapshot: staged.snapshot(),
                     playing: staged.wants_playback(),
                 };
-                if let Err(error) = worker.seek_entry(settings, entry_id.clone(), *position) {
+                if let Err(error) = worker.control_entry(settings, entry_id, change) {
                     // The worker declined before moving a cursor. Restore the durable revision as well.
                     if let Err(storage) = runtime::withdraw_checkpoint(
                         directory,
@@ -832,6 +845,7 @@ fn action_required(command: &Command, source: Option<SourceKind>) -> bool {
                 | Command::Seek { .. }
                 | Command::SeekDsd { .. }
                 | Command::SeekEntry { .. }
+                | Command::OutputChoose { .. }
                 | Command::Mute { .. }
                 | Command::VolumeSet { .. }
                 | Command::VolumeSetGuarded { .. }

@@ -1,5 +1,5 @@
-// ABOUTME: Claims a seek against the worker's actual cursor after owner persistence.
-// ABOUTME: Lets the owner withdraw an unclaimed seek without stopping or waiting on playback.
+// ABOUTME: Claims a seek or output change against the worker's actual cursor after owner persistence.
+// ABOUTME: Lets the owner withdraw an unclaimed control without stopping or waiting on playback.
 use super::*;
 use earph_core::control::LocalSeekPosition;
 use std::sync::atomic::AtomicU8;
@@ -12,30 +12,55 @@ const CHANGED: EngineError =
     EngineError::new(ErrorCode::StaleSession, "the observed local track changed");
 const OCCUPIED: EngineError = EngineError::new(
     ErrorCode::SourceBusy,
-    "the worker could not claim this seek",
+    "the worker could not claim this track change",
 );
 
-pub(crate) struct EntrySeek {
+#[derive(Clone, Copy)]
+pub(crate) enum EntryChange {
+    Seek(LocalSeekPosition),
+    Output,
+}
+
+pub(crate) struct EntryControl {
     settings: Settings,
     entry_id: QueueEntryId,
-    position: LocalSeekPosition,
+    change: EntryChange,
     decision: Arc<AtomicU8>,
     wake: SyncSender<()>,
 }
-impl EntrySeek {
-    pub(super) fn claim(self, source: Option<&ActiveSource>) -> Option<Action> {
-        let cursor = match (source, self.position) {
-            (Some(ActiveSource::Pcm(current)), LocalSeekPosition::PcmFrames(_)) => {
-                current.current.entry.as_ref().map(|entry| {
-                    (
-                        &entry.id,
-                        &current.settings,
-                        current.installed_graph_epoch,
-                        &current.cancel,
-                    )
+impl EntryControl {
+    pub(super) fn claim(self, source: &mut Option<ActiveSource>) -> Option<Action> {
+        let position = if matches!(self.change, EntryChange::Output) {
+            source
+                .as_mut()
+                .and_then(ActiveSource::pcm_mut)
+                .and_then(|current| {
+                    let counters = current.output.progress().ok()?;
+                    current.route_position(counters)
                 })
-            }
-            (Some(ActiveSource::Dsd(current)), LocalSeekPosition::DsdBits(_)) => Some((
+        } else {
+            None
+        };
+        self.claim_at(source.as_ref(), position)
+    }
+
+    fn claim_at(self, source: Option<&ActiveSource>, position: Option<u64>) -> Option<Action> {
+        let cursor = match (source, self.change) {
+            (
+                Some(ActiveSource::Pcm(current)),
+                EntryChange::Seek(LocalSeekPosition::PcmFrames(_)) | EntryChange::Output,
+            ) => current.current.entry.as_ref().map(|entry| {
+                (
+                    &entry.id,
+                    &current.settings,
+                    current.installed_graph_epoch,
+                    &current.cancel,
+                )
+            }),
+            (
+                Some(ActiveSource::Dsd(current)),
+                EntryChange::Seek(LocalSeekPosition::DsdBits(_)),
+            ) => Some((
                 current.seek_entry(),
                 &current.settings,
                 current.settings.snapshot.graph_epoch,
@@ -51,12 +76,18 @@ impl EntrySeek {
                 && actual.owner_id == expected.owner_id
                 && actual.session_id == expected.session_id
                 && graph_epoch == expected.graph_epoch
-                && actual.device_epoch == expected.device_epoch
+                && match self.change {
+                    EntryChange::Seek(_) => actual.device_epoch == expected.device_epoch,
+                    EntryChange::Output => {
+                        position.is_some()
+                            && actual.device_epoch.checked_add(1) == Some(expected.device_epoch)
+                    }
+                }
                 && actual.epochs.next_stream().ok() == Some(expected.epochs)
         });
-        self.finish_claim(matches)
+        self.finish_claim(matches, position)
     }
-    fn finish_claim(self, matches: bool) -> Option<Action> {
+    fn finish_claim(self, matches: bool, position: Option<u64>) -> Option<Action> {
         let outcome = if matches { CLAIMED } else { STALE };
         let won = self
             .decision
@@ -66,12 +97,16 @@ impl EntrySeek {
         if !won || !matches {
             return None;
         }
-        Some(match self.position {
-            LocalSeekPosition::PcmFrames(position) => Action::Seek {
+        Some(match self.change {
+            EntryChange::Output => Action::ChangeOutput {
+                settings: self.settings,
+                position: position.expect("matched output cursor"),
+            },
+            EntryChange::Seek(LocalSeekPosition::PcmFrames(position)) => Action::Seek {
                 settings: self.settings,
                 position,
             },
-            LocalSeekPosition::DsdBits(position_bits) => Action::SeekDsd {
+            EntryChange::Seek(LocalSeekPosition::DsdBits(position_bits)) => Action::SeekDsd {
                 settings: self.settings,
                 position_bits,
             },
@@ -79,18 +114,18 @@ impl EntrySeek {
     }
 }
 impl Worker {
-    pub(crate) fn seek_entry(
+    pub(crate) fn control_entry(
         &mut self,
         settings: Settings,
         entry_id: QueueEntryId,
-        position: LocalSeekPosition,
+        change: EntryChange,
     ) -> Result<(), EngineError> {
         let decision = Arc::new(AtomicU8::new(PENDING));
         let (wake, notified) = mpsc::sync_channel(1);
-        self.send(Action::SeekEntry(EntrySeek {
+        self.send(Action::ControlEntry(EntryControl {
             settings,
             entry_id,
-            position,
+            change,
             decision: decision.clone(),
             wake,
         }))?;
@@ -98,6 +133,10 @@ impl Worker {
         let _ = notified.recv_timeout(Duration::from_millis(20));
         match decision.compare_exchange(PENDING, WITHDRAWN, Ordering::AcqRel, Ordering::Acquire) {
             Err(CLAIMED) => Ok(()),
+            Err(STALE) if matches!(change, EntryChange::Output) => Err(EngineError::new(
+                ErrorCode::StaleSession,
+                "the current track or its output position changed; try choosing the output again",
+            )),
             Err(STALE) => Err(CHANGED),
             _ => Err(OCCUPIED),
         }
@@ -114,14 +153,14 @@ pub(super) fn test_claim(
     settings.snapshot.epochs = settings.snapshot.epochs.next_stream().unwrap();
     let decision = Arc::new(AtomicU8::new(PENDING));
     let (wake, notified) = mpsc::sync_channel(1);
-    let seek = EntrySeek {
+    let seek = EntryControl {
         settings,
         entry_id,
-        position,
+        change: EntryChange::Seek(position),
         decision: decision.clone(),
         wake,
     };
-    let action = seek.claim(Some(source));
+    let action = seek.claim_at(Some(source), None);
     notified.try_recv().unwrap();
     assert_eq!(
         decision.load(Ordering::Acquire),
@@ -137,10 +176,10 @@ mod tests {
     fn friendly_entry_seek_timeout_withdraws_before_a_later_stop() {
         let (mut worker, pending) = super::super::tests::admission();
         let settings = super::super::tests::settings(true);
-        let result = worker.seek_entry(
+        let result = worker.control_entry(
             settings.clone(),
             QueueEntryId::new("a").unwrap(),
-            LocalSeekPosition::PcmFrames(123),
+            EntryChange::Seek(LocalSeekPosition::PcmFrames(123)),
         );
         assert_eq!(result.unwrap_err().code, ErrorCode::SourceBusy);
         let stop_id = RequestId::new("stop-after-withdrawal").unwrap();
@@ -150,11 +189,11 @@ mod tests {
                 settings,
             }))
             .unwrap();
-        let Action::SeekEntry(late) = pending.try_recv().unwrap().0 else {
+        let Action::ControlEntry(late) = pending.try_recv().unwrap().0 else {
             panic!("seek must precede Stop")
         };
         // Even if the target still matches, expiry wins before any native reposition.
-        assert!(late.finish_claim(true).is_none());
+        assert!(late.finish_claim(true, None).is_none());
         assert!(
             matches!(pending.try_recv(), Ok((Action::Stop(request), _)) if request.request_id == stop_id)
         );

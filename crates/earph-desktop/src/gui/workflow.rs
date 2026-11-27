@@ -1865,6 +1865,7 @@ impl GuiController {
                 if !matches!(
                     command,
                     Command::OutputSelect { .. }
+                        | Command::OutputChoose { .. }
                         | Command::OutputConsent { .. }
                         | Command::VolumeCaps { .. }
                         | Command::VolumeSet { .. }
@@ -2771,19 +2772,25 @@ impl GuiController {
                     self.cancel_local_play();
                 }
                 self.cancel_waiting_after_observation_error(background_observation);
-                let volume_detail = if matches!(command, Command::VolumeSetGuarded { .. }) {
-                    match &reply {
-                        Some(Ok(Reply::Receipt(receipt))) => {
-                            receipt.error.as_ref().map(|error| error.message.as_str())
-                        }
-                        _ => None,
+                let detail = match &reply {
+                    Some(Ok(Reply::Receipt(receipt))) => {
+                        receipt.error.as_ref().map(|error| error.message.as_str())
                     }
-                } else {
-                    None
+                    _ => None,
                 };
-                self.error = Some(match volume_detail {
-                    Some(detail) => format!("Volume {presentation:?}: {detail}"),
-                    None => format!("Request {presentation:?}; inspect its retained receipt"),
+                self.error = Some(match (&command, detail) {
+                    (Command::VolumeSetGuarded { .. }, Some(detail)) => {
+                        format!("Volume {presentation:?}: {detail}")
+                    }
+                    (
+                        Command::OutputChoose { .. }
+                        | Command::OutputSelect { .. }
+                        | Command::OutputConsent { .. },
+                        Some(detail),
+                    ) => {
+                        format!("Couldn’t change output. {detail}")
+                    }
+                    _ => format!("Request {presentation:?}; inspect its retained receipt"),
                 });
                 if presentation == Presentation::Uncertain {
                     self.connected = false;
@@ -3523,7 +3530,9 @@ fn operation_replayable(
             })
             && (matches!(
                 envelope.payload,
-                Command::DevicesList { .. } | Command::DevicesInspect { .. }
+                Command::DevicesList { .. }
+                    | Command::DevicesInspect { .. }
+                    | Command::OutputChoose { .. }
             ) || gain::is_gain(&envelope.payload)
                 || is_profile_mutation(&envelope.payload)
                 || envelope.payload.is_diagnostic_artifact()))

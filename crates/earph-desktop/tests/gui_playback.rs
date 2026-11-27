@@ -543,6 +543,35 @@ fn play_never_supplies_output_consent() {
 }
 
 #[test]
+fn a_rejected_output_edit_explains_why_the_active_route_stayed_put() {
+    let mut p = Playback::with_frames(true, 48000 * 30);
+    p.play();
+    until(&mut p.gui, |g| {
+        g.control_edit_available()
+            && g.state()
+                .is_some_and(|s| s.transport == TransportView::Playing && !s.muted)
+    });
+    let state = p.gui.state().unwrap().clone();
+    let mut output = state.output.clone().unwrap();
+    output.endpoint = unique();
+    p.gui.handle(UiIntent::ControlEdit {
+        basis: Arc::new(state.clone()),
+        command: Command::OutputSelect { output },
+    });
+    until(&mut p.gui, |g| g.error().is_some());
+    assert!(
+        p.gui
+            .error()
+            .unwrap()
+            .contains("stop the active session before changing the output"),
+        "{:?}",
+        p.gui.error()
+    );
+    assert_eq!(p.gui.state().unwrap().output, state.output);
+    p.close();
+}
+
+#[test]
 fn mute_cancels_play_before_the_start_preflight_completes() {
     let mut p = Playback::new(true);
     p.play();
@@ -1909,4 +1938,93 @@ fn gpui_first_listen_starts_a_fresh_owner_and_plays_an_album() {
         assert!(i32::from(left) * sign > 0 && i32::from(right) * sign < 0);
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[ignore = "cross-workspace GPUI test; run the player check with --engine"]
+fn gpui_switches_to_headphones_connected_during_playback() {
+    // On failure the owner must close its FIFO before the capture reader joins.
+    let headphones_reader;
+    let mut p = Playback::with_frames(true, 48000 * 30);
+    let root = p.capture.parent().unwrap();
+    let config = root.join("alsa.conf");
+    let speakers = &p.gui.state().unwrap().output.as_ref().unwrap().endpoint;
+    let headphones = unique();
+    let pcm = |endpoint: &str, fifo: &str, name: &str| {
+        format!(
+            "pcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"{name}\" }} }}\n",
+            root.join(fifo).display()
+        )
+    };
+    let first = format!(
+        "pcm.null {{ type null }}\n{}",
+        pcm(speakers, "capture.fifo", "Test speakers")
+    );
+    fs::write(&config, &first).unwrap();
+    let plugged = root.join("with-headphones.conf");
+    fs::write(
+        &plugged,
+        first + &pcm(&headphones, "headphones.fifo", "Test headphones"),
+    )
+    .unwrap();
+    let headphones_pcm = root.join("headphones.pcm");
+    headphones_reader = PacedCapture::start(&root.join("headphones.fifo"), headphones_pcm.clone());
+    // A restarted track would replay this positive intro into the second output.
+    let mut source = stereo_tone(p.frames, -12000);
+    for frame in source[44..44 + 4800 * 4].chunks_exact_mut(4) {
+        frame[..2].copy_from_slice(&12000_i16.to_le_bytes());
+        frame[2..].copy_from_slice(&(-12000_i16).to_le_bytes());
+    }
+    fs::write(root.join("tone.wav"), source).unwrap();
+    p.play();
+    let speakers_pcm = p.capture.clone();
+    until(&mut p.gui, |g| {
+        !g.play_local_pending() && speakers_pcm.metadata().is_ok_and(|m| m.len() > 48000 * 4)
+    });
+    let executable =
+        std::env::var_os("EARPH_PLAYER_LIVE_TEST").expect("Run player scripts/check --engine");
+    let status = std::process::Command::new(executable)
+        .env("EARPH_TEST_RUNTIME", &p.owner.runtime)
+        .env(
+            "EARPH_PLAYER_BRIDGE",
+            env!("CARGO_BIN_EXE_earph-player-bridge"),
+        )
+        .env("EARPH_TEST_HEADPHONES", &headphones)
+        .env("EARPH_TEST_CAPTURE", &headphones_pcm)
+        .env("EARPH_TEST_ALSA_CONFIG", config)
+        .env("EARPH_TEST_HOTPLUG_CONFIG", plugged)
+        .args([
+            "--ignored",
+            "--exact",
+            "switch_while_playing",
+            "--nocapture",
+        ])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert!(
+        p.owner
+            .child
+            .try_wait()
+            .unwrap()
+            .is_some_and(|s| s.success()),
+        "GPUI Quit returned before owner shutdown"
+    );
+    drop(headphones_reader);
+    let left_range = |bytes: &[u8]| {
+        bytes
+            .chunks_exact(4)
+            .map(|frame| i16::from_le_bytes([frame[0], frame[1]]))
+            .fold((0_i16, 0_i16), |(min, max), sample| {
+                (min.min(sample), max.max(sample))
+            })
+    };
+    let speakers = left_range(&fs::read(&p.capture).unwrap());
+    assert!(
+        speakers.1 > 0 && speakers.0 < 0,
+        "The first output must play through the intro"
+    );
+    let headphones = left_range(&fs::read(headphones_pcm).unwrap());
+    assert!(headphones.0 < 0, "No resumed music reached the headphones");
+    assert_eq!(headphones.1, 0, "Switching outputs replayed the intro");
 }

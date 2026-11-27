@@ -1609,6 +1609,7 @@ impl Session {
                 | Command::QueueSelect { .. }
                 | Command::OwnerShutdown
                 | Command::OutputSelect { .. }
+                | Command::OutputChoose { .. }
                 | Command::OutputConsent { .. }
                 | Command::VolumeSet { .. }
                 | Command::VolumeSetGuarded { .. }
@@ -1653,6 +1654,13 @@ impl Session {
                 self.queue.page(offset, limit)?;
             }
             return Ok(ReceiptStatus::Applied);
+        }
+        if matches!(command.payload, Command::OutputChoose { .. })
+            && (command.owner_id.is_none()
+                || command.session_id != self.state.session_id
+                || self.state.shutdown_requested)
+        {
+            return Err(STALE);
         }
         let guarded_volume = if let Command::VolumeSetGuarded {
             observed,
@@ -1745,6 +1753,7 @@ impl Session {
                     | Command::SendspinStart { .. }
                     | Command::Resume
                     | Command::OutputSelect { .. }
+                    | Command::OutputChoose { .. }
             )
         {
             return Err(EngineError::new(
@@ -1857,19 +1866,49 @@ impl Session {
         let mut intent = self.playback_intent;
         let mut cancel_previous = false;
         let status = match &command.payload {
-            Command::OutputSelect { output } => {
+            Command::OutputChoose { output } if self.state.output.as_ref() == Some(output) => {
                 if !self.local_playback_enabled {
                     return Err(STATE);
                 }
-                if self.state.session_id.is_some()
+                next.output_consented = true;
+                ReceiptStatus::Applied
+            }
+            Command::OutputSelect { output } | Command::OutputChoose { output } => {
+                if !self.local_playback_enabled {
+                    return Err(STATE);
+                }
+                let choice = matches!(command.payload, Command::OutputChoose { .. });
+                let active = self.state.session_id.is_some()
                     && !matches!(
                         self.state.transport,
                         TransportState::Idle | TransportState::Failed | TransportState::Suspended
-                    )
+                    );
+                if active
+                    && !(choice
+                        && self.state.source == Some(SourceKind::LocalFile)
+                        && self.state.observation.pcm().is_some()
+                        && self.state.operation.is_none()
+                        && matches!(
+                            self.state.transport,
+                            TransportState::Playing
+                                | TransportState::Paused
+                                | TransportState::Buffering
+                        )
+                        && !self.has_pcm_processing()
+                        && self.state.configured_profile.is_none())
                 {
                     return Err(EngineError::new(
                         ErrorCode::SourceBusy,
                         "stop the active session before changing the output",
+                    ));
+                }
+                if choice
+                    && (output.volume_mode != VolumeMode::Software
+                        || output.fidelity != FidelityPolicy::CompatibleConversion)
+                {
+                    return Err(EngineError::new(
+                        ErrorCode::SafetyPolicyBlocked,
+                        "choose a software-volume listening output",
                     ));
                 }
                 output.validate()?;
@@ -1882,10 +1921,24 @@ impl Session {
                 next.observation = Default::default();
                 next.audible_position_frames = None;
                 next.decoded_position_frames = 0;
-                next.output_consented = false;
+                next.output_consented = choice;
                 next.volume_policy.disarm();
-                next.muted = true;
-                ReceiptStatus::Applied
+                if choice {
+                    next.software_gain_db = next
+                        .software_gain_db
+                        .min(self.factory_defaults_gain(&next)?);
+                }
+                if active {
+                    if !next.muted {
+                        Self::validate_local_unmute(&next)?;
+                    }
+                    next.epochs = next.epochs.next_stream()?;
+                    next.transport = TransportState::Reconfiguring;
+                    ReceiptStatus::Accepted
+                } else {
+                    next.muted = true;
+                    ReceiptStatus::Applied
+                }
             }
             Command::OutputConsent {
                 device_id,
@@ -2398,7 +2451,9 @@ impl Session {
             self.state.operation = Some(command.request_id.clone());
             self.local_boundary = match &command.payload {
                 Command::Pause => Some(LocalBoundary::Pause),
-                Command::Seek { .. } | Command::SeekDsd { .. } => Some(LocalBoundary::Seek),
+                Command::Seek { .. } | Command::SeekDsd { .. } | Command::OutputChoose { .. } => {
+                    Some(LocalBoundary::Seek)
+                }
                 Command::Stop => Some(LocalBoundary::Stop),
                 Command::OwnerShutdown if dsd_source => Some(LocalBoundary::Stop),
                 _ => None,

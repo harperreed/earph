@@ -5,7 +5,8 @@ Earph plays local music on macOS and Linux. You can inspect the audio path and a
 ## Play a track
 
 In the compact player, choose **Open folder…** in the playlist or drop an album folder onto the window.
-Click **OUT**, choose your headphones or speakers, then click **Approve output**. Press **Play**.
+Click **OUT**, choose your headphones or speakers, then press **Play**.
+To switch during a song, plug in the new device, click **Refresh** in **OUT**, and choose it.
 
 In the desktop controller, choose **Music → Open** on Mac or **Queue → Add file** on Linux.
 Choose and approve your output, then play a track.

@@ -30,6 +30,7 @@ mod dsd_reader;
 #[path = "worker/dsd_tests.rs"]
 mod dsd_tests;
 mod entry_seek;
+pub(crate) use entry_seek::EntryChange;
 mod event_delivery;
 mod load;
 mod local_decode;
@@ -146,7 +147,11 @@ pub(crate) enum Action {
         settings: Settings,
         position: u64,
     },
-    SeekEntry(entry_seek::EntrySeek),
+    ControlEntry(entry_seek::EntryControl),
+    ChangeOutput {
+        settings: Settings,
+        position: u64,
+    },
     SeekDsd {
         settings: Settings,
         position_bits: u64,
@@ -1286,6 +1291,7 @@ impl Playback {
         if self.cancel.load(Ordering::Acquire) {
             return Ok(());
         }
+        let changing_route = self.settings.snapshot.output != settings.snapshot.output;
         self.settings = settings;
         let epochs = self.epochs();
         if position.is_none() {
@@ -1316,11 +1322,17 @@ impl Playback {
         ) {
             Ok(opened) => opened,
             Err(error) => {
-                let status = PreparationStatus::Failed { code: error.code };
-                item(events, epochs, &entry, status)?;
+                if !changing_route {
+                    let status = PreparationStatus::Failed { code: error.code };
+                    item(events, epochs, &entry, status)?;
+                }
                 return Err(error);
             }
         };
+        let mut opened = opened;
+        if self.cancel.load(Ordering::Acquire) {
+            return opened.output.stop();
+        }
         #[cfg(target_os = "linux")]
         self.progress
             .native_generation
@@ -1335,6 +1347,8 @@ impl Playback {
         let position = position.unwrap_or(0);
         self.current.seek(position, epochs)?;
         self.restart_stream(position)?;
+        self.input_peak = None;
+        self.output_peak = None;
         let observation = self.observe()?.into();
         emit(
             events,
@@ -1534,6 +1548,29 @@ impl Playback {
             modified: self.modified || self.backend.preservation == PreservationState::Modified,
             backend: self.backend.clone(),
         }
+    }
+    /// Resolve the restart frame on the device which still owns the stream.
+    /// At a gapless boundary, the decoder can lead the listener into the next track.
+    fn route_position(&self, counters: Counters) -> Option<u64> {
+        let cursor = counters
+            .restart_cursor
+            .or(counters.consumed)
+            .or((counters.submitted == 0).then_some(0))?;
+        let span = self.spans.iter().rev().find(|span| cursor >= span.start)?;
+        (self.phase != RenderPhase::Reconfiguring
+            && self.phase != RenderPhase::Finished
+            && span.entry.id == self.current.entry.as_ref()?.id)
+            .then(|| span.source_start + (cursor.min(span.end) - span.start))
+    }
+
+    fn change_output(
+        &mut self,
+        settings: Settings,
+        position: u64,
+        events: &SyncSender<Event>,
+    ) -> Result<(), EngineError> {
+        self.output.stop()?;
+        self.reopen(settings, Some(position), events, true)
     }
     fn reposition(
         &mut self,
@@ -2697,6 +2734,35 @@ fn action_failure(
         retain_source_failure(terminal, &settings, error, observation, events);
     }
 }
+/// The admitted route owns this outcome even if Stop arrives during the old device's close.
+fn change_local_output(
+    playback: &mut Option<ActiveSource>,
+    terminal: &mut Option<SourceTerminal>,
+    settings: Settings,
+    position: u64,
+    events: &SyncSender<Event>,
+) {
+    let Some(ActiveSource::Pcm(mut current)) =
+        playback.take_if(|source| matches!(source, ActiveSource::Pcm(_)))
+    else {
+        retain_source_failure(terminal, &settings, ENDED, None, events);
+        return;
+    };
+    let previous = current.epochs();
+    let replacement = settings.snapshot.epochs;
+    let result = current.change_output(settings.clone(), position, events);
+    if result.is_ok() && current.native_epochs == replacement {
+        *playback = Some(ActiveSource::Pcm(current));
+        return;
+    }
+    clear_reservation(&current.view, previous);
+    clear_reservation(&current.view, replacement);
+    if let Err(error) = result {
+        // Close failure and failed open both lack an observation of the new route.
+        retain_source_failure(terminal, &settings, error, None, events);
+    }
+}
+
 fn stop_source(
     request: StopRequest,
     playback: &mut Option<ActiveSource>,
@@ -2989,7 +3055,7 @@ fn run(
                 takeover_failure = None;
             }
             let action = match action {
-                Action::SeekEntry(seek) => match seek.claim(playback.as_ref()) {
+                Action::ControlEntry(seek) => match seek.claim(&mut playback) {
                     Some(action) => action,
                     None => continue,
                 },
@@ -3279,7 +3345,7 @@ fn run(
                     dsd_retirement.acknowledge(&token);
                     Ok(())
                 }
-                Action::SeekEntry(_) => {
+                Action::ControlEntry(_) => {
                     unreachable!("guarded seek resolved against the current source")
                 }
                 Action::Shutdown => {
@@ -3417,6 +3483,10 @@ fn run(
                     } else {
                         Ok(())
                     }
+                }
+                Action::ChangeOutput { settings, position } => {
+                    change_local_output(&mut playback, &mut terminal, settings, position, &events);
+                    Ok(())
                 }
                 Action::Pause(settings) => {
                     if let Some(ActiveSource::Dsd(current)) = playback.as_mut() {
@@ -4248,6 +4318,29 @@ pub(crate) mod tests {
                     progress.publish_pcm(epochs, || playback.pcm_progress(counters));
                     let delayed = progress.take().unwrap().1;
                     let delayed = delayed.pcm().unwrap();
+                    assert_eq!(
+                        playback.route_position(Counters {
+                            restart_cursor: Some(23),
+                            ..counters
+                        }),
+                        None
+                    );
+                    assert_eq!(
+                        playback.route_position(Counters {
+                            restart_cursor: Some(66),
+                            ..counters
+                        }),
+                        Some(1)
+                    );
+                    assert_eq!(
+                        playback.route_position(Counters {
+                            consumed: None,
+                            restart_cursor: None,
+                            submitted: 90,
+                            ..counters
+                        }),
+                        None
+                    );
                     assert_eq!(delayed.source_entry_id, entries[1].id);
                     assert_eq!(delayed.audible_entry_id.as_ref(), Some(&entries[0].id));
                     assert_eq!(delayed.audible_source_position_frames, Some(23));
@@ -6822,6 +6915,65 @@ pub(crate) mod tests {
                         "{path}"
                     );
                 }
+            }
+        }
+        #[test]
+        fn stop_during_output_change_reports_only_the_admitted_route() {
+            for close_failure in [false, true] {
+                let (current, events, reader) = prepared_nonzero_source();
+                let (current, _, _) = attach(current, close_failure, true);
+                let mut switched = current.settings.clone();
+                switched.snapshot.epochs = current.epochs().next_stream().unwrap();
+                switched.snapshot.device_epoch += 1;
+                let view = current.view.clone();
+                let mut source = Some(ActiveSource::Pcm(Box::new(current)));
+                let mut terminal = None;
+                reader.try_iter().for_each(drop);
+                change_local_output(&mut source, &mut terminal, switched.clone(), 0, &events);
+                assert!(source.is_none(), "the old output cannot remain active");
+                let id = RequestId::new("stop-around-output-change").unwrap();
+                switched.snapshot.operation = Some(id.clone());
+                switched.snapshot.epochs = switched.snapshot.epochs.next_stream().unwrap();
+                let request = StopRequest {
+                    request_id: id.clone(),
+                    settings: switched,
+                };
+                stop_source(
+                    request.clone(),
+                    &mut source,
+                    &mut None,
+                    &mut terminal,
+                    &view,
+                    &events,
+                )
+                .unwrap();
+                let reported = reader.try_iter().any(|event| match event {
+                    Event::StopFailed {
+                        request: actual,
+                        token,
+                        error,
+                        observation,
+                    } => {
+                        close_failure
+                            && actual.request_id == id
+                            && request.matches_source(&token)
+                            && error.code == ErrorCode::OutputFault
+                            && observation.is_none()
+                    }
+                    Event::Stopped {
+                        epochs,
+                        observation,
+                    } => {
+                        !close_failure
+                            && epochs == request.settings.snapshot.epochs
+                            && observation.is_none()
+                    }
+                    _ => false,
+                });
+                assert!(
+                    reported,
+                    "missing Stop outcome for close_failure={close_failure}"
+                );
             }
         }
         #[test]

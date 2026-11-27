@@ -103,10 +103,16 @@ Explicit Core Audio float compatibility reports modified processing and its actu
 
 ## Safety and persistence
 
-Output selection does not open a device or grant consent.
-Output consent targets the current device and profile.
+The compact player sends `output.choose` when a listener clicks a device.
+This grants consent to the selected route. Choosing a device while idle keeps it silent.
+For ordinary local PCM, a live choice resumes the same song on the new output.
+The worker checks the active entry and playback position before closing the old output.
+The new route keeps a quieter gain or starts at the factory listening level, subject to its cap.
+
+Low-level `output.select` configures a route and clears consent.
+Low-level `output.consent` targets the current device and profile.
 Starting playback can open that approved route but cannot emit before explicit unmute.
-Changing the route or profile loses consent and fixed-output arming.
+Changing the route or profile clears fixed-output arming. A profile change clears consent.
 Hardware volume remains unsupported until a backend implements set and verified readback.
 
 Software volume begins at minus 40 dB and is visibly modified processing under compatible conversion.

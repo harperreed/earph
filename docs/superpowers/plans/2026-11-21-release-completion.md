@@ -9,7 +9,9 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose the compact player as the desktop design. It opens its own engine.
-Choose **Open folder…** in the playlist, click **OUT**, choose and approve your speakers, then press **Play**.
+Choose **Open folder…** in the playlist, click **OUT**, choose your speakers, then press **Play**.
+Doctor Biz approved treating a listener’s explicit click on an output as consent for that route.
+Listing or connecting a device grants no consent.
 A Linux window test selected the second track before setup. Approving the output stayed silent.
 Play then rendered the second and third tracks in order. [Compact player checks](../../evidence/desktop/compact-first-listen-linux-20261127.json)
 

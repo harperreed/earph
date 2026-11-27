@@ -579,6 +579,57 @@ fn executable_pause_seek_and_resume_preserve_paused_intent_and_exact_suffix() {
     controller.apply(json!({"method":"owner.shutdown"}));
 }
 
+#[test]
+fn changing_a_paused_output_preserves_the_track_even_if_the_next_device_cannot_open() {
+    let dir = directory();
+    let source = dir.join("source.wav");
+    wave(&source, 0, 8199);
+    let (config, _) = configuration(&dir);
+    let host = Host::start(&config);
+    let controller = &host.controller;
+    select_output(controller, "software", "compatible_conversion");
+    consent(controller);
+    append_selected(controller, &source);
+    start(controller);
+    controller.wait(|state| state["transport"] == "buffering");
+    controller.settled(&controller.document(json!({"method":"sessions.pause"}), None));
+    controller.settled(&controller.document(
+        json!({"method":"sessions.seek","position_frames":4097}),
+        None,
+    ));
+
+    let paused = controller.state();
+    let mut output = paused["output"].clone();
+    output["endpoint"] = json!("null");
+    let change = controller.document(json!({"method":"output.choose", "output":output}), None);
+    controller.settled(&change);
+    let switched = controller.state();
+    assert_eq!(switched["transport"], "paused");
+    assert_eq!(switched["playback"]["source_position_frames"], 4097);
+    assert_eq!(switched["playback"]["submitted_frames"], 0);
+    assert!(
+        switched["playback"]["input_peak"].is_null()
+            && switched["playback"]["output_peak"].is_null()
+    );
+    assert_eq!(switched["output_consented"], true);
+
+    output["endpoint"] = json!("absent_pcm");
+    let failed = controller
+        .terminal(&controller.document(json!({"method":"output.choose", "output":output}), None));
+    assert_eq!(failed["receipt"]["status"], "failed", "{failed}");
+    let state = controller.state();
+    assert_eq!(state["transport"], "failed");
+    assert_eq!(state["muted"], true);
+    assert_eq!(state["output_consented"], false);
+    assert!(
+        state["playback"].is_null(),
+        "a closed device cannot describe the failed replacement: {state}"
+    );
+    let queue = controller.query(json!({"method":"queue.get","offset":0,"limit":64}));
+    assert_eq!(queue["entries"][0]["status"]["state"], "ready", "{queue}");
+    controller.apply(json!({"method":"owner.shutdown"}));
+}
+
 fn integer24(bytes: &[u8]) -> i32 {
     (i32::from_le_bytes([bytes[0], bytes[1], bytes[2], 0]) << 8) >> 8
 }

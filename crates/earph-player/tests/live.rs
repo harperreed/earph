@@ -29,6 +29,14 @@ fn wait(
     }
 }
 
+fn click(cx: &mut VisualTestContext, key: &'static str) {
+    let bounds = cx
+        .debug_bounds(key)
+        .unwrap_or_else(|| panic!("missing {key}"));
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 #[ignore = "needs a private preconfigured owner; run scripts/check --engine"]
 fn play_pause_and_quit(cx: &mut TestAppContext) {
@@ -84,13 +92,6 @@ fn first_listen(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("playlist-add-folder").is_some());
     view.update(cx, |view, cx| view.drop_path(album, cx));
     wait(&view, cx, |p| p.queue.len() == 3 && p.queue_edit_available);
-    let click = |cx: &mut VisualTestContext, key| {
-        let bounds = cx
-            .debug_bounds(key)
-            .unwrap_or_else(|| panic!("missing {key}"));
-        cx.simulate_click(bounds.center(), Modifiers::default());
-        cx.run_until_parked();
-    };
     click(cx, "track-1");
     wait(&view, cx, |p| p.output_open && p.current == Some(1));
     let deadline = Instant::now() + Duration::from_secs(18);
@@ -103,25 +104,76 @@ fn first_listen(cx: &mut TestAppContext) {
     wait(&view, cx, |p| p.output_setup.can_edit);
     click(cx, "output-device-0");
     wait(&view, cx, |p| {
-        p.output_setup.selected.is_some() && !p.output_setup.approved && p.output_setup.can_edit
-    });
-    assert!(
-        !capture.exists(),
-        "Selecting a speaker must not submit audio"
-    );
-    click(cx, "approve-output");
-    wait(&view, cx, |p| {
         p.transport_available && p.output_setup.approved
     });
+    assert!(cx.debug_bounds("approve-output").is_none());
     assert!(
         !capture.exists(),
-        "Approving a speaker must not start the album"
+        "Choosing a speaker while idle must stay silent"
     );
     click(cx, "play-pause");
     wait(&view, cx, |_| {
         capture
             .metadata()
             .is_ok_and(|file| file.len() == 2 * 48000 * 4)
+    });
+    drop(view);
+    cx.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+#[ignore = "requires the private, hotpluggable ALSA configuration from scripts/check --engine"]
+fn switch_while_playing(cx: &mut TestAppContext) {
+    cx.update(|cx| assets::load_fonts(cx).unwrap());
+    let options = Options {
+        runtime: Some(std::env::var("EARPH_TEST_RUNTIME").unwrap()),
+        ..Default::default()
+    };
+    let (view, cx) =
+        cx.add_window_view(|window, cx| PlayerView::new(Player::empty(), options, window, cx));
+    let endpoint = std::env::var("EARPH_TEST_HEADPHONES").unwrap();
+    let capture = std::path::PathBuf::from(std::env::var_os("EARPH_TEST_CAPTURE").unwrap());
+    wait(&view, cx, |p| p.playing && p.output_setup.can_edit);
+    click(cx, "palette-output");
+    wait(&view, cx, |p| {
+        p.output_setup.devices.len() == 1 && p.output_setup.can_edit
+    });
+    assert!(!view.read_with(cx, |v, _| {
+        v.player
+            .output_setup
+            .devices
+            .iter()
+            .any(|d| d.endpoint == endpoint)
+    }));
+    std::fs::rename(
+        std::env::var_os("EARPH_TEST_HOTPLUG_CONFIG").unwrap(),
+        std::env::var_os("EARPH_TEST_ALSA_CONFIG").unwrap(),
+    )
+    .unwrap();
+    click(cx, "refresh-outputs");
+    wait(&view, cx, |p| {
+        p.output_setup.devices.len() == 2 && p.output_setup.can_edit
+    });
+    assert!(view.read_with(cx, |v, _| v.player.playing
+        && v.player.output_setup.selected.as_ref() != Some(&endpoint)));
+    let index = view
+        .read_with(cx, |v, _| {
+            v.player
+                .output_setup
+                .devices
+                .iter()
+                .position(|d| d.endpoint == endpoint)
+        })
+        .unwrap();
+    click(cx, ["output-device-0", "output-device-1"][index]);
+    wait(&view, cx, |p| {
+        p.playing
+            && p.output_setup.can_edit
+            && p.title() == "tone.wav"
+            && p.output_setup.approved
+            && p.output_setup.selected.as_ref() == Some(&endpoint)
+            && capture.metadata().is_ok_and(|m| m.len() >= 8192)
     });
     drop(view);
     cx.update(|window, _| window.remove_window());

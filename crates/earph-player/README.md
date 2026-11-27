@@ -27,7 +27,11 @@ somewhere and set `EARPH_PLAYER_TOOLS` to the directory that holds `root/usr`.
 ## Play local files
 
 Choose **Open folder…** to add an album. If the playlist is closed, click **PL** to reopen it. You can also drop a file or folder onto the player.
-Click **OUT**, select your speakers or headphones, then click **Approve output**. Press **Play** or Space to listen.
+Click **OUT** and choose your speakers or headphones. Press **Play** or Space to listen.
+If you plug in headphones or a DAC while a song is playing, click **Refresh** in **OUT**.
+Click the new device to continue the song there. A paused song stays paused.
+Earph starts a different output quietly. You can raise its volume after switching.
+Live switching currently supports local PCM playback without a device-bound profile or DSP graph.
 Click a row to play it. Previous and Next move between tracks. Click the seek line to seek within a prepared PCM track.
 Use the volume segments to change software volume.
 
