@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "evidence_id": "resampler-cross-platform-replay-20261127",
+  "status": "pass",
+  "requirement_ids": [
+    "DSP-02"
+  ],
+  "acceptance_ids": [
+    "AC-27"
+  ],
+  "requirements": {
+    "DSP-02": "pass"
+  },
+  "acceptance": {
+    "AC-27": "pass"
+  },
+  "commit": "8591c1a0c53ac3a7dd4c724e7bcc94dfd978f55f",
+  "source_dirty": true,
+  "build_id": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "reproducible_linux_source": {
+    "commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+    "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6"
+  },
+  "environment": {
+    "os": "Linux",
+    "os_version": "Linux 7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Offline signed32 PCM file",
+    "device_identity": "Generated PCM capture",
+    "physical_output": false
+  },
+  "mac_comparison": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "Offline signed32 PCM file",
+    "commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+    "engine_sha256": "8a86c906c9c527e52ae1fb7c4f1d11318e0de330c5d7d3f1471bd541da588b70",
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "package_sha256": "1244b44a8f30a2ff7a1b3850a711afcc3fdcae4c5ac08ec6f926510a67d6bc05"
+  },
+  "fixture_sha256": [
+    "9fbd4d8564c200ab5ce9a2c75eff290cdd07ca3a50d2b57a5841bf89608b52bd",
+    "eacad4cb5eb9b2a546c5b13923228db90402d3995f51e3a16f3fbe52c5865b04",
+    "f54a731afb06f7e626604a2c84a0e3d430e42c6f5c013f3b909c6dfe8a806d2b"
+  ],
+  "graph_sha256": "b140a71fe5b2b7488a08d6e11e8afdab050587c1b584a20ddd43802142953c80",
+  "graph_hash_scope": "First Linux graph. Every case identifies both compiled graphs, coefficient sets and parameter fingerprints.",
+  "harness_version": "Earph 0.1.0 with an independent signed32 sine/cosine fit",
+  "command": [
+    "earph-engine render-graph --graph <graph> --sample-format signed32 --gain-db 0 --ramp-frames 0 --quantum 64 --output <capture> -- <wave>"
+  ],
+  "started_at": "2026-11-27T23:23:53.821951Z",
+  "finished_at": "2026-11-27T23:23:56.943641Z",
+  "expected_result": "Reproduce the historical six fixed-ratio public graph outputs on each engine. Each passband tone stays within 0.01 dB of unity. The sampled alias remains below -100 dB.",
+  "observed_result": {
+    "matched_reference_bytes": true,
+    "offline_comparisons": [
+      {
+        "preset": "responsive",
+        "input_tone_hz": 1000,
+        "frames": 3408,
+        "pcm_sha256": "c835c9efd9cc79097b6567ecfd04b7fb3d063ff41ddfb950c29958aa2ec8fb46",
+        "linux": {
+          "compiled_graph_sha256": "b140a71fe5b2b7488a08d6e11e8afdab050587c1b584a20ddd43802142953c80",
+          "coefficient_sha256": "f5b5c298b73a7a312bec54867802fc56da5d486dde1f4c1007c7bfd67e0c2325",
+          "parameter_sha256": "f629654662bcd2c3b3dfb2d127c5e5270c8869bbc61632e9251a822cdb9fc69e"
+        },
+        "macos": {
+          "compiled_graph_sha256": "923f58e179d9c45312e29bfab8d5dd2a35277803f8f3c5b5c662e83543f1126d",
+          "coefficient_sha256": "4b2b798716b3657eb06738c0f5a5d7bbd01cb9d6b7ff02ab30bffd849d19396e",
+          "parameter_sha256": "096c31fc3bd932c227ed482b126117a3d154f6b728e542400be53ed9dcee9948"
+        }
+      },
+      {
+        "preset": "responsive",
+        "input_tone_hz": 19000,
+        "frames": 3408,
+        "pcm_sha256": "365cdfb45478889397db0192f40075d031c6a7daebac20a048e18133ba53998e",
+        "linux": {
+          "compiled_graph_sha256": "b140a71fe5b2b7488a08d6e11e8afdab050587c1b584a20ddd43802142953c80",
+          "coefficient_sha256": "f5b5c298b73a7a312bec54867802fc56da5d486dde1f4c1007c7bfd67e0c2325",
+          "parameter_sha256": "f629654662bcd2c3b3dfb2d127c5e5270c8869bbc61632e9251a822cdb9fc69e"
+        },
+        "macos": {
+          "compiled_graph_sha256": "923f58e179d9c45312e29bfab8d5dd2a35277803f8f3c5b5c662e83543f1126d",
+          "coefficient_sha256": "4b2b798716b3657eb06738c0f5a5d7bbd01cb9d6b7ff02ab30bffd849d19396e",
+          "parameter_sha256": "096c31fc3bd932c227ed482b126117a3d154f6b728e542400be53ed9dcee9948"
+        }
+      },
+      {
+        "preset": "responsive",
+        "input_tone_hz": 23000,
+        "frames": 3408,
+        "pcm_sha256": "3fcaf8295c86777c1c6eb7ae81ae9faceb0f82df0f3e8c55df24e979d6bce6cc",
+        "linux": {
+          "compiled_graph_sha256": "b140a71fe5b2b7488a08d6e11e8afdab050587c1b584a20ddd43802142953c80",
+          "coefficient_sha256": "f5b5c298b73a7a312bec54867802fc56da5d486dde1f4c1007c7bfd67e0c2325",
+          "parameter_sha256": "f629654662bcd2c3b3dfb2d127c5e5270c8869bbc61632e9251a822cdb9fc69e"
+        },
+        "macos": {
+          "compiled_graph_sha256": "923f58e179d9c45312e29bfab8d5dd2a35277803f8f3c5b5c662e83543f1126d",
+          "coefficient_sha256": "4b2b798716b3657eb06738c0f5a5d7bbd01cb9d6b7ff02ab30bffd849d19396e",
+          "parameter_sha256": "096c31fc3bd932c227ed482b126117a3d154f6b728e542400be53ed9dcee9948"
+        }
+      },
+      {
+        "preset": "quality",
+        "input_tone_hz": 1000,
+        "frames": 4819,
+        "pcm_sha256": "2c813406b64758255f5938675f3718192e04117f0047146b048c56518eae7c4c",
+        "linux": {
+          "compiled_graph_sha256": "852b1bbde12f5f5b93fba5de31dc227acb0c072b7646bd5d6ac8a2de8e64341d",
+          "coefficient_sha256": "0bd8c9ca6ddff3782b2675252e2dfcbdddd7af1c10325e6f1230d08ce53e9ca5",
+          "parameter_sha256": "3c311e3e4e4e270ca012e864b48895c2918ad94cd9376d0cf90cd20abb4c709e"
+        },
+        "macos": {
+          "compiled_graph_sha256": "427848322a1957c97853111913b5e320529ca330779035c314c3e1ec7d412631",
+          "coefficient_sha256": "737f403df30a12a321baabd34b99f4366998cf4e251f428a16c4b2d333010dbc",
+          "parameter_sha256": "2e73d40440ed120d832b26da31061bc6e8e3b78c2998d260632d4a1245bc46a4"
+        }
+      },
+      {
+        "preset": "quality",
+        "input_tone_hz": 19000,
+        "frames": 4819,
+        "pcm_sha256": "2474332f51bcc6bbca06e4c522efdba18b0ac426f497e328f9baf27c8ae040e4",
+        "linux": {
+          "compiled_graph_sha256": "852b1bbde12f5f5b93fba5de31dc227acb0c072b7646bd5d6ac8a2de8e64341d",
+          "coefficient_sha256": "0bd8c9ca6ddff3782b2675252e2dfcbdddd7af1c10325e6f1230d08ce53e9ca5",
+          "parameter_sha256": "3c311e3e4e4e270ca012e864b48895c2918ad94cd9376d0cf90cd20abb4c709e"
+        },
+        "macos": {
+          "compiled_graph_sha256": "427848322a1957c97853111913b5e320529ca330779035c314c3e1ec7d412631",
+          "coefficient_sha256": "737f403df30a12a321baabd34b99f4366998cf4e251f428a16c4b2d333010dbc",
+          "parameter_sha256": "2e73d40440ed120d832b26da31061bc6e8e3b78c2998d260632d4a1245bc46a4"
+        }
+      },
+      {
+        "preset": "quality",
+        "input_tone_hz": 23000,
+        "frames": 4819,
+        "pcm_sha256": "d0093e0d6d6353e6a7a89d4990ba34b0049d5e90887264a8a1b7deda4ae71100",
+        "linux": {
+          "compiled_graph_sha256": "852b1bbde12f5f5b93fba5de31dc227acb0c072b7646bd5d6ac8a2de8e64341d",
+          "coefficient_sha256": "0bd8c9ca6ddff3782b2675252e2dfcbdddd7af1c10325e6f1230d08ce53e9ca5",
+          "parameter_sha256": "3c311e3e4e4e270ca012e864b48895c2918ad94cd9376d0cf90cd20abb4c709e"
+        },
+        "macos": {
+          "compiled_graph_sha256": "427848322a1957c97853111913b5e320529ca330779035c314c3e1ec7d412631",
+          "coefficient_sha256": "737f403df30a12a321baabd34b99f4366998cf4e251f428a16c4b2d333010dbc",
+          "parameter_sha256": "2e73d40440ed120d832b26da31061bc6e8e3b78c2998d260632d4a1245bc46a4"
+        }
+      }
+    ],
+    "requirement_coverage": "The EQ and FIR qualification records supply gain, parametric EQ and convolution results. The November 24 resampling qualification supplies the kernel tests. This execution adds twelve fixed-ratio graph renders.",
+    "measurement_window": "Fit the normalized fundamental over 882 frames starting at output frame 900, using 1 kHz and 19 kHz passband tones and the 21.1 kHz alias of the 23 kHz input.",
+    "maximum_absolute_passband_error_db": 1.0561160114876302e-08,
+    "worst_alias_window_peak_signed32": 0,
+    "below_quantization_amplitude_upper_bound_db": -162.55619765854985,
+    "accounting_by_preset": {
+      "responsive": {
+        "real_input_frames": 3072,
+        "library_input_frames": 3712,
+        "library_calls": 58,
+        "generated_frames": 3408,
+        "emitted_frames": 3408,
+        "guard_frames": 1,
+        "explicit_padding_input_frames": 640,
+        "nominal_output_frames": 2823,
+        "truncated_library_output_delay_frames": 117
+      },
+      "quality": {
+        "real_input_frames": 3072,
+        "library_input_frames": 5248,
+        "library_calls": 82,
+        "generated_frames": 4819,
+        "emitted_frames": 4819,
+        "guard_frames": 1,
+        "explicit_padding_input_frames": 2176,
+        "nominal_output_frames": 2823,
+        "truncated_library_output_delay_frames": 470
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "path": "resampler-measurements.zip",
+      "sha256": "4d99a1093ae23af7bee2b6fa549d4b121ec9c939c1e33ed4f00e560037f245c5",
+      "bytes": 51235
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac27-software-20261124/resampler-benchmarks.json",
+      "sha256": "54093afe22d65ed02f2b23d2458a36aefbc7bf34acd1791bf1a4311f1f565948"
+    },
+    {
+      "path": "../ac27-software-20261124/response-data.csv",
+      "sha256": "cbaf4f5cee473a8c871f897580dd5a33b3ce5a92b1d4f3821d7c6045fc5389c7"
+    },
+    {
+      "path": "../offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59"
+    },
+    {
+      "path": "../../desktop/macos-sendspin-signal-20261127/package.json",
+      "sha256": "c8a0686ccf2acb16dffc34eeda071031bd49087b5659803184f40e514ce45ba9"
+    },
+    {
+      "path": "peq-qualification.json",
+      "sha256": "a5c522c0e6e7916ced3374acbfd1b967287893fc5fc164209307071df92e43fa"
+    },
+    {
+      "path": "fir-qualification.json",
+      "sha256": "b9ca112f4f1fef7492d5b77aaa60bf1f50e3f7992ddecfbaa8dd378312f2cb49"
+    }
+  ],
+  "limitations": [
+    "This replay measures fixed 48 kHz to 44.1 kHz graph output. The linked November 24 qualification supplies the independent impulse, sweep, rate-pair, delay and stepped/ramped ratio-control observations. The public graph does not expose the asynchronous kernel ratio-control interface.",
+    "Compiled coefficient, parameter and graph fingerprints differ between the two binaries. All six signed32 captures and their stage frame accounting match. A quantized zero in the alias window provides only the stated bound.",
+    "The archived Linux executable reported a dirty checkout. Its embedded input digest matches the verified source commit in the linked build record.",
+    "The original full component response CSV and per-step drift samples remain outside this replay. The captured tones provide sampled frequency measurements. They establish no continuous-frequency, exact group-delay, physical-output or audible comparison."
+  ]
+}
