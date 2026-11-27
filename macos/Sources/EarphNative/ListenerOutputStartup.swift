@@ -9,7 +9,7 @@ struct ListenerOutputStartup {
     private(set) var finished = false
 
     @MainActor
-    mutating func update(store: ControllerStore, defaultUID: () -> String? = systemDefaultUID,
+    mutating func update(store: ControllerStore, defaultUID: () throws -> String? = systemDefaultUID,
                          isBuiltInSpeaker: (ListenerOutput) -> Bool = isSystemSpeaker) {
         guard !finished, let snapshot = store.snapshot, snapshot.flag("connected"),
               let owner = snapshot.state["owner_id"].string else { return }
@@ -33,13 +33,13 @@ struct ListenerOutputStartup {
         guard discovery["owner_id"].string == owner, discovery["backend"].string == "core_audio",
               discovery["completed_monotonic_ns"] != previousRead else { return }
         finished = true
-        if let device = snapshot.startupOutput(defaultUID: defaultUID(), isBuiltInSpeaker: isBuiltInSpeaker) {
+        if let device = snapshot.startupOutput(defaultUID: defaultUID, isBuiltInSpeaker: isBuiltInSpeaker) {
             actions.chooseListenerOutput(device)
         }
     }
 
-    private static func systemDefaultUID() -> String? {
-        try? AudioHardwareSystem.shared.defaultOutputDevice?.uid
+    private static func systemDefaultUID() throws -> String? {
+        try AudioHardwareSystem.shared.defaultOutputDevice?.uid
     }
 
     private static func isSystemSpeaker(_ output: ListenerOutput) -> Bool {

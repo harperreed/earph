@@ -45,10 +45,12 @@ extension NativeSnapshot {
             && state["muted"].bool && ["idle", "paused"].contains(state["transport"].string ?? "")
     }
 
-    func startupOutput(defaultUID: String?, isBuiltInSpeaker: (ListenerOutput) -> Bool) -> ListenerOutput? {
+    func startupOutput(defaultUID: () throws -> String?, isBuiltInSpeaker: (ListenerOutput) -> Bool) -> ListenerOutput? {
         guard canDiscoverListenerOutputs, canSetInitialListenerOutput else { return nil }
         let outputs = listenerOutputs
-        if let defaultUID { return outputs.first { $0.matches(endpoint: defaultUID) } }
+        do {
+            if let uid = try defaultUID() { return outputs.first { $0.matches(endpoint: uid) } }
+        } catch { return nil }
         guard listenerInventory["complete"].bool, outputs.count == 1, let speaker = outputs.first,
               isBuiltInSpeaker(speaker) else { return nil }
         return speaker

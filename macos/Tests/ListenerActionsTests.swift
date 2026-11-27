@@ -55,24 +55,27 @@ struct ListenerActionsTests {
                     "observation": .object(["kind": .string("list"), "complete": .bool(complete), "devices": .array(rows)])])]).encoded())
         }
         let devices = try snapshot(["speakers", "headset"])
-        try require(devices.startupOutput(defaultUID: "headset", isBuiltInSpeaker: { $0.id == "speakers" })?.id == "headset",
+        try require(devices.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { $0.id == "speakers" })?.id == "headset",
                     "Follow the default output, even if speakers are listed first.")
-        try require(devices.startupOutput(defaultUID: "unavailable", isBuiltInSpeaker: { _ in true }) == nil,
+        try require(devices.startupOutput(defaultUID: { "unavailable" }, isBuiltInSpeaker: { _ in true }) == nil,
                     "An absent reported default must not choose a different device.")
         let speakers = try snapshot(["speakers"])
-        try require(speakers.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in true })?.id == "speakers",
+        enum DefaultDeviceError: Error { case unreadable }
+        try require(speakers.startupOutput(defaultUID: { throw DefaultDeviceError.unreadable }, isBuiltInSpeaker: { _ in true }) == nil,
+                    "A failed default device lookup must leave the sole built-in speakers available for manual selection.")
+        try require(speakers.startupOutput(defaultUID: { nil }, isBuiltInSpeaker: { _ in true })?.id == "speakers",
                     "A complete list containing only built-in speakers can supply the missing default.")
-        try require(speakers.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in false }) == nil,
+        try require(speakers.startupOutput(defaultUID: { nil }, isBuiltInSpeaker: { _ in false }) == nil,
                     "A lone external output still requires a choice.")
         let partial = try snapshot(["speakers"], complete: false)
-        try require(partial.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in true }) == nil,
+        try require(partial.startupOutput(defaultUID: { nil }, isBuiltInSpeaker: { _ in true }) == nil,
                     "A partial list cannot establish the sole speaker output.")
-        try require(devices.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in true }) == nil,
+        try require(devices.startupOutput(defaultUID: { nil }, isBuiltInSpeaker: { _ in true }) == nil,
                     "An ambiguous list requires a manual choice.")
         for edits: [String: JSONValue] in [["output": .object(["endpoint": .string("saved")])],
             ["session_id": .string("active")], ["source": .string("local_file")], ["transport": .string("preparing")]] {
             let changed = try snapshot(["headset"], edits: edits)
-            try require(changed.startupOutput(defaultUID: "headset", isBuiltInSpeaker: { _ in false }) == nil,
+            try require(changed.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { _ in false }) == nil,
                         "An active session or saved output must keep its route.")
         }
     }
