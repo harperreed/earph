@@ -1178,7 +1178,7 @@ These examples define proposed semantics, not an already shipped wire protocol. 
 | Graph | `graph.validate`, `graph.prepare`, `graph.commit`, `graph.inspect` | Plan preview, expected revision, prepared token and active graph hash |
 | Profiles | `profiles.list`, `profiles.create`, `profiles.update`, `profiles.resolve`, `profiles.apply` | Intent/resolved distinction and explicit selection reason |
 | Assets | `assets.import`, `assets.inspect`, `profiles.export` | Bounded import, manifest/provenance and preview; no automatic application |
-| Diagnostics | `signal_path.get`, `metrics.get`, `diagnostics.export` | Observed/unknown states and redaction by default |
+| Diagnostics | `signal_path.get`, `signal_path.stages`, `metrics.get`, `diagnostics.export` | Observed/unknown states and redaction by default |
 
 Mutation methods accept a unique request ID. Configuration mutations also accept expected revisions. Commands must have bounded execution/cancellation semantics; preparing a long convolution kernel returns an operation handle rather than blocking the UI or audio thread.
 
