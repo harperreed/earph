@@ -226,6 +226,7 @@ For an active graph, `metrics.get` reports the quantizer saturation count since 
 A reconnect mutes the session. Prepare and commit the saved filter against the new stream before unmuting.
 Between chunks, idle silence carries the delayed samples through the filter.
 A server stream end cancels pending audio and clears filter history immediately.
+See the [Linux filtered output capture](evidence/sendspin/fir-application-linux-20261127.json).
 
 Unmute waits until the server knows that the player is available.
 The server moves transport between `buffering` and `playing` inside the session.
