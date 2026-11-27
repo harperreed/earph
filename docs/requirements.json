@@ -256,7 +256,8 @@
         "evidence/local-playback/local-queue-linux-20261124.json",
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
         "evidence/release/listener-formats-20261126.json",
-        "evidence/desktop/local-track-labels-20261126/verification.json"
+        "evidence/desktop/local-track-labels-20261126/verification.json",
+        "evidence/desktop/track-covers-20261126/verification.json"
       ]
     },
     {
@@ -1468,7 +1469,8 @@
         "evidence/desktop/stored-sendspin-server-setup-20261126.json",
         "evidence/release/music-table-and-sendspin-state-20261126.json",
         "evidence/desktop/inspector-stage-timing-20261126.json",
-        "evidence/desktop/local-track-labels-20261126/verification.json"
+        "evidence/desktop/local-track-labels-20261126/verification.json",
+        "evidence/desktop/track-covers-20261126/verification.json"
       ]
     },
     {
@@ -2240,7 +2242,8 @@
         "evidence/local-playback/local-queue-linux-20261124.json",
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
         "evidence/release/listener-formats-20261126.json",
-        "evidence/desktop/local-track-labels-20261126/verification.json"
+        "evidence/desktop/local-track-labels-20261126/verification.json",
+        "evidence/desktop/track-covers-20261126/verification.json"
       ],
       "requirement_ids": [
         "PLAY-01"
@@ -3012,7 +3015,8 @@
         "evidence/desktop/stored-sendspin-server-setup-20261126.json",
         "evidence/release/music-table-and-sendspin-state-20261126.json",
         "evidence/desktop/inspector-stage-timing-20261126.json",
-        "evidence/desktop/local-track-labels-20261126/verification.json"
+        "evidence/desktop/local-track-labels-20261126/verification.json",
+        "evidence/desktop/track-covers-20261126/verification.json"
       ],
       "requirement_ids": [
         "CTL-03"

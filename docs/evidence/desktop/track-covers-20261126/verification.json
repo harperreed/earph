@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "PLAY-01",
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-08",
+    "AC-37"
+  ],
+  "source_commit": "5894a588a1e591b815ff17ddc6d7725219850385",
+  "description": "Display the active track’s embedded album cover and continue playing files with absent or unreadable pictures.",
+  "decoder": {
+    "fixtures": [
+      "crates/earph-media/tests/fixtures/front-cover.flac",
+      "crates/earph-media/tests/fixtures/front-cover-800.jpg"
+    ],
+    "cases": "A 96-pixel PNG and an 800-pixel JPEG supplied a thumbnail. Unreadable pixels or no picture left it empty. The decoder compared every sample against the source.",
+    "linux_cases": 17,
+    "macos_cases": 17
+  },
+  "linux": {
+    "owner_case": "cover_reads_follow_the_prepared_entry_and_never_change_its_samples",
+    "observed": "The private owner prepared the cover before unmute. It refused stale owner, session and revision reads. The covered FLAC and the file with unreadable image pixels each delivered the original 4,097 stereo frames.",
+    "source_pcm_bytes_per_file": 16388,
+    "source_pcm_sha256": "eaac91bd9b03346b337dab413fca2881df077e28400a92e92c64661f53f5abe9",
+    "gui": "The egui test compared all 9,216 RGBA pixels prepared for the texture. Stop cleared the image. A desktop using the preceding owner still displayed the text queue.",
+    "held_read_sha256": {
+      "held-cover.json": "1fd7c927054a9a194cade49992c66dc7b892113ba14a3da996b4a6677a39daec",
+      "held-state.json": "80d371b0587626b169a1341e5569b82767d613d3464dbaaf269787e6002802ea",
+      "held-display.json": "b03a0cbeb64ed2826569186be2222d187a39988545d7083970d503aa60f441ed"
+    },
+    "test_logs_sha256": {
+      "linux-final-owner.log": "5b80bfe2e39ccd35383e4025839516a91487b55ce837d41abe814957a7909cae",
+      "linux-final-fence-gui.log": "fec4f4408f8faa75802d0084c476bde2b0a2945528027455c112a6dca7736ecf",
+      "previous-owner-rows.log": "6bad63fe602ce738af55ded6ff31ce7c65e28662aaf039723eb4fbd8199b0959",
+      "linux-media.log": "2004d9e34646ae5f80792724a7760ea7fe9609c7e71c51c040181b59de16b80b",
+      "linux-core.log": "2bc2bd05945f88b0e0722c18f5b3ff123ce658380362b9b72c2eccadadc219cf"
+    }
+  },
+  "macos": {
+    "method": "Render the queue and thumbnail from the Rust desktop bridge in a native Music window. Compare the four colored quadrants with the decoder in sRGB. The input audio was FLAC; the GUI fixture named its copy tone.wav.",
+    "screenshot": "music-window.png",
+    "png_sha256": "f8ac9f5a9d2544f91a424010cb6236e91c18f68b5eb313f4fd73e2aa81c0914b",
+    "screenshot_size": [
+      840,
+      560
+    ],
+    "comparison_space": "sRGB, 8-bit straight RGBA",
+    "sample_positions": [
+      [
+        50,
+        82
+      ],
+      [
+        86,
+        82
+      ],
+      [
+        50,
+        118
+      ],
+      [
+        86,
+        118
+      ]
+    ],
+    "decoder_pixels": [
+      [
+        22,
+        34,
+        50,
+        255
+      ],
+      [
+        97,
+        189,
+        177,
+        255
+      ],
+      [
+        247,
+        141,
+        117,
+        255
+      ],
+      [
+        233,
+        226,
+        187,
+        255
+      ]
+    ],
+    "window_pixels": [
+      [
+        21,
+        34,
+        49,
+        255
+      ],
+      [
+        96,
+        189,
+        177,
+        255
+      ],
+      [
+        247,
+        140,
+        116,
+        255
+      ],
+      [
+        232,
+        226,
+        187,
+        255
+      ]
+    ],
+    "max_channel_difference": 1,
+    "full_bridge_sha256": "104a015d16f5e3adb3fee5f244636702d833ac5f1174e42cf087e070e88932c6",
+    "window_input_sha256": "b83c45ce282ee5040e212127df13a06771aa9846102eda33ae08f684a7c74cd3",
+    "projection": "Used the real queue, title and artist, cover, status labels, and Boolean controls. Reduced the source path to its basename. Retained the active entry, source, transport and mute fields from state.",
+    "clearing": "The native Music window also cleared the image on an entry switch and for absent, malformed or oversized thumbnail payloads."
+  },
+  "limits": [
+    "The audio ran through private software outputs. The Mac screenshot used observations from the Linux player.",
+    "Artwork must fit the documented thumbnail decoding limits. This trial covers embedded PNG and JPEG in FLAC."
+  ]
+}
