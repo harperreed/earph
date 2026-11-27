@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T23:05:44.794Z",
-  "headline": "Earph Native recognizes the MacBook’s built-in speakers.",
-  "focus": "Both Mac Signal views showed the formats recorded for Music Assistant playback and cleared them after reconnect or close.",
-  "summary": "The packaged CLI played a silent 48 kHz WAV on an M4 Max MacBook Pro’s built-in speakers. It accepted a seek to 12 seconds, then paused, resumed and stopped. Audible seek position remains unknown.",
+  "updated_at": "2026-11-27T23:20:41.470Z",
+  "headline": "Split tracks joined cleanly on a virtual Mac output.",
+  "focus": "Two files played back sample-for-sample like one continuous file. Bypass, EQ and FIR matched the Linux reference, including filter tails. Physical DAC joins remain open.",
+  "summary": "On M4 Max MacBook Pro speakers, the CLI accepted a 12-second seek in a silent 48 kHz WAV, then paused, resumed and stopped. Audible seek position remains unknown.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and Signal checks",
-      "detail": "Mac GPUI refreshed outputs with two active entries and played seven silent FLACs via CLI. GPUI passed 40 unit, 10 window and three live ALSA tests. Swift hid stale readings on failed or suspended output. Linux ea3b64a passed 2,410 Rust tests plus two nested, 40 Sendspin cases and four release checks. The shared desktop excluded two installer interruption sweeps. The catalog passes 36/59 requirements and 25/41 scenarios. VoiceOver remains open."
+      "detail": "Mac GPUI refreshed outputs with two tracks active. Its CLI played seven silent FLACs. GPUI passed 40 unit, 10 window and three live ALSA tests. Swift hid stale readings on failed or suspended output. Linux ea3b64a passed 2,410 Rust tests plus two nested, 40 Sendspin cases and four validators. Two installer sweeps were excluded. VoiceOver remains open. Catalog 157c782 lists 36/59 requirements and 25/41 scenarios passing. The integrated audit of older records is pending."
     },
     {
       "title": "The compact player passed its first-listen checks",
@@ -1855,7 +1855,7 @@
   "pending": [
     {
       "title": "Playback timing through a physical output remains open",
-      "detail": "Private software captures verified Sendspin drift correction. The packaged Ubuntu profile switch used silent, muted PCM. Audible transitions and independent device clocks still need measurements."
+      "detail": "Private captures verified drift correction. Ubuntu switched profiles with silent PCM. Physical timing and independent clocks remain open. The two-hour Mac test is in preparation. Sendspin FIR is in review."
     },
     {
       "title": "Physical storage power loss and existing installations still need qualification",
