@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "date": "2026-11-26",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commit": "97eb0ee4c9e3a8e19cb96de63e63d67f12975e5a",
+  "scope": "The two desktop connection views now explain first-time pairing through the packaged terminal client. Music Assistant accepts the permanent token in its player setup. After confirmation the listener can read and select the stored server.",
+  "verification_host": "arm64 macOS 27.2.1, isolated uninstalled products",
+  "checks": [
+    "Before the change, opening the egui Connect view found no first-time pairing control. A second regression rejected the original generic address example.",
+    "The egui accessibility action opened the guide. Its three commands used the sibling earph CLI, preserved a runtime path containing a space and an apostrophe, and showed the common Music Assistant port and path.",
+    "An unwrapped command clipped the server address. With shell continuations, an 800-point owned SwiftUI window showed the full 8927/sendspin suffix, three commands, the selected synthetic store, the permanent-secret warning and Read paired servers.",
+    "All four egui form tests and the native Swift presentation tests passed. Desktop strict all-target Clippy passed. A shell argument check preserved spaces and an apostrophe using a private synthetic example."
+  ],
+  "reference_server": {
+    "path": "docs/evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
+    "sha256": "e75f9f1fe5964b95ea8b0026cef5da70bedf57ce4c7b8f11eb9e3c805dd66dbc",
+    "music_assistant": "2.10.12",
+    "port": 8927,
+    "path_on_server": "/sendspin"
+  },
+  "log_sha256": {
+    "egui-red.log": "dd84b9e854f36a1c0f63b63081e01ed9193d4ef4841c0b0ccae0dd0bb29e9f7a",
+    "swift-red.log": "213c32da53dc8163415c9c97d3d09d894505c166aad609450b164d7b1c175996",
+    "example-red.log": "3bff239acba1158237009cec4d137e4a0278a3e55117d1a0d0b80342675f5883",
+    "final-rust.log": "c4ab8bf18a2069c478363c5ebe49c07983d4520aad696fc198a6e35b78174174",
+    "swift-example-first.log": "526113b162964e9b99f5fdfebc129645675c54ee2b612141e3db02ba93cc3919",
+    "final-swift.log": "ce2ef7b672c71fb06dca432de965f7b40cd04beaa08669a81f19e168d977bbd4",
+    "shell-path.log": "f607c49dbf1beaf4ebda8785daa6f2f7596e3ec7e6d0bca4aa47c59ba97bffab"
+  },
+  "limits": "The guide shows commands. This verification used no credential store, token, server or audio. The existing CLI pairing result is a separate record. Fully window-only enrollment with a temporary PIN remains open."
+}
