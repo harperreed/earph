@@ -66,9 +66,6 @@
       "software_record",
       "physical_setup"
     ],
-    "OBS-02": [
-      "software_record"
-    ],
     "OBS-04": [
       "software_record"
     ],
@@ -2304,6 +2301,10 @@
       {
         "record": "docs/evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -2358,6 +2359,14 @@
       {
         "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
+        "scope": "complete"
       }
     ],
     "OBS-03": [
@@ -4362,6 +4371,14 @@
       {
         "record": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
+        "scope": "complete"
       }
     ],
     "AC-40": [],

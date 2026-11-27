@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-26",
+  "status": "pass",
+  "requirement_ids": [
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "scope": "Software signal-path accuracy at the compiler, player window and available backend boundaries.",
+  "source_commit": "46d27b9ff3d9fae7e4e4fe6b03faa37f43b56b21",
+  "comparisons": [
+    {
+      "path": "docs/evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
+      "sha256": "45cacc28dd0ac8264b1ab76fc24f58731db55427b2b91ba756df617113b7d928",
+      "result": "The window showed requested gain and mute separately from compiled bypass, EQ, delay, gain and conversions. Active graph facts matched the prepared preview. The fixed and mixed outputs matched their earlier file captures. A shared route reported its client format and left the device format unknown."
+    },
+    {
+      "path": "docs/evidence/desktop/inspector-driver-gain-20261126.json",
+      "sha256": "daf7400e61b881ab1e752ba30cf631f1a3ae7b8767e298b68c102f7e48b5e9cd",
+      "result": "The window showed the later driver timestamp and both channel readings. The result became stale after Stop. The separate direct-driver comparison in the first record confirmed both readings against kernel mixer controls."
+    },
+    {
+      "path": "docs/evidence/desktop/inspector-stage-timing-20261126.json",
+      "sha256": "b1adf6d94aa5875505a8a56ba6f8bb38487b1881bfbe38209a36247d7f21b0a9",
+      "result": "The native Mac and Linux windows showed known and unknown timing from recorded fixed-rate and mixed-rate paths."
+    },
+    {
+      "path": "docs/evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
+      "sha256": "a51c7a137af774ad2365800ffd34a9204660b3df29166833468aa98c04e1c3cf",
+      "result": "On the active mixed-rate graph, the expanded Linux window matched the detailed owner report. It showed node identity, bypass, implementation versions, gain, formats, conversion reasons and delay in each stage\u2019s clock. All 2,868 stereo output frames matched the earlier capture. The Swift presentation test checked the same stage facts."
+    }
+  ],
+  "limits": "The system sink and USB driver were virtual. Backend readings apply at their named boundaries. The inspector labels downstream processing, acoustic output and whole-path mixed-rate latency unknown."
+}
