@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "evidence_id": "native-empty-launch-default-output-20261127",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+  "environment": {
+    "architecture": "arm64",
+    "macos": "27.2.1",
+    "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+    "rust": "rustc 1.98.1 (48a229cea 2026-09-01)"
+  },
+  "procedure": [
+    "Extract the downloaded ZIP into a private directory and verify its digest and the engine digest against the package record.",
+    "Read the macOS default output UID through AudioObjectGetPropertyData. Open the extracted app with Launch Services using a new empty home.",
+    "Identify the packaged engine child and verify it owns the private runtime lock. Read its chosen output, mute, queue and transport using the packaged CLI.",
+    "Compare the chosen endpoint with the exact system UID. Quit that app normally. Check that the app and engine exit and the system default stays the same."
+  ],
+  "expected_result": "A new listener with an empty queue selects the default output and stays idle and muted.",
+  "observed_result": {
+    "started_at": "2026-11-27T23:26:01.424829+00:00",
+    "finished_at": "2026-11-27T23:26:03.405652+00:00",
+    "package_sha256": "1244b44a8f30a2ff7a1b3850a711afcc3fdcae4c5ac08ec6f926510a67d6bc05",
+    "engine_sha256": "8a86c906c9c527e52ae1fb7c4f1d11318e0de330c5d7d3f1471bd541da588b70",
+    "new_private_runtime": true,
+    "launch_services": true,
+    "signed_bundle_child_verified": true,
+    "system_default_uid_matched_before_and_after": true,
+    "source": null,
+    "queue_entries": 0,
+    "transport": "idle",
+    "muted": true,
+    "output_consented": true,
+    "output_backend": "core_audio",
+    "output_route": "system",
+    "closed_app_and_child": true
+  },
+  "linked_evidence": [
+    {
+      "path": "package.json",
+      "sha256": "c8a0686ccf2acb16dffc34eeda071031bd49087b5659803184f40e514ce45ba9"
+    }
+  ],
+  "limitations": [
+    "This check reads the actual default. The sole built-in speaker fallback when no default exists has separate coverage.",
+    "The check reads the packaged owner state. It does not inspect a rendered device label or exercise a second physical device."
+  ]
+}

@@ -2170,6 +2170,10 @@
       {
         "record": "docs/evidence/desktop/first-pairing-terminal-guide-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3479,6 +3483,10 @@
       },
       {
         "record": "docs/evidence/desktop/first-pairing-terminal-guide-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
         "scope": "scoped"
       }
     ],

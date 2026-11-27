@@ -10,7 +10,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
 [Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-1244b44a.zip) uses standard SwiftUI controls.
-A fresh, idle setup selects the Mac’s default sound output. Open **Output** to change it before adding music.
+The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
 
