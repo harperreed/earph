@@ -1,6 +1,7 @@
 // ABOUTME: Checks listener output choices through the real native store and a private Engine.
 // ABOUTME: Uses only the specified virtual Core Audio device and keeps playback idle and muted.
 import AppKit
+import CoreAudio
 import Foundation
 import SwiftUI
 
@@ -24,6 +25,7 @@ struct ListenerActionsTests {
             throw DraftError.invalid("Use a fresh short runtime and an existing engine executable.")
         }
         try checkProjection()
+        try checkStartupOutput()
         try checkSignalBinding()
         _ = NSApplication.shared
         let store = ControllerStore()
@@ -37,7 +39,42 @@ struct ListenerActionsTests {
             throw error
         }
         try close(store)
-        print("PASS native output discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", exact virtual route choice and restored output settings"))
+        print("PASS native launch discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", silent default selection and restored output settings"))
+    }
+
+    static func checkStartupOutput() throws {
+        func snapshot(_ devices: [String], complete: Bool = true, edits: [String: JSONValue] = [:]) throws -> NativeSnapshot {
+            var state: [String: JSONValue] = ["owner_id": .string("owner"), "transport": .string("idle"), "muted": .bool(true)]
+            state.merge(edits) { _, new in new }
+            let rows = devices.map { uid in JSONValue.object(["endpoint": .string(uid), "selection": .object([
+                "backend": .string("core_audio"), "endpoint": .string(uid)])]) }
+            return try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(state),
+                "flags": .object(["connected": .bool(true), "control_edit_available": .bool(true)]),
+                "capabilities": .object(["devices": .object(["backends": .array([.string("core_audio")])])]),
+                "discovery": .object(["owner_id": .string("owner"), "backend": .string("core_audio"),
+                    "observation": .object(["kind": .string("list"), "complete": .bool(complete), "devices": .array(rows)])])]).encoded())
+        }
+        let devices = try snapshot(["speakers", "headset"])
+        try require(devices.startupOutput(defaultUID: "headset", isBuiltInSpeaker: { $0.id == "speakers" })?.id == "headset",
+                    "Follow the default output, even if speakers are listed first.")
+        try require(devices.startupOutput(defaultUID: "unavailable", isBuiltInSpeaker: { _ in true }) == nil,
+                    "An absent reported default must not choose a different device.")
+        let speakers = try snapshot(["speakers"])
+        try require(speakers.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in true })?.id == "speakers",
+                    "A complete list containing only built-in speakers can supply the missing default.")
+        try require(speakers.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in false }) == nil,
+                    "A lone external output still requires a choice.")
+        let partial = try snapshot(["speakers"], complete: false)
+        try require(partial.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in true }) == nil,
+                    "A partial list cannot establish the sole speaker output.")
+        try require(devices.startupOutput(defaultUID: nil, isBuiltInSpeaker: { _ in true }) == nil,
+                    "An ambiguous list requires a manual choice.")
+        for edits: [String: JSONValue] in [["output": .object(["endpoint": .string("saved")])],
+            ["session_id": .string("active")], ["source": .string("local_file")], ["transport": .string("preparing")]] {
+            let changed = try snapshot(["headset"], edits: edits)
+            try require(changed.startupOutput(defaultUID: "headset", isBuiltInSpeaker: { _ in false }) == nil,
+                        "An active session or saved output must keep its route.")
+        }
     }
 
     static func checkSignalBinding() throws {
@@ -98,9 +135,9 @@ struct ListenerActionsTests {
 
     @MainActor
     static func checkOutput(_ store: ControllerStore, uid: String?) throws {
-        let ready = try wait(store) { $0.canDiscoverListenerOutputs && $0.root["host"]["kind"].string == "owned_running" }
-        let actions = NativeActions(store: store, snapshot: ready)
-        try require(actions.discoverListenerOutputs(), "Discovery must send a read.")
+        _ = try wait(store) { $0.canDiscoverListenerOutputs && $0.root["host"]["kind"].string == "owned_running" }
+        var startup = ListenerOutputStartup()
+        startup.update(store: store, defaultUID: { uid }, isBuiltInSpeaker: { _ in false })
         let listed = try wait(store) { $0.canDiscoverListenerOutputs && $0.root["discovery"]["observation"]["kind"].string == "list" }
         try require(listed.state["output"] == .null && !listed.state["output_consented"].bool, "Discovery must not authorize audio.")
         try require(listed.listenerOutputs.allSatisfy { $0.ownerID == listed.state["owner_id"].string }, "Each device must belong to the displayed Engine.")
@@ -108,15 +145,20 @@ struct ListenerActionsTests {
         guard let device = listed.listenerOutputs.first(where: { $0.matches(endpoint: uid) }) else {
             throw DraftError.invalid("The Engine did not advertise the test virtual output.")
         }
+        guard let virtual = try AudioHardwareSystem.shared.device(forUID: uid),
+              device.matches(endpoint: try virtual.uid), try virtual.transportType == kAudioDeviceTransportTypeVirtual else {
+            throw DraftError.invalid("The startup choice test requires a virtual Core Audio output.")
+        }
         let choice = NativeActions(store: store, snapshot: listed)
         let stale = ListenerOutput(id: uid, name: device.name, ownerID: device.ownerID + "-previous")
         try require(!choice.chooseListenerOutput(stale), "A previous owner's row must be refused.")
         try require(store.error != nil, "An unavailable choice must give the listener a reason.")
         store.dismissError()
-        try require(choice.chooseListenerOutput(device), "A click on the listed UID must submit a choice.")
+        startup.update(store: store, defaultUID: { uid }, isBuiltInSpeaker: { _ in false })
         let chosen = try wait(store) { $0.canDiscoverListenerOutputs && $0.state["output_consented"].bool }
-        try require(device.matches(endpoint: chosen.state["output"]["endpoint"].string) && chosen.state["muted"].bool && chosen.state["session_id"] == .null,
-                    "One choice must approve this exact silent route.")
+        try require(device.matches(endpoint: chosen.state["output"]["endpoint"].string) && chosen.state["muted"].bool
+                    && chosen.state["session_id"] == .null && chosen.root["queue"]["entries"].array.isEmpty,
+                    "Startup must select the virtual default before any tracks without starting playback.")
         try require(chosen.root["receipts"].array.contains { $0["method"].string == "output.choose" && $0["presentation"].string == "applied" },
                     "The Engine must confirm output.choose.")
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 360),

@@ -1,5 +1,5 @@
 // ABOUTME: Presents selectable Core Audio outputs from the connected Engine's device inventory.
-// ABOUTME: Sends one owner-bound output choice when the listener selects a device.
+// ABOUTME: Binds manual and first-launch output choices to the displayed Engine.
 import Foundation
 
 struct ListenerOutput {
@@ -38,6 +38,20 @@ extension NativeSnapshot {
             let label = device["display_name"].string?.trimmingCharacters(in: .whitespacesAndNewlines)
             return ListenerOutput(id: uid, name: label.flatMap { $0.isEmpty ? nil : $0 } ?? uid, ownerID: owner)
         }
+    }
+
+    var canSetInitialListenerOutput: Bool {
+        state["output"] == .null && state["session_id"] == .null && state["source"] == .null
+            && state["muted"].bool && ["idle", "paused"].contains(state["transport"].string ?? "")
+    }
+
+    func startupOutput(defaultUID: String?, isBuiltInSpeaker: (ListenerOutput) -> Bool) -> ListenerOutput? {
+        guard canDiscoverListenerOutputs, canSetInitialListenerOutput else { return nil }
+        let outputs = listenerOutputs
+        if let defaultUID { return outputs.first { $0.matches(endpoint: defaultUID) } }
+        guard listenerInventory["complete"].bool, outputs.count == 1, let speaker = outputs.first,
+              isBuiltInSpeaker(speaker) else { return nil }
+        return speaker
     }
 
     var listenerOutputNotice: String? {

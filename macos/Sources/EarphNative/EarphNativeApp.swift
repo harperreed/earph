@@ -1,6 +1,7 @@
 // ABOUTME: Opens the SwiftUI listening window and provides native file and folder commands.
 // ABOUTME: Keeps the listener's runtime separate from other Earph apps across launches.
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -31,9 +32,17 @@ private struct ListenerCommands: Commands {
 
 @MainActor
 private final class ListenerApplicationDelegate: EarphApplicationDelegate {
+    private var outputStartup = ListenerOutputStartup()
+    private var startupSubscription: AnyCancellable?
+
     override func applicationDidFinishLaunching(_ notification: Notification) {
         if ProcessInfo.processInfo.environment["EARPH_RUNTIME"] == nil {
             store.runtime = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".earph-native").path
+        }
+        startupSubscription = store.$snapshot.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self else { return }
+            outputStartup.update(store: store)
+            if outputStartup.finished { startupSubscription = nil }
         }
         super.applicationDidFinishLaunching(notification)
     }
