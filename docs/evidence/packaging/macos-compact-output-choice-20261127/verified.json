@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "status": "pass",
+  "scope": "Mac preview with one-click output selection and output discovery during playback",
+  "product_commit": "915c98993cce72f43a8e1cb8c51f858b429a0a39",
+  "archive": {
+    "file": "Earph-Compact-macOS-arm64.zip",
+    "bytes": 52798577,
+    "sha256": "43dddc0b9efa2b23dd4b9f9c2ab925f96d59693e3b0c277d21a56a92d4a04e71",
+    "registry_archives": 574,
+    "executables": [
+      "earph",
+      "earph-credential-helper",
+      "earph-engine",
+      "earph-player",
+      "earph-player-bridge"
+    ],
+    "sources": [
+      {
+        "file": "Earph-Compact-0.1.0-Sources-01-a4768668f2ac5544.zip",
+        "bytes": 50327507,
+        "sha256": "a4768668f2ac5544514597aaa8a98f659a0604aae9f7533f2358696f2a23b445"
+      },
+      {
+        "file": "Earph-Compact-0.1.0-Sources-02-6c3a8b24ceb6098a.zip",
+        "bytes": 16536281,
+        "sha256": "6c3a8b24ceb6098a6bbae0bd8d04cfc8847e9286710cd12f1032d0c505f304b2"
+      }
+    ]
+  },
+  "platform": {
+    "tested": "macOS 27.2.1 arm64",
+    "minimum_binary_version": "macOS 26.0",
+    "dynamic_links": "system libraries only",
+    "native_window": "macos_host passed the AppKit chrome and keyboard checks"
+  },
+  "integrity": {
+    "archive_integrity": "pass",
+    "unexpected_files": 0,
+    "source_archives_match_cargo_lock": 574,
+    "executables_match_build": {
+      "earph-credential-helper": "93c8ba064a4f914ee7abd02327e71a0795bf41930a86c52c5b912c2ebdb8bb73",
+      "earph-engine": "6454b9206d461cb952b91ea15eab5fb03c478ebd1f3b2664359320627af35938",
+      "earph": "c7c456fa95c25f77f45ac48bf584b8caa744b90d867cb413adb09b4a52f45798",
+      "earph-player-bridge": "fb9ea7c07d6c2512c1d006a4ac17b30ac951bc5c1c09bd5fc7b90524753b5ffa",
+      "earph-player": "6c34e8e8144e5155934a04294f82830dce1bb2ba08e19468ae926f49ab469b99"
+    }
+  },
+  "command_launch": {
+    "extracted_launcher": true,
+    "bridge_reaped": true,
+    "owner_executable_matched": true,
+    "runtime_lock_matched": true,
+    "private_foundation_home": true,
+    "private_default_runtime_created": false,
+    "transport": "idle",
+    "muted": true,
+    "output": null,
+    "consent": false,
+    "app_exit": 0,
+    "owner_reaped": true
+  },
+  "launch_services": {
+    "launch_services_open": true,
+    "private_owner": true,
+    "normal_appkit_quit": true,
+    "owner_and_bridge_reaped": true,
+    "diagnostic": "Launch Services logged a sandbox-extension warning for the temporary path. The verified app opened, reached its private owner and quit normally."
+  },
+  "output_choice": {
+    "operator": "packaged engine request against its app-owned runtime",
+    "idle_choice_authorized_one_virtual_uid": true,
+    "idle_choice_submitted_frames": 0,
+    "idle_choice_muted": true,
+    "same_uid_listed_during_playback": true,
+    "frames_around_discovery": {
+      "before": 11712,
+      "after": 17856
+    }
+  },
+  "packaged_controller": {
+    "operator": "packaged GPUI controller protocol with its own private packaged engine",
+    "exact_uid_discovered": true,
+    "album_files": 7,
+    "one_output_choice": true,
+    "frames_before_play": 0,
+    "approved_route_used_for_play": true,
+    "fresh_discovery_while_playing": true,
+    "observed_active_queue_entries": 2,
+    "quit_exit": 0
+  },
+  "playback": {
+    "operator": "The packaged CLI played silent FLACs using the private owner launched by Try Earph.command.",
+    "output": "Core Audio identified one matching live, idle, 48 kHz virtual phoaudio Loopback. The controller selected the exact UID.",
+    "observed_titles": [
+      "Preview Song 1",
+      "Preview Song 2",
+      "Preview Song 3",
+      "Preview Song 4",
+      "Preview Song 5",
+      "Preview Song 6",
+      "Preview Song 7"
+    ],
+    "submitted_frames_at_observation": [
+      11712,
+      75008,
+      145792,
+      218240,
+      290240,
+      361024,
+      432256
+    ]
+  },
+  "limits": [
+    "The Mac controller check used the production GPUI bridge protocol. It did not click the output control in the running app.",
+    "The virtual route remained connected. Plugging in a physical DAC, switching between two distinct Mac outputs and audible continuity were not tested.",
+    "The private preview has no Developer ID signature or notarization. macOS 26 execution and Gatekeeper's first-download prompt remain untested."
+  ]
+}

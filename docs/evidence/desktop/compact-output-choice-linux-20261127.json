@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "status": "pass",
+  "product_commit": "915c98993cce72f43a8e1cb8c51f858b429a0a39",
+  "scope": "Compact GPUI output choice during ordinary local PCM playback",
+  "check": "crates/earph-player/scripts/check --engine",
+  "first_listen": "One click chose and authorized the private output. No samples were written before Play. The selected song and its successor played in order.",
+  "live_switch": {
+    "source": "A stereo WAV starts with positive left-channel samples and continues with negative samples.",
+    "devices": "Two independent paced ALSA sinks capture stereo PCM into separate private files.",
+    "steps": "After the first sink played past the intro, a second output appeared in the ALSA configuration. Refresh listed it. One click switched to it.",
+    "result": "The first capture contained both portions. The second contained audible samples from the later portion only. The owner still reported the same track playing."
+  },
+  "limit": "The Linux test changed the backend configuration during playback. It did not use physical audio or emulate a Bluetooth radio.",
+  "workspace": {
+    "command": "scripts/check --skip-installer-interruptions",
+    "exit_status": 0,
+    "top_level_rust_tests": 2410,
+    "nested_rust_tests": 2,
+    "sendspin_cli_cases": 26,
+    "sendspin_owner_cases": 14,
+    "validators": [
+      "catalog",
+      "evidence index",
+      "dependency inventory",
+      "SBOM"
+    ],
+    "excluded": "Two installer interruption sweeps on the shared desktop."
+  }
+}
