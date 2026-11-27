@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "date": "2026-11-27",
+  "scope": "Local FLAC playback and selected-row titles through a silent virtual output on native macOS",
+  "product_source": "ce4cae94b86ba23a19ed4fc24d3d985bbca9245c",
+  "archive_sha256": "2b2210eb7f6504e8446111a3cbbee18356f85d0bc809e12fed7e357ea163fb2c",
+  "platform": "macOS 27.2.1 arm64; extracted Mac preview, separate private home and locked owner runtime",
+  "output": "Core Audio reported exactly one live, idle, 48 kHz virtual phoaudio Loopback. The packaged CLI listed the same endpoint UID. Both trials selected only that UID.",
+  "automatic": {
+    "operator": "The normal packaged CLI played seven generated 1.5-second stereo FLAC files against the owner launched by the packaged app. The public queue.display and status replies identified each active entry while it played unmuted.",
+    "observed_files": [
+      "01.flac",
+      "02.flac",
+      "03.flac",
+      "04.flac",
+      "05.flac",
+      "06.flac",
+      "07.flac"
+    ],
+    "observed_titles": [
+      "Preview Song 1",
+      "Preview Song 2",
+      "Preview Song 3",
+      "Preview Song 4",
+      "Preview Song 5",
+      "Preview Song 6",
+      "Preview Song 7"
+    ],
+    "artist": "Preview Ensemble",
+    "submitted_frames_at_observation": [
+      11584,
+      75264,
+      146240,
+      219136,
+      288640,
+      363648,
+      434112
+    ]
+  },
+  "manual": {
+    "operator": "A source-matched companion window used the Mac folder intake, track selection and Play actions against the exact packaged owner. It alternated two 45-second tagged stereo FLAC files six times.",
+    "expected_titles": [
+      "Juniper Road",
+      "Red Kite"
+    ],
+    "native_selected_row": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    "submitted_frames_at_observation": [
+      18304,
+      18304,
+      20096,
+      19456,
+      18368,
+      18304,
+      18304
+    ],
+    "selected_cell_pixels": "Each 314 × 24 pixel capture came from the selected native table cell in the companion window. The four Juniper Road images matched each other. The three Red Kite images matched each other. Both titles were independently read from the two distinct images.",
+    "selected_cell_png_sha256": {
+      "Juniper Road": "d5e7917bd5429e7a25c3a073eb1caef27428fc4dd829626493b7042fdd11d575",
+      "Red Kite": "d0b6dc0323cb98b473c4ebf10ff6ed7411d0a50d200b3d07c08b2f70161af67d"
+    }
+  },
+  "cleanup": "Stop returned the manual session to idle and muted. Normal app Quit exited successfully and retired its original owner on both runs.",
+  "limits": [
+    "Cross-process accessibility and input posting were unavailable. The manual test used production Store actions and a source-matched native window. No click or drag in the shipped window was qualified.",
+    "A separate Finder-style Open With request reached the exact packaged PID. Its private queue remained empty through five seconds of observation. The in-app Open and folder-drop actions are separate.",
+    "The generated audio was silent. Physical Bluetooth track changes, audible continuity and a device-level skip count remain unmeasured."
+  ]
+}
