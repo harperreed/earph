@@ -33,7 +33,20 @@
     "owner_baseline_log_sha256": "c0e1c4b85bea44d3f9b2b86942c5a0dd4c8794d17eba16638b541eb1f71a76c9",
     "owner_log_sha256": "a24f043de4b0e286e7db47a062d9aa25551a1aea0c1ee1a998997e9b0fd75ff1",
     "desktop_baseline_log_sha256": "60ef13bdf4d4cf2222273a8c58575a48abd20c8ec2f7ebfc0df372e3654fd9ef",
-    "desktop_log_sha256": "ee24b8f7704b3fb055cdf5d36a554d46e4a0ce9f6d0f4394cbae36131c63891d"
+    "desktop_log_sha256": "ee24b8f7704b3fb055cdf5d36a554d46e4a0ce9f6d0f4394cbae36131c63891d",
+    "canonical_check": {
+      "source_commit": "df5677e2cbf95d1cdd6d1202e59ce83eee7464f1",
+      "command": "scripts/check --skip-installer-interruptions",
+      "exit_code": 0,
+      "top_level_rust_cases_passed": 2389,
+      "nested_rust_cases_passed": 2,
+      "sendspin_cli_cases_passed": 26,
+      "sendspin_owner_cases_passed": 13,
+      "catalog_evidence_links": 1011,
+      "catalog_evidence_records": 375,
+      "log_sha256": "95284ef34d2d469b30561d464b137a9efe718c7ef0150dc8318a56480048243c",
+      "scope": "The shared-host run excludes the two installer interruption tests. The dependency and SBOM validators both passed."
+    }
   },
   "macos": {
     "observed": [
@@ -53,11 +66,33 @@
     "screenshot": "track-and-artist.png",
     "screenshot_sha256": "55f97987fa80daf3b7a402c0748fb783248cff4154d7f2a2862d5d3673a8495b",
     "swift_baseline_log_sha256": "9ecb91bd1d71a1f86317ea2ba8666f4e1f26c698ef81c470678e20c227eb419e",
-    "swift_batch_log_sha256": "7995acf2a833106db40c2f530ef19dcdaed850d9c14aed347e7e0b97d1fb7852"
+    "swift_batch_log_sha256": "7995acf2a833106db40c2f530ef19dcdaed850d9c14aed347e7e0b97d1fb7852",
+    "flac_optional_picture": {
+      "method": "Encode the same generated stereo track twice, once with an embedded front cover. Render each FLAC with earph-media on macOS and compare both outputs with the original samples.",
+      "frames_per_file": 4097,
+      "sample_rate_hz": 48000,
+      "sample_bits": 16,
+      "channels": 2,
+      "cover": "96 by 96 pixel PNG carried in a FLAC picture block",
+      "sha256": {
+        "no-cover.flac": "205c6626930aa53fe4cd10e88144830e33e63add8d952a2a1665fc213caef25e",
+        "with-cover.flac": "a450ec542fae033f4bb2b91f892ab8cc28411c0d0f80fa8ac9566b9cb3ccfecc",
+        "cover.png": "c0f13e800aa70bd598a1093dc8d3b9f1173e52ef7e30388dd44b942f6f280cdd",
+        "expected.pcm": "eaac91bd9b03346b337dab413fca2881df077e28400a92e92c64661f53f5abe9",
+        "native-receipt.log": "13a020ac9b7bfdd62f3eb15247b7c031c8b7f4e12df4eb9544ddc5ac522e7c2f"
+      },
+      "scope": "Offline decoding and sample identity. The music plays through the decoder with or without the picture."
+    }
   },
   "limits": [
     "Unopened entries use their filenames. Embedded artwork remains open under SPEC section 6.1.",
     "The Mac table used a recorded Linux reply. Its fixture omitted action flags and the status-label mapping. The screenshot verifies the Track and Artist columns only.",
     "The audio capture used a software output. Packaged end-to-end GUI qualification remains separate."
-  ]
+  ],
+  "integration": {
+    "commit": "a13a4d329697e9432a3e2448747f4edda3f2af08",
+    "verified": "The Rust crates and Mac source tree exactly match the Linux check commit. Both sets of project records survived the merge. The merged catalog and evidence index passed validation, and all 11 dashboard tests passed.",
+    "catalog_evidence_links": 1013,
+    "catalog_evidence_records": 376
+  }
 }
