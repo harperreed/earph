@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "evidence_id": "local-queue-candidate-linux-20261127",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-01"
+  ],
+  "acceptance_ids": [
+    "AC-08"
+  ],
+  "requirements": {
+    "PLAY-01": "pass"
+  },
+  "acceptance": {
+    "AC-08": "pass"
+  },
+  "commit": "a0439ff946da94603d920b9132a5ec8faf71e48e",
+  "build_id": "8c5ee03e58771df14ff1ebfa5797747ba723eeb1a804458eeaefd8265186444a",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph 0.1.0, scripts/qualify-local-queue.mjs",
+  "command": "node scripts/qualify-local-queue.mjs <engine>",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file over null",
+    "device_identity": "Private generated PCM capture",
+    "physical_output": false
+  },
+  "started_at": "2026-11-27T23:32:13Z",
+  "finished_at": "2026-11-27T23:32:14Z",
+  "fixture_sha256": [
+    "36bc2bf3b6a7362f3ba2699c4f086bcc0f2ec17ba5c09738988ac8a5c328aa98",
+    "192b5bc53bc13ac2da7a1230c16a33bdb8d504b65292639227883a5f8766150b",
+    "6f784a0b5ea6d435386071b3a864ae25264473d8e476b2505dec952d7bf55279"
+  ],
+  "graph_sha256": null,
+  "expected_result": "The owner appends a file and a folder, plays the reordered files in sequence, preserves all source bytes, and reports invalid or oversized entries.",
+  "observed_result": {
+    "queue_order": [
+      "first.wav",
+      "z.aiff",
+      "a.flac"
+    ],
+    "stereo_frames": 6528,
+    "capture_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "sources_unchanged": true,
+    "independent_decode_matches_all_bytes": true,
+    "directory_limit": "RESOURCE_BUDGET_EXCEEDED",
+    "missing_entry": {
+      "code": "ASSET_INVALID",
+      "state": "failed"
+    },
+    "oversized_metadata_entry": {
+      "code": "RESOURCE_BUDGET_EXCEEDED",
+      "state": "failed"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "generated-queue.zip",
+      "bytes": 43733,
+      "sha256": "5beae1663f9e747d35099dd27882bbaf8b93620925948d409990fc2dfcf52ae0"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../local-queue-linux-20261124.json",
+      "sha256": "c93c32213f6b1ea7242d81afbadfcfe1dc923ebef35fa4c54cf49e22e7379412"
+    },
+    {
+      "path": "../../../../scripts/qualify-local-queue.mjs",
+      "sha256": "e9bc163f4e81c750665959eed92fc912654c6a8cc18630c054b707cc1227c78b"
+    }
+  ]
+}

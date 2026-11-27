@@ -257,7 +257,8 @@
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
         "evidence/release/listener-formats-20261126.json",
         "evidence/desktop/local-track-labels-20261126/verification.json",
-        "evidence/desktop/track-covers-20261126/verification.json"
+        "evidence/desktop/track-covers-20261126/verification.json",
+        "evidence/local-playback/ac08-linux-20261127/queue-playback.json"
       ]
     },
     {
@@ -2258,7 +2259,8 @@
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
         "evidence/release/listener-formats-20261126.json",
         "evidence/desktop/local-track-labels-20261126/verification.json",
-        "evidence/desktop/track-covers-20261126/verification.json"
+        "evidence/desktop/track-covers-20261126/verification.json",
+        "evidence/local-playback/ac08-linux-20261127/queue-playback.json"
       ],
       "requirement_ids": [
         "PLAY-01"

@@ -474,6 +474,10 @@
       {
         "record": "docs/evidence/desktop/track-covers-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac08-linux-20261127/queue-playback.json",
+        "scope": "complete"
       }
     ],
     "PLAY-02": [
@@ -3114,6 +3118,10 @@
       {
         "record": "docs/evidence/desktop/track-covers-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac08-linux-20261127/queue-playback.json",
+        "scope": "complete"
       }
     ],
     "AC-13": [
