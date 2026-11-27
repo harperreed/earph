@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T00:49:29.001Z",
-  "headline": "When Earph opens a track, both desktop apps now show its title and artist.",
+  "updated_at": "2026-11-27T01:02:29.680Z",
+  "headline": "Earph’s EQ, room-correction filters and sample-rate conversion passed their numerical tests.",
   "focus": "Normal PCM playback works in software tests. You can choose an output without looking it up in a DAC catalog. The Bluetooth headphone skip check and recovery across two physical outputs still need listening tests. Earph cannot yet play DSD to a real DAC.",
-  "summary": "If a WAV, FLAC or AIFF file has these tags, its queue row shows them. Tracks Earph hasn’t opened yet still show their filenames. Album artwork is in development.",
+  "summary": "Eleven of the 18 work packages are complete. You can already play a tagged track and see its title and artist when Earph opens it. The seven active packages below show what the team needs to finish.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -15,7 +15,7 @@
     "T08": "done",
     "T09": "done",
     "T10": "done",
-    "T11": "active",
+    "T11": "done",
     "T12": "active",
     "T13": "active",
     "T14": "active",
@@ -1792,8 +1792,32 @@
   ],
   "active": [
     {
-      "title": "Qualify installer recovery beyond disposable installations",
-      "detail": "Disposable installation, upgrade and rollback passed on Linux and macOS. Separate Linux guests passed the two process-interruption sweeps. A further guest reset during activation recovered the prior package on its persistent ext4 disk."
+      "title": "Saved profiles and listening setups (T12)",
+      "detail": "Switch between two outputs and two named setups. Check that Earph picks the intended profile and keeps its volume limit after export and import."
+    },
+    {
+      "title": "First-run desktop controls (T13)",
+      "detail": "Pair a new Music Assistant server from the desktop. Repeat the Ubuntu package’s correction, profile and playback checks in the packaged Mac app."
+    },
+    {
+      "title": "Music Assistant over UPnP on Mac (T14)",
+      "detail": "Let the Mac player advertise itself on the chosen network interface. Check discovery, playback and notifications with Music Assistant and a second controller."
+    },
+    {
+      "title": "Keep network players in time (T15)",
+      "detail": "Adjust the Sendspin playback rate as clocks drift. Test the correction on simulated clocks, then measure two independent outputs through a timing change."
+    },
+    {
+      "title": "Play DSD safely on a supported output (T16)",
+      "detail": "Verify safe mute, stop and transitions between ordinary PCM and DSD on a named DAC. Earph still refuses real DSD playback."
+    },
+    {
+      "title": "Explain every processing step (T17)",
+      "detail": "Show which filters ran, their gain and their delay when a track changes sample rate inside the graph. Compare both desktop inspectors with the player’s actual graph."
+    },
+    {
+      "title": "Qualify the release and installer (T18)",
+      "detail": "Test malformed inputs and performance on the target systems. Finish signing, license review and install recovery. Disposable installs, rollbacks and a Linux guest restart passed. Existing installations remain on hold."
     }
   ],
   "pending": [
@@ -1811,6 +1835,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "EQ, FIR correction and resampling work package completed",
+      "detail": "The EQ tests checked frequency response. FIR tests checked reference output, delay and filter tails. Each resampling preset passed its gain, alias rejection, sample-count and ratio checks. The release gate remains 34 of 59 requirements and 24 of 41 scenarios."
+    },
     {
       "title": "Song titles and artists landed on local main",
       "detail": "The Mac queue displayed the title and artist from a Linux player’s recorded reply. Linux playback preserved all 1,025 stereo frames. The Bluetooth headphone skip test is still open."
