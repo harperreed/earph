@@ -6,6 +6,7 @@ repo_root=$(cd "$(dirname "$0")/.." && pwd)
 output=''
 swiftc=''
 check=false
+listener=false
 while (($#)); do
   case "$1" in
     --output|--swiftc)
@@ -13,9 +14,10 @@ while (($#)); do
       case "$1" in --output) output=$2;; --swiftc) swiftc=$2;; esac
       shift 2;;
     --help)
-      printf '%s\n' 'usage: scripts/build-macos-desktop --output NEW_ABSOLUTE_DIRECTORY [--swiftc PATH] [--check]'
+      printf '%s\n' 'usage: scripts/build-macos-desktop --output NEW_ABSOLUTE_DIRECTORY [--swiftc PATH] [--listener] [--check]'
       exit 0;;
     --check) check=true; shift;;
+    --listener) listener=true; shift;;
     *) printf 'error: unknown argument: %s\n' "$1" >&2; exit 2;;
   esac
 done
@@ -101,10 +103,23 @@ for module in "$output"/generated/*.modulemap; do
   test -f "$module"
   module_arguments+=(-Xcc "-fmodule-map-file=$module")
 done
+view_sources=()
+for source in macos/Sources/Earph/*.swift; do
+  if [[ "$source" != */EarphApp.swift ]]; then view_sources+=("$source"); fi
+done
+entry=macos/Sources/Earph/EarphApp.swift
+product=earph-desktop
+if $listener; then
+  product=earph-native
+  entry=macos/Sources/EarphNative/EarphNativeApp.swift
+  for source in macos/Sources/EarphNative/*.swift; do
+    if [[ "$source" != "$entry" ]]; then view_sources+=("$source"); fi
+  done
+fi
 run swift-compile compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
-  "${module_arguments[@]}" "$output"/generated/*.swift macos/Sources/Earph/*.swift \
+  "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" "$entry" \
   -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" \
-  -o "$output/products/earph-desktop"
+  -o "$output/products/$product"
 if grep -q 'warning:' "$output/swift-compile.log"; then
   cat "$output/swift-compile.log" >&2
   printf 'error: native linking emitted a warning; inspect the retained compiler log\n' >&2
@@ -114,12 +129,32 @@ cp "$CARGO_TARGET_DIR/debug/earph-engine" "$output/products/earph-engine"
 cp "$CARGO_TARGET_DIR/debug/earph" "$output/products/earph"
 cp "$CARGO_TARGET_DIR/debug/earph-credential-helper" "$output/products/earph-credential-helper"
 cp "$CARGO_TARGET_DIR/debug/earph-harness" "$output/products/earph-harness"
-run linked-libraries otool -L "$output/products/earph-desktop"
-run architecture file "$output/products/earph-desktop" "$output/products/earph-engine" "$output/products/earph" "$output/products/earph-credential-helper"
+run linked-libraries otool -L "$output/products/$product"
+run architecture file "$output/products/$product" "$output/products/earph-engine" "$output/products/earph" "$output/products/earph-credential-helper"
 shasum -a 256 "$output"/products/* "$output"/generated/* "$output"/bridge/* > "$output/product.hashes"
-shasum -a 256 Cargo.toml Cargo.lock macos/Sources/Earph/*.swift scripts/build-macos-desktop scripts/macos-deployment-target.sh > "$output/source.hashes"
+shasum -a 256 Cargo.toml Cargo.lock "${view_sources[@]}" "$entry" scripts/build-macos-desktop scripts/macos-deployment-target.sh > "$output/source.hashes"
 printf '%s\n' "$CARGO_TARGET_DIR" > "$output/cargo-target.txt"
-if $check; then
+if $check && $listener; then
+  mkdir "$output/tests"
+  test_parent=$(mktemp -d /private/tmp/earph-listener.XXXXXX)
+  printf '%s\n' "$test_parent" > "$output/test-runtime-parent.txt"
+  run ListenerTimeline-build compile_swift -parse-as-library -warnings-as-errors \
+    macos/Sources/Earph/Presentation.swift macos/Sources/EarphNative/PlaybackTimeline.swift \
+    macos/Tests/ListenerTimelineTests.swift -o "$output/tests/ListenerTimeline"
+  for scenario in ListenerActions ListenerView ListenerPlayback; do
+    run "$scenario-build" compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
+      "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift "macos/Tests/${scenario}Tests.swift" \
+      -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/$scenario"
+  done
+  run listener-timeline "$output/tests/ListenerTimeline"
+  run listener-actions "$output/tests/ListenerActions" "$test_parent/actions" "$output/products/earph-engine"
+  run listener-view "$output/tests/ListenerView" "$output/tests"
+  if [[ -n "${EARPH_TEST_VIRTUAL_UID:-}" ]]; then
+    run listener-playback "$output/tests/ListenerPlayback" "$test_parent" "$output/products/earph-engine" "$EARPH_TEST_VIRTUAL_UID"
+  else
+    printf '%s\n' 'Virtual playback check skipped. Set EARPH_TEST_VIRTUAL_UID to an idle virtual Core Audio output.'
+  fi
+elif $check; then
   mkdir "$output/tests"
   run controls-build compile_swift -parse-as-library -warnings-as-errors -framework AppKit -framework SwiftUI \
     macos/Sources/Earph/NativeTextEditor.swift macos/Tests/NativeControlsTests.swift -o "$output/tests/controls"
@@ -135,10 +170,6 @@ if $check; then
       -o "$output/tests/$scenario"
   done
   run lifecycle "$output/tests/ControllerLifecycle"
-  view_sources=()
-  for source in macos/Sources/Earph/*.swift; do
-    if [[ "$source" != */EarphApp.swift ]]; then view_sources+=("$source"); fi
-  done
   run view-build compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
     "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift macos/Tests/ViewPresentationTests.swift \
     -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/view"

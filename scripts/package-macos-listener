@@ -1,0 +1,114 @@
+#!/usr/bin/env -S uv run --no-project --script
+# ABOUTME: Packages an Apple silicon SwiftUI listener build with its engine, notices and covered sources.
+# ABOUTME: Signs only the staged preview, validates the extracted bundle and prints its release checksum.
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+PRODUCTS = ("earph-native", "earph-engine", "earph", "earph-credential-helper")
+BUNDLE = "Earph Native.app"
+
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def copy_notices(resources):
+    for relative in ("LICENSE", "SENDSPIN-SPEC-LICENSE.md", "THIRD_PARTY_NOTICES.txt", "Cargo.lock", "docs/dependency-lock.json"):
+        shutil.copyfile(ROOT / relative, resources / Path(relative).name)
+    locked = {(p["name"], p["version"]): p.get("checksum") for p in
+              tomllib.loads((resources / "Cargo.lock").read_text())["package"]}
+    packages = json.loads((resources / "dependency-lock.json").read_text())["packages"]
+    cache = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry/cache"
+    sources = resources / "mpl-sources"
+    sources.mkdir()
+    index = []
+    for package in packages:
+        if package["license_expression"] != "MPL-2.0":
+            continue
+        name, version = package["name"], package["version"]
+        archive = f"{name}-{version}.crate"
+        digest = locked[name, version]
+        original = next((p for p in cache.glob("*/" + archive) if checksum(p) == digest), None)
+        if original is None:
+            raise ValueError(f"The Cargo cache needs the locked source archive {archive}")
+        shutil.copyfile(original, sources / archive)
+        index.append({"file": archive, "sha256": digest})
+    (sources / "index.json").write_text(json.dumps(index, indent=2) + "\n")
+    (resources / "SOURCE-INSTRUCTIONS.txt").write_text(
+        "The mpl-sources folder contains the original MPL-2.0 crates for the audited workspace. "
+        "To read a crate, unpack it with tar -xzf. Compare its SHA-256 with index.json and Cargo.lock. "
+        "THIRD_PARTY_NOTICES.txt includes the dependency and typeface licenses.\n"
+    )
+
+
+def verify(app):
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    for name in PRODUCTS:
+        path = app / "Contents/MacOS" / name
+        subprocess.run(["codesign", "--verify", "--strict", path], check=True)
+        if subprocess.check_output(["lipo", "-archs", path], text=True).strip() != "arm64":
+            raise ValueError(f"Expected an Apple silicon executable for {name}")
+        libraries = subprocess.check_output(["otool", "-L", path], text=True).splitlines()[1:]
+        for line in libraries:
+            if not line.strip().startswith(("/usr/lib/", "/System/Library/")):
+                raise ValueError(f"{name} needs a library outside macOS: {line.strip()}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Package the output of scripts/build-macos-desktop --listener.")
+    parser.add_argument("--build", type=Path, required=True, help="Native build directory")
+    parser.add_argument("--output", type=Path, required=True, help="New .zip in an existing directory")
+    args = parser.parse_args()
+    output = args.output.absolute()
+    if output.exists() or output.is_symlink() or output.suffix != ".zip":
+        parser.error("Choose a new ZIP filename.")
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    minimum = (args.build / "deployment-target.txt").read_text().strip()
+    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+        stage = Path(temporary)
+        app = stage / BUNDLE
+        binaries = app / "Contents/MacOS"
+        binaries.mkdir(parents=True)
+        resources = app / "Contents/Resources"
+        resources.mkdir()
+        copy_notices(resources)
+        for name in PRODUCTS:
+            target = binaries / name
+            shutil.copy2(args.build / "products" / name, target)
+            subprocess.run(["strip", "-S", "-x", target], check=True)
+            if name != "earph-native":
+                subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", target], check=True)
+        info = {"CFBundleExecutable": "earph-native", "CFBundleIdentifier": "com.harperreed.earph.native",
+                "CFBundleName": "Earph Native", "CFBundlePackageType": "APPL", "CFBundleVersion": version,
+                "CFBundleShortVersionString": version, "LSMinimumSystemVersion": minimum,
+                "LSApplicationCategoryType": "public.app-category.music", "NSHighResolutionCapable": True}
+        (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
+        subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", app], check=True)
+        candidate = stage / "preview.zip"
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl", app, candidate], check=True)
+        extracted = stage / "extracted"
+        subprocess.run(["ditto", "-x", "-k", candidate, extracted], check=True)
+        verify(extracted / BUNDLE)
+        if candidate.stat().st_size >= 64 * 1024**2:
+            raise ValueError("The preview exceeds the 64 MiB artifact attachment limit.")
+        os.link(candidate, output)
+    print(json.dumps({"file": output.name, "bytes": output.stat().st_size, "sha256": checksum(output),
+                      "bundle_id": info["CFBundleIdentifier"], "minimum_macos": minimum}))
+
+
+if __name__ == "__main__":
+    main()

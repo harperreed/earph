@@ -1,0 +1,181 @@
+// ABOUTME: Drives the listener window through local album intake, playback and track changes.
+// ABOUTME: Uses generated silence and requires an idle, explicitly named virtual Core Audio device.
+import AppKit
+import CoreAudio
+import SwiftUI
+
+@main
+struct ListenerPlaybackTests {
+    static func verifyVirtual(_ uid: String) throws {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        let name = uid as CFString
+        var pointer = Unmanaged.passUnretained(name).toOpaque()
+        var id = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout.size(ofValue: id))
+        let err = withExtendedLifetime(name) {
+            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                       UInt32(MemoryLayout.size(ofValue: pointer)), &pointer, &size, &id)
+        }
+        guard err == noErr, id != kAudioObjectUnknown else { throw DraftError.invalid("Unknown virtual output.") }
+        func property(_ selector: AudioObjectPropertySelector) throws -> UInt32 {
+            address.mSelector = selector
+            var value: UInt32 = 0
+            size = UInt32(MemoryLayout.size(ofValue: value))
+            guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value) == noErr else {
+                throw DraftError.invalid("Unable to inspect the virtual output.")
+            }
+            return value
+        }
+        guard try property(kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeVirtual,
+              try property(kAudioDevicePropertyDeviceIsAlive) == 1,
+              try property(kAudioDevicePropertyDeviceIsRunningSomewhere) == 0 else {
+            throw DraftError.invalid("Playback requires an idle, live virtual output.")
+        }
+    }
+
+    static func writeSilence(to url: URL) throws {
+        let bytes: UInt32 = 48_000 * 4 * 32
+        var wav = Data("RIFF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) {
+            withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) }
+        }
+        var tags = Data("INFO".utf8)
+        let title = String(url.deletingPathExtension().lastPathComponent.dropFirst(3))
+        for (key, value) in [("INAM", title), ("IART", "Harbor Trio")] {
+            let field = Data((value + "\0").utf8)
+            tags.append(Data(key.utf8))
+            withUnsafeBytes(of: UInt32(field.count).littleEndian) { tags.append(contentsOf: $0) }
+            tags.append(field)
+            if !field.count.isMultiple(of: 2) { tags.append(0) }
+        }
+        append(44 + bytes + UInt32(tags.count)); wav.append(Data("WAVEfmt ".utf8))
+        append(UInt32(16)); append(UInt16(1)); append(UInt16(2)); append(UInt32(48_000))
+        append(UInt32(192_000)); append(UInt16(4)); append(UInt16(16))
+        wav.append(Data("LIST".utf8)); append(UInt32(tags.count)); wav.append(tags)
+        wav.append(Data("data".utf8)); append(bytes)
+        wav.append(Data(count: Int(bytes)))
+        try wav.write(to: url, options: .withoutOverwriting)
+    }
+
+    @MainActor static func wait(_ store: ControllerStore, _ label: String,
+                                _ predicate: (NativeSnapshot) -> Bool) throws -> NativeSnapshot {
+        let deadline = Date().addingTimeInterval(12)
+        while Date() < deadline {
+            if let snapshot = store.snapshot, predicate(snapshot) { return snapshot }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
+        throw DraftError.invalid("Waiting for \(label): \(store.error ?? store.value("action_error").text), \(store.value("playback_action_status").text)")
+    }
+
+    @MainActor static func press(_ label: String, in window: NSWindow, nextToLabel: Bool = false) throws {
+        guard let view = window.contentView else { throw DraftError.invalid("The listener has no content.") }
+        let lines = try recognizedText(in: view)
+        for line in lines {
+            guard let range = line.string.range(of: "\\b" + label + "\\b", options: [.regularExpression, .caseInsensitive]),
+                  let box = try line.boundingBox(for: range)?.boundingBox else { continue }
+            // Next is the icon button immediately beside the visible Play/Pause button in this test window.
+            guard label == "Output" ? box.midY < 0.22 : (0.55...0.85).contains(box.midY) else { continue }
+            let x = box.midX * view.bounds.width + (nextToLabel ? 60 : 0)
+            let y = (view.isFlipped ? 1 - box.midY : box.midY) * view.bounds.height
+            try clickOwnedWindow(window, at: view.convert(NSPoint(x: x, y: y), to: nil))
+            return
+        }
+        throw DraftError.invalid("Missing visible control \(label) in \(lines.map(\.string)).")
+    }
+
+    @MainActor static func main() throws {
+        let attaching = CommandLine.arguments.last == "--attach-only"
+        guard CommandLine.arguments.count == (attaching ? 5 : 4) else { throw DraftError.invalid("Pass a fresh directory, engine and virtual output UID.") }
+        let parent = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let runtime = parent.appendingPathComponent("playback").path
+        let engine = CommandLine.arguments[2], uid = CommandLine.arguments[3]
+        guard parent.path.hasPrefix("/"), runtime.utf8.count <= 60, FileManager.default.fileExists(atPath: runtime) == attaching,
+              engine.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: engine) else { throw DraftError.invalid("Use a fresh short runtime and an absolute engine.") }
+        try verifyVirtual(uid)
+        let album = parent.appendingPathComponent("album", isDirectory: true)
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: false)
+        for title in ["01 Night Ferry", "02 Morning Tide"] { try writeSilence(to: album.appendingPathComponent(title + ".wav")) }
+        _ = NSApplication.shared
+        let store = ControllerStore()
+        store.runtime = runtime
+        store.executable = engine
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: ListenerView(store: store))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        store.connectAutomatically()
+        var closed = false
+        func close() throws {
+            store.close { closed = true }
+            let end = Date().addingTimeInterval(12)
+            while !closed && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+            guard closed else { throw DraftError.invalid("The virtual playback owner did not quit.") }
+        }
+        do {
+            _ = try wait(store, "owner") { $0.flag("queue_edit_available") }
+            store.appendFiles([album])
+            let loaded = try wait(store, "album") { $0.root["queue"]["entries"].array.count == 2 && $0.flag("queue_edit_available") }
+            let entries = loaded.root["queue"]["entries"].array.map { $0["id"] }
+            try press("Output", in: window)
+            let listed = try wait(store, "output discovery") { $0.canDiscoverListenerOutputs && $0.listenerOutputs.contains { $0.matches(endpoint: uid) } }
+            guard let device = listed.listenerOutputs.first(where: { $0.matches(endpoint: uid) }),
+                  NativeActions(store: store, snapshot: listed).chooseListenerOutput(device) else {
+                throw DraftError.invalid("Could not choose the verified virtual device.")
+            }
+            try press("Output", in: window)
+            let chosen = try wait(store, "one output choice") { $0.state["output_consented"].bool && $0.flag("play_local_available") }
+            guard chosen.state["output"]["endpoint"].string?.utf8.elementsEqual(uid.utf8) == true,
+                  chosen.state["muted"].bool, chosen.state["session_id"] == .null else { throw DraftError.invalid("Choosing an output must stay silent.") }
+            try press("Play", in: window)
+            let playing = try wait(store, "first track") {
+                $0.state["active_entry_id"] == entries[0] && $0.state["transport"].string == "playing"
+                    && !$0.state["muted"].bool && $0.flag("control_edit_available") && PlaybackTimeline($0) != nil
+            }
+            guard let seek = PlaybackTimeline(playing)?.seekCommand(at: 0.25),
+                  seek["position_frames"].uint == 384_000,
+                  store.send("control_edit", fields: ["command": seek], captured: playing) else { throw DraftError.invalid("The listener could not submit the seek.") }
+            _ = try wait(store, "seek receipt") { state in
+                state.root["receipts"].array.contains {
+                    $0["method"].string == "transport.seek_entry" && $0["presentation"].string == "applied"
+                        && $0["command"]["entry_id"] == entries[0]
+                        && $0["command"]["position"]["pcm_frames"] == seek["position_frames"]
+                }
+                    && state.flag("control_edit_available")
+            }
+            _ = try wait(store, "refreshed playing playlist") {
+                !$0.flag("queue_stale") && $0.root["queue"]["entries"].array.count == 2
+                    && $0.flag("play_local_available") && PlaybackTimeline($0) != nil
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let pixels = try ownedWindowPixels(in: window.contentView!)
+            guard let png = NSBitmapImageRep(cgImage: pixels).representation(using: .png, properties: [:]) else {
+                throw DraftError.invalid("Could not save the playing window.")
+            }
+            try png.write(to: parent.appendingPathComponent("listener-playing.png"), options: .withoutOverwriting)
+            try press("Pause", in: window)
+            _ = try wait(store, "Pause") { $0.state["transport"].string == "paused" && $0.flag("play_local_available") }
+            try press("Play", in: window)
+            _ = try wait(store, "resume") { $0.state["transport"].string == "playing" && !$0.state["muted"].bool && $0.flag("play_local_available") && !$0.flag("queue_stale") }
+            try press("Pause", in: window, nextToLabel: true)
+            _ = try wait(store, "Next") { $0.state["active_entry_id"] == entries[1] && $0.state["transport"].string == "playing" && !$0.state["muted"].bool }
+            try press("Stop", in: window)
+            let stopped = try wait(store, "Stop") {
+                $0.state["muted"].bool && $0.state["source"] == .null && $0.flag("queue_edit_available")
+            }
+            NativeActions(store: store, snapshot: stopped).command("queue_edit", method: "queue.remove", fields: ["id": entries[0]])
+            _ = try wait(store, "playlist removal") {
+                !$0.flag("queue_stale") && $0.root["queue"]["entries"].array.map { $0["id"] } == [entries[1]]
+            }
+            guard try FileManager.default.contentsOfDirectory(atPath: album.path).count == 2 else {
+                throw DraftError.invalid("Removing a playlist row must preserve both audio files.")
+            }
+            try close()
+        } catch {
+            try close()
+            throw error
+        }
+        print("PASS listener loaded an album, chose the virtual output, played, sought, paused, resumed, advanced, stopped, removed a playlist row and quit")
+    }
+}
