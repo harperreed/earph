@@ -11,6 +11,10 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 Doctor Biz chose two compact Mac players with the same listening workflow.
 [Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-334cccbd.zip) uses standard SwiftUI controls.
 Choose **Add folder…**, select a device in **Output**, then press **Play**.
+Doctor Biz requested automatic output selection at startup for the native player. For a fresh, idle setup, select the Mac’s default sound output.
+If macOS reports no default and built-in speakers are the only available output, select those speakers. Preserve a saved selection.
+The linked preview predates this change. A rebuilt Mac preview and physical listening check are pending.
+
 The native app restores the playlist muted on relaunch. [Playing window](../../evidence/packaging/macos-swift-listener-20261127/listener-playing.png) · [Mac checks](../../evidence/packaging/macos-swift-listener-20261127/verified.json)
 
 The compact GPUI player opens its own engine.

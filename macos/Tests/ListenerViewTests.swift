@@ -18,7 +18,8 @@ struct ListenerViewTests {
         let display = receipt["receipt"]["result"]["value"]
         let snapshot = try NativeSnapshot(json: JSONValue.object([
             "version": .uint(1), "queue": display["queue"], "queue_track_labels": display["labels"],
-            "state": .object(["source": .string("local_file"), "active_entry_id": display["queue"]["selected"],
+            "state": .object(["source": .string("local_file"), "owner_id": .string("listener"), "zone_id": .string("main"),
+                              "active_entry_id": display["queue"]["selected"],
                               "transport": .string("paused")]),
             "flags": .object(["connected": .bool(true)])
         ]).encoded())
@@ -51,6 +52,17 @@ struct ListenerViewTests {
         let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
         guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
         try png.write(to: directory.appendingPathComponent("listener.png"), options: .atomic)
+        let reading = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "state": snapshot.state, "queue": display["queue"],
+            "flags": .object(["connected": .bool(true), "queue_stale": .bool(true)])
+        ]).encoded())
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: reading),
+                                         retainedQueue: snapshot.queueForDisplay(previous: nil))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        let refreshing = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard refreshing.contains("Night Ferry"), refreshing.contains("Harbor Trio"), !refreshing.contains("Refreshing") else {
+            throw ListenerViewCheck.missingLabel("The playing song and playlist during a control update: \(refreshing)")
+        }
         let failedEntry = JSONValue.object(["id": .string("missing"), "path": .string("/fixture/missing.wav"),
                                             "status": .object(["state": .string("failed"), "code": .string("ASSET_INVALID")])])
         let failed = try NativeSnapshot(json: JSONValue.object([
@@ -66,6 +78,20 @@ struct ListenerViewTests {
         let failedText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
         for label in ["read this file", "Reconnect the headphones", "Stop"] {
             guard failedText.contains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(failedText)") }
+        }
+        let signalFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-path.json")
+        let read = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: signalFixture))
+        let stateFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")
+        let signalState = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: stateFixture))
+        let signal = NSHostingView(rootView: ListenerSignalReadView(read: read, filename: "Night Ferry.wav", state: signalState))
+        window.contentView = signal
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let signalText = try recognizedText(in: signal).map(\.string).joined(separator: " ")
+        for label in ["Night Ferry.wav", "Equalizer", "Calculated delay", "ALSA client", "Unknown", "Technical details"] {
+            guard signalText.localizedCaseInsensitiveContains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(signalText)") }
+        }
+        guard !signalText.localizedCaseInsensitiveContains("Compiled nodes") else {
+            throw DraftError.invalid("Technical graph details should start collapsed.")
         }
         var closed = false
         store.close { closed = true }
