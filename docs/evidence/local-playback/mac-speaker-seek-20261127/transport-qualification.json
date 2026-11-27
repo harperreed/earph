@@ -18,6 +18,7 @@
     "backend": "Core Audio system",
     "backend_version": "macOS 27.2.1 system framework",
     "device_identity": "Mac16,6 built-in MacBook Pro speakers",
+    "physical_output": true,
     "firmware_or_driver": "Apple built-in audio driver supplied with macOS 27.2.1",
     "measurement_boundary": "Engine state and CLI acknowledgements on the physical output"
   },
