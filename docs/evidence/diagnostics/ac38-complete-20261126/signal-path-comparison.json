@@ -32,5 +32,13 @@
       "result": "On the active mixed-rate graph, the expanded Linux window matched the detailed owner report. It showed node identity, bypass, implementation versions, gain, formats, conversion reasons and delay in each stage\u2019s clock. All 2,868 stereo output frames matched the earlier capture. The Swift presentation test checked the same stage facts."
     }
   ],
-  "limits": "The system sink and USB driver were virtual. Backend readings apply at their named boundaries. The inspector labels downstream processing, acoustic output and whole-path mixed-rate latency unknown."
+  "limits": "The system sink and USB driver were virtual. Backend readings apply at their named boundaries. The inspector labels downstream processing, acoustic output and whole-path mixed-rate latency unknown.",
+  "integrated_linux_check": {
+    "product_commit": "5609e1ca89b0cea39e0c43bafe4a98f0e2bf5a2a",
+    "command": "scripts/check --skip-installer-interruptions",
+    "log_sha256": "1ffb6b2eb16234e5fafd80e89f66f178f3e2a35c114d6fc0df40fa7fb3e5e512",
+    "result": "Formatting, strict Clippy, the owner build, 2,399 top-level Rust tests, two nested tests, and 39 Sendspin process checks passed. The final SBOM check rejected the pre-artwork Cargo.lock digest.",
+    "correction": "ce4cae9 binds the bill of materials to the updated lock. All four catalog, evidence, dependency and SBOM validators then passed on the corrected records using the harness built from the tested product source.",
+    "limits": "The two installer interruption tests remain qualified separately in a disposable Linux guest. This run used software outputs."
+  }
 }
