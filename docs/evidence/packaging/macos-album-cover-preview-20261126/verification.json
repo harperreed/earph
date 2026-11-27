@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "scope": "Locally built, uninstalled Apple-silicon preview and private startup",
+  "product_source": "ce4cae94b86ba23a19ed4fc24d3d985bbca9245c",
+  "workspace_version": "0.1.0",
+  "platform": {
+    "native_os": "macOS 27.2.1",
+    "target": "arm64-apple-macosx26.0",
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2",
+    "rustc": "1.98.1",
+    "profile": "debug",
+    "application_signature": "toolchain ad hoc; no signing team; no notarization performed"
+  },
+  "archive": {
+    "name": "Earph-Preview-macOS-arm64.zip",
+    "sha256": "2b2210eb7f6504e8446111a3cbbee18356f85d0bc809e12fed7e357ea163fb2c",
+    "bytes": 62114343,
+    "files": 31,
+    "launcher_sha256": "268558b69e2cd65b8a53a226a376c866b6326367d878f4b385aaee3a18cb15ac"
+  },
+  "package": {
+    "manifest_sha256": "b96fffaf558f7363d5afae4cb957e7e68180b2e204be30ec10a942673a82cb80",
+    "source_index_sha256": "240964de6d96b0a1082a78e217e1302ad587b1f20889a7a0e5659dbd6be60924",
+    "notices_sha256": "b8c62a2a163158a296a217dc0897b8bf7f50445ef87f35391d0e5f86d92489b7",
+    "inventory_sha256": "c7154ae174bd182a1a220181163e81bb14c53dd3d8045875d47029f396a9386c",
+    "packager_sha256": "dceea5f19fc787e4793e6148f098a4b12e2c285e2112808166e93dc264f69100",
+    "product_hashes": {
+      "desktop": "b93af91d3c8fe3768a7771839eedc979fdc0c33731c1f947288cde4e458e5834",
+      "engine": "9085b813bfa7850253f6c89ef3a5dbfe034b1320ff7f06edcbea6a6714e562ae",
+      "player": "6809c20eab6aeb6a25338af401994976a82ea7c578540bdf0fd7d41c8b2b26f9",
+      "credential_helper": "13e03285032233165f41a81a8a2399e749139b01cb0ace0370bed1766a5e2c91"
+    },
+    "file_count": 29,
+    "source_archives": 15
+  },
+  "verification": [
+    "The build used the clean pinned tree and scripts/build-macos-desktop on the native Mac.",
+    "The package builder checked each MPL archive against the current Cargo.lock and dependency inventory.",
+    "package-verify passed on both the assembled package and the extracted ZIP. Each extracted executable matched the native product.",
+    "The ZIP contains exactly the package manifest, its 29 recorded files and the launcher.",
+    "The packaged CLI reported the state of the owner holding the lock under the private runtime. The AppKit quit probe addressed the extracted bundle and executable by PID."
+  ],
+  "startup": {
+    "extracted_launcher": true,
+    "owner_executable_matched": true,
+    "runtime_lock_matched": true,
+    "private_foundation_home": true,
+    "private_default_runtime_created": false,
+    "transport": "idle",
+    "muted": true,
+    "output": null,
+    "consent": false,
+    "app_exit": 0,
+    "owner_reaped": true
+  },
+  "limits": [
+    "The fixture opened the launcher from the extracted ZIP through its executable path. Download quarantine and Finder policy on a recipient Mac are untested.",
+    "The launch check left audio closed. Bluetooth playback, real DACs, and a side-by-side test with an already running daily player remain open.",
+    "The launcher uses a fresh temporary directory each time. macOS manages its eventual cleanup."
+  ]
+}
