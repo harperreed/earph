@@ -84,7 +84,7 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 13] = [
+                let cases: [(&str, fn()); 14] = [
                     (
                         "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
                         upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
@@ -92,6 +92,10 @@ mod linux {
                     (
                         "an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again",
                         an_upstream_pause_keeps_the_session_and_a_play_starts_the_stream_again,
+                    ),
+                    (
+                        "validates_a_same_rate_fir_without_changing_the_stream",
+                        validates_a_same_rate_fir_without_changing_the_stream,
                     ),
                     (
                         "plays_the_stream_and_reports_unqualified_timing",
@@ -675,6 +679,9 @@ mod linux {
         /// Returns the sent frame count and the anchor silence that the scheduler placed before it.
         fn stream(&self, peer: &mut peer::PlayerPeer) -> (u64, u64) {
             peer.start_stream();
+            self.stream_audio(peer)
+        }
+        fn stream_audio(&self, peer: &mut peer::PlayerPeer) -> (u64, u64) {
             let sent = [vec![0; PREAMBLE_FRAMES * 4], pattern()].concat();
             let first = peer.server_now_us() + 200_000;
             for (index, chunk) in sent.chunks(CHUNK_FRAMES * 4).enumerate() {
@@ -781,6 +788,94 @@ mod linux {
         }
     }
 
+    fn validates_a_same_rate_fir_without_changing_the_stream() {
+        let mut bench = Bench::launch(server_public());
+        let path = bench.directory.join("attenuation.wav");
+        // Stereo, one 64-bit float tap per channel: the candidate would halve the signal.
+        let mut fir = b"RIFF4\0\0\0WAVEfmt \x10\0\0\0\x03\0\x02\0".to_vec();
+        fir.extend(48000_u32.to_le_bytes());
+        fir.extend(768000_u32.to_le_bytes());
+        fir.extend([16, 0, 64, 0]);
+        fir.extend(b"data\x10\0\0\0");
+        fir.extend(0.5_f64.to_le_bytes());
+        fir.extend(0.5_f64.to_le_bytes());
+        fs::write(&path, fir).unwrap();
+        let asset =
+            earph_engine::assets::import_via_owner(&bench.directory.join("rt"), &path).unwrap();
+        let port = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo",
+            "precision":"float64","max_quantum_frames":480});
+        let payload = json!({"method":"graph.validate","graph":{
+            "schema_version":1,"nodes":[
+                {"id":"in","kind":{"kind":"input"},"format":port},
+                {"id":"fir","kind":{"kind":"convolution","asset":asset},"format":port},
+                {"id":"out","kind":{"kind":"output"},"format":port}],
+            "edges":[{"from":"in","to":"fir","from_port":0,"to_port":0},
+                {"from":"fir","to":"out","from_port":0,"to_port":0}],"output":"out"},
+            "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+        let mut peer = bench.connect("live-fir-preview");
+        assert_eq!(bench.command(payload.clone(), None)["status"], "rejected");
+        peer.start_stream();
+        bench.serve(&mut peer, "the owner observes the received PCM", |bench| {
+            bench.state()["sendspin_playback"]["received_format"]["format"].is_object()
+        });
+        let before = bench.state();
+        let request = json!({"schema_version":1,"request_id":"live-fir-validation","zone_id":"main",
+            "owner_id":before["owner_id"],"session_id":before["session_id"],
+            "expected_revision":before["revision"],"payload":payload});
+        let first = bench.send(&request);
+        assert_eq!(first["receipt"]["status"], "accepted", "{first}");
+        let mut terminal = Value::Null;
+        peer.serve_until("graph validation finishes", || {
+            terminal = bench.send(&request)["receipt"].take();
+            terminal["status"] != "accepted"
+        });
+        assert_eq!(terminal["status"], "applied", "{terminal}");
+        let preview = &terminal["result"]["value"];
+        assert_eq!(preview["timing_kind"], "same_rate");
+        assert_eq!(preview["latency_frames"], 256);
+        let source = &before["sendspin_playback"]["received_format"]["format"];
+        assert_eq!(&preview["source_format"], source);
+        assert_eq!(&preview["native_output_format"], source);
+        let backend = &preview["backend"];
+        assert_eq!(backend["backend"], "alsa");
+        assert_eq!(backend["measurement_boundary"], "alsa_client_negotiation");
+        assert!(backend["device_format"].is_null());
+        assert!(backend["audio_storage_bytes"].as_u64().unwrap() > 0);
+        assert_eq!(
+            preview["resources"]["backend_audio_bytes"],
+            backend["audio_storage_bytes"]
+        );
+        let transport = earph_network::sendspin::DriverLimits::default().total_payload_bytes;
+        assert!(
+            preview["resources"]["aggregate_peak_bytes"]
+                .as_u64()
+                .unwrap()
+                > transport as u64
+        );
+        let after = bench.state();
+        for field in [
+            "session_id",
+            "revision",
+            "epochs",
+            "graph_epoch",
+            "muted",
+            "software_gain_db",
+            "output_consented",
+            "transport",
+        ] {
+            assert_eq!(after[field], before[field], "{field}");
+        }
+        let inspect = bench.query("graph.inspect");
+        for field in ["configured", "prepared", "active"] {
+            assert!(inspect[field].is_null(), "{field}: {inspect}");
+        }
+        assert_eq!(inspect["service"]["resident_bytes"], 0);
+        let (_, pad) = bench.stream_audio(&mut peer);
+        bench.end("sessions.stop");
+        drop(peer);
+        bench.shutdown();
+        bench.assert_capture_is_exact(pad);
+    }
     fn plays_the_stream_and_reports_unqualified_timing() {
         let mut bench = Bench::launch(server_public());
         let capabilities = bench.query("capabilities.get");
