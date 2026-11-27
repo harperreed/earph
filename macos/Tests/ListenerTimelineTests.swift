@@ -23,6 +23,7 @@ struct ListenerTimelineTests {
             ]).encoded())
         }
 
+        try queueRefreshKeepsTheDisplay()
         let initial = try observation()
         let refreshed = try observation(token: "fresh-500")
         let replaced = try observation(token: "fresh-501", stream: 3)
@@ -45,5 +46,36 @@ struct ListenerTimelineTests {
         let empty = try observation(total: 0)
         precondition([stale, network, empty].allSatisfy { PlaybackTimeline($0) == nil })
         print("PASS listener timeline uses the audible source clock and bounds seeks to the active local track")
+    }
+
+    static func queueRefreshKeepsTheDisplay() throws {
+        let row: JSONValue = .object(["id": .string("song"), "path": .string("/music/one.wav"),
+            "status": .object(["state": .string("ready"), "total_frames": .uint(96_000),
+                               "format": .object(["sample_rate_hz": .uint(48_000)])])])
+        let queue: JSONValue = .object(["entries": .array([row]), "selected": .string("song")])
+        let labels: JSONValue = .object(["song": .object(["title": .string("Night Ferry")])])
+        func read(stale: Bool, owner: String = "first", connected: Bool = true, empty: Bool = false) throws -> NativeSnapshot {
+            try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "queue": empty ? .object(["entries": .array([])]) : queue,
+                "queue_track_labels": stale ? .null : labels,
+                "flags": .object(["connected": .bool(connected), "queue_stale": .bool(stale)]),
+                "state": .object(["zone_id": .string("main"), "owner_id": .string(owner),
+                                  "active_entry_id": .string("song"), "source": .string("local_file"),
+                                  "playback": .object(["source_entry_id": .string("song")])])
+            ]).encoded())
+        }
+        let fresh = try read(stale: false)
+        let display = fresh.queueForDisplay(previous: nil)
+        let busy = try read(stale: true)
+        let during = busy.queueForDisplay(previous: display)
+        precondition(during?.queue == queue && during?.trackLabels == labels)
+        precondition(PlaybackTimeline(busy, display: during)?.duration == "0:02")
+        precondition(PlaybackTimeline(busy) == nil, "A visible duration must not authorize a seek.")
+        let replacement = try read(stale: true, owner: "second")
+        let disconnected = try read(stale: true, connected: false)
+        let emptied = try read(stale: false, empty: true)
+        precondition(replacement.queueForDisplay(previous: display) == nil)
+        precondition(disconnected.queueForDisplay(previous: display) == nil)
+        precondition(emptied.queueForDisplay(previous: display)?.queue["entries"].array.isEmpty == true)
     }
 }

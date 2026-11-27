@@ -8,7 +8,7 @@ struct ListenerTimeline: View {
     @State private var draft: Double?
 
     var body: some View {
-        let timeline = PlaybackTimeline(store.snapshot)
+        let timeline = PlaybackTimeline(store.snapshot, display: store.displayedQueue)
         let preview = draft.flatMap { timeline?.time(at: $0) }
         HStack {
             Text(preview ?? timeline?.elapsed ?? "–:––")
@@ -18,7 +18,7 @@ struct ListenerTimeline: View {
             }
             .labelsHidden()
             .accessibilityValue(preview ?? timeline?.elapsed ?? "Position unavailable")
-            .disabled(timeline == nil || !store.flag("control_edit_available"))
+            .disabled(store.snapshot?.localSeekUnit != .pcmFrames || timeline == nil || !store.flag("control_edit_available"))
             Text(timeline?.duration ?? "–:––")
         }
         .font(.caption.monospacedDigit())

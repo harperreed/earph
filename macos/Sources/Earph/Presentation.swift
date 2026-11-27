@@ -199,6 +199,15 @@ enum ServerQueueCommand {
     case play, pause, next, seek(UInt64)
 }
 
+struct QueuePresentation: Sendable {
+    let owner: JSONValue
+    let zone: JSONValue
+    let queue: JSONValue
+    let trackLabels: JSONValue
+    let statusLabels: JSONValue
+    let cover: JSONValue
+}
+
 struct NativeSnapshot: Sendable {
     let root: JSONValue
     init(json: String) throws {
@@ -210,6 +219,19 @@ struct NativeSnapshot: Sendable {
     }
     var state: JSONValue { root["state"] }
     func flag(_ name: String) -> Bool { root["flags"][name].bool }
+    func queueForDisplay(previous: QueuePresentation?) -> QueuePresentation? {
+        guard flag("connected") else { return nil }
+        if flag("queue_stale") {
+            guard let previous, previous.owner != .null, previous.zone != .null,
+                  previous.owner == state["owner_id"], previous.zone == state["zone_id"] else { return nil }
+            return previous
+        }
+        guard root["queue"] != .null else { return nil }
+        return QueuePresentation(owner: state["owner_id"], zone: state["zone_id"], queue: root["queue"],
+                                trackLabels: root["queue_track_labels"], statusLabels: root["queue_status_labels"],
+                                cover: root["queue_cover"])
+    }
+
     var fixedOutputArming: String? {
         guard state["output"]["volume_mode"].string == "fixed" else { return nil }
         switch root["diagnostics"]["fixed_arming"].string {

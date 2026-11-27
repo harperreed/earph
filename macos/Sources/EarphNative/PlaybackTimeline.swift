@@ -7,15 +7,24 @@ struct PlaybackTimeline {
     private let rate: UInt64
     private let position: UInt64?
 
-    init?(_ snapshot: NativeSnapshot?) {
+    init?(_ snapshot: NativeSnapshot?, display: QueuePresentation? = nil) {
         guard let snapshot, snapshot.state["source"].string == "local_file",
               let id = snapshot.state["active_entry_id"].string else { return nil }
         let bounds = snapshot.root["flags"]["seek_bounds"]
         let playback = snapshot.state["playback"]
-        guard bounds["entry_id"].string == id, playback["source_entry_id"].string == id,
-              let total = bounds["total_frames"].uint, total > 0,
-              let entry = snapshot.root["queue"]["entries"].array.first(where: { $0["id"].string == id }),
+        let queue = display?.queue ?? snapshot.root["queue"]
+        guard playback["source_entry_id"].string == id,
+              let entry = queue["entries"].array.first(where: { $0["id"].string == id }),
               let rate = entry["status"]["format"]["sample_rate_hz"].uint, rate > 0 else { return nil }
+        let total: UInt64
+        if bounds["entry_id"].string == id, let frames = bounds["total_frames"].uint, frames > 0 {
+            total = frames
+        } else if display != nil, snapshot.flag("queue_stale"), entry["status"]["state"].string == "ready",
+                  let frames = entry["status"]["total_frames"].uint, frames > 0 {
+            total = frames
+        } else {
+            return nil
+        }
         self.total = total
         self.rate = rate
         position = playback["audible_entry_id"].string == id

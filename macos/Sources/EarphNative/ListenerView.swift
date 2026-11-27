@@ -6,12 +6,13 @@ struct ListenerView: View {
     @ObservedObject var store: ControllerStore
 
     var body: some View {
-        ListenerPanel(actions: NativeActions(store: store, snapshot: store.snapshot))
+        ListenerPanel(actions: NativeActions(store: store, snapshot: store.snapshot), retainedQueue: store.displayedQueue)
     }
 }
 
 struct ListenerPanel: View {
     let actions: NativeActions
+    var retainedQueue: QueuePresentation?
     @State private var showOutput = false
     @State private var showSignal = false
 
@@ -19,15 +20,14 @@ struct ListenerPanel: View {
     private var snapshot: NativeSnapshot? { actions.snapshot }
     private var state: JSONValue { snapshot?.state ?? .null }
     private var queueReady: Bool { actions.flag("connected") && !actions.flag("queue_stale") }
+    private var display: QueuePresentation? { snapshot?.queueForDisplay(previous: retainedQueue) }
     private var rows: [QueueRow] {
-        guard queueReady else { return [] }
-        let statuses = actions.value("queue_status_labels")
-        let tags = actions.value("queue_track_labels")
-        return actions.value("queue")["entries"].array.compactMap { QueueRow($0, statuses: statuses, tags: tags) }
+        guard let display else { return [] }
+        return display.queue["entries"].array.compactMap { QueueRow($0, statuses: display.statusLabels, tags: display.trackLabels) }
     }
     private var selection: String? {
         if let track = store.trackSelection, track.owner == state["owner_id"] { return track.entryID }
-        return actions.value("queue")["selected"].string ?? state["active_entry_id"].string
+        return display?.queue["selected"].string ?? state["active_entry_id"].string
     }
     private var activeID: String? { state["active_entry_id"].string }
     private var pausedByButton: Bool {
@@ -55,8 +55,9 @@ struct ListenerPanel: View {
                 Button { showOutput.toggle() } label: { Label("Output", systemImage: "hifispeaker") }
                     .accessibilityIdentifier("listener-output")
                     .popover(isPresented: $showOutput) { ListenerOutputPicker(actions: actions) }
-                if actions.flag("connected"), let endpoint = state["output"]["endpoint"].string {
-                    Text(snapshot?.listenerOutputs.first { $0.matches(endpoint: endpoint) }?.name ?? endpoint)
+                if actions.flag("connected") {
+                    let endpoint = state["output"]["endpoint"].string
+                    Text(snapshot?.listenerOutputs.first { $0.matches(endpoint: endpoint) }?.name ?? endpoint ?? "No output selected")
                         .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
@@ -88,10 +89,11 @@ struct ListenerPanel: View {
         case "http_flac": "Network stream"
         default: nil
         }
-        let track = remoteTitle == nil ? (rows.first { $0.id == (activeID ?? selection) } ?? rows.first) : nil
+        let id = activeID ?? selection
+        let track = remoteTitle == nil ? (id == nil ? rows.first : rows.first { $0.id == id }) : nil
         let fallback = actions.flag("connected") && actions.flag("queue_stale") ? "Refreshing track…" : "Nothing playing"
-        let thumbnail = actions.value("queue_cover")
-        let showArtwork = queueReady && state["source"].string == "local_file" && activeID != nil
+        let thumbnail = display?.cover ?? .null
+        let showArtwork = state["source"].string == "local_file" && activeID != nil
             && thumbnail["entry_id"].string == activeID
         return HStack(spacing: 16) {
             ListenerArtwork(thumbnail: showArtwork ? thumbnail : .null).equatable()
@@ -163,7 +165,7 @@ struct ListenerPanel: View {
             if rows.isEmpty {
                 VStack(spacing: 7) {
                     Image(systemName: "music.note.list").font(.title2)
-                    Text(actions.flag("queue_stale") ? "Refreshing playlist…" : "Drop music files or a folder here")
+                    Text(actions.flag("queue_stale") && display == nil ? "Refreshing playlist…" : "Drop music files or a folder here")
                         .font(.callout)
                 }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -204,12 +206,15 @@ struct ListenerPanel: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var canStartTrack: Bool { actions.flag("play_local_available") || needsOutput }
+    private var canStartTrack: Bool { queueReady && (actions.flag("play_local_available") || needsOutput) }
     private func remove(_ id: String) {
         guard actions.flag("queue_edit_available"), rows.contains(where: { $0.id == id }) else { return }
         actions.command("queue_edit", method: "queue.remove", fields: ["id": .string(id)])
     }
-    private func select(_ id: String?) { store.selectTrack(id, owner: state["owner_id"]) }
+    private func select(_ id: String?) {
+        guard queueReady else { return }
+        store.selectTrack(id, owner: state["owner_id"])
+    }
     private func playOrPause() {
         if pausedByButton { actions.command("control_edit", method: "sessions.pause") }
         else if needsOutput { showOutput = true }

@@ -1,6 +1,7 @@
 // ABOUTME: Drives the listener window through local album intake, playback and track changes.
 // ABOUTME: Uses generated silence and requires an idle, explicitly named virtual Core Audio device.
 import AppKit
+import Combine
 import CoreAudio
 import SwiftUI
 
@@ -133,9 +134,28 @@ struct ListenerPlaybackTests {
                 $0.state["active_entry_id"] == entries[0] && $0.state["transport"].string == "playing"
                     && !$0.state["muted"].bool && $0.flag("control_edit_available") && PlaybackTimeline($0) != nil
             }
-            guard let seek = PlaybackTimeline(playing)?.seekCommand(at: 0.25),
+            var lostPlaylist = false
+            let visibleQueue = store.$snapshot.sink { next in
+                guard next?.flag("connected") == true else { return }
+                if store.displayedQueue?.queue["entries"].array.map({ $0["id"] }) != entries {
+                    lostPlaylist = true
+                }
+            }
+            defer { visibleQueue.cancel() }
+            let gesture = UUID().uuidString
+            guard let ramp = playing.state["gain_ramp_frames"].uint,
+                  store.send("begin_volume_gesture", fields: ["gesture_id": .string(gesture)], captured: playing),
+                  store.send("finish_volume_gesture", fields: ["gesture_id": .string(gesture), "millidecibels": .int(-42500),
+                                                              "ramp_frames": .uint(ramp)]) else {
+                throw DraftError.invalid("Could not adjust the virtual output volume.")
+            }
+            let afterVolume = try wait(store, "volume") { snapshot in
+                PlaybackVolume(snapshot: snapshot).decibels == -42.5 && !snapshot.flag("queue_stale")
+                    && snapshot.flag("control_edit_available") && PlaybackTimeline(snapshot) != nil
+            }
+            guard let seek = PlaybackTimeline(afterVolume)?.seekCommand(at: 0.25),
                   seek["position_frames"].uint == 384_000,
-                  store.send("control_edit", fields: ["command": seek], captured: playing) else { throw DraftError.invalid("The listener could not submit the seek.") }
+                  store.send("control_edit", fields: ["command": seek], captured: afterVolume) else { throw DraftError.invalid("The listener could not submit the seek.") }
             _ = try wait(store, "seek receipt") { state in
                 state.root["receipts"].array.contains {
                     $0["method"].string == "transport.seek_entry" && $0["presentation"].string == "applied"
@@ -164,6 +184,8 @@ struct ListenerPlaybackTests {
             let stopped = try wait(store, "Stop") {
                 $0.state["muted"].bool && $0.state["source"] == .null && $0.flag("queue_edit_available")
             }
+            visibleQueue.cancel()
+            guard !lostPlaylist else { throw DraftError.invalid("A playback control cleared the visible playlist.") }
             NativeActions(store: store, snapshot: stopped).command("queue_edit", method: "queue.remove", fields: ["id": entries[0]])
             _ = try wait(store, "playlist removal") {
                 !$0.flag("queue_stale") && $0.root["queue"]["entries"].array.map { $0["id"] } == [entries[1]]

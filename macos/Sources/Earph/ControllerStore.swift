@@ -6,6 +6,7 @@ import Foundation
 
 @MainActor
 final class ControllerStore: ObservableObject {
+    private(set) var displayedQueue: QueuePresentation?
     @Published private(set) var snapshot: NativeSnapshot?
     @Published var error: String?
     @Published var runtime: String
@@ -149,6 +150,7 @@ final class ControllerStore: ObservableObject {
             if self.snapshot?.state["owner_id"] != snapshot.state["owner_id"] {
                 trackSelection = nil
             }
+            displayedQueue = snapshot.queueForDisplay(previous: displayedQueue)
             self.snapshot = snapshot
             if let graph = snapshot.root["local_draft"]["graph_json"].string, graph != canonicalGraph {
                 canonicalGraph = graph
