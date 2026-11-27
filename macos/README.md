@@ -5,13 +5,16 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 
 ## Listen with Earph Native
 
-On Apple silicon with macOS 26 or later, unzip the [native player preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-334cccbd.zip) and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-swift-listener-20261127/listener-playing.png) · [Mac verification](../docs/evidence/packaging/macos-swift-listener-20261127/verified.json)
+On Apple silicon with macOS 26 or later, unzip the [native player preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-e251cf48.zip) and open **Earph Native.app**.
+This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Mac verification](../docs/evidence/packaging/macos-listener-controls-20261127/verified.json)
 
-Choose **Add folder…** or drop an album folder onto the window. Open **Output** and choose your speakers, headphones, or DAC.
-Choosing the device gives Earph permission to play there. Press **Play** to start the music.
+On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
+Open **Output** to choose another device. Choosing it gives Earph permission to play there.
+Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
-Open **Signal** to inspect the audio path. Double-click a playlist row to play it, or press Space to play or pause.
+Open **Signal** during playback to see the formats the engine observes and any processing it applies.
+The panel labels calculated values and shows when the output format is unknown.
+Double-click a playlist row to play it, or press Space to play or pause.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.
 Set `EARPH_RUNTIME` to use a different private directory.

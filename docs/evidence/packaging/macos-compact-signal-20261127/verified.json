@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-27",
+  "status": "pass",
+  "product_commit": "94e0b502e2ef0115aeca45c7441fa76a48794971",
+  "scope": "Recipient verification of the refreshed compact GPUI Mac player",
+  "archive": {
+    "file": "Earph-Compact-macOS-arm64-91fa76b7.zip",
+    "bytes": 52805501,
+    "sha256": "91fa76b732aafd39edd9ab84edf411067b1d2f561be581f7f38670da9c9071ab",
+    "registry_archives": 574,
+    "executables": [
+      "earph",
+      "earph-credential-helper",
+      "earph-engine",
+      "earph-player",
+      "earph-player-bridge"
+    ],
+    "sources": [
+      {
+        "file": "Earph-Compact-0.1.0-Sources-01-a4768668f2ac5544.zip",
+        "bytes": 50327507,
+        "sha256": "a4768668f2ac5544514597aaa8a98f659a0604aae9f7533f2358696f2a23b445",
+        "url": "https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-0.1.0-Sources-01-a4768668f2ac5544.zip"
+      },
+      {
+        "file": "Earph-Compact-0.1.0-Sources-02-6c3a8b24ceb6098a.zip",
+        "bytes": 16536281,
+        "sha256": "6c3a8b24ceb6098a6bbae0bd8d04cfc8847e9286710cd12f1032d0c505f304b2",
+        "url": "https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-0.1.0-Sources-02-6c3a8b24ceb6098a.zip"
+      }
+    ]
+  },
+  "integrity": {
+    "archive_integrity": "pass",
+    "unexpected_files": 0,
+    "source_archives_match_cargo_lock": 574,
+    "executables_match_build": {
+      "earph-credential-helper": "93c8ba064a4f914ee7abd02327e71a0795bf41930a86c52c5b912c2ebdb8bb73",
+      "earph-engine": "d519cca301465ffe39c255ebcace491a868e69a0a613f2664c010568731a919b",
+      "earph": "b210364536998282beeae45bfc8acb5b5444a9fdc3f4be3fa91016032adede9f",
+      "earph-player-bridge": "eaa7812ec697dac313b205ec6086aee7c40e54a11835911e060aa01e3c6540c8",
+      "earph-player": "6e42debe6b033829cd67fc8f2e4ca6c364f8d6a2480e5a3a0588dd0ddb8be185"
+    }
+  },
+  "verified_published_source_archives": 574,
+  "platform": {
+    "tested": "macOS 27.2.1 arm64",
+    "minimum_binary_version": "macOS 26.0",
+    "dynamic_links": "system libraries only",
+    "native_window": "macos_host passed"
+  },
+  "launch_services": {
+    "launch_services_open": true,
+    "private_owner": true,
+    "normal_appkit_quit": true,
+    "owner_and_bridge_reaped": true
+  },
+  "private_startup": {
+    "extracted_launcher": true,
+    "bridge_reaped": true,
+    "owner_executable_matched": true,
+    "runtime_lock_matched": true,
+    "private_foundation_home": true,
+    "private_default_runtime_created": false,
+    "transport": "idle",
+    "muted": true,
+    "output": null,
+    "consent": false,
+    "app_exit": 0,
+    "owner_reaped": true
+  },
+  "output_choice": {
+    "operator": "packaged engine request against its app-owned runtime",
+    "idle_choice_authorized_one_virtual_uid": true,
+    "idle_choice_submitted_frames": 0,
+    "idle_choice_muted": true,
+    "same_uid_listed_during_playback": true,
+    "frames_around_discovery": {
+      "before": 8512,
+      "after": 14784
+    }
+  },
+  "bridge": {
+    "operator": "packaged GPUI controller protocol with its own private packaged engine",
+    "exact_uid_discovered": true,
+    "album_files": 7,
+    "one_output_choice": true,
+    "frames_before_play": 0,
+    "approved_route_used_for_play": true,
+    "fresh_discovery_while_playing": true,
+    "observed_active_queue_entries": 2,
+    "quit_exit": 0
+  },
+  "playback": {
+    "route": "verified Core Audio virtual output",
+    "silent_tracks": 7,
+    "submitted_frames_at_observation": [
+      8512,
+      75840,
+      147584,
+      218944,
+      288768,
+      360704,
+      435776
+    ]
+  },
+  "limits": [
+    "No physical output or audible evaluation.",
+    "No Developer ID signing, notarization or quarantined first-download Gatekeeper test."
+  ],
+  "live_signal": {
+    "status": "pass",
+    "test": "active_output_in_signal",
+    "surface": "GPUI test window compiled from the frozen player source on Apple silicon",
+    "bridge_and_engine": "from the recipient-extracted archive",
+    "playback": "verified virtual Core Audio UID with active local playback",
+    "opened_signal": true,
+    "output_client_row_visible": true,
+    "demo_bit_perfect_switch_absent": true,
+    "normal_exit": true,
+    "probe_source_sha256": "87abfe44698fa5f8256da3cac9c716701a47c39247568cf1c6bf9e5bb6b7d298"
+  }
+}

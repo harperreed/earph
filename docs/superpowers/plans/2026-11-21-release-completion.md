@@ -9,13 +9,13 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-334cccbd.zip) uses standard SwiftUI controls.
-Choose **Add folder…**, select a device in **Output**, then press **Play**.
-Doctor Biz requested automatic output selection at startup for the native player. For a fresh, idle setup, select the Mac’s default sound output.
-If macOS reports no default and built-in speakers are the only available output, select those speakers. Preserve a saved selection.
-The linked preview predates this change. A rebuilt Mac preview and physical listening check are pending.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-e251cf48.zip) uses standard SwiftUI controls.
+A fresh, idle setup selects the Mac’s default sound output. Open **Output** to change it before adding music.
+If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
+Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
 
-The native app restores the playlist muted on relaunch. [Playing window](../../evidence/packaging/macos-swift-listener-20261127/listener-playing.png) · [Mac checks](../../evidence/packaging/macos-swift-listener-20261127/verified.json)
+The native app keeps playlist rows visible during volume and transport changes. Relaunch restores the playlist muted and preserves the saved output.
+Mac window tests covered these controls on a virtual device. [Playing window](../../evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Mac checks](../../evidence/packaging/macos-listener-controls-20261127/verified.json)
 
 The compact GPUI player opens its own engine.
 Choose **Open folder…** in the playlist, click **OUT**, choose your speakers, then press **Play**.
@@ -25,11 +25,11 @@ On Linux, connecting a second output during a song made it available after **Ref
 Selecting it continued the same track beyond the intro. Both private output captures confirmed the switch.
 [Mid-song switch test](../../evidence/desktop/compact-output-choice-linux-20261127.json)
 
-On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-macOS-arm64-43dddc0b.zip) and open **Earph.app**.
+On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-macOS-arm64-91fa76b7.zip) and open **Earph.app**.
 Each launch uses a fresh queue and settings. This preview is unnotarized.
 The packaged Mac controller chose a virtual output in one step and refreshed its device list during playback.
 The packaged CLI played seven silent FLACs. Switching between physical Mac outputs still needs a listening check.
-[Mac preview checks](../../evidence/packaging/macos-compact-output-choice-20261127/verified.json)
+**Signal** opens during playback and shows the engine’s reported path. [Mac preview checks](../../evidence/packaging/macos-compact-signal-20261127/verified.json)
 
 Doctor Biz heard the [earlier Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Preview-macOS-arm64-ce4cae9.zip) play through speakers.
 The Bluetooth listening check on Orbit still needs five or six track changes. The installed copies stay on hold.

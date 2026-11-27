@@ -1,0 +1,147 @@
+{
+  "verified_utc": "2026-11-27T15:55:01.252081+00:00",
+  "product_commit": "ea3b64a44d870c43dd49ecd2748f6bc41b789cba",
+  "platform": {
+    "architecture": "arm64",
+    "macos": "27.2.1",
+    "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+    "rust": "rustc 1.98.1 (48a229cea 2026-09-01)"
+  },
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 58610612,
+    "sha256": "e251cf4891ecdc87e71dda52ddb798943b50c084dcfdc5ce36682f8213dc0684",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0"
+  },
+  "signed_executables": [
+    {
+      "name": "earph",
+      "sha256": "583071a9ddd64832447e437d8de7839a896ce8f7514d4fa9d898720dba5c920d",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    },
+    {
+      "name": "earph-credential-helper",
+      "sha256": "3f0f1a74a80e044de6e8b0dbf9371605e7a12eb8709e50c3ccf66894800065a9",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    },
+    {
+      "name": "earph-engine",
+      "sha256": "b8552bced764f08cb1416cf25a8c86bbce6e3d667e1b572f28ae73c9229c3e55",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    },
+    {
+      "name": "earph-native",
+      "sha256": "f32ed973fe6cb84e79338fe791cad8449bce1e67d5329dd6111250c189a87ae0",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    }
+  ],
+  "strict_signatures_verified_after_unzip": true,
+  "bundle_contents": {
+    "only_expected_members": true,
+    "notices": [
+      "Cargo.lock",
+      "LICENSE",
+      "SENDSPIN-SPEC-LICENSE.md",
+      "SOURCE-INSTRUCTIONS.txt",
+      "THIRD_PARTY_NOTICES.txt",
+      "dependency-lock.json"
+    ],
+    "verified_mpl_archives": 15
+  },
+  "native_checks": {
+    "listener-timeline": "PASS listener timeline uses the audible source clock and bounds seeks to the active local track",
+    "listener-actions": "PASS native launch discovery, silent default selection and restored output settings",
+    "listener-view": "PASS listener shows the recorded track, native controls and a failed file’s reason",
+    "listener-signal": "PASS real owner signal path and closed-source presentation",
+    "listener-playback": "PASS listener loaded an album, chose the virtual output, played, sought, paused, resumed, advanced, stopped, removed a playlist row and quit"
+  },
+  "legacy_operator": "PASS legacy operator compiled and linked against the frozen library",
+  "launch_services": {
+    "saved_virtual_route_before_launch": true,
+    "launch_services": true,
+    "signed_bundle_child_verified": true,
+    "separate_default": "~/.earph-native",
+    "queue_restored": 2,
+    "fresh_owner_after_reopen": true,
+    "quit_reaped_engine": true
+  },
+  "initial_and_restored_state": [
+    {
+      "transport": "paused",
+      "muted": true,
+      "source": null,
+      "output_consented": false,
+      "session_id": null,
+      "output_present": true
+    },
+    {
+      "transport": "paused",
+      "muted": true,
+      "source": null,
+      "output_consented": false,
+      "session_id": null,
+      "output_present": true
+    }
+  ],
+  "recipient_playback": {
+    "saved_virtual_route_before_launch": true,
+    "launch_services": true,
+    "explicit_private_runtime": true,
+    "source_matched_window_used_packaged_owner": true,
+    "virtual_output_only": true,
+    "actions": [
+      "add folder",
+      "choose output",
+      "play",
+      "set volume to -42.5 dB",
+      "seek",
+      "pause",
+      "resume",
+      "next",
+      "stop",
+      "remove nonplaying row; both audio files retained"
+    ],
+    "quit_reaped_engine": true
+  },
+  "screenshot": {
+    "file": "listener-playing.png",
+    "bytes": 26322,
+    "sha256": "b2e9ccc75607b6e66e456913bfafb5fc645b327f45cb00b82030573bdc21b6b1",
+    "source": "Window owned by the source-matched SwiftUI test, attached to the engine started by the extracted app.",
+    "size_points": [
+      520,
+      560
+    ]
+  },
+  "route_setup": "Before each GUI launch its private runtime was seeded with the same verified virtual device. The packaged app preserved the saved route. Fresh system-default selection is a distinct native integration test.",
+  "audio": "Two generated 32-second, stereo 48 kHz silence files with public track metadata. The check selected an idle Core Audio virtual device and sought Night Ferry to PCM frame 384000. No physical output played.",
+  "limitations": [
+    "Ad-hoc signature. Developer ID, notarization and quarantined downloads were not tested.",
+    "The virtual route reported no audible source position. The timeline displayed the measured duration and unknown elapsed time.",
+    "The test dispatched native clicks inside its own window. It exercised album intake and output choice through the production controller. A separate Launch Services check opened and quit the extracted app."
+  ],
+  "queue_refresh_regression": {
+    "baseline_commit": "151d683a4b96eb974a2ff58fd5c41aa8aabb66f9",
+    "baseline": "The previous SwiftUI view visibly replaced the artist and playlist with Refreshing track and Refreshing playlist on a stale snapshot. The focused baseline used its original initializer.",
+    "fixed": "The frozen view retained the current song and both queue rows through volume change, seek, pause, resume, Next, and Stop on the virtual output."
+  },
+  "signal_screenshot": {
+    "file": "listener-signal-fixture.png",
+    "bytes": 20862,
+    "sha256": "4fbdf90a68d89abfea4ae6e03b11912531fb83442ecbf7f20950bb2073a27cac",
+    "source": "Production Signal read view rendered on macOS using the committed ALSA owner capture and matching state fixture. This image illustrates recorded Linux playback, independent of the live Core Audio screenshot."
+  }
+}
