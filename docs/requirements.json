@@ -1561,7 +1561,8 @@
         "crates/earph-engine/tests/owner.rs",
         "crates/earph-engine/PLAYBACK.md",
         "evidence/diagnostics/preview-linux-20261119.json",
-        "evidence/control/ac36-linux-20261124/event-recovery.json"
+        "evidence/control/ac36-linux-20261124/event-recovery.json",
+        "evidence/control/ac36-linux-20261124/control-qualification.json"
       ]
     },
     {
@@ -2956,6 +2957,7 @@
       "evidence": [
         "evidence/control/ac36-linux-20261124/api-concurrency.json",
         "evidence/control/ac36-linux-20261124/event-recovery.json",
+        "evidence/control/ac36-linux-20261124/control-qualification.json",
         "evidence/control/owner-control-contract-20261124.json"
       ],
       "requirement_ids": [

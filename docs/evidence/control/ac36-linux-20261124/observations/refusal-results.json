@@ -1,0 +1,11 @@
+{
+  "started_at": "2026-11-24T15:13:08Z",
+  "finished_at": "2026-11-24T15:13:08Z",
+  "device_mismatch_status": "rejected",
+  "device_mismatch_code": "STALE_SESSION",
+  "mismatch_changed_revision": false,
+  "initial_status": "accepted",
+  "terminal_status": "failed",
+  "terminal_code": "FORMAT_UNSUPPORTED",
+  "snapshot_error": "FORMAT_UNSUPPORTED"
+}

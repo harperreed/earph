@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "evidence_id": "control-run-artifacts-linux-20261124",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-06"
+  ],
+  "acceptance_ids": [
+    "AC-36"
+  ],
+  "commit": "c49aab8723541da5b2267ccf78ec8af19a3c78e8",
+  "source_dirty": true,
+  "build_id": "da1ae624e3b9f0c43f32c3f9a204492ccc6eb4ac5a7dc79b135efa1248975fc1",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "reproducible_engine_source": {
+    "commit": "65f2f9e69c8efdc3da6e43bc5713224c96607e12",
+    "files": 319,
+    "source_inputs_sha256": "b6f98485a59cebde492f9e6d6f42ff8c0cf77ed7d2ce3b00062da8e7c0122f08"
+  },
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file",
+    "device_identity": "Private ALSA file device feeding a FIFO with a null slave",
+    "physical_output": false,
+    "measurement_boundary": "PCM received from the ALSA file output and submitted frames reported by the owner."
+  },
+  "fixture_sha256": [
+    "e6a1707d8c273703edd8bb131c1cb5512f168501f5fd651bf8b0d2d69b2215a5"
+  ],
+  "graph_sha256": null,
+  "harness_version": "earph-engine 0.1.0, version-one framed Unix IPC",
+  "command": [
+    "earph-engine",
+    "owner",
+    "--runtime",
+    "<new private runtime>"
+  ],
+  "started_at": "2026-11-24T15:11:58Z",
+  "finished_at": "2026-11-24T15:13:08Z",
+  "procedure": [
+    "Keep the initial event cursor while a second controller submits 1024 successful mute commands. Select and consent to the private capture target.",
+    "Play a 48 kHz stereo signed-16 WAVE containing 196608 frames. After capturing the first 32768 bytes, leave a State request partially written.",
+    "Read another 131072 PCM bytes with that request outstanding. Complete the same request and inspect its playback counter. Disconnect, then abandon a fresh control connection.",
+    "Drain more PCM and read a fresh State. Reconnect with the lagging event cursor, recover the Playing snapshot, then query again from its cut.",
+    "Drain the complete capture. Compare every byte with the WAVE payload and confirm the final submitted frame count."
+  ],
+  "expected_result": [
+    "One competing append applies. Replay preserves the receipt and queue. Wrong targets and stale revisions fail safely. Accepted playback resolves to its actual applied or failed outcome.",
+    "Playback advances beside the slow request and the disconnected controller. A bounded event page reports a gap and provides a snapshot with a usable continuation cursor."
+  ],
+  "observed_result": {
+    "winning_append": [
+      "applied",
+      "rejected"
+    ],
+    "replay_matched": true,
+    "wrong_device_status": "rejected",
+    "unsupported_playback_receipt": "failed",
+    "submitted_after_disconnect": 66816,
+    "final_frames": 196608,
+    "compared_pcm_bytes": 786432,
+    "captured_pcm_sha256": "39c12f5de7ff90f4538e8cc093707206bff01b88aa4d5ddf81e777a294fb288a",
+    "event_gap": true,
+    "recovered_cursor_gap": false
+  },
+  "artifacts": [
+    {
+      "path": "observations/run-results.json",
+      "bytes": 1205,
+      "sha256": "f4cce3e6f8186c78361937440f615fa795e77e1a7bf0e1dc09a7a63298a60ff8"
+    },
+    {
+      "path": "observations/refusal-results.json",
+      "bytes": 350,
+      "sha256": "576d210d358dc5733226e93f0a26fad9d6c241bdb8d92d92ece635db816ef6fe"
+    },
+    {
+      "path": "observations/fixture.wav",
+      "bytes": 786476,
+      "sha256": "e6a1707d8c273703edd8bb131c1cb5512f168501f5fd651bf8b0d2d69b2215a5"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "event-recovery.json",
+      "sha256": "9e254b81580889a73b61a2196e7286dc849c06ba77e10691caef6a7602ccf246"
+    },
+    {
+      "path": "api-concurrency.json",
+      "sha256": "3ee4212488616f31d7e85bd7161b5aa39d5fbee22ca893f9518b272f277f126b"
+    }
+  ],
+  "limitations": [
+    "The original qualification used a private software output and no DSP graph. The PCM stream was compared in memory. Its recorded digest matches the retained WAVE payload.",
+    "The executable reported a dirty build. The digest of all 319 recorded Engine source inputs matches the named comparison commit. The historical API record identifies the tested executable by its binary digest."
+  ]
+}

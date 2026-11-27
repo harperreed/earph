@@ -2275,6 +2275,10 @@
       },
       {
         "record": "docs/evidence/control/ac36-linux-20261124/event-recovery.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/control-qualification.json",
         "scope": "complete"
       }
     ],
@@ -4345,6 +4349,10 @@
       },
       {
         "record": "docs/evidence/control/ac36-linux-20261124/event-recovery.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/control/ac36-linux-20261124/control-qualification.json",
         "scope": "complete"
       },
       {
