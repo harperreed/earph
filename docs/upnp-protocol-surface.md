@@ -83,26 +83,23 @@ Its outbound socket binds the selected address and sets that same multicast inte
 TTL is explicit and bounded 1..255. The owner's `--renderer-discovery` option uses UDA's initial value, 4.
 Acquisition failures do not trigger interface scans, wildcard binds, or another address.
 
-Non-Linux multicast acquisition currently returns Unsupported.
-Mac selected-interface acquisition remains required renderer work.
-An IP-only multicast join does not prove that interface restriction.
-The proposed U4 configuration API is `SelectedInterface { address: Ipv4Addr, index: NonZeroU32 }`.
-A Mac constructor must bind both sockets with socket2's `bind_device_by_index_v4(Some(index))`.
-It must also bind/join the matching selected IPv4 address and set the outbound multicast interface.
-The operator must verify the address/index pair explicitly; no automatic scan or broad fallback is proposed.
-Darwin's bound-interface option controls send routing; it does not independently establish receive isolation.
-Do not use socket2's indexed IPv4 membership API as Mac interface proof.
-Darwin reads its traditional address fields and can ignore the trailing interface index.
-Use a verified address/index pair and address-specific membership, then test actual receive and send isolation.
-See [Darwin's membership handler](https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/netinet/in_mcast.c#L2128).
-This API is a proposal, not an implemented Mac capability or a waived acceptance requirement.
+On macOS, also supply `--renderer-interface-index INDEX` with the selected IPv4 address and discovery flag.
+The owner checks the IPv4 address on that named interface before binding either UDP endpoint.
+Both sockets set Darwin’s IP_BOUND_IF. The sender binds the chosen local address and sets IP_MULTICAST_IF.
+The receiver binds the SSDP group and joins it with the selected IPv4 address.
+Each received datagram needs IP_PKTINFO for that index and the SSDP multicast destination.
+Missing or truncated kernel metadata and other arrivals cannot schedule a reply.
+Other operating systems without a selected-interface implementation refuse multicast discovery.
+
+A Mac loopback test checks real kernel packet information and an M-SEARCH reply.
+Mac two-interface isolation and interoperability with external controllers need separate qualification.
 
 GENA endpoints use Core subscription and callback authority through the explicit Engine bridge.
 The [event adapter](upnp-network-execution.md) defines shared reservations, response FIN, sender cancellation, and joined completion.
 Linux loopback tests exercise raw fragmented, chunked, oversized, ambiguous, slow, and canceled requests.
 They also exercise real UDP discovery against the actual HTTP description listener.
 They do not advertise onto a real LAN or establish controller interoperability.
-Actual Music Assistant/GUPnP, Mac discovery, and physical output remain separate qualification gates.
+Linux Music Assistant and GUPnP interoperability have a separate receipt. Physical-output qualification remains open.
 
 The [Linux wire receipt](evidence/network/upnp-wire-linux-20261120.json) binds the frozen source and actual check results.
 

@@ -5511,7 +5511,9 @@
       "features": [
         "feature",
         "memoffset",
+        "net",
         "socket",
+        "uio",
         "user"
       ],
       "license_expression": "MIT",

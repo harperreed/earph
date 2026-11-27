@@ -265,7 +265,12 @@ fn transient_send_failure(kind: io::ErrorKind) -> bool {
     )
 }
 
+#[cfg(target_os = "macos")]
+mod darwin;
+
 pub struct SsdpEndpoint {
+    #[cfg(target_os = "macos")]
+    selected: Option<darwin::Arrival>,
     receive: UdpSocket,
     send: UdpSocket,
     scheduler: SsdpScheduler,
@@ -300,6 +305,8 @@ impl SsdpEndpoint {
             started: Instant::now(),
             next_alive: Duration::ZERO,
             multicast: false,
+            #[cfg(target_os = "macos")]
+            selected: None,
         })
     }
     /// Acquire only the explicitly selected interface; never fall back to a wildcard bind.
@@ -334,12 +341,26 @@ impl SsdpEndpoint {
             multicast: true,
         })
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    pub fn bind_multicast(_advertisement: Advertisement, _ttl: u32) -> io::Result<Self> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "macOS SSDP requires the selected interface index",
+        ))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     pub fn bind_multicast(_advertisement: Advertisement, _ttl: u32) -> io::Result<Self> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "selected-interface multicast acquisition is not qualified on this platform",
         ))
+    }
+    fn receive(&mut self, bytes: &mut [u8]) -> io::Result<Option<(usize, SocketAddr)>> {
+        #[cfg(target_os = "macos")]
+        if let Some(selected) = self.selected.as_mut() {
+            return selected.receive(&self.receive, bytes);
+        }
+        self.receive.recv_from(bytes).map(Some)
     }
     pub fn poll(&mut self) -> io::Result<usize> {
         let now = self.started.elapsed();
@@ -349,8 +370,8 @@ impl SsdpEndpoint {
         }
         let mut bytes = [0; MAX_DATAGRAM + 1];
         for _ in 0..MAX_SCHEDULED {
-            match self.receive.recv_from(&mut bytes) {
-                Ok((length, SocketAddr::V4(peer))) => {
+            match self.receive(&mut bytes) {
+                Ok(Some((length, SocketAddr::V4(peer)))) => {
                     let _ = self.scheduler.schedule(&bytes[..length], peer, now);
                 }
                 Ok(_) => {}
