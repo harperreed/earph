@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "evidence_id": "fir-cross-platform-replay-20261127",
+  "status": "pass",
+  "requirement_ids": [
+    "DSP-02"
+  ],
+  "acceptance_ids": [
+    "AC-26"
+  ],
+  "requirements": {
+    "DSP-02": "partial"
+  },
+  "acceptance": {
+    "AC-26": "pass"
+  },
+  "commit": "8591c1a0c53ac3a7dd4c724e7bcc94dfd978f55f",
+  "source_dirty": true,
+  "build_id": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "reproducible_linux_source": {
+    "commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+    "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6"
+  },
+  "environment": {
+    "os": "Linux",
+    "os_version": "Linux 7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Offline signed32 PCM file",
+    "device_identity": "Generated PCM capture",
+    "physical_output": false
+  },
+  "mac_comparison": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "Offline signed32 PCM file",
+    "commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+    "engine_sha256": "8a86c906c9c527e52ae1fb7c4f1d11318e0de330c5d7d3f1471bd541da588b70",
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "package_sha256": "1244b44a8f30a2ff7a1b3850a711afcc3fdcae4c5ac08ec6f926510a67d6bc05"
+  },
+  "fixture_sha256": [
+    "06e0a1f2a9778884bb9626ba6391ba58d5f76fa3160f78f0da9defc8129e2b2a",
+    "25a327c807cac2347319b49c292ade618db6679c0ad946085559e469609830ad",
+    "4bec2cfab8a9f39fdaba664a97b4e537f8e120cbbc1846e53a2df413c57924eb"
+  ],
+  "graph_sha256": "6c0373ff5ad3ebc74a63905fb9d11f563aba2240907bf4218299c5426999a1c1",
+  "graph_hash_scope": "First successfully compiled offline graph in offline_comparisons. Each additional case identifies its own graph.",
+  "harness_version": "Earph 0.1.0 and independent Ruby sample comparisons",
+  "command": [
+    "earph-engine import-fir --runtime <private> <correction.wav>",
+    "earph-engine render-graph --runtime <private> --graph <graph> --sample-format signed32 --gain-db 0 --ramp-frames 0 --quantum 64 --output <capture> -- <source.wav>"
+  ],
+  "started_at": "2026-11-27T23:15:55Z",
+  "finished_at": "2026-11-27T23:16:45Z",
+  "expected_result": "Matching rate yields the exact authored FIR response. An incompatible rate identifies the failing node and emits zero frames. Measurement and unidentified IRs fail import. Stereo output meets the stated direct-reference tolerances.",
+  "observed_result": {
+    "offline_comparisons": [
+      {
+        "sample_rate_hz": 48000,
+        "compiled_graph_sha256": null,
+        "frames": 0,
+        "pcm_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "sample_rate_hz": 96000,
+        "compiled_graph_sha256": "6c0373ff5ad3ebc74a63905fb9d11f563aba2240907bf4218299c5426999a1c1",
+        "frames": 262,
+        "pcm_sha256": "89d97ae620a2a7f300138a146b2c191a8c8cb310565254c953daefeb9a6176bf"
+      }
+    ],
+    "matched_reference_bytes": true,
+    "direct_convolution_maximum_error_lsb": 0,
+    "mismatch_error": "FORMAT_UNSUPPORTED"
+  },
+  "artifacts": [
+    {
+      "path": "fir-measurements.zip",
+      "sha256": "d30175ff3cab97db2a9ff8169ccdbd303231229871d076e01f4aab7953d58436",
+      "bytes": 6512
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac26-linux-20261124/fir-provenance.json",
+      "sha256": "4eb56867195830317297c3bfc152e454c5aa0a95e9a948b1cef35dfff526ea19"
+    },
+    {
+      "path": "../offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59"
+    },
+    {
+      "path": "../offline-20261124/component-results.json",
+      "sha256": "b9ae7984903446e424accde818ca2c4decb1acc115e5cf77bdf0c27c12e40a7d"
+    },
+    {
+      "path": "../offline-20261124/convolution-comparison.json",
+      "sha256": "397a462c482b5ff93bc439f96c91426988d8ca6c930ebd77360b744943b34994"
+    },
+    {
+      "path": "../ac30-linux-20261124/import-roundtrip.json",
+      "sha256": "fe8122f3b7ad4fffae807e052433690c00361e006fa350d86eaadcb00201020d"
+    },
+    {
+      "path": "../ac30-linux-20261124/asset-manifest.json",
+      "sha256": "a4a60fde469e0b62352cc53a1034ae6ae66c5b64cebc1ee24329d7984ed757e7"
+    },
+    {
+      "path": "../../desktop/macos-sendspin-signal-20261127/package.json",
+      "sha256": "c8a0686ccf2acb16dffc34eeda071031bd49087b5659803184f40e514ce45ba9"
+    }
+  ],
+  "limitations": [
+    "The Linux executable reported a dirty checkout. The linked build record identifies the matching engine inputs.",
+    "The Mac reran the offline comparisons. The prior independent component checks remain attributed to their recorded builds. No physical output was opened."
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "evidence_id": "peq-cross-platform-replay-20261127",
+  "status": "pass",
+  "requirement_ids": [
+    "DSP-02",
+    "DSP-03"
+  ],
+  "acceptance_ids": [
+    "AC-25"
+  ],
+  "requirements": {
+    "DSP-02": "partial",
+    "DSP-03": "pass"
+  },
+  "acceptance": {
+    "AC-25": "pass"
+  },
+  "commit": "8591c1a0c53ac3a7dd4c724e7bcc94dfd978f55f",
+  "source_dirty": true,
+  "build_id": "7618b5fc96421cb43c82a5bbd49d34903caaca6f959968910abe42652d15c073",
+  "dependency_lock_sha256": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "reproducible_linux_source": {
+    "commit": "e2e0f536d34b079f028aaa22310c7b92fc2cca66",
+    "source_inputs_sha256": "1a288486748ab2376fc0483e15b1188a336dc70bdeffc6246241dc8fdd8e51e6"
+  },
+  "environment": {
+    "os": "Linux",
+    "os_version": "Linux 7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Offline signed32 PCM file and private ALSA file output",
+    "device_identity": "Generated PCM capture",
+    "physical_output": false
+  },
+  "mac_comparison": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "Offline signed32 PCM file",
+    "commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+    "engine_sha256": "8a86c906c9c527e52ae1fb7c4f1d11318e0de330c5d7d3f1471bd541da588b70",
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "package_sha256": "1244b44a8f30a2ff7a1b3850a711afcc3fdcae4c5ac08ec6f926510a67d6bc05"
+  },
+  "fixture_sha256": [
+    "2ca2f6672bc42401abf03a11bb657361c476d566a258b7a13a205cccf41a6ddb",
+    "797e33a33520e068375e34f29f8ad65a86f5665b2431d37aaf39c3a2ef6eb204",
+    "7c2104715cde8568e0da4dd5858e78f21d080a537a367b014717e7d68c642fec",
+    "86ea4620af82d30096c9818d7e335b55f3712f1ba8dad9061c72891d6fdcb08d",
+    "d0fbfbc58e26cd151246456464fee797cdb1b69b9497aab3027b8c5ceca8dd43",
+    "d4f1450b84cf8b0fd1e8a3469f7cb50d161bfe7f500c78551b00a1042cc9203b",
+    "f2acab09eaeaf5d35af614e108b047fe88c153619f519a3c02709832c40f57cd"
+  ],
+  "graph_sha256": "15dc5c1fd787e8ee53bab278240f1293dc60eaa8b2f3f02b7eae4243f63d9ff7",
+  "graph_hash_scope": "First successfully compiled offline graph in offline_comparisons. Each additional case identifies its own graph.",
+  "harness_version": "Earph 0.1.0 and independent Ruby sample comparisons",
+  "command": [
+    "earph-engine render-graph --runtime <private> --graph <graph> --sample-format signed32 --gain-db 0 --ramp-frames 0 --quantum 64 --output <capture> -- <wave>",
+    "earph-engine owner --runtime <private>"
+  ],
+  "started_at": "2026-11-27T23:15:55Z",
+  "finished_at": "2026-11-27T23:16:45Z",
+  "expected_result": "Each response stays within 0.01 dB of its analog reference. Invalid parameters leave the active graph intact. Replacing coefficients enters muted rebuffering until an explicit unmute. Settled output levels agree within half a signed16 unit.",
+  "observed_result": {
+    "offline_comparisons": [
+      {
+        "sample_rate_hz": 176400,
+        "compiled_graph_sha256": "15dc5c1fd787e8ee53bab278240f1293dc60eaa8b2f3f02b7eae4243f63d9ff7",
+        "frames": 987,
+        "pcm_sha256": "f08fc7da60938d97f4a0e4fd36b5fb4827a1e4af2b68d08a3347fe3601431c10"
+      },
+      {
+        "sample_rate_hz": 192000,
+        "compiled_graph_sha256": "24134035ebcb4baf7b24411f167193ea1416b42f45c866fe61efe7be140e8e64",
+        "frames": 1074,
+        "pcm_sha256": "a7732e211dec99d52cb4c58a10134c7dc0624a8d21648c921347d64300f42c0c"
+      },
+      {
+        "sample_rate_hz": 44100,
+        "compiled_graph_sha256": "d452c7724606739af3a056661704eb42c7c2352e45d2c45fbdd88854f5d0f351",
+        "frames": 249,
+        "pcm_sha256": "3f1099462e93c8d67dc72d2a8dda8b87607b6d959607087f1c54621c6577b1ee"
+      },
+      {
+        "sample_rate_hz": 48000,
+        "compiled_graph_sha256": "79ebbed2b4223e85f459530ffbbc363bb93c9343f1590f859a319e4bece713ff",
+        "frames": 270,
+        "pcm_sha256": "b58665ad58b1c684a8667783c277da2abb773646e7482fae2fc8fefccae91ac5"
+      },
+      {
+        "sample_rate_hz": 88200,
+        "compiled_graph_sha256": "81257dd595e090822eaf069608db44c60bfe5d889cfa508a54c2067bdd376ffa",
+        "frames": 495,
+        "pcm_sha256": "8e38fa8c5183fb3b30341d1bf6cf7200b82ff86f2d02d61ce60cc52e1e24b325"
+      },
+      {
+        "sample_rate_hz": 96000,
+        "compiled_graph_sha256": "ec7fc9a8f58fdfc5ad9b93ee639da22af5d5e8d213a19adef7e8ff1509fd4e0a",
+        "frames": 538,
+        "pcm_sha256": "c1e3e81fe7f65eed9a3a372aa7bfeed3125cca0f95dba0f84bb04819764de3ec"
+      }
+    ],
+    "matched_reference_bytes": true,
+    "maximum_error_db": 4.0044189386634343e-07,
+    "live_epoch_change": [
+      1,
+      2
+    ],
+    "invalid_preparations": 6,
+    "settled_gain_windows": [
+      {
+        "peq_gain_db": -6,
+        "first_capture_frame": 480,
+        "window_frames": 960,
+        "expected_peak_signed16": 60.14246803527269,
+        "measured_peak_signed16": 60.379787071123125,
+        "absolute_error_lsb": 0.23731903585043312
+      },
+      {
+        "peq_gain_db": -12,
+        "first_capture_frame": 29536,
+        "window_frames": 960,
+        "expected_peak_signed16": 30.142637178114953,
+        "measured_peak_signed16": 30.112128137409048,
+        "absolute_error_lsb": 0.030509040705904766
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "peq-measurements.zip",
+      "sha256": "5fb890cf77a320286b1b74a8cb53ba780fe0040a65bda6587db9b14d81d4526d",
+      "bytes": 26970
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac25-linux-20261124/peq-qualification.json",
+      "sha256": "d5adca0b15a60738f4d5b74dc17fbcb939184a975eefbd2c0c397b44a3b652c4"
+    },
+    {
+      "path": "../offline-20261124/graph-fixture-results.json",
+      "sha256": "826cb39f4281c94d0310e2e6b2b7f0839117bafbeb9c8205aefab0ed2316ef59"
+    },
+    {
+      "path": "../offline-20261124/component-results.json",
+      "sha256": "b9ae7984903446e424accde818ca2c4decb1acc115e5cf77bdf0c27c12e40a7d"
+    },
+    {
+      "path": "../offline-20261124/peq-response.csv",
+      "sha256": "ff8142a3619d6d59558b61668b9b29390a796322a7f9471aaad7524c4e9c2394"
+    },
+    {
+      "path": "../offline-20261124/numeric-test-results.json",
+      "sha256": "ee9cb4796fe9c8bfe14a0747c631237044b1b2ebfe1184f3da5b2264fd62244d"
+    },
+    {
+      "path": "../../desktop/macos-sendspin-signal-20261127/package.json",
+      "sha256": "c8a0686ccf2acb16dffc34eeda071031bd49087b5659803184f40e514ce45ba9"
+    }
+  ],
+  "limitations": [
+    "The Linux executable reported a dirty checkout. The linked build record identifies the matching engine inputs.",
+    "The Mac reran the offline comparisons. The prior independent component checks remain attributed to their recorded builds. No physical output was opened."
+  ]
+}
