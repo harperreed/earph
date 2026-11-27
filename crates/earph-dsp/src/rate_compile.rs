@@ -40,7 +40,7 @@ impl CompiledStreamPlan {
             .iter()
             .enumerate()
             .map(|(index, stage)| {
-                earph_core::diagnostics::DiagnosticStage::from_compiled(index, stage)
+                earph_core::diagnostics::DiagnosticStage::from_compiled_with_details(index, stage)
             })
             .collect()
     }
@@ -270,6 +270,18 @@ fn compile_stream_inner(
                         .map(|t| remap_transformation(t, &draft.aliases)),
                 );
                 semantic_stages.push(serde_json::json!({"kind":"island","kernel_hash":plan.content_hash(),"nodes":draft.original_nodes}));
+                // Bridges inserted at rate cuts are internal to the island kernel.
+                let authored = plan
+                    .schedule()
+                    .iter()
+                    .zip(plan.diagnostic_nodes())
+                    .filter(|(node, _)| !draft.aliases.contains_key(node.id()))
+                    .enumerate()
+                    .map(|(index, (_, mut fact))| {
+                        fact.alias = (index + 1) as u16;
+                        fact
+                    })
+                    .collect::<Vec<_>>();
                 metadata.push(CompiledStreamStage {
                     original_nodes: draft.original_nodes,
                     input_format: plan.context().input_format,
@@ -277,6 +289,7 @@ fn compile_stream_inner(
                     input_peak_bounds: bounds,
                     output_peak_bounds: output.clone(),
                     kind: CompiledStreamStageKind::Island {
+                        diagnostic_nodes: Some(authored.into()),
                         kernel_hash: plan.content_hash().into(),
                         local_latency_frames: plan.latency_frames(),
                         emitted_tail_frames: plan.tail_frames(),
@@ -338,6 +351,7 @@ fn compile_stream_inner(
                     input_peak_bounds: bounds,
                     output_peak_bounds: output.clone(),
                     kind: CompiledStreamStageKind::Src {
+                        implementation_version: Some(crate::resample::ALGORITHM_VERSION),
                         parameters: p,
                         coefficient_fingerprint,
                         parameter_fingerprint,

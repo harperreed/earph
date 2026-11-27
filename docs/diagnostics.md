@@ -35,7 +35,16 @@ Input, output, bypass, gain, delay, matrix, sum, and meter run inside the graph 
 Change the constant with every change that can alter an output sample.
 The version is no crate version and no build identity; `running_build` carries those.
 A reader accepts only a short name of lowercase letters, digits, dots, and hyphens.
-A streaming graph reports stages, not nodes, so it reports no node version.
+For a streaming graph, the ordinary `signal_path.get` report lists stages and their timing.
+Send the read-only `signal_path.stages` request to include the nodes within those stages.
+It returns the complete signal path and its observation binding in the same receipt.
+The desktop inspector follows a streaming report with this request when you read the signal path.
+Older owners continue to provide their ordinary stage report.
+
+Each same-rate stage numbers its authored nodes in compiled order, starting at one.
+The node latency counts frames from that stage's input, at the node's reported sample rate.
+A converter reports its algorithm version, both formats and any observed delay in output frames.
+Aggregate latency across rates remains unknown. The standard graph, signal-path and export bodies retain their original shapes.
 
 `resolved.conversions` lists each resolved transformation that converts rate, format, or channels, in path order.
 Each entry holds the resolved fact that requires it:

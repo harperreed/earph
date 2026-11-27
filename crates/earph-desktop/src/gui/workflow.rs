@@ -2657,6 +2657,22 @@ impl GuiController {
                 task,
                 Task::Observe | Task::Before | Task::Capabilities | Task::Page(_) | Task::After
             );
+            if let Task::Diagnostic {
+                basis,
+                command: Command::SignalPathStages {},
+            } = &task
+                && self
+                    .client
+                    .as_mut()
+                    .is_some_and(|client| client.retire_unsupported_stage_read(&id))
+            {
+                if self.state().is_some_and(|state| {
+                    state.owner_id == basis.owner_id && state.zone_id == basis.zone_id
+                }) {
+                    self.diagnostics.stage_read_unsupported = true;
+                }
+                return;
+            }
             let play_preflight = matches!(&task, Task::Preflight { play: Some(_), .. });
             let holds_read = matches!(task, Task::ProfileResult(_));
             if let Some(Ok(Reply::Receipt(receipt))) = &reply
@@ -3235,8 +3251,18 @@ impl GuiController {
                 }
                 if command.is_diagnostic() {
                     let result = receipt.result.ok_or("Diagnostic result unavailable")?;
+                    let read_stages = !self.diagnostics.stage_read_unsupported
+                        && matches!(command, Command::SignalPathGet {})
+                        && matches!(&result, ResultView::SignalPath(read) if read.report.resolved.as_ref().is_some_and(
+                            |path| matches!(path.timing, earph_core::diagnostics::DiagnosticTiming::Streaming { .. })));
                     self.diagnostics
-                        .adopt(request_id.clone(), &command, result, &basis)
+                        .adopt(request_id.clone(), &command, result, &basis)?;
+                    if read_stages {
+                        let command = Command::SignalPathStages {};
+                        return self
+                            .start_query(command.clone(), Task::Diagnostic { basis, command });
+                    }
+                    Ok(())
                 } else {
                     Ok(())
                 }

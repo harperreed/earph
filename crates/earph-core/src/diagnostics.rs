@@ -447,6 +447,13 @@ pub struct DiagnosticNode {
     pub implementation_unavailable_reason: Option<UnavailableReason>,
 }
 pub const MAX_IMPLEMENTATION_VERSION_BYTES: usize = 64;
+fn valid_algorithm_version(version: &String) -> bool {
+    !version.is_empty()
+        && version.capacity() <= MAX_IMPLEMENTATION_VERSION_BYTES
+        && version
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-".contains(&byte))
+}
 impl DiagnosticNode {
     pub fn validate(&self, index: usize) -> Result<(), EngineError> {
         // A version is a short constant name. Free text never enters the shareable report.
@@ -454,13 +461,7 @@ impl DiagnosticNode {
             &self.implementation_version,
             self.implementation_unavailable_reason,
         ) {
-            (Some(version), None) => {
-                !version.is_empty()
-                    && version.capacity() <= MAX_IMPLEMENTATION_VERSION_BYTES
-                    && version.bytes().all(|byte| {
-                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-".contains(&byte)
-                    })
-            }
+            (Some(version), None) => valid_algorithm_version(version),
             (None, Some(UnavailableReason::NotObserved)) => true,
             _ => false,
         };
@@ -476,7 +477,7 @@ impl DiagnosticNode {
         Ok(())
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DiagnosticTiming {
     SameRate {
@@ -494,9 +495,15 @@ pub enum DiagnosticStageKind {
     SameRateIsland,
     Src,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiagnosticStage {
+    /// Authored nodes in this island's compiled order. Latencies start at the stage input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nodes: Option<Vec<DiagnosticNode>>,
+    /// Converter version from the compiler. The converter has two distinct clock domains.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub implementation_version: Option<String>,
     pub alias: u16,
     pub kind: DiagnosticStageKind,
     pub input_format: PcmFormat,
@@ -534,6 +541,8 @@ impl DiagnosticStage {
                 ),
             };
         Self {
+            nodes: None,
+            implementation_version: None,
             alias: (index + 1) as u16,
             kind,
             input_format: stage.input_format,
@@ -543,17 +552,53 @@ impl DiagnosticStage {
             truncated_library_output_delay_frames,
         }
     }
+    pub fn from_compiled_with_details(
+        index: usize,
+        stage: &crate::graph_control::CompiledStreamStage,
+    ) -> Self {
+        let mut view = Self::from_compiled(index, stage);
+        match &stage.kind {
+            crate::graph_control::CompiledStreamStageKind::Island {
+                diagnostic_nodes, ..
+            } => {
+                view.nodes = diagnostic_nodes.as_ref().map(|nodes| nodes.to_vec());
+            }
+            crate::graph_control::CompiledStreamStageKind::Src {
+                implementation_version,
+                ..
+            } => {
+                view.implementation_version = implementation_version.map(str::to_owned);
+            }
+        }
+        view
+    }
     fn valid(&self, index: usize) -> bool {
         usize::from(self.alias) == index + 1
             && match self.kind {
                 DiagnosticStageKind::SameRateIsland => {
-                    self.latency_frames.is_some()
+                    self.implementation_version.is_none()
+                        && self.nodes.as_ref().is_none_or(|nodes| {
+                            !nodes.is_empty()
+                                && nodes.capacity() <= crate::graph::MAX_GRAPH_NODES
+                                && nodes.iter().enumerate().all(|(i, node)| {
+                                    node.validate(i).is_ok()
+                                        && node.format.sample_rate_hz()
+                                            == self.input_format.sample_rate_hz()
+                                })
+                        })
+                        && self.latency_frames.is_some()
                         && self.tail_frames.is_some()
                         && self.input_format == self.output_format
                         && self.truncated_library_output_delay_frames.is_none()
                 }
                 DiagnosticStageKind::Src => {
-                    self.latency_frames.is_none() && self.tail_frames.is_none()
+                    self.nodes.is_none()
+                        && self
+                            .implementation_version
+                            .as_ref()
+                            .is_none_or(valid_algorithm_version)
+                        && self.latency_frames.is_none()
+                        && self.tail_frames.is_none()
                 }
             }
     }
@@ -769,7 +814,12 @@ impl DiagnosticReport for SignalPathReport {
                     }
                 }
                 DiagnosticTiming::Streaming { stages } => {
-                    if stages.is_empty()
+                    let node_count = stages
+                        .iter()
+                        .map(|s| s.nodes.as_ref().map_or(0, Vec::len))
+                        .sum::<usize>();
+                    if node_count > crate::graph::MAX_GRAPH_NODES
+                        || stages.is_empty()
                         || stages.capacity() > crate::graph::MAX_GRAPH_NODES
                         || stages.first().unwrap().input_format != resolved.processing_input_format
                         || stages.last().unwrap().output_format != resolved.processing_output_format

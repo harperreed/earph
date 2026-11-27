@@ -32,11 +32,17 @@ impl Session {
                 report,
             }))));
         }
-        if !matches!(command, Command::SignalPathGet {} | Command::MetricsGet {}) {
+        if !matches!(
+            command,
+            Command::SignalPathGet {} | Command::SignalPathStages {} | Command::MetricsGet {}
+        ) {
             return Ok(None);
         }
         let binding = self.diagnostic_binding();
-        if matches!(command, Command::SignalPathGet {}) {
+        if matches!(
+            command,
+            Command::SignalPathGet {} | Command::SignalPathStages {}
+        ) {
             let resolved = self.graph.active.as_ref().map(|preview| {
                 let transformations: Vec<_> =
                     preview.transformations.iter().map(transformation).collect();
@@ -76,7 +82,13 @@ impl Session {
                             stages: stages
                                 .iter()
                                 .enumerate()
-                                .map(|(index, stage)| DiagnosticStage::from_compiled(index, stage))
+                                .map(|(index, stage)| {
+                                    if matches!(command, Command::SignalPathStages {}) {
+                                        DiagnosticStage::from_compiled_with_details(index, stage)
+                                    } else {
+                                        DiagnosticStage::from_compiled(index, stage)
+                                    }
+                                })
                                 .collect(),
                         },
                     },

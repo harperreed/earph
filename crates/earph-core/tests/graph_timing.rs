@@ -75,6 +75,7 @@ fn streaming() -> Arc<[CompiledStreamStage]> {
         input_peak_bounds: vec![1.0; 2],
         output_peak_bounds: vec![1.0; 2],
         kind: CompiledStreamStageKind::Src {
+            implementation_version: None,
             parameters: SrcParameters {
                 input_rate: 48000,
                 output_rate: 44100,
@@ -280,6 +281,7 @@ fn streaming_chain_rejects_stale_endpoints_bounds_terminal_facts_and_intermediat
         input_peak_bounds: vec![1.0; 2],
         output_peak_bounds: vec![1.0; 2],
         kind: CompiledStreamStageKind::Island {
+            diagnostic_nodes: None,
             kernel_hash: "c".repeat(64),
             local_latency_frames: 256,
             emitted_tail_frames: 258,

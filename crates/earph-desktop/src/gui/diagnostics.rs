@@ -10,6 +10,7 @@ use std::{fmt::Display, sync::Arc};
 pub(super) struct Views {
     pub signal_path: Option<(RequestId, Arc<SignalPathRead>)>,
     fixed_arming: Option<Arc<FixedArmingRead>>,
+    pub stage_read_unsupported: bool,
     pub metrics: Option<(RequestId, Arc<MetricsRead>)>,
     pub events: Option<(RequestId, Arc<EventsRead>)>,
     pub preview: Option<(RequestId, Arc<PreviewRead>)>,
@@ -21,6 +22,7 @@ pub(super) struct Views {
 impl Views {
     pub fn clear_owner(&mut self) {
         self.signal_path = None;
+        self.stage_read_unsupported = false;
         self.fixed_arming = None;
         self.metrics = None;
         self.events = None;
@@ -103,9 +105,10 @@ impl Views {
             return Err("Diagnostic observation owner or zone changed before adoption".into());
         }
         match (command, result) {
-            (Command::SignalPathGet {}, ResultView::SignalPath(value)) => {
-                self.signal_path = Some((id, value))
-            }
+            (
+                Command::SignalPathGet {} | Command::SignalPathStages {},
+                ResultView::SignalPath(value),
+            ) => self.signal_path = Some((id, value)),
             (Command::FixedArmingGet {}, ResultView::FixedArming(value)) => {
                 if !arming_matches(&value.binding, state) {
                     return Err(
@@ -465,6 +468,11 @@ fn compiled_schedule(
                     } else {
                         ui.label("Stage timing unknown");
                     }
+                    if let Some(stage_nodes) = &stage.nodes {
+                        for node in stage_nodes {
+                            compiled_node(ui, node, Some(stage.alias));
+                        }
+                    }
                 }
                 DiagnosticStageKind::Src => {
                     let output = super::signal_path::pcm_format(stage.output_format);
@@ -477,36 +485,58 @@ fn compiled_schedule(
                     } else {
                         ui.label("Converter delay unknown");
                     }
+                    if let Some(version) = &stage.implementation_version {
+                        ui.label(format!("Algorithm version {version}"));
+                    }
                 }
             }
         }
     }
     let Some(nodes) = nodes else {
-        ui.label("Per-node compiler details were not observed.");
+        if !matches!(timing, DiagnosticTiming::Streaming { stages } if stages.iter().any(|s| s.nodes.is_some()))
+        {
+            ui.label("Per-node compiler details were not observed.");
+        }
         return;
     };
     for node in nodes {
-        ui.group(|ui| {
-            ui.strong(format!("Node {} · {:?}", node.alias, node.kind));
-            ui.horizontal_wrapped(|ui| {
-                ui.label(super::signal_path::pcm_format(node.format));
-                ui.label(format!("Path latency {} frames", node.path_latency_frames));
-                ui.label(if node.bypass {
-                    "Bypass on"
-                } else {
-                    "Bypass off"
-                });
-                if let Some(gain) = node.gain_linear {
-                    ui.label(format!("Linear gain {gain}"));
-                }
-            });
-            if let Some(version) = &node.implementation_version {
-                ui.label(format!("Algorithm version {version}"));
+        compiled_node(ui, node, None);
+    }
+}
+
+fn compiled_node(ui: &mut egui::Ui, node: &DiagnosticNode, stage: Option<u16>) {
+    ui.group(|ui| {
+        let title = match stage {
+            Some(stage) => format!("Stage {stage} · Node {} · {:?}", node.alias, node.kind),
+            None => format!("Node {} · {:?}", node.alias, node.kind),
+        };
+        ui.strong(title);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(super::signal_path::pcm_format(node.format));
+            if stage.is_some() {
+                ui.label(format!(
+                    "Latency from stage input: {} frames at {} Hz",
+                    node.path_latency_frames,
+                    node.format.sample_rate_hz()
+                ));
             } else {
-                ui.label("Algorithm version was not observed.");
+                ui.label(format!("Path latency {} frames", node.path_latency_frames));
+            }
+            ui.label(if node.bypass {
+                "Bypass on"
+            } else {
+                "Bypass off"
+            });
+            if let Some(gain) = node.gain_linear {
+                ui.label(format!("Linear gain {gain}"));
             }
         });
-    }
+        if let Some(version) = &node.implementation_version {
+            ui.label(format!("Algorithm version {version}"));
+        } else {
+            ui.label("Algorithm version was not observed.");
+        }
+    });
 }
 
 fn signal_path(ui: &mut egui::Ui, report: &SignalPathReport) {
@@ -922,6 +952,34 @@ mod tests {
                 assert!(actual.contains(label), "{graph} lacks {label}: {actual:?}");
             }
         }
+    }
+
+    #[test]
+    fn mixed_rate_widgets_show_node_identity_gain_and_latency_in_the_stage_clock() {
+        let timing = serde_json::from_str(include_str!(
+            "../../../../fixtures/contracts/mixed-rate-inspector-timing.json"
+        ))
+        .unwrap();
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+            compiled_schedule(ui, &timing, None)
+        });
+        output.textures_delta.clear();
+        let tree = output.platform_output.accesskit_update.unwrap();
+        let actual = labels(&tree);
+        for label in [
+            "Stage 1 · Node 2 · Bypass",
+            "Bypass on",
+            "Stage 4 · Node 1 · Peq",
+            "Stage 4 · Node 3 · Gain",
+            "Linear gain 0.5",
+            "Latency from stage input: 3 frames at 48000 Hz",
+            "Algorithm version earph-rubato-5.1.0-guarded-sinc-v1",
+        ] {
+            assert!(actual.contains(&label), "missing {label}: {actual:?}");
+        }
+        assert!(!actual.contains(&"Per-node compiler details were not observed."));
     }
 
     #[test]

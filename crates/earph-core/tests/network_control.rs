@@ -716,6 +716,7 @@ fn prepare_graph_at(s: &mut Session, id: &str, now: u64) -> GraphPrepared {
                 input_peak_bounds: vec![1.0; 2],
                 output_peak_bounds: vec![1.0; 2],
                 kind: CompiledStreamStageKind::Island {
+                    diagnostic_nodes: None,
                     kernel_hash: "c".repeat(64),
                     local_latency_frames: 0,
                     emitted_tail_frames: 0,

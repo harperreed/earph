@@ -895,3 +895,66 @@ fn compiler_origin_diagnostic_stages_keep_rate_domains_without_scalar_latency() 
     assert_eq!(src[1]["output_format"]["sample_rate_hz"], 48000);
     assert!(!value.to_string().contains("original_nodes"));
 }
+
+#[test]
+fn mixed_rate_diagnostics_identify_authored_nodes_in_each_stage_clock() {
+    let graph = document(
+        vec![
+            node("in", NodeKind::Input, 48000),
+            node("skip", NodeKind::Bypass, 48000),
+            node("down", src(48000), 44100),
+            node("delay", NodeKind::Delay { delay_frames: 3 }, 44100),
+            node(
+                "gain",
+                NodeKind::Gain {
+                    gain_linear: FiniteGraphScalar::new(0.5).unwrap(),
+                },
+                44100,
+            ),
+            node("up", src(44100), 48000),
+            node("out", NodeKind::Output, 48000),
+        ],
+        &[
+            ("in", "skip", 0),
+            ("skip", "down", 0),
+            ("down", "delay", 0),
+            ("delay", "gain", 0),
+            ("gain", "up", 0),
+            ("up", "out", 0),
+        ],
+    );
+    let plan =
+        compile_stream(&graph, &context(48000, 48000), &[], StreamBudget::default()).unwrap();
+    let stages = serde_json::to_value(plan.diagnostic_stages()).unwrap();
+    let first = stages[0]["nodes"]
+        .as_array()
+        .expect("first island's actual nodes");
+    assert_eq!(first.len(), 2);
+    assert_eq!(first[1]["kind"], "bypass");
+    assert_eq!(first[1]["bypass"], true);
+    let middle = stages[2]["nodes"]
+        .as_array()
+        .expect("44.1 kHz island's actual nodes");
+    assert_eq!(middle.len(), 2, "synthetic island bridges must be excluded");
+    assert_eq!(middle[0]["kind"], "delay");
+    assert_eq!(middle[1]["alias"], 2);
+    assert_eq!(middle[1]["kind"], "gain");
+    assert_eq!(middle[1]["gain_linear"], 0.5);
+    assert_eq!(middle[1]["path_latency_frames"], 3);
+    assert_eq!(middle[1]["format"]["sample_rate_hz"], 44100);
+    assert_eq!(
+        middle[1]["implementation_version"],
+        STRUCTURAL_ALGORITHM_VERSION
+    );
+    let last = stages[4]["nodes"].as_array().expect("final rate island");
+    assert_eq!(last.len(), 1);
+    assert_eq!(last[0]["path_latency_frames"], 0, "new stage, new clock");
+    for index in [1, 3] {
+        assert!(stages[index]["nodes"].is_null());
+        assert_eq!(
+            stages[index]["implementation_version"],
+            earph_dsp::resample::ALGORITHM_VERSION
+        );
+        assert!(stages[index]["latency_frames"].is_null());
+    }
+}

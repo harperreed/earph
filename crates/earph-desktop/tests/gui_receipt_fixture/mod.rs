@@ -83,6 +83,7 @@ fn state(runtime: &std::path::Path) -> StateView {
 #[derive(Clone, Copy)]
 enum Mode {
     Observe,
+    LegacySignalPath,
     DropDiscovery,
     DropShutdown,
     Accepted,
@@ -102,6 +103,9 @@ pub struct ReceiptTransport {
     serve: Option<JoinHandle<()>>,
 }
 impl ReceiptTransport {
+    pub fn legacy_signal_path(owner: PathBuf) -> Self {
+        Self::start(owner, Mode::LegacySignalPath, None)
+    }
     pub fn observation(owner: PathBuf) -> Self {
         Self::start(owner, Mode::Observe, None)
     }
@@ -284,7 +288,18 @@ impl ReceiptTransport {
                                 serde_json::to_vec(&serde_json::json!({"receipt": receipt}))
                                     .unwrap()
                             } else {
-                                match earph_engine::request(&owner, &bytes) {
+                                let mut forwarded = bytes.clone();
+                                if matches!(mode, Mode::LegacySignalPath)
+                                    && matches!(command.payload, Command::SignalPathStages {})
+                                {
+                                    // The current owner uses the same unknown-method decoder as the legacy owner.
+                                    let mut envelope: serde_json::Value =
+                                        serde_json::from_slice(&bytes).unwrap();
+                                    envelope["payload"]["method"] =
+                                        serde_json::json!("signal_path.unknown");
+                                    forwarded = serde_json::to_vec(&envelope).unwrap();
+                                }
+                                match earph_engine::request(&owner, &forwarded) {
                                     Ok(reply) => reply,
                                     Err(error) => {
                                         fs::write(

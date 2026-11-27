@@ -2078,6 +2078,108 @@ fn compiled_diagnostic_receipt(
 }
 
 #[test]
+fn mixed_rate_stage_read_matches_the_active_compiler_and_preserves_the_standard_report() {
+    use earph_core::{
+        control::{Command, ReceiptStatus},
+        diagnostics::SignalPathRead,
+    };
+    let mut session = diagnostic_session::local_session("/private/stage-inspection", None);
+    let level = diagnostic_session::command(
+        &session,
+        "level",
+        Command::VolumeSet {
+            millidecibels: -72_000,
+            ramp_frames: 0,
+        },
+    );
+    assert_eq!(session.submit(level).status, ReceiptStatus::Applied);
+    let graph = serde_json::from_str(include_str!(
+        "../../../fixtures/contracts/mixed-rate-inspector-graph.json"
+    ))
+    .unwrap();
+    let prepare = diagnostic_session::command(
+        &session,
+        "prepare",
+        Command::GraphPrepare {
+            graph: Arc::new(graph),
+            processing: GraphProcessingRequest::Float64 {
+                output_representation: None,
+                quantization: QuantizationPolicy::RoundTiesAwaySaturateNoDither,
+            },
+        },
+    );
+    assert_eq!(
+        session.submit_graph(prepare, 2).status,
+        ReceiptStatus::Accepted
+    );
+    let mut service = GraphService::spawn(None).unwrap();
+    service
+        .submit(
+            session.graph_job().unwrap(),
+            session.snapshot(),
+            active_source(),
+        )
+        .unwrap();
+    let success = completion(&mut service).result.unwrap();
+    let legacy = diagnostic_session::activate(&mut session, success.preview.clone());
+    let command =
+        diagnostic_session::command(&session, "stage-facts", Command::SignalPathStages {});
+    let detailed = session.submit(command);
+    assert_eq!(detailed.status, ReceiptStatus::Applied);
+    let body = |receipt| serde_json::to_value(receipt).unwrap()["result"]["value"].clone();
+    let legacy = body(legacy);
+    let detailed = body(detailed);
+    SignalPathRead::decode(&serde_json::to_vec(&detailed).unwrap()).unwrap();
+    let retained: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/contracts/mixed-rate-inspector-timing.json"
+    ))
+    .unwrap();
+    assert_eq!(detailed["report"]["resolved"]["timing"], retained);
+    let mut without_details = detailed.clone();
+    let stages = without_details["report"]["resolved"]["timing"]["stages"]
+        .as_array_mut()
+        .unwrap();
+    assert_eq!(stages.len(), 4);
+    let skip = &stages[0]["nodes"][1];
+    assert_eq!(skip["kind"], "bypass");
+    assert_eq!(skip["bypass"], true);
+    assert_eq!(
+        stages[1]["implementation_version"],
+        earph_dsp::resample::ALGORITHM_VERSION
+    );
+    assert!(stages[1]["latency_frames"].is_null());
+    let last = stages[3]["nodes"].as_array().unwrap();
+    assert_eq!(
+        last.iter()
+            .map(|n| n["kind"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["peq", "delay", "gain", "output"]
+    );
+    assert_eq!(last[2]["gain_linear"], 0.5);
+    assert_eq!(last[2]["path_latency_frames"], 3);
+    for stage in stages {
+        let fields = stage.as_object_mut().unwrap();
+        fields.remove("nodes");
+        fields.remove("implementation_version");
+    }
+    assert_eq!(
+        without_details, legacy,
+        "same cut and unchanged ordinary report"
+    );
+    assert!(!detailed.to_string().contains("/private/"));
+    let mut wrong_clock = detailed.clone();
+    wrong_clock["report"]["resolved"]["timing"]["stages"][3]["nodes"][2]["format"]["sample_rate_hz"] =
+        serde_json::json!(44100);
+    assert!(SignalPathRead::decode(&serde_json::to_vec(&wrong_clock).unwrap()).is_err());
+    let mut private_label = detailed.clone();
+    private_label["report"]["resolved"]["timing"]["stages"][1]["implementation_version"] =
+        serde_json::json!("/private/label");
+    assert!(SignalPathRead::decode(&serde_json::to_vec(&private_label).unwrap()).is_err());
+    drop(success);
+    retired(&service);
+}
+
+#[test]
 fn diagnostic_review_shareable_report_is_independent_of_private_route_fingerprints() {
     use serde_json::Value;
     let (first_preview, first) = compiled_diagnostic_receipt("/private/route-a", 'a');

@@ -27,7 +27,7 @@ pub fn command(session: &Session, id: &str, payload: Command) -> CommandEnvelope
     }
 }
 
-pub fn preparing(endpoint: &str, device_identity: Option<ProfileObjectHash>) -> Session {
+pub fn local_session(endpoint: &str, device_identity: Option<ProfileObjectHash>) -> Session {
     let mut session = Session::new_owner(
         ZoneId::new("main").unwrap(),
         OwnerId::new("private-owner").unwrap(),
@@ -128,6 +128,11 @@ pub fn preparing(endpoint: &str, device_identity: Option<ProfileObjectHash>) -> 
         })
         .unwrap();
     assert_eq!(session.snapshot().transport, TransportState::Paused);
+    session
+}
+
+pub fn preparing(endpoint: &str, device_identity: Option<ProfileObjectHash>) -> Session {
+    let mut session = local_session(endpoint, device_identity);
     let port = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo","precision":"float64","max_quantum_frames":64});
     let graph: GraphDocument = serde_json::from_value(json!({
         "schema_version":1,"output":"private-out","nodes":[

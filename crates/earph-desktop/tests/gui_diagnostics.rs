@@ -164,6 +164,38 @@ fn close(gui: &mut GuiController, owner: &mut Owner) {
 }
 
 #[test]
+fn legacy_unknown_stage_query_retires_without_disturbing_the_ordinary_signal_path() {
+    let mut owner = Owner::start();
+    let transport = receipt_fixture::ReceiptTransport::legacy_signal_path(owner.runtime.clone());
+    let mut gui = attached(&transport.runtime);
+    action(&mut gui, Command::SignalPathGet {});
+    until(&mut gui, |gui| {
+        gui.diagnostic_signal_path().is_some() && !gui.busy()
+    });
+    let ordinary = gui.diagnostic_signal_path().unwrap().clone();
+    action(&mut gui, Command::SignalPathStages {});
+    until(&mut gui, |gui| {
+        !gui.busy()
+            && transport.frames.lock().unwrap().iter().any(|bytes| {
+                serde_json::from_slice::<serde_json::Value>(bytes).unwrap()["payload"]["method"]
+                    == "signal_path.stages"
+            })
+    });
+    assert!(gui.connected());
+    assert!(
+        gui.error().is_none(),
+        "legacy optional stage read: {:?}",
+        gui.error()
+    );
+    assert_eq!(gui.diagnostic_signal_path(), Some(&ordinary));
+    assert!(
+        !gui.receipts()
+            .any(|r| matches!(r.request.envelope().payload, Command::SignalPathStages {}))
+    );
+    close(&mut gui, &mut owner);
+}
+
+#[test]
 fn actual_owner_reads_are_adopted_before_retirement_without_becoming_product_state() {
     let mut owner = Owner::start();
     let before = owner.state();

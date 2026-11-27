@@ -1,0 +1,163 @@
+{
+  "kind": "streaming",
+  "stages": [
+    {
+      "alias": 1,
+      "input_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "kind": "same_rate_island",
+      "latency_frames": 0,
+      "nodes": [
+        {
+          "alias": 1,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "input",
+          "path_latency_frames": 0
+        },
+        {
+          "alias": 2,
+          "bypass": true,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "bypass",
+          "path_latency_frames": 0
+        }
+      ],
+      "output_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "tail_frames": 0,
+      "truncated_library_output_delay_frames": null
+    },
+    {
+      "alias": 2,
+      "implementation_version": "earph-rubato-5.1.0-guarded-sinc-v1",
+      "input_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "kind": "src",
+      "latency_frames": null,
+      "output_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 44100
+      },
+      "tail_frames": null,
+      "truncated_library_output_delay_frames": 117
+    },
+    {
+      "alias": 3,
+      "implementation_version": "earph-rubato-5.1.0-guarded-sinc-v1",
+      "input_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 44100
+      },
+      "kind": "src",
+      "latency_frames": null,
+      "output_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "tail_frames": null,
+      "truncated_library_output_delay_frames": 139
+    },
+    {
+      "alias": 4,
+      "input_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "kind": "same_rate_island",
+      "latency_frames": 3,
+      "nodes": [
+        {
+          "alias": 1,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-peq-rbj-tdf2-modal-interval-v1",
+          "kind": "peq",
+          "path_latency_frames": 0
+        },
+        {
+          "alias": 2,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "delay",
+          "path_latency_frames": 3
+        },
+        {
+          "alias": 3,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": 0.5,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "gain",
+          "path_latency_frames": 3
+        },
+        {
+          "alias": 4,
+          "bypass": false,
+          "format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "gain_linear": null,
+          "implementation_unavailable_reason": null,
+          "implementation_version": "earph-structural-f64-v1",
+          "kind": "output",
+          "path_latency_frames": 3
+        }
+      ],
+      "output_format": {
+        "channels": "stereo",
+        "representation": "float64",
+        "sample_rate_hz": 48000
+      },
+      "tail_frames": 293,
+      "truncated_library_output_delay_frames": null
+    }
+  ]
+}

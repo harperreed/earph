@@ -53,6 +53,17 @@ struct PresentationTests {
         precondition(stage(delay: .uint(117)).contains("Converter delay 117 output frames (truncated)"), "Missing converter delay in output frames")
         precondition(stage(delay: .null).contains("Converter delay unknown"), "Missing delay must stay unknown")
 
+        let capturedTiming = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf:
+            URL(fileURLWithPath: "fixtures/contracts/mixed-rate-inspector-timing.json")))
+        let mixed = CompiledSignalPath(.object(["timing": capturedTiming]))
+        precondition(mixed.nodeStatus == nil && mixed.nodes.count == 6)
+        precondition(mixed.nodes[1].title == "Stage 1 · Node 2 · Bypass" && mixed.nodes[1].details.contains("Bypass: on"))
+        precondition(mixed.nodes[2].title == "Stage 4 · Node 1 · PEQ")
+        precondition(mixed.nodes[4].title == "Stage 4 · Node 3 · Gain")
+        precondition(mixed.nodes[4].details.contains("Linear gain: 0.5"))
+        precondition(mixed.nodes[4].details.contains("Latency from stage input: 3 frames at 48000 Hz"))
+        precondition(mixed.rateStages[1].contains("Algorithm version: earph-rubato-5.1.0-guarded-sinc-v1"))
+
         let unresolved = CompiledSignalPath(.null)
         precondition(unresolved.nodeStatus == "Unknown" && unresolved.conversionStatus == "Unknown")
     }
