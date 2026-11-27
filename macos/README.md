@@ -5,8 +5,8 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 
 ## Listen with Earph Native
 
-On Apple silicon with macOS 26 or later, unzip the [native player preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-e251cf48.zip) and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Mac verification](../docs/evidence/packaging/macos-listener-controls-20261127/verified.json)
+On Apple silicon with macOS 26 or later, unzip the [native player preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-1244b44a.zip) and open **Earph Native.app**.
+This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Mac package checks](../docs/evidence/desktop/macos-sendspin-signal-20261127/package.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
@@ -14,6 +14,7 @@ Choose **Add folder…** or drop an album folder onto the window. Press **Play**
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
 Open **Signal** during playback to see the formats the engine observes and any processing it applies.
 The panel labels calculated values and shows when the output format is unknown.
+For Music Assistant, it shows the received stream and the open output separately. [Signal window](../docs/evidence/desktop/macos-sendspin-signal-20261127/sendspin-playing.png)
 Double-click a playlist row to play it, or press Space to play or pause.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.

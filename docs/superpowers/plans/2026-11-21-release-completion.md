@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-e251cf48.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-1244b44a.zip) uses standard SwiftUI controls.
 A fresh, idle setup selects the Mac’s default sound output. Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -46,6 +46,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 ## Current software qualification
 
 - PLAY-02 passed. Doctor Biz approved a silent seek on the build Mac’s idle built-in speakers in a private session. The packaged CLI sought to 12 seconds on an M4 Max MacBook Pro, then paused, resumed and stopped on the same route. Core Audio reported no audible-position estimate. The Linux capture verified output position and sample boundaries. [Physical seek and transport checks](../../evidence/local-playback/mac-speaker-seek-20261127/transport-qualification.json)
+
+- Both Mac Signal views displayed received and output PCM during recorded Music Assistant playback. At stream end they kept only the still-open output. Reconnect and retirement removed both readings. The native listener also recognized the MacBook’s built-in speaker terminal during discovery. [Rendered Mac checks](../../evidence/desktop/macos-sendspin-signal-20261127/observations.json) · [Packaged preview](../../evidence/desktop/macos-sendspin-signal-20261127/package.json)
 
 - Earph previewed a same-rate FIR filter during Sendspin playback. All 43,200 patterned stereo frames matched the source on a private Linux output. Applying the filter during playback remains open. [Live preview and stream restart](../../evidence/sendspin/fir-preview-linux-20261127.json)
 

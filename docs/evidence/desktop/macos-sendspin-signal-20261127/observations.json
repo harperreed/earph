@@ -1,0 +1,88 @@
+{
+  "status": "pass",
+  "scope": "Scoped native macOS rendering and read-only system speaker identification",
+  "product_commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+  "product": "Earph Native listener and Earph desktop diagnostic views",
+  "environment": {
+    "os": "macOS 27.2.1",
+    "architecture": "arm64",
+    "swift": "6.4.2",
+    "minimum_target": "macOS 26.0"
+  },
+  "captures": {
+    "origin": "The private Music Assistant 2.10.12 owner enumerated in docs/evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json.",
+    "pairing": "The original fixture read state.get followed by signal_path.get at each checkpoint. Replays include matching session and stream epochs. Only the fields used by the signal view were retained.",
+    "observed": [
+      {
+        "stage": "flac",
+        "phase": "streaming",
+        "transport": "playing",
+        "expected_format_rows": 2,
+        "compact_screenshot_sha256": "122c1f735c14eae35ed3d7c0deafb75b2d39c96c5729d800b4d979e595a399ef",
+        "desktop_screenshot_sha256": "6fd4ae0f9cb2fc552714b0dc0c490fb2fd2854f71eb5118f86d05d72fccc6113"
+      },
+      {
+        "stage": "ended-flac",
+        "phase": "preparing",
+        "transport": "buffering",
+        "expected_format_rows": 1,
+        "compact_screenshot_sha256": "f3f0d9676266676159f9709e9c6daa049bb2b6e99e4e5bd72160a25bfdccd373",
+        "desktop_screenshot_sha256": "c99db5c958b10869c98964040f2da3f2e151913cf425d120dd10de4f697f3603"
+      },
+      {
+        "stage": "reconnected-idle",
+        "phase": "reconnecting",
+        "transport": "buffering",
+        "expected_format_rows": 0,
+        "compact_screenshot_sha256": "dc75f75a533cd219cd20d255845e8c137869027e71c8341870882688ec97e650",
+        "desktop_screenshot_sha256": "6aa60c35a7f820ef6651ea007c6aaf6a007eb7cf2240e31c8c5c91a6dd69e857"
+      },
+      {
+        "stage": "retired",
+        "phase": "closed",
+        "transport": "idle",
+        "expected_format_rows": 0,
+        "compact_screenshot_sha256": "cf986a17b08222af4d0471c83b0423330888d27e982ac24837daff9fa8ef4d44",
+        "desktop_screenshot_sha256": "6aa60c35a7f820ef6651ea007c6aaf6a007eb7cf2240e31c8c5c91a6dd69e857"
+      }
+    ]
+  },
+  "regression": {
+    "baseline": "d2a9156dabe14334729de84d2b5cd44c324db9e5",
+    "streaming": "The baseline Mac listener showed Sendspin Unknown and output format unknown while the owner reported two signed 16-bit stereo 48000 Hz streams.",
+    "speaker": "The original classifier missed the sole built-in speaker when its output stream reported IOKit OUTPUT_SPEAKER (769). Only the classifier visibility was relaxed to exercise the original logic in the test copy."
+  },
+  "result": {
+    "ListenerActions": [
+      "PASS native launch discovery (virtual route check requires EARPH_TEST_VIRTUAL_UID)"
+    ],
+    "ListenerView": [
+      "PASS listener shows the recorded track, native controls and a failed file’s reason"
+    ],
+    "ListenerSignal": [
+      "PASS real owner signal path and closed-source presentation"
+    ],
+    "speaker-final": [
+      "built-in output terminal 769, listener classification true",
+      "PASS read-only built-in speaker classification and selection decision; virtual controls rejected"
+    ],
+    "desktop": [
+      "PASS flac: 2 PCM format readings",
+      "PASS ended-flac: 1 PCM format readings",
+      "PASS reconnected-idle: 0 PCM format readings",
+      "PASS retired: 0 PCM format readings"
+    ],
+    "window": [
+      "PASS flac: 2 PCM format readings",
+      "PASS ended-flac: 1 PCM format readings",
+      "PASS reconnected-idle: 0 PCM format readings",
+      "PASS retired: 0 PCM format readings"
+    ]
+  },
+  "speaker": "Read Core Audio’s actual built-in device and output stream properties, passed the UID through the production classifier and queried the selection decision in memory for a sole-device inventory and an absent default. Virtual devices were rejected. No output was opened and no OS selection was changed by this test.",
+  "limitations": [
+    "The Mac rendered recorded Linux Sendspin observations. This check did not stream from Music Assistant into the Mac.",
+    "The no-default/single-output inventory was simulated around a real classified speaker. The real system default and other devices were left in place.",
+    "The runner reported AXIsProcessTrusted=false. In-process accessibility children also stayed empty for a standard Text/Button control. The presentation was verified from rendered window pixels; VoiceOver remains unverified."
+  ]
+}
