@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "output": "output",
+  "nodes": [
+    {
+      "id": "input",
+      "kind": {
+        "kind": "input"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "skip",
+      "kind": {
+        "kind": "bypass"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "down",
+      "kind": {
+        "kind": "src",
+        "input_rate_hz": 48000,
+        "preset": "responsive",
+        "chunk_frames": 64
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 44100,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "up",
+      "kind": {
+        "kind": "src",
+        "input_rate_hz": 44100,
+        "preset": "responsive",
+        "chunk_frames": 64
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "eq",
+      "kind": {
+        "kind": "peq",
+        "filter": {
+          "kind": "peaking",
+          "frequency_hz": 1000.0,
+          "q": 0.707,
+          "gain_db": -6.0
+        }
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "delay",
+      "kind": {
+        "kind": "delay",
+        "delay_frames": 3
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "gain",
+      "kind": {
+        "kind": "gain",
+        "gain_linear": 0.5
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    },
+    {
+      "id": "output",
+      "kind": {
+        "kind": "output"
+      },
+      "format": {
+        "domain": "pcm",
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "precision": "float64",
+        "max_quantum_frames": 512
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input",
+      "to": "skip",
+      "from_port": 0,
+      "to_port": 0
+    },
+    {
+      "from": "skip",
+      "to": "down",
+      "from_port": 0,
+      "to_port": 0
+    },
+    {
+      "from": "down",
+      "to": "up",
+      "from_port": 0,
+      "to_port": 0
+    },
+    {
+      "from": "up",
+      "to": "eq",
+      "from_port": 0,
+      "to_port": 0
+    },
+    {
+      "from": "eq",
+      "to": "delay",
+      "from_port": 0,
+      "to_port": 0
+    },
+    {
+      "from": "delay",
+      "to": "gain",
+      "from_port": 0,
+      "to_port": 0
+    },
+    {
+      "from": "gain",
+      "to": "output",
+      "from_port": 0,
+      "to_port": 0
+    }
+  ]
+}

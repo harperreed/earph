@@ -647,6 +647,7 @@ fn streaming_graph_producer_fields_require_explicit_nullable_src_observations() 
             input_peak_bounds: vec![1.0; 2],
             output_peak_bounds: vec![1.0; 2],
             kind: CompiledStreamStageKind::Src {
+                implementation_version: None,
                 parameters: earph_core::dsp_nodes::SrcParameters {
                     input_rate: 48000,
                     output_rate: 48000,
@@ -719,6 +720,7 @@ fn controlled_streaming_runtime_and_observed_device_format_remain_separate() {
         input_peak_bounds: vec![1.0; 2],
         output_peak_bounds: vec![1.0; 2],
         kind: CompiledStreamStageKind::Island {
+            diagnostic_nodes: None,
             kernel_hash: "e".repeat(64),
             local_latency_frames: 8,
             emitted_tail_frames: 16,

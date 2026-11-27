@@ -217,6 +217,24 @@ impl DesktopClient {
         self.model.records.remove(index);
         true
     }
+    /// An old owner refuses this supplemental read before interpreting any payload.
+    pub(crate) fn retire_unsupported_stage_read(&mut self, id: &RequestId) -> bool {
+        let Some(index) = self.model.records.iter().position(|record| {
+            &record.request.envelope().request_id == id
+                && !record.in_flight
+                && matches!(
+                    record.request.envelope().payload,
+                    Command::SignalPathStages {}
+                )
+                && matches!(&record.outcome, Some(Ok(Reply::OwnerError(error))) if
+                    error.error.code == ErrorCode::CapabilityUnsupported &&
+                    error.error.message == "unsupported command version or method")
+        }) else {
+            return false;
+        };
+        self.model.records.remove(index);
+        true
+    }
     pub fn submit(&mut self, request: Request) -> Result<Submission, SubmitError> {
         if self.model.record(&request.envelope().request_id).is_some() {
             return Err(SubmitError::DuplicateIdentity);

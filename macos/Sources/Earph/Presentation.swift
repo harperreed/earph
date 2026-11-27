@@ -98,10 +98,15 @@ struct CompiledSignalPath {
         let title: String
         let details: [String]
 
-        init(_ node: JSONValue) {
-            title = "\(node["alias"].text) · \(CompiledSignalPath.label(node["kind"]))"
+        init(_ node: JSONValue, stage: JSONValue? = nil) {
+            let prefix = stage.map { "Stage \($0.text) · Node " } ?? ""
+            title = prefix + "\(node["alias"].text) · \(CompiledSignalPath.label(node["kind"]))"
             var rows = [SignalPathFormats.describe(node["format"])]
-            rows.append("Path latency: \(node["path_latency_frames"].text) frames")
+            if stage != nil {
+                rows.append("Latency from stage input: \(node["path_latency_frames"].text) frames at \(node["format"]["sample_rate_hz"].text) Hz")
+            } else {
+                rows.append("Path latency: \(node["path_latency_frames"].text) frames")
+            }
             if case .bool(let bypass) = node["bypass"] {
                 rows.append("Bypass: \(bypass ? "on" : "off")")
             }
@@ -122,7 +127,12 @@ struct CompiledSignalPath {
         let timing = resolved["timing"]
         rateStages = timing["kind"].string == "streaming" ? timing["stages"].array.map(Self.rateStage) : []
         if case .array(let items) = resolved["compiled_nodes"], !items.isEmpty {
-            nodes = items.map(Node.init)
+            nodes = items.map { Node($0) }
+            nodeStatus = nil
+        } else if timing["kind"].string == "streaming", timing["stages"].array.contains(where: { !$0["nodes"].array.isEmpty }) {
+            nodes = timing["stages"].array.flatMap { stage in
+                stage["nodes"].array.map { Node($0, stage: stage["alias"]) }
+            }
             nodeStatus = nil
         } else {
             nodes = []
@@ -156,7 +166,8 @@ struct CompiledSignalPath {
             let timing = stage["truncated_library_output_delay_frames"].uint.map {
                 "Converter delay \($0) output frames (truncated)"
             } ?? "Converter delay unknown"
-            return "\(title) resamples \(input) → \(output)\n\(timing)"
+            let implementation = stage["implementation_version"].string.map { "\nAlgorithm version: \($0)" } ?? ""
+            return "\(title) resamples \(input) → \(output)\n\(timing)\(implementation)"
         default: return "\(title) format and timing unknown"
         }
     }

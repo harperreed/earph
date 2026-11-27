@@ -148,6 +148,8 @@ pub enum Command {
     State,
     #[serde(rename = "signal_path.get")]
     SignalPathGet {},
+    #[serde(rename = "signal_path.stages")]
+    SignalPathStages {},
     #[serde(rename = "volume.fixed_arming.get")]
     FixedArmingGet {},
     #[serde(rename = "metrics.get")]
@@ -524,6 +526,7 @@ impl Command {
                 | Self::DevicesInspect { .. }
                 | Self::State
                 | Self::SignalPathGet {}
+                | Self::SignalPathStages {}
                 | Self::FixedArmingGet {}
                 | Self::MetricsGet {}
                 | Self::EventsGet { .. }
@@ -544,6 +547,7 @@ impl Command {
         matches!(
             self,
             Self::SignalPathGet {}
+                | Self::SignalPathStages {}
                 | Self::FixedArmingGet {}
                 | Self::MetricsGet {}
                 | Self::EventsGet { .. }
@@ -744,6 +748,7 @@ impl CommandEnvelope {
             Command::SourceStageUri { .. }
                 | Command::SourcesGet {}
                 | Command::SignalPathGet {}
+                | Command::SignalPathStages {}
                 | Command::FixedArmingGet {}
                 | Command::MetricsGet {}
                 | Command::EventsGet { .. }

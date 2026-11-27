@@ -92,6 +92,8 @@ pub struct FilterTailObservation {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CompiledStreamStageKind {
     Island {
+        #[serde(skip)]
+        diagnostic_nodes: Option<Arc<[crate::diagnostics::DiagnosticNode]>>,
         kernel_hash: String,
         local_latency_frames: u64,
         emitted_tail_frames: u64,
@@ -99,6 +101,8 @@ pub enum CompiledStreamStageKind {
         terminal_output_bounds: Vec<f64>,
     },
     Src {
+        #[serde(skip)]
+        implementation_version: Option<&'static str>,
         parameters: SrcParameters,
         coefficient_fingerprint: [u8; 32],
         parameter_fingerprint: [u8; 32],
@@ -238,6 +242,18 @@ fn streaming_facts_valid(
             || stage.output_format.representation() != PcmRepresentation::Float64
             || !peak_bounds(&stage.input_peak_bounds, stage.input_format)
             || !peak_bounds(&stage.output_peak_bounds, stage.output_format)
+        {
+            return false;
+        }
+        if let CompiledStreamStageKind::Island {
+            diagnostic_nodes: Some(facts),
+            ..
+        } = &stage.kind
+            && (facts.len() != stage.original_nodes.len()
+                || facts.iter().enumerate().any(|(index, node)| {
+                    node.validate(index).is_err()
+                        || node.format.sample_rate_hz() != stage.input_format.sample_rate_hz()
+                }))
         {
             return false;
         }
@@ -453,11 +469,20 @@ impl GraphPreview {
                         stage.output_peak_bounds.capacity() * size_of::<f64>(),
                     )?;
                     if let CompiledStreamStageKind::Island {
+                        diagnostic_nodes,
                         kernel_hash,
                         terminal_output_bounds,
                         ..
                     } = &stage.kind
                     {
+                        if let Some(nodes) = diagnostic_nodes {
+                            add(&mut bytes, std::mem::size_of_val(nodes.as_ref()))?;
+                            for node in nodes.iter() {
+                                if let Some(version) = &node.implementation_version {
+                                    add(&mut bytes, version.capacity())?;
+                                }
+                            }
+                        }
                         add(&mut bytes, kernel_hash.capacity())?;
                         add(
                             &mut bytes,

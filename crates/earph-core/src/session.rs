@@ -991,6 +991,7 @@ impl Session {
                     }
                     Command::State => Some(QueryResult::State(Box::new(self.snapshot()))),
                     Command::SignalPathGet {}
+                    | Command::SignalPathStages {}
                     | Command::MetricsGet {}
                     | Command::FixedArmingGet {} => {
                         self.diagnostic_query(&c.payload).ok().flatten()
@@ -1543,6 +1544,7 @@ impl Session {
                 | Command::Mute { .. }
                 | Command::State
                 | Command::SignalPathGet {}
+                | Command::SignalPathStages {}
                 | Command::MetricsGet {}
                 | Command::FixedArmingGet {}
                 | Command::EventsGet { .. }
