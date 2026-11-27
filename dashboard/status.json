@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-27T04:04:07.140Z",
+  "updated_at": "2026-11-27T04:44:09.660Z",
   "headline": "The compact Mac player is ready to try with your own music.",
   "focus": "The compact player opens to a fresh queue. The packaged Mac player ran seven silent FLAC tracks on a virtual output. Listening through speakers and switching tracks on Bluetooth headphones still need checks on this build.",
   "summary": "The earlier Mac preview remains available below the compact download. A listener confirmed speaker playback with that earlier version. Next in the compact player is access to saved EQ settings in Signal.",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "The compact player passed its first-listen checks",
-      "detail": "All 38 unit tests, 10 window tests, 11 design views and the compact player’s check with the engine passed. The full workspace check is still running. The release gate remains 35 of 59 requirements and 25 of 41 scenarios."
+      "detail": "All 38 unit tests, 10 window tests, 11 design views and the compact player’s check with the engine passed. The compact player landed on local main. The Linux workspace check passed 2,405 Rust tests with zero failures. It excluded the two installer interruption sweeps on the shared desktop. The catalog, evidence index, dependency inventory and SBOM checks also passed. The release gate remains 35 of 59 requirements and 25 of 41 scenarios."
     },
     {
       "title": "The compact player passed 37 model and unit tests and 10 window tests",
