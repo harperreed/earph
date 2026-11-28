@@ -1,0 +1,70 @@
+{
+  "source_commit": "2d6bb5983df0e60dbefbe320035828f9c05aa990",
+  "source_dirty": false,
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "scope": "Linux workspace and isolated installer verification for public graph replay",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 101,
+  "started_utc": "2026-11-28T03:49:29Z",
+  "finished_utc": "2026-11-28T04:15:53Z",
+  "original_log_sha256": "ce45a48692302ba8640d81eecced2c8e178c3bc2b6fcaa5391465bd73e274b0f",
+  "result": "All original failures passed on the frozen executables. One shutdown receipt failure remains unexplained.",
+  "public_graph": {
+    "actual_graph_and_capture": "pass",
+    "native_controller_preview_export_clear": "pass"
+  },
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_original_targets": [
+      "-p earph-desktop --test reconciliation",
+      "-p earph-engine --lib"
+    ],
+    "failed_original_cases": 6,
+    "desktop_reconciliation": {
+      "initial_failure": "The test completed the retained-snapshot assertions. OwnerShutdown lost its receipt during cleanup. The IPC error did not distinguish timeout from disconnection.",
+      "same_binary_focused_passes": 1,
+      "same_binary_full_target_passes": 5,
+      "cause": "unknown",
+      "repeat_log_sha256": "760583181b407a4dd51d53f458d121e3b913df8ec1f392a37eeb57e7ed4f6313"
+    },
+    "device_process": {
+      "initial_failure": "The container lacked rustc for the five tests that compile a child process fixture.",
+      "same_binary_cases_passed_with_pinned_compiler": 5,
+      "repeat_log_sha256": "7f693c423d0900f9e196cd03a3460d8dc0ffb7961731dfc44c25a389eba97bc3"
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1126,
+      "records": 430,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Two diskless Linux VMs tested the same candidate. Each boot used no network or sound device.",
+    "executable_sha256": "9f37dcad709886ed97ec8b64ffed069d86c60dbea844c2f81112618d7896cde4",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "serial_sha256": "690e723b19e1a36b6dc74646a9715e2648b1e9464d97dc8d9c3771db9c728d14"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "serial_sha256": "fe09869638b70e7e8f10d85f8e9071f6df5e6e70fc3ea3aabd2080dee6503226"
+      }
+    }
+  }
+}
