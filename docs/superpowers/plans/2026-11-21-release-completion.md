@@ -22,6 +22,8 @@ In Music Assistant, open the Earph player’s setup and enter the six digits sho
 After the server connects, Earph shows **Server playback**. When a track starts, open **Signal** to see its received format. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
 The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-41226850.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
+The Linux window keeps **Mute** and **Stop** above changing status messages. Mouse clicks and accessibility actions stopped the selected session during Resume. [Linux Stop checks](../../evidence/desktop/recipient-stable-stop-linux-20261128.json)
+
 If a queued file has moved, Earph names the problem and stays muted. Add the file from its current location and press Play. [Mac recovery](../../evidence/desktop/macos-missing-file-recipient-20261128/package.json) · [Linux recovery](../../evidence/desktop/recipient-file-guidance-linux-20261128.json)
 
 Choose **File → Export Diagnostic Report…** to review and save a local report.

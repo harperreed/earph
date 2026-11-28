@@ -2357,6 +2357,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/desktop/recipient-stable-stop-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/desktop/macos-missing-file-recipient-20261128/package.json",
         "scope": "scoped"
       },
@@ -3844,6 +3848,10 @@
       },
       {
         "record": "docs/evidence/desktop/recipient-file-guidance-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/recipient-stable-stop-linux-20261128.json",
         "scope": "scoped"
       },
       {
