@@ -1528,6 +1528,10 @@
       {
         "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/live-filter-fault-20261128/fault-events.json",
+        "scope": "complete"
       }
     ],
     "DSP-08": [
@@ -4449,6 +4453,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/live-filter-fault-20261128/fault-events.json",
         "scope": "complete"
       }
     ],

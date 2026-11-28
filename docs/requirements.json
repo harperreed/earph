@@ -1027,7 +1027,8 @@
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
         "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
-        "evidence/dsp/ac31-linux-20261124/fault-events.json"
+        "evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "evidence/dsp/live-filter-fault-20261128/fault-events.json"
       ]
     },
     {
@@ -2859,7 +2860,8 @@
       "evidence": [
         "evidence/dsp/offline-20261124/component-results.json",
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
-        "evidence/dsp/ac31-linux-20261124/fault-events.json"
+        "evidence/dsp/ac31-linux-20261124/fault-events.json",
+        "evidence/dsp/live-filter-fault-20261128/fault-events.json"
       ],
       "requirement_ids": [
         "DSP-07",

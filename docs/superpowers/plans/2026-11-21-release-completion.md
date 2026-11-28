@@ -65,6 +65,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - Linux and Apple silicon produced identical EQ samples at all six tested rates. Both matched the independent three-tap FIR reference at 96 kHz and refused an incompatible filter at 48 kHz. An active Linux track also switched EQ settings. [EQ captures](../../evidence/dsp/numerical-replay-20261127/peq-qualification.json) · [FIR captures](../../evidence/dsp/numerical-replay-20261127/fir-qualification.json)
 
+- A Linux owner rejected sixteen unsafe filter changes while keeping its active correction. When a filter produced a non-finite sample, Earph muted and stopped before writing the faulty period. The 448 frames already written matched the expected samples. [Filter fault and captured output](../../evidence/dsp/live-filter-fault-20261128/fault-events.json)
+
 - Both resampling presets reproduced the same six 48 kHz to 44.1 kHz captures on Linux and Apple silicon. The compiled filter fingerprints differed between engines. [Resampler measurements](../../evidence/dsp/numerical-replay-20261127/resampler-benchmarks.json)
 
 - PLAY-02 passed. Doctor Biz approved a silent seek on the build Mac’s idle built-in speakers in a private session. The packaged CLI sought to 12 seconds on an M4 Max MacBook Pro, then paused, resumed and stopped on the same route. Core Audio reported no audible-position estimate. The Linux capture verified output position and sample boundaries. [Physical seek and transport checks](../../evidence/local-playback/mac-speaker-seek-20261127/transport-qualification.json)

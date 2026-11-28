@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "evidence_id": "live-protective-filter-fault-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "DSP-07"
+  ],
+  "acceptance_ids": [
+    "AC-31"
+  ],
+  "requirements": {
+    "DSP-07": "pass"
+  },
+  "acceptance": {
+    "AC-31": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "source_dirty": false,
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file-over-null",
+    "device_identity": "Private virtual PCM output with a generated constant stereo signal",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "39b00f43b442a78b65f0a580521fe5d2352fcdb991a691218e079ee6870df4bd",
+    "3a0253c5597fbd56dcfafde82a3b43ec52331ea8f51f81915e61d5236c16fca8"
+  ],
+  "graph_sha256": "4f209c6fee04829ef0833a90a3d91bb0b8accd62053596ac7f77a4bdd038b5f6",
+  "harness_version": "Earph 0.1.0 unmodified debug engine, matching DWARF, Ruby driver and GDB numerical fixture",
+  "command": [
+    "ruby fir.rb <debug-earph-engine>",
+    "cargo test --locked -p earph-dsp --lib peq::tests::coefficient_nonfinites_and_unprovable_bounds_reject_before_state_creation -- --exact",
+    "cargo test --locked -p earph-dsp --test convolution admission_rejects_invalid_geometry_nonfinite_taps_and_small_budget -- --exact",
+    "cargo test --locked -p earph-engine --test graph_service rejects_nonfinite_conservative_bounds_and_rate_mismatch -- --exact",
+    "cargo test --locked -p earph-dsp --lib peq::tests::strict_jury_margin_rejects_unstable_and_uncertain_denominators -- --exact",
+    "cargo test --locked -p earph-media --test fir malformed_and_nonfinite_corrections_fail_before_a_reference_is_returned -- --exact"
+  ],
+  "started_at": "2026-11-28T01:55:28Z",
+  "finished_at": "2026-11-28T01:55:32Z",
+  "expected_result": "Reject unsafe or over-budget graphs without altering the active correction. On a non-finite sample, stop and mute before submitting that period. Keep the configured filter and report the fault.",
+  "observed_result": {
+    "capture_frames": 448,
+    "fault_period": 8,
+    "quantum_frames": 64,
+    "correct_silent_latency_frames": 256,
+    "correct_attenuated_frames": 192,
+    "sample_errors": 0,
+    "probe": {
+      "period": 8,
+      "before": 0.07629394531250001,
+      "samples": 128,
+      "injected": "quiet NaN",
+      "thread": "earph-engine"
+    },
+    "end_state": {
+      "transport": "failed",
+      "muted": true,
+      "error": "OUTPUT_FAULT",
+      "graph_epoch": 1,
+      "active": null,
+      "configured_present": true,
+      "resources": {
+        "pending_retirements": 0,
+        "preparing_or_candidate": false,
+        "resident_bytes": 0
+      },
+      "resume": {
+        "status": "rejected",
+        "error": {
+          "code": "CAPABILITY_UNSUPPORTED",
+          "message": "operation unavailable in current state"
+        },
+        "revision": 11
+      }
+    },
+    "reported_events": [
+      {
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "error": "OUTPUT_FAULT",
+        "monotonic_ns": 496561033,
+        "muted": true,
+        "revision": 11,
+        "sequence": 61,
+        "transport": "failed"
+      },
+      {
+        "epochs": {
+          "session": 1,
+          "stream": 2
+        },
+        "error": "OUTPUT_FAULT",
+        "monotonic_ns": 496592129,
+        "muted": true,
+        "revision": 11,
+        "sequence": 62,
+        "transport": "failed"
+      }
+    ],
+    "rejected_preparations": {
+      "SAFETY_POLICY_BLOCKED": 8,
+      "RESOURCE_BUDGET_EXCEEDED": 8
+    },
+    "resume_added_frames": 0
+  },
+  "artifacts": [
+    {
+      "path": "filter-fault.zip",
+      "bytes": 7193,
+      "sha256": "536a4e3778d5e05099095e4f47c0fdd4acab6553a8e45d6f9b9c4aef6c732e55"
+    },
+    {
+      "path": "dsp-safety-tests.json",
+      "bytes": 1606,
+      "sha256": "709fd2558e86fd0dd88350b260efe045ec2177f143ee7da7ce87feceba17b241"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../correction-packages-20261128/qualification.json",
+      "bytes": 7640,
+      "sha256": "184bbcd17e02b1b0e5a1df03321362b3215b6f12ae15d6451d9a3b5798d5ff71"
+    },
+    {
+      "path": "../sample-protection-20261128/qualification.json",
+      "bytes": 4089,
+      "sha256": "45f37834efd3acff7f96e972c9bcf3d7a24929a72e2362e1b881839a5e96a283"
+    }
+  ],
+  "limitations": [
+    "The debugger changed one generated sample after the FIR computed its output. All product error handling and sample submission used the ordinary engine binary. This Linux test used no physical speaker.",
+    "Resource measurements cover memory retained by the graph service. Import-policy checks came from the linked correction-package run. The timestamps bound the live fault injection."
+  ]
+}
