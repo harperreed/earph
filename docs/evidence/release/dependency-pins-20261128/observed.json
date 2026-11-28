@@ -1,0 +1,36 @@
+{
+  "started_at": "2026-11-28T00:16:50.792600+00:00",
+  "finished_at": "2026-11-28T00:16:51.561074+00:00",
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "inventory_sha256": "6ebac322b1129c474cc58988e72f4e52be9c38c599926fd82bc3d491ed1c95aa",
+  "matching_registry_archives": 534,
+  "candidates": {
+    "symphonia": "selected",
+    "rubato": "selected",
+    "rustfft": "not_adopted",
+    "camilladsp": "not_adopted",
+    "sendspin-rs": "not_adopted",
+    "uniffi": "selected",
+    "Core Audio": "selected",
+    "ALSA": "selected",
+    "Linux GUI": "selected",
+    "operational store": "selected"
+  },
+  "sendspin_spec": "9d2f15ee8f172c67ce00dc0d9f6603c3b1030d9f",
+  "sendspin_sdk_comparison": "fce4c78e0833e8046f333f978fb972d31548a6c7",
+  "sendspin_peer_version": "10.2.1",
+  "sendspin_peer_revision": "692831b07bc453a38d5a39a16ee566141547bfa1",
+  "camilladsp_configuration_reference": "05e9cfcdf43c0dfe078ed3feb8af4c8bd701fd74",
+  "implemented_upnp_pins": [
+    "urn:schemas-upnp-org:control-1-0",
+    "urn:schemas-upnp-org:device-1-0",
+    "urn:schemas-upnp-org:device:MediaRenderer:1",
+    "urn:schemas-upnp-org:event-1-0",
+    "urn:schemas-upnp-org:metadata-1-0",
+    "urn:schemas-upnp-org:service-1-0",
+    "urn:schemas-upnp-org:service:AVTransport:1",
+    "urn:schemas-upnp-org:service:ConnectionManager:1",
+    "urn:schemas-upnp-org:service:RenderingControl:1"
+  ]
+}

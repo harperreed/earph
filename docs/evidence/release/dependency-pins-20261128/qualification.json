@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "evidence_id": "release-dependency-pins-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-02"
+  ],
+  "requirements": {
+    "REL-02": "pass"
+  },
+  "acceptance_ids": [],
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "build_id": "76815c841c427de0c0c9e5bca8f71009f1f7e2bbf1dad20f5d4dea1a90482de0",
+  "build_id_scope": "SHA-256 of the executed repository and registry verifier. No audio executable runs during this check.",
+  "harness_version": "verify-pins.py with CPython 3.13.15",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Git objects and offline Cargo registry archives",
+    "device_identity": "No audio device involved",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "6ebac322b1129c474cc58988e72f4e52be9c38c599926fd82bc3d491ed1c95aa"
+  ],
+  "graph_sha256": null,
+  "command": [
+    "python3.13",
+    "verify-pins.py",
+    "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+    "<cargo-registry-cache-directory>"
+  ],
+  "started_at": "2026-11-28T00:16:50.792600+00:00",
+  "finished_at": "2026-11-28T00:16:51.561074+00:00",
+  "expected_result": "Every external package matches its locked source and archive checksum. Each candidate has a pinned revision or a documented decision. Wire protocol revisions match their implementations.",
+  "observed_result": {
+    "matching_registry_archives": 534,
+    "candidate_decisions": 10,
+    "upnp_identifiers": 9,
+    "sendspin_spec": "9d2f15ee8f172c67ce00dc0d9f6603c3b1030d9f",
+    "sendspin_sdk_comparison": "fce4c78e0833e8046f333f978fb972d31548a6c7",
+    "camilladsp_configuration_reference": "05e9cfcdf43c0dfe078ed3feb8af4c8bd701fd74",
+    "candidate_boundary": "The graph excludes the CamillaDSP and Sendspin upstream libraries. The SDK comparison records the retained timestamp, clear semantics and static-delay differences."
+  },
+  "artifacts": [
+    {
+      "path": "verify-pins.py",
+      "bytes": 4265,
+      "sha256": "76815c841c427de0c0c9e5bca8f71009f1f7e2bbf1dad20f5d4dea1a90482de0"
+    },
+    {
+      "path": "observed.json",
+      "bytes": 1468,
+      "sha256": "063ce6c0282d6893549c6ba20e563f1c89caf432061311c2a719cd5cfd3b3067"
+    }
+  ],
+  "limitations": [
+    "This check covers engineering dependency choices. License obligations, legal review and release signing have separate requirements."
+  ]
+}

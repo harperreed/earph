@@ -2586,6 +2586,10 @@
       {
         "record": "docs/evidence/release/dependency-protocol-pins-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/release/dependency-pins-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "REL-03": [

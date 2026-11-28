@@ -1904,7 +1904,8 @@
         "evidence/sendspin/pairing-linux-20261120.json",
         "evidence/network/music-assistant-track-linux-20261121.json",
         "evidence/release/gate-linux-20261123.json",
-        "evidence/release/dependency-protocol-pins-20261124.json"
+        "evidence/release/dependency-protocol-pins-20261124.json",
+        "evidence/release/dependency-pins-20261128/qualification.json"
       ]
     },
     {
