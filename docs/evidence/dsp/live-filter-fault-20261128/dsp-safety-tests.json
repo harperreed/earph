@@ -1,0 +1,47 @@
+{
+  "current_admission_checks": [
+    "test peq::tests::coefficient_nonfinites_and_unprovable_bounds_reject_before_state_creation ... ok",
+    "test admission_rejects_invalid_geometry_nonfinite_taps_and_small_budget ... ok",
+    "test rejects_nonfinite_conservative_bounds_and_rate_mismatch ... ok",
+    "test peq::tests::strict_jury_margin_rejects_unstable_and_uncertain_denominators ... ok",
+    "test malformed_and_nonfinite_corrections_fail_before_a_reference_is_returned ... ok"
+  ],
+  "correction_import_refusals": {
+    "measured_ir": {
+      "code": "ASSET_INVALID",
+      "message": "invalid command document"
+    },
+    "unidentified_ir": {
+      "code": "ASSET_INVALID",
+      "message": "invalid command document"
+    },
+    "mismatched_rate": {
+      "code": "ASSET_INVALID",
+      "message": "invalid FIR correction manifest"
+    },
+    "nonfinite_fir": {
+      "code": "ASSET_INVALID",
+      "message": "correction WAV is corrupt or differs from its declared geometry"
+    }
+  },
+  "correction_import_record": {
+    "path": "../correction-packages-20261128/qualification.json",
+    "bytes": 7640,
+    "sha256": "184bbcd17e02b1b0e5a1df03321362b3215b6f12ae15d6451d9a3b5798d5ff71"
+  },
+  "live_graph_refusals": {
+    "SAFETY_POLICY_BLOCKED": 8,
+    "RESOURCE_BUDGET_EXCEEDED": 8
+  },
+  "graph_resources_before": {
+    "pending_retirements": 0,
+    "preparing_or_candidate": false,
+    "resident_bytes": 2172271
+  },
+  "resources_unchanged_after_each_refusal": true,
+  "resources_after_failure": {
+    "pending_retirements": 0,
+    "preparing_or_candidate": false,
+    "resident_bytes": 0
+  }
+}
