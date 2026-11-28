@@ -1,0 +1,1436 @@
+{
+  "product_commit": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "target": "aarch64-apple-darwin",
+  "groups": {
+    "bindgen": {
+      "invocation": "earph-ffi --features bindgen",
+      "registry_packages": 253,
+      "enabled_package_feature_pairs": 462
+    },
+    "desktop": {
+      "invocation": "earph-desktop --lib",
+      "registry_packages": 301,
+      "enabled_package_feature_pairs": 670
+    },
+    "products": {
+      "invocation": "earph-engine, earph-harness and earph-credentials built together",
+      "registry_packages": 207,
+      "enabled_package_feature_pairs": 367
+    }
+  },
+  "method": "cargo tree --locked --offline --target aarch64-apple-darwin --edges normal,build --prefix none --format {p}|{f} for each package group. Every package version and reported feature is present in the shipped workspace inventory. Package roots and all dependency manifests are from the delivered revision.",
+  "scope": "The entries cover normal and build dependencies of the package roots, including build tools. Each key denotes a registry package and version. A present group with an empty string enables zero named features.",
+  "packages": {
+    "accesskit@0.25.2": {
+      "desktop": ""
+    },
+    "accesskit_consumer@0.39.2": {
+      "desktop": ""
+    },
+    "accesskit_macos@0.27.2": {
+      "desktop": ""
+    },
+    "accesskit_winit@0.34.2": {
+      "desktop": "accesskit_unix,async-io,default,rwh_06"
+    },
+    "adler2@2.0.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "aead@0.5.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "aes-gcm@0.10.3": {
+      "bindgen": "aes",
+      "desktop": "aes",
+      "products": "aes"
+    },
+    "aes@0.8.4": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "ahash@0.8.12": {
+      "desktop": "no-rng,std"
+    },
+    "anstyle@1.0.14": {
+      "bindgen": "default,std"
+    },
+    "anyhow@1.0.104": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "arraydeque@0.5.1": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "arrayvec@0.7.8": {
+      "desktop": ""
+    },
+    "askama@0.16.1": {
+      "bindgen": "alloc,config,derive"
+    },
+    "askama_derive@0.16.1": {
+      "bindgen": "alloc,config,external-sources,proc-macro"
+    },
+    "askama_macros@0.16.1": {
+      "bindgen": "alloc,config"
+    },
+    "askama_parser@0.16.1": {
+      "bindgen": "config"
+    },
+    "atomic-waker@1.1.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "audio-codec-algorithms@0.8.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "audioadapter-buffers@5.2.0": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "audioadapter-sample@5.2.0": {
+      "bindgen": "std",
+      "desktop": "std",
+      "products": "std"
+    },
+    "audioadapter@5.0.0": {
+      "bindgen": "default",
+      "desktop": "default",
+      "products": "default"
+    },
+    "autocfg@1.5.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "aws-lc-rs@1.19.0": {
+      "bindgen": "aws-lc-sys,prebuilt-nasm",
+      "desktop": "aws-lc-sys,prebuilt-nasm",
+      "products": "aws-lc-sys,prebuilt-nasm"
+    },
+    "aws-lc-sys@0.47.0": {
+      "bindgen": "prebuilt-nasm",
+      "desktop": "prebuilt-nasm",
+      "products": "prebuilt-nasm"
+    },
+    "base64@0.23.1": {
+      "bindgen": "alloc,default,simd-unsafe,std",
+      "desktop": "alloc,default,simd-unsafe,std",
+      "products": "alloc,default,simd-unsafe,std"
+    },
+    "basic-toml@0.1.10": {
+      "bindgen": ""
+    },
+    "bitflags@1.3.2": {
+      "desktop": "default"
+    },
+    "bitflags@2.13.2": {
+      "bindgen": "std",
+      "desktop": "std",
+      "products": "std"
+    },
+    "blake2@0.10.6": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "block-buffer@0.10.4": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "block-buffer@0.12.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "block2@0.5.1": {
+      "desktop": "alloc,default,std"
+    },
+    "block2@0.6.2": {
+      "desktop": "alloc,default,std"
+    },
+    "bytemuck@1.25.2": {
+      "bindgen": "extern_crate_alloc",
+      "desktop": "bytemuck_derive,derive,extern_crate_alloc,min_const_generics",
+      "products": "extern_crate_alloc"
+    },
+    "bytemuck_derive@1.12.1": {
+      "desktop": ""
+    },
+    "byteorder-lite@0.1.0": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "bytes@1.12.2": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "camino@1.2.6": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "cc@1.11.2": {
+      "bindgen": "parallel",
+      "desktop": "parallel",
+      "products": "parallel"
+    },
+    "cfg-if@1.0.5": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "cfg_aliases@0.2.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "cgl@0.3.2": {
+      "desktop": ""
+    },
+    "chacha20@0.10.2": {
+      "bindgen": "rng",
+      "desktop": "rng",
+      "products": "rng"
+    },
+    "chacha20@0.9.1": {
+      "bindgen": "zeroize",
+      "desktop": "zeroize",
+      "products": "zeroize"
+    },
+    "chacha20poly1305@0.10.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "cipher@0.4.4": {
+      "bindgen": "zeroize",
+      "desktop": "zeroize",
+      "products": "zeroize"
+    },
+    "clap@4.6.8": {
+      "bindgen": "cargo,derive,error-context,help,std,suggestions,usage"
+    },
+    "clap_builder@4.6.7": {
+      "bindgen": "cargo,error-context,help,std,suggestions,usage"
+    },
+    "clap_derive@4.6.8": {
+      "bindgen": "default"
+    },
+    "clap_lex@1.1.2": {
+      "bindgen": ""
+    },
+    "cmake@0.1.58": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "color@0.3.3": {
+      "desktop": "bytemuck,std"
+    },
+    "const-oid@0.10.3": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "core-foundation-sys@0.8.7": {
+      "bindgen": "default,link",
+      "desktop": "default,link",
+      "products": "default,link"
+    },
+    "core-foundation@0.10.1": {
+      "bindgen": "default,link",
+      "desktop": "default,link",
+      "products": "default,link"
+    },
+    "core-foundation@0.9.4": {
+      "desktop": "default,link"
+    },
+    "core-graphics-types@0.1.3": {
+      "desktop": "link"
+    },
+    "core-graphics@0.23.2": {
+      "desktop": "default,link"
+    },
+    "cpufeatures@0.2.17": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "cpufeatures@0.3.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "crc32fast@1.5.5": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "crypto-common@0.1.7": {
+      "bindgen": "std",
+      "desktop": "std",
+      "products": "std"
+    },
+    "crypto-common@0.2.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "ctr@0.9.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "cursor-icon@1.2.0": {
+      "desktop": "alloc,default,std"
+    },
+    "curve25519-dalek@4.1.3": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "curve25519-dalek@5.0.0": {
+      "bindgen": "precomputed-tables,zeroize",
+      "desktop": "precomputed-tables,zeroize",
+      "products": "precomputed-tables,zeroize"
+    },
+    "data-encoding@2.11.1": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "digest@0.10.7": {
+      "bindgen": "alloc,block-buffer,core-api,default,mac,std,subtle",
+      "desktop": "alloc,block-buffer,core-api,default,mac,std,subtle",
+      "products": "alloc,block-buffer,core-api,default,mac,std,subtle"
+    },
+    "digest@0.11.3": {
+      "bindgen": "alloc,block-api,default,oid",
+      "desktop": "alloc,block-api,default,oid",
+      "products": "alloc,block-api,default,oid"
+    },
+    "dispatch2@0.3.1": {
+      "desktop": "alloc,objc2,std"
+    },
+    "dispatch@0.2.0": {
+      "desktop": ""
+    },
+    "displaydoc@0.2.7": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "document-features@0.2.12": {
+      "desktop": "default"
+    },
+    "dpi@0.1.2": {
+      "desktop": "default,std"
+    },
+    "dunce@1.0.5": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "ecolor@0.37.0": {
+      "desktop": "bytemuck"
+    },
+    "eframe@0.37.0": {
+      "desktop": "accesskit,default_fonts,glow,wayland,x11"
+    },
+    "egui-winit@0.37.0": {
+      "desktop": "accesskit,bytemuck,wayland,x11"
+    },
+    "egui@0.37.0": {
+      "desktop": "bytemuck,default_fonts"
+    },
+    "egui_glow@0.37.0": {
+      "desktop": "wayland,x11"
+    },
+    "either@1.19.0": {
+      "desktop": "std,use_std"
+    },
+    "elligator2@0.1.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "emath@0.37.0": {
+      "desktop": "bytemuck"
+    },
+    "epaint@0.37.0": {
+      "desktop": "bytemuck,default_fonts,epaint_default_fonts"
+    },
+    "epaint_default_fonts@0.37.0": {
+      "desktop": "default"
+    },
+    "equivalent@1.0.3": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "errno@0.3.15": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "euclid@0.22.14": {
+      "desktop": ""
+    },
+    "extended@0.1.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "fastrand@2.5.0": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std"
+    },
+    "fdeflate@0.3.7": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "fearless_simd@0.4.1": {
+      "desktop": "std"
+    },
+    "fiat-crypto@0.3.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "find-msvc-tools@0.1.15": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "flate2@1.1.11": {
+      "bindgen": "any_impl,default,miniz_oxide,runtime_detection,rust_backend",
+      "desktop": "any_impl,default,miniz_oxide,runtime_detection,rust_backend",
+      "products": "any_impl,default,miniz_oxide,runtime_detection,rust_backend"
+    },
+    "foldhash@0.2.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "font-types@0.12.7": {
+      "desktop": "bytemuck,std"
+    },
+    "foreign-types-macros@0.2.4": {
+      "desktop": "std"
+    },
+    "foreign-types-shared@0.3.1": {
+      "desktop": ""
+    },
+    "foreign-types@0.5.0": {
+      "desktop": "default,std"
+    },
+    "form_urlencoded@1.2.2": {
+      "bindgen": "alloc,std",
+      "desktop": "alloc,std",
+      "products": "alloc,std"
+    },
+    "fs-err@3.3.2": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "fs_extra@1.3.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "futures-channel@0.3.34": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "futures-core@0.3.34": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "futures-sink@0.3.34": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "futures-task@0.3.34": {
+      "bindgen": "alloc,std",
+      "desktop": "alloc,std",
+      "products": "alloc,std"
+    },
+    "futures-util@0.3.34": {
+      "bindgen": "alloc,futures-sink,sink,slab,std",
+      "desktop": "alloc,futures-sink,sink,slab,std",
+      "products": "alloc,futures-sink,sink,slab,std"
+    },
+    "generic-array@0.14.7": {
+      "bindgen": "more_lengths",
+      "desktop": "more_lengths",
+      "products": "more_lengths"
+    },
+    "getrandom@0.3.4": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "getrandom@0.4.3": {
+      "bindgen": "std,sys_rng",
+      "desktop": "std,sys_rng",
+      "products": "std,sys_rng"
+    },
+    "ghash@0.5.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "glob@0.3.4": {
+      "bindgen": ""
+    },
+    "glow@0.17.0": {
+      "desktop": ""
+    },
+    "glutin-winit@0.5.0": {
+      "desktop": "egl,glx,wayland,wgl,x11"
+    },
+    "glutin@0.32.3": {
+      "desktop": "egl,glutin_egl_sys,glutin_glx_sys,glutin_wgl_sys,glx,libloading,wayland,wayland-sys,wgl,windows-sys,x11,x11-dl"
+    },
+    "goblin@0.8.2": {
+      "bindgen": "alloc,archive,default,elf32,elf64,endian_fd,log,mach32,mach64,pe32,pe64,std"
+    },
+    "guillotiere@0.7.0": {
+      "desktop": ""
+    },
+    "harfrust@0.12.0": {
+      "desktop": "default,std"
+    },
+    "hashbrown@0.17.1": {
+      "bindgen": "default-hasher",
+      "desktop": "default-hasher",
+      "products": "default-hasher"
+    },
+    "hashlink@0.12.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "heck@0.5.0": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "hmac@0.12.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "http-body-util@0.1.5": {
+      "bindgen": "default",
+      "desktop": "default",
+      "products": "default"
+    },
+    "http-body@1.1.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "http@1.5.0": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "httparse@1.10.1": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "httpdate@1.0.3": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "hybrid-array@0.4.15": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "hyper-rustls@0.27.10": {
+      "bindgen": "aws-lc-rs,http1,tls12",
+      "desktop": "aws-lc-rs,http1,tls12",
+      "products": "aws-lc-rs,http1,tls12"
+    },
+    "hyper-util@0.1.21": {
+      "bindgen": "client,client-legacy,client-proxy,default,http1,tokio",
+      "desktop": "client,client-legacy,client-proxy,default,http1,tokio",
+      "products": "client,client-legacy,client-proxy,default,http1,tokio"
+    },
+    "hyper@1.12.0": {
+      "bindgen": "client,default,http1,server",
+      "desktop": "client,default,http1,server",
+      "products": "client,default,http1,server"
+    },
+    "icu_collections@2.4.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "icu_locale_core@2.4.0": {
+      "bindgen": "zerovec",
+      "desktop": "zerovec",
+      "products": "zerovec"
+    },
+    "icu_normalizer@2.4.0": {
+      "bindgen": "compiled_data",
+      "desktop": "compiled_data",
+      "products": "compiled_data"
+    },
+    "icu_normalizer_data@2.4.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "icu_properties@2.4.0": {
+      "bindgen": "compiled_data",
+      "desktop": "compiled_data",
+      "products": "compiled_data"
+    },
+    "icu_properties_data@2.4.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "icu_provider@2.4.0": {
+      "bindgen": "baked",
+      "desktop": "baked",
+      "products": "baked"
+    },
+    "idna@1.1.0": {
+      "bindgen": "alloc,compiled_data,std",
+      "desktop": "alloc,compiled_data,std",
+      "products": "alloc,compiled_data,std"
+    },
+    "idna_adapter@1.2.2": {
+      "bindgen": "compiled_data",
+      "desktop": "compiled_data",
+      "products": "compiled_data"
+    },
+    "image@0.25.10": {
+      "bindgen": "jpeg,png",
+      "desktop": "jpeg,png",
+      "products": "jpeg,png"
+    },
+    "indexmap@2.14.2": {
+      "bindgen": "default,serde,std",
+      "desktop": "default,std"
+    },
+    "inout@0.1.4": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "ipnet@2.12.2": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "itertools@0.15.0": {
+      "desktop": "default,use_alloc,use_std"
+    },
+    "itoa@1.0.19": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "jobserver@0.1.35": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "kurbo@0.13.1": {
+      "desktop": "std"
+    },
+    "lazy_static@1.5.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "libc@0.2.191": {
+      "bindgen": "default,extra_traits,std",
+      "desktop": "default,extra_traits,std",
+      "products": "default,extra_traits,std"
+    },
+    "libloading@0.8.9": {
+      "desktop": ""
+    },
+    "linebender_resource_handle@0.1.1": {
+      "desktop": "std"
+    },
+    "linux-raw-sys@0.12.1": {
+      "bindgen": "auxvec,elf,errno,general,ioctl,no_std",
+      "desktop": "auxvec,elf,errno,general,ioctl,no_std"
+    },
+    "litemap@0.8.3": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "litrs@1.0.1": {
+      "desktop": ""
+    },
+    "lock_api@0.4.14": {
+      "desktop": "atomic_usize,default"
+    },
+    "log@0.4.35": {
+      "bindgen": "",
+      "desktop": "alloc,std",
+      "products": ""
+    },
+    "memchr@2.8.3": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "memoffset@0.9.1": {
+      "bindgen": "default",
+      "desktop": "default",
+      "products": "default"
+    },
+    "minimal-lexical@0.2.1": {
+      "bindgen": "std"
+    },
+    "miniz_oxide@0.8.9": {
+      "bindgen": "default,simd,simd-adler32,with-alloc",
+      "desktop": "default,simd,simd-adler32,with-alloc",
+      "products": "default,simd,simd-adler32,with-alloc"
+    },
+    "miniz_oxide@0.9.1": {
+      "bindgen": "default,simd,simd-adler32,with-alloc",
+      "desktop": "default,simd,simd-adler32,with-alloc",
+      "products": "default,simd,simd-adler32,with-alloc"
+    },
+    "mio@1.2.5": {
+      "bindgen": "net,os-ext,os-poll",
+      "desktop": "net,os-ext,os-poll",
+      "products": "net,os-ext,os-poll"
+    },
+    "moxcms@0.8.1": {
+      "bindgen": "avx,avx_luts,avx_shaper_fixed_point_paths,avx_shaper_paths,default,lut,neon,neon_luts,neon_shaper_fixed_point_paths,neon_shaper_paths,sse,sse_luts,sse_shaper_fixed_point_paths,sse_shaper_paths",
+      "desktop": "avx,avx_luts,avx_shaper_fixed_point_paths,avx_shaper_paths,default,lut,neon,neon_luts,neon_shaper_fixed_point_paths,neon_shaper_paths,sse,sse_luts,sse_shaper_fixed_point_paths,sse_shaper_paths",
+      "products": "avx,avx_luts,avx_shaper_fixed_point_paths,avx_shaper_paths,default,lut,neon,neon_luts,neon_shaper_fixed_point_paths,neon_shaper_paths,sse,sse_luts,sse_shaper_fixed_point_paths,sse_shaper_paths"
+    },
+    "nix@0.31.3": {
+      "bindgen": "feature,memoffset,net,socket,uio,user",
+      "desktop": "feature,memoffset,net,socket,uio,user",
+      "products": "feature,memoffset,net,socket,uio,user"
+    },
+    "nohash-hasher@0.2.0": {
+      "desktop": "default,std"
+    },
+    "nom@7.1.3": {
+      "bindgen": "alloc,default,std"
+    },
+    "num-complex@0.4.6": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "num-integer@0.1.47": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "num-traits@0.2.19": {
+      "bindgen": "default,i128,std",
+      "desktop": "default,i128,std",
+      "products": "default,i128,std"
+    },
+    "objc-sys@0.3.5": {
+      "desktop": "alloc,std"
+    },
+    "objc2-app-kit@0.2.2": {
+      "desktop": "NSAccessibility,NSAccessibilityConstants,NSAccessibilityElement,NSAccessibilityProtocols,NSAppearance,NSApplication,NSBitmapImageRep,NSButton,NSColor,NSControl,NSCursor,NSDragging,NSEvent,NSGraphics,NSGraphicsContext,NSImage,NSImageRep,NSMenu,NSMenuItem,NSOpenGLView,NSPasteboard,NSResponder,NSRunningApplication,NSScreen,NSText,NSTextInputClient,NSTextInputContext,NSView,NSWindow,NSWindowScripting,NSWindowTabGroup,alloc,bitflags,default,std"
+    },
+    "objc2-app-kit@0.3.2": {
+      "desktop": "NSApplication,NSBitmapImageRep,NSButton,NSControl,NSEvent,NSGraphics,NSImage,NSImageRep,NSMenu,NSMenuItem,NSOpenGL,NSOpenGLView,NSResponder,NSView,NSWindow,alloc,bitflags,block2,objc2-core-foundation,std"
+    },
+    "objc2-audio-toolbox@0.3.2": {
+      "bindgen": "AudioQueue,alloc,bitflags,objc2-core-audio-types,objc2-core-foundation,std",
+      "desktop": "AudioQueue,alloc,bitflags,objc2-core-audio-types,objc2-core-foundation,std",
+      "products": "AudioQueue,alloc,bitflags,objc2-core-audio-types,objc2-core-foundation,std"
+    },
+    "objc2-core-audio-types@0.3.2": {
+      "bindgen": "CoreAudioBaseTypes,alloc,bitflags,objc2,std",
+      "desktop": "CoreAudioBaseTypes,alloc,bitflags,objc2,std",
+      "products": "CoreAudioBaseTypes,alloc,bitflags,objc2,std"
+    },
+    "objc2-core-audio@0.3.2": {
+      "bindgen": "AudioHardware,alloc,objc2-core-audio-types,std",
+      "desktop": "AudioHardware,alloc,objc2-core-audio-types,std",
+      "products": "AudioHardware,alloc,objc2-core-audio-types,std"
+    },
+    "objc2-core-foundation@0.3.2": {
+      "bindgen": "CFArray,CFData,CFDate,CFDictionary,CFRunLoop,CFString,CFURL,alloc,bitflags,objc2,std",
+      "desktop": "CFArray,CFAttributedString,CFBase,CFBundle,CFCGTypes,CFCalendar,CFCharacterSet,CFData,CFDate,CFDictionary,CFError,CFFileSecurity,CFLocale,CFMachPort,CFMessagePort,CFRunLoop,CFSet,CFStream,CFString,CFURL,alloc,bitflags,objc2,std",
+      "products": "CFArray,CFData,CFDate,CFDictionary,CFRunLoop,CFString,CFURL,alloc,bitflags,objc2,std"
+    },
+    "objc2-encode@4.1.0": {
+      "bindgen": "alloc,std",
+      "desktop": "alloc,std",
+      "products": "alloc,std"
+    },
+    "objc2-foundation@0.2.2": {
+      "desktop": "NSArray,NSAttributedString,NSBundle,NSCoder,NSData,NSDate,NSDictionary,NSDistributedNotificationCenter,NSEnumerator,NSError,NSException,NSFileWrapper,NSFormatter,NSGeometry,NSItemProvider,NSKeyValueObserving,NSLocale,NSNotification,NSObjCRuntime,NSObject,NSPathUtilities,NSProcessInfo,NSRange,NSRunLoop,NSScriptCommand,NSScriptStandardSuiteCommands,NSSet,NSString,NSThread,NSURL,NSUndoManager,NSUserActivity,NSValue,NSZone,alloc,bitflags,block2,default,dispatch,std"
+    },
+    "objc2-foundation@0.3.2": {
+      "bindgen": "alloc",
+      "desktop": "NSArray,NSAttributedString,NSBundle,NSCoder,NSData,NSDate,NSDictionary,NSError,NSException,NSFormatter,NSGeometry,NSItemProvider,NSLocale,NSLock,NSNotification,NSObjCRuntime,NSObject,NSRange,NSSet,NSString,NSThread,NSURL,NSUndoManager,NSUserActivity,NSValue,NSZone,alloc,bitflags,block2,objc2-core-foundation,std",
+      "products": "alloc"
+    },
+    "objc2@0.5.3": {
+      "desktop": "alloc,default,relax-sign-encoding,std"
+    },
+    "objc2@0.6.5": {
+      "bindgen": "alloc,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,std"
+    },
+    "once_cell@1.21.4": {
+      "bindgen": "alloc,default,race,std",
+      "desktop": "alloc,default,race,std",
+      "products": "alloc,default,race,std"
+    },
+    "opaque-debug@0.3.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "parking_lot@0.12.5": {
+      "desktop": "default"
+    },
+    "parking_lot_core@0.9.12": {
+      "desktop": ""
+    },
+    "peniko@0.6.1": {
+      "desktop": "bytemuck,std"
+    },
+    "percent-encoding@2.3.2": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "pin-project-lite@0.2.17": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "pkg-config@0.3.34": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "plain@0.2.3": {
+      "bindgen": ""
+    },
+    "png@0.18.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "poly1305@0.8.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "polycool@0.4.0": {
+      "desktop": "std"
+    },
+    "polyval@0.6.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "potential_utf@0.1.6": {
+      "bindgen": "zerovec",
+      "desktop": "zerovec",
+      "products": "zerovec"
+    },
+    "proc-macro2@1.0.107": {
+      "bindgen": "default,proc-macro",
+      "desktop": "default,proc-macro",
+      "products": "default,proc-macro"
+    },
+    "profiling@1.0.18": {
+      "desktop": ""
+    },
+    "pxfm@0.1.30": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "quick-xml@0.41.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "quote@1.0.47": {
+      "bindgen": "default,proc-macro",
+      "desktop": "default,proc-macro",
+      "products": "default,proc-macro"
+    },
+    "rand@0.10.4": {
+      "bindgen": "alloc,default,std,std_rng,sys_rng,thread_rng",
+      "desktop": "alloc,default,std,std_rng,sys_rng,thread_rng",
+      "products": "alloc,default,std,std_rng,sys_rng,thread_rng"
+    },
+    "rand_core@0.10.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "raw-window-handle@0.6.2": {
+      "desktop": "alloc,std"
+    },
+    "read-fonts@0.41.0": {
+      "desktop": "experimental_font_api,std"
+    },
+    "regex-lite@0.1.9": {
+      "bindgen": "default,std,string",
+      "desktop": "default,std,string",
+      "products": "default,std,string"
+    },
+    "reqwest@0.13.5": {
+      "bindgen": "__rustls,__rustls-aws-lc-rs,__tls,rustls",
+      "desktop": "__rustls,__rustls-aws-lc-rs,__tls,rustls",
+      "products": "__rustls,__rustls-aws-lc-rs,__tls,rustls"
+    },
+    "rubato@5.1.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "rustc-hash@2.1.3": {
+      "bindgen": "default,std"
+    },
+    "rustc_version@0.4.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "rustix@1.1.6": {
+      "bindgen": "alloc,default,event,fs,net,process,std,time",
+      "desktop": "alloc,default,event,fs,net,process,std,time",
+      "products": "alloc,default,event,fs,net,process,std,time"
+    },
+    "rustls-pki-types@1.16.0": {
+      "bindgen": "alloc,default,std",
+      "desktop": "alloc,default,std",
+      "products": "alloc,default,std"
+    },
+    "rustls-platform-verifier@0.7.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "rustls-webpki@0.103.17": {
+      "bindgen": "alloc,aws-lc-rs,std",
+      "desktop": "alloc,aws-lc-rs,std",
+      "products": "alloc,aws-lc-rs,std"
+    },
+    "rustls@0.23.46": {
+      "bindgen": "aws-lc-rs,aws_lc_rs,std,tls12",
+      "desktop": "aws-lc-rs,aws_lc_rs,std,tls12",
+      "products": "aws-lc-rs,aws_lc_rs,std,tls12"
+    },
+    "scopeguard@1.2.0": {
+      "desktop": ""
+    },
+    "scroll@0.12.0": {
+      "bindgen": "derive,std"
+    },
+    "scroll_derive@0.12.1": {
+      "bindgen": ""
+    },
+    "security-framework-sys@2.17.0": {
+      "bindgen": "OSX_10_13,default",
+      "desktop": "OSX_10_13,default",
+      "products": "OSX_10_13,default"
+    },
+    "security-framework@3.7.0": {
+      "bindgen": "OSX_10_14,alpn,default,session-tickets",
+      "desktop": "OSX_10_14,alpn,default,session-tickets",
+      "products": "OSX_10_14,alpn,default,session-tickets"
+    },
+    "self_cell@1.3.0": {
+      "desktop": ""
+    },
+    "semver@1.0.28": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "serde@1.0.229": {
+      "bindgen": "default,derive,rc,serde_derive,std",
+      "desktop": "default,derive,rc,serde_derive,std",
+      "products": "default,derive,rc,serde_derive,std"
+    },
+    "serde_core@1.0.229": {
+      "bindgen": "alloc,rc,result,std",
+      "desktop": "alloc,rc,result,std",
+      "products": "rc,result,std"
+    },
+    "serde_derive@1.0.229": {
+      "bindgen": "default",
+      "desktop": "default",
+      "products": "default"
+    },
+    "serde_json@1.0.154": {
+      "bindgen": "default,float_roundtrip,std",
+      "desktop": "default,float_roundtrip,std",
+      "products": "default,float_roundtrip,std"
+    },
+    "serde_spanned@1.1.3": {
+      "bindgen": "alloc,serde,std",
+      "desktop": "alloc,serde,std"
+    },
+    "sha1@0.11.0": {
+      "bindgen": "alloc,default,oid",
+      "desktop": "alloc,default,oid",
+      "products": "alloc,default,oid"
+    },
+    "sha2@0.10.9": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "sha2@0.11.1": {
+      "bindgen": "alloc,default,oid",
+      "desktop": "alloc,default,oid",
+      "products": "alloc,default,oid"
+    },
+    "shlex@2.0.1": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "signal-hook-registry@1.4.8": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "signal-hook@0.4.6": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "simd-adler32@0.3.10": {
+      "bindgen": "const-generics,default,std",
+      "desktop": "const-generics,default,std",
+      "products": "const-generics,default,std"
+    },
+    "siphasher@1.0.4": {
+      "bindgen": "default,std",
+      "desktop": "default,std"
+    },
+    "skrifa@0.44.0": {
+      "desktop": "autohint_shaping,std"
+    },
+    "slab@0.4.12": {
+      "bindgen": "std",
+      "desktop": "std",
+      "products": "std"
+    },
+    "smallvec@1.16.5": {
+      "bindgen": "const_generics,const_new",
+      "desktop": "const_generics,const_new",
+      "products": "const_generics,const_new"
+    },
+    "smawk@0.3.3": {
+      "bindgen": ""
+    },
+    "smol_str@0.2.2": {
+      "desktop": "default,std"
+    },
+    "snow@0.10.0": {
+      "bindgen": "aes-gcm,blake2,chacha20poly1305,curve25519-dalek,default-resolver,default-resolver-crypto,getrandom,sha2,use-aes-gcm,use-blake2,use-chacha20poly1305,use-curve25519,use-getrandom,use-sha2",
+      "desktop": "aes-gcm,blake2,chacha20poly1305,curve25519-dalek,default-resolver,default-resolver-crypto,getrandom,sha2,use-aes-gcm,use-blake2,use-chacha20poly1305,use-curve25519,use-getrandom,use-sha2",
+      "products": "aes-gcm,blake2,chacha20poly1305,curve25519-dalek,default-resolver,default-resolver-crypto,getrandom,sha2,use-aes-gcm,use-blake2,use-chacha20poly1305,use-curve25519,use-getrandom,use-sha2"
+    },
+    "socket2@0.6.5": {
+      "bindgen": "all",
+      "desktop": "all",
+      "products": "all"
+    },
+    "stable_deref_trait@1.2.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "static_assertions@1.1.0": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "strsim@0.11.1": {
+      "bindgen": ""
+    },
+    "subtle@2.6.1": {
+      "bindgen": "const-generics",
+      "desktop": "const-generics",
+      "products": "const-generics"
+    },
+    "symphonia-bundle-flac@0.6.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "symphonia-codec-pcm@0.6.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "symphonia-common@0.6.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "symphonia-core@0.6.1": {
+      "bindgen": "default",
+      "desktop": "default",
+      "products": "default"
+    },
+    "symphonia-format-riff@0.6.1": {
+      "bindgen": "aiff,wav",
+      "desktop": "aiff,wav",
+      "products": "aiff,wav"
+    },
+    "symphonia-metadata@0.6.1": {
+      "bindgen": "flac,id3v2,riff-id3,riff-info,vorbis",
+      "desktop": "flac,id3v2,riff-id3,riff-info,vorbis",
+      "products": "flac,id3v2,riff-id3,riff-info,vorbis"
+    },
+    "symphonia@0.6.1": {
+      "bindgen": "aiff,flac,pcm,wav",
+      "desktop": "aiff,flac,pcm,wav",
+      "products": "aiff,flac,pcm,wav"
+    },
+    "syn@2.0.119": {
+      "bindgen": "clone-impls,default,derive,extra-traits,full,parsing,printing,proc-macro,visit-mut",
+      "desktop": "clone-impls,default,derive,extra-traits,full,parsing,printing,proc-macro,visit-mut",
+      "products": "clone-impls,default,derive,full,parsing,printing,proc-macro"
+    },
+    "syn@3.0.10": {
+      "bindgen": "clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit",
+      "desktop": "clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit",
+      "products": "clone-impls,default,derive,extra-traits,fold,parsing,printing,proc-macro,visit"
+    },
+    "sync_wrapper@1.0.2": {
+      "bindgen": "futures,futures-core",
+      "desktop": "futures,futures-core",
+      "products": "futures,futures-core"
+    },
+    "syncspin-core@0.5.0": {
+      "bindgen": "pairing-code",
+      "desktop": "pairing-code",
+      "products": "pairing-code"
+    },
+    "synstructure@0.14.0": {
+      "bindgen": "default,proc-macro",
+      "desktop": "default,proc-macro",
+      "products": "default,proc-macro"
+    },
+    "tempfile@3.27.0": {
+      "bindgen": "default,getrandom",
+      "desktop": "default,getrandom"
+    },
+    "textwrap@0.16.4": {
+      "bindgen": "smawk,std"
+    },
+    "thiserror-impl@2.0.21": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "thiserror@2.0.21": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "tinystr@0.8.5": {
+      "bindgen": "zerovec",
+      "desktop": "zerovec",
+      "products": "zerovec"
+    },
+    "tokio-rustls@0.26.6": {
+      "bindgen": "aws-lc-rs,aws_lc_rs,tls12",
+      "desktop": "aws-lc-rs,aws_lc_rs,tls12",
+      "products": "aws-lc-rs,aws_lc_rs,tls12"
+    },
+    "tokio-tungstenite@0.30.0": {
+      "bindgen": "handshake",
+      "desktop": "handshake",
+      "products": "handshake"
+    },
+    "tokio@1.54.1": {
+      "bindgen": "bytes,default,io-util,libc,mio,net,rt,socket2,sync,time",
+      "desktop": "bytes,default,io-util,libc,mio,net,rt,socket2,sync,time",
+      "products": "bytes,default,io-util,libc,mio,net,rt,socket2,sync,time"
+    },
+    "toml@1.2.1+spec-1.1.0": {
+      "bindgen": "default,display,parse,serde,std",
+      "desktop": "default,display,parse,serde,std"
+    },
+    "toml_datetime@1.1.3+spec-1.1.0": {
+      "bindgen": "alloc,serde,std",
+      "desktop": "alloc,serde,std"
+    },
+    "toml_parser@1.1.5+spec-1.1.0": {
+      "bindgen": "alloc,std",
+      "desktop": "alloc,std"
+    },
+    "toml_writer@1.2.0+spec-1.1.0": {
+      "bindgen": "alloc,std",
+      "desktop": "alloc,std"
+    },
+    "tower-http@0.6.11": {
+      "bindgen": "follow-redirect,futures-util,tower",
+      "desktop": "follow-redirect,futures-util,tower",
+      "products": "follow-redirect,futures-util,tower"
+    },
+    "tower-layer@0.3.3": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "tower-service@0.3.3": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "tower@0.5.3": {
+      "bindgen": "futures-core,futures-util,pin-project-lite,retry,sync_wrapper,timeout,tokio,util",
+      "desktop": "futures-core,futures-util,pin-project-lite,retry,sync_wrapper,timeout,tokio,util",
+      "products": "futures-core,futures-util,pin-project-lite,retry,sync_wrapper,timeout,tokio,util"
+    },
+    "tracing-core@0.1.36": {
+      "bindgen": "once_cell,std",
+      "desktop": "once_cell,std",
+      "products": "once_cell,std"
+    },
+    "tracing@0.1.44": {
+      "bindgen": "std",
+      "desktop": "std",
+      "products": "std"
+    },
+    "try-lock@0.2.5": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "tungstenite@0.30.0": {
+      "bindgen": "data-encoding,handshake,http,httparse,sha1",
+      "desktop": "data-encoding,handshake,http,httparse,sha1",
+      "products": "data-encoding,handshake,http,httparse,sha1"
+    },
+    "typenum@1.20.1": {
+      "bindgen": "const-generics",
+      "desktop": "const-generics",
+      "products": "const-generics"
+    },
+    "unicode-general-category@1.1.0": {
+      "desktop": ""
+    },
+    "unicode-ident@1.0.27": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "unicode-properties@0.1.5": {
+      "desktop": "emoji"
+    },
+    "unicode-segmentation@1.13.3": {
+      "desktop": ""
+    },
+    "uniffi@0.32.2": {
+      "bindgen": "bindgen,cli",
+      "desktop": ""
+    },
+    "uniffi_bindgen@0.32.2": {
+      "bindgen": ""
+    },
+    "uniffi_core@0.32.2": {
+      "bindgen": "default",
+      "desktop": "default"
+    },
+    "uniffi_internal_macros@0.32.2": {
+      "bindgen": "default",
+      "desktop": "default"
+    },
+    "uniffi_macros@0.32.2": {
+      "bindgen": "default",
+      "desktop": "default"
+    },
+    "uniffi_meta@0.32.2": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "uniffi_pipeline@0.32.2": {
+      "bindgen": "",
+      "desktop": ""
+    },
+    "uniffi_udl@0.32.2": {
+      "bindgen": ""
+    },
+    "universal-hash@0.5.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "untrusted@0.9.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "url@2.5.8": {
+      "bindgen": "default,std",
+      "desktop": "default,std",
+      "products": "default,std"
+    },
+    "utf8_iter@1.1.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "utf_types@1.0.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "uuid@1.29.3": {
+      "desktop": ""
+    },
+    "vello_common@0.2.0": {
+      "desktop": "std"
+    },
+    "vello_cpu@0.2.0": {
+      "desktop": "f32_pipeline,std,u8_pipeline"
+    },
+    "version_check@0.9.5": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "visibility@0.1.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "want@0.3.2": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "web-time@1.1.0": {
+      "desktop": ""
+    },
+    "weedle2@5.0.0": {
+      "bindgen": ""
+    },
+    "windowfunctions@0.1.1": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "winit@0.30.13": {
+      "desktop": "ahash,bytemuck,memmap2,percent-encoding,rwh_06,sctk,wayland,wayland-backend,wayland-client,wayland-protocols,wayland-protocols-plasma,x11,x11-dl,x11rb"
+    },
+    "winnow@1.0.5": {
+      "bindgen": "alloc,ascii,binary,default,parser,simd,std",
+      "desktop": ""
+    },
+    "writeable@0.6.4": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "x25519-dalek@3.0.0": {
+      "bindgen": "default,precomputed-tables,static_secrets,zeroize",
+      "desktop": "default,precomputed-tables,static_secrets,zeroize",
+      "products": "default,precomputed-tables,static_secrets,zeroize"
+    },
+    "yaml-rust2@0.13.0": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "yoke-derive@0.8.4": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "yoke@0.8.4": {
+      "bindgen": "derive,zerofrom",
+      "desktop": "derive,zerofrom",
+      "products": "derive,zerofrom"
+    },
+    "zerocopy@0.8.63": {
+      "desktop": "simd"
+    },
+    "zerofrom-derive@0.1.8": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "zerofrom@0.1.8": {
+      "bindgen": "derive",
+      "desktop": "derive",
+      "products": "derive"
+    },
+    "zeroize@1.9.2": {
+      "bindgen": "alloc,default",
+      "desktop": "alloc,default",
+      "products": "alloc,default"
+    },
+    "zerotrie@0.2.5": {
+      "bindgen": "yoke,zerofrom",
+      "desktop": "yoke,zerofrom",
+      "products": "yoke,zerofrom"
+    },
+    "zerovec-derive@0.11.7": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "zerovec@0.11.9": {
+      "bindgen": "derive,yoke",
+      "desktop": "derive,yoke",
+      "products": "derive,yoke"
+    },
+    "zmij@1.0.23": {
+      "bindgen": "",
+      "desktop": "",
+      "products": ""
+    },
+    "zune-core@0.5.3": {
+      "bindgen": "std",
+      "desktop": "std",
+      "products": "std"
+    },
+    "zune-jpeg@0.5.15": {
+      "bindgen": "default,neon,std,x86",
+      "desktop": "default,neon,std,x86",
+      "products": "default,neon,std,x86"
+    }
+  }
+}

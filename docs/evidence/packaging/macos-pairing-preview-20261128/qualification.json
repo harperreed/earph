@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "status": "partial",
+  "scope": "Technical redistribution inventory of the complete privately published macOS pairing preview.",
+  "archive": {
+    "filename": "Earph-Native-macOS-arm64-986ff309.zip",
+    "bytes": 60509559,
+    "sha256": "986ff30917fa638b11fe2f87426b7dd46ca18b44505b7ef31d1e7885f7536414",
+    "source_commit": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+    "product_version": "0.1.0",
+    "packager": "scripts/package-macos-listener",
+    "bundle_identifier": "com.harperreed.earph.native",
+    "signing": "ad hoc",
+    "delivery": "Downloaded the existing private attachment and compared its bytes with the recorded recipient digest."
+  },
+  "canonical_files": {
+    "LICENSE": {
+      "present": true,
+      "source_sha256": "dd6e5b75158ab25884b93b22d879ceb6d8d29e5f8f67f628a78ef4f14a345783"
+    },
+    "SENDSPIN-SPEC-LICENSE.md": {
+      "present": true,
+      "source_sha256": "3ccde4a9233ba71229ffd323e52a1bd46ed5c3ab953384c326618d69db264027"
+    },
+    "THIRD_PARTY_NOTICES.txt": {
+      "present": true,
+      "source_sha256": "41b7dc717053c365b5e751a47b834ef3b57e681086eaf4fbe4f3815c0d0d514c"
+    },
+    "Cargo.lock": {
+      "present": true,
+      "source_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a"
+    },
+    "dependency-lock.json": {
+      "present": true,
+      "source_sha256": "8920c2cc26b90eb3736212c49c00a2dc05dee584f785a2ebe142355f7e08e6e0"
+    },
+    "sbom.json": {
+      "present": false,
+      "source_sha256": "301d311681560452e5176cc8c89ebb42b83de9c42e461029c3094820b9d8568a"
+    },
+    "Cargo.toml": {
+      "present": false,
+      "source_sha256": "487b90aaea0e01d9d162566c62ec309966c107df22b414ae7da4a5fd1be7c008"
+    }
+  },
+  "inventory": {
+    "registry_packages": 546,
+    "locked_original_registry_archives_checked": 546,
+    "upstream_manifests_checked": 546,
+    "workspace_feature_pairs": 1367,
+    "notice_sections": 546,
+    "notice_files": 931,
+    "reference_cyclonedx_1_6_components": 546,
+    "checks": [
+      "Compared packaged canonical files with Git blobs at the product commit.",
+      "Matched every registry version, original archive checksum and crate manifest against Cargo.lock and the feature inventory. Compared every original or reviewed notice with its inventory hash and sequential bytes in the correct packaged package section.",
+      "Checked all 546 CycloneDX components against Cargo.lock and the packaged inventory. Checked the five explicit license elections against the component records. The reference SBOM resides in that Git revision.",
+      "Read and matched the complete original MPL crate archives from the ZIP. Confirmed their hashes against the packaged index and Cargo.lock. The recipient instructions describe extracting and verifying them."
+    ],
+    "source_instructions_sha256": "e4b3a278ce37c99905836a27479d05ba569df0b5d790893a2c155d76c4c54c22",
+    "original_mpl_sources": {
+      "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+      "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+      "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+      "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+      "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+      "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+      "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+      "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+      "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+      "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+      "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+      "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+      "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+      "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+      "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+    },
+    "darwin_build_groups": {
+      "bindgen": {
+        "invocation": "earph-ffi --features bindgen",
+        "registry_packages": 253,
+        "enabled_package_feature_pairs": 462
+      },
+      "desktop": {
+        "invocation": "earph-desktop --lib",
+        "registry_packages": 301,
+        "enabled_package_feature_pairs": 670
+      },
+      "products": {
+        "invocation": "earph-engine, earph-harness and earph-credentials built together",
+        "registry_packages": 207,
+        "enabled_package_feature_pairs": 367
+      }
+    },
+    "darwin_feature_record": "darwin-features.json",
+    "darwin_feature_record_sha256": "ba4a1b6e4fafb13e87829fa2103d4899f3b6327c873a895258ef47e3cbdbe0d6",
+    "pairing_backend": {
+      "name": "syncspin-core",
+      "version": "0.5.0",
+      "features": [
+        "pairing-code"
+      ],
+      "expression": "MIT OR Apache-2.0",
+      "notices": [
+        {
+          "name": "LICENSE-APACHE",
+          "sha256": "dc4a28f4a1c7273f92eaf1f4ee9fc455282e4d04bf1ef00fd1873af91c537bb4"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "sha256": "e561bb08daec1a742a4da465f1baa89c4be01b4c0067435924b674f216311345"
+        }
+      ]
+    },
+    "frozen_sbom_check": "The retained Mac earph-harness built at the product commit passed sbom-check against docs/sbom.json."
+  },
+  "products": {
+    "earph-native": {
+      "zip_member_sha256": "94f33fa54460a937864c7101cc79df1a8c9879b52241d7b564076c97dee25ed7",
+      "retained_unstripped_product_sha256": "17cb4aaafadf7460890196ab595842bda6ac4d49633f4dc60a1d35dd3c37c556",
+      "text_section_sha256": "fb1eb5c6e09841b87392eaf9ab9e0127d744f5cbe9e0c7925bd77ce3954f5775",
+      "matched_nonempty_file_backed_code_and_data_sections": 40,
+      "dynamic_libraries": [
+        "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+        "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+        "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+        "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+        "/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync",
+        "/System/Library/Frameworks/Combine.framework/Versions/A/Combine",
+        "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+        "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+        "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable",
+        "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL",
+        "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+        "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libiconv.2.dylib",
+        "/usr/lib/libobjc.A.dylib",
+        "/usr/lib/swift/libswiftCore.dylib",
+        "/usr/lib/swift/libswiftCoreAudio.dylib",
+        "/usr/lib/swift/libswiftCoreFoundation.dylib",
+        "/usr/lib/swift/libswiftCoreImage.dylib",
+        "/usr/lib/swift/libswiftDispatch.dylib",
+        "/usr/lib/swift/libswiftIOKit.dylib",
+        "/usr/lib/swift/libswiftMetal.dylib",
+        "/usr/lib/swift/libswiftOSLog.dylib",
+        "/usr/lib/swift/libswiftObjectiveC.dylib",
+        "/usr/lib/swift/libswiftQuartzCore.dylib",
+        "/usr/lib/swift/libswiftSpatial.dylib",
+        "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+        "/usr/lib/swift/libswiftXPC.dylib",
+        "/usr/lib/swift/libswift_Builtin_float.dylib",
+        "/usr/lib/swift/libswift_Concurrency.dylib",
+        "/usr/lib/swift/libswiftos.dylib",
+        "/usr/lib/swift/libswiftsimd.dylib"
+      ],
+      "defined_text_symbol_counts": {
+        "earph_dynamic_code": 28,
+        "syncspin_core": 3983,
+        "curve25519_dalek": 919,
+        "chacha20poly1305": 14,
+        "aws_lc": 1861
+      }
+    },
+    "earph-engine": {
+      "zip_member_sha256": "5b245d74bbfef831f3523b2a1c84d0f80a9dcb6e7799a528b48de0e9dd16fdaf",
+      "retained_unstripped_product_sha256": "d41b18802c643f111e7346519d8a61cca6206f2b4050dce4756e7ec6618af366",
+      "text_section_sha256": "215585b38421e41aaaf6aa367bef656fde5fedc76cf5d60a3b5bb9b367d4b645",
+      "matched_nonempty_file_backed_code_and_data_sections": 13,
+      "dynamic_libraries": [
+        "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+        "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libiconv.2.dylib",
+        "/usr/lib/libobjc.A.dylib"
+      ],
+      "defined_text_symbol_counts": {
+        "earph_dynamic_code": 28,
+        "syncspin_core": 321,
+        "curve25519_dalek": 151,
+        "chacha20poly1305": 14,
+        "aws_lc": 911
+      }
+    },
+    "earph": {
+      "zip_member_sha256": "687773c449f6d3831ed905df6d0c0a133cea1145de06cc5aca2ef74557367edf",
+      "retained_unstripped_product_sha256": "e79a9a7a32ccc6fe3c53ccc9a759e035c9fe0915b6e2c77ce9f9c4022f48ace9",
+      "text_section_sha256": "dbefad1b683d6fcaad1a4b3e8968bb5319634ff8d0b91fb4d6026ab85383e518",
+      "matched_nonempty_file_backed_code_and_data_sections": 13,
+      "dynamic_libraries": [
+        "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+        "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libiconv.2.dylib",
+        "/usr/lib/libobjc.A.dylib"
+      ],
+      "defined_text_symbol_counts": {
+        "earph_dynamic_code": 28,
+        "syncspin_core": 317,
+        "curve25519_dalek": 151,
+        "chacha20poly1305": 14,
+        "aws_lc": 911
+      }
+    },
+    "earph-credential-helper": {
+      "zip_member_sha256": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943",
+      "retained_unstripped_product_sha256": "09e1136a8ec230f120bb85f74205a7d73f772c59100409cde2c9cc9c8cd96865",
+      "text_section_sha256": "5b3b6fcea4f164d01c511f52a5ef20a5d5bff9f1e6708a7f0e73c45770d1ef0e",
+      "matched_nonempty_file_backed_code_and_data_sections": 12,
+      "dynamic_libraries": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libiconv.2.dylib"
+      ],
+      "defined_text_symbol_counts": {
+        "earph_dynamic_code": 0,
+        "syncspin_core": 96,
+        "curve25519_dalek": 7,
+        "chacha20poly1305": 0,
+        "aws_lc": 0
+      }
+    }
+  },
+  "binary_method": "Matched each extracted executable to its full published ZIP member digest. Compared all nonempty file-backed sections in __TEXT, __DATA_CONST, __AUTH_CONST, __DATA and __AUTH with the retained unstripped product, and compared dylib commands. Counted distinct defined local/global text names from nm -n containing each named Rust namespace or the pinned aws_lc_0_47_0_ prefix. Symbol-name counts are positive linkage evidence and do not enumerate all static objects.",
+  "font_assets": [
+    {
+      "asset": "fonts/Hack-Regular.ttf",
+      "sha256": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+      "matched_whole_font": {
+        "earph-native": 1,
+        "earph-engine": 0,
+        "earph": 0,
+        "earph-credential-helper": 0
+      },
+      "source_notice_sha256": {
+        "fonts/Hack-Regular.txt": "47c0cccbeec7e8614548cc485588b28149e7874188df5f41b36efebcee285c87"
+      }
+    },
+    {
+      "asset": "fonts/Ubuntu-Light.ttf",
+      "sha256": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+      "matched_whole_font": {
+        "earph-native": 1,
+        "earph-engine": 0,
+        "earph": 0,
+        "earph-credential-helper": 0
+      },
+      "source_notice_sha256": {
+        "fonts/UFL.txt": "2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002"
+      }
+    },
+    {
+      "asset": "fonts/egui-icons.ttf",
+      "sha256": "122806555c73df7cef55aa1d945289ae27fbc4dbbd31abbb4204ee0cda829cc8",
+      "matched_whole_font": {
+        "earph-native": 1,
+        "earph-engine": 0,
+        "earph": 0,
+        "earph-credential-helper": 0
+      },
+      "source_notice_sha256": {
+        "fonts/emoji-icon-font-mit-license.txt": "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1",
+        "fonts/egui-icons.txt": "36dbbfd79d73974f864116879c17dd11559e1340277385f1ac52d8d29a5f5c79"
+      }
+    },
+    {
+      "asset": "fonts/NotoEmoji-Regular.ttf",
+      "sha256": "415dc6290378574135b64c808dc640c1df7531973290c4970c51fdeb849cb0c5",
+      "matched_whole_font": {
+        "earph-native": 0,
+        "earph-engine": 0,
+        "earph": 0,
+        "earph-credential-helper": 0
+      },
+      "source_notice_sha256": {
+        "fonts/OFL.txt": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+      }
+    },
+    {
+      "asset": "fonts/emoji-icon-font.ttf",
+      "sha256": "f426bec371f484646d002717e2c555a95cd5145e635d83a48bbef83f3abf18ca",
+      "matched_whole_font": {
+        "earph-native": 0,
+        "earph-engine": 0,
+        "earph": 0,
+        "earph-credential-helper": 0
+      },
+      "source_notice_sha256": {
+        "fonts/emoji-icon-font-mit-license.txt": "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1"
+      }
+    }
+  ],
+  "asset_scope": "Compared every byte of all five known font payloads from the locked archive with all four shipped executables. Checked their source license text in the packaged notices. The ZIP contains no standalone correction or recording assets. This check does not identify re-encoded assets.",
+  "qualification_boundary": [
+    "The compact preview delivers its listener and companion executables with dependency notices and covered sources. The separate schema-2 native package contract additionally requires Cargo.toml, a declared build record and package.json. This ZIP does not support that verifier or the release installer.",
+    "AC-49 names the SBOM as review evidence. The preview packager and the schema-2 package contract both leave the CycloneDX document in the source tree. The included dependency-lock.json carries feature and license-file details.",
+    "The older unsigned Mac native linker maps refer to bb72df02. They do not identify every native archive member in this published preview. A full per-product source-to-object audit of a final candidate remains separate.",
+    "The existing dispatch upstream copyright question and SDK binding distribution reviews remain open. No legal approval or production signing is claimed."
+  ],
+  "review_flags": [
+    {
+      "name": "block2",
+      "version": "0.6.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "dispatch",
+      "version": "0.2.0",
+      "flag": "requires_original_license_notice_review"
+    },
+    {
+      "name": "dispatch2",
+      "version": "0.3.1",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2",
+      "version": "0.6.5",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-app-kit",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-audio-toolbox",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-core-audio",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-core-audio-types",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-core-foundation",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-core-graphics",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-encode",
+      "version": "4.1.0",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-foundation",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-io-surface",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    },
+    {
+      "name": "objc2-ui-kit",
+      "version": "0.3.2",
+      "flag": "requires_apple_sdk_distribution_review"
+    }
+  ],
+  "references": {
+    "preview_packager": "scripts/package-macos-listener",
+    "native_package_contract": "docs/native-packaging.md",
+    "license_elections": "docs/adr/0008-license-elections-and-candidates.md",
+    "older_license_audit": "docs/evidence/packaging/license-audit.json",
+    "older_static_link_maps": "docs/evidence/packaging/macos-static-objects-20261126/verification.json",
+    "recipient_record": "docs/evidence/desktop/macos-receipt-replay-preview-20261128/package.json"
+  }
+}
