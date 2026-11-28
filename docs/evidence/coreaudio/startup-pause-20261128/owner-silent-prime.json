@@ -1,0 +1,203 @@
+{
+  "date_utc": "2026-11-28",
+  "investigation": "Seek, immediate Pause and Resume in the private Earph owner on one Core Audio virtual output",
+  "predecessor": "silent-prime.json",
+  "product_base": "0e150e6864b2974bc9bc7a562d691560fb227572",
+  "result": "A throwaway owner kept source frame 384,000 through Pause and resumed it in five trials. Each capture matched an independent 8,192-frame reference and the uninterrupted control. The unmodified owner failed all three immediate Pause trials.",
+  "identity": {
+    "platform": "macOS 27.2.1, arm64, SDK 27.2, locked offline debug build",
+    "unmodified_owner_sha256": "c62677929d23c8461aee329e1d88c7f713977ccc88ad41d1dea8e172e8df5fe3",
+    "unmodified_cli_sha256": "3050f7124fc62482e440c9d5c05fa10abf1e8e0212efc87ac8a3190051757be6",
+    "experiment_owner_sha256": "9d2a8cdcb8e58fa8432bc7a46c2a135287b24a1a4de0fe7377731efd05270987",
+    "experiment_cli_sha256": "0e0bcec2a6d784d382dcf16dbd18fe0a9f01db88f54d603ed63678cd373abae9",
+    "experiment_source_sha256": {
+      "crates/earph-coreaudio/src/playback.rs": "9bd0b2f2ba2992edd58c8b1b2fd285c7f54181f756b5b91e347753b3fed890ad",
+      "crates/earph-engine/src/output/coreaudio/native.rs": "a7120012cae06fb59e7bf32428e00340f4a5356aeadd2bf4ee9756b64fab00c2"
+    }
+  },
+  "private_build": [
+    "The experiment kept the decoder, gain, worker, public CLI, IPC commands and owner state transitions. It changed the System output adapter and its Core Audio writer in a disposable source copy.",
+    "Use the explicitly verified 48 kHz stereo virtual endpoint. Keep default CLI geometry of 64 frames per period and 4,096 frames per ring. Select the priming length as an experimental input.",
+    "On the first consented write of each new output generation, submit an independent zero-filled block in that generation. Flush it, preserve its scheduled queue positions, reset the producer’s next source position, start, and return WouldBlock to the source writer.",
+    "Wait for two increasing native restart-prefix reads on that running queue. Admit the pending source block only then. Report source submissions and restart positions after subtracting the priming prefix. Defer Playing until at least one source frame has been accepted.",
+    "If Pause finds zero source frames accepted, close the silence-only queue synchronously. Return source prefix zero to the worker and open a fresh output. Leave the ordinary native Pause path active when any source has already entered the output."
+  ],
+  "protocol": [
+    "Create fresh private homes and runtime directories. Use an independent capture of the verified idle virtual endpoint. Start a private earph-engine owner. Select only that virtual endpoint with earph play.",
+    "Generate a 48 kHz stereo S16 WAV. Use (-181,181) through frame 383,999. Put 8,192 deterministic stereo markers at frame 384,000. Append 48,000 zero frames; total 440,192.",
+    "For each marker update unsigned seed 47 by x = 1664525*x + 1013904223 modulo 2^32. Let v = 1+(x>>22). Set left to v and right to -v.",
+    "Wait for Playing with submitted source frames and output consent. Send earph seek 8. Immediately read earph status --json. In Pause trials, send earph pause, read Paused, hold for at least 650 ms and send earph resume. Read owner state until natural Idle or the reported fault.",
+    "The direct default-gain controls omitted --volume. At -40 dB, the initial gain setting had zero ramp frames. For the other cases use --volume 0. That CLI action sets a 960-frame linear gain ramp.",
+    "Reconstruct the ramp independently. For the first 959 unity-target frames add 1/960 to a double accumulator before quantizing. Use gain 1 on frame 959 onward. Apply round-half-away-from-zero at S16 precision and divide by 32768 for the Float32 return.",
+    "Require one exact contiguous 65,536-byte reference segment, including silent samples. Require the full capture to contain exactly the expected count of target-polarity frames. Use the opposite-polarity pre-seek signal to distinguish earlier playback.",
+    "Time every CLI subprocess from before launch. For capture time, use each input callback’s host timestamp and frame offset. Check every input sample index and both recorder streams for gaps, overlaps and overruns."
+  ],
+  "capture": {
+    "trials": 14,
+    "capture_seconds_each": 6,
+    "reported_gaps_overlaps_and_overruns": 0,
+    "final_output_clients": 0,
+    "reference_sha256_at_unity": "18c594b4485649c3dd00bafdcb058dca29ef6594490ec64386021951c43d2959",
+    "reference_sha256_at_default_gain": "541a32a5fab15ec1d85bf00e5b2e29cfe7d481165c1731802bd264cdf5bab941",
+    "unity_frames": 8192,
+    "unity_nonzero_frames": 8189,
+    "default_gain_nonzero_frames": 7755
+  },
+  "transport": {
+    "unmodified": "All three Pauses returned OUTPUT_FAULT with “paused AudioQueue has no validated restart frontier”. Status immediately before Pause was Buffering with 128 submitted source frames. The owner then reported Failed, muted and consent false. No target markers reached the capture in these cases.",
+    "source_free": "All five experimental Pauses showed Buffering at frame 384,000 with zero source frames submitted. The owner then showed Paused with output consent true, muted false and the same source cursor. The recorder saw zero nonzero samples during all five holds and zero target signal before Resume.",
+    "resume": "Resume reached Playing with consent true. The owner reached Idle and muted at source frame 440,192. Its submitted count was exactly 56,192 source frames after the seek, excluding priming. Consumed frames and audible source position remained unknown."
+  },
+  "groups": [
+    {
+      "case": "unmodified_default_gain_seek",
+      "runs": 1,
+      "applied_pause": 0,
+      "failed_pause": 0,
+      "captures_matching_all_8192_target_frames": 1,
+      "seek_cli_round_trip_ms": [
+        99.241,
+        99.241
+      ],
+      "first_nonzero_target_after_resume_or_seek_request_ms": [
+        165.184,
+        165.184
+      ]
+    },
+    {
+      "case": "unmodified_default_gain_seek_pause",
+      "runs": 1,
+      "applied_pause": 0,
+      "failed_pause": 1,
+      "captures_matching_all_8192_target_frames": 0,
+      "seek_cli_round_trip_ms": [
+        147.259,
+        147.259
+      ],
+      "pause_cli_round_trip_ms": [
+        72.224,
+        72.224
+      ]
+    },
+    {
+      "case": "unmodified_unity_seek",
+      "runs": 2,
+      "applied_pause": 0,
+      "failed_pause": 0,
+      "captures_matching_all_8192_target_frames": 2,
+      "seek_cli_round_trip_ms": [
+        118.603,
+        125.3
+      ],
+      "first_nonzero_target_after_resume_or_seek_request_ms": [
+        163.887,
+        170.53
+      ]
+    },
+    {
+      "case": "unmodified_unity_seek_pause",
+      "runs": 2,
+      "applied_pause": 0,
+      "failed_pause": 2,
+      "captures_matching_all_8192_target_frames": 0,
+      "seek_cli_round_trip_ms": [
+        115.132,
+        115.139
+      ],
+      "pause_cli_round_trip_ms": [
+        65.114,
+        77.445
+      ]
+    },
+    {
+      "case": "prime_1024_unity_seek",
+      "runs": 1,
+      "applied_pause": 0,
+      "failed_pause": 0,
+      "captures_matching_all_8192_target_frames": 1,
+      "seek_cli_round_trip_ms": [
+        117.41,
+        117.41
+      ],
+      "first_nonzero_target_after_resume_or_seek_request_ms": [
+        187.752,
+        187.752
+      ]
+    },
+    {
+      "case": "prime_1024_unity_seek_pause_resume",
+      "runs": 2,
+      "applied_pause": 2,
+      "failed_pause": 0,
+      "captures_matching_all_8192_target_frames": 2,
+      "seek_cli_round_trip_ms": [
+        116.2,
+        144.421
+      ],
+      "pause_cli_round_trip_ms": [
+        71.123,
+        90.733
+      ],
+      "pause_return_to_resume_request_ms": [
+        679.008,
+        683.686
+      ],
+      "resume_cli_round_trip_ms": [
+        139.796,
+        164.872
+      ],
+      "first_nonzero_target_after_resume_or_seek_request_ms": [
+        148.41,
+        156.639
+      ]
+    },
+    {
+      "case": "prime_2048_unity_seek",
+      "runs": 2,
+      "applied_pause": 0,
+      "failed_pause": 0,
+      "captures_matching_all_8192_target_frames": 2,
+      "seek_cli_round_trip_ms": [
+        119.481,
+        119.64
+      ],
+      "first_nonzero_target_after_resume_or_seek_request_ms": [
+        220.354,
+        221.339
+      ]
+    },
+    {
+      "case": "prime_2048_unity_seek_pause_resume",
+      "runs": 3,
+      "applied_pause": 3,
+      "failed_pause": 0,
+      "captures_matching_all_8192_target_frames": 3,
+      "seek_cli_round_trip_ms": [
+        115.106,
+        130.489
+      ],
+      "pause_cli_round_trip_ms": [
+        60.271,
+        65.106
+      ],
+      "pause_return_to_resume_request_ms": [
+        681.298,
+        694.617
+      ],
+      "resume_cli_round_trip_ms": [
+        130.555,
+        164.326
+      ],
+      "first_nonzero_target_after_resume_or_seek_request_ms": [
+        157.74,
+        178.368
+      ]
+    }
+  ],
+  "limits": [
+    "Latency pairs give observed extrema on one software output. The marker at frame zero of the unity gain ramp quantizes to silence. Timing uses the first nonzero target sample.",
+    "The CLI status is the transport contract read by the desktop. This experiment did not open a SwiftUI window, measure acoustic output or exercise a physical DAC, DSP graph, format conversion or an active network source.",
+    "The first observer quit the private owner immediately after seeing natural Idle. Three play processes then reported disconnected. The repeated unity controls and both priming configurations waited for normal player exit before quit and exited zero.",
+    "The probe qualified the window before any source was accepted. It does not choose the Pause behavior after source admission, establish a portable lead, qualify the throwaway code for release or change the distributed player."
+  ]
+}
