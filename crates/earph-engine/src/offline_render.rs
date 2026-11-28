@@ -1,5 +1,7 @@
 // ABOUTME: Captures explicit local graph processing without opening a native output device.
 // ABOUTME: Preserves partial evidence and separates source, DSP, file acceptance, and actual bytes.
+#[path = "offline_graph_test.rs"]
+mod playback_test;
 use crate::stream_render::{PreparedStreamRender, SourceSpan, StreamRenderConfig};
 use earph_core::{
     EngineError, ErrorCode,
@@ -12,6 +14,7 @@ use earph_dsp::{
     NodeKind, ProcessingPolicy, compile_stream, stream::StreamBudget,
 };
 use earph_media::LocalFile;
+pub use playback_test::run_public_graph_test;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -27,7 +30,7 @@ use std::{
 const LIMIT: u64 = 256 << 20;
 const FIXED_BYTES: u64 = 16 << 20;
 const GRAPH_BYTES: u64 = 128 << 10;
-pub const USAGE: &str = "render-graph --graph GRAPH_JSON --output NEW_DIR --sample-format signed16|signed24|signed32 --gain-db DB --ramp-frames N --quantum N [--runtime PRIVATE_ASSET_DIR] [--] INPUT...";
+pub const USAGE: &str = "render-graph --graph GRAPH_JSON --output NEW_DIR --sample-format signed16|signed24|signed32 --gain-db DB --ramp-frames N --quantum N [--runtime PRIVATE_ASSET_DIR] [--] INPUT...\n       render-graph --playback-test branch-impulse-v1 --output NEW_DIR";
 const IO: EngineError = EngineError::new(
     ErrorCode::OutputFault,
     "offline capture or report I/O failed",
@@ -41,11 +44,11 @@ const BUDGET: EngineError = EngineError::new(
     "offline render exceeds its bounded resource allowance",
 );
 
-pub struct RenderGraphOptions {
-    pub graph: PathBuf,
+pub struct RenderGraphOptions<Input = PathBuf> {
+    pub graph: Input,
     pub output: PathBuf,
     pub runtime: Option<PathBuf>,
-    pub inputs: Vec<PathBuf>,
+    pub inputs: Vec<Input>,
     pub sample_format: PcmRepresentation,
     pub gain_db: f64,
     pub ramp_frames: u32,
@@ -259,8 +262,11 @@ fn graph(path: &Path) -> Result<GraphDocument, OfflineRenderError> {
     if bytes.len() as u64 > GRAPH_BYTES {
         return Err(BUDGET.into());
     }
+    decode_graph(&bytes)
+}
+fn decode_graph(bytes: &[u8]) -> Result<GraphDocument, OfflineRenderError> {
     let graph: GraphDocument =
-        serde_json::from_slice(&bytes).map_err(|error| OfflineRenderError::Engine {
+        serde_json::from_slice(bytes).map_err(|error| OfflineRenderError::Engine {
             error: INVALID,
             location: earph_core::graph::GraphEntryLocation::from_json_error(&error),
         })?;
@@ -328,6 +334,18 @@ fn output_format(
 /// A single repair preserves prior report bytes before changing the owned report.
 /// Arbitrary I/O faults can prevent repair; inspect its failure stage rather than assuming disk/stdout agreement.
 pub fn render_graph(options: &RenderGraphOptions) -> OfflineGraphReport {
+    render_sources(
+        options,
+        |path| graph(path),
+        |path, epochs| LocalFile::open(path, epochs),
+    )
+}
+
+fn render_sources<Input>(
+    options: &RenderGraphOptions<Input>,
+    graph: impl FnOnce(&Input) -> Result<GraphDocument, OfflineRenderError>,
+    source: impl Fn(&Input, Epochs) -> Result<LocalFile, EngineError>,
+) -> OfflineGraphReport {
     let mut report = OfflineGraphReport::default();
     let mut capture = None;
     let mut owned_directory = false;
@@ -359,7 +377,7 @@ pub fn render_graph(options: &RenderGraphOptions) -> OfflineGraphReport {
             session: 1,
             stream: 1,
         };
-        let mut first = Some(LocalFile::open(&options.inputs[0], epochs)?);
+        let mut first = Some(source(&options.inputs[0], epochs)?);
         let input_format = first.as_ref().ok_or(INVALID)?.format();
         let native_format = output_format(&document, options.sample_format)?;
         let mut gain = GainRamp::new(native_format)?;
@@ -428,7 +446,7 @@ pub fn render_graph(options: &RenderGraphOptions) -> OfflineGraphReport {
                 let mut source = if index == 0 {
                     first.take().ok_or(INVALID)?
                 } else {
-                    LocalFile::open(path, epochs)?
+                    source(path, epochs)?
                 };
                 if source.format() != input_format {
                     return Err(EngineError::new(

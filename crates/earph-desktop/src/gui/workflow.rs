@@ -206,12 +206,12 @@ pub(super) struct ProfileViews {
 }
 enum FileWorker {
     Correction(CorrectionWorker),
-    PlaybackTest(LocalFileWorker<Box<earph_core::diagnostics::PlaybackTestResult>>),
+    PlaybackTest(LocalFileWorker<Box<earph_core::diagnostics::ReviewedPlaybackTest>>),
     Package(LocalFileWorker<PackageRead>, Option<Command>),
 }
 enum FileResult {
     Correction(Result<CorrectionPreview, String>),
-    PlaybackTest(Result<Box<earph_core::diagnostics::PlaybackTestResult>, String>),
+    PlaybackTest(Result<Box<earph_core::diagnostics::ReviewedPlaybackTest>, String>),
     Package(Result<PackageRead, String>, Option<Command>),
 }
 impl FileWorker {

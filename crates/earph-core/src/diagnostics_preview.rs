@@ -53,14 +53,29 @@ impl PlaybackTestResult {
         Ok(())
     }
 }
+/// One explicitly selected offline result. Both payloads reject fields outside their schema.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ReviewedPlaybackTest {
+    Pcm(PlaybackTestResult),
+    Graph(GraphPlaybackTestResult),
+}
+impl ReviewedPlaybackTest {
+    pub fn validate(&self) -> Result<(), EngineError> {
+        match self {
+            Self::Pcm(test) => test.validate(),
+            Self::Graph(test) => test.validate(),
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TestInventory {
     NotAttached,
-    ReviewedOfflineRender(Box<PlaybackTestResult>),
+    ReviewedOfflineRender(Box<ReviewedPlaybackTest>),
 }
 impl TestInventory {
-    pub fn playback_test(&self) -> Option<&PlaybackTestResult> {
+    pub fn playback_test(&self) -> Option<&ReviewedPlaybackTest> {
         match self {
             Self::NotAttached => None,
             Self::ReviewedOfflineRender(result) => Some(result),

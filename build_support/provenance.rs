@@ -41,6 +41,8 @@ pub const HARNESS_INPUTS: &[&str] = &[
     "scripts/check-macos-desktop",
     "docs/requirements.json",
     "docs/dependency-licenses",
+    "docs/evidence/dsp/offline-20261124/branch-merge.graph.json",
+    "docs/evidence/dsp/offline-20261124/impulse.wav",
     "fixtures/audio/manifest.json",
     "build_support/provenance.rs",
     "crates/earph-engine/build.rs",
@@ -71,6 +73,8 @@ pub const ENGINE_INPUTS: &[&str] = &[
     "crates/earph-dsp/Cargo.toml",
     "crates/earph-dsp/src",
     "docs/dependency-licenses",
+    "docs/evidence/dsp/offline-20261124/branch-merge.graph.json",
+    "docs/evidence/dsp/offline-20261124/impulse.wav",
 ];
 
 fn git_output(root: &Path, args: &[&str]) -> Option<String> {

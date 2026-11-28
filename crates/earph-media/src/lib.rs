@@ -30,7 +30,7 @@ use symphonia::core::{
     codecs::audio::AudioDecoder,
     common::Limit,
     formats::{FormatReader, SeekMode, SeekTo, TrackType, probe::Hint},
-    io::MediaSourceStream,
+    io::{MediaSource, MediaSourceStream},
     meta::MetadataOptions,
     units::{TimeBase, Timestamp},
 };
@@ -74,7 +74,22 @@ enum ReadState {
 impl LocalFile {
     pub fn open(path: &Path, epochs: Epochs) -> Result<Self, EngineError> {
         let (file, wave_labels) = admission::open(path)?;
-        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        Self::decode_source(Box::new(file), wave_labels, epochs)
+    }
+
+    /// Decode an embedded fixture with the same container limits as a local file.
+    pub fn from_embedded(bytes: &'static [u8], epochs: Epochs) -> Result<Self, EngineError> {
+        let mut source = std::io::Cursor::new(bytes);
+        let labels = admission::admit(&mut source, bytes.len() as u64)?;
+        Self::decode_source(Box::new(source), labels, epochs)
+    }
+
+    fn decode_source(
+        source: Box<dyn MediaSource>,
+        wave_labels: LocalTrackLabels,
+        epochs: Epochs,
+    ) -> Result<Self, EngineError> {
+        let stream = MediaSourceStream::new(source, Default::default());
         let metadata = MetadataOptions::default()
             .limit_tag_bytes(Limit::Maximum(MAX_TAG_BYTES))
             .limit_visual_bytes(Limit::Maximum(0));

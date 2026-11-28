@@ -17,7 +17,7 @@ pub(super) struct Views {
     pub directory: String,
     pub include_playback_test: bool,
     pub selection_revision: u64,
-    pub playback_test: Option<Box<PlaybackTestResult>>,
+    pub playback_test: Option<Box<ReviewedPlaybackTest>>,
     pub pending_preview: Option<RequestId>,
     playback_test_path: String,
     inspection_sha256: String,
@@ -166,13 +166,13 @@ impl Views {
 
 pub(super) fn read_playback_test(
     path: String,
-) -> Result<super::profile_files::LocalFileWorker<Box<PlaybackTestResult>>, String> {
+) -> Result<super::profile_files::LocalFileWorker<Box<ReviewedPlaybackTest>>, String> {
     super::profile_files::LocalFileWorker::start("playback test result", move |cancel| {
         super::profile_files::check(cancel)?;
         let bytes =
             earph_media::correction_text::read_correction_file(std::path::Path::new(&path), 4096)
                 .map_err(|_| "Choose a regular playback-test.json result no larger than 4 KiB")?;
-        let result: PlaybackTestResult = serde_json::from_slice(&bytes)
+        let result: ReviewedPlaybackTest = serde_json::from_slice(&bytes)
             .map_err(|_| "This file does not contain an Earph playback test result")?;
         result
             .validate()

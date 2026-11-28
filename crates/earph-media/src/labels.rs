@@ -1,10 +1,7 @@
 // ABOUTME: Reads listener-facing title and artist from the admitted container's metadata.
 // ABOUTME: Prefers tags on the selected audio track and falls back to media-wide tags.
 use earph_core::queue::LocalTrackLabels;
-use std::{
-    fs::File,
-    io::{self, BufReader, Read},
-};
+use std::io::{self, BufReader, Read};
 use symphonia::core::meta::{
     Metadata, MetadataBuilder, MetadataInfo, StandardTag, Tag, well_known::METADATA_ID_WAVE,
 };
@@ -41,7 +38,7 @@ pub(super) fn read(
 
 /// Symphonia 0.6.1 reads WAVE INFO but omits it from the returned reader's metadata log.
 pub(super) fn wave_info(
-    file: &mut File,
+    file: &mut impl Read,
     size: u64,
     fields_left: &mut usize,
     labels: &mut LocalTrackLabels,

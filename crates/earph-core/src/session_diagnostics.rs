@@ -719,7 +719,7 @@ impl Session {
         &mut self,
         id: &RequestId,
         now_ns: u64,
-        playback_test: Option<&PlaybackTestResult>,
+        playback_test: Option<&ReviewedPlaybackTest>,
     ) -> Result<(), EngineError> {
         if self
             .diagnostics

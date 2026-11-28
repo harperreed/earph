@@ -74,7 +74,11 @@ struct DiagnosticExportView: View {
                     let result = diagnostic["playback_test"]
                     if let frames = result["output_frames"].uint, let total = result["fixture_frames"].uint {
                         let outcome = result["outcome"].string == "passed" ? "Passed" : "Failed"
-                        Text("\(outcome) · \(frames) of \(total) frames at the engine output")
+                        if result["fixture"].string == "branch_impulse_v1" {
+                            Text("Public graph test · \(outcome) · \(total) input frames · \(frames) output frames")
+                        } else {
+                            Text("\(outcome) · \(frames) of \(total) frames at the engine output")
+                        }
                         ExactObservation("Selected playback test result", value: result)
                     }
                 }

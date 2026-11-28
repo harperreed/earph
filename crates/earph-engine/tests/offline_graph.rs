@@ -943,3 +943,129 @@ fn malformed_graph_entries_report_their_index_without_copying_input() {
         assert!(!String::from_utf8(output.stdout).unwrap().contains(private));
     }
 }
+
+#[test]
+fn public_graph_playback_test_uses_the_compiled_graph_and_reread_capture() {
+    let root = directory();
+    let command = |output: &Path| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_earph-engine"));
+        command
+            .args([
+                "render-graph",
+                "--playback-test",
+                "branch-impulse-v1",
+                "--output",
+            ])
+            .arg(output);
+        command
+    };
+    let mut prior: Option<Value> = None;
+    for name in ["one", "earph-graph-test"] {
+        let output = root.join(name);
+        let run = if let Some(result) = &prior {
+            let recipe = result["replay_command"].as_str().unwrap();
+            let mut arguments = recipe.split_ascii_whitespace();
+            assert_eq!(arguments.next(), Some("earph-engine"));
+            Command::new(env!("CARGO_BIN_EXE_earph-engine"))
+                .current_dir(&root)
+                .args(arguments)
+                .output()
+                .unwrap()
+        } else {
+            command(&output).output().unwrap()
+        };
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stdout)
+        );
+        let result: Value = serde_json::from_slice(&run.stdout).unwrap();
+        assert_eq!(
+            result,
+            serde_json::from_slice::<Value>(&fs::read(output.join("playback-test.json")).unwrap())
+                .unwrap()
+        );
+        let report: Value =
+            serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
+        let capture = fs::read(output.join("capture.pcm")).unwrap();
+        assert_eq!(result["fixture"], "branch_impulse_v1");
+        assert_eq!(
+            result["replay_command"],
+            "earph-engine render-graph --playback-test branch-impulse-v1 --output earph-graph-test"
+        );
+        assert_eq!(result["outcome"], "passed");
+        assert_eq!(result["fixture_frames"], 8);
+        assert_eq!(result["output_frames"], 11);
+        assert_eq!(result["output_frames"], report["capture_frames"]);
+        assert_eq!(result["compiled_graph_sha256"], report["graph_hash"]);
+        assert_eq!(result["capture_sha256"], report["capture_sha256"]);
+        let actual = earph_core::profiles::ProfileObjectHash::digest(&capture);
+        assert_eq!(result["capture_sha256"], actual.as_str());
+        assert_eq!(
+            result["producer_build"]["record"]["producer"],
+            "engine_package"
+        );
+        assert!(!result.to_string().contains(root.to_str().unwrap()));
+        if let Some(earlier) = prior.replace(result.clone()) {
+            assert_eq!(earlier, result);
+        }
+    }
+    let mut result = prior.unwrap();
+    let mut session = earph_core::session::Session::new(
+        earph_core::ids::ZoneId::new("test-zone").unwrap(),
+        Default::default(),
+    );
+    let mut preview = |id: &str, result: &Value| {
+        let envelope = serde_json::from_value(json!({
+            "schema_version":1, "request_id":id, "zone_id":"test-zone",
+            "owner_id":null, "session_id":null, "expected_revision":null,
+            "payload":{"method":"diagnostics.preview","playback_test":result}
+        }))
+        .unwrap();
+        serde_json::to_value(session.submit(envelope)).unwrap()
+    };
+    let check_bundle = |reply: Value, result: &Value| {
+        let bytes = reply["result"]["value"]["report"]["bytes"]
+            .as_str()
+            .unwrap();
+        let bundle: Value = serde_json::from_str(bytes).unwrap();
+        assert_eq!(&bundle["test_inventory"]["reviewed_offline_render"], result);
+        assert_eq!(bundle["reproduction"], "incomplete");
+    };
+    check_bundle(preview("pass", &result), &result);
+    result["capture_sha256"] = json!("0".repeat(64));
+    let refused = preview("false-pass", &result);
+    assert_eq!(refused["status"], "rejected");
+    assert!(refused["result"].is_null());
+    result["outcome"] = json!("mismatch");
+    check_bundle(preview("mismatch", &result), &result);
+    let mut injected = result.clone();
+    injected["replay_command"] = json!("an arbitrary command");
+    assert!(
+        serde_json::from_value::<earph_core::control::Command>(
+            json!({"method":"diagnostics.preview","playback_test":injected})
+        )
+        .is_err()
+    );
+    result["node_name"] = json!("private authored name");
+    assert!(
+        serde_json::from_value::<earph_core::control::Command>(
+            json!({"method":"diagnostics.preview","playback_test":result})
+        )
+        .is_err()
+    );
+    let invalid = root.join("invalid");
+    let run = command(&invalid)
+        .args(["--graph", "private.json"])
+        .output()
+        .unwrap();
+    assert!(!run.status.success());
+    assert!(!invalid.exists());
+    assert!(
+        !command(&root.join("one"))
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+}
