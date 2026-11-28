@@ -461,7 +461,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             .ok_or(BUDGET)? as u64;
         let retained_audio_bytes = Self::retained_audio_bytes(
             source_bytes,
-            &*output,
+            output.audio_storage_bytes()?,
             format,
             config.period_frames.into(),
         )?;
@@ -544,14 +544,13 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     fn retained_audio_bytes(
         source_bytes: u64,
-        output: &dyn Output,
+        native_bytes: u64,
         format: PcmFormat,
         period_frames: u64,
     ) -> Result<std::num::NonZeroU64, EngineError> {
-        let native = output.audio_storage_bytes()?;
         let period = format.storage_bytes(period_frames)? as u64;
         source_bytes
-            .checked_add(native)
+            .checked_add(native_bytes)
             .and_then(|n| n.checked_add(period))
             .and_then(std::num::NonZeroU64::new)
             .ok_or(BUDGET)
@@ -561,7 +560,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.backend = self.output.observation().map(Arc::new);
         self.published.retained_audio_bytes = Some(Self::retained_audio_bytes(
             self.source_bytes,
-            &*self.output,
+            self.output.audio_storage_bytes()?,
             self.period.header().format,
             self.period.capacity_frames() as u64,
         )?);
@@ -1060,13 +1059,33 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         let held = self.held_scheduled_frames().ok().flatten().unwrap_or(0);
         self.output_discarded_frames += held;
         let period_frames = self.period.capacity_frames();
-        let old_staging = Self::retained_audio_bytes(
-            0,
-            self.output.as_ref(),
-            self.period.header().format,
-            period_frames as u64,
-        )?;
+        let old_format = self.period.header().format;
+        let old_native = self.output.audio_storage_bytes()?;
+        let old_staging =
+            Self::retained_audio_bytes(0, old_native, old_format, period_frames as u64)?;
+        // The stopped backend still owns its staging while both output periods overlap.
+        let admit = |native_bytes| -> Result<_, EngineError> {
+            let retained = Self::retained_audio_bytes(
+                self.source_bytes,
+                native_bytes,
+                format,
+                period_frames as u64,
+            )?;
+            let peak = self
+                .settings
+                .snapshot
+                .profile_storage_bytes
+                .checked_add(retained.get())
+                .and_then(|bytes| bytes.checked_add(old_staging.get()))
+                .ok_or(BUDGET)?;
+            MemoryBudget::default().admit(usize::try_from(peak).map_err(|_| BUDGET)?)?;
+            Ok(retained)
+        };
         let config = self.settings.snapshot.output.as_ref().ok_or(FAILED)?;
+        let estimate =
+            crate::graph::replacement_staging_bytes(config, old_native, old_format, format)
+                .ok_or(BUDGET)?;
+        admit(estimate)?;
         self.output.stop()?;
         if self.flags.cancel.load(Ordering::Acquire) {
             return Ok(());
@@ -1082,21 +1101,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         }
         #[cfg(all(test, target_os = "linux"))]
         let output = super::sendspin_tests::underrun_seam(output);
-        let retained = Self::retained_audio_bytes(
-            self.source_bytes,
-            output.as_ref(),
-            format,
-            period_frames as u64,
-        )?;
-        // The stopped backend still owns its staging while both output periods overlap.
-        let peak = self
-            .settings
-            .snapshot
-            .profile_storage_bytes
-            .checked_add(retained.get())
-            .and_then(|bytes| bytes.checked_add(old_staging.get()))
-            .ok_or(BUDGET)?;
-        MemoryBudget::default().admit(usize::try_from(peak).map_err(|_| BUDGET)?)?;
+        let retained = admit(output.audio_storage_bytes()?)?;
         let period = PcmBlock::prepare(
             format,
             period_frames,

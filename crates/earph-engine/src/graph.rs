@@ -5,6 +5,7 @@ use crate::render::{PreparedRender, RenderError, RenderResources};
 use earph_core::{
     EngineError, ErrorCode,
     audio::{MemoryBudget, PcmFormat, PcmRepresentation},
+    control::{OutputBackend, OutputConfiguration, OutputRoute},
     graph::{GraphProcessingRequest, NodeKind, PreservationDecision},
     graph_control::{
         GraphBinding, GraphDiagnostic, GraphIntent, GraphJobRequest, GraphPreview,
@@ -822,24 +823,9 @@ fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphD
         .map_or(0, |b| b.audio_storage_bytes);
     let current_native = request.active_native_format.unwrap_or(source);
     // Both native wrappers retain their Rust-owned staging across stop while opening a replacement.
-    let backend_audio_bytes = if native == current_native {
-        current_backend_bytes
-    } else {
-        let frame_bytes = |format: PcmFormat| {
-            let width = if output.backend == earph_core::control::OutputBackend::CoreAudio
-                && output.route == earph_core::control::OutputRoute::System
-            {
-                4 // AudioQueue consumes Float32 on this route.
-            } else {
-                format.representation().bytes()
-            };
-            (format.channels().count() * width) as u64
-        };
-        current_backend_bytes
-            .checked_mul(frame_bytes(native))
-            .ok_or(RESOURCE)?
-            .div_ceil(frame_bytes(current_native))
-    };
+    let backend_audio_bytes =
+        replacement_staging_bytes(output, current_backend_bytes, current_native, native)
+            .ok_or(RESOURCE)?;
     let backend_audio_peak_bytes = if native != current_native
         || output.backend == earph_core::control::OutputBackend::CoreAudio
     {
@@ -1498,6 +1484,32 @@ impl GraphMemoryLimits {
         }
         diagnostic
     }
+}
+
+/// Estimate the replacement adapter's staging from its current allocation and the native frame widths.
+pub(crate) fn replacement_staging_bytes(
+    config: &OutputConfiguration,
+    current_bytes: u64,
+    current: PcmFormat,
+    replacement: PcmFormat,
+) -> Option<u64> {
+    if current == replacement {
+        return Some(current_bytes);
+    }
+    let frame_bytes = |format: PcmFormat| {
+        let width =
+            if config.backend == OutputBackend::CoreAudio && config.route == OutputRoute::System {
+                4 // AudioQueue consumes Float32 on this route.
+            } else {
+                format.representation().bytes()
+            };
+        (format.channels().count() * width) as u64
+    };
+    Some(
+        current_bytes
+            .checked_mul(frame_bytes(replacement))?
+            .div_ceil(frame_bytes(current)),
+    )
 }
 
 fn graph_memory_remaining(

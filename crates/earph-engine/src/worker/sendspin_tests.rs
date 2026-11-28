@@ -1145,11 +1145,19 @@ fn a_precision_change_keeps_the_server_mute_and_both_gain_stages() {
 
 #[test]
 fn a_precision_change_charges_the_overlapping_native_staging() {
-    if isolate("worker::sendspin_tests::a_precision_change_charges_the_overlapping_native_staging")
-        .is_none()
-    {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_precision_change_charges_the_overlapping_native_staging",
+    ) else {
         return;
-    }
+    };
+    // The file plugin gives each open a numbered capture when truncation is disabled.
+    let path = directory.join("alsa.conf");
+    let alsa = fs::read_to_string(&path).unwrap();
+    fs::write(
+        path,
+        alsa.replace("format raw", "format raw truncate false"),
+    )
+    .unwrap();
     let mut config = settings("capture");
     let mut bench = Bench::start(config.clone());
     let mut peer = streaming_peer(&bench);
@@ -1175,6 +1183,8 @@ fn a_precision_change_charges_the_overlapping_native_staging() {
         assert_eq!(error, None);
     }
     assert_eq!(bench.retire(), Some(DriverError::Cancelled));
+    assert!(directory.join("capture.pcm").exists());
+    assert!(!directory.join("capture.pcm.0001").exists());
 }
 
 #[test]
