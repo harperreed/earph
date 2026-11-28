@@ -64,12 +64,12 @@ The reopened output counts from zero in the new epoch.
 The closed output's facts leave the state with the old epoch, and its late events are stale.
 A same-format join advances no epoch.
 
-For standard local playback on macOS, Earph uses an Audio Unit when the selected output supports the track’s rate, layout and buffer size.
-Pause waits for a silent output buffer. Resume starts with the next source frame and applies the usual gain ramp.
-Signal shows the Core Audio client format and identifies the Audio Unit when active.
+For standard local playback on macOS, Earph can use an Audio Unit when the output supports the track’s rate, layout and buffer size.
+Pause waits for a silent output buffer. Resume starts at the next source frame and applies the configured gain ramp.
+Signal shows the Core Audio client format and identifies the output callback when active.
 
-Other System outputs use AudioQueue. An uncapped local profile can start that queue with silence while its clock settles.
-Earph counts only source frames toward the track position. Explicit frame limits exclude the added startup silence.
+If the output needs rate conversion, or the profile sets a frame ceiling, Earph uses AudioQueue.
+An uncapped AudioQueue can start with silence while its clock settles. Earph counts only source frames toward the track position.
 When the track format changes, the listener also hears silence while the device closes and opens.
 The Engine does not measure that time, and a DAC can add its own relock time.
 No fade runs: each track keeps its exact samples.
