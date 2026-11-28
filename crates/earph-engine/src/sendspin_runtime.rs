@@ -729,8 +729,9 @@ impl Connection {
         let domain = MonotonicDomain::new(generation).map_err(driver_code)?;
         let policy = TimePolicy::new(250_000, 10_000_000, 60_000_000)
             .map_err(|_| ErrorCode::InternalFault)?;
-        let support =
-            PlayerSupport::new(BUFFER_CAPACITY).map_err(|_| ErrorCode::ResourceBudgetExceeded)?;
+        let support = PlayerSupport::new(BUFFER_CAPACITY)
+            .map_err(|_| ErrorCode::ResourceBudgetExceeded)?
+            .with_pcm24();
         // A one millisecond join wait keeps each retirement poll inside the owner loop's own tick.
         let limits = DriverLimits {
             retire_ms: 1,

@@ -84,7 +84,11 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 18] = [
+                let cases: [(&str, fn()); 19] = [
+                    (
+                        "negotiated_precision_preserves_each_native_sample",
+                        negotiated_precision_preserves_each_native_sample,
+                    ),
                     (
                         "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
                         upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
@@ -1434,6 +1438,54 @@ mod linux {
         drop(peer);
         bench.shutdown();
         bench.assert_capture_is_exact(pad);
+    }
+    fn negotiated_precision_preserves_each_native_sample() {
+        let bench = Bench::gated(true);
+        let mut peer = bench.connect("wire-depth");
+        let mut sent = Vec::new();
+        let mut submitted = 0;
+        for (depth, pcm) in [
+            (16, vec![0x11, 0x23, 0x22, 0xf4]),
+            (24, vec![0x01, 0x23, 0x45, 0xff, 0xdc, 0xba]),
+            (16, vec![0x43, 0x32, 0x87, 0xcd]),
+        ] {
+            peer.start_stream_at_depth(depth);
+            let samples = pcm.repeat(CHUNK_FRAMES);
+            peer.send_chunk(peer.server_now_us() + 200_000, &samples);
+            sent.push(samples);
+            submitted += CHUNK_FRAMES as u64;
+            let representation = format!("signed{depth}");
+            bench.serve(
+                &mut peer,
+                "the owner submits the negotiated precision",
+                |bench| {
+                    let state = bench.state();
+                    let playback = &state["sendspin_playback"];
+                    let timing = &playback["timing"];
+                    state["session_id"] == "wire-depth"
+                        && playback["received_format"]["format"]["representation"] == representation
+                        && playback["output_format"]["format"]["representation"] == representation
+                        && playback["submitted_frames"].as_u64().unwrap()
+                            == submitted
+                                + timing["inserted_silence_frames"].as_u64().unwrap()
+                                + timing["idle_silence_frames"].as_u64().unwrap()
+                },
+            );
+            peer.end_stream();
+            bench.serve(&mut peer, "the owner retires this stream", |bench| {
+                bench.state()["sendspin_playback"]["received_format"]["format"].is_null()
+            });
+        }
+        drop(peer);
+        let capture = bench.capture();
+        let mut remaining = capture.as_slice();
+        for samples in sent {
+            let at = remaining
+                .windows(samples.len())
+                .position(|w| w == samples)
+                .expect("native capture must contain the complete exact PCM span in stream order");
+            remaining = &remaining[at + samples.len()..];
+        }
     }
     fn plays_the_stream_and_reports_unqualified_timing() {
         let mut bench = Bench::launch(server_public());
