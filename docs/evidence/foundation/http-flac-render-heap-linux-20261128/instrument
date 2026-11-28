@@ -1,0 +1,39 @@
+#!/usr/bin/env -S uv run --no-project python
+# ABOUTME: Instruments complete HTTP FLAC render steps in an archived engine checkout.
+# ABOUTME: Labels progress publication and packet retirement without changing the audio path.
+import argparse
+import shutil
+from pathlib import Path
+
+
+def replace_once(source: str, anchor: str, replacement: str) -> str:
+    if source.count(anchor) != 1:
+        raise SystemExit(f"Expected one instrumentation site for {anchor!r}")
+    return source.replace(anchor, replacement)
+
+
+def instrument(checkout: Path) -> None:
+    worker = checkout / "crates/earph-engine/src/worker.rs"
+    source = replace_once(worker.read_text(), "mod local_progress;", "mod local_progress;\nmod heap_meter;")
+    signature = "    fn step(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {"
+    anchor = signature + "\n        self.waiting_for_source = false;"
+    wrapper = signature + "\n        heap_meter::step(self, events)\n    }\n"
+    source = replace_once(source, anchor, wrapper + anchor.replace("fn step(", "fn unmeasured_step("))
+    completed = "if self.current.offset == packet.header().frame_count as usize {\n"
+    source = replace_once(source, completed, completed + "                    heap_meter::RETIRED.set(true);\n")
+    worker.write_text(source)
+
+    network = worker.parent / "worker/network.rs"
+    source = network.read_text()
+    old = "        let observation = self.network_observation(counters, lifecycle);"
+    current = "                Event::NetworkProgress(self.network_sample(counters, lifecycle), ticket)"
+    anchor = old if old in source else current
+    source = replace_once(source, anchor, "                super::heap_meter::PROGRESS.set(true);\n" + anchor)
+    network.write_text(source)
+    shutil.copyfile(Path(__file__).with_name("measure.rs"), worker.parent / "worker/heap_meter.rs")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Instrument the archived HTTP FLAC render worker.")
+    parser.add_argument("checkout", type=Path)
+    instrument(parser.parse_args().checkout)
