@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-586a1953.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-23099843.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -19,7 +19,8 @@ If the engine disconnects, click **Reconnect**. The [native listener recovered i
 
 To pair a server, open **File → Music Assistant…**. Choose your keychain, enter the server address and click **Pair with Music Assistant**.
 In Music Assistant, open the Earph player’s setup and enter the six digits shown in Earph.
-The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-34a5678f.tar.gz) uses the same code and saves the pairing in your desktop keyring.
+After the server connects, Earph shows **Server playback**. When a track starts, open **Signal** to see its received format. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
+The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-d708956f.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
 Choose **File → Export Diagnostic Report…** to review and save a local report.
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
@@ -107,7 +108,7 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - The packaged Linux player paired through Music Assistant’s setup form. It joined the same server after restart with the selected output approved and playback muted. [Linux desktop pairing and Join](../../evidence/desktop/music-assistant-window-linux-20261128.json)
 
-- The Mac player paired with Music Assistant and joined as a player on a virtual output. The app cleared the code. Its window still showed Paused after the server connected. The test supplied the selected keychain and address. [Native pairing and Join](../../evidence/desktop/macos-first-use-pairing-20261128/package.json)
+- The Mac player paired with Music Assistant and joined as a player on a virtual output. The app cleared the code. The first pairing build still displayed Paused after Join. The current window shows Server playback while Music Assistant waits for a track. The test supplied the selected keychain and address. [Native pairing and Join](../../evidence/desktop/macos-first-use-pairing-20261128/package.json)
 
 - A Mac player answered discovery on its selected loopback interface. The reply identified the same player as its device description. A test with an independent controller on a physical Mac network remains open. [Mac discovery](../../evidence/network/macos-selected-ssdp-20261126/verification.json)
 
@@ -291,7 +292,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - Sendspin queue authority passed SRC-05 and AC-19. Music Assistant retained all three server entries across leave and rejoin. Earph kept the selected local entry. Linux GUI and CLI Next and Seek changed the server queue. [Server observations](../../evidence/network/ac19-linux-20261126/queue-authority-events.json)
 - The pinned player passed SRC-02 with Music Assistant 2.10.12. Music Assistant converted WAV and FLAC sources to Earph’s advertised stereo 48 kHz, 16-bit PCM. After reconnect, the capture contained silence followed by the new track. AC-16 still needs a change in negotiated stream format. [Discovery and playback](../../evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json)
-- Both desktops can join an already configured server from idle. The Linux GUI joined, left and rejoined Music Assistant. The Mac GUI showed the owner's refusal when no server was configured. Packaged first-run setup remains open. [Linux playback](../../evidence/desktop/configured-sendspin-join-linux-20261126.json) · [Mac owner response](../../evidence/desktop/configured-sendspin-join-macos-20261126.json)
+- Both desktops can join an already configured server from idle. The Linux GUI joined, left and rejoined Music Assistant. The Mac GUI showed the owner's refusal when no server was configured. The subsequent [packaged first-run checks](2026-11-26-music-assistant-first-use.md) cover enrollment from the desktop. [Linux playback](../../evidence/desktop/configured-sendspin-join-linux-20261126.json) · [Mac owner response](../../evidence/desktop/configured-sendspin-join-macos-20261126.json)
 - The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. The [cross-runtime regression](../../evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json) now passes. One owner kept the private output and its rival reported `SOURCE_BUSY`. ARCH-03 passed.
 - [Queue recovery](../../evidence/local-playback/ac09-linux-20261124/recovery-authorization.json) passed. A restored owner required matching consent and a separate Start before opening output.
 - [Swift and Kotlin](../../evidence/ffi/in-flight-cancellation-20261124.json) both cancelled a wait after the real owner applied the command. Exact replay recovered the receipt.
