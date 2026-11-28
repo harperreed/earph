@@ -1,0 +1,151 @@
+{
+  "date_utc": "2026-11-28",
+  "evidence_id": "macos-virtual-local-indexed-pcm-endurance-20261128",
+  "signal_index_verifier": {
+    "source": "frame-reference.c",
+    "source_sha256": "460bdc22cd2569515aca6b6e5cf54fd789c0e63f7320779d8775a2528fc87b68",
+    "preflight_index_controls": "On an eight-second real return, an inserted silence frame and a repeated frame each yielded exactly one mismatch at frame 5000."
+  },
+  "schema_version": 1,
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "source_commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+  "package_reference": "../../desktop/macos-sendspin-signal-20261127/package.json",
+  "platform": {
+    "hardware": "Apple M4 Max MacBook Pro",
+    "macos": "27.2.1",
+    "architecture": "arm64"
+  },
+  "scope": "Real-time local playback through one virtual Core Audio output and input on macOS. The comparison covers both channels of every returned frame between the first and last indexed samples.",
+  "observation": "The owner has no native underrun count or consumed-frame count on this route. The independent return can show exactly how many consecutive frames arrived in order. The physical speaker, DAC and listening path lie outside this observation.",
+  "started_utc": "2026-11-27T23:20:42.192173+00:00",
+  "final_observation_utc": "2026-11-28T01:20:48.202943+00:00",
+  "finished_utc": "2026-11-28T01:21:20.328714+00:00",
+  "target_s": 7200,
+  "elapsed_s": 7206.0279,
+  "elapsed_clock": "time.monotonic since applied unmute",
+  "logical_output": "Core Audio system route on the phoaudio virtual loopback, stereo 48000 Hz, fixed gain at unity",
+  "source": {
+    "encoding": "signed16 stereo PCM WAV, 48000 Hz",
+    "length_frames": 351360000,
+    "peak": 0.03125,
+    "sha256": "c74ce09d248216a203963c1128c1db207cd790d58519216fa7ba2f32a4e42a00",
+    "reference": "The left channel encodes each frame index modulo 1024. Right alternates the middle and high base-1024 digits. Each digit stores one plus its value."
+  },
+  "producer": "packaged Earph Native macOS arm64, source 3043ef610c21f3173262e54e5ed1829a03aae70e",
+  "engine_sha256": "8a86c906c9c527e52ae1fb7c4f1d11318e0de330c5d7d3f1471bd541da588b70",
+  "workload": "One 122-minute local track, DSP bypass, 2048-frame period, 32768-frame buffer. The Linux two-hour test used digital silence and direct ALSA. This Mac test used nonzero index samples and the Core Audio system route, with signed16 promoted to float32.",
+  "runtime": {
+    "client_format": {
+      "bytes_per_frame": 8,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "float32",
+      "sample_rate_hz": 48000.0
+    },
+    "device_format": {
+      "bytes_per_frame": 8,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "float32",
+      "sample_rate_hz": 48000.0
+    },
+    "state_samples": 240,
+    "fresh_metrics_reads": 13,
+    "session_epochs": {
+      "session": 1,
+      "stream": 0
+    },
+    "rss_kib": {
+      "metric": "owner_rss",
+      "first": 42208,
+      "last": 43680,
+      "minimum": 42208,
+      "maximum": 43680
+    },
+    "submitted": 345950208,
+    "consumed": null,
+    "consumption_basis": "audio_queue_sample_time_not_audible_position",
+    "native_underruns": {
+      "scope": "instrumentation_unavailable",
+      "unavailable_reason": "unsupported",
+      "value": null
+    },
+    "queue_depth_frames": {
+      "scope": "instrumentation_unavailable",
+      "unavailable_reason": "unsupported",
+      "value": null
+    },
+    "idle_after_stop": true,
+    "owner_exit": 0,
+    "deadline_misses": {
+      "metric": "worker_deadline_misses",
+      "first": 0,
+      "last": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    "cpu_load": {
+      "metric": "worker_cpu_load",
+      "first": 0.15547876454660278,
+      "last": 0.12877954508085238,
+      "minimum": 0.12193539451464226,
+      "maximum": 0.16383150000171076
+    }
+  },
+  "virtual_return": {
+    "capture_frames": 347279360,
+    "differing_frames": 0,
+    "first_differing_index": null,
+    "leading_zero_frames": 21504,
+    "longest_matching_run_frames": 345888768,
+    "nonzero_frames": 345888768,
+    "signal_span_frames": 345888768,
+    "trailing_zero_frames": 1369088,
+    "capture_exit": 0,
+    "reference_check_exit": 0,
+    "driver": {
+      "frames_written_delta": 347279360,
+      "frames_read_delta": 347279360,
+      "overruns_delta": 0,
+      "max_output_clients_seen": 2
+    },
+    "callback_timelines": {
+      "input": {
+        "callbacks": 678280,
+        "frames": 347279360,
+        "gaps": 0,
+        "overlaps": 0,
+        "implied_rate_hz": 48000.0
+      },
+      "output": {
+        "callbacks": 678280,
+        "frames": 347279360,
+        "gaps": 0,
+        "overlaps": 0,
+        "implied_rate_hz": 48000.0
+      }
+    },
+    "leading_and_trailing_samples": "digital silence before unmute and after Stop",
+    "after_output_clients": 0
+  },
+  "records_sha256": {
+    "capture.wav": "627cbaa1be5c3fd2c8450eac6e62ee7632f8c15f5f8b0699084e1324e0933ff2",
+    "times.csv": "44b27a7893d4261eb66789a7c6af1866e4bfbc075300d60b248ef7481ab1c823",
+    "samples.jsonl": "285f3be48a6691cafd102816511ce0657a3048c666416ccf5c8fd49fd600d5b9",
+    "samples.csv": "baf450b40cf27a487b5e78f75073afe36e61ba4adefe3477d8d596fd3180b055"
+  },
+  "pass_return": true,
+  "status": "partial",
+  "scope_status": "pass",
+  "bounded_observer": {
+    "state_and_rss_interval_s": 30,
+    "metrics_interval_s": 600,
+    "preflight_s": 8,
+    "sparse_reads": "First, every twentieth interval, then final. RSS reports the owner process only."
+  }
+}
