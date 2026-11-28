@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T05:50:16.234Z",
-  "headline": "Mac and Linux now explain when a track is missing.",
-  "focus": "On Linux, Stop can miss a mouse click or accessibility action during Resume. Stop worked after Playing appeared. The Linux check is running.",
+  "updated_at": "2026-11-28T06:00:18.638Z",
+  "headline": "Linux now keeps Stop and Mute in place during Resume.",
+  "focus": "All 13 tested mouse and accessibility actions stopped the intended session. The full Linux check is running.",
   "summary": "38 of 59 release requirements and 26 of 41 scenarios pass, including desktop controls, Music Assistant playback, profiles and recovery.",
   "task_states": {
     "T01": "done",
@@ -1868,8 +1868,8 @@
   ],
   "activity": [
     {
-      "title": "Missing tracks show File not found",
-      "detail": "Both packaged players kept the output muted and played a replacement track. The Mac also rejoined Music Assistant."
+      "title": "Linux Stop works across Resume",
+      "detail": "All 13 tested clicks and accessibility actions stopped the right session. No more audio frames followed. Both downloads also explain missing tracks."
     },
     {
       "title": "Desktop parity passed on Mac and Linux",
