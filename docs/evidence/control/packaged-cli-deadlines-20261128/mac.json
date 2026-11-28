@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-11-28T01:46:54.931153+00:00",
+  "os": "Darwin",
+  "os_version": "27.2.0",
+  "architecture": "arm64",
+  "binary_sha256": {
+    "earph": "25e07138d47e8eea10133aa595a003743993288bd18a97bb088596629f463d32",
+    "earph-engine": "209c55a2af42134f5466141c5f61936ee4f526c8535f7bc4c24164cc1dae4a56"
+  },
+  "held_replies": [
+    {
+      "client": "earph-engine",
+      "exit": 3,
+      "elapsed_ms": 1008.4,
+      "owner_applied_status": true,
+      "client_disconnected": true,
+      "code": "DEVICE_UNAVAILABLE"
+    },
+    {
+      "client": "earph",
+      "exit": 3,
+      "elapsed_ms": 1017.08,
+      "owner_applied_status": true,
+      "client_disconnected": true,
+      "code": "DEVICE_UNAVAILABLE"
+    }
+  ],
+  "states_equal_before_and_after_volume": true,
+  "software_gain_db": -37,
+  "idle_muted_no_route": true,
+  "unsupported_method": {
+    "exit": 1,
+    "code": "CAPABILITY_UNSUPPORTED"
+  },
+  "usage_exit": 2,
+  "unchanged_after_timeouts": true,
+  "owner_exit": 0,
+  "finished_at": "2026-11-28T01:46:58.082605+00:00"
+}

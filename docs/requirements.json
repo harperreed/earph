@@ -1533,7 +1533,8 @@
         "evidence/control/packaged-cli-controls-20261124.json",
         "evidence/control/packaged-cli-handshake-linux-20261124.json",
         "evidence/control/packaged-cli-handshake-macos-20261124.json",
-        "evidence/control/ac02-linux-20261125/control-transcripts.json"
+        "evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "evidence/control/packaged-cli-deadlines-20261128/qualification.json"
       ]
     },
     {

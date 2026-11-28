@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-11-28T01:46:23.110697+00:00",
+  "os": "Linux",
+  "os_version": "7.0.0-44-generic",
+  "architecture": "x86_64",
+  "binary_sha256": {
+    "earph": "a5f43dd1b38be6d97405e6ee378643d35f1ca774305464d1200c5e218ddb10d2",
+    "earph-engine": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332"
+  },
+  "held_replies": [
+    {
+      "client": "earph-engine",
+      "exit": 3,
+      "elapsed_ms": 1005.79,
+      "owner_applied_status": true,
+      "client_disconnected": true,
+      "code": "DEVICE_UNAVAILABLE"
+    },
+    {
+      "client": "earph",
+      "exit": 3,
+      "elapsed_ms": 1012.45,
+      "owner_applied_status": true,
+      "client_disconnected": true,
+      "code": "DEVICE_UNAVAILABLE"
+    }
+  ],
+  "states_equal_before_and_after_volume": true,
+  "software_gain_db": -37,
+  "idle_muted_no_route": true,
+  "unsupported_method": {
+    "exit": 1,
+    "code": "CAPABILITY_UNSUPPORTED"
+  },
+  "usage_exit": 2,
+  "unchanged_after_timeouts": true,
+  "owner_exit": 0,
+  "finished_at": "2026-11-28T01:46:26.176383+00:00"
+}

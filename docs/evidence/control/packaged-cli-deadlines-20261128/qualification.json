@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "evidence_id": "command-line-deadlines-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-04"
+  ],
+  "acceptance_ids": [],
+  "requirements": {
+    "CTL-04": "pass"
+  },
+  "commit": "97d1523d5e231a08018f0fa671b8933b004b8ed4",
+  "build_id": "209c55a2af42134f5466141c5f61936ee4f526c8535f7bc4c24164cc1dae4a56",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_dirty": false,
+  "environment": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "Private Unix control sockets",
+    "device_identity": "No audio device selected",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "79ed43d6500d2ed2a0198bd8de73a7363619e80210e61790ea869bb025c447d4"
+  ],
+  "graph_sha256": null,
+  "harness_version": "Earph 0.1.0 Mac preview and frozen Linux workspace clients. Python 3.13 held the replies from the real owners.",
+  "command": "uv run --offline --no-project --python 3.13 python qualify.py PATH_TO_PRODUCT_EXECUTABLES",
+  "started_at": "2026-11-28T01:46:23.110697+00:00",
+  "finished_at": "2026-11-28T01:46:58.082605+00:00",
+  "expected_result": "Both clients share one owner and expose scriptable state, distinct error codes and a bounded wait. Holding an applied status reply must release the client without changing owner state.",
+  "observed_result": {
+    "mac_package_sha256": "a9f959893f2b785fca7da6ef9413e2ba09248931e960f5019eca0237c5137b2a",
+    "linux_commit": "f04f596930b58aff90378b9a41d68f8937895614",
+    "linux_build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+    "shared_state": "The friendly and request CLIs returned identical JSON state before and after a software gain change in a muted, idle runtime.",
+    "errors": "Invalid usage exited 2. The raw unknown method exited 1 with CAPABILITY_UNSUPPORTED. Both held reads exited 3 with DEVICE_UNAVAILABLE.",
+    "held_reply_time_ms": {
+      "linux": [
+        1005.79,
+        1012.45
+      ],
+      "macos": [
+        1008.4,
+        1017.08
+      ]
+    },
+    "cleanup": "All four clients disconnected before the withheld reply. Both real owners remained queryable, then quit cleanly."
+  },
+  "artifacts": [
+    {
+      "path": "linux.json",
+      "bytes": 1057,
+      "sha256": "e72db288f49ac907998ed55e78316e1c43da2704acf78a447a15e4ca28e4e447"
+    },
+    {
+      "path": "mac.json",
+      "bytes": 1046,
+      "sha256": "a45e709489a15689fb9a355fbcac0510185282bca3e0770f54cabbe338eb050e"
+    },
+    {
+      "path": "qualify.py",
+      "bytes": 6210,
+      "sha256": "79ed43d6500d2ed2a0198bd8de73a7363619e80210e61790ea869bb025c447d4"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../../desktop/macos-native-live-signal-20261128/package.json",
+      "bytes": 5178,
+      "sha256": "04ed4f0fd096074d4868caa4e0e12400db15d45ee8da32170ceca11de24f01f5"
+    },
+    {
+      "path": "../../packaging/ubuntu-built-runtime-20261126/attachment.json",
+      "bytes": 8657,
+      "sha256": "b636f2685c6c3c49cc66426871842e3599b5fcc99be419b0b889f6e2b8dd916c"
+    },
+    {
+      "path": "../typed-owner-20261128/qualification.json",
+      "bytes": 2949,
+      "sha256": "0bbdbf3d3fe76de8b8f5c49e068631301311c7716390bb4706de01a41841d90b"
+    }
+  ],
+  "limitations": [
+    "The Mac clients came from the extracted private preview. The fresh Linux run used a clean workspace build. The separate Ubuntu package attachment used an earlier build.",
+    "The deadline bounds a local read. A timeout on a mutation can leave its application status unknown. This test withheld only a read response."
+  ]
+}

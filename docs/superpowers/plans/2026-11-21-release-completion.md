@@ -57,6 +57,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - Linux passed the workspace checks for live Sendspin filters and named listening profiles. The installer also recovered from interrupted upgrades in a disposable Linux guest. [Workspace and installer results](../../evidence/release/native-and-sendspin-candidate-linux-20261128.json)
 
+- The downloadable Mac player and the Linux build returned matching state through both command-line clients. With an owner reply held, every client returned a typed timeout in about one second. [Command-line deadline checks](../../evidence/control/packaged-cli-deadlines-20261128/qualification.json)
+
 - The CLI and local socket returned identical receipts for a saved profile and a failed package read. Retrying a queue edit kept one entry. A client that resumed after the first event received only the second. [Owner control checks](../../evidence/control/typed-owner-20261128/qualification.json)
 
 - Local WAV, AIFF and FLAC playback matched all 26,112 expected PCM bytes with internet sockets disabled. Another OS user could not edit the queue. The local diagnostics export matched its preview and omitted the private test values. [Offline listening and export](../../evidence/release/offline-listening-20261128/qualification.json)

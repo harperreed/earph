@@ -2316,6 +2316,10 @@
       {
         "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/control/packaged-cli-deadlines-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "CTL-05": [
