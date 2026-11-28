@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-01"
+  ],
+  "acceptance_ids": [
+    "AC-49"
+  ],
+  "source_commit": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "linux_sha256": "ca4bbe6f11f35c0183d21c05cc665322d05400dca90fbdcb95a73090f939e7f1",
+  "macos_sha256": "986ff30917fa638b11fe2f87426b7dd46ca18b44505b7ef31d1e7885f7536414",
+  "distribution_files_identical_across_platforms": {
+    "Cargo.lock": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+    "LICENSE": "dd6e5b75158ab25884b93b22d879ceb6d8d29e5f8f67f628a78ef4f14a345783",
+    "SENDSPIN-SPEC-LICENSE.md": "3ccde4a9233ba71229ffd323e52a1bd46ed5c3ab953384c326618d69db264027",
+    "THIRD_PARTY_NOTICES.txt": "41b7dc717053c365b5e751a47b834ef3b57e681086eaf4fbe4f3815c0d0d514c",
+    "dependency-lock.json": "8920c2cc26b90eb3736212c49c00a2dc05dee584f785a2ebe142355f7e08e6e0",
+    "mpl-sources/symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+    "mpl-sources/symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+    "mpl-sources/symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+    "mpl-sources/symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+    "mpl-sources/symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+    "mpl-sources/symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+    "mpl-sources/symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+    "mpl-sources/uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+    "mpl-sources/uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+    "mpl-sources/uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+    "mpl-sources/uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+    "mpl-sources/uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+    "mpl-sources/uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+    "mpl-sources/uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+    "mpl-sources/uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+  },
+  "linux_products": {
+    "bin/earph": {
+      "sha256": "44396cf408f9653aff03d831f8b924c65ca2fbabbcdb146e55c5d4a556a5446d",
+      "needed": [
+        "libasound.so.2",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "complete_asset_offsets": {
+        "fonts/Hack-Regular.ttf": null,
+        "fonts/Ubuntu-Light.ttf": null,
+        "fonts/egui-icons.ttf": null,
+        "fonts/NotoEmoji-Regular.ttf": null,
+        "fonts/emoji-icon-font.ttf": null,
+        "data/icon.png": null
+      }
+    },
+    "bin/earph-credential-helper": {
+      "sha256": "7d443cd6a83ef40603938ba0709203a51326345603b64efc23eac370ccc53ff4",
+      "needed": [
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "complete_asset_offsets": {
+        "fonts/Hack-Regular.ttf": null,
+        "fonts/Ubuntu-Light.ttf": null,
+        "fonts/egui-icons.ttf": null,
+        "fonts/NotoEmoji-Regular.ttf": null,
+        "fonts/emoji-icon-font.ttf": null,
+        "data/icon.png": null
+      }
+    },
+    "bin/earph-desktop": {
+      "sha256": "89a160f6fd29792556f96dcdf93f285558681096c4200afa965d39eb390e8ce7",
+      "needed": [
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "complete_asset_offsets": {
+        "fonts/Hack-Regular.ttf": 5010307,
+        "fonts/Ubuntu-Light.ttf": 5319715,
+        "fonts/egui-icons.ttf": 5681391,
+        "fonts/NotoEmoji-Regular.ttf": null,
+        "fonts/emoji-icon-font.ttf": null,
+        "data/icon.png": 4579222
+      }
+    },
+    "bin/earph-engine": {
+      "sha256": "4fc398ef6d10051bb3de625225739f67e14932ac00ee0c161cccad118f2fa061",
+      "needed": [
+        "libasound.so.2",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "complete_asset_offsets": {
+        "fonts/Hack-Regular.ttf": null,
+        "fonts/Ubuntu-Light.ttf": null,
+        "fonts/egui-icons.ttf": null,
+        "fonts/NotoEmoji-Regular.ttf": null,
+        "fonts/emoji-icon-font.ttf": null,
+        "data/icon.png": null
+      }
+    }
+  },
+  "verified_linux_manifest_entries": 29,
+  "mpl_index": {
+    "matching_archive_entries": 15,
+    "byte_format": "The Linux package uses a provenance index. The Mac app uses a list of file names and digests."
+  },
+  "scope": "Unmodified published Linux desktop, CLI, engine and credential helper. NEEDED entries name direct dependencies. File comparisons cover complete payloads only. Final release selection, transitive runtime loading and legal review remain separate."
+}
