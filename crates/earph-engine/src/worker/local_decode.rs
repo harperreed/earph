@@ -67,6 +67,23 @@ impl Input {
     }
 }
 
+// Wake even if the decoder exits while owning an admitted seek.
+struct SeekWake(thread::Thread);
+
+impl Drop for SeekWake {
+    fn drop(&mut self) {
+        self.0.unpark();
+    }
+}
+
+struct Seek {
+    frame: u64,
+    epochs: Epochs,
+    renderer: SeekWake,
+    #[cfg(test)]
+    gate: Option<Box<ReadGate>>,
+}
+
 struct Job {
     input: Input,
     epochs: Epochs,
@@ -92,7 +109,7 @@ impl Job {
         metadata: &mut TrackMetadata,
         retired: &AtomicBool,
         output: &SyncSender<Reply>,
-        seeks: &Receiver<(u64, Epochs)>,
+        seeks: &Receiver<Seek>,
     ) {
         if !self.live(retired) {
             return;
@@ -127,15 +144,21 @@ impl Job {
             labels: metadata.labels.clone(),
         }));
         let mut finished = false;
+        let mut seek_waiter = None;
         while self.live(retired) {
-            if let Ok((frame, epochs)) = seeks.try_recv() {
-                let result = file.seek(frame, epochs);
+            if let Ok(seek) = seeks.try_recv() {
+                #[cfg(test)]
+                if let Some(gate) = seek.gate {
+                    gate.enter();
+                }
+                seek_waiter = Some(seek.renderer);
+                let result = file.seek(seek.frame, seek.epochs);
                 finished = result.is_err();
                 reply = Some(Reply::Sought(result));
             }
             if let Some(message) = reply.take() {
                 match output.try_send(message) {
-                    Ok(()) => {}
+                    Ok(()) => drop(seek_waiter.take()),
                     Err(TrySendError::Full(message)) => reply = Some(message),
                     Err(TrySendError::Disconnected(_)) => break,
                 }
@@ -193,7 +216,7 @@ struct Lane {
     busy: Arc<AtomicBool>,
     retired: Arc<AtomicBool>,
     replies: Arc<Mutex<Receiver<Reply>>>,
-    seeks: SyncSender<(u64, Epochs)>,
+    seeks: SyncSender<Seek>,
 }
 
 impl Lane {
@@ -375,6 +398,8 @@ impl Decoders {
         LocalReader {
             job: Some(Work::Decode(job)),
             lane_deadline: None,
+            #[cfg(test)]
+            seek_gate: None,
             admitted: false,
             cancel,
             ended: false,
@@ -385,6 +410,8 @@ impl Decoders {
 }
 
 pub(super) struct LocalReader {
+    #[cfg(test)]
+    seek_gate: Option<Box<ReadGate>>,
     job: Option<Work>,
     lane_deadline: Option<Instant>,
     admitted: bool,
@@ -486,28 +513,39 @@ impl LocalReader {
             _ => Err(FAILED),
         }
     }
-    pub fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
+    pub fn begin_seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
         self.check()?;
         if !self.admitted {
             return Err(FAILED);
         }
         self.pool.0[self.lane]
             .seeks
-            .try_send((position, epochs))
+            .try_send(Seek {
+                frame: position,
+                epochs,
+                renderer: SeekWake(thread::current()),
+                #[cfg(test)]
+                gate: self.seek_gate.take(),
+            })
             .map_err(|_| FAILED)?;
         self.wake();
-        // The marker follows every old reply and precedes every new packet on this source's FIFO.
-        loop {
+        Ok(())
+    }
+    pub fn poll_seek(&mut self) -> Result<bool, EngineError> {
+        self.check()?;
+        // Discard at most one mailbox of stale packets. Only the FIFO marker completes the seek.
+        for _ in 0..=PACKETS {
             match self.receive()? {
                 Some(Reply::Sought(result)) => {
                     result?;
                     self.ended = false;
-                    return Ok(());
+                    return Ok(true);
                 }
                 Some(_) => {}
-                None => thread::sleep(Duration::from_millis(1)),
+                None => return Ok(false),
             }
         }
+        Ok(false)
     }
 }
 
@@ -547,6 +585,13 @@ impl Drop for ReadGate {
 }
 #[cfg(test)]
 impl LocalReader {
+    #[cfg(target_os = "linux")]
+    pub(super) fn hold_next_seek(&mut self) -> HeldRead {
+        let (gate, control) = ReadGate::pair();
+        self.seek_gate = Some(Box::new(gate));
+        control
+    }
+
     pub fn hold_open(&mut self) -> HeldRead {
         let (gate, endpoints) = ReadGate::pair();
         let Some(Work::Decode(job)) = &mut self.job else {

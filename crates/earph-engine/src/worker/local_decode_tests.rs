@@ -70,7 +70,8 @@ fn held_lane_leaves_other_pcm_seekable_and_skips_a_cancelled_successor() {
     assert_eq!(first.unwrap().integer_sample(1), Some(-2048));
     until(|| matches!(current.poll().unwrap(), Poll::End).then_some(()));
     let sought = epochs.next_stream().unwrap();
-    current.seek(1, sought).unwrap();
+    current.begin_seek(1, sought).unwrap();
+    until(|| current.poll_seek().unwrap().then_some(()));
     let block = until(|| match current.poll().unwrap() {
         Poll::Pending => None,
         Poll::Block(packet) => Some(packet),
@@ -322,7 +323,8 @@ fn retired_reader_leaves_no_unread_reply_in_the_next_lanes_epoch() {
     assert_eq!(first.integer_sample(0), Some(4096));
     until(|| matches!(replacement.poll().unwrap(), Poll::End).then_some(()));
     let sought = second_epoch.next_stream().unwrap();
-    replacement.seek(2, sought).unwrap();
+    replacement.begin_seek(2, sought).unwrap();
+    until(|| replacement.poll_seek().unwrap().then_some(()));
     let suffix = until(|| match replacement.poll().unwrap() {
         Poll::Block(block) => Some(block),
         Poll::Pending => None,

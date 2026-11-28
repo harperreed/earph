@@ -141,6 +141,8 @@ pub(crate) enum Action {
     },
     #[cfg(all(test, target_os = "linux"))]
     PausePreparation(tests::PreparationGate),
+    #[cfg(all(test, target_os = "linux"))]
+    HoldNextPcmSeek(SyncSender<local_decode::HeldRead>),
     Settings(Settings),
     Pause(Settings),
     Seek {
@@ -365,6 +367,9 @@ impl Worker {
     pub fn cancel_active(&self) {
         if let Some(cancel) = &self.cancel {
             cancel.store(true, Ordering::Release);
+            if let Some(join) = &self.join {
+                join.thread().unpark();
+            }
         }
     }
     pub fn source_cancellation(&self) -> Result<Arc<AtomicBool>, EngineError> {
@@ -417,9 +422,8 @@ impl Worker {
                 | Action::StartNetwork { .. }
                 | Action::StartSendspin { .. }
                 | Action::RetireNetwork(_)
-        ) && let Some(cancel) = &self.cancel
-        {
-            cancel.store(true, Ordering::Release);
+        ) {
+            self.cancel_active();
         }
         if let Action::Start { cancel, .. }
         | Action::StartNetwork { cancel, .. }
@@ -442,9 +446,7 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         self.announce_shutdown();
-        if let Some(cancel) = &self.cancel {
-            cancel.store(true, Ordering::Release);
-        }
+        self.cancel_active();
         let (_, replacement) = mpsc::sync_channel(1);
         drop(std::mem::replace(
             &mut self.events,
@@ -598,10 +600,10 @@ impl Track {
         Ok(Opening { entry, source })
     }
 
-    fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
+    fn begin_seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
         self.packet = None;
         self.offset = 0;
-        self.file.seek(position, epochs)
+        self.file.begin_seek(position, epochs)
     }
     fn local_entry(&self) -> Result<&Arc<QueueEntry>, EngineError> {
         self.entry.as_ref().ok_or(FAILED)
@@ -636,6 +638,24 @@ struct OpenedOutput {
     counters: Counters,
     period: PcmBlock,
 }
+struct PendingSeek {
+    position: u64,
+    finish: SeekFinish,
+    graph: Option<GraphAfterSeek>,
+}
+
+enum SeekFinish {
+    Reposition { reset_graph: bool, notify: bool },
+    Reopen { paused: bool },
+}
+
+struct GraphAfterSeek {
+    activation: GraphActivationRequest,
+    pipeline: PreparedPipeline,
+    installed_epoch: u64,
+    change_native: bool,
+}
+
 struct Playback {
     /// Memory admitted before any output opened. Each output open adds its own storage to it.
     admitted_bytes: u64,
@@ -671,6 +691,7 @@ struct Playback {
     next: Option<Track>,
     opening: Option<Opening>,
     waiting_for_source: bool,
+    seeking: Option<PendingSeek>,
     period: PcmBlock,
     period_offset: usize,
     pending: bool,
@@ -870,6 +891,7 @@ impl Playback {
             next: None,
             opening: None,
             waiting_for_source: false,
+            seeking: None,
             period,
             period_offset: 0,
             pending: false,
@@ -966,7 +988,7 @@ impl Playback {
             .saturating_add(report.saturation_count);
         self.modified = true;
     }
-    fn activate_graph(
+    fn begin_graph_activation(
         &mut self,
         settings: Settings,
         activation: GraphActivationRequest,
@@ -1051,8 +1073,33 @@ impl Playback {
                 true,
             )?;
         } else {
-            self.reposition(settings, None, events, false)?;
+            self.begin_reposition(settings, None, events, false)?;
         }
+        let graph = GraphAfterSeek {
+            activation,
+            pipeline,
+            installed_epoch: installed_graph_epoch,
+            change_native,
+        };
+        if let Some(seek) = self.seeking.as_mut() {
+            seek.graph = Some(graph);
+            return Ok(());
+        }
+        self.finish_graph(graph, events)
+    }
+
+    fn finish_graph(
+        &mut self,
+        graph: GraphAfterSeek,
+        events: &SyncSender<Event>,
+    ) -> Result<(), EngineError> {
+        let GraphAfterSeek {
+            activation,
+            pipeline,
+            installed_epoch: installed_graph_epoch,
+            change_native,
+        } = graph;
+        let requested_native = pipeline.preview().native_output_format;
         if pipeline.preview().backend.as_ref() != Some(&self.backend) {
             return Err(EngineError::new(
                 ErrorCode::StaleSession,
@@ -1145,7 +1192,7 @@ impl Playback {
         settings.snapshot.graph_epoch = self.installed_graph_epoch;
         settings
     }
-    fn apply_settings(
+    fn begin_settings(
         &mut self,
         settings: Settings,
         events: &SyncSender<Event>,
@@ -1164,7 +1211,7 @@ impl Playback {
         if self.epochs() == settings.snapshot.epochs {
             let was_muted = self.settings.snapshot.muted;
             if !was_muted && settings.snapshot.muted {
-                self.reposition(settings, None, events, true)
+                self.begin_reposition(settings, None, events, true)
             } else {
                 self.settings = settings;
                 self.set_gain()
@@ -1173,7 +1220,7 @@ impl Playback {
             && settings.snapshot.epochs.session == self.epochs().session
             && settings.snapshot.epochs.stream > self.epochs().stream
         {
-            self.reposition(settings, None, events, true)
+            self.begin_reposition(settings, None, events, true)
         } else {
             Ok(())
         }
@@ -1355,7 +1402,16 @@ impl Playback {
         self.native_epochs = epochs;
         self.source_epochs = epochs;
         let position = position.unwrap_or(0);
-        self.current.seek(position, epochs)?;
+        self.start_local_seek(position, SeekFinish::Reopen { paused })
+    }
+
+    fn finish_reopen(
+        &mut self,
+        position: u64,
+        paused: bool,
+        events: &SyncSender<Event>,
+    ) -> Result<(), EngineError> {
+        let epochs = self.epochs();
         self.restart_stream(position)?;
         self.input_peak = None;
         self.output_peak = None;
@@ -1578,7 +1634,7 @@ impl Playback {
         self.output.stop()?;
         self.reopen(settings, Some(position), events, true)
     }
-    fn reposition(
+    fn begin_reposition(
         &mut self,
         settings: Settings,
         position: Option<u64>,
@@ -1710,9 +1766,60 @@ impl Playback {
                 .successor(requested.0, self.epochs())?
                 .wait(self.epochs(), events)?;
         }
-        self.current.seek(requested.1, self.epochs())?;
+        self.start_local_seek(
+            requested.1,
+            SeekFinish::Reposition {
+                reset_graph,
+                notify,
+            },
+        )
+    }
+
+    fn start_local_seek(&mut self, position: u64, finish: SeekFinish) -> Result<(), EngineError> {
+        if self.seeking.is_some() {
+            return Err(FAILED);
+        }
+        self.current.begin_seek(position, self.epochs())?;
+        self.seeking = Some(PendingSeek {
+            position,
+            finish,
+            graph: None,
+        });
+        Ok(())
+    }
+
+    fn poll_local_seek(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        let Reader::Local { source, .. } = &mut self.current.file else {
+            return Err(FAILED);
+        };
+        if !source.poll_seek()? {
+            self.waiting_for_source = true;
+            return Ok(false);
+        }
+        self.waiting_for_source = false;
+        let seek = self.seeking.take().ok_or(FAILED)?;
+        match seek.finish {
+            SeekFinish::Reopen { paused } => self.finish_reopen(seek.position, paused, events)?,
+            SeekFinish::Reposition {
+                reset_graph,
+                notify,
+            } => self.finish_reposition(seek.position, reset_graph, notify, events)?,
+        }
+        if let Some(graph) = seek.graph {
+            self.finish_graph(graph, events)?;
+        }
+        Ok(true)
+    }
+
+    fn finish_reposition(
+        &mut self,
+        position: u64,
+        reset_graph: bool,
+        notify: bool,
+        events: &SyncSender<Event>,
+    ) -> Result<(), EngineError> {
         self.source_epochs = self.epochs();
-        self.restart_stream(requested.1)?;
+        self.restart_stream(position)?;
         if reset_graph {
             let epochs = self.epochs();
             if let Some(pipeline) = &mut self.pipeline {
@@ -1743,6 +1850,10 @@ impl Playback {
         result
     }
     fn advance(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
+        if self.seeking.is_some() {
+            self.poll_local_seek(events)?;
+            return Ok(false);
+        }
         if let Some(error) = self.preparation_failure.take() {
             return Err(error);
         }
@@ -2866,6 +2977,7 @@ fn run(
     let mut network_retirement = None;
     let mut network_terminal_reported = false;
     let mut deferred_start = None;
+    let mut seek_failure = None;
     // The close failure of a source that a Sendspin takeover retired, until that start arrives.
     let mut takeover_failure: Option<EngineError> = None;
     loop {
@@ -2970,6 +3082,52 @@ fn run(
         if delivery.blocked && !delivery.stopped {
             continue;
         }
+        if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut)
+            && current.seeking.is_some()
+        {
+            match current.poll_local_seek(&events) {
+                Ok(true) => {}
+                Ok(false) => {
+                    // The decoder signals after it publishes the marker. Stop, takeover and owner
+                    // shutdown wake the same scheduler at admission. Leave later controls in FIFO.
+                    thread::park();
+                    continue;
+                }
+                Err(error) => {
+                    let (settings, before_control, route_start) =
+                        seek_failure.take().unwrap_or_default();
+                    if let Some(previous) = route_start {
+                        clear_reservation(&current.view, previous);
+                        clear_reservation(&current.view, current.epochs());
+                        retain_source_failure(
+                            &mut terminal,
+                            &current.settings,
+                            error,
+                            None,
+                            &events,
+                        );
+                        playback = None;
+                    } else {
+                        action_failure(
+                            &mut playback,
+                            &mut stopped,
+                            &mut terminal,
+                            settings,
+                            error,
+                            FailureContext {
+                                before_control,
+                                retirement: Some(&mut dsd_retirement),
+                            },
+                            &events,
+                        );
+                    }
+                }
+            }
+            // Deliver this transaction's acknowledgement or failure before waiting for another command.
+            seek_failure = None;
+            continue;
+        }
+        seek_failure = None;
         let action =
             if (network_retirement.is_none() || delivery.blocked) && deferred_start.is_some() {
                 deferred_start.take()
@@ -3071,6 +3229,14 @@ fn run(
                     None => continue,
                 },
                 action => action,
+            };
+            let route_start = if matches!(&action, Action::ChangeOutput { .. }) {
+                playback
+                    .as_ref()
+                    .and_then(ActiveSource::pcm)
+                    .map(Playback::epochs)
+            } else {
+                None
             };
             let failure_settings = match &action {
                 Action::ActivateGraph { settings, .. }
@@ -3324,7 +3490,7 @@ fn run(
                         .is_some_and(|p| p.is_network());
                     let result =
                         if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut) {
-                            current.activate_graph(settings, activation, pipeline, &events)
+                            current.begin_graph_activation(settings, activation, pipeline, &events)
                         } else {
                             drop(pipeline);
                             match terminal
@@ -3492,6 +3658,15 @@ fn run(
                     }
                 }
                 #[cfg(all(test, target_os = "linux"))]
+                Action::HoldNextPcmSeek(reply) => {
+                    let current = playback.as_mut().and_then(ActiveSource::pcm_mut).unwrap();
+                    let Reader::Local { source, .. } = &mut current.current.file else {
+                        unreachable!()
+                    };
+                    reply.try_send(source.hold_next_seek()).unwrap();
+                    Ok(())
+                }
+                #[cfg(all(test, target_os = "linux"))]
                 Action::PausePreparation(gate) => {
                     tests::install_preparation_gate(gate);
                     Ok(())
@@ -3501,7 +3676,7 @@ fn run(
                         current.apply_settings(settings, &events)
                     } else if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut)
                     {
-                        current.apply_settings(settings, &events)
+                        current.begin_settings(settings, &events)
                     } else if let Some(ActiveSource::Sendspin(current)) = playback.as_mut() {
                         current.apply_settings(settings)
                     } else if let Some(preparing) = &mut network_preparation {
@@ -3522,7 +3697,7 @@ fn run(
                         current.reposition(settings, None, &events)
                     } else if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut)
                     {
-                        current.reposition(settings, None, &events, true)
+                        current.begin_reposition(settings, None, &events, true)
                     } else if let Some(preparing) = &mut network_preparation {
                         preparing.settings = settings;
                         Ok(())
@@ -3536,7 +3711,7 @@ fn run(
                 }
                 Action::Seek { settings, position } => {
                     if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut) {
-                        current.reposition(settings, Some(position), &events, true)
+                        current.begin_reposition(settings, Some(position), &events, true)
                     } else if let Some(completed) = terminal.as_mut() {
                         completed
                             .reconcile(&settings, &events, true)
@@ -3563,6 +3738,15 @@ fn run(
                     }
                 }
             };
+            if result.is_ok()
+                && playback
+                    .as_ref()
+                    .and_then(ActiveSource::pcm)
+                    .is_some_and(|current| current.seeking.is_some())
+            {
+                seek_failure = Some((failure_settings, before_control, route_start));
+                continue;
+            }
             if let Err(error) = result {
                 if let Some(current) = playback
                     .as_mut()
@@ -3890,6 +4074,77 @@ pub(crate) mod tests {
             gate.release
                 .recv_timeout(Duration::from_secs(5))
                 .expect("test must release preparation gate");
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    mod local_seek;
+
+    #[cfg(target_os = "linux")]
+    impl Playback {
+        fn step_with_source_ready(
+            &mut self,
+            events: &SyncSender<Event>,
+        ) -> Result<bool, EngineError> {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            loop {
+                let finished = self.step(events)?;
+                if finished || !self.waiting_for_source {
+                    return Ok(finished);
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "source did not produce its next packet"
+                );
+                thread::yield_now();
+            }
+        }
+
+        pub(super) fn wait_for_seek(
+            &mut self,
+            events: &SyncSender<Event>,
+        ) -> Result<(), EngineError> {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while self.seeking.is_some() {
+                assert!(
+                    Instant::now() < deadline,
+                    "decoder seek exceeded the test deadline"
+                );
+                self.poll_local_seek(events)?;
+                thread::yield_now();
+            }
+            Ok(())
+        }
+
+        fn activate_graph(
+            &mut self,
+            settings: Settings,
+            activation: GraphActivationRequest,
+            pipeline: PreparedPipeline,
+            events: &SyncSender<Event>,
+        ) -> Result<(), EngineError> {
+            self.begin_graph_activation(settings, activation, pipeline, events)?;
+            self.wait_for_seek(events)
+        }
+
+        pub(super) fn reposition(
+            &mut self,
+            settings: Settings,
+            position: Option<u64>,
+            events: &SyncSender<Event>,
+            notify: bool,
+        ) -> Result<(), EngineError> {
+            self.begin_reposition(settings, position, events, notify)?;
+            self.wait_for_seek(events)
+        }
+
+        pub(super) fn apply_settings(
+            &mut self,
+            settings: Settings,
+            events: &SyncSender<Event>,
+        ) -> Result<(), EngineError> {
+            self.begin_settings(settings, events)?;
+            self.wait_for_seek(events)
         }
     }
 
@@ -4909,7 +5164,7 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     fn streaming_priming_accepts_source_without_claiming_native_output_or_eof() {
         let (mut playback, events, _receiver) = streaming_playback();
-        assert!(!playback.step(&events).unwrap());
+        assert!(!playback.step_with_source_ready(&events).unwrap());
         let observed = playback.observe().unwrap();
         assert_eq!(observed.source_position_frames, 64);
         assert_eq!(observed.submitted_frames, 0);
@@ -4921,7 +5176,7 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     fn streaming_hold_retains_packet_epoch_and_history_then_true_seek_resets_both() {
         let (mut playback, events, _receiver) = streaming_playback();
-        playback.step(&events).unwrap();
+        playback.step_with_source_ready(&events).unwrap();
         let source_epoch = playback.current.packet.as_ref().unwrap().header().epochs;
         let before = playback
             .pipeline
@@ -4969,7 +5224,7 @@ pub(crate) mod tests {
     fn streaming_running_holds_preserve_frontiers_and_resume_the_original_packet_epoch() {
         let (mut playback, events, _receiver) = streaming_playback_frames(8193);
         for _ in 0..64 {
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
             if playback.stream_position > 0 {
                 break;
             }
@@ -5007,7 +5262,7 @@ pub(crate) mod tests {
         playback.settings.snapshot.muted = false;
         playback.set_gain().unwrap();
         for _ in 0..8 {
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
         }
         assert!(playback.source_position > source_position);
         let observation = playback.observe().unwrap();
@@ -5021,7 +5276,7 @@ pub(crate) mod tests {
     fn streaming_replacement_rebinds_the_accepted_source_frontier_without_cancelling_source() {
         let (mut playback, events, receiver) = streaming_playback_frames(8193);
         for _ in 0..16 {
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
         }
         let accepted = playback.source_position;
         let source_epoch = playback.source_epochs;
@@ -5063,7 +5318,7 @@ pub(crate) mod tests {
         receiver.try_iter().for_each(drop);
         playback.settings.snapshot.muted = false;
         playback.set_gain().unwrap();
-        playback.step(&events).unwrap();
+        playback.step_with_source_ready(&events).unwrap();
         assert!(playback.source_position > accepted);
         let (_, published) = playback.progress.take().unwrap();
         let retained = published.pcm().unwrap().processing.as_ref().unwrap();
@@ -5137,7 +5392,7 @@ pub(crate) mod tests {
     fn resumed_tail_playback() -> (Playback, SyncSender<Event>, Receiver<Event>) {
         let (mut playback, events, receiver) = streaming_playback();
         for _ in 0..64 {
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
             if playback.phase == RenderPhase::GraphTail {
                 break;
             }
@@ -5332,7 +5587,7 @@ pub(crate) mod tests {
         let (mut playback, events, receiver) = streaming_playback_frames(8193);
         let mut staged = None;
         for _ in 0..256 {
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
             let render = playback
                 .pipeline
                 .as_mut()
@@ -5713,7 +5968,11 @@ pub(crate) mod tests {
             playback.settings.snapshot.software_gain_db = 0.0;
             playback.settings.snapshot.gain_ramp_frames = 0;
             playback.set_gain().unwrap();
-            assert!(playback.source_packet(&events).unwrap());
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !playback.source_packet(&events).unwrap() {
+                assert!(Instant::now() < deadline);
+                thread::yield_now();
+            }
             let packet = playback.current.packet.as_ref().unwrap();
             let frames = playback
                 .period
@@ -5778,10 +6037,10 @@ pub(crate) mod tests {
                 playback.native_period().integer_sample(accepted * 2),
                 Some(0)
             );
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
             assert_eq!(playback.source_position, frames as u64);
             assert_eq!(playback.current.offset, frames);
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
             for (frame, expected) in if ramp == 0 {
                 [8192, 8192, 8192, 8192, 8192]
             } else {
@@ -5929,7 +6188,7 @@ pub(crate) mod tests {
         current.settings.snapshot.muted = false;
         current.settings.snapshot.software_gain_db = -48.0;
         current.set_gain().unwrap();
-        current.step(&events).unwrap();
+        current.step_with_source_ready(&events).unwrap();
         let before = current.failure_observation();
         let epochs = current.epochs();
         assert!(before.submitted_frames > 0);
@@ -6245,10 +6504,22 @@ pub(crate) mod tests {
             assert_eq!(counters.submitted, native);
             let error = if boundary == "decoder_seek" {
                 current.cancel.store(true, Ordering::Release);
-                current.current.seek(17, pause.snapshot.epochs).unwrap_err()
+                current
+                    .current
+                    .begin_seek(17, pause.snapshot.epochs)
+                    .unwrap_err()
             } else if boundary == "graph_reset" {
                 // Use the same real decoder seek and field updates that precede pipeline reset.
-                current.current.seek(17, pause.snapshot.epochs).unwrap();
+                current
+                    .current
+                    .begin_seek(17, pause.snapshot.epochs)
+                    .unwrap();
+                let Reader::Local { source, .. } = &mut current.current.file else {
+                    unreachable!()
+                };
+                while !source.poll_seek().unwrap() {
+                    thread::yield_now();
+                }
                 current.cancel.store(true, Ordering::Release);
                 current.settings = pause.clone();
                 current.source_epochs = pause.snapshot.epochs;
@@ -6350,7 +6621,7 @@ pub(crate) mod tests {
         let before = render.stream().stats().source_frames;
         render.cancel_after_next_pump();
         // DSP succeeds first; the bridge then rejects publication using the real source token.
-        assert!(playback.step(&events).unwrap());
+        assert!(playback.step_with_source_ready(&events).unwrap());
         let render = playback.pipeline.as_ref().unwrap().stream_render().unwrap();
         let accepted = render.stream().stats().source_frames;
         assert!(playback.cancel.load(Ordering::Acquire));
@@ -6761,7 +7032,7 @@ pub(crate) mod tests {
                 let progress = current.progress.clone();
                 let reader = progress.slot.lock().unwrap();
                 for _ in 0..256 {
-                    assert!(!current.step(&events).unwrap());
+                    assert!(!current.step_with_source_ready(&events).unwrap());
                     if current.last_counters.submitted > 0 {
                         break;
                     }
@@ -6778,7 +7049,7 @@ pub(crate) mod tests {
                 drop(reader);
 
                 for _ in 0..256 {
-                    assert!(!current.step(&events).unwrap());
+                    assert!(!current.step_with_source_ready(&events).unwrap());
                     if current.last_counters.submitted > submitted {
                         break;
                     }
@@ -7318,7 +7589,7 @@ pub(crate) mod tests {
         playback.settings.snapshot.graph_epoch = 1;
         playback.settings.snapshot.muted = false;
         playback.set_gain().unwrap();
-        assert!(!playback.step(&events).unwrap());
+        assert!(!playback.step_with_source_ready(&events).unwrap());
         assert!(playback.input_peak.unwrap() > 0.0);
         assert!(playback.output_peak.unwrap() > 0.0);
         let mut pause = playback.settings.clone();
@@ -7366,12 +7637,12 @@ pub(crate) mod tests {
         playback.set_gain().unwrap();
         let render = playback.pipeline.as_mut().unwrap().render_mut().unwrap();
         render.nonfinite_next_period = true;
-        let error = playback.step(&events).unwrap_err();
+        let error = playback.step_with_source_ready(&events).unwrap_err();
         assert_eq!(error.code, ErrorCode::OutputFault);
         assert_eq!(error.message, "quantizer input is non-finite");
         assert_eq!(playback.output.progress().unwrap().submitted, 0);
         // The fault is terminal: a later step renders nothing.
-        assert_eq!(playback.step(&events).unwrap_err(), error);
+        assert_eq!(playback.step_with_source_ready(&events).unwrap_err(), error);
         assert_eq!(playback.output.progress().unwrap().submitted, 0);
         receiver.try_iter().for_each(drop);
         let (mut stopped, mut terminal) = (None, None);
