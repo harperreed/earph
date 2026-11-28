@@ -860,6 +860,10 @@
       {
         "record": "docs/evidence/network/macos-selected-ssdp-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-two-controllers-20261128/upnp-conformance.json",
+        "scope": "complete"
       }
     ],
     "SRC-02": [
@@ -4212,6 +4216,10 @@
       {
         "record": "docs/evidence/network/macos-selected-ssdp-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-two-controllers-20261128/upnp-conformance.json",
+        "scope": "complete"
       }
     ],
     "AC-16": [
