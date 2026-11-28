@@ -130,10 +130,10 @@ pub struct SendspinTiming {
     pub clear_held_frames: Option<u64>,
     /// The most frames that a full clear left to play on since this source started.
     pub max_clear_held_frames: u64,
-    /// Scheduled frames that the output still held when a stream end or a lost player role released it.
-    /// The release dropped them, and no other counter holds them.
-    /// Frames behind an unknown hold are not counted.
+    /// Measured scheduled frames dropped when a stream ends, participation ends, or precision changes.
     pub output_discarded_frames: u64,
+    /// True once a discard could not measure the held scheduled frames. The count then gives a lower bound.
+    pub output_discard_count_incomplete: bool,
     /// The head start of the first chunk after the latest stream start, clear, underrun, long gap, or idle silence.
     /// It is the chunk's local target minus the time the source first saw it. No output delay is subtracted.
     /// The schedule needs more than the backend delay, or it drops the difference as late.
@@ -191,6 +191,7 @@ impl SendspinTiming {
         clear_held_frames: None,
         max_clear_held_frames: 0,
         output_discarded_frames: 0,
+        output_discard_count_incomplete: false,
         first_lead_us: None,
         min_first_lead_us: None,
         first_wait_us: None,
@@ -207,6 +208,8 @@ impl SendspinTiming {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SendspinConnectionEnd {
+    /// A later stream selected PCM precision outside the installed filter's input contract.
+    FilterFormatChanged,
     /// The server sent a WebSocket Close. A server that stops and a server that drops this player both do that.
     PeerClosed,
     /// The socket failed or ended without a WebSocket Close.
@@ -394,6 +397,7 @@ mod tests {
                     "clear_held_frames": null,
                     "max_clear_held_frames": 0,
                     "output_discarded_frames": 0,
+                    "output_discard_count_incomplete": false,
                     "first_lead_us": null,
                     "min_first_lead_us": null,
                     "first_wait_us": null,

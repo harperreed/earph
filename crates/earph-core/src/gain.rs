@@ -2,7 +2,7 @@
 // ABOUTME: Uses one ramp value per frame and reports measured sample peaks.
 use crate::{
     EngineError, ErrorCode,
-    audio::{PcmBlock, PcmFormat},
+    audio::{PcmBlock, PcmFormat, PcmRepresentation},
 };
 
 #[derive(Debug, Clone)]
@@ -30,6 +30,19 @@ impl GainRamp {
             step: 0.0,
             remaining: 0,
         })
+    }
+    /// Keep the gain envelope when the same channels and clock change integer precision.
+    pub fn set_representation(
+        &mut self,
+        representation: PcmRepresentation,
+    ) -> Result<(), EngineError> {
+        representation.integer_bounds()?;
+        self.format = PcmFormat::new(
+            self.format.sample_rate_hz(),
+            self.format.channels(),
+            representation,
+        )?;
+        Ok(())
     }
     pub fn set_target(
         &mut self,

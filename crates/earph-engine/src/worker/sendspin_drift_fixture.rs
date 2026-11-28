@@ -51,6 +51,7 @@ pub(in crate::worker) enum Scenario {
     Drift { correct: bool },
     ClearAfterAnchor,
     RestartDuringValidation,
+    PrecisionChangeWithActiveGraph { stop_fails: bool },
 }
 
 pub(in crate::worker) fn play(
@@ -63,6 +64,7 @@ pub(in crate::worker) fn play(
     let origin = Instant::now();
     let (events, _reports) = std::sync::mpsc::sync_channel(16);
     let flags = Flags {
+        initial_format: earph_sendspin::player::StreamFormat::PCM,
         cancel: Arc::new(AtomicBool::new(false)),
         shutting_down: Arc::new(AtomicBool::new(false)),
         correct_drift: matches!(scenario, Scenario::Drift { correct: true }),
@@ -99,6 +101,12 @@ pub(in crate::worker) fn play(
     if matches!(scenario, Scenario::RestartDuringValidation) {
         graph_preview_across_restart(&mut source, &mut peer);
     }
+    if let Scenario::PrecisionChangeWithActiveGraph { stop_fails } = scenario {
+        graph_refuses_changed_precision(&mut source, &mut peer, stop_fails);
+        network.retire().unwrap();
+        OUTPUT_TIME.set(None);
+        return source.published.timing;
+    }
     // The peer still delivers every chunk over its socket. Only media time is stepped.
     // Keep server time beyond the startup mapping already seen by the timeline.
     let start = peer.server_now_us();
@@ -107,7 +115,7 @@ pub(in crate::worker) fn play(
     let mut chunks = pcm.chunks(CHUNK_FRAMES * 4).peekable();
     let lead_us = match scenario {
         Scenario::Drift { .. } => 300_000,
-        Scenario::ClearAfterAnchor | Scenario::RestartDuringValidation => 200_000,
+        _ => 200_000,
     };
     let mut next_send = start;
     loop {
@@ -159,11 +167,10 @@ pub(in crate::worker) fn play(
     source.published.timing
 }
 
-/// Holds a real validation result at the consumer until the peer has replaced its stream.
-fn graph_preview_across_restart(
-    source: &mut SendspinPlayback<FixtureClock>,
-    peer: &mut PlayerPeer,
-) {
+fn graph_request(
+    source: &SendspinPlayback<FixtureClock>,
+    validate_only: bool,
+) -> (SessionSnapshot, earph_core::graph_control::GraphJobRequest) {
     use earph_core::graph_control::{GraphBinding, GraphJobRequest};
     use serde_json::json;
     let state = {
@@ -193,12 +200,21 @@ fn graph_preview_across_restart(
             expected_revision: state.revision,
         },
         intent: Arc::new(intent),
-        validate_only: true,
+        validate_only,
         deadline_monotonic_ns: state.monotonic_ns + 5_000_000_000,
         active_native_format: None,
         renderer_application: None,
         profile_application: None,
     };
+    (state, request)
+}
+
+/// Holds a real validation result at the consumer until the peer has replaced its stream.
+fn graph_preview_across_restart(
+    source: &mut SendspinPlayback<FixtureClock>,
+    peer: &mut PlayerPeer,
+) {
+    let (state, request) = graph_request(source, true);
     let mut graphs = crate::graph::GraphService::spawn(None).unwrap();
     let cancel = source.flags.cancel.clone();
     let probe_revision = |peer: &mut PlayerPeer, source: &mut SendspinPlayback<FixtureClock>| {
@@ -245,4 +261,73 @@ fn graph_preview_across_restart(
             true
         })
     });
+}
+
+fn graph_refuses_changed_precision(
+    source: &mut SendspinPlayback<FixtureClock>,
+    peer: &mut PlayerPeer,
+    stop_fails: bool,
+) {
+    use earph_core::{graph_control::GraphPrepared, ids::PreparedGraphId};
+    let (state, request) = graph_request(source, false);
+    let mut graphs = crate::graph::GraphService::spawn(None).unwrap();
+    let cancel = source.flags.cancel.clone();
+    let input = source.graph_input(&cancel).unwrap();
+    graphs
+        .submit_with_input(request.clone(), state, cancel, Some(input.clone()))
+        .unwrap();
+    let mut ready = None;
+    wait("the 16-bit graph is ready to activate", || {
+        ready = graphs
+            .try_completion()
+            .map(|completion| completion.result.unwrap());
+        ready.is_some()
+    });
+    let ready = ready.unwrap();
+    let mut settings = source.settings.clone();
+    settings.snapshot.muted = true;
+    settings.snapshot.epochs = request.binding.epochs.next_stream().unwrap();
+    let activation = GraphActivationRequest {
+        renderer_application: None,
+        request_id: request.request_id,
+        previous_binding: request.binding,
+        epochs: settings.snapshot.epochs,
+        prepared: GraphPrepared {
+            token: PreparedGraphId::new("sendspin-precision-test").unwrap(),
+            expires_monotonic_ns: u64::MAX,
+            preview: ready.preview,
+        },
+    };
+    source
+        .activate_graph(settings, activation, ready.pipeline.unwrap())
+        .unwrap();
+    peer.start_stream_at_depth(24);
+    peer.send_chunk(peer.server_now_us() + 300_000, &[0xff; 6]);
+    let mut error = None;
+    wait("the active graph refuses the new precision", || {
+        error = source.step().err();
+        error.is_some()
+    });
+    assert_eq!(error.unwrap().code, ErrorCode::FormatUnsupported);
+    assert!(!input.current());
+    assert!(source.pipeline.is_some());
+    let stopped = source.close(error);
+    if stop_fails {
+        assert_eq!(stopped.unwrap_err().code, ErrorCode::OutputFault);
+        assert_eq!(source.published.last_end, None);
+    } else {
+        stopped.unwrap();
+        assert_eq!(
+            source.published.last_end,
+            Some(SendspinConnectionEnd::FilterFormatChanged)
+        );
+    }
+    assert_eq!(
+        source.published.received_format,
+        SourceFormatFact::known(native_format(StreamFormat::PCM24))
+    );
+    assert_eq!(
+        source.published.output_format,
+        SourceFormatFact::unknown(SourceFormatUnknown::NoOutput)
+    );
 }

@@ -930,6 +930,10 @@
       {
         "record": "docs/evidence/network/sendspin-offer-20261128/sendspin-transcript.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json",
+        "scope": "complete"
       }
     ],
     "SRC-03": [
@@ -4274,6 +4278,10 @@
       {
         "record": "docs/evidence/network/sendspin-offer-20261128/sendspin-transcript.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json",
+        "scope": "complete"
       }
     ],
     "AC-17": [

@@ -223,6 +223,7 @@ def status_facts(snapshots, before):
         "report_step_frames": last.get("report_step_frames"),
         "drift_error_us": [timing.get("drift_error_us") for timing in timings],
         "output_discarded_frames": last.get("output_discarded_frames"),
+        "output_discard_count_incomplete": last.get("output_discard_count_incomplete"),
         # A starved output: queue frames with nothing queued, and chunks more than 20 ms late.
         "late_chunks": last.get("late_chunks"), "starved_frames": last.get("starved_frames")})
     for name in RUNNING_COUNTERS[1:]:
@@ -391,9 +392,14 @@ def summary(report):
             lines.append("  status   first lead %s us, first wait %s us, dropped %d, start error %s us, last error %s us" % (
                 status["first_lead_us"], status["first_wait_us"], status["dropped_frames"],
                 status["start_error_us"], "/".join(str(error) for error in status["last_error_us"])))
+            discarded = status["output_discarded_frames"]
+            if status.get("output_discard_count_incomplete") is True:
+                discarded = f"at least {discarded}"
+            elif status.get("output_discard_count_incomplete") is None:
+                discarded = f"{discarded} (completeness unknown)"
             lines.append("  status   clear held %s frames; since the source started: output discarded %s frames, "
                 "starved %s frames, %s late chunks" % (status["clear_held_frames"],
-                status["output_discarded_frames"], status["starved_frames"], status["late_chunks"]))
+                discarded, status["starved_frames"], status["late_chunks"]))
             if status["drift_mode"] is not None:
                 lines.append("  status   drift %s us (%s), report step %s frames" % (
                     "/".join(str(drift) for drift in status["drift_error_us"]), status["drift_mode"],

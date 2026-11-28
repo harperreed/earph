@@ -84,7 +84,15 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 18] = [
+                let cases: [(&str, fn()); 20] = [
+                    (
+                        "late_filter_renegotiates_its_approved_precision",
+                        late_filter_renegotiates_its_approved_precision,
+                    ),
+                    (
+                        "negotiated_precision_preserves_each_native_sample",
+                        negotiated_precision_preserves_each_native_sample,
+                    ),
                     (
                         "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
                         upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
@@ -1279,6 +1287,13 @@ mod linux {
         let restarted = bench.start("filtered-again");
         assert_eq!(restarted["status"], "accepted", "{restarted}");
         let mut peer = peer::PlayerPeer::accept(&bench.listener);
+        assert_eq!(
+            *peer.player_formats(),
+            json!([
+                {"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16}
+            ]),
+            "a selected filter must only offer its input format"
+        );
         peer.activate_player();
         peer.start_stream();
         bench.serve(&mut peer, "the next session discovers its format", |b| {
@@ -1434,6 +1449,162 @@ mod linux {
         drop(peer);
         bench.shutdown();
         bench.assert_capture_is_exact(pad);
+    }
+    fn late_filter_renegotiates_its_approved_precision() {
+        for (depth, other) in [(16, 24), (24, 16)] {
+            let bench = Bench::gated(true);
+            let mut peer = bench.connect("precision-filter");
+            assert_eq!(peer.player_formats().as_array().unwrap().len(), 2);
+            peer.start_stream_at_depth(depth);
+            let representation = format!("signed{depth}");
+            bench.serve(&mut peer, "first stream uses the chosen precision", |b| {
+                b.state()["sendspin_playback"]["received_format"]["format"]["representation"]
+                    == representation
+            });
+            let mut graph = one_tap_fir(&bench, "graph.prepare", 0.5);
+            graph["processing"]["output_representation"] = json!(representation);
+            let apply_filter = |peer: &mut peer::PlayerPeer, prepare_id: &str, apply_id: &str| {
+                let receipt = bench.settled_command(peer, prepare_id, &graph);
+                let ready = &receipt["result"]["value"];
+                bench.settled_command(
+                    peer,
+                    apply_id,
+                    &json!({"method":"graph.commit",
+                    "token":ready["token"],"graph_hash":ready["preview"]["graph_hash"]}),
+                );
+            };
+            apply_filter(&mut peer, "prepare-first", "apply-first");
+            bench.apply(json!({"method":"mute.set","muted":false}));
+            peer.start_stream_at_depth(other);
+            bench.wait("the owner rejoins using the selected filter", |b| {
+                b.phase() == "reconnecting"
+            });
+            drop(peer);
+            let mut peer = peer::PlayerPeer::accept(&bench.listener);
+            assert_eq!(
+                *peer.player_formats(),
+                json!([
+                    {"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":depth}
+                ])
+            );
+            peer.activate_player();
+            bench.serve(
+                &mut peer,
+                "the owner opens its pinned format before the stream",
+                |b| {
+                    let playback = &b.state()["sendspin_playback"];
+                    playback["received_format"]["format"].is_null()
+                        && playback["output_format"]["format"]["representation"] == representation
+                },
+            );
+            peer.start_stream_at_depth(depth);
+            bench.serve(
+                &mut peer,
+                "the narrowed stream uses its declared precision",
+                |b| {
+                    b.state()["sendspin_playback"]["received_format"]["format"]["representation"]
+                        == representation
+                },
+            );
+            assert_eq!(
+                bench.state()["sendspin_playback"]["last_end"],
+                "filter_format_changed"
+            );
+            assert_eq!(bench.state()["muted"], true);
+            assert_eq!(
+                bench.command(json!({"method":"mute.set","muted":false}), None)["error"]["code"],
+                "SAFETY_POLICY_BLOCKED"
+            );
+            apply_filter(&mut peer, "prepare-again", "apply-again");
+            bench.apply(json!({"method":"mute.set","muted":false}));
+            let width = usize::from(depth / 8);
+            let marker = [2000_i32, -2000]
+                .map(|sample| sample.to_le_bytes()[..width].to_vec())
+                .concat()
+                .repeat(CHUNK_FRAMES);
+            peer.send_chunk(peer.server_now_us() + 200_000, &marker);
+            bench.serve(
+                &mut peer,
+                "the restored filter submits its marker and tail",
+                |b| {
+                    let playback = &b.state()["sendspin_playback"];
+                    let timing = &playback["timing"];
+                    playback["submitted_frames"].as_u64().unwrap()
+                        >= CHUNK_FRAMES as u64
+                            + timing["inserted_silence_frames"].as_u64().unwrap()
+                            + timing["idle_silence_frames"].as_u64().unwrap()
+                },
+            );
+            let idle = || {
+                bench.state()["sendspin_playback"]["timing"]["idle_silence_frames"]
+                    .as_u64()
+                    .unwrap()
+            };
+            let before = idle();
+            bench.serve(&mut peer, "the restored filter renders its latency", |_| {
+                idle() >= before + 256
+            });
+            bench.end("sessions.stop");
+            let captured = bench.capture();
+            let expected = [1000_i32, -1000]
+                .map(|sample| sample.to_le_bytes()[..width].to_vec())
+                .concat()
+                .repeat(CHUNK_FRAMES);
+            assert!(
+                captured
+                    .windows(expected.len())
+                    .any(|span| span == expected)
+            );
+        }
+    }
+
+    fn negotiated_precision_preserves_each_native_sample() {
+        let bench = Bench::gated(true);
+        let mut peer = bench.connect("wire-depth");
+        let mut sent = Vec::new();
+        let mut submitted = 0;
+        for (depth, pcm) in [
+            (16, vec![0x11, 0x23, 0x22, 0xf4]),
+            (24, vec![0x01, 0x23, 0x45, 0xff, 0xdc, 0xba]),
+            (16, vec![0x43, 0x32, 0x87, 0xcd]),
+        ] {
+            peer.start_stream_at_depth(depth);
+            let samples = pcm.repeat(CHUNK_FRAMES);
+            peer.send_chunk(peer.server_now_us() + 200_000, &samples);
+            sent.push(samples);
+            submitted += CHUNK_FRAMES as u64;
+            let representation = format!("signed{depth}");
+            bench.serve(
+                &mut peer,
+                "the owner submits the negotiated precision",
+                |bench| {
+                    let state = bench.state();
+                    let playback = &state["sendspin_playback"];
+                    let timing = &playback["timing"];
+                    state["session_id"] == "wire-depth"
+                        && playback["received_format"]["format"]["representation"] == representation
+                        && playback["output_format"]["format"]["representation"] == representation
+                        && playback["submitted_frames"].as_u64().unwrap()
+                            == submitted
+                                + timing["inserted_silence_frames"].as_u64().unwrap()
+                                + timing["idle_silence_frames"].as_u64().unwrap()
+                },
+            );
+            peer.end_stream();
+            bench.serve(&mut peer, "the owner retires this stream", |bench| {
+                bench.state()["sendspin_playback"]["received_format"]["format"].is_null()
+            });
+        }
+        drop(peer);
+        let capture = bench.capture();
+        let mut remaining = capture.as_slice();
+        for samples in sent {
+            let at = remaining
+                .windows(samples.len())
+                .position(|w| w == samples)
+                .expect("native capture must contain the complete exact PCM span in stream order");
+            remaining = &remaining[at + samples.len()..];
+        }
     }
     fn plays_the_stream_and_reports_unqualified_timing() {
         let mut bench = Bench::launch(server_public());

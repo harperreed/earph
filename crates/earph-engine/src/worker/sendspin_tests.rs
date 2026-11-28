@@ -221,7 +221,7 @@ pub(super) fn player_connection() -> (TcpListener, MonotonicDomain, SendspinWork
             },
             Box::new(Services),
             DriverLimits::default(),
-            PlayerSupport::new(262144).unwrap(),
+            PlayerSupport::new(262144).unwrap().with_pcm24(),
         )
         .unwrap();
     (listener, domain, network, handle)
@@ -258,6 +258,7 @@ impl Bench {
         }));
         worker
             .send(Action::StartSendspin {
+                initial_format: earph_sendspin::player::StreamFormat::PCM,
                 settings,
                 handle,
                 clock: domain,
@@ -425,6 +426,8 @@ static PEAK_HELD_FRAMES: AtomicUsize = AtomicUsize::new(0);
 /// A nonzero value makes the clocked output report a backend delay, as ALSA does: its held frames plus this many, less one.
 /// An ALSA delay can count frames that already left the buffer for the device.
 static REPORTED_DELAY_EXTRA: AtomicUsize = AtomicUsize::new(0);
+/// The output still accepts real samples but provides no measurable playback position.
+static UNKNOWN_OUTPUT_HOLD: AtomicBool = AtomicBool::new(false);
 /// What the clocked output does when it runs dry. It fails for good by default, as the Core Audio hardware route does.
 static STARVATION: AtomicUsize = AtomicUsize::new(STARVATION_FAILS);
 const STARVATION_FAILS: usize = 0;
@@ -639,6 +642,12 @@ pub(super) fn underrun_seam(inner: Box<dyn Output>) -> Box<dyn Output> {
     })
 }
 impl Output for UnderrunSeam {
+    fn reservation_for(
+        &self,
+        config: &OutputConfiguration,
+    ) -> Option<Arc<crate::runtime::OwnerLock>> {
+        self.inner.reservation_for(config)
+    }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError> {
         self.inner.audio_storage_bytes()
     }
@@ -692,10 +701,15 @@ impl Output for UnderrunSeam {
         Ok(written)
     }
     fn progress(&mut self) -> Result<output::Counters, EngineError> {
-        match self.clock.as_mut() {
+        let mut counters = match self.clock.as_mut() {
             Some(clock) => clock.counters(),
             None => self.inner.progress(),
+        }?;
+        if UNKNOWN_OUTPUT_HOLD.load(Ordering::Acquire) {
+            counters.delay = None;
+            counters.restart_cursor = None;
         }
+        Ok(counters)
     }
     fn flush(&mut self) -> Result<(), EngineError> {
         if let Some(clock) = self.clock.as_mut() {
@@ -1040,6 +1054,178 @@ fn the_source_reports_its_received_and_output_formats_apart_and_no_original() {
         closed.output_format,
         SourceFormatFact::unknown(SourceFormatUnknown::NoOutput)
     );
+}
+
+#[test]
+fn a_precision_change_drops_future_16_bit_audio_and_plays_the_new_24_bit_samples() {
+    use earph_core::{
+        audio::{ChannelLayout, PcmRepresentation},
+        network_source::SourceFormatFact,
+    };
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_precision_change_drops_future_16_bit_audio_and_plays_the_new_24_bit_samples",
+    ) else {
+        return;
+    };
+    let mut config = settings("capture");
+    config.snapshot.gain_ramp_frames = 0;
+    let bench = Bench::start(config);
+    let mut peer = streaming_peer(&bench);
+    let now = peer.server_now_us();
+    peer.send_chunk(now + 1_000_000, &[0x11; 4]);
+    peer.start_stream_at_depth(24);
+    let sample = [0x21, 0x43, 0x65, 0xff, 0xff, 0x80];
+    peer.send_chunk(now + 300_000, &sample.repeat(480));
+    let exact = PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
+    let expected = SourceFormatFact::known(exact);
+    peer.serve_until("the worker opens its 24-bit output or closes", || {
+        let seen = bench.observed();
+        seen.output_format == expected || seen.phase == SendspinTransportPhase::Closed
+    });
+    let seen = bench.observed();
+    assert_eq!(seen.received_format, expected);
+    assert_eq!(seen.output_format, expected);
+    placed(&mut peer, &bench, 480);
+    let (capture, _) = finish(peer, bench, &directory);
+    let (frames, trailing) = capture.as_chunks::<6>();
+    assert!(trailing.is_empty());
+    assert_eq!(frames.iter().filter(|frame| **frame != [0; 6]).count(), 480);
+    assert!(
+        frames
+            .iter()
+            .all(|frame| *frame == sample || *frame == [0; 6])
+    );
+}
+
+#[test]
+fn a_precision_change_keeps_the_server_mute_and_both_gain_stages() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_precision_change_keeps_the_server_mute_and_both_gain_stages",
+    ) else {
+        return;
+    };
+    let mut config = settings("capture");
+    config.snapshot.gain_ramp_frames = 0;
+    config.snapshot.software_gain_db = 20.0 * 0.5_f64.log10();
+    let bench = Bench::start_at(config, 50, true);
+    let mut peer = peer::PlayerPeer::accept(&bench.listener);
+    let state = peer.activate_player();
+    assert_eq!(state["player"]["muted"], true);
+    peer.start_stream_at_depth(24);
+    let samples = [0, 0, 0x60, 0, 0, 0xa0];
+    peer.send_chunk(peer.server_now_us() + 300_000, &samples.repeat(480));
+    placed(&mut peer, &bench, 480);
+    assert_eq!(
+        (
+            bench.observed().server_volume,
+            bench.observed().server_muted
+        ),
+        (50, true)
+    );
+    assert_eq!(
+        command(
+            &mut peer,
+            serde_json::json!({"command":"mute","mute":false})
+        ),
+        (50, false)
+    );
+    let mut input = vec![0; 960 * 6];
+    input.extend(samples.repeat(480));
+    peer.send_chunk(peer.server_now_us() + 300_000, &input);
+    placed(&mut peer, &bench, 1920);
+    let (capture, _) = finish(peer, bench, &directory);
+    let value = (0x300000 as f64 * stage_gain(50)).round() as i32;
+    let [l0, l1, l2, _] = value.to_le_bytes();
+    let [r0, r1, r2, _] = (-value).to_le_bytes();
+    let expected = [l0, l1, l2, r0, r1, r2];
+    let (frames, rest) = capture.as_chunks::<6>();
+    assert!(rest.is_empty());
+    assert_eq!(
+        frames.iter().filter(|frame| **frame == expected).count(),
+        480
+    );
+    assert!(
+        frames
+            .iter()
+            .all(|frame| *frame == expected || *frame == [0; 6])
+    );
+}
+
+#[test]
+fn a_precision_change_charges_the_overlapping_native_staging() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_precision_change_charges_the_overlapping_native_staging",
+    ) else {
+        return;
+    };
+    // The file plugin gives each open a numbered capture when truncation is disabled.
+    let path = directory.join("alsa.conf");
+    let alsa = fs::read_to_string(&path).unwrap();
+    fs::write(
+        path,
+        alsa.replace("format raw", "format raw truncate false"),
+    )
+    .unwrap();
+    let mut config = settings("capture");
+    let mut bench = Bench::start(config.clone());
+    let mut peer = streaming_peer(&bench);
+    peer.serve_until("the initial output streams", || {
+        bench.observed().phase == SendspinTransportPhase::Streaming
+    });
+    let existing = bench.observed().retained_audio_bytes.unwrap().get();
+    let frames = u64::from(config.snapshot.output.as_ref().unwrap().period_frames);
+    // ALSA expands from 8 to 14 bytes per frame across its scratch and our period.
+    // Eight bytes of headroom per frame fit the growth but cannot retain both pairs.
+    config.snapshot.profile_storage_bytes = 256 * 1024 * 1024 - existing - 8 * frames;
+    apply(&mut bench, config);
+    peer.start_stream_at_depth(24);
+    wait("the staging peak refuses the new output", || {
+        bench.observed().phase == SendspinTransportPhase::Closed
+    });
+    loop {
+        let (phase, error) = bench.reported();
+        if phase == SendspinTransportPhase::Closed {
+            assert_eq!(error, Some(ErrorCode::ResourceBudgetExceeded));
+            break;
+        }
+        assert_eq!(error, None);
+    }
+    assert_eq!(bench.retire(), Some(DriverError::Cancelled));
+    assert!(directory.join("capture.pcm").exists());
+    assert!(!directory.join("capture.pcm.0001").exists());
+}
+
+#[test]
+fn a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown() {
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown",
+    ) else {
+        return;
+    };
+    let bench = unity_bench();
+    let mut peer = streaming_peer(&bench);
+    peer.send_chunk(peer.server_now_us() + 300_000, &[1; 480 * 4]);
+    placed(&mut peer, &bench, 480);
+    assert!(!bench.observed().timing.output_discard_count_incomplete);
+    UNKNOWN_OUTPUT_HOLD.store(true, Ordering::Release);
+    peer.start_stream_at_depth(24);
+    peer.serve_until("the native output changes precision", || {
+        bench.observed().output_format.format.is_some_and(|fmt| {
+            fmt.representation() == earph_core::audio::PcmRepresentation::Signed24
+        })
+    });
+    let timing = bench.observed().timing;
+    assert_eq!(timing.output_discarded_frames, 0);
+    assert!(timing.output_discard_count_incomplete);
+    UNKNOWN_OUTPUT_HOLD.store(false, Ordering::Release);
+    peer.send_chunk(peer.server_now_us() + 300_000, &[1; 480 * 6]);
+    placed(&mut peer, &bench, 960);
+    peer.end_stream();
+    peer.serve_until("the measured release completes", || {
+        bench.observed().phase == SendspinTransportPhase::AwaitingStream
+    });
+    assert!(bench.observed().timing.output_discard_count_incomplete);
+    peer.close();
 }
 
 #[test]
@@ -2242,6 +2428,27 @@ fn a_same_format_stream_restart_refuses_the_previous_graph_preview() {
     output.volume_mode = VolumeMode::Software;
     let pcm = &pattern()[..CHUNK_FRAMES * 4];
     drift_fixture::play(settings, pcm, Scenario::RestartDuringValidation);
+}
+
+#[test]
+fn an_active_sendspin_graph_refuses_a_precision_change_before_writing() {
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::an_active_sendspin_graph_refuses_a_precision_change_before_writing",
+    ) else {
+        return;
+    };
+    let mut settings = clocked_settings(20);
+    let output = settings.snapshot.output.as_mut().unwrap();
+    output.fidelity = FidelityPolicy::CompatibleConversion;
+    output.volume_mode = VolumeMode::Software;
+    for stop_fails in [false, true] {
+        FAIL_CLOSE.store(stop_fails, Ordering::Release);
+        drift_fixture::play(
+            settings.clone(),
+            &[],
+            Scenario::PrecisionChangeWithActiveGraph { stop_fails },
+        );
+    }
 }
 
 #[test]

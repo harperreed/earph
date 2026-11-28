@@ -10,6 +10,9 @@ impl RendererChunk {
     pub fn frames(&self) -> usize {
         self.0.frames()
     }
+    pub fn format(&self) -> StreamFormat {
+        self.0.format()
+    }
     pub fn format_revision(&self) -> u64 {
         self.0.format_revision()
     }
@@ -72,6 +75,11 @@ impl RendererTimeline {
     pub fn cancel(&mut self) -> Result<(), PlayerError> {
         self.timeline.cancel()
     }
+    /// Retire buffered audio and timestamp bounds while the selected format remains active.
+    /// A held chunk stays charged until its renderer releases it.
+    pub fn discard_buffered_audio(&mut self) -> Result<(), PlayerError> {
+        self.timeline.reset()
+    }
     pub fn take_chunk(&mut self) -> Option<RendererChunk> {
         if self.held.is_some() {
             return None;
@@ -83,11 +91,42 @@ impl RendererTimeline {
     pub fn is_current(&self, chunk: &RendererChunk) -> bool {
         self.timeline.is_current(&chunk.0)
     }
+    /// Borrow stereo frames from a signed 16-bit chunk.
     pub fn frames(
         &self,
         chunk: &RendererChunk,
         range: Range<usize>,
     ) -> Result<impl Iterator<Item = &[i16; 2]>, PlayerError> {
+        let arena = self.arena(chunk, &range)?;
+        if chunk.format() != StreamFormat::PCM {
+            return Err(PlayerError::UnsupportedFormat);
+        }
+        Ok(arena.range(range))
+    }
+    /// Read signed stereo samples at the chunk's original integer precision.
+    pub fn frames_i32(
+        &self,
+        chunk: &RendererChunk,
+        range: Range<usize>,
+    ) -> Result<impl Iterator<Item = [i32; 2]>, PlayerError> {
+        let arena = self.arena(chunk, &range)?;
+        let packed = chunk.format() == StreamFormat::PCM24;
+        let length = chunk.frames();
+        Ok(range.map(move |index| {
+            let [left, right] = arena[index].map(i32::from);
+            if packed {
+                let [lo_l, lo_r] = arena[length + index / 2][index % 2].to_le_bytes();
+                [left << 8 | i32::from(lo_l), right << 8 | i32::from(lo_r)]
+            } else {
+                [left, right]
+            }
+        }))
+    }
+    fn arena(
+        &self,
+        chunk: &RendererChunk,
+        range: &Range<usize>,
+    ) -> Result<&VecDeque<[i16; 2]>, PlayerError> {
         if self.held != Some(chunk.0.id) || self.timeline.timeline_id != chunk.0.timeline_id {
             return Err(PlayerError::UnknownChunk);
         }
@@ -97,13 +136,51 @@ impl RendererTimeline {
         let PcmStorage::Renderer(frames) = &self.timeline.pcm else {
             unreachable!()
         };
-        Ok(frames.range(range))
+        Ok(frames)
     }
     pub fn release_chunk(&mut self, chunk: RendererChunk) -> Result<(), PlayerError> {
         self.timeline.release_chunk(chunk.0)?;
         self.held = None;
         Ok(())
     }
+}
+
+/// Store the high words first. Packed 24-bit chunks follow them with both channels' low bytes.
+/// Each suffix slot holds two stereo frames' low bytes, with one unused word for an odd tail.
+pub(super) fn append(
+    arena: &mut VecDeque<[i16; 2]>,
+    format: StreamFormat,
+    payload: &[u8],
+) -> Result<usize, PlayerError> {
+    let frames = payload.len() / format.bytes_per_frame();
+    let packed = format == StreamFormat::PCM24;
+    let slots = if packed {
+        frames + frames.div_ceil(2)
+    } else {
+        frames
+    };
+    if slots > arena.capacity() - arena.len() {
+        return Err(PlayerError::LocalBudget);
+    }
+    if packed {
+        let (frames, _) = payload.as_chunks::<6>();
+        arena.extend(frames.iter().map(|&[_, l1, l2, _, r1, r2]| {
+            [i16::from_le_bytes([l1, l2]), i16::from_le_bytes([r1, r2])]
+        }));
+        let low_bytes = |frame: &[u8; 6]| i16::from_le_bytes([frame[0], frame[3]]);
+        arena.extend(
+            frames
+                .chunks(2)
+                .map(|pair| [low_bytes(&pair[0]), pair.get(1).map_or(0, low_bytes)]),
+        );
+    } else {
+        arena.extend(
+            payload.as_chunks::<4>().0.iter().map(|&[l0, l1, r0, r1]| {
+                [i16::from_le_bytes([l0, l1]), i16::from_le_bytes([r0, r1])]
+            }),
+        );
+    }
+    Ok(slots * size_of::<[i16; 2]>())
 }
 
 fn reserve_queue<T>(capacity: usize) -> Result<VecDeque<T>, PlayerError> {

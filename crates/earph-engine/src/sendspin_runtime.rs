@@ -25,7 +25,7 @@ use earph_network::sendspin::{
 };
 use earph_sendspin::{
     controller::ControllerCommand,
-    player::{PlayerBinding, PlayerSupport},
+    player::{PlayerBinding, PlayerSupport, StreamFormat},
     timing::{Binding, TimePolicy},
 };
 use std::{
@@ -158,6 +158,24 @@ fn heals(error: DriverError) -> bool {
             | DriverError::Upgrade
             | DriverError::Deadline
     )
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum FilterClose {
+    AwaitDriver,
+    Rejoin,
+    Failed(DriverError),
+}
+
+fn filter_close(terminal: Option<DriverError>, expired: bool) -> FilterClose {
+    match terminal {
+        None => FilterClose::AwaitDriver,
+        Some(error) if error != DriverError::Cancelled && !heals(error) => {
+            FilterClose::Failed(error)
+        }
+        _ if expired => FilterClose::Failed(DriverError::Expired),
+        Some(_) => FilterClose::Rejoin,
+    }
 }
 /// Returns the wait before the next attempt. The delay has no random part, so tests can predict it.
 fn reconnect_delay(failures: u32) -> Duration {
@@ -378,17 +396,37 @@ impl SendspinRuntime {
             SendspinTransportPhase::Closed => {
                 // Every attempt of a session shares its epochs. A source marks its own observation closed
                 // before it reports, so a close that left this one open belongs to an earlier attempt.
-                if connection
-                    .shared
-                    .last()
-                    .is_some_and(|shared| shared.phase != SendspinTransportPhase::Closed)
+                let current = connection.shared.last();
+                let changed_filter = event.observation.last_end
+                    == Some(SendspinConnectionEnd::FilterFormatChanged)
+                    && event.error == Some(ErrorCode::FormatUnsupported);
+                if current.is_some_and(|shared| shared.phase != SendspinTransportPhase::Closed)
+                    || (changed_filter
+                        && !current
+                            .is_some_and(|shared| shared.last_end == event.observation.last_end))
                 {
                     return;
                 }
-                let (terminal, ended) = match &connection.stage {
+                let (terminal, mut ended) = match &connection.stage {
                     Stage::Running { observer, .. } => observed_end(observer),
                     _ => (None, None),
                 };
+                let mut rejoin_filter = false;
+                if changed_filter
+                    && matches!(connection.stage, Stage::Running { .. })
+                    && session.sendspin_connection() == Some(fence)
+                    && !connection.cancel.load(Ordering::Acquire)
+                    && !session.shutdown_requested()
+                {
+                    match filter_close(terminal, now >= connection.expires) {
+                        FilterClose::AwaitDriver => return,
+                        FilterClose::Failed(error) => event.error = Some(driver_code(error)),
+                        FilterClose::Rejoin => {
+                            rejoin_filter = true;
+                            ended = Some((SendspinConnectionEnd::FilterFormatChanged, None));
+                        }
+                    }
+                }
                 // A source that failed for its own reason reports another code and never retries.
                 let terminal = terminal.filter(|terminal| {
                     event
@@ -396,7 +434,7 @@ impl SendspinRuntime {
                         .is_none_or(|code| code == driver_code(*terminal))
                 });
                 if let Some(reconnect) = self.reconnect.as_mut()
-                    && terminal.is_some_and(heals)
+                    && (rejoin_filter || terminal.is_some_and(heals))
                     && session.sendspin_connection() == Some(fence)
                 {
                     reconnect.lose(now, ended);
@@ -490,6 +528,26 @@ impl SendspinRuntime {
                 }
                 Stage::Running { observer, orphaned } => {
                     let observed = connection.shared.sample();
+                    let (terminal, ended) = observed_end(observer);
+                    // Network can finish before or after the worker reports its successful filter stop.
+                    // Route both outcomes together before the orphan deadline can classify the cancellation.
+                    if terminal.is_some()
+                        && let Some(observation) = observed.filter(|seen| {
+                            seen.phase == SendspinTransportPhase::Closed
+                                && seen.last_end == Some(SendspinConnectionEnd::FilterFormatChanged)
+                        })
+                    {
+                        self.route(
+                            session,
+                            SendspinSourceEvent {
+                                epochs: fence.epochs,
+                                observation,
+                                error: Some(ErrorCode::FormatUnsupported),
+                            },
+                            now_ns,
+                        );
+                        return;
+                    }
                     if let (Some(seen), Some(reconnect)) = (&observed, self.reconnect.as_mut()) {
                         reconnect.keep_stage(seen);
                     }
@@ -504,7 +562,6 @@ impl SendspinRuntime {
                         connection.adopted = Some(observed);
                     }
                     // A start action that the worker dropped unread never reports a closed source.
-                    let (terminal, ended) = observed_end(observer);
                     match terminal {
                         Some(error) if orphaned.is_some_and(|at| at.elapsed() > ORPHAN_GRACE) => {
                             orphan_ended = ended;
@@ -731,6 +788,27 @@ impl Connection {
             .map_err(|_| ErrorCode::InternalFault)?;
         let support =
             PlayerSupport::new(BUFFER_CAPACITY).map_err(|_| ErrorCode::ResourceBudgetExceeded)?;
+        let support = match session
+            .sendspin_filter_format()
+            .map_err(|error| error.code)?
+        {
+            None => support.with_pcm24(),
+            Some(format)
+                if format.sample_rate_hz() == 48_000
+                    && format.channels() == earph_core::audio::ChannelLayout::Stereo =>
+            {
+                match format.representation() {
+                    earph_core::audio::PcmRepresentation::Signed16 => {
+                        support.only(StreamFormat::PCM)
+                    }
+                    earph_core::audio::PcmRepresentation::Signed24 => {
+                        support.only(StreamFormat::PCM24)
+                    }
+                    _ => return Err(ErrorCode::FormatUnsupported),
+                }
+            }
+            Some(_) => return Err(ErrorCode::FormatUnsupported),
+        };
         // A one millisecond join wait keeps each retirement poll inside the owner loop's own tick.
         let limits = DriverLimits {
             retire_ms: 1,
@@ -768,6 +846,7 @@ impl Connection {
         // A refused send drops the handle, which cancels the connection.
         worker
             .send(Action::StartSendspin {
+                initial_format: support.preferred_format(),
                 settings: Settings {
                     pcm_processing: false,
                     snapshot,
@@ -952,6 +1031,31 @@ pub(crate) mod tests {
             assert!(!heals(error), "{error:?}");
         }
     }
+
+    #[test]
+    fn a_filter_precision_rejoin_waits_for_transport_and_keeps_refusal_precedence() {
+        use DriverError::*;
+        assert_eq!(filter_close(None, false), FilterClose::AwaitDriver);
+        for end in [Cancelled, PeerClosed, Lost, Deadline] {
+            assert_eq!(filter_close(Some(end), false), FilterClose::Rejoin);
+            assert_eq!(filter_close(Some(end), true), FilterClose::Failed(Expired));
+        }
+        for error in [
+            Unpaired,
+            UpgradeRefused,
+            Authentication,
+            Admission,
+            Protocol,
+            Expired,
+            Budget,
+            StorageUncertain,
+            CleanupTimeout,
+            Service,
+        ] {
+            assert_eq!(filter_close(Some(error), false), FilterClose::Failed(error));
+            assert_eq!(filter_close(Some(error), true), FilterClose::Failed(error));
+        }
+    }
     /// A server that accepts the player and drops it at once must not get an attempt every 250 ms.
     #[test]
     fn a_short_connection_keeps_the_grown_delay_and_a_lasting_one_resets_it() {
@@ -1089,6 +1193,11 @@ pub(crate) mod tests {
             phase: SendspinTransportPhase::Closed,
             ..shared.last().unwrap()
         });
+        let mut earlier = closed;
+        earlier.observation.last_end = Some(SendspinConnectionEnd::FilterFormatChanged);
+        earlier.error = Some(ErrorCode::FormatUnsupported);
+        runtime.route(&mut session, earlier, now);
+        assert_eq!(session.sendspin_connection(), Some(fence));
         runtime.route(&mut session, closed, now);
         assert_eq!(session.sendspin_connection(), None);
         let mut worker = Worker::spawn();

@@ -1,0 +1,45 @@
+{
+  "stream_depths": [
+    16,
+    16,
+    16,
+    24,
+    16,
+    16
+  ],
+  "matched_intervals": [
+    {
+      "bits": 24,
+      "captured_offset": 1722884,
+      "wire_offset": 714,
+      "exact_bytes": 228960,
+      "whole_stereo_frames": 38160,
+      "distinct_low_bytes": 32,
+      "stream_start": 0,
+      "stream_end": 453600
+    },
+    {
+      "bits": 16,
+      "captured_offset": 2144804,
+      "wire_offset": 1493470,
+      "exact_bytes": 234720,
+      "whole_stereo_frames": 58679,
+      "distinct_low_bytes": 89,
+      "stream_start": 1420800,
+      "stream_end": 1756800
+    }
+  ],
+  "post_reconnect_channels": [
+    {
+      "zero_frames": 11568,
+      "new_track_frames": 113999,
+      "max_error_s16": 1.98244
+    },
+    {
+      "zero_frames": 11568,
+      "new_track_frames": 113999,
+      "max_error_s16": 1.98244
+    }
+  ],
+  "capture_sha256": "ad17063a8eb3354a5aa25053a97a3cc07a21bec61ca6b9d7b616d0d2df09ca6a"
+}

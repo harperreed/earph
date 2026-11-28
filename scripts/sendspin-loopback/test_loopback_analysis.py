@@ -218,7 +218,7 @@ class LoopbackAnalysis(unittest.TestCase):
         self.assertEqual(first["status"], {"anchors": 1, "first_lead_us": 199_000, "first_wait_us": 60_000,
             "start_error_us": 300, "last_error_us": [310, -90], "max_abs_error_us": 900,
             "dropped_frames": 0, "underruns": 0, "clear_held_frames": None, "output_discarded_frames": 0,
-            "late_chunks": 0, "starved_frames": 0,
+            "late_chunks": 0, "starved_frames": 0, "output_discard_count_incomplete": None,
             # This player reported no drift facts.
             "correction_dropped_frames": None, "correction_repeated_frames": None, "drift_mode": None,
             "correction_requested": None, "report_step_frames": None, "drift_error_us": [None, None]})
@@ -230,6 +230,12 @@ class LoopbackAnalysis(unittest.TestCase):
         self.assertEqual(second["status"]["first_wait_us"], 170_000)
         self.assertEqual(second["status"]["start_error_us"], 280)
         self.assertEqual(second["head_missing_frames"], 1000)
+        self.assertIsNone(first["status"]["output_discard_count_incomplete"])
+        capture.segments[0]["status"][-1]["playback"]["timing"]["output_discard_count_incomplete"] = True
+        capture.segments[1]["status"][-1]["playback"]["timing"]["output_discard_count_incomplete"] = False
+        measured = self.analyze(capture)["segments"]
+        self.assertIs(measured[0]["status"]["output_discard_count_incomplete"], True)
+        self.assertIs(measured[1]["status"]["output_discard_count_incomplete"], False)
         # A segment without a snapshot has no status facts.
         capture.segments[0]["status"] = []
         self.assertIsNone(self.analyze(capture)["segments"][0]["status"])

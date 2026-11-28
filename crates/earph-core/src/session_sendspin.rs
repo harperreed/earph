@@ -40,6 +40,44 @@ impl Session {
     pub fn sendspin_snapshot(&self) -> SendspinSnapshot {
         self.sendspin.snapshot()
     }
+    /// Returns the input of the saved filter that must be installed before this player can unmute.
+    pub fn sendspin_filter_format(&self) -> Result<Option<PcmFormat>, EngineError> {
+        let Some(intent) = &self.graph.configured else {
+            return Ok(None);
+        };
+        if let Some(reference) = &self.state.configured_profile
+            && let Some(target) = self
+                .profile_record(reference)?
+                .profile
+                .output
+                .exact_pcm_target
+        {
+            return Ok(Some(target));
+        }
+        let precision = match intent.processing {
+            crate::graph::GraphProcessingRequest::Float64 {
+                output_representation,
+                ..
+            } => output_representation.unwrap_or(PcmRepresentation::Signed16),
+            _ => {
+                return Err(EngineError::new(
+                    ErrorCode::FormatUnsupported,
+                    "Sendspin filter requires floating-point processing",
+                ));
+            }
+        };
+        let port = intent
+            .graph
+            .nodes
+            .iter()
+            .find(|node| node.id == intent.graph.output)
+            .ok_or(EngineError::new(
+                ErrorCode::FormatUnsupported,
+                "Sendspin filter has no output port",
+            ))?
+            .format;
+        PcmFormat::new(port.sample_rate_hz, port.channels, precision).map(Some)
+    }
     /// Returns the connection that the current session owns.
     pub fn sendspin_connection(&self) -> Option<SendspinConnection> {
         self.sendspin

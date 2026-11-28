@@ -17,7 +17,7 @@ use earph_network::sendspin::{
 use earph_sendspin::{
     player::{
         PlayerBinding, PlayerError, PlayerEvent, PlayerState, RendererChunk, RendererTimeline,
-        ServerPosition, TimelineAction, TimelineLimits, Volume,
+        ServerPosition, StreamFormat, TimelineAction, TimelineLimits, Volume,
     },
     session::SessionEvent,
     timing::{TimingError, UsableMapping},
@@ -70,6 +70,16 @@ const BUDGET: EngineError = EngineError::new(
     ErrorCode::ResourceBudgetExceeded,
     "Sendspin source preparation exceeds memory admission",
 );
+
+fn native_format(wire: StreamFormat) -> PcmFormat {
+    let representation = if wire == StreamFormat::PCM24 {
+        PcmRepresentation::Signed24
+    } else {
+        PcmRepresentation::Signed16
+    };
+    PcmFormat::new(SAMPLE_RATE_HZ, ChannelLayout::Stereo, representation)
+        .expect("Sendspin has a nonzero sample rate")
+}
 
 fn player_error(error: PlayerError) -> EngineError {
     match error {
@@ -163,15 +173,19 @@ pub(super) fn refuse_start(
         observation,
         error: Some(error.code),
     };
-    report_closed(shared, event, events);
+    report_closed(shared, event, events, None);
 }
 /// Records the closed source for readers of the shared observation and of worker events.
 fn report_closed(
     shared: &SendspinProgress,
     event: SendspinSourceEvent,
     events: &SyncSender<Event>,
+    cancel_after_report: Option<&SendspinHandle>,
 ) {
     shared.record_boundary(event.observation);
+    if let Some(handle) = cancel_after_report {
+        handle.cancel();
+    }
     // A departed event reader needs no report.
     let _ = events.send(Event::Sendspin(event));
 }
@@ -279,6 +293,7 @@ struct Held {
 
 /// The flags that the worker handle shares with a source.
 pub(super) struct Flags {
+    pub initial_format: StreamFormat,
     /// Ends the source without a queued action.
     pub cancel: Arc<AtomicBool>,
     /// Set once the owner shuts down.
@@ -312,6 +327,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     /// A stream restart or replacement output invalidates every outstanding preview.
     graph_generation: Arc<AtomicU64>,
     pipeline: Option<PreparedPipeline>,
+    filter_format_changed: bool,
     processing: Option<SendspinProcessingObservation>,
     connection_epochs: Epochs,
     period: PcmBlock,
@@ -352,8 +368,9 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     /// Scheduled frames that the output still held at the latest full clear. They played on.
     clear_held_frames: Option<u64>,
     max_clear_held_frames: u64,
-    /// Scheduled frames that the output still held when a stream end released it. They never played.
+    /// Measured scheduled frames that the output discarded across discontinuities.
     output_discarded_frames: u64,
+    output_discard_count_incomplete: bool,
     delay_basis: Option<&'static str>,
     /// Decides when a live stream without due audio owes the output idle silence.
     pacer: SilencePacer,
@@ -373,7 +390,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     events: SyncSender<Event>,
 }
 impl<C: PlaybackClock> SendspinPlayback<C> {
-    /// Opens the output for the single advertised format. A refusal cancels the connection.
+    /// Opens the initial output before the server selects a stream format.
     pub(super) fn start(
         settings: Settings,
         handle: SendspinHandle,
@@ -416,11 +433,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         {
             return Err(LONG_BUFFER);
         }
-        let format = PcmFormat::new(
-            SAMPLE_RATE_HZ,
-            ChannelLayout::Stereo,
-            PcmRepresentation::Signed16,
-        )?;
+        let format = native_format(flags.initial_format);
         let limits = TimelineLimits::default();
         // Every fallible step precedes the source, whose drop reports a clean close.
         let mut gain = GainRamp::new(format)?;
@@ -446,7 +459,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         // so the server must send it that much earlier.
         let state = Self::player_state(&*output, 0, &stage)?;
         let observer = handle.observer();
-        let decoded = format.storage_bytes(limits.decoded_frames() as u64)?;
+        // The renderer retains both wire precisions in four-byte slots.
+        let decoded = limits.decoded_frames() * size_of::<[i16; 2]>();
         let source_bytes = observer
             .transport_payload_limit()
             .checked_add(decoded)
@@ -454,7 +468,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             .ok_or(BUDGET)? as u64;
         let retained_audio_bytes = Self::retained_audio_bytes(
             source_bytes,
-            &*output,
+            output.audio_storage_bytes()?,
             format,
             config.period_frames.into(),
         )?;
@@ -473,6 +487,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         )?;
         let published = SendspinSourceObservation {
             retained_audio_bytes: Some(retained_audio_bytes),
+            output_format: SourceFormatFact::known(format),
             server_volume: stage.volume().get(),
             server_muted: stage.muted(),
             ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
@@ -495,6 +510,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             backend: output.observation().map(Arc::new),
             graph_generation: Arc::new(AtomicU64::new(0)),
             pipeline: None,
+            filter_format_changed: false,
             processing: None,
             connection_epochs: epochs,
             output,
@@ -519,6 +535,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             clear_held_frames: None,
             max_clear_held_frames: 0,
             output_discarded_frames: 0,
+            output_discard_count_incomplete: false,
             delay_basis: None,
             pacer,
             idle_before: None,
@@ -536,14 +553,13 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     fn retained_audio_bytes(
         source_bytes: u64,
-        output: &dyn Output,
+        native_bytes: u64,
         format: PcmFormat,
         period_frames: u64,
     ) -> Result<std::num::NonZeroU64, EngineError> {
-        let native = output.audio_storage_bytes()?;
         let period = format.storage_bytes(period_frames)? as u64;
         source_bytes
-            .checked_add(native)
+            .checked_add(native_bytes)
             .and_then(|n| n.checked_add(period))
             .and_then(std::num::NonZeroU64::new)
             .ok_or(BUDGET)
@@ -553,7 +569,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.backend = self.output.observation().map(Arc::new);
         self.published.retained_audio_bytes = Some(Self::retained_audio_bytes(
             self.source_bytes,
-            &*self.output,
+            self.output.audio_storage_bytes()?,
             self.period.header().format,
             self.period.capacity_frames() as u64,
         )?);
@@ -797,19 +813,31 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.invalidate_graph_input();
         // Network sends the goodbye on its own thread. The output stops here without a wait for it.
         // A source that failed gives no reason: none of the specification's reasons would be true.
+        let filter_close = self.filter_format_changed
+            && error.is_some_and(|failure| failure.code == ErrorCode::FormatUnsupported);
         match error {
             None if self.flags.shutting_down.load(Ordering::Acquire) => {
                 self.handle.leave(Farewell::Shutdown)
             }
             None => self.handle.leave(Farewell::UserRequest),
+            // Preserve the measured stop outcome before Network can report a local cancellation.
+            Some(_) if filter_close => {}
             Some(_) => self.handle.cancel(),
         }
         let stopped = self.output.stop();
         // A closed source holds no anchor. Its cumulative timing facts stay readable.
         self.scheduler.reset();
         self.published = self.observed(SendspinTransportPhase::Closed);
+        if filter_close && stopped.is_ok() {
+            self.published.last_end = Some(SendspinConnectionEnd::FilterFormatChanged);
+        }
         let event = self.event(stopped.err().or(error).map(|error| error.code));
-        report_closed(&self.shared, event, &self.events);
+        report_closed(
+            &self.shared,
+            event,
+            &self.events,
+            filter_close.then_some(&self.handle),
+        );
         stopped
     }
     /// Returns what the schedule does with the latency that the output device reports,
@@ -839,12 +867,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             upstream: Default::default(),
             // Sendspin declares no original format, and nothing stands in for it.
             original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
-            // The player accepts one stream format, the format that the output opened with.
             received_format: SourceFormatFact::from_option(
-                self.reducer
-                    .timeline
-                    .format()
-                    .map(|_| self.period.header().format),
+                self.reducer.timeline.format().map(native_format),
                 SourceFormatUnknown::NoStream,
             ),
             retained_audio_bytes: self.published.retained_audio_bytes,
@@ -908,6 +932,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                 clear_held_frames: self.clear_held_frames,
                 max_clear_held_frames: self.max_clear_held_frames,
                 output_discarded_frames: self.output_discarded_frames,
+                output_discard_count_incomplete: self.output_discard_count_incomplete,
                 first_lead_us: facts.first_lead_us,
                 min_first_lead_us: facts.min_first_lead_us,
                 first_wait_us: facts.first_wait_us,
@@ -937,6 +962,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             }
             PeriodInput::Ready { mapping, player } => (mapping, player),
         };
+        if self.flags.cancel.load(Ordering::Acquire) {
+            return Ok(true);
+        }
         if let Some(mapping) = mapping {
             self.advance(mapping)?;
             if let Some(generation) = self.reducer.undeclared(player)
@@ -1015,8 +1043,13 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             match self.reducer.player(event, available, written)? {
                 TimelineAction::Started => {
                     self.invalidate_graph_input();
-                    self.reset_filter()?;
                     self.unanchor();
+                    let format = native_format(self.reducer.timeline.format().ok_or(FAILED)?);
+                    if format == self.period.header().format {
+                        self.reset_filter()?;
+                    } else {
+                        self.change_format(format)?;
+                    }
                 }
                 // A full clear cannot retract the audio that the output already holds.
                 TimelineAction::Cleared(_) if full_clear => self.halt(false)?,
@@ -1030,6 +1063,97 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             self.invalidate_graph_input();
             self.halt(true)?;
         }
+        Ok(())
+    }
+    fn change_format(&mut self, format: PcmFormat) -> Result<(), EngineError> {
+        if self.pipeline.is_some() {
+            self.filter_format_changed = true;
+            return Err(EngineError::new(
+                ErrorCode::FormatUnsupported,
+                "Sendspin stream precision differs from the active graph input",
+            ));
+        }
+        self.pending = None;
+        self.release()?;
+        self.reducer
+            .timeline
+            .discard_buffered_audio()
+            .map_err(player_error)?;
+        let held = self.held_scheduled_frames().ok().flatten();
+        self.record_output_discard(held);
+        let period_frames = self.period.capacity_frames();
+        let old_format = self.period.header().format;
+        let old_native = self.output.audio_storage_bytes()?;
+        let old_staging =
+            Self::retained_audio_bytes(0, old_native, old_format, period_frames as u64)?;
+        // The stopped backend still owns its staging while both output periods overlap.
+        let admit = |native_bytes| -> Result<_, EngineError> {
+            let retained = Self::retained_audio_bytes(
+                self.source_bytes,
+                native_bytes,
+                format,
+                period_frames as u64,
+            )?;
+            let peak = self
+                .settings
+                .snapshot
+                .profile_storage_bytes
+                .checked_add(retained.get())
+                .and_then(|bytes| bytes.checked_add(old_staging.get()))
+                .ok_or(BUDGET)?;
+            MemoryBudget::default().admit(usize::try_from(peak).map_err(|_| BUDGET)?)?;
+            Ok(retained)
+        };
+        let config = self.settings.snapshot.output.as_ref().ok_or(FAILED)?;
+        let estimate =
+            crate::graph::replacement_staging_bytes(config, old_native, old_format, format)
+                .ok_or(BUDGET)?;
+        admit(estimate)?;
+        self.output.stop()?;
+        if self.flags.cancel.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let mut output = output::open_replacing(
+            config,
+            format,
+            self.connection_epochs,
+            Some(self.output.as_ref()),
+        )?;
+        if self.flags.cancel.load(Ordering::Acquire) {
+            return output.stop();
+        }
+        #[cfg(all(test, target_os = "linux"))]
+        let output = super::sendspin_tests::underrun_seam(output);
+        let retained = admit(output.audio_storage_bytes()?)?;
+        let period = PcmBlock::prepare(
+            format,
+            period_frames,
+            self.connection_epochs,
+            MemoryBudget::default(),
+        )?;
+        let stage = crate::sendspin_volume::ServerStage::new(
+            format,
+            self.stage.volume(),
+            self.stage.muted(),
+        )?;
+        let state = Self::player_state(output.as_ref(), 0, &stage)?;
+        self.gain.set_representation(format.representation())?;
+        self.backend = output.observation().map(Arc::new);
+        self.output = output;
+        self.period = period;
+        self.stage = stage;
+        if self.state != state {
+            self.state = state;
+            self.reducer.declared = None;
+        }
+        self.published.retained_audio_bytes = Some(retained);
+        self.primed = false;
+        self.scheduled_run = 0;
+        self.scheduled_until = self.submitted_frames;
+        self.starved_seen = 0;
+        self.report_step = ReportStep::default();
+        self.delay_basis = None;
+        self.pacer.reset();
         Ok(())
     }
     /// Keeps the timeline's server clock current, or its wire budget never drains.
@@ -1089,7 +1213,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             // A prepared output that accepted no frame holds nothing to drop.
             return Ok(());
         }
-        self.output_discarded_frames += held.unwrap_or(0);
+        self.record_output_discard(held);
         match self.output.discard(self.connection_epochs) {
             Ok(()) => {
                 self.refresh_backend()?;
@@ -1101,6 +1225,12 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             }
             // A starved output underran before this halt. Its recovery prepares it again.
             Err(error) => self.recover(error),
+        }
+    }
+    fn record_output_discard(&mut self, held: Option<u64>) {
+        match held {
+            Some(frames) => self.output_discarded_frames += frames,
+            None => self.output_discard_count_incomplete = true,
         }
     }
     /// Returns the scheduled frames that the output still holds.
@@ -1376,10 +1506,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             let frame = self
                 .reducer
                 .timeline
-                .frames(&held.lease, held.offset..held.offset + 1)
+                .frames_i32(&held.lease, held.offset..held.offset + 1)
                 .map_err(player_error)?
                 .next()
-                .copied()
                 .ok_or(FAILED)?;
             let frames = usize::try_from(self.repeat).map_or(capacity, |left| left.min(capacity));
             for index in 0..frames * 2 {
@@ -1394,10 +1523,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             let span = self
                 .reducer
                 .timeline
-                .frames(&held.lease, held.offset..held.offset + frames)
+                .frames_i32(&held.lease, held.offset..held.offset + frames)
                 .map_err(player_error)?;
             for (index, sample) in span.flatten().enumerate() {
-                self.period.set_integer_sample(index, i64::from(*sample))?;
+                self.period.set_integer_sample(index, i64::from(sample))?;
             }
             held.offset += frames;
             frames

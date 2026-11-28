@@ -295,7 +295,7 @@ use earph_sendspin::{
     },
 };
 use earph_sendspin::{
-    player::{PlayerCommand, PlayerEvent, PlayerState, PlayerSupport},
+    player::{PlayerCommand, PlayerEvent, PlayerState, PlayerSupport, StreamFormat},
     timing::UsableMapping,
 };
 use futures_util::Stream;
@@ -1010,7 +1010,7 @@ impl SendspinHandle {
         {
             return Err(DriverError::Cancelled);
         }
-        check_player_state(&s.observation, activation_generation, mapping)?;
+        check_player_state(&s, activation_generation, mapping)?;
         let now = self.shared.domain.sample()?.microseconds();
         mapping
             .map_client_time(now, now, mapping.binding())
@@ -1142,10 +1142,18 @@ impl SendspinObserver {
     }
 }
 fn check_player_state(
-    observation: &Observation,
+    state: &State,
     generation: u64,
     mapping: UsableMapping,
 ) -> Result<(), DriverError> {
+    if let Some(reason) = state.observation.terminal {
+        return Err(reason);
+    }
+    // Local cancellation revokes participation under the same lock.
+    if state.cancelled {
+        return Err(DriverError::Cancelled);
+    }
+    let observation = &state.observation;
     let player = observation.player.ok_or(DriverError::Admission)?;
     if !player.participating || player.activation_generation != generation {
         return Err(DriverError::Admission);
@@ -1327,7 +1335,7 @@ struct Pump {
     candidate: Option<Service<Result<Candidate, DriverError>, AttemptId>>,
     commit: Option<Service<Result<(), CommitOutcome>, AttemptId>>,
     profile: Profile,
-    player_stream_active: bool,
+    player_stream_format: Option<StreamFormat>,
     player_state: Option<StateUpdate>,
     /// Whether the player state that reached the socket offers the volume and mute commands.
     commands_offered: bool,
@@ -1462,7 +1470,7 @@ impl Pump {
                         state.observation.controller = None;
                     }
                     if player.is_some() && !participating {
-                        self.player_stream_active = false;
+                        self.player_stream_format = None;
                     }
                     self.commands_offered = false;
                 }
@@ -1490,20 +1498,29 @@ impl Pump {
                         observation.controller = Some(state.unwrap_or_default());
                         continue;
                     }
-                    if matches!(self.profile, Profile::Player(..)) {
+                    if let Profile::Player(support, _) = self.profile {
                         let player = self.shared.lock().observation.player.unwrap();
                         if message.id == 4 && !player.participating {
                             continue;
                         }
-                        if let Some(event) = PlayerEvent::decode(&message, player.participating)
-                            .map_err(|_| DriverError::Protocol)?
+                        if let Some(event) = PlayerEvent::decode_for_stream(
+                            &message,
+                            player.participating,
+                            self.player_stream_format.unwrap_or(StreamFormat::PCM),
+                        )
+                        .map_err(|_| DriverError::Protocol)?
                         {
                             metadata = Some(PlayerMetadata::from(event));
                             match event {
-                                PlayerEvent::Start { .. } => self.player_stream_active = true,
-                                PlayerEvent::End { .. } => self.player_stream_active = false,
+                                PlayerEvent::Start { format, .. } => {
+                                    if !support.supports(format) {
+                                        return Err(DriverError::Protocol);
+                                    }
+                                    self.player_stream_format = Some(format);
+                                }
+                                PlayerEvent::End { .. } => self.player_stream_format = None,
                                 PlayerEvent::Audio { .. } => {
-                                    if !self.player_stream_active {
+                                    if self.player_stream_format.is_none() {
                                         return Err(DriverError::Protocol);
                                     }
                                     if player.state_sent && player.available {
@@ -1550,6 +1567,14 @@ impl Pump {
         }
         None
     }
+    fn end_reason(&self, terminal: DriverError) -> DriverError {
+        // The peer's authenticated unpair also wins when a local cancel interrupts its goodbye.
+        if self.unpaired && terminal != DriverError::Expired {
+            DriverError::Unpaired
+        } else {
+            terminal
+        }
+    }
     /// Records that the server dropped this player's pairing, and queues the goodbye that it expects.
     /// The goodbye is best effort: a session that cannot send now ends without it.
     fn unpair(&mut self) {
@@ -1590,11 +1615,7 @@ impl Pump {
     }
     fn send_player_state(&mut self, update: StateUpdate) -> Result<(), DriverError> {
         self.player_mapping()?;
-        check_player_state(
-            &self.shared.lock().observation,
-            update.generation,
-            update.mapping,
-        )?;
+        check_player_state(&self.shared.lock(), update.generation, update.mapping)?;
         // An earlier state still waits for its flush. The producer declares again after it.
         if self.player_state.is_some() || !self.session.probe_write_ready() {
             return self.shared.publish(SessionEvent::Unsent(update.message()));
@@ -1613,11 +1634,7 @@ impl Pump {
     fn check_pending_player_state(&self) -> Result<(), DriverError> {
         if let Some(update) = self.player_state {
             self.player_mapping()?;
-            check_player_state(
-                &self.shared.lock().observation,
-                update.generation,
-                update.mapping,
-            )?;
+            check_player_state(&self.shared.lock(), update.generation, update.mapping)?;
         }
         Ok(())
     }
@@ -1627,7 +1644,7 @@ impl Pump {
         {
             self.player_mapping()?;
             let mut s = self.shared.lock();
-            check_player_state(&s.observation, update.generation, update.mapping)?;
+            check_player_state(&s, update.generation, update.mapping)?;
             let player = s
                 .observation
                 .player
@@ -1729,7 +1746,7 @@ async fn run(
         candidate: None,
         commit: None,
         profile,
-        player_stream_active: false,
+        player_stream_format: None,
         player_state: None,
         commands_offered: false,
         paired: false,
@@ -2019,10 +2036,7 @@ async fn run(
             break e;
         }
     };
-    // A server that unpaired this player gets no retry, whatever ended the goodbye.
-    if p.unpaired && !matches!(terminal, DriverError::Cancelled | DriverError::Expired) {
-        terminal = DriverError::Unpaired;
-    }
+    terminal = p.end_reason(terminal);
     if terminal == DriverError::PeerClosed {
         shared.cancel();
     } else {

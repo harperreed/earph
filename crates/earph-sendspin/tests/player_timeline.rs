@@ -677,11 +677,16 @@ fn render_timeline(frames: usize) -> RendererTimeline {
         RendererTimeline::prepare(binding(), TimelineLimits::new(1000, frames, 8).unwrap())
             .unwrap();
     timeline.set_participation(true, true).unwrap();
+    renderer_start(&mut timeline, StreamFormat::PCM);
+    timeline
+}
+
+fn renderer_start(timeline: &mut RendererTimeline, format: StreamFormat) {
     timeline
         .apply(
             PlayerEvent::Start {
                 server_transmitted_us: 0,
-                format: StreamFormat::PCM,
+                format,
                 arrival: ReceiveStamp::new(100).unwrap(),
             },
             binding(),
@@ -689,7 +694,133 @@ fn render_timeline(frames: usize) -> RendererTimeline {
             None,
         )
         .unwrap();
+}
+
+#[test]
+fn packed_24_uses_the_negotiated_stride_and_shares_capacity_with_a_held_16_bit_chunk() {
+    let mut timeline = render_timeline(4);
+    render_audio(&mut timeline, 100, &[0xff, 0x7f, 0, 0x80]).unwrap();
+    let head = timeline.take_chunk().unwrap();
+    renderer_start(&mut timeline, StreamFormat::PCM24);
+    let before = timeline.usage();
+    assert_eq!(
+        render_audio(&mut timeline, 500, &[0; 4]),
+        Err(PlayerError::IncompleteFrame)
+    );
+    assert_eq!(timeline.usage(), before);
+    render_audio(&mut timeline, 500, &[0; 12]).unwrap();
+    assert_eq!(timeline.usage().allocated_frames, 3);
+    assert_eq!(timeline.usage().allocated_bytes, 16);
+    assert_eq!(head.format(), StreamFormat::PCM);
+    assert!(
+        timeline
+            .frames_i32(&head, 0..1)
+            .unwrap()
+            .eq([[32767, -32768]])
+    );
+    assert!(
+        timeline
+            .frames(&head, 0..1)
+            .unwrap()
+            .copied()
+            .eq([[32767, -32768]])
+    );
     timeline
+        .advance_server_time(ServerPosition::new(1000, 0).unwrap(), 0)
+        .unwrap();
+    assert_eq!(
+        render_audio(&mut timeline, 1000, &[0; 6]),
+        Err(PlayerError::LocalBudget)
+    );
+    timeline.release_chunk(head).unwrap();
+    let second = timeline.take_chunk().unwrap();
+    assert_eq!(second.frames(), 2);
+    timeline.release_chunk(second).unwrap();
+    assert_eq!(timeline.usage(), TimelineUsage::default());
+}
+
+#[test]
+fn renderer_retains_each_packed_24_bit_after_trimming_and_cancellation() {
+    let mut timeline = render_timeline(6);
+    renderer_start(&mut timeline, StreamFormat::PCM24);
+    let stamp = ReceiveStamp::new(100).unwrap();
+    let samples = [
+        [99, 0, 0, 99, 0, 0],
+        [0, 0, 0x80, 0xff, 0xff, 0x7f],
+        [0xff, 0xff, 0xff, 1, 0, 0],
+        [0x56, 0x34, 0x12, 0xaa, 0xcb, 0xed],
+    ];
+    let (_, counts) = allocations::tracked(|| {
+        timeline
+            .apply(
+                PlayerEvent::Clear {
+                    server_transmitted_us: 0,
+                    from_timestamp_us: Some(1000),
+                    arrival: stamp,
+                },
+                binding(),
+                true,
+                Some(ServerPosition::new(1000, 1).unwrap()),
+            )
+            .unwrap();
+        render_audio(&mut timeline, 1000, samples.as_flattened()).unwrap();
+        let tail = timeline.take_chunk().unwrap();
+        assert_eq!(tail.format(), StreamFormat::PCM24);
+        assert_eq!(tail.frames(), 3);
+        assert_eq!(timeline.usage().allocated_bytes, 20);
+        assert!(matches!(
+            timeline.frames(&tail, 0..3),
+            Err(PlayerError::UnsupportedFormat)
+        ));
+        renderer_start(&mut timeline, StreamFormat::PCM);
+        render_audio(&mut timeline, 2000, &[1, 0, 2, 0]).unwrap();
+        timeline.cancel().unwrap();
+        assert!(!timeline.is_current(&tail));
+        assert_eq!(timeline.usage().allocated_bytes, 20);
+        assert!(timeline.frames_i32(&tail, 0..3).unwrap().eq([
+            [-8_388_608, 8_388_607],
+            [-1, 1],
+            [0x123456, -0x123456],
+        ]));
+        assert!(
+            timeline
+                .frames_i32(&tail, 2..3)
+                .unwrap()
+                .eq([[0x123456, -0x123456]])
+        );
+        assert!(matches!(
+            timeline.frames_i32(&tail, 0..4),
+            Err(PlayerError::NumericRange)
+        ));
+        timeline.release_chunk(tail).unwrap();
+        assert_eq!(timeline.usage(), TimelineUsage::default());
+    });
+    assert_eq!(counts, allocations::AllocationCounts::default());
+}
+
+#[test]
+fn owned_16_bit_timeline_refuses_a_24_bit_start_and_keeps_its_active_format() {
+    let mut t = timeline(TimelineLimits::default());
+    start(&mut t);
+    audio(&mut t, 1000, 1).unwrap();
+    let generation = t.generation();
+    let result = t.apply(
+        PlayerEvent::Start {
+            server_transmitted_us: 1,
+            format: StreamFormat::PCM24,
+            arrival: ReceiveStamp::new(100).unwrap(),
+        },
+        binding(),
+        true,
+        None,
+    );
+    assert_eq!(result, Err(PlayerError::UnsupportedFormat));
+    assert_eq!(t.generation(), generation);
+    assert_eq!(t.format(), Some(StreamFormat::PCM));
+    let mut head = t.take_chunk().unwrap();
+    assert_eq!(head.format_revision(), 1);
+    assert_eq!(head.take_samples().unwrap(), [i16::MIN, i16::MAX]);
+    t.release_chunk(head).unwrap();
 }
 
 #[test]

@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-02"
+  ],
+  "acceptance_ids": [
+    "AC-16"
+  ],
+  "requirements": {
+    "SRC-02": "pass"
+  },
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Paced ALSA file over null",
+    "device_identity": "Private generated media in an isolated internal bridge. Fresh D-Bus Secret Service and Avahi discovery. No published ports or physical audio.",
+    "physical_output": false
+  },
+  "harness_version": "Music Assistant 2.10.12 with aiosendspin 10.2.1, Earph 0.1.0. Protocol and peer commits are pinned in protocol-version-lock.json.",
+  "graph_sha256": null,
+  "evidence_id": "sendspin-wire-transition-20261128",
+  "acceptance": {
+    "AC-16": "pass"
+  },
+  "commit": "3ad209f8794fff177d6faf17153fa0feb6e46898",
+  "source_dirty": false,
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "4b602555ea620bae5818ef75875dec2eed8d56479c94b2772d795bc09a0977fc",
+  "build_id": "074304a4d8bcf16c22252d0401edb45d58a0292c026ccb0281c60e7e159fac6b",
+  "started_at": "2026-11-28T03:05:50Z",
+  "finished_at": "2026-11-28T03:07:31Z",
+  "fixture_sha256": [
+    "33e628bd74195ce9b112b6f618a01b992aecd1f6472c23e3dafa2d658a79bf41",
+    "7f176b283414afc9c77dd0031656149a13535fd8b1d046135dab8deec5c50897",
+    "02b186385818a7559fb9bc71f78673717b5262387020f16fe9c38ec21ecc25bd"
+  ],
+  "command": [
+    "Run the private network lifecycle fixture with the frozen Earph engine, CLI and native credential helper. Pair through its native discovery result. Use the existing pinned Music Assistant image and three generated tracks.",
+    "Invoke earph next from the connected player. Request an explicit clear and seek on the service queue. Save the public preferred_sendspin_format setting for stereo PCM at 48000 Hz, first for 24 and then for 16 bits. Seek the queue after each preference so a new stream starts.",
+    "Record every successful application-level send and capture the native ALSA file independently. Stop the queue and reconnect the same paired player. Play the third track and retire the owner.",
+    "uv run --no-project docs/evidence/network/sendspin-wire-transition-20261128/verify-transition.py"
+  ],
+  "expected_result": "The discovered player negotiates only formats it can render. The service controls the queue, applies the chosen PCM depth, clears and ends a stream, and resumes after reconnect with no stale audio.",
+  "observed_result": "The server and authenticated player completed six starts at [16, 16, 16, 24, 16, 16] bits. Earph reported the received and opened PCM widths at each switch. The portable verifier matched 38,160 whole stereo frames at 24 bits and 58,679 at 16 bits within the corresponding transmitted stream. All bytes of both observation intervals matched. Earph's Next advanced the actual service queue. All three entries retained their order. The final reconnect contained only silence followed by the new track's marker in both channels.",
+  "artifacts": [
+    {
+      "path": "observations.json",
+      "bytes": 25284,
+      "sha256": "804ee4e12c6ec7ee1510bbd54168c075e9946ebcc3408f033779af29fecd2567"
+    },
+    {
+      "path": "comparison.json",
+      "bytes": 931,
+      "sha256": "8ed2728341aa8723d45877ed6940c468031f2370b77543786996e6c71c6cb122"
+    },
+    {
+      "path": "capture.pcm.gz",
+      "bytes": 346678,
+      "sha256": "3e92218d565165adb5c2a44badc484ef693d86f3a37812a67241c9e92bb257be"
+    },
+    {
+      "path": "wire-16.pcm.gz",
+      "bytes": 365546,
+      "sha256": "f58841aca66ab8a2bfe52a2df0f2d67f2efc2b4d7880e3a1fadaf7dceab4ade7"
+    },
+    {
+      "path": "wire-24.pcm.gz",
+      "bytes": 2659,
+      "sha256": "e71251b6ba75ecc1ba2853cdbc410162e07d5e792684a14ae16f6f9976615f4f"
+    },
+    {
+      "path": "verify-transition.py",
+      "bytes": 7430,
+      "sha256": "86278e6755cb89a6dc548a93f10435d229b1d4bae2d699346000c254862f6d44"
+    },
+    {
+      "path": "filter-rejoin.json",
+      "bytes": 4292,
+      "sha256": "f3a0a7f6699e9fa211519e77769671a870658c11cab380f4c4b6f6a23eb8eb4d"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac16-linux-20261126/protocol-version-lock.json",
+      "bytes": 2494,
+      "sha256": "9970cbd134353ab0a9346b799e8c761539714315670dbc81c33b0d4a9fa0c836"
+    },
+    {
+      "path": "../sendspin-offer-20261128/sendspin-transcript.json",
+      "bytes": 4581,
+      "sha256": "04d0c124503ba9e7236a3800dcd57285c33b634deede530a3b9606e9bddbdf4d"
+    },
+    {
+      "path": "../queue-authority-replay-20261128/queue-authority-events.json",
+      "bytes": 3888,
+      "sha256": "c07783ae515426c4698b5f34a3d1f7d7d2fad8c62cf4073db427d8b2f29ab3fb"
+    }
+  ],
+  "filter_rejoin": "With a signed 16-bit graph activated after the original hello, a 24-bit start caused a clean rejoin. The same authenticated player advertised only 16-bit PCM, held mute until the identical graph was reapplied, and resumed at the requested precision.",
+  "limitations": [
+    "The generated FLAC source was decoded by Music Assistant. The wire used signed PCM at a fixed stereo sample rate of 48 kHz.",
+    "Automatic preferences left the first advertised format in use when the source track changed. The explicit server setting selected the other depth on a new stream.",
+    "The native sink was an isolated Linux software device. The comparison measures its captured bytes. Physical delay, acoustic timing and DAC precision remain unmeasured."
+  ]
+}
