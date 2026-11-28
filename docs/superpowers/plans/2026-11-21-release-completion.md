@@ -103,6 +103,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - The packaged Linux player paired through Music Assistant’s setup form. It joined the same server after restart with the selected output approved and playback muted. [Linux desktop pairing and Join](../../evidence/desktop/music-assistant-window-linux-20261128.json)
 
+- The Mac player paired with Music Assistant and joined as a player on a virtual output. The app cleared the code. Its window still showed Paused after the server connected. The test supplied the selected keychain and address. [Native pairing and Join](../../evidence/desktop/macos-first-use-pairing-20261128/package.json)
+
 - A Mac player answered discovery on its selected loopback interface. The reply identified the same player as its device description. A test with an independent controller on a physical Mac network remains open. [Mac discovery](../../evidence/network/macos-selected-ssdp-20261126/verification.json)
 
 - Linux and Mac queue rows showed the embedded title and artist after Earph opened a local track. All 1,025 stereo frames matched in the Linux capture. Unopened tracks use their filenames. [Queue rows and audio capture](../../evidence/desktop/local-track-labels-20261126/verification.json)

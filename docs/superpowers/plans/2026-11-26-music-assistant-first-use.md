@@ -8,6 +8,8 @@
 
 The packaged Linux player in `471477e7` completed first use from its window. It displayed the code in two groups and verified the paired key after restart. Join accepted the approved output on a paused, muted owner with no active source. [Linux desktop workflow](../../evidence/desktop/music-assistant-window-linux-20261128.json)
 
+The Mac player paired with Music Assistant and joined as a player on a virtual output. The app cleared the code. Its window still showed Paused after the server connected. The test supplied the selected keychain and address. [Native pairing and Join](../../evidence/desktop/macos-first-use-pairing-20261128/package.json)
+
 ## What already works
 
 | Step | Current behavior and evidence |

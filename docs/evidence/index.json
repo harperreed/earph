@@ -2323,6 +2323,10 @@
       {
         "record": "docs/evidence/desktop/music-assistant-window-linux-20261128.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-first-use-pairing-20261128/package.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3764,6 +3768,10 @@
       },
       {
         "record": "docs/evidence/desktop/music-assistant-window-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-first-use-pairing-20261128/package.json",
         "scope": "scoped"
       }
     ],
