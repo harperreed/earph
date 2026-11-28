@@ -35,7 +35,7 @@ A Linux player exported a Mac test while playing a different track. The report i
 
 On a supported same-rate Mac System output, you can pause immediately after seeking. Resume starts at the next source frame and keeps the configured volume ramp. A separate recording of the default player matched all 65,536 frames across a mid-track Pause. [Packaged Mac playback test](../../evidence/desktop/macos-callback-preview-20261128/package.json)
 
-Open **Signal** to see whether the output uses the Core Audio callback. A saved Balanced profile can use it. An explicit Low Latency profile keeps its frame ceiling. If the output needs rate conversion, playback uses AudioQueue. Exact Pause on that route remains open. [Profile comparison](../../evidence/coreaudio/startup-pause-20261128/named-profile-owner.json)
+Open **Signal** to see whether the output uses the Core Audio callback. A saved Balanced profile can use it. An explicit Low Latency profile keeps its frame ceiling. If the output needs rate conversion, playback uses AudioQueue. A 44.1 kHz track on a 48 kHz virtual output repeated at least 30 ms on Resume. The hold stayed silent. [Mixed-rate recording](../../evidence/coreaudio/startup-pause-20261128/mixed-rate-queue-pause.json) [Profile comparison](../../evidence/coreaudio/startup-pause-20261128/named-profile-owner.json)
 
 If Pause takes effect but the listener cannot confirm it, choose **Check Pause**. A [Mac virtual-output test](../../evidence/desktop/mac-listener-pause-recovery-20261128.json) recovered the original request, kept the playlist visible and resumed playback.
 
