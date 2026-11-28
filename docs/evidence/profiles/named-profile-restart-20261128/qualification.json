@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "evidence_id": "versioned-named-profile-restart-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "PROF-01"
+  ],
+  "requirements": {
+    "PROF-01": "pass"
+  },
+  "acceptance_ids": [
+
+  ],
+  "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "source_dirty": false,
+  "build_id": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph Engine 0.1.0 request CLI and Ruby 3.3.8",
+  "command": "ruby <extracted>/run.rb <earph-engine> <new private result directory>",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Local standalone owner",
+    "device_identity": "Private null-only ALSA configuration. No output selected.",
+    "physical_output": false
+  },
+  "started_at": "2026-11-28T01:06:01.040265Z",
+  "finished_at": "2026-11-28T01:06:02.038294Z",
+  "fixture_sha256": "47e4edb97182dae3a0781a2c98b9d1b04123fe8a24faa2306a141403fc84cc4b",
+  "graph_sha256": "9bac342097ec2349e65f0260a27b167e6b374068e69268cff829d0d00ab96553",
+  "expected_result": "Store a named profile, edit its source and listening policies, refuse an older revision and restore exactly the same saved profile when the owner restarts.",
+  "observed_result": {
+    "revisions": [
+      1,
+      2
+    ],
+    "names": [
+      "Desk speakers",
+      "Headphones"
+    ],
+    "source_policies": [
+      "local_file",
+      "sendspin"
+    ],
+    "caps_db": [
+      -20.0,
+      -18.0
+    ],
+    "stored_latency_mode": "low_latency",
+    "stored_latency_frames": 256,
+    "profile_sha256": [
+      "7a6991fa4e097d6f42beba98f2fb30bc09fb2c1b34cb8bc0aa8a42f91847bfcb",
+      "37e1773759f268e3329b965e6b7065c7745f5840fbf42c3bbe710fe47b0d74c1"
+    ],
+    "revision_conflict": "STALE_REVISION",
+    "restored_after_owner_restart": "identical",
+    "manual_resolution": "manual",
+    "unique_owners": 2,
+    "source_started": false
+  },
+  "artifacts": [
+    {
+      "path": "profile-replay.zip",
+      "bytes": 4025,
+      "sha256": "255799cace5eb766ff8db63aad4b5d39df584418e25564ff9b7685a2f4167d48"
+    }
+  ],
+  "limitations": [
+    "The owner stored listening intent while idle and muted. This procedure does not identify headphones on a physical DAC or qualify a physical route change."
+  ]
+}
