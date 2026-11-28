@@ -22,6 +22,8 @@ use earph_core::{
     },
 };
 use earph_media::LocalFile;
+mod control_origin;
+use control_origin::ControlOrigin;
 mod dsd;
 #[cfg(all(test, target_os = "linux"))]
 mod dsd_event_tests;
@@ -1212,13 +1214,13 @@ impl Playback {
         self.installed_graph_epoch = installed_graph_epoch;
         Ok(())
     }
-    fn failure_context(&self, requested: Option<Settings>) -> Settings {
-        let mut settings = requested.unwrap_or_else(|| self.settings.clone());
+    fn failure_context(&self, requested: Option<ControlOrigin>) -> ControlOrigin {
+        let mut origin = requested.unwrap_or_else(|| self.settings.control_origin());
         if let Some((epochs, _)) = self.cancelled_control_observation() {
-            settings.snapshot.epochs = *epochs;
+            origin.epochs = *epochs;
         }
-        settings.snapshot.graph_epoch = self.installed_graph_epoch;
-        settings
+        origin.graph_epoch = self.installed_graph_epoch;
+        origin
     }
     fn begin_settings(
         &mut self,
@@ -2477,26 +2479,13 @@ impl SourceTerminal {
         })
     }
     fn failed(
-        settings: &Settings,
+        origin: &ControlOrigin,
         error: EngineError,
         observation: Option<LocalPlaybackObservation>,
     ) -> Result<Self, EngineError> {
-        let snapshot = &settings.snapshot;
-        let entry = observation
-            .as_ref()
-            .map(|value| value.entry_id())
-            .or(snapshot.active_entry_id.as_ref())
-            .ok_or(FAILED)?;
         Ok(Self {
-            token: SourceTerminalToken {
-                owner_id: snapshot.owner_id.clone(),
-                session_id: snapshot.session_id.clone().ok_or(FAILED)?,
-                origin_epochs: snapshot.epochs,
-                graph_epoch: snapshot.graph_epoch,
-                device_epoch: snapshot.device_epoch,
-                final_entry_id: entry.clone(),
-            },
-            control_epochs: snapshot.epochs,
+            token: origin.token(observation.as_ref())?,
+            control_epochs: origin.epochs,
             reported_epochs: None,
             outcome: SourceTerminalOutcome::Failed {
                 error,
@@ -2674,8 +2663,11 @@ impl DsdRetirement {
             return Err(DSD_RETIREMENT_PENDING);
         }
         let observation = current.failure_observation();
-        let binding =
-            SourceTerminal::failed(&current.settings, error, Some(observation.clone().into()))?;
+        let binding = SourceTerminal::failed(
+            &current.settings.control_origin(),
+            error,
+            Some(observation.clone().into()),
+        )?;
         self.failure = Some(Arc::new(DsdRetirementFailure {
             token: binding.token,
             error,
@@ -2732,12 +2724,12 @@ fn retire_for_start(
 }
 fn retain_source_failure(
     terminal: &mut Option<SourceTerminal>,
-    settings: &Settings,
+    origin: &ControlOrigin,
     error: EngineError,
     observation: Option<LocalPlaybackObservation>,
     events: &SyncSender<Event>,
 ) {
-    match SourceTerminal::failed(settings, error, observation.clone()) {
+    match SourceTerminal::failed(origin, error, observation.clone()) {
         Ok(mut failed) => {
             let _ = failed.report(events);
             *terminal = Some(failed);
@@ -2746,7 +2738,7 @@ fn retain_source_failure(
             let _ = emit(
                 events,
                 Event::Failed {
-                    epochs: settings.snapshot.epochs,
+                    epochs: origin.epochs,
                     token: None,
                     error,
                     observation,
@@ -2763,7 +2755,7 @@ fn acknowledge_source_terminal(terminal: &mut Option<SourceTerminal>, token: &So
         *terminal = None;
     }
 }
-type StoppedSource = (Settings, LocalPlaybackObservation, Option<EngineError>);
+type StoppedSource = (ControlOrigin, LocalPlaybackObservation, Option<EngineError>);
 fn playback_step_failure(
     current: &mut Playback,
     error: EngineError,
@@ -2780,19 +2772,19 @@ fn playback_step_failure(
         *stopped = Some((settings.clone(), observation.clone().into(), Some(error)));
     }
     clear_reservation(&current.view, current.epochs());
-    clear_reservation(&current.view, settings.snapshot.epochs);
+    clear_reservation(&current.view, settings.epochs);
     retain_source_failure(terminal, &settings, error, Some(observation.into()), events);
 }
 #[derive(Default)]
 struct FailureContext<'a> {
-    before_control: Option<(Settings, PlaybackObservation)>,
+    before_control: Option<(ControlOrigin, PlaybackObservation)>,
     retirement: Option<&'a mut DsdRetirement>,
 }
 fn action_failure(
     playback: &mut Option<ActiveSource>,
     stopped: &mut Option<StoppedSource>,
     terminal: &mut Option<SourceTerminal>,
-    mut settings: Option<Settings>,
+    mut requested_origin: Option<ControlOrigin>,
     error: EngineError,
     context: FailureContext<'_>,
     events: &SyncSender<Event>,
@@ -2810,9 +2802,9 @@ fn action_failure(
     if playback.as_ref().is_some_and(ActiveSource::is_dsd) {
         if error.code == ErrorCode::StaleSession
             && let Some(ActiveSource::Dsd(current)) = playback.as_ref()
-            && settings
+            && requested_origin
                 .as_ref()
-                .is_some_and(|settings| !current.matches_settings(settings))
+                .is_some_and(|origin| !origin.matches_dsd(&current.settings))
         {
             return;
         }
@@ -2827,7 +2819,7 @@ fn action_failure(
             let close = current.close_outcome(reason);
             let close_error = close.result.err();
             let observation = LocalPlaybackObservation::from(current.failure_observation());
-            let context = settings.unwrap_or_else(|| current.settings.clone());
+            let context = requested_origin.unwrap_or_else(|| current.settings.control_origin());
             if cancelled && close_error.is_none() {
                 *stopped = Some((context, observation, None));
                 return;
@@ -2867,7 +2859,7 @@ fn action_failure(
         };
         let close_error = current.output.stop().err();
         current.refresh_activity(&mut observation);
-        clear_reservation(&current.view, context.snapshot.epochs);
+        clear_reservation(&current.view, context.epochs);
         clear_reservation(&current.view, current.epochs());
         if let Some(error) = close_error {
             retain_source_failure(
@@ -2895,11 +2887,11 @@ fn action_failure(
         }
         current.refresh_activity(&mut observation);
         clear_reservation(&current.view, current.epochs());
-        settings = Some(current.failure_context(settings.take()));
+        requested_origin = Some(current.failure_context(requested_origin.take()));
         LocalPlaybackObservation::from(observation)
     });
-    if let Some(settings) = settings {
-        retain_source_failure(terminal, &settings, error, observation, events);
+    if let Some(origin) = requested_origin {
+        retain_source_failure(terminal, &origin, error, observation, events);
     }
 }
 /// The admitted route owns this outcome even if Stop arrives during the old device's close.
@@ -2910,15 +2902,16 @@ fn change_local_output(
     position: u64,
     events: &SyncSender<Event>,
 ) {
+    let origin = settings.control_origin();
     let Some(ActiveSource::Pcm(mut current)) =
         playback.take_if(|source| matches!(source, ActiveSource::Pcm(_)))
     else {
-        retain_source_failure(terminal, &settings, ENDED, None, events);
+        retain_source_failure(terminal, &origin, ENDED, None, events);
         return;
     };
     let previous = current.epochs();
     let replacement = settings.snapshot.epochs;
-    let result = current.change_output(settings.clone(), position, events);
+    let result = current.change_output(settings, position, events);
     if result.is_ok() && current.native_epochs == replacement {
         *playback = Some(ActiveSource::Pcm(current));
         return;
@@ -2927,7 +2920,7 @@ fn change_local_output(
     clear_reservation(&current.view, replacement);
     if let Err(error) = result {
         // Close failure and failed open both lack an observation of the new route.
-        retain_source_failure(terminal, &settings, error, None, events);
+        retain_source_failure(terminal, &origin, error, None, events);
     }
 }
 
@@ -2944,7 +2937,7 @@ fn stop_source(
     {
         let failure = current.close(earph_core::dop::DsdCloseReason::Stop).err();
         *stopped = Some((
-            current.settings.clone(),
+            current.settings.control_origin(),
             LocalPlaybackObservation::from(current.failure_observation()),
             failure,
         ));
@@ -2959,7 +2952,7 @@ fn stop_source(
         let context = current.failure_context(None);
         let failure = current.output.stop().err();
         current.refresh_activity(&mut observation);
-        clear_reservation(view, context.snapshot.epochs);
+        clear_reservation(view, context.epochs);
         clear_reservation(view, current.epochs());
         *stopped = Some((context, observation.into(), failure));
     }
@@ -3147,7 +3140,7 @@ fn run(
                         clear_reservation(&current.view, current.epochs());
                         retain_source_failure(
                             &mut terminal,
-                            &current.settings,
+                            &current.settings.control_origin(),
                             error,
                             None,
                             &events,
@@ -3229,7 +3222,7 @@ fn run(
                     Action::Start { settings, .. } => {
                         retain_source_failure(
                             &mut terminal,
-                            settings,
+                            &settings.control_origin(),
                             event_delivery::EXHAUSTED,
                             None,
                             &events,
@@ -3284,16 +3277,16 @@ fn run(
             } else {
                 None
             };
-            let failure_settings = match &action {
+            let requested_origin = match &action {
                 Action::ActivateGraph { settings, .. }
                 | Action::Pause(settings)
                 | Action::Seek { settings, .. }
                 | Action::SeekDsd { settings, .. }
-                | Action::Settings(settings) => Some(settings.clone()),
+                | Action::Settings(settings) => Some(settings.control_origin()),
                 _ => None,
             };
             // Controls submit no audio. Retain coherent facts before a partial seek or hold.
-            let before_control = failure_settings.as_ref().and_then(|_| {
+            let before_control = requested_origin.as_ref().and_then(|_| {
                 let incoming_stream = matches!(
                     &action,
                     Action::ActivateGraph { pipeline, .. } if pipeline.stream_render().is_some()
@@ -3401,12 +3394,7 @@ fn run(
                     let reserved = playback
                         .as_ref()
                         .and_then(ActiveSource::pcm)
-                        .map(|current| {
-                            (
-                                current.failure_context(None).snapshot.epochs,
-                                current.epochs(),
-                            )
-                        });
+                        .map(|current| (current.failure_context(None).epochs, current.epochs()));
                     takeover_failure = retire_for_start(
                         &mut playback,
                         &mut dsd_retirement,
@@ -3611,7 +3599,7 @@ fn run(
                     cancel,
                 } => {
                     let epochs = settings.snapshot.epochs;
-                    let attempted = settings.clone();
+                    let attempted = settings.control_origin();
                     stopped = None;
                     if let Err(error) = retire_for_start(
                         &mut playback,
@@ -3790,7 +3778,7 @@ fn run(
                     .and_then(ActiveSource::pcm)
                     .is_some_and(|current| current.seeking.is_some())
             {
-                seek_failure = Some((failure_settings, before_control, route_start));
+                seek_failure = Some((requested_origin, before_control, route_start));
                 continue;
             }
             if let Err(error) = result {
@@ -3810,7 +3798,7 @@ fn run(
                         &mut playback,
                         &mut stopped,
                         &mut terminal,
-                        failure_settings,
+                        requested_origin,
                         error,
                         FailureContext {
                             before_control,
@@ -3891,7 +3879,7 @@ fn run(
                     let settings = current.settings.clone();
                     let observation = LocalPlaybackObservation::from(current.failure_observation());
                     if current.cancel.load(Ordering::Acquire) {
-                        stopped = Some((settings, observation, None));
+                        stopped = Some((settings.control_origin(), observation, None));
                     } else {
                         match SourceTerminal::completed(&settings, observation) {
                             Ok(mut completed) => {
@@ -3900,7 +3888,7 @@ fn run(
                             }
                             Err(error) => retain_source_failure(
                                 &mut terminal,
-                                &settings,
+                                &settings.control_origin(),
                                 error,
                                 None,
                                 &events,
@@ -3981,7 +3969,7 @@ fn run(
                             Err(error) => {
                                 retain_source_failure(
                                     &mut terminal,
-                                    &current.settings,
+                                    &current.settings.control_origin(),
                                     error,
                                     None,
                                     &events,
@@ -3990,7 +3978,7 @@ fn run(
                         }
                     }
                     clear_reservation(&view, current.epochs());
-                    clear_reservation(&view, current.failure_context(None).snapshot.epochs);
+                    clear_reservation(&view, current.failure_context(None).epochs);
                     playback = None;
                 }
                 Ok(false) => {
@@ -6517,7 +6505,7 @@ pub(crate) mod tests {
         let error = EngineError::new(ErrorCode::OutputFault, "retirement boundary test fault");
         playback_step_failure(&mut current, error, &mut stopped, &mut terminal, &events);
         let (settings, observation, failure) = stopped.unwrap();
-        assert_eq!(settings.snapshot.epochs, origin);
+        assert_eq!(settings.epochs, origin);
         assert_eq!(
             observation,
             earph_core::session::LocalPlaybackObservation::from(before.clone())
@@ -6600,10 +6588,7 @@ pub(crate) mod tests {
         let observation = current.failure_observation();
         assert_eq!(observation.source_position_frames, accepted);
         assert_eq!(observation.submitted_frames, 0);
-        assert_eq!(
-            current.failure_context(None).snapshot.epochs,
-            current.epochs()
-        );
+        assert_eq!(current.failure_context(None).epochs, current.epochs());
     }
     #[test]
     #[cfg(target_os = "linux")]
@@ -6674,7 +6659,7 @@ pub(crate) mod tests {
                 &mut playback,
                 &mut stopped,
                 &mut terminal,
-                Some(pause.clone()),
+                Some(pause.control_origin()),
                 error,
                 FailureContext {
                     before_control,
@@ -7217,7 +7202,7 @@ pub(crate) mod tests {
         fn lifecycle_pressure_preserves_the_pcm_close_fault_and_stop_binding() {
             let (current, events, receiver, _) = staged_streaming_playback();
             let (current, _, _) = attach(current, true, false);
-            let settings = current.failure_context(None);
+            let settings = current.settings.clone();
             let view = current.view.clone();
             let mut playback = Some(ActiveSource::Pcm(Box::new(current)));
             let mut terminal = None;
@@ -7293,7 +7278,8 @@ pub(crate) mod tests {
                     let (current, events, receiver, _) = staged_streaming_playback();
                     let (current, sample, _) = attach(current, close_failure, false);
                     let before = current.failure_observation();
-                    let settings = current.failure_context(None);
+                    let settings = current.settings.clone();
+                    let origin = current.failure_context(None);
                     let view = current.view.clone();
                     let error =
                         EngineError::new(ErrorCode::InternalFault, "controlled source failure");
@@ -7347,13 +7333,13 @@ pub(crate) mod tests {
                                 &mut playback,
                                 &mut stopped,
                                 &mut terminal,
-                                Some(settings.clone()),
+                                Some(origin.clone()),
                                 EngineError::new(
                                     ErrorCode::OperationCancelled,
                                     "controlled cancellation",
                                 ),
                                 FailureContext {
-                                    before_control: Some((settings, before.clone())),
+                                    before_control: Some((origin, before.clone())),
                                     ..FailureContext::default()
                                 },
                                 &events,
@@ -7363,7 +7349,7 @@ pub(crate) mod tests {
                             &mut playback,
                             &mut stopped,
                             &mut terminal,
-                            Some(settings),
+                            Some(origin),
                             error,
                             FailureContext::default(),
                             &events,
@@ -7612,13 +7598,13 @@ pub(crate) mod tests {
             &mut playback,
             &mut stopped,
             &mut terminal,
-            Some(pause),
+            Some(pause.control_origin()),
             error,
             FailureContext::default(),
             &events,
         );
         let (settings, observation, failure) = stopped.unwrap();
-        assert_eq!(settings.snapshot.epochs, origin);
+        assert_eq!(settings.epochs, origin);
         assert_eq!(
             observation,
             earph_core::session::LocalPlaybackObservation::from(before.clone())
@@ -7653,7 +7639,7 @@ pub(crate) mod tests {
             &mut playback,
             &mut stopped,
             &mut terminal,
-            Some(settings.clone()),
+            Some(settings.control_origin()),
             error,
             FailureContext::default(),
             &events,
@@ -7787,7 +7773,7 @@ pub(crate) mod tests {
         assert_ne!(playback.epochs(), pause.snapshot.epochs);
         receiver.try_iter().for_each(drop);
         let mut terminal = SourceTerminal::failed(
-            &pause,
+            &pause.control_origin(),
             error,
             Some(earph_core::session::LocalPlaybackObservation::from(
                 playback.failure_observation(),
@@ -7834,7 +7820,7 @@ pub(crate) mod tests {
             .unwrap_err();
         receiver.try_iter().for_each(drop);
         let mut terminal = SourceTerminal::failed(
-            &settings,
+            &settings.control_origin(),
             error,
             Some(earph_core::session::LocalPlaybackObservation::from(
                 playback.failure_observation(),
@@ -7969,7 +7955,7 @@ pub(crate) mod tests {
         let error = playback
             .reposition(pause.clone(), None, &events, true)
             .unwrap_err();
-        let context = playback.failure_context(Some(pause));
+        let context = playback.failure_context(Some(pause.control_origin()));
         let mut terminal = SourceTerminal::failed(
             &context,
             error,
@@ -8287,7 +8273,7 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::OutputFault);
         let context = current.failure_context(None);
-        assert_eq!(context.snapshot.graph_epoch, 1);
+        assert_eq!(context.graph_epoch, 1);
         let native_observation = current.failure_observation();
         let mut settings = captured;
         settings.snapshot.epochs = current.epochs().next_stream().unwrap();

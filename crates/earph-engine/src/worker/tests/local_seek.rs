@@ -145,6 +145,56 @@ fn decoder_seek_failure_reports_the_source_error_without_acknowledging_the_targe
 }
 
 #[test]
+fn seek_without_a_live_source_keeps_requested_ids_or_reports_an_unbound_failure() {
+    let (mut state, _) = local_source_fixture(1);
+    state.snapshot.owner_id = Some(OwnerId::new("é".repeat(64)).unwrap());
+    state.snapshot.session_id = Some(SessionId::new("ñ".repeat(64)).unwrap());
+    state.snapshot.active_entry_id = Some(QueueEntryId::new("entry-from-request").unwrap());
+    state.snapshot.graph_epoch = 7;
+    state.snapshot.device_epoch = 3;
+    for missing in [None, Some("session"), Some("entry")] {
+        let mut settings = state.clone();
+        if missing == Some("session") {
+            settings.snapshot.session_id = None;
+        }
+        if missing == Some("entry") {
+            settings.snapshot.active_entry_id = None;
+        }
+        let mut worker = Worker::spawn();
+        worker
+            .send(Action::Seek {
+                settings,
+                position: 17,
+            })
+            .unwrap();
+        let event = worker.events.recv_timeout(Duration::from_secs(2)).unwrap();
+        let Event::Failed {
+            epochs,
+            token,
+            error,
+            observation,
+        } = event
+        else {
+            panic!("expected a failed seek");
+        };
+        assert_eq!(epochs, state.snapshot.epochs);
+        assert_eq!(error, ENDED);
+        assert!(observation.is_none());
+        if missing.is_some() {
+            assert!(token.is_none());
+        } else {
+            let token = token.unwrap();
+            assert_eq!(token.owner_id, state.snapshot.owner_id);
+            assert_eq!(Some(token.session_id), state.snapshot.session_id);
+            assert_eq!(Some(token.final_entry_id), state.snapshot.active_entry_id);
+            assert_eq!(token.origin_epochs, epochs);
+            assert_eq!(token.graph_epoch, 7);
+            assert_eq!(token.device_epoch, 3);
+        }
+    }
+}
+
+#[test]
 fn stop_takeover_and_shutdown_wake_a_held_seek_with_another_command_queued() {
     for operation in ["stop", "takeover", "shutdown"] {
         let (mut worker, mut state, entries, _) = muted_worker_for_seek();

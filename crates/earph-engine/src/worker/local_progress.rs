@@ -16,6 +16,7 @@ use std::sync::{
 };
 
 // Core admits at most 128 UTF-8 bytes per ID. The graph compiler emits 64-byte SHA-256 text.
+#[derive(Clone)]
 pub(super) enum SampledText<const N: usize> {
     Inline { bytes: [u8; N], len: usize },
     Owned(String),
@@ -34,12 +35,18 @@ impl<const N: usize> From<&str> for SampledText<N> {
     }
 }
 impl<const N: usize> SampledText<N> {
+    pub(super) fn as_str(&self) -> &str {
+        match self {
+            Self::Owned(text) => text.as_str(),
+            Self::Inline { bytes, len } => {
+                std::str::from_utf8(&bytes[..*len]).expect("copied UTF-8")
+            }
+        }
+    }
     fn into_string(self) -> String {
         match self {
             Self::Owned(text) => text,
-            Self::Inline { bytes, len } => std::str::from_utf8(&bytes[..len])
-                .expect("copied UTF-8")
-                .to_owned(),
+            inline => inline.as_str().to_owned(),
         }
     }
 }

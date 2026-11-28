@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline": "474257a36314ed952757e374118cddfcc3a6f8b8",
+  "source_commit": "6ee2db822786042e6b8fec1aee5de478fc41946a",
+  "change": "The playback worker keeps the source binding and requested epochs for terminal failures without copying the whole command settings.",
+  "procedure": "Build the archived baseline and candidate with ../pcm-command-identities-20261128/qualify. Run both real workers on a private Linux ALSA file/null output. Compare the two output directories with ./check-counts.",
+  "measurement": "Count Rust allocations and frees on the playback worker from command dequeue through confirmed host FIFO delivery. The plain test seeks to frames 17 and 29. The graph test activates a graph, replaces it, and completes a queued seek to frame 17.",
+  "samples": [
+    {
+      "action": "seek_17",
+      "baseline": {
+        "allocations": 7,
+        "frees": 12
+      },
+      "candidate": {
+        "allocations": 1,
+        "frees": 6
+      }
+    },
+    {
+      "action": "seek_29",
+      "baseline": {
+        "allocations": 7,
+        "frees": 12
+      },
+      "candidate": {
+        "allocations": 1,
+        "frees": 6
+      }
+    },
+    {
+      "action": "first_graph",
+      "baseline": {
+        "allocations": 9,
+        "frees": 16
+      },
+      "candidate": {
+        "allocations": 3,
+        "frees": 10
+      }
+    },
+    {
+      "action": "replace_graph",
+      "baseline": {
+        "allocations": 9,
+        "frees": 16
+      },
+      "candidate": {
+        "allocations": 3,
+        "frees": 10
+      }
+    },
+    {
+      "action": "seek_after_graph",
+      "baseline": {
+        "allocations": 8,
+        "frees": 12
+      },
+      "candidate": {
+        "allocations": 2,
+        "frees": 6
+      }
+    }
+  ],
+  "artifacts": {
+    "baseline": {
+      "worker_test_sha256": "75eb61d13fee3cd27e36cc18744c4c8ac4f66922dabbdcd8be7077efe96fddda",
+      "plain_log_sha256": "1fb762ec302018861a420b3462032c2c6731107234546ef542baa9bf2bdb3916",
+      "graph_log_sha256": "19fc31a361c3556d3f6434b7fd334d20c4471def7c55b4899ed0ecb0151ba733"
+    },
+    "candidate": {
+      "worker_test_sha256": "97fcb155be2b881e40e77d1fd1d6dcc8092556e1d1a773cc3b25eeacf2042de1",
+      "plain_log_sha256": "92f1f97a7529918a417245e26727b559883e8bb268cd78f0a460e1d8dd79e2b4",
+      "graph_log_sha256": "fe05898ce7b9d59d0e8d6ad257e7b6a7999fdacf550f217da29f73ef39e20bd8"
+    }
+  },
+  "limits": [
+    "These measurements cover this private software route and the worker thread. The decoder, host, native allocations and hardware timing fall outside this probe.",
+    "The sampled worker commands still allocate and free memory. ARCH-05 and AC-05 remain partial."
+  ]
+}

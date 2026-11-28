@@ -599,25 +599,13 @@ impl DsdPlayback {
             native_stop_failed,
         }
     }
-    pub(super) fn matches_settings(&self, settings: &Settings) -> bool {
-        let before = &self.settings.snapshot;
-        let next = &settings.snapshot;
-        next.source == Some(SourceKind::LocalFile)
-            && before.owner_id == next.owner_id
-            && before.session_id == next.session_id
-            && before.device_epoch == next.device_epoch
-            && before.graph_epoch == next.graph_epoch
-            && before.epochs.session == next.epochs.session
-            && (before.epochs.stream == next.epochs.stream
-                || before.epochs.stream.checked_add(1) == Some(next.epochs.stream))
-    }
     pub(super) fn reposition(
         &mut self,
         settings: Settings,
         position: Option<u64>,
         events: &SyncSender<Event>,
     ) -> Result<(), EngineError> {
-        if !self.matches_settings(&settings) {
+        if !settings.control_origin().matches_dsd(&self.settings) {
             return Err(EngineError::new(
                 ErrorCode::StaleSession,
                 "DSD control belongs to another source",
@@ -652,7 +640,7 @@ impl DsdPlayback {
         settings: Settings,
         events: &SyncSender<Event>,
     ) -> Result<(), EngineError> {
-        if !self.matches_settings(&settings) {
+        if !settings.control_origin().matches_dsd(&self.settings) {
             return Err(EngineError::new(
                 ErrorCode::StaleSession,
                 "DSD settings belong to another source",
