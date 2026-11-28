@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline_source": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "candidate_source_sha256": {
+    "crates/earph-sendspin/src/player/timeline.rs": "ef35d1265a4f0e49b6b1da0fecd81e72457f2321eeedf1e9a2f5137f116a4cd4",
+    "crates/earph-sendspin/src/player/timeline/renderer.rs": "f591a8990eca515d77aa37d8e6b5c79f383abf16abd53c3eb2a1887a12ec7320",
+    "crates/earph-sendspin/tests/player_timeline.rs": "bb454af49b271ff8ee900f50f7ec5c84019580284857f3635a0262fe315a15ea",
+    "crates/earph-engine/src/worker/sendspin.rs": "84fa4e8aee76bc7394c5ba980d47b3fc58169e951ca2a9bcdc9fea0bb442eb34",
+    "crates/earph-engine/tests/sendspin_owner.rs": "02907c4ebe13e9f1ecb9531d3406fdb06539edfd723f4ba3dca808b8c96a0ff8",
+    "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4"
+  },
+  "platform": "x86_64 Linux, Rust 1.98.1, debug test profile, serial test execution",
+  "measurement": "Thread-local Rust GlobalAlloc counters enclose renderer packet admission, reads, release and the stated lifecycle operations. Input bytes and the renderer ring were prepared before each interval.",
+  "units": [
+    "allocations",
+    "frees"
+  ],
+  "baseline_owned_client": {
+    "two_returned_five_frame_packets_to_one_ten_frame_packet": [
+      1,
+      2
+    ],
+    "release_revoked_ten_frame_packet": [
+      0,
+      1
+    ]
+  },
+  "candidate_renderer": {
+    "five_plus_five_to_ten_with_capacity_refusal_and_wrapped_frame_reads": [
+      0,
+      0
+    ],
+    "partial_clear_with_held_head_sparse_replacement_cancel_restart_and_lease_return": [
+      0,
+      0
+    ]
+  },
+  "compaction": {
+    "suffix_clear_sample_visits": 0,
+    "sparse_clear_at_full_capacity_sample_visits": 262144,
+    "decoded_capacity_bytes": 1048576,
+    "limit": "Frame visits. This test does not measure deadline latency."
+  },
+  "filtered_owner": {
+    "result": "pass",
+    "route": "Generated authenticated Sendspin -> Linux owner -> one-tap FIR -> private ALSA file output over null.",
+    "rate_hz": 48000,
+    "channels": 2,
+    "packet_frames": [
+      600,
+      1800
+    ],
+    "leading_silent_frames": 4800,
+    "checked_program_frames": 43200,
+    "comparison": "Compared the complete contiguous half-gain program with the captured stereo signed16 samples. Also checked the introduction, reconnect mute, restored filter, saturation marker and zero tail."
+  },
+  "replay": [
+    "cargo test --locked -p earph-sendspin --lib --test player_timeline",
+    "cargo test --locked -p earph-engine --test sendspin_owner -- applies_a_same_rate_fir_to_scheduled_audio"
+  ],
+  "standalone_test_binary_sha256": {
+    "player_timeline": "3733d0937c3b6a88a62e70dcb9662902a6074525cf1e0ca2dd4c1e66a340fb8c",
+    "sendspin_owner": "2665820db6d83b8333cffc3c66ab7fa5dfafccbff189d06c62e18fc19672b996"
+  },
+  "limits": [
+    "The owner capture checks output and lifecycle outside the allocator measurement. The allocator covers decoded sample storage on the timeline thread.",
+    "Transport locks, native callback deadlines, physical outputs, macOS and other worker operations remain outside this record."
+  ],
+  "verification": {
+    "canonical_command": "scripts/check --skip-installer-interruptions",
+    "exit_code": 0,
+    "sendspin_unit_tests": 32,
+    "timeline_integration_tests": 21,
+    "owner_process_cases": 18,
+    "omitted_installer_cases": [
+      "killed_changes_recover_across_every_phase",
+      "recovery_killed_at_every_step_finishes_on_the_next_run"
+    ],
+    "log_sha256": {
+      "check.log": "74e6970753761a8d2f1953daed230aa675ca0c958d1c25e93a5be7b6c3c2a501",
+      "filtered.log": "892126c5e240a7f5fda9f55059501bf9cf8fc40fe6dfc9c3da41d37e393a4cb3",
+      "timeline.log": "4251a400d9fe351c268df1792edb576cc46d766c86a8509ed39a577d6688db46"
+    }
+  }
+}

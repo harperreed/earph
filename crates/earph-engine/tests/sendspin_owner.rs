@@ -1208,8 +1208,16 @@ mod linux {
             })
             .collect();
         let sent = [vec![0; PREAMBLE_FRAMES * 4], pattern.clone()].concat();
-        for (index, chunk) in sent.chunks(CHUNK_FRAMES * 4).enumerate() {
-            peer.send_chunk(first + index as i64 * 25_000, chunk);
+        // Keep the filtered stream contiguous across alternating 12.5 and 37.5 ms packets.
+        let mut offset = 0;
+        for frames in [CHUNK_FRAMES / 2, CHUNK_FRAMES * 3 / 2].into_iter().cycle() {
+            if offset == sent.len() / 4 {
+                break;
+            }
+            let end = (offset + frames).min(sent.len() / 4);
+            let timestamp = first + offset as i64 * 1_000_000 / 48_000;
+            peer.send_chunk(timestamp, &sent[offset * 4..end * 4]);
+            offset = end;
             let paced = Instant::now() + Duration::from_millis(5);
             peer.serve_until("clock replies", || Instant::now() >= paced);
         }

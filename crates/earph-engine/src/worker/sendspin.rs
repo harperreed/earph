@@ -16,8 +16,8 @@ use earph_network::sendspin::{
 };
 use earph_sendspin::{
     player::{
-        MAX_DECODED_FRAMES, PcmChunk, PlayerBinding, PlayerError, PlayerEvent, PlayerState,
-        PlayerTimeline, ServerPosition, TimelineAction, TimelineLimits, Volume,
+        PlayerBinding, PlayerError, PlayerEvent, PlayerState, RendererChunk, RendererTimeline,
+        ServerPosition, TimelineAction, TimelineLimits, Volume,
     },
     session::SessionEvent,
     timing::{TimingError, UsableMapping},
@@ -180,7 +180,7 @@ fn report_closed(
 /// It owns no transport and no output, so tests drive it with plain player events.
 struct Reducer {
     binding: PlayerBinding,
-    timeline: PlayerTimeline,
+    timeline: RendererTimeline,
     /// The activation generation whose available state the transport accepted for sending.
     declared: Option<u64>,
     /// The activation generation whose available state reached the socket.
@@ -188,14 +188,14 @@ struct Reducer {
     server_now: MonotonicClamp,
 }
 impl Reducer {
-    fn new(binding: PlayerBinding) -> Self {
-        Self {
+    fn new(binding: PlayerBinding, limits: TimelineLimits) -> Result<Self, EngineError> {
+        Ok(Self {
             binding,
-            timeline: PlayerTimeline::new(binding, TimelineLimits::default()),
+            timeline: RendererTimeline::prepare(binding, limits).map_err(player_error)?,
             declared: None,
             available: None,
             server_now: MonotonicClamp::default(),
-        }
+        })
     }
     fn activated(&mut self, participating: bool) -> Result<(), EngineError> {
         self.timeline
@@ -270,8 +270,8 @@ enum Span {
 
 /// The worker borrows samples from this lease until the last frame leaves for output.
 struct Held {
-    lease: PcmChunk,
-    /// The scalar index of the first sample that has not left for the output period.
+    lease: RendererChunk,
+    /// The index of the first frame that has not left for the output period.
     offset: usize,
     /// Whether the scheduler decided to write the samples from `offset` on.
     scheduled: bool,
@@ -421,7 +421,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             ChannelLayout::Stereo,
             PcmRepresentation::Signed16,
         )?;
-        let reducer = Reducer::new(binding);
+        let limits = TimelineLimits::default();
         // Every fallible step precedes the source, whose drop reports a clean close.
         let mut gain = GainRamp::new(format)?;
         let (target, ramp) = gain_target(&settings.snapshot);
@@ -446,11 +446,11 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         // so the server must send it that much earlier.
         let state = Self::player_state(&*output, 0, &stage)?;
         let observer = handle.observer();
-        let decoded = format.storage_bytes(MAX_DECODED_FRAMES as u64)?;
+        let decoded = format.storage_bytes(limits.decoded_frames() as u64)?;
         let source_bytes = observer
             .transport_payload_limit()
             .checked_add(decoded)
-            .and_then(|n| n.checked_add(reducer.timeline.metadata_capacity_bytes()))
+            .and_then(|n| n.checked_add(RendererTimeline::metadata_capacity_bytes(limits)))
             .ok_or(BUDGET)? as u64;
         let retained_audio_bytes = Self::retained_audio_bytes(
             source_bytes,
@@ -464,6 +464,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             .checked_add(retained_audio_bytes.get())
             .ok_or(BUDGET)?;
         MemoryBudget::default().admit(usize::try_from(retained).map_err(|_| BUDGET)?)?;
+        let reducer = Reducer::new(binding, limits)?;
         let period = PcmBlock::prepare(
             format,
             config.period_frames as usize,
@@ -1047,7 +1048,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             Some(held) if held.scheduled => held
                 .lease
                 .position()
-                .add_frames(held.offset / 2)
+                .add_frames(held.offset)
                 .map(Some)
                 .map_err(player_error),
             _ => Ok(self.previous_end),
@@ -1152,10 +1153,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         if let Some(held) = self.held.as_mut() {
             if self.span == Span::Audio {
                 // The held chunk takes back the samples that the output never accepted.
-                held.offset -= unwritten * 2;
+                held.offset -= unwritten;
             }
             // A chunk without samples left stays scheduled, so the scheduler releases it.
-            held.scheduled = held.offset == held.lease.samples().len();
+            held.scheduled = held.offset == held.lease.frames();
         }
         self.unanchor();
         Ok(())
@@ -1235,9 +1236,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         let position = held
             .lease
             .position()
-            .add_frames(held.offset / 2)
+            .add_frames(held.offset)
             .map_err(player_error)?;
-        let frames = (held.lease.samples().len() - held.offset) as u64 / 2;
+        let frames = (held.lease.frames() - held.offset) as u64;
         let now_us = self.clock.now_us()?;
         let target = match mapping.port_target(
             position.microseconds_floor(),
@@ -1293,7 +1294,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     fn schedule(&mut self, mapping: Option<UsableMapping>) -> Result<bool, EngineError> {
         loop {
             if self.held.as_ref().is_some_and(|held| {
-                (held.scheduled && held.offset == held.lease.samples().len())
+                (held.scheduled && held.offset == held.lease.frames())
                     || !self.reducer.timeline.is_current(&held.lease)
             }) {
                 self.release()?;
@@ -1320,7 +1321,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                     repeat_frames,
                 }) => {
                     let held = self.held.as_mut().ok_or(FAILED)?;
-                    held.offset += usize::try_from(skip_frames).map_err(|_| SCHEDULE)? * 2;
+                    held.offset += usize::try_from(skip_frames).map_err(|_| SCHEDULE)?;
                     held.scheduled = true;
                     self.previous_end = Some(held.lease.end_position());
                     self.silence = prepend_silence_frames;
@@ -1372,10 +1373,13 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             frames
         } else if self.span == Span::Repeat {
             let held = self.held.as_ref().ok_or(FAILED)?;
-            let frame = held
-                .lease
-                .samples()
-                .get(held.offset..held.offset + 2)
+            let frame = self
+                .reducer
+                .timeline
+                .frames(&held.lease, held.offset..held.offset + 1)
+                .map_err(player_error)?
+                .next()
+                .copied()
                 .ok_or(FAILED)?;
             let frames = usize::try_from(self.repeat).map_or(capacity, |left| left.min(capacity));
             for index in 0..frames * 2 {
@@ -1386,13 +1390,17 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             frames
         } else {
             let held = self.held.as_mut().ok_or(FAILED)?;
-            let scalars = (held.lease.samples().len() - held.offset).min(capacity * 2);
-            let span = &held.lease.samples()[held.offset..held.offset + scalars];
-            for (index, sample) in span.iter().enumerate() {
+            let frames = (held.lease.frames() - held.offset).min(capacity);
+            let span = self
+                .reducer
+                .timeline
+                .frames(&held.lease, held.offset..held.offset + frames)
+                .map_err(player_error)?;
+            for (index, sample) in span.flatten().enumerate() {
                 self.period.set_integer_sample(index, i64::from(*sample))?;
             }
-            held.offset += scalars;
-            scalars / 2
+            held.offset += frames;
+            frames
         };
         self.period.set_span(
             self.connection_epochs,
@@ -1542,7 +1550,11 @@ mod tests {
     }
 
     fn reducer() -> Reducer {
-        Reducer::new(PlayerBinding::new(Binding::new([3; 32], 1, 1), 1, 1))
+        Reducer::new(
+            PlayerBinding::new(Binding::new([3; 32], 1, 1), 1, 1),
+            TimelineLimits::default(),
+        )
+        .unwrap()
     }
     fn stamp(microseconds: i64) -> ReceiveStamp {
         ReceiveStamp::new(microseconds).unwrap()
@@ -1595,8 +1607,15 @@ mod tests {
             reducer.player(audio(&payload, 3), true, None).unwrap(),
             TimelineAction::Queued
         );
-        let mut chunk = reducer.timeline.take_chunk().unwrap();
-        assert_eq!(chunk.take_samples().unwrap(), [1, 2, 3, 4]);
+        let chunk = reducer.timeline.take_chunk().unwrap();
+        assert!(
+            reducer
+                .timeline
+                .frames(&chunk, 0..2)
+                .unwrap()
+                .copied()
+                .eq([[1, 2], [3, 4]])
+        );
         reducer.timeline.release_chunk(chunk).unwrap();
         reducer.player(audio(&payload, 4), true, None).unwrap_err();
         let later = PlayerAudioFrame {

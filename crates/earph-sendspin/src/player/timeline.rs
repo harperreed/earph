@@ -5,6 +5,9 @@ use crate::timing::Binding;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod renderer;
+pub use renderer::{RendererChunk, RendererTimeline};
+
 static NEXT_TIMELINE: AtomicU64 = AtomicU64::new(1);
 
 /// Identity facts supplied by the sole source owner. Output epochs remain Engine-owned.
@@ -259,13 +262,63 @@ pub struct PlayerTimeline {
     generation: u64,
     serial: u64,
     entries: VecDeque<Entry>,
-    returned_pcm: Vec<Vec<i16>>,
+    pcm: PcmStorage,
     previous_end: Option<ServerPosition>,
     replacement_floor: Option<ServerPosition>,
     last_arrival: Option<ReceiveStamp>,
     output_delay_ms: Option<u32>,
     last_server_now: Option<ServerPosition>,
 }
+enum PcmStorage {
+    Owned(Vec<Vec<i16>>),
+    Renderer(VecDeque<[i16; 2]>),
+}
+impl PcmStorage {
+    fn decode(
+        &mut self,
+        payload: &[u8],
+        available_frames: usize,
+    ) -> Result<(Option<Vec<i16>>, usize), PlayerError> {
+        if payload.is_empty() {
+            return Ok((None, 0));
+        }
+        match self {
+            Self::Owned(spares) => {
+                let scalars = payload.len() / 2;
+                let mut samples = if spares.last().is_some_and(|pcm| pcm.capacity() == scalars) {
+                    spares.pop().expect("matching returned PCM")
+                } else {
+                    // The next allocation shares the same ceiling as the returned buffers.
+                    spares.clear();
+                    let mut samples = Vec::new();
+                    samples
+                        .try_reserve_exact(scalars)
+                        .map_err(|_| PlayerError::LocalBudget)?;
+                    samples
+                };
+                let bytes = samples.capacity() * size_of::<i16>();
+                if bytes.div_ceil(4) > available_frames {
+                    return Err(PlayerError::LocalBudget);
+                }
+                samples.extend(
+                    payload
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|sample| i16::from_le_bytes(*sample)),
+                );
+                Ok((Some(samples), bytes))
+            }
+            Self::Renderer(frames) => {
+                for &[l0, l1, r0, r1] in payload.as_chunks::<4>().0 {
+                    frames.push_back([i16::from_le_bytes([l0, l1]), i16::from_le_bytes([r0, r1])]);
+                }
+                Ok((None, payload.len()))
+            }
+        }
+    }
+}
+
 impl fmt::Debug for PlayerTimeline {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PlayerTimeline")
@@ -277,6 +330,19 @@ impl fmt::Debug for PlayerTimeline {
 }
 impl PlayerTimeline {
     pub fn new(binding: PlayerBinding, limits: TimelineLimits) -> Self {
+        Self::with_storage(
+            binding,
+            limits,
+            VecDeque::with_capacity(limits.chunks),
+            PcmStorage::Owned(Vec::with_capacity(limits.chunks)),
+        )
+    }
+    fn with_storage(
+        binding: PlayerBinding,
+        limits: TimelineLimits,
+        entries: VecDeque<Entry>,
+        pcm: PcmStorage,
+    ) -> Self {
         Self {
             timeline_id: 0,
             binding,
@@ -287,8 +353,8 @@ impl PlayerTimeline {
             format_revision: 0,
             generation: 0,
             serial: 0,
-            entries: VecDeque::with_capacity(limits.chunks),
-            returned_pcm: Vec::with_capacity(limits.chunks),
+            entries,
+            pcm,
             previous_end: None,
             replacement_floor: None,
             last_arrival: None,
@@ -311,7 +377,10 @@ impl PlayerTimeline {
     /// Include this retained descriptor storage in the output owner's preparation budget.
     pub fn metadata_capacity_bytes(&self) -> usize {
         self.entries.capacity() * std::mem::size_of::<Entry>()
-            + self.returned_pcm.capacity() * std::mem::size_of::<Vec<i16>>()
+            + match &self.pcm {
+                PcmStorage::Owned(spares) => spares.capacity() * size_of::<Vec<i16>>(),
+                PcmStorage::Renderer(_) => 0,
+            }
     }
     /// Counts outstanding protocol and consumer credits. Returned buffers hold no lease.
     pub fn usage(&self) -> TimelineUsage {
@@ -469,37 +538,16 @@ impl PlayerTimeline {
             .serial
             .checked_add(1)
             .ok_or(PlayerError::CounterOverflow)?;
-        let mut samples = Vec::new();
-        if retained_frames > 0 {
-            let scalars = retained_frames * 2;
-            if self
-                .returned_pcm
-                .last()
-                .is_some_and(|pcm| pcm.capacity() == scalars)
-            {
-                samples = self.returned_pcm.pop().expect("matching returned PCM");
-            } else {
-                // Drop spare storage before charging a different geometry against the same ceiling.
-                self.returned_pcm.clear();
-                samples
-                    .try_reserve_exact(scalars)
-                    .map_err(|_| PlayerError::LocalBudget)?;
-            }
-            // Charge allocator capacity before filling the allocation or transferring it.
-            if samples.capacity().div_ceil(2) > self.limits.decoded_frames - usage.allocated_frames
-            {
-                return Err(PlayerError::LocalBudget);
-            }
-            samples.extend(
-                frame.payload[trimmed_frames * 4..]
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|sample| i16::from_le_bytes(*sample)),
-            );
-        }
-        let allocation_frames = samples.capacity().div_ceil(2);
-        let allocation_bytes = samples.capacity() * 2;
+        let position = position.add_frames(trimmed_frames)?;
+        let payload = if retained_frames == 0 {
+            &[]
+        } else {
+            &frame.payload[trimmed_frames * 4..]
+        };
+        let (samples, allocation_bytes) = self
+            .pcm
+            .decode(payload, self.limits.decoded_frames - usage.allocated_frames)?;
+        let allocation_frames = allocation_bytes.div_ceil(4);
         let pending = (retained_frames > 0).then_some(PcmChunk {
             timeline_id: self.timeline_id,
             id,
@@ -510,11 +558,11 @@ impl PlayerTimeline {
             timestamp: frame.server_timestamp_us,
             original_frames: frames,
             trimmed_frames,
-            position: position.add_frames(trimmed_frames)?,
+            position,
             arrival,
             send_ahead_us: frame.send_ahead_us,
             wire_bytes,
-            samples: Some(samples),
+            samples,
         });
         self.entries.push_back(Entry {
             id,
@@ -575,16 +623,22 @@ impl PlayerTimeline {
         }
         entry.allocation_bytes = 0;
         entry.allocation_frames = 0;
-        if entry.valid
-            && let Some(mut pcm) = chunk.samples.take()
-            && self
-                .returned_pcm
-                .last()
-                .is_none_or(|spare| spare.capacity() == pcm.capacity())
-            && self.returned_pcm.len() < self.limits.chunks
-        {
-            pcm.clear();
-            self.returned_pcm.push(pcm);
+        match &mut self.pcm {
+            PcmStorage::Renderer(frames) => {
+                frames.drain(..chunk.frames());
+            }
+            PcmStorage::Owned(spares) => {
+                if entry.valid
+                    && let Some(mut pcm) = chunk.samples.take()
+                    && spares
+                        .last()
+                        .is_none_or(|spare| spare.capacity() == pcm.capacity())
+                    && spares.len() < self.limits.chunks
+                {
+                    pcm.clear();
+                    spares.push(pcm);
+                }
+            }
         }
         self.prune();
         Ok(())
@@ -638,13 +692,8 @@ impl PlayerTimeline {
         } else {
             CutoffEvidence::NotRetained
         };
-        let mut discarded_chunks = 0;
-        for entry in &mut self.entries {
-            if entry.valid && entry.timestamp >= cutoff {
-                discarded_chunks += 1;
-                Self::discard(entry);
-            }
-        }
+        let discarded_chunks =
+            self.discard_matching(|entry| entry.valid && entry.timestamp >= cutoff);
         self.prune();
         self.previous_end = self
             .entries
@@ -665,6 +714,29 @@ impl PlayerTimeline {
             cutoff: evidence,
         })
     }
+    fn discard_matching(&mut self, matches: impl Fn(&Entry) -> bool) -> usize {
+        if let PcmStorage::Renderer(frames) = &mut self.pcm {
+            let spans = self
+                .entries
+                .iter()
+                .filter(|entry| entry.allocation_frames > 0)
+                .map(|entry| {
+                    (
+                        entry.allocation_frames,
+                        entry.pending.is_none() || !matches(entry),
+                    )
+                });
+            renderer::reclaim(frames, spans);
+        }
+        let mut discarded = 0;
+        for entry in &mut self.entries {
+            if matches(entry) {
+                Self::discard(entry);
+                discarded += 1;
+            }
+        }
+        discarded
+    }
     fn discard(entry: &mut Entry) {
         entry.counted = false;
         entry.valid = false;
@@ -682,11 +754,11 @@ impl PlayerTimeline {
             .generation
             .checked_add(1)
             .ok_or(PlayerError::CounterOverflow)?;
-        for entry in &mut self.entries {
-            Self::discard(entry);
-        }
+        self.discard_matching(|_| true);
         self.prune();
-        self.returned_pcm.clear();
+        if let PcmStorage::Owned(spares) = &mut self.pcm {
+            spares.clear();
+        }
         self.previous_end = None;
         self.replacement_floor = None;
         self.generation = generation;
