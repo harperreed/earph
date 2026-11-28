@@ -2343,6 +2343,10 @@
       {
         "record": "docs/evidence/desktop/combined-network-correction-linux-20261128/screenshots-manifest.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-first-use-pairing-20261128/package.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3804,6 +3808,10 @@
       },
       {
         "record": "docs/evidence/desktop/combined-network-correction-linux-20261128/screenshots-manifest.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-first-use-pairing-20261128/package.json",
         "scope": "scoped"
       }
     ],
