@@ -1010,7 +1010,7 @@ impl SendspinHandle {
         {
             return Err(DriverError::Cancelled);
         }
-        check_player_state(&s.observation, activation_generation, mapping)?;
+        check_player_state(&s, activation_generation, mapping)?;
         let now = self.shared.domain.sample()?.microseconds();
         mapping
             .map_client_time(now, now, mapping.binding())
@@ -1142,10 +1142,18 @@ impl SendspinObserver {
     }
 }
 fn check_player_state(
-    observation: &Observation,
+    state: &State,
     generation: u64,
     mapping: UsableMapping,
 ) -> Result<(), DriverError> {
+    if let Some(reason) = state.observation.terminal {
+        return Err(reason);
+    }
+    // Local cancellation revokes participation under the same lock.
+    if state.cancelled {
+        return Err(DriverError::Cancelled);
+    }
+    let observation = &state.observation;
     let player = observation.player.ok_or(DriverError::Admission)?;
     if !player.participating || player.activation_generation != generation {
         return Err(DriverError::Admission);
@@ -1559,6 +1567,14 @@ impl Pump {
         }
         None
     }
+    fn end_reason(&self, terminal: DriverError) -> DriverError {
+        // The peer's authenticated unpair also wins when a local cancel interrupts its goodbye.
+        if self.unpaired && terminal != DriverError::Expired {
+            DriverError::Unpaired
+        } else {
+            terminal
+        }
+    }
     /// Records that the server dropped this player's pairing, and queues the goodbye that it expects.
     /// The goodbye is best effort: a session that cannot send now ends without it.
     fn unpair(&mut self) {
@@ -1599,11 +1615,7 @@ impl Pump {
     }
     fn send_player_state(&mut self, update: StateUpdate) -> Result<(), DriverError> {
         self.player_mapping()?;
-        check_player_state(
-            &self.shared.lock().observation,
-            update.generation,
-            update.mapping,
-        )?;
+        check_player_state(&self.shared.lock(), update.generation, update.mapping)?;
         // An earlier state still waits for its flush. The producer declares again after it.
         if self.player_state.is_some() || !self.session.probe_write_ready() {
             return self.shared.publish(SessionEvent::Unsent(update.message()));
@@ -1622,11 +1634,7 @@ impl Pump {
     fn check_pending_player_state(&self) -> Result<(), DriverError> {
         if let Some(update) = self.player_state {
             self.player_mapping()?;
-            check_player_state(
-                &self.shared.lock().observation,
-                update.generation,
-                update.mapping,
-            )?;
+            check_player_state(&self.shared.lock(), update.generation, update.mapping)?;
         }
         Ok(())
     }
@@ -1636,7 +1644,7 @@ impl Pump {
         {
             self.player_mapping()?;
             let mut s = self.shared.lock();
-            check_player_state(&s.observation, update.generation, update.mapping)?;
+            check_player_state(&s, update.generation, update.mapping)?;
             let player = s
                 .observation
                 .player
@@ -2028,10 +2036,7 @@ async fn run(
             break e;
         }
     };
-    // A server that unpaired this player gets no retry, whatever ended the goodbye.
-    if p.unpaired && !matches!(terminal, DriverError::Cancelled | DriverError::Expired) {
-        terminal = DriverError::Unpaired;
-    }
+    terminal = p.end_reason(terminal);
     if terminal == DriverError::PeerClosed {
         shared.cancel();
     } else {

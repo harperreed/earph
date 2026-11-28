@@ -102,7 +102,7 @@ mod player_tests {
                 candidate: None,
                 commit: None,
                 profile: Profile::Player(PlayerSupport::new(1048576).unwrap(), true),
-                player_stream_active: false,
+                player_stream_format: None,
                 player_state: None,
                 commands_offered: false,
                 paired: false,
@@ -698,6 +698,26 @@ mod player_flush_tests {
             });
     }
     #[test]
+    fn a_locally_cancelled_state_write_preserves_its_termination_reason() {
+        let (mut pump, mut peer) = pump();
+        activate(&mut pump, &mut peer);
+        let mapping = mapping(&mut pump, &mut peer);
+        let update = StateUpdate {
+            generation: 1,
+            mapping,
+            state: PlayerState::new(0, 100, 50).unwrap(),
+            available: true,
+        };
+        pump.send_player_state(update).unwrap();
+        pump.shared.cancel();
+        assert_eq!(
+            pump.check_pending_player_state(),
+            Err(DriverError::Cancelled)
+        );
+        assert_eq!(pump.send_player_state(update), Err(DriverError::Cancelled));
+    }
+
+    #[test]
     fn queued_state_cannot_survive_reactivation_or_native_revocation() {
         struct Revocable(Arc<std::sync::atomic::AtomicBool>);
         impl SendspinServices for Revocable {
@@ -853,6 +873,8 @@ mod player_flush_tests {
             .unwrap();
         p.events(events).unwrap();
         assert!(p.unpaired);
+        assert_eq!(p.end_reason(DriverError::Cancelled), DriverError::Unpaired);
+        assert_eq!(p.end_reason(DriverError::Expired), DriverError::Expired);
         assert!(
             consumer_kinds(&p).is_empty(),
             "the transport consumes the unpair"
@@ -1245,7 +1267,7 @@ mod player_flush_tests {
             .send_json_fragmented(&mut p.session, "stream/start", start, now, 128)
             .unwrap();
         p.events(events).unwrap();
-        assert!(p.player_stream_active);
+        assert_eq!(p.player_stream_format, Some(StreamFormat::PCM));
         let offer = json!({"supported_commands":["pause"],"volume":100,"muted":false,
             "repeat":"off","shuffle":false});
         for (unreadable, malformed) in [
@@ -1267,7 +1289,7 @@ mod player_flush_tests {
                 Err(DriverError::Admission)
             );
         }
-        assert!(p.player_stream_active);
+        assert_eq!(p.player_stream_format, Some(StreamFormat::PCM));
         assert!(p.shared.lock().observation.player.unwrap().participating);
     }
     /// The Host admits a playback activation against the paired record of its server.
