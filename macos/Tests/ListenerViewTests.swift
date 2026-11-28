@@ -61,6 +61,7 @@ struct ListenerViewTests {
                 "presentation": .string(status), "owner_changed": .bool(changedOwner), "in_flight": .bool(false)
             ])])
             fields["flags"] = .object(["connected": .bool(true), "attached": .bool(true)])
+            fields["action_error"] = .string("Output is busy")
             let current = try NativeSnapshot(json: JSONValue.object(fields).encoded())
             fields["flags"] = .object(["connected": .bool(false), "attached": .bool(true)])
             let checking = try NativeSnapshot(json: JSONValue.object(fields).encoded())
@@ -69,7 +70,11 @@ struct ListenerViewTests {
             guard kept == shouldOfferCheck else { throw ListenerViewCheck.missingLabel("Playlist during uncertain Pause") }
             hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
-            let visible = try recognizedText(in: hosting).contains { $0.string.contains("Check Pause") }
+            let labels = try recognizedText(in: hosting).map(\.string)
+            guard labels.contains(where: { $0.contains("Output is busy") }), labels.contains(where: { $0.contains("Dismiss") }) else {
+                throw ListenerViewCheck.missingLabel("Independent output error during Pause recovery")
+            }
+            let visible = labels.contains { $0.contains("Check Pause") }
             guard visible == shouldOfferCheck else { throw ListenerViewCheck.missingLabel("Check Pause for \(status), owner changed \(changedOwner)") }
         }
         let reading = try NativeSnapshot(json: JSONValue.object([

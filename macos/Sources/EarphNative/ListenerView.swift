@@ -83,7 +83,8 @@ struct ListenerPanel: View {
                         actions.send("reconcile", fields: ["request_id": pause["request_id"]])
                     }.disabled(pause["in_flight"].bool)
                 }.padding(.horizontal, 16).padding(.vertical, 8)
-            } else if let error = store.error ?? actions.value("action_error").string ?? actions.value("observation_error").string {
+            }
+            if let error = store.error ?? actions.value("action_error").string ?? actions.value("observation_error").string {
                 Divider()
                 HStack(alignment: .firstTextBaseline) {
                     Text(error).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
