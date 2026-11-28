@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "scope": "Diagnose a Linux player CLI integration test failure on its private paced output.",
+  "frozen_source": "916665cfa631fd23c8c34ffa1e2048cd6cc59b1b",
+  "frozen_cli_sha256": "91a5bbd0e4c03017be4271dc74847b30c687dfcc9b52667e10f4479acbe53f4d",
+  "frozen_engine_sha256": "9fce7e6fac6a499501064377f01807e4654f2180629ac5a0d0cc99d66cc18918",
+  "platform": "Linux, 4096-byte pipe pages, private ALSA file plugin with null slave",
+  "source": "Generated 48 kHz stereo signed 16-bit WAV, 120 seconds",
+  "procedure": [
+    "Run the frozen owner and CLI in a private runtime against the paced sink. Start playback and wait for playing.",
+    "While playback is active, request absolute seeks on the same track. Record the reply and timestamp around each CLI invocation.",
+    "Use strace -ff -ttt -T -y -e trace=write,writev on the test-owned engine. Compare capture writes and seek responses."
+  ],
+  "fifo": {
+    "reader_bytes_per_tick": 1920,
+    "reader_tick_ms": 10,
+    "attempts_before_and_including_refusal": 9,
+    "seek_exit_code": 3,
+    "owner_code": "SOURCE_BUSY",
+    "owner_detail": "the worker could not claim this track change",
+    "output_writes_traced": 730,
+    "writes_longer_than_20_ms": 4,
+    "maximum_write_ms": 28.593,
+    "refused_request_duration_ms": 42.64,
+    "write_start_ms_after_cli_invocation": 17.64,
+    "observation": "The longest FIFO write still held the playback worker when the CLI received the refusal."
+  },
+  "socket": {
+    "reader_bytes_per_tick": 768,
+    "reader_tick_ms": 4,
+    "requested_send_buffer_bytes": 4096,
+    "attempts": 30,
+    "applied": 30,
+    "output_writes_traced": 2712,
+    "writes_longer_than_20_ms": 0,
+    "maximum_write_ms": 12.018,
+    "measured_steady_output_bytes_per_second": 185074
+  },
+  "regression_checks": [
+    "The existing seek case still checks a 90-second seek, advancing audible position, an invalid position and no-session refusal.",
+    "All 18 player_cli tests passed with the frozen helpers and updated harness.",
+    "A fresh Cargo build of the final fixture passed all 18 tests serially and all 18 in parallel in an owned filesystem and network namespace.",
+    "The frozen canonical run passed friendly_entry_seek_timeout_withdraws_before_a_later_stop and friendly_entry_seek_cannot_reposition_the_next_pcm_track."
+  ],
+  "boundary": "The fixture replaces its blocking FIFO with a private socket. The owner still withdraws unclaimed entry controls after its 20 ms deadline. Observed socket timings describe these runs and do not qualify a physical ALSA device or guarantee scheduler latency.",
+  "primary_sources": [
+    "https://github.com/alsa-project/alsa-lib/blob/master/src/pcm/pcm_file.c",
+    "https://github.com/torvalds/linux/blob/master/fs/pipe.c"
+  ]
+}

@@ -4,10 +4,15 @@
 #[path = "support/alsa_fixture.rs"]
 mod alsa_fixture;
 use std::{
+    ffi::OsStr,
     fs,
     io::Read,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
-    path::{Path, PathBuf},
+    net::Shutdown,
+    os::{
+        fd::OwnedFd,
+        unix::{fs::DirBuilderExt, net::UnixStream},
+    },
+    path::PathBuf,
     process::{Child, Command, Output, Stdio},
     sync::{
         Arc,
@@ -21,10 +26,11 @@ struct Bench {
     directory: PathBuf,
     endpoint: String,
     capture: PathBuf,
+    pacer: Option<Pacer>,
 }
 impl Bench {
-    /// `paced` routes audio into a FIFO that drains at playback speed, so playback takes real time.
-    fn new(paced: bool) -> (Self, Option<Pacer>) {
+    /// `paced` drains stereo PCM at playback speed.
+    fn new(paced: bool) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let directory = PathBuf::from("/tmp").join(format!(
             "ep-{:x}-{:x}-{:x}",
@@ -42,33 +48,46 @@ impl Bench {
             .unwrap();
         let endpoint = alsa_fixture::endpoint(&directory, "earph_capture");
         let capture = directory.join("capture.pcm");
-        let pacer = paced.then(|| Pacer::start(&capture));
+        let bench = Self {
+            directory,
+            endpoint,
+            capture,
+            pacer: paced.then(Pacer::start),
+        };
         fs::write(
-            directory.join("alsa.conf"),
+            bench.directory.join("alsa.conf"),
             format!(
-                "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n",
-                capture.display()
+                "pcm.null {{ type null }}\npcm.{} {{ type file slave.pcm null file {} format raw }}\n",
+                bench.endpoint, bench.alsa_file()
             ),
         )
         .unwrap();
-        println!("Player bench artifacts: {}", directory.display());
-        (
-            Self {
-                directory,
-                endpoint,
-                capture,
-            },
-            pacer,
-        )
+        println!("Player bench artifacts: {}", bench.directory.display());
+        bench
     }
-    /// Makes ALSA list exactly these outputs. Each one writes the capture file.
+    fn alsa_file(&self) -> String {
+        if self.pacer.is_some() {
+            // ALSA's file plugin accepts an inherited descriptor as an integer.
+            "0".into()
+        } else {
+            format!("\"{}\"", self.capture.display())
+        }
+    }
+    fn command(&self, program: impl AsRef<OsStr>) -> Command {
+        let mut command = Command::new(program);
+        if let Some(pacer) = &self.pacer {
+            command.stdin(OwnedFd::from(pacer.output.try_clone().unwrap()));
+        }
+        command
+    }
+    /// Makes ALSA list exactly these outputs. Each writes the bench sink.
     fn list_outputs(&self, names: &[&str]) {
         let mut config = "pcm.null { type null }\n".to_owned();
         for name in names {
             let endpoint = alsa_fixture::endpoint(&self.directory, name);
             config.push_str(&format!(
-                "pcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"Desk {name}\" }} }}\n",
-                self.capture.display()
+                "pcm.{endpoint} {{ type file slave.pcm null file {} format raw hint {{ show on description \"Desk {name}\" }} }}\n",
+                self.alsa_file()
             ));
         }
         fs::write(self.directory.join("alsa.conf"), config).unwrap();
@@ -101,7 +120,7 @@ impl Bench {
         path
     }
     fn earph(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_earph"));
+        let mut command = self.command(env!("CARGO_BIN_EXE_earph"));
         command
             .env("EARPH_RUNTIME", self.directory.join("rt"))
             .env("ALSA_CONFIG_PATH", self.directory.join("alsa.conf"))
@@ -123,7 +142,7 @@ impl Bench {
     }
     fn owner(&self) -> Player {
         let engine = Player(Some(
-            Command::new(env!("CARGO_BIN_EXE_earph-engine"))
+            self.command(env!("CARGO_BIN_EXE_earph-engine"))
                 .args(["owner", "--runtime"])
                 .arg(self.directory.join("rt"))
                 .env("ALSA_CONFIG_PATH", self.directory.join("alsa.conf"))
@@ -167,35 +186,32 @@ impl Bench {
         }
     }
 }
-/// Reads a FIFO at 48 kHz stereo 16-bit speed.
+/// Drains a private socket at 48 kHz stereo 16-bit speed.
 struct Pacer {
+    output: UnixStream,
     stop: Arc<AtomicBool>,
     join: Option<thread::JoinHandle<()>>,
 }
 impl Pacer {
-    fn start(path: &Path) -> Self {
-        rustix::fs::mkfifoat(
-            rustix::fs::CWD,
-            path,
-            rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-        )
-        .unwrap();
-        let mut fifo = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .custom_flags(i32::try_from(rustix::fs::OFlags::NONBLOCK.bits()).unwrap())
-            .open(path)
-            .unwrap();
+    fn start() -> Self {
+        let (mut reader, writer) = UnixStream::pair().unwrap();
+        reader.shutdown(Shutdown::Write).unwrap();
+        reader.set_nonblocking(true).unwrap();
+        // The ALSA file plugin blocks on a full FIFO until the reader frees a whole pipe page.
+        // A bounded socket lets the same PCM clock release space in smaller steps.
+        rustix::net::sockopt::set_socket_send_buffer_size(&writer, 4096).unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
         let join = thread::spawn(move || {
-            let mut buffer = [0; 1920];
+            const TICK_MS: usize = 4;
+            let mut buffer = [0; 48 * 2 * 2 * TICK_MS];
             while !stopping.load(Ordering::Acquire) {
-                let _ = fifo.read(&mut buffer);
-                thread::sleep(Duration::from_millis(10));
+                let _ = reader.read(&mut buffer);
+                thread::sleep(Duration::from_millis(TICK_MS as u64));
             }
         });
         Self {
+            output: writer,
             stop,
             join: Some(join),
         }
@@ -236,7 +252,7 @@ fn finish(mut player: Player) -> Output {
 
 #[test]
 fn explicit_runtime_works_without_a_home_or_default_runtime() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let engine = bench.owner();
     let output = bench
         .earph()
@@ -254,7 +270,7 @@ fn explicit_runtime_works_without_a_home_or_default_runtime() {
 
 #[test]
 fn play_sends_every_frame_in_order_then_stops_its_engine() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let first = bench.tone("first.wav", 24000);
     let second = bench.tone_at("second.wav", 12000, 2000);
     let output = bench.run(&[
@@ -297,7 +313,7 @@ fn play_sends_every_frame_in_order_then_stops_its_engine() {
 
 #[test]
 fn play_without_a_named_output_refuses_and_sends_no_audio() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let tone = bench.tone("tone.wav", 4800);
     let output = bench.run(&["play", tone.to_str().unwrap()]);
     assert_eq!(output.status.code(), Some(2));
@@ -307,7 +323,7 @@ fn play_without_a_named_output_refuses_and_sends_no_audio() {
 
 #[test]
 fn play_without_a_named_output_uses_the_only_listed_output() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let tone = bench.tone("tone.wav", 4800);
     bench.list_outputs(&["only_output"]);
     let output = bench.run(&["play", tone.to_str().unwrap()]);
@@ -331,7 +347,7 @@ fn play_without_a_named_output_uses_the_only_listed_output() {
 
 #[test]
 fn play_without_a_named_output_refuses_to_pick_between_several() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let tone = bench.tone("tone.wav", 4800);
     bench.list_outputs(&["first_output", "second_output"]);
     let output = bench.run(&["play", tone.to_str().unwrap()]);
@@ -346,7 +362,7 @@ fn play_without_a_named_output_refuses_to_pick_between_several() {
 
 #[test]
 fn unreadable_and_invalid_files_fail_with_distinct_statuses() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let missing = bench.run(&["play", "/nonexistent/earph.wav", "-o", &bench.endpoint]);
     assert_eq!(missing.status.code(), Some(2));
     let garbage = bench.directory.join("garbage.wav");
@@ -371,7 +387,7 @@ fn unreadable_and_invalid_files_fail_with_distinct_statuses() {
 
 #[test]
 fn later_unreadable_track_names_the_file_and_how_to_recover() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let first = bench.tone("first.wav", 4800);
     let truncated = bench.directory.join("truncated.wav");
     fs::write(&truncated, b"RI").unwrap();
@@ -393,7 +409,7 @@ fn later_unreadable_track_names_the_file_and_how_to_recover() {
 
 #[test]
 fn another_terminal_can_watch_pause_and_stop_a_running_play() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     let tone = bench.tone("long.wav", 48000 * 60);
     let play = bench.spawn(&[
         "play",
@@ -423,7 +439,7 @@ fn another_terminal_can_watch_pause_and_stop_a_running_play() {
 
 #[test]
 fn interrupting_play_stops_audio_and_the_engine() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     let tone = bench.tone("long.wav", 48000 * 60);
     let play = bench.spawn(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
@@ -440,7 +456,7 @@ fn interrupting_play_stops_audio_and_the_engine() {
 
 #[test]
 fn interrupting_a_replaced_player_leaves_its_successor_playing() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     let engine = bench.owner();
     let old = bench.tone("old.wav", 48000 * 30);
     let new = bench.tone("successor.wav", 48000 * 30);
@@ -492,7 +508,7 @@ fn interrupting_a_replaced_player_leaves_its_successor_playing() {
 
 #[test]
 fn devices_lists_outputs_without_a_running_engine() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let output = bench.run(&["devices"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert_eq!(bench.run(&["status"]).status.code(), Some(3));
@@ -500,7 +516,7 @@ fn devices_lists_outputs_without_a_running_engine() {
 
 #[test]
 fn a_second_play_never_disturbs_running_playback_without_the_replace_flag() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     let long = bench.tone("long.wav", 48000 * 60);
     let short = bench.tone_at("short.wav", 4800, 2000);
     let first = bench.spawn(&["play", long.to_str().unwrap(), "-o", &bench.endpoint]);
@@ -524,7 +540,7 @@ fn a_second_play_never_disturbs_running_playback_without_the_replace_flag() {
 
 #[test]
 fn transport_commands_without_playback_say_so() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     let long = bench.tone("long.wav", 48000 * 60);
     let play = bench.spawn(&["play", long.to_str().unwrap(), "-o", &bench.endpoint]);
     bench.until_status("playing");
@@ -541,7 +557,7 @@ fn transport_commands_without_playback_say_so() {
 
 #[test]
 fn play_uses_a_running_engine_and_replaces_its_playback_only_on_request() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     let long = bench.tone("long.wav", 48000 * 60);
     let short = bench.tone_at("short.wav", 4800, 2000);
     let engine = bench.owner();
@@ -578,7 +594,7 @@ fn play_uses_a_running_engine_and_replaces_its_playback_only_on_request() {
 
 #[test]
 fn seek_moves_running_playback_and_rejects_bad_positions() {
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     assert_eq!(bench.run(&["seek", "soon"]).status.code(), Some(2));
     let tone = bench.tone("long.wav", 48000 * 120);
     let play = bench.spawn(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
@@ -597,7 +613,7 @@ fn seek_moves_running_playback_and_rejects_bad_positions() {
 
 #[test]
 fn play_warns_when_the_volume_is_too_low_to_hear_on_speakers() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let tone = bench.tone("tone.wav", 4800);
     let quiet = bench.run(&["play", tone.to_str().unwrap(), "-o", &bench.endpoint]);
     assert_eq!(quiet.status.code(), Some(0), "{}", text(&quiet.stderr));
@@ -624,7 +640,7 @@ fn play_warns_when_the_volume_is_too_low_to_hear_on_speakers() {
 
 #[test]
 fn status_preserves_the_deadline_when_a_bound_owner_does_not_reply() {
-    let (bench, _) = Bench::new(false);
+    let bench = Bench::new(false);
     let _owner = earph_engine::EngineOwner::bind(&bench.directory.join("rt")).unwrap();
     let result = bench.run(&["status", "--json"]);
     assert_eq!(result.status.code(), Some(3));
@@ -653,7 +669,7 @@ fn competing_play_during_setup_keeps_its_session_gain_and_queue() {
         return;
     }
 
-    let (bench, _pacer) = Bench::new(true);
+    let bench = Bench::new(true);
     // Hold only the discovery child. The resident owner and its other clients remain live.
     let helper = bench.directory.join("helper");
     fs::write(
@@ -675,7 +691,8 @@ exec "$dir/engine" "$@"
     )
     .unwrap();
     let _owner = Player(Some(
-        Command::new(std::env::current_exe().unwrap())
+        bench
+            .command(std::env::current_exe().unwrap())
             .args([
                 "--exact",
                 "competing_play_during_setup_keeps_its_session_gain_and_queue",
