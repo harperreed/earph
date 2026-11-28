@@ -267,10 +267,13 @@ impl PlayerPeer {
         }
     }
     pub fn start_stream(&mut self) {
+        self.start_stream_at_depth(16);
+    }
+    pub fn start_stream_at_depth(&mut self, bit_depth: u8) {
         let now = self.server_now_us();
         self.send_json(
             "stream/start",
-            json!({"server_transmitted":now,"player":{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16}}),
+            json!({"server_transmitted":now,"player":{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":bit_depth}}),
         );
     }
     pub fn send_chunk(&mut self, timestamp_us: i64, pcm: &[u8]) {
