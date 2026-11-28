@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the authenticated FIR owner test with a thread-local allocator around complete render steps.
+# ABOUTME: Instruments an archived revision and keeps its unmodified input, binary hash, and observations identifiable.
+set -euo pipefail
+if [[ $# != 2 ]]; then
+    echo "usage: qualify COMMIT NEW_OUTPUT_DIRECTORY" >&2
+    exit 2
+fi
+umask 077
+fixture=$(cd "$(dirname "$0")" && pwd)
+revision=$(git rev-parse "$1^{commit}")
+mkdir "$2"
+out=$(cd "$2" && pwd)
+mkdir "$out/source"
+git archive "$revision" | tar -xf - -C "$out/source"
+# Keep traffic identical when qualifying an older worker that predates the alternating packets.
+owner_case=crates/earph-engine/tests/sendspin_owner.rs
+git show "9220c573331ae7a0387d68d21a3a708010fd1c5d:$owner_case" > "$out/source/$owner_case"
+cd "$out/source"
+echo "$revision" > "$out/revision"
+unit=crates/earph-engine/src/worker/sendspin.rs
+sha256sum "$unit" crates/earph-engine/tests/sendspin_owner.rs crates/earph-engine/tests/support/allocations.rs > "$out/source.sha256"
+cp "$fixture/measure.rs" crates/earph-engine/src/worker/filtered_step_measure.rs
+uv run --no-project python - <<'PY'
+from pathlib import Path
+p = Path('crates/earph-engine/src/worker/sendspin.rs')
+text = p.read_text()
+def replace_once(original, updated):
+    global text
+    assert text.count(original) == 1, f"expected exactly one injection site for {original}"
+    text = text.replace(original, updated)
+replace_once('use crate::sendspin_schedule::{', '#[path = "filtered_step_measure.rs"]\nmod measurement;\nuse crate::sendspin_schedule::{')
+signature = '    pub(super) fn step(&mut self) -> Result<bool, EngineError> {'
+replace_once(signature, signature + '\n        measurement::step(self)\n    }\n    fn uninstrumented_step(&mut self) -> Result<bool, EngineError> {')
+site = '            match self.reducer.player(event, available, written)? {'
+replace_once(site, site + '''
+                TimelineAction::Queued => {
+                    if let PlayerEvent::Audio { frame, .. } = event {
+                        measurement::admitted(frame.payload.len() / 4);
+                    }
+                }''')
+p.write_text(text)
+PY
+# A shared Cargo target must recompile workspace crates from this archive.
+find crates build_support -name '*.rs' -exec touch {} +
+rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib crates/earph-engine/tests/support/allocations.rs -o "$out/libearph_step_allocations.rlib"
+cat > "$out/wrapper" <<'WRAPPER'
+#!/usr/bin/env bash
+set -eu
+if [[ " $* " == *" --crate-name earph_engine "* && " $* " == *" --crate-type lib "* ]]; then
+    exec "$@" --extern "earph_step_allocations=$EARPH_STEP_ALLOCATOR"
+fi
+exec "$@" -L "dependency=$(dirname "$EARPH_STEP_ALLOCATOR")"
+WRAPPER
+chmod 700 "$out/wrapper"
+export EARPH_STEP_ALLOCATOR="$out/libearph_step_allocations.rlib" RUSTC_WRAPPER="$out/wrapper"
+export EARPH_FILTERED_STEP_REPORT="$out/counts.json"
+cargo test --offline --locked -p earph-engine --test sendspin_owner --no-run --message-format=json > "$out/build.jsonl" 2> "$out/build.log"
+binary=$(jq -r 'select(.reason=="compiler-artifact" and .executable and .target.name=="sendspin_owner")|.executable' "$out/build.jsonl")
+test -x "$binary"
+cp "$binary" "$out/owner-test"
+sha256sum "$out/owner-test" > "$out/binary.sha256"
+if [[ -n ${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER:-} ]]; then
+    "$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER" "$out/owner-test" applies_a_same_rate_fir_to_scheduled_audio > "$out/owner.log" 2>&1
+else
+    "$out/owner-test" applies_a_same_rate_fir_to_scheduled_audio > "$out/owner.log" 2>&1
+fi
+rg -Fx 'Sendspin owner process checks: 1 passed' "$out/owner.log"
+cat "$out/counts.json"
+if ! jq -e '.packets_600_frames == 20 and .packets_1800_frames == 20 and .submitted_program_frames == 48000 and .audio_only.steps > 0 and .admission_and_audio.steps > 0' "$out/counts.json" > /dev/null; then
+    echo "The measured window missed the requested packet, write, or combined step. See $out/counts.json." >&2
+    exit 2
+fi
+if ! jq -e '[.other_steps, .admission_only, .audio_only, .admission_and_audio] | all(.allocations == 0 and .frees == 0)' "$out/counts.json" > /dev/null; then
+    echo "Allocation or free during a filtered render step. See $out/counts.json." >&2
+    exit 1
+fi
