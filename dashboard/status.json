@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T16:52:58.900Z",
-  "headline": "The candidate Mac engine passed same-rate Pause and Resume on a virtual output.",
+  "updated_at": "2026-11-28T17:00:33.228Z",
+  "headline": "The Mac preview now pauses quietly and resumes at the next frame in same-rate local playback.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "The earlier Linux suite hit one network test failure",
-      "detail": "On b0430261, standard Rust tests recorded 2,478 passes and 31 ignored. A separate Sendspin owner test saw a connection reset. The same test and all 20 owner cases passed on replay. Both offline installer interruption checks passed."
+      "detail": "On b0430261, standard Rust tests recorded 2,478 passes and 31 ignored. A separate Sendspin owner test saw a connection reset. The same test and all 20 owner cases passed on replay. Both offline installer interruption checks passed. Linux is checking 371630b6."
     },
     {
       "title": "Linux passed the new control and profile checks",
@@ -1866,8 +1866,8 @@
   ],
   "pending": [
     {
-      "title": "Finish the Mac playback update",
-      "detail": "The candidate’s Signal view omits the callback measurement name. Applying a saved Balanced profile also needs a correction. The downloadable Mac preview still needs the post-seek Pause workaround above."
+      "title": "Verify Pause when the Mac converts sample rates",
+      "detail": "A 44.1 kHz track plays on a 48 kHz output. Exact Pause and Resume during rate conversion and physical headphone qualification remain open."
     },
     {
       "title": "Playback timing through a physical output remains open",
@@ -1884,8 +1884,8 @@
   ],
   "activity": [
     {
-      "title": "A Mac candidate paused quietly and resumed at the next frame",
-      "detail": "The extracted engine retained all 65,536 test frames, including both volume ramps. It paused at frame 29,696. It also played a 44.1 kHz track at 48 kHz. Exact Pause during rate conversion remains open. The current downloads are still the pairing previews."
+      "title": "The new Mac download passed early and settled Pause and Resume",
+      "detail": "On a virtual output, 8,192 frames matched across an early Pause and 65,536 across a later Pause. Both were silent. Ten app controls passed. Signal showed the live callback. The named Balanced profile and a seven-frame limit both passed."
     },
     {
       "title": "Seek and filter changes need less work on the audio thread",
@@ -1893,7 +1893,7 @@
     },
     {
       "title": "The Mac startup policy respects the selected latency limit",
-      "detail": "Linux policy tests covered limits of 0, 127 and 4,096 frames. Each kept the existing startup behavior. The quiet start applies to eligible local tracks on the standard Mac system output. The posted Mac preview still needs the Pause workaround above."
+      "detail": "Linux policy tests covered limits of 0, 127 and 4,096 frames. Each kept the existing startup behavior. The quiet start applies to eligible local tracks on the standard Mac system output. The earlier Mac preview needed the workaround after seeking."
     },
     {
       "title": "Seeking uses fewer allocations in the next engine build",
@@ -1905,15 +1905,15 @@
     },
     {
       "title": "A Mac startup experiment preserved all markers on a virtual output",
-      "detail": "Six starts preserved all 8,192 markers with 1,024 silent frames before the track, adding about 25–27 ms to Play. With 512 silent frames, two starts lost 512 frames. The Mac preview still requires waiting for Playing before Pause after a seek."
+      "detail": "Six starts preserved all 8,192 markers with 1,024 silent frames before the track, adding about 25–27 ms to Play. With 512 silent frames, two starts lost 512 frames. The earlier Mac preview required waiting for Playing after seeking."
     },
     {
       "title": "Linux distinguished two USB ports before sending audio",
       "detail": "The same emulated USB device opened silently on either port. Moving it changed Earph’s recorded port. A separate kernel loopback test retained all 1,024 submitted carrier frames after an underrun. Physical DAC playback still needs a check."
     },
     {
-      "title": "Pause during buffering can leave the Mac player muted",
-      "detail": "On a virtual output, both the Mac preview and the newer engine hit an output error. This reopened transport control (PLAY-02) and its playback scenario (AC-09). Wait for Playing after seeking. Both downloads still passed Music Assistant pairing."
+      "title": "The earlier Mac pairing preview could mute when paused during buffering",
+      "detail": "On a virtual output, both the Mac preview and the newer engine hit an output error. This reopened transport control (PLAY-02) and its playback scenario (AC-09). Its workaround was waiting for Playing after seeking. Both downloads still passed Music Assistant pairing."
     },
     {
       "title": "Linux can stop a track while a seek is waiting",
