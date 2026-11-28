@@ -30,7 +30,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/ci/software-checks-20261120.json",
-        "evidence/foundation/graph-ownership-20261124.json"
+        "evidence/foundation/graph-ownership-20261124.json",
+        "evidence/foundation/owner-architecture-20261128/architecture-qualification.json"
       ]
     },
     {
@@ -2048,7 +2049,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "evidence/foundation/graph-ownership-20261124.json",
-        "evidence/foundation/candidate-filters-20261125/verification.json"
+        "evidence/foundation/candidate-filters-20261125/verification.json",
+        "evidence/foundation/owner-architecture-20261128/architecture-qualification.json"
       ],
       "requirement_ids": [
         "ARCH-01",
