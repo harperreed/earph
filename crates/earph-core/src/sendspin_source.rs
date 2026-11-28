@@ -130,10 +130,11 @@ pub struct SendspinTiming {
     pub clear_held_frames: Option<u64>,
     /// The most frames that a full clear left to play on since this source started.
     pub max_clear_held_frames: u64,
-    /// Scheduled frames that the output still held when a stream end or a lost player role released it.
-    /// The release dropped them, and no other counter holds them.
-    /// Frames behind an unknown hold are not counted.
+    /// Measured scheduled frames dropped when a stream ends, participation ends, or precision changes.
     pub output_discarded_frames: u64,
+    /// Output discards whose held scheduled frame count was unavailable.
+    /// Each such discard leaves the measured frame count as a lower bound.
+    pub unmeasured_output_discards: u64,
     /// The head start of the first chunk after the latest stream start, clear, underrun, long gap, or idle silence.
     /// It is the chunk's local target minus the time the source first saw it. No output delay is subtracted.
     /// The schedule needs more than the backend delay, or it drops the difference as late.
@@ -191,6 +192,7 @@ impl SendspinTiming {
         clear_held_frames: None,
         max_clear_held_frames: 0,
         output_discarded_frames: 0,
+        unmeasured_output_discards: 0,
         first_lead_us: None,
         min_first_lead_us: None,
         first_wait_us: None,
@@ -394,6 +396,7 @@ mod tests {
                     "clear_held_frames": null,
                     "max_clear_held_frames": 0,
                     "output_discarded_frames": 0,
+                    "unmeasured_output_discards": 0,
                     "first_lead_us": null,
                     "min_first_lead_us": null,
                     "first_wait_us": null,

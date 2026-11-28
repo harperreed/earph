@@ -425,6 +425,8 @@ static PEAK_HELD_FRAMES: AtomicUsize = AtomicUsize::new(0);
 /// A nonzero value makes the clocked output report a backend delay, as ALSA does: its held frames plus this many, less one.
 /// An ALSA delay can count frames that already left the buffer for the device.
 static REPORTED_DELAY_EXTRA: AtomicUsize = AtomicUsize::new(0);
+/// The output still accepts real samples but provides no measurable playback position.
+static UNKNOWN_OUTPUT_HOLD: AtomicBool = AtomicBool::new(false);
 /// What the clocked output does when it runs dry. It fails for good by default, as the Core Audio hardware route does.
 static STARVATION: AtomicUsize = AtomicUsize::new(STARVATION_FAILS);
 const STARVATION_FAILS: usize = 0;
@@ -698,10 +700,15 @@ impl Output for UnderrunSeam {
         Ok(written)
     }
     fn progress(&mut self) -> Result<output::Counters, EngineError> {
-        match self.clock.as_mut() {
+        let mut counters = match self.clock.as_mut() {
             Some(clock) => clock.counters(),
             None => self.inner.progress(),
+        }?;
+        if UNKNOWN_OUTPUT_HOLD.load(Ordering::Acquire) {
+            counters.delay = None;
+            counters.restart_cursor = None;
         }
+        Ok(counters)
     }
     fn flush(&mut self) -> Result<(), EngineError> {
         if let Some(clock) = self.clock.as_mut() {
@@ -1185,6 +1192,39 @@ fn a_precision_change_charges_the_overlapping_native_staging() {
     assert_eq!(bench.retire(), Some(DriverError::Cancelled));
     assert!(directory.join("capture.pcm").exists());
     assert!(!directory.join("capture.pcm.0001").exists());
+}
+
+#[test]
+fn a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown() {
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown",
+    ) else {
+        return;
+    };
+    let bench = unity_bench();
+    let mut peer = streaming_peer(&bench);
+    peer.send_chunk(peer.server_now_us() + 300_000, &[1; 480 * 4]);
+    placed(&mut peer, &bench, 480);
+    assert_eq!(bench.observed().timing.unmeasured_output_discards, 0);
+    UNKNOWN_OUTPUT_HOLD.store(true, Ordering::Release);
+    peer.start_stream_at_depth(24);
+    peer.serve_until("the native output changes precision", || {
+        bench.observed().output_format.format.is_some_and(|fmt| {
+            fmt.representation() == earph_core::audio::PcmRepresentation::Signed24
+        })
+    });
+    let timing = bench.observed().timing;
+    assert_eq!(timing.output_discarded_frames, 0);
+    assert_eq!(timing.unmeasured_output_discards, 1);
+    UNKNOWN_OUTPUT_HOLD.store(false, Ordering::Release);
+    peer.send_chunk(peer.server_now_us() + 300_000, &[1; 480 * 6]);
+    placed(&mut peer, &bench, 960);
+    peer.end_stream();
+    peer.serve_until("the measured release completes", || {
+        bench.observed().phase == SendspinTransportPhase::AwaitingStream
+    });
+    assert_eq!(bench.observed().timing.unmeasured_output_discards, 1);
+    peer.close();
 }
 
 #[test]

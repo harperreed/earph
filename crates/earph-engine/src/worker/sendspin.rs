@@ -362,8 +362,9 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     /// Scheduled frames that the output still held at the latest full clear. They played on.
     clear_held_frames: Option<u64>,
     max_clear_held_frames: u64,
-    /// Scheduled frames that the output still held when a stream end released it. They never played.
+    /// Measured scheduled frames that the output discarded across discontinuities.
     output_discarded_frames: u64,
+    unmeasured_output_discards: u64,
     delay_basis: Option<&'static str>,
     /// Decides when a live stream without due audio owes the output idle silence.
     pacer: SilencePacer,
@@ -527,6 +528,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             clear_held_frames: None,
             max_clear_held_frames: 0,
             output_discarded_frames: 0,
+            unmeasured_output_discards: 0,
             delay_basis: None,
             pacer,
             idle_before: None,
@@ -911,6 +913,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                 clear_held_frames: self.clear_held_frames,
                 max_clear_held_frames: self.max_clear_held_frames,
                 output_discarded_frames: self.output_discarded_frames,
+                unmeasured_output_discards: self.unmeasured_output_discards,
                 first_lead_us: facts.first_lead_us,
                 min_first_lead_us: facts.min_first_lead_us,
                 first_wait_us: facts.first_wait_us,
@@ -1056,8 +1059,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             .timeline
             .discard_buffered_audio()
             .map_err(player_error)?;
-        let held = self.held_scheduled_frames().ok().flatten().unwrap_or(0);
-        self.output_discarded_frames += held;
+        let held = self.held_scheduled_frames().ok().flatten();
+        self.record_output_discard(held);
         let period_frames = self.period.capacity_frames();
         let old_format = self.period.header().format;
         let old_native = self.output.audio_storage_bytes()?;
@@ -1190,7 +1193,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             // A prepared output that accepted no frame holds nothing to drop.
             return Ok(());
         }
-        self.output_discarded_frames += held.unwrap_or(0);
+        self.record_output_discard(held);
         match self.output.discard(self.connection_epochs) {
             Ok(()) => {
                 self.refresh_backend()?;
@@ -1202,6 +1205,12 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             }
             // A starved output underran before this halt. Its recovery prepares it again.
             Err(error) => self.recover(error),
+        }
+    }
+    fn record_output_discard(&mut self, held: Option<u64>) {
+        match held {
+            Some(frames) => self.output_discarded_frames += frames,
+            None => self.unmeasured_output_discards += 1,
         }
     }
     /// Returns the scheduled frames that the output still holds.
