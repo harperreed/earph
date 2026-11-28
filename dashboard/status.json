@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T07:09:17.855Z",
-  "headline": "Both previews paired with Music Assistant using a one-time code.",
-  "focus": "The Linux suite passed 2,468 Rust tests, with 31 ignored. Both installer interruption checks passed in offline guests.",
-  "summary": "38 of 59 release requirements and 26 of 41 scenarios pass. Linux now explains when another app holds a direct output.",
+  "updated_at": "2026-11-28T07:33:50.929Z",
+  "headline": "Mac Pause during a seek reopened two playback checks.",
+  "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
+  "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -31,7 +31,7 @@
     },
     "M1": {
       "state": "active",
-      "detail": "Ten of 20 requirements and four of seven scenarios pass. The packaged CLI passed the Mac speaker transport check. PCM policy and profile reload checks passed. AirPods, physical latency and independent output measurements remain open."
+      "detail": "Nine of 20 requirements and three of seven scenarios pass. Mac speaker seek and Pause during playback passed. Pause during post-seek buffering failed on a virtual Mac output. PCM policy and profile reload passed. AirPods, latency and independent measurements remain open."
     },
     "M2": {
       "state": "active",
@@ -1868,6 +1868,14 @@
   ],
   "activity": [
     {
+      "title": "Pause during buffering can leave the Mac player muted",
+      "detail": "On a virtual output, both the Mac preview and the newer engine hit an output error. This reopened transport control (PLAY-02) and its playback scenario (AC-09). Wait for Playing after seeking. Both downloads still passed Music Assistant pairing."
+    },
+    {
+      "title": "Linux can stop a track while a seek is waiting",
+      "detail": "In the next engine build, Stop, takeover and shutdown interrupted a stalled seek. Paused seek, resume and filter changes passed. The full Linux run reported 2,472 passing Rust results and 31 ignored. Both installer interruption checks passed in offline guests. The downloads above remain the pairing previews."
+    },
+    {
       "title": "The Mac and Linux downloads joined Music Assistant 2.10.12",
       "detail": "Both cleared the six digits after pairing. On Linux, wrong, expired and canceled codes left the server unpaired. Mac tests supplied the address and keychain."
     },
@@ -2465,7 +2473,7 @@
     },
     {
       "title": "November 22 progress summary",
-      "detail": "Doctor Biz cannot play through headphones. Root’s read-only diagnosis confirms a selected Bluetooth headphone route and two CoreAudio System progress-clock faults from the installed Engine549f, after substantial submission. The reported whole-frame clock coordinate moves backwards by one, with OSStatus 0, flags 7 and no discontinuity flag. The previous raw value is floored in diagnostics, so the possible raw rollback lies in [1,2) frames; it is not an exact measured one-frame rollback. The cause and correct handling remain under investigation. The app fails muted with output consent revoked. The user’s current volume is preserved; no value is published. A separate headphone-clock investigation has regression tests and a no-op guard prepared. The pure Mac diagnostic operator awaits review. No headphone correction, new build or installation exists yet. The earlier first-origin correction does not establish that this post-origin headphone route works. Headphone help now precedes the requested pause checkpoint. Engine549f is now installed with the existing attach-only GUI2ad. Verified silent recovery preserves twelve queue entries, their order and selection, user settings, output configuration and effective/local caps. Earlier GUI identities, the prior bundle and checkpoint backups are preserved. All 27 installed and 27 preserved prior files verify. Recovery starts no playback and retains distinct component provenance. This installation proof does not qualify every output route. After Doctor Biz’s earlier playback attempt, two read-only observations are already Idle with no error and confirmed closure. They retain 461,952 submitted and native-accepted frames at the recorded client boundary. They do not show ongoing progress, acoustic output or a new hearing confirmation. Doctor Biz’s “seems like it works” feedback belongs to that earlier observation boundary and does not qualify headphone playback. All six standard native checks and the newly linked client pass against the retained corrected Engine. The qualified Pause acknowledgement GUI e5d711aa763a0bac51fd8f2f3e1dcaef6fad3465b3ac53c3298e26e2f0a983b6 remains uninstalled. The installed GUI2ad and Engine549f are unchanged by those isolated checks. They establish no headphone, physical-timing or composited-visual acceptance. The first combined startup/Pause canonical run fails with exit 101 in gui_transport cleanup: an observation-only relay rejects reconciliation of the retained original Start. The test body printed success, but the cleanup failure remains failed. Root independently verifies all 2,107 source hashes unchanged afterward; the wrapper stopped before its usual after-source check. A two-test-file fixture correction allows only exact pinned original Start bytes and keeps the default guard unchanged. Its focused two-case run and independent review pass, but that run observes zero Start replay frames. The second combined canonical run is active, and explicit real receipt-replay coverage remains pending after its source freeze. No combined-green or final-checkpoint claim is made. The whole first release remains OPEN. Calibrated physical timing, qualified Sendspin payload/port timing, wider interoperability, DSD endpoint carriage, signing and the complete release matrix remain open. Quit and background playback remain explicitly deferred. The final pause checkpoint waits for headphone help, terminal combined results and the required coverage followup."
+      "detail": "Doctor Biz cannot play through headphones. Root’s read-only diagnosis confirms a selected Bluetooth headphone route and two CoreAudio System progress-clock faults from the installed Engine549f, after substantial submission. The reported whole-frame clock coordinate moves backwards by one, with OSStatus 0, flags 7 and no discontinuity flag. The previous raw value is floored in diagnostics, so the possible raw rollback lies in [1,2) frames; it is not an exact measured one-frame rollback. The cause and correct handling remain under investigation. The app fails muted with output consent revoked. The user’s current volume is preserved; no value is published. A separate headphone-clock investigation has regression tests and a no-op guard prepared. The pure Mac diagnostic operator awaits review. No headphone correction, new build or installation exists yet. The earlier first-origin correction does not establish that this post-origin headphone route works. Headphone help now precedes the requested pause checkpoint. Engine549f is now installed with the existing attach-only GUI2ad. Verified silent recovery preserves twelve queue entries, their order and selection, user settings, output configuration and effective/local caps. Earlier GUI identities, the prior bundle and checkpoint backups are preserved. All 27 installed and 27 preserved prior files verify. Recovery starts no playback and retains distinct component provenance. This installation proof does not qualify every output route. After Doctor Biz’s earlier playback attempt, two read-only observations are already Idle with no error and confirmed closure. They retain 461,952 submitted and native-accepted frames at the recorded client boundary. They do not show ongoing progress, acoustic output or a new hearing confirmation. Doctor Biz’s “seems like it works” feedback belongs to that earlier observation boundary and does not qualify headphone playback. The native Pause candidate passed its scoped checks and remained uninstalled. The first combined run failed during cleanup. The verification record above gives the exact replay and source-hash findings. The whole first release remains OPEN. Calibrated physical timing, qualified Sendspin payload/port timing, wider interoperability, DSD endpoint carriage, signing and the complete release matrix remain open. Quit and background playback remain explicitly deferred. The final pause checkpoint waits for headphone help, terminal combined results and the required coverage followup."
     }
   ]
 }
