@@ -1,0 +1,95 @@
+{
+  "product_commit": "270bdc888aec3683b9c5eda5c3965ad171077c9c",
+  "date_utc": "2026-11-28",
+  "scope": "Private Apple Silicon debug build on macOS 27.2.1. One explicitly selected virtual stereo System output ran at 48000 Hz.",
+  "owner_binary_sha256": "e7eb3c6a7d6f3a6f5f96303c9dc66a16b41607188afc0a7dbd5de666dcacad0d",
+  "cli_binary_sha256": "ad6e021d72bba70996f9429d175d334d8253f60bfb7d02afccf0f0ad0c5352b9",
+  "regression": {
+    "reference_commit": "b0430261adcf823ad9ec964d08a5f19b760072e5",
+    "settled_pause_source_frames_repeated": 1828,
+    "record": "owner-qualification.json"
+  },
+  "method": [
+    "Use a private owner, private home, and normal CLI commands. Verify the selected virtual endpoint is idle before each recording.",
+    "Open an independent 48000 Hz stereo recorder. Generate signed 16-bit stereo WAV with eight seconds of negative-left lead-in, a positive-left marker sequence, and one silent second.",
+    "Start the unsigned 32-bit generator at 47. For each marker frame, use state = (1664525 * state + 1013904223) modulo 2^32.",
+    "Set the left source sample to 1 + (state >> 22). Set the right source sample to its negative.",
+    "Play at 0 dB on the selected endpoint. Seek to the eight-second marker. Pause after admission or during settled playback. Hold for at least 650 ms and Resume.",
+    "Read the paused source index from status. Match every stereo frame before and after it against the encoded source, including the configured 960-frame linear gain ramps.",
+    "Use input callback host times to test the whole acknowledged hold for silence. Check recorder timestamps for discontinuities and reported overruns.",
+    "Verify successful natural exit, retained output consent, the output unit client readback and the callback delivery basis. The audible frame position remains unknown."
+  ],
+  "captures": [
+    {
+      "pause": "settled Playing",
+      "marker_frames": 65536,
+      "paused_marker_offset": 29696,
+      "source_frames_omitted": 0,
+      "source_frames_repeated": 0,
+      "all_stereo_samples_match_with_gain_envelopes": true,
+      "nonzero_hold_frames": 0,
+      "recorder_gaps": 0,
+      "recorder_overlaps": 0,
+      "recorder_overruns": 0
+    },
+    {
+      "pause": "Buffering after initial admission",
+      "marker_frames": 8192,
+      "paused_marker_offset": 512,
+      "source_frames_omitted": 0,
+      "source_frames_repeated": 0,
+      "all_stereo_samples_match_with_gain_envelopes": true,
+      "nonzero_hold_frames": 0,
+      "recorder_gaps": 0,
+      "recorder_overlaps": 0,
+      "recorder_overruns": 0
+    }
+  ],
+  "short_file": {
+    "source_frames": 1,
+    "submitted_frames": 1,
+    "client_rate_hz": 48000,
+    "device_rate_hz": 48000,
+    "backend_boundary": "audio_unit_client_and_observed_device_formats",
+    "final_transport": "idle"
+  },
+  "mixed_rate_file": {
+    "source_frames": 88200,
+    "submitted_frames": 88200,
+    "client_rate_hz": 44100,
+    "device_rate_hz": 48000,
+    "backend_boundary": "audio_queue_client_and_observed_device_formats",
+    "final_transport": "idle"
+  },
+  "local_graph": {
+    "active_graph_matched_after_seek_and_resume": true,
+    "frames": 960000,
+    "first_seek": {
+      "requested_pcm_frames": 384007,
+      "matching_entry_and_applied_receipt": true,
+      "observed_source_position_frames": 388224
+    },
+    "pause_muted": false,
+    "resume_unmuted": true,
+    "second_seek": {
+      "requested_pcm_frames": 911997,
+      "matching_entry_and_applied_receipt": true,
+      "observed_source_position_frames": 916992
+    },
+    "end_frames": 960000,
+    "natural_idle": true
+  },
+  "automated": {
+    "coreaudio_library_passed": 83,
+    "coreaudio_library_ignored": 1,
+    "engine_library_passed": 219,
+    "engine_library_ignored": 3,
+    "listener_signal_summary": "passed",
+    "clippy": "Core Audio and Engine library and tests passed with warnings denied.",
+    "live_window": "The test-hosted native view reached the Vision reader. Its two runs ended with e5rt error 13. Recipient visual qualification runs separately."
+  },
+  "limitations": [
+    "The returned signal covers one virtual device. Analog output and other devices were outside the test.",
+    "Mixed-rate playback retained AudioQueue. Its Pause cursor remains unqualified. The frame ceiling applies to graph latency; total audible delay was not measured."
+  ]
+}
