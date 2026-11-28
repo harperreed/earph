@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "pass",
+  "scope": "Canonical Linux software checks for the seek observation change, then the combined seek and Linux DoP route-identity changes. Each interruption test ran separately in its own diskless offline guest.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "runs": [
+    {
+      "source_commit": "27befcaed47c2c4332484b3e90e695fb37514420",
+      "started_utc": "2026-11-28T07:38:10Z",
+      "checks_finished_utc": "2026-11-28T07:59:37Z",
+      "command_exit": 0,
+      "libtest_summaries": 216,
+      "passed_including_nested": 2472,
+      "failed": 0,
+      "ignored_including_nested": 31,
+      "canonical_log_sha256": "6387783905ef8af4b712fd39627521e711e2235311be7c7555daabc1d98c60d3",
+      "installer_checks": {
+        "killed_changes_recover_across_every_phase": {
+          "result": "pass",
+          "serial_sha256": "5d9d22f807e0b70136db7a90c1fb97c0e852509f70ea9aef35d160a4b67e5010"
+        },
+        "recovery_killed_at_every_step_finishes_on_the_next_run": {
+          "result": "pass",
+          "serial_sha256": "cf0bf0261aa5a0be0688a9ec03ccf2b285663f19a9b62a80cafd0e4af4e47f67"
+        }
+      },
+      "installer_finished_utc": "2026-11-28T08:00:24Z"
+    },
+    {
+      "source_commit": "474257a36314ed952757e374118cddfcc3a6f8b8",
+      "started_utc": "2026-11-28T08:00:27Z",
+      "checks_finished_utc": "2026-11-28T08:21:43Z",
+      "command_exit": 0,
+      "libtest_summaries": 216,
+      "passed_including_nested": 2472,
+      "failed": 0,
+      "ignored_including_nested": 31,
+      "canonical_log_sha256": "db63c19d734cc320f8d2776c277b5d41564942de3425cbca16b4dc6cd82f91fe",
+      "installer_checks": {
+        "killed_changes_recover_across_every_phase": {
+          "result": "pass",
+          "serial_sha256": "9b0b0d38033084357799b7f359be7a22af38154f27b58f7958c3a7c81b00fa21"
+        },
+        "recovery_killed_at_every_step_finishes_on_the_next_run": {
+          "result": "pass",
+          "serial_sha256": "bbcfd1cd683eec98dbbee89c7d3e1ec88191acacc5c97232af04d5b852f8a293"
+        }
+      },
+      "installer_finished_utc": "2026-11-28T08:22:28Z"
+    }
+  ]
+}
