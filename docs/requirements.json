@@ -89,7 +89,8 @@
         "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
         "evidence/local-playback/ac03-linux-20261124/cross-runtime-output-ownership.json",
         "evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json",
-        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json"
+        "evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
+        "evidence/local-playback/ac03-linux-20261128/owner-lifecycle.json"
       ]
     },
     {
@@ -2131,7 +2132,8 @@
       "status": "pass",
       "evidence": [
         "evidence/local-playback/native-status-20261122.json",
-        "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json"
+        "evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
+        "evidence/local-playback/ac03-linux-20261128/owner-lifecycle.json"
       ],
       "requirement_ids": [
         "ARCH-03"

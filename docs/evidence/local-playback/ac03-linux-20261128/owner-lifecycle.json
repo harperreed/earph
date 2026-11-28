@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "evidence_id": "linux-virtual-single-output-owner-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-03"
+  ],
+  "acceptance_ids": [
+    "AC-03"
+  ],
+  "requirements": {
+    "ARCH-03": "pass"
+  },
+  "acceptance": {
+    "AC-03": "pass"
+  },
+  "started_at": "2026-11-28T01:45:59.466252+00:00",
+  "finished_at": "2026-11-28T01:46:05.358686+00:00",
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "build_id": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "cbb2aa645728ab541bceb0590f94d05d6f51c473989606b25bfe981f228e6bd2",
+  "source_dirty": false,
+  "harness_version": "Earph 0.1.0 native GUI, standalone owner and in-process CLI host. The archive contains the observer, complete native open traces and independent verifier.",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA system route using one file-over-null PCM",
+    "device_identity": "Private named FIFO endpoint owner_capture in an isolated device namespace",
+    "physical_output": false
+  },
+  "command": [
+    "bash operators/run FROZEN_BIN_DIR X11_TOOLS NEW_RESULT_DIR PATH_TO_OBSERVE_PY",
+    "python3 verify.py"
+  ],
+  "fixture_sha256": [
+    "ede1f6dd33abfce7bb3a45ba79b0ab5f8baae692709dd32214a41da9af55ab13",
+    "b5ee997b1fe364c4d608383491826c10cabd892a59c53d5cf10562f56fe07996"
+  ],
+  "graph_sha256": null,
+  "graph_hash_scope": "graph.inspect reported no configured or active DSP graph at epoch zero.",
+  "expected_result": "One local owner opens the selected endpoint. Other controllers attach to it. A separate owner gets SOURCE_BUSY. Disconnect preserves the source. Explicit owner shutdown releases the endpoint. An embedded host can then serve and play locally.",
+  "observed_result": {
+    "products_sha256": {
+      "earph": "d3aedd6eb7f6a35bd6843b9882d4193f10726025ab98363c09020f86578b0b9c",
+      "earph-engine": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+      "earph-desktop": "fc7cd542842a275078f9608f6f5dc8c5bccb5f8bac756ad79c17acd90a45443d"
+    },
+    "observer_module": {
+      "path": "docs/evidence/desktop/linux-queue-visibility/observe.py",
+      "sha256": "7e1367549f73a074e1be2ac80977f203297ed43a80128ae7fa3e82e528e697ac"
+    },
+    "embedding": "The shipping earph play executable hosted EngineOwner in-process. The CLI PID held the sole FIFO writer while another controller saw the same owner. No standalone engine process ran during this trial.",
+    "embedded_pcm_bytes": 192000,
+    "source_format": "48000 Hz stereo signed16, one second of silence",
+    "lifecycle": "The native GUI started its adjacent standalone engine and displayed its owner ID. A concurrent standalone launch returned that same owner and exited zero. Another CLI controller read the same owner and session.",
+    "collision": "A standalone owner in a separate private runtime received SOURCE_BUSY while muted. Two samples 75 ms apart found exactly one write descriptor in the first owner and zero in the rival.",
+    "release": "GUI Disconnect preserved the original buffered session and its open writer. Explicit shutdown returned Applied. The GUI observed successful child exit. The retired endpoint replied DEVICE_UNAVAILABLE. With fresh consent and explicit takeover, the same rival then acquired that endpoint.",
+    "cleanup": {
+      "gui_exit": 0,
+      "separate_standalone_exit": 0,
+      "embedded_cli_exit": 0,
+      "owners_remaining": 0
+    },
+    "raw_open_counts": "The virtual fixture recorded no competing open before release. Its open counts across the complete run include the successful rival retry and the independent embedded trial.",
+    "running_build": "Both running hosts provided identical clean engine build records. The source-input and Cargo.lock digests were independently recomputed from the recorded Git commit.",
+    "network_interfaces": [
+      "lo"
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "owner-run.zip",
+      "bytes": 25000,
+      "sha256": "0b81d915b969a633b0faf973a245a6af3b38167eac6c4f1713b4bf661f41d4c5"
+    },
+    {
+      "path": "output-open-trace.json",
+      "bytes": 1282,
+      "sha256": "4cf45215022f86c298aadca6936602bc5e538fd744251298b75845dc15670424"
+    }
+  ],
+  "limitations": [
+    "The GUI executable matches the earlier native-window receipt by SHA-256. Its independent source commit is unverified. The engine and embedded player report their source commit at runtime.",
+    "Ownership follows the same-user backend and exact endpoint name. This software route covers that contract. Physical device exclusivity, alternate endpoint aliases and different OS users are outside the trial."
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac03-linux-20261124/owner-lifecycle.json",
+      "sha256": "7988cb87eda657af206dd31afaa60f814519c40640e44fa8f60f2d42db88a283"
+    },
+    {
+      "path": "../ac03-linux-20261124/endpoint-reservation.json",
+      "sha256": "84c8a26a50e833624a505df13f8022559085087a7d811ae0cd8dccfc7271f784"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "capture_endpoint": "alsa:owner_capture",
+  "capture": "one FIFO on ALSA file over null",
+  "before_release": {
+    "gui": {
+      "capture_write_opens": 1,
+      "missing_sound_control_probes": 0,
+      "other_sound_node_attempts": 0
+    },
+    "shared": {
+      "capture_write_opens": 0,
+      "missing_sound_control_probes": 0,
+      "other_sound_node_attempts": 0
+    },
+    "rival": {
+      "capture_write_opens": 0,
+      "missing_sound_control_probes": 0,
+      "other_sound_node_attempts": 0
+    }
+  },
+  "entire_run": {
+    "gui": {
+      "capture_write_opens": 1,
+      "missing_sound_control_probes": 0,
+      "other_sound_node_attempts": 0
+    },
+    "shared": {
+      "capture_write_opens": 0,
+      "missing_sound_control_probes": 0,
+      "other_sound_node_attempts": 0
+    },
+    "rival": {
+      "capture_write_opens": 1,
+      "missing_sound_control_probes": 0,
+      "other_sound_node_attempts": 0
+    },
+    "embedded": {
+      "capture_write_opens": 1,
+      "missing_sound_control_probes": 64,
+      "other_sound_node_attempts": 0
+    }
+  },
+  "scope": "The standalone rival first meets SOURCE_BUSY. Its one successful open occurs after the GUI-owned host exits. The embedded player then opens the endpoint after the rival exits."
+}
