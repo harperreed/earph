@@ -22,6 +22,7 @@ fn audio_storage_reports_the_actual_ring_once_without_heap_work() {
                 evidence_level: "owned_ring_without_sdk",
                 payload_preservation: "unverified",
                 downstream_transformations: "unknown",
+                unit_client_format: None,
                 queue_client_format: None,
             },
             state: OutputState::Prepared,
@@ -343,6 +344,7 @@ fn native_progress_serializes_the_same_fault_word_without_changing_state_priorit
             evidence_level: "owned_ring_without_sdk",
             payload_preservation: "unverified",
             downstream_transformations: "unknown",
+            unit_client_format: None,
             queue_client_format: None,
         },
         state: OutputState::Closed,
@@ -633,4 +635,21 @@ fn rejected_request_releases_reservation_before_native_registration() {
         .expect("an empty ring must fail validation before any SDK call");
     assert_eq!(failure.code, ErrorCode::ResourceBudgetExceeded);
     assert!(reservation.upgrade().is_none());
+}
+
+#[test]
+fn local_pull_needs_matching_device_clock_channels_and_room_for_device_cycles() {
+    let mut request = request(PlaybackRoute::Float32Compatibility);
+    request.ring_frames = 4096;
+    let mut device = device();
+    device.buffer_frames = 512;
+    assert!(supports_local_pull(&request, &device));
+    device.nominal_rate_hz = 44100.0;
+    assert!(!supports_local_pull(&request, &device));
+    device.nominal_rate_hz = 48000.0;
+    device.output_streams[0].virtual_format.channels_per_frame = 1;
+    assert!(!supports_local_pull(&request, &device));
+    device.output_streams[0].virtual_format.channels_per_frame = 2;
+    request.ring_frames = 256;
+    assert!(!supports_local_pull(&request, &device));
 }

@@ -71,7 +71,9 @@ struct ListenerSignalSummary {
         else if let sendspin { output = "Output stream · \(sendspin.output)" }
         else if let name = backend["backend"].string {
             let api = ["alsa": "ALSA", "core_audio": "Core Audio"][name] ?? "Audio backend"
-            output = "\(api) client · \(SignalPathFormats.describe(backend["client_format"]))"
+            let format = "\(api) client · \(SignalPathFormats.describe(backend["client_format"]))"
+            output = backend["measurement_boundary"].string == "audio_unit_client_and_observed_device_formats"
+                ? format + "\nDelivery is counted at the output callback." : format
         } else { output = "Output format unknown" }
         device = SignalPathFormats.describe(backend["device_format"])
     }
