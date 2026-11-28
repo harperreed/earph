@@ -81,11 +81,13 @@ impl Session {
                 }
                 Ok(())
             }
-            Command::GraphCommit { .. } => Ok(()),
+            Command::GraphCommit { .. }
+            | Command::ProfilesPrepare { .. }
+            | Command::ProfilesApply { .. } => Ok(()),
             command if command.prepares_graph() || command.activates_graph() => {
                 Err(EngineError::new(
                     ErrorCode::FidelityPolicyConflict,
-                    "Sendspin cannot apply this profile",
+                    "Sendspin cannot apply this graph operation",
                 ))
             }
             _ => Ok(()),
@@ -461,7 +463,7 @@ impl Session {
             if observation.upstream.commands == Default::default() {
                 connection.upstream.clear();
             }
-            connection.observation = Some(observation);
+            connection.record(observation);
             connection.open = open;
             connection.prepared = prepared;
         }
@@ -498,7 +500,7 @@ impl Session {
             None
         };
         if let Some(connection) = &mut self.sendspin.connection {
-            connection.observation = Some(observation);
+            connection.record(observation);
         }
         self.state.observation = observation.into();
         if let Some((revision, event_sequence)) = marks {

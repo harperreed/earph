@@ -2273,7 +2273,8 @@ fn a_starved_output_that_drops_late_frames_counts_them_and_keeps_its_anchor() {
         return;
     };
     STARVATION.store(STARVATION_DROPS, Ordering::Release);
-    let [first, second, ..] = parts();
+    let [first, second, third, _] = parts();
+    let after_stall = [second, third].concat();
     let bench = clocked_bench(20);
     let mut peer = streaming_peer(&bench);
     let start = peer.server_now_us() + 200_000;
@@ -2281,7 +2282,14 @@ fn a_starved_output_that_drops_late_frames_counts_them_and_keeps_its_anchor() {
     assert_eq!(bench.observed().timing.starved_frames, Some(0));
     // The worker stalls for 250 ms. The output holds at most 100 ms, so its clock runs 150 ms or more past its audio.
     STALL_MS.store(250, Ordering::Release);
-    stream(&mut peer, &bench, start + PART_US, &second, 2 * PART_FRAMES);
+    // A stall can consume up to 12,000 frames. Send enough audio to measure a full chunk after recovery.
+    stream(
+        &mut peer,
+        &bench,
+        start + PART_US,
+        &after_stall,
+        3 * PART_FRAMES,
+    );
     let timing = bench.observed().timing;
     let starved = timing
         .starved_frames
@@ -2304,7 +2312,7 @@ fn a_starved_output_that_drops_late_frames_counts_them_and_keeps_its_anchor() {
     assert!(last.abs() <= 20_000, "last error {last}");
     let (capture, closed) = finish(peer, bench, &directory);
     // The file keeps every accepted frame, also the ones that this output dropped.
-    assert_capture(&capture, &[&first, &second], closed);
+    assert_capture(&capture, &[&first, &after_stall], closed);
 }
 
 #[test]

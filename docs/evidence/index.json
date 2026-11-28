@@ -928,6 +928,10 @@
       {
         "record": "docs/evidence/sendspin/fir-application-linux-20261127.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/latency-profiles-linux-20261128.json",
+        "scope": "scoped"
       }
     ],
     "SRC-04": [
@@ -1549,6 +1553,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/latency-profiles-linux-20261128.json",
         "scope": "scoped"
       }
     ],
@@ -4091,6 +4099,10 @@
       },
       {
         "record": "docs/evidence/sendspin/fir-application-linux-20261127.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/latency-profiles-linux-20261128.json",
         "scope": "scoped"
       }
     ],

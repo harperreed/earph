@@ -389,11 +389,22 @@ pub(crate) struct PlaybackFacts<'a> {
     pub processing: Option<&'a PlaybackProcessingView>,
 }
 impl super::StateView {
+    pub(crate) fn graph_source_format(&self) -> Option<PcmFormat> {
+        if self.source == Some(earph_core::control::SourceKind::Sendspin) {
+            let stream = self.sendspin_playback.as_ref()?;
+            let received = stream.received_format.as_ref()?.format?;
+            return (stream.phase == SendspinTransportPhase::Streaming
+                && stream.output_format.as_ref()?.format == Some(received))
+            .then_some(received);
+        }
+        self.playback_facts().map(|p| p.format)
+    }
+
     pub(crate) fn graph_source_available(&self) -> bool {
         use earph_core::network_source::NetworkLifecycle;
         self.session_id.is_some()
             && self.source.is_some()
-            && self.playback_facts().is_some()
+            && self.graph_source_format().is_some()
             && self.network_observation().is_none_or(|p| {
                 matches!(
                     p.lifecycle,

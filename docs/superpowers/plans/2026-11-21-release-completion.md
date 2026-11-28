@@ -63,6 +63,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - A Linux player applied a FIR filter during a Sendspin stream. All 43,200 stereo frames matched the expected half-volume result. The player told the server about the filter delay and reported the exact clipping count in a separate trial. Synchronization across physical devices remains open. [Live filter and stream restart](../../evidence/sendspin/fir-application-linux-20261127.json)
 
+- During playback from a Sendspin test server, the Linux owner switched between Quality Focused and Low Latency on the same output. A 255-frame ceiling refused a 256-frame filter and kept the previous profile playing. [Profile switch and captured samples](../../evidence/sendspin/latency-profiles-linux-20261128.json)
+
 - Open **First-time Music Assistant pairing** in Connect to get the terminal commands for this player. After Music Assistant confirms pairing, return to **Read paired servers**. Pairing entirely inside the window remains open. [Desktop setup guide checks](../../evidence/desktop/first-pairing-terminal-guide-20261126.json)
 
 - A Mac player answered discovery on its selected loopback interface. The reply identified the same player as its device description. A test with an independent controller on a physical Mac network remains open. [Mac discovery](../../evidence/network/macos-selected-ssdp-20261126/verification.json)

@@ -786,7 +786,7 @@ struct BatchIntegrationTests {
         invalidRate["pcm_rate"] = "4294967296"
         try require((try? profileOutputSelector(invalidRate)) == nil, "An out-of-range PCM rate must refuse the draft")
         store.command("profile_action", method: "profiles.create", fields: ["id": .string("native-reload"), "draft": .object([
-            "name": .string(savedName), "source_policy": .string("local_file"), "fidelity": .string("compatible_conversion"),
+            "name": .string(savedName), "source_policy": .string("sendspin"), "fidelity": .string("compatible_conversion"),
             "output": output,
             "volume": .object(["mode": .string("software"), "software_cap_millidecibels": .int(-20000), "hardware_cap_millidecibels": .null]),
             "latency": .object(["mode": .string("low_latency"), "max_resident_bytes": .uint(268435456), "max_preparation_bytes": .uint(268435456), "max_latency_frames": .null]), "corrections": .array([])
@@ -845,6 +845,8 @@ struct BatchIntegrationTests {
         try write(reloadedOutput, to: directory.appendingPathComponent("editor-output.json"))
         reloaded["name"] = "Renamed native target"
         let renamed = try profileDraftDocument(reloaded)
+        try require(renamed["source_policy"].string == "sendspin",
+                    "Editing a saved Sendspin profile must retain its playback source")
         store.command("profile_action", method: "profiles.update", fields: [
             "id": reference["id"], "expected_profile_revision": reference["revision"],
             "draft": renamed, "graph": store.value("local_draft")["graph"]

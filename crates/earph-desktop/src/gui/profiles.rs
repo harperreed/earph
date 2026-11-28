@@ -24,6 +24,7 @@ use std::sync::Arc;
 pub(super) struct Draft {
     id: String,
     name: String,
+    source: ProfileSourcePolicy,
     backend: Option<OutputBackend>,
     route: OutputRoute,
     device: String,
@@ -61,6 +62,7 @@ impl Default for Draft {
             fidelity: FidelityPolicy::CompatibleConversion,
             software_cap: "-20000".into(),
             hardware_cap: String::new(),
+            source: ProfileSourcePolicy::LocalFile,
             latency: ProfileLatencyMode::Balanced,
             resident: "268435456".into(),
             preparation: "268435456".into(),
@@ -105,7 +107,7 @@ impl Draft {
     pub(super) fn correction_document(&self) -> Result<ProfileDraft, String> {
         Ok(ProfileDraft {
             name: self.name.clone(),
-            source_policy: ProfileSourcePolicy::LocalFile,
+            source_policy: self.source,
             fidelity: self.fidelity,
             output: self.selector()?,
             volume: ProfileVolumeDraft {
@@ -160,6 +162,7 @@ impl Draft {
             .map_or_else(String::new, |v| v.to_string());
         self.id = profile.id.as_str().into();
         self.name = profile.name.clone();
+        self.source = profile.source_policy;
         self.backend = Some(profile.output.backend);
         self.route = profile.output.route;
         self.device = profile.output.device_id.as_str().into();
@@ -196,7 +199,7 @@ impl Draft {
     pub(super) fn native_snapshot(&self) -> serde_json::Value {
         serde_json::json!({
             "profile_fields": {
-                "id": self.id, "name": self.name, "backend": self.backend,
+                "id": self.id, "name": self.name, "source_policy": self.source, "backend": self.backend,
                 "route": self.route, "device": self.device, "setup": self.setup,
                 "pcm_rate": self.pcm_rate, "pcm_channels": self.pcm_channels,
                 "pcm_representation": self.pcm_representation,
@@ -474,6 +477,18 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             }
         });
     });
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Playback source");
+        ui.selectable_value(
+            &mut draft.source,
+            ProfileSourcePolicy::LocalFile,
+            "Local files",
+        );
+        ui.selectable_value(&mut draft.source, ProfileSourcePolicy::Sendspin, "Sendspin");
+    });
+    if draft.source == ProfileSourcePolicy::Sendspin {
+        ui.label("Keep the stream’s sample rate and choose 64-bit floating-point processing.");
+    }
     ui.label("Leave the rate empty for no exact target. The graph must convert a differing source. The output must support the target.");
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(&mut draft.mode, VolumeMode::Software, "Profile Software");
@@ -760,6 +775,7 @@ mod tests {
         let draft = Draft {
             id: "owned-profile".into(),
             name: "Owned listening intent".into(),
+            source: ProfileSourcePolicy::Sendspin,
             backend: Some(OutputBackend::Alsa),
             device: "configured-only".into(),
             setup: "explicit passive setup".into(),
@@ -809,6 +825,7 @@ mod tests {
         };
         assert_eq!(id.as_str(), "owned-profile");
         assert_eq!(draft.name, "Owned listening intent");
+        assert_eq!(draft.source_policy, ProfileSourcePolicy::Sendspin);
         assert_eq!(
             draft.output.exact_pcm_target,
             Some(PcmFormat::new(96000, ChannelLayout::Mono, PcmRepresentation::Signed24).unwrap())

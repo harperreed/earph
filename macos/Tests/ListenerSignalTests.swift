@@ -20,6 +20,30 @@ struct ListenerSignalTests {
         precondition(streams[0].source.contains("48000 Hz") && streams[0].source.contains("Signed 16-bit"), "Show received Sendspin PCM")
         precondition(streams[0].source.contains("Original recording: Unknown"))
         precondition(streams[0].output.contains("48000 Hz") && streams[0].device == "Unknown")
+        let clippingFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-clipping.json")
+        let clipping = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: clippingFile))
+        let clippedRead = clipping["read"]
+        let clippedState = clipping["state"]
+        func showsClipping(_ state: JSONValue) -> Bool {
+            ListenerSignalSummary(read: clippedRead, filename: nil, state: state).processing.contains("Clipping detected")
+        }
+        precondition(SignalPathFormats.reportsClipping(clippedRead) && showsClipping(clippedState))
+        var refreshed = clippedState.object!
+        refreshed["graph_epoch"] = .uint((clippedState["graph_epoch"].uint ?? 0) + 1)
+        precondition(!showsClipping(.object(refreshed)), "An earlier graph cannot own the new graph's warning")
+        precondition(!SignalPathFormats.reportsClipping(read) && !summary.processing.contains("Clipping detected"))
+        var nextState = clippedState.object!
+        var stream = clippedState["sendspin_playback"].object!
+        stream["processing"] = .object(["graph_epoch": clippedState["graph_epoch"], "saturation_count": .uint(0)])
+        nextState["sendspin_playback"] = .object(stream)
+        precondition(!showsClipping(.object(nextState)), "A new stream with zero clips must clear the old warning")
+        stream["processing"] = clippedState["sendspin_playback"]["processing"]
+        stream["phase"] = .string("awaiting_stream")
+        nextState["sendspin_playback"] = .object(stream)
+        precondition(!showsClipping(.object(nextState)), "An ended stream cannot own a clipping warning")
+        nextState["sendspin_playback"] = clippedState["sendspin_playback"]
+        nextState["session_id"] = .string("replacement")
+        precondition(!showsClipping(.object(nextState)), "Another session cannot own a clipping warning")
         // The server ended the stream while Earph still held its open output.
         precondition(!streams[1].source.contains("48000 Hz") && streams[1].output.contains("48000 Hz"))
         for stopped in streams.suffix(2) {

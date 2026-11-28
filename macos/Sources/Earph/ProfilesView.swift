@@ -2,7 +2,7 @@
 // ABOUTME: Keeps preview, preparation, activation, and correction review as explicit steps.
 import SwiftUI
 
-private let plainProfileFields: [String: String] = ["id":"", "name":"", "backend":"core_audio", "route":"system", "device":"mac-output", "setup":"", "mode":"software", "fidelity":"compatible_conversion", "software_cap":"-20000", "hardware_cap":"", "latency":"balanced", "resident":"268435456", "preparation":"268435456", "latency_frames":"", "pcm_rate":"", "pcm_channels":"stereo", "pcm_representation":"signed16"]
+private let plainProfileFields: [String: String] = ["id":"", "name":"", "source_policy":"local_file", "backend":"core_audio", "route":"system", "device":"mac-output", "setup":"", "mode":"software", "fidelity":"compatible_conversion", "software_cap":"-20000", "hardware_cap":"", "latency":"balanced", "resident":"268435456", "preparation":"268435456", "latency_frames":"", "pcm_rate":"", "pcm_channels":"stereo", "pcm_representation":"signed16"]
 
 struct ProfilesView: View {
     @ObservedObject var store: ControllerStore
@@ -36,6 +36,13 @@ struct ProfilesView: View {
                 }.frame(height: 180)
                 Form {
                     Section("Profile Draft") {
+                        Picker("Playback source", selection: field("source_policy")) {
+                            Text("Local files").tag("local_file")
+                            Text("Sendspin").tag("sendspin")
+                        }
+                        if fields["source_policy"] == "sendspin" {
+                            Text("Keep the stream’s sample rate and choose 64-bit floating-point processing.").font(.caption)
+                        }
                         TextField("Name", text: field("name"))
                         TextField("Profile ID", text: field("id"))
                         HStack {
@@ -90,7 +97,7 @@ struct ProfilesView: View {
             }.padding()
         }
         .onAppear {
-            if let saved = store.drafts["profile_fields"]?.object { fields = saved.compactMapValues(\.string) }
+            if let saved = store.drafts["profile_fields"]?.object { fields.merge(saved.compactMapValues(\.string)) { _, saved in saved } }
             loadedReference = store.drafts["profile_loaded"] ?? .null
             selected = store.drafts["profile_selected"]?.string
             adoptedProfileLoadCount = store.drafts["profile_load_count"]?.uint ?? 0
@@ -155,7 +162,7 @@ struct ProfilesView: View {
 
 func profileDraftDocument(_ fields: [String: String]) throws -> JSONValue {
     .object([
-        "name": .string(fields["name"] ?? ""), "source_policy": .string("local_file"), "fidelity": .string(fields["fidelity"] ?? ""), "output": try profileOutputSelector(fields),
+        "name": .string(fields["name"] ?? ""), "source_policy": .string(fields["source_policy"] ?? "local_file"), "fidelity": .string(fields["fidelity"] ?? ""), "output": try profileOutputSelector(fields),
         "volume": .object(["mode": .string(fields["mode"] ?? ""), "software_cap_millidecibels": .int(try signedNumber(fields["software_cap"] ?? "", name: "Software cap")), "hardware_cap_millidecibels": try optionalSigned(fields["hardware_cap"] ?? "", name: "Hardware cap")]),
         "latency": .object(["mode": .string(fields["latency"] ?? ""), "max_resident_bytes": .uint(try wholeNumber(fields["resident"] ?? "", name: "Resident bytes")), "max_preparation_bytes": .uint(try wholeNumber(fields["preparation"] ?? "", name: "Preparation bytes")), "max_latency_frames": try optionalWhole(fields["latency_frames"] ?? "", name: "Latency frames")]),
         "corrections": .array([])

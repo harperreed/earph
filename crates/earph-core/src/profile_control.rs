@@ -127,7 +127,10 @@ pub struct ProfileApplicationBinding {
 impl ProfileApplicationBinding {
     pub fn validate(&self) -> Result<(), EngineError> {
         validate_catalog(std::slice::from_ref(&self.profile), 1)?;
-        if self.source != crate::control::SourceKind::LocalFile {
+        if !matches!(
+            self.source,
+            crate::control::SourceKind::LocalFile | crate::control::SourceKind::Sendspin
+        ) {
             return Err(INVALID);
         }
         if self.volume_mode == VolumeMode::Hardware {

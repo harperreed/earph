@@ -109,6 +109,19 @@ struct ListenerViewTests {
                 throw ListenerViewCheck.missingLabel("Expected \(expected) stream format rows, found \(rows)")
             }
         }
+        let clippingFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-clipping.json")
+        let clipping = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: clippingFile))
+        signal.rootView = ListenerSignalReadView(read: clipping["read"], filename: nil, state: clipping["state"])
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        guard try recognizedText(in: signal).contains(where: { $0.string.contains("Clipping detected") }) else {
+            throw ListenerViewCheck.missingLabel("Clipping detected in the listener")
+        }
+        let detail = NSHostingView(rootView: SignalPathView(read: clipping["read"], state: clipping["state"]))
+        window.contentView = detail
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        guard try recognizedText(in: detail).contains(where: { $0.string.contains("Clipping detected") }) else {
+            throw ListenerViewCheck.missingLabel("Clipping detected in the signal report")
+        }
         var closed = false
         store.close { closed = true }
         let deadline = Date().addingTimeInterval(5)

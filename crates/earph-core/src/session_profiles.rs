@@ -49,6 +49,20 @@ impl Session {
         Self::validate_software_zero(&self.state)?;
         let record = self.profile_record(reference)?;
         let profile = &record.profile;
+        let source = profile.source_policy.source_kind();
+        if Some(source) != self.state.source {
+            return Err(EngineError::new(
+                ErrorCode::FidelityPolicyConflict,
+                match profile.source_policy {
+                    profiles::ProfileSourcePolicy::LocalFile => {
+                        "start local file playback to apply this profile"
+                    }
+                    profiles::ProfileSourcePolicy::Sendspin => {
+                        "start Sendspin playback to apply this profile"
+                    }
+                },
+            ));
+        }
         let output = self.state.output.as_ref().ok_or(EngineError::new(
             ErrorCode::SafetyPolicyBlocked,
             "select and consent an output before profile preparation",
@@ -87,11 +101,18 @@ impl Session {
         let binding = Arc::new(ProfileApplicationBinding {
             exact_pcm_target: profile.output.exact_pcm_target,
             profile: reference.clone(),
-            device_identity_sha256: self.profile_native_identity(),
+            device_identity_sha256: match source {
+                SourceKind::Sendspin => self
+                    .state
+                    .observation
+                    .sendspin()
+                    .and_then(|p| p.output_identity_sha256),
+                _ => self.profile_native_identity(),
+            },
             volume_mode: profile.volume.mode,
             fidelity: profile.fidelity,
             graph_sha256: profile.graph_sha256,
-            source: SourceKind::LocalFile,
+            source,
             software_gain_db: if profile.volume.mode == VolumeMode::Fixed {
                 self.state.software_gain_db
             } else {
@@ -155,13 +176,16 @@ impl Session {
             profile_sha256: *profile_sha256,
         };
         let binding = self.authorized_profile_application_binding(&reference)?;
-        if self
-            .state
-            .observation
-            .pcm()
-            .and_then(|p| p.backend.as_ref())
-            .is_none()
-        {
+        let observed = match binding.source {
+            // The Engine captures and fences the full opened backend before compiling this graph.
+            SourceKind::Sendspin => self.current_source_format().is_some(),
+            _ => self
+                .state
+                .observation
+                .pcm()
+                .is_some_and(|p| p.backend.is_some()),
+        };
+        if !observed {
             return Err(EngineError::new(
                 ErrorCode::DeviceUnavailable,
                 "profile preparation requires an observed open backend",
@@ -173,6 +197,9 @@ impl Session {
             graph: record.graph.graph.clone(),
             processing: record.graph.processing,
         };
+        if binding.source == SourceKind::Sendspin {
+            self.validate_sendspin_control(&graph_command.payload)?;
+        }
         let result = self.apply_graph_command(&graph_command, now_ns)?;
         self.bind_profile_graph_job(binding)?;
         Ok(result)
@@ -387,6 +414,11 @@ impl Session {
             || self.graph_inspection().prepared.is_some()
             || self.graph_inspection().service.preparing_or_candidate
             || self.local_boundary.is_some()
+            || self
+                .sendspin
+                .connection
+                .as_ref()
+                .is_some_and(|c| c.observation.and_then(|o| o.retained_audio_bytes).is_none())
             || (self.state.source == Some(SourceKind::LocalFile)
                 && self.state.observation.pcm().cloned().is_none()
                 && self.state.operation.is_some())
@@ -964,7 +996,18 @@ impl Session {
     /// Known graph, adapter audio, and source-period storage; excludes opaque native and decoder allocations.
     pub fn profile_environment_bytes(&self) -> Result<u64, EngineError> {
         let mut bytes = self.graph_inspection().service.resident_bytes;
-        if let Some(playback) = self.measured_playback_facts() {
+        if let Some(reserved) = self
+            .sendspin
+            .connection
+            .as_ref()
+            .and_then(|c| c.observation)
+            .and_then(|stream| stream.retained_audio_bytes)
+        {
+            bytes = bytes.checked_add(reserved.get()).ok_or(BUDGET)?;
+        }
+        if self.state.source != Some(SourceKind::Sendspin)
+            && let Some(playback) = self.measured_playback_facts()
+        {
             bytes = bytes
                 .checked_add(playback.backend.map_or(0, |b| b.audio_storage_bytes))
                 .ok_or(BUDGET)?;

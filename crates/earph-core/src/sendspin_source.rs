@@ -264,6 +264,12 @@ pub struct SendspinSourceObservation {
     pub received_format: SourceFormatFact<PcmFormat>,
     /// The format that the open output takes. Unknown while this source holds no output.
     pub output_format: SourceFormatFact<PcmFormat>,
+    /// Device identity from the opened Core Audio stream. Only the owner uses this profile fence.
+    #[serde(skip)]
+    pub output_identity_sha256: Option<crate::profiles::ProfileObjectHash>,
+    /// Known transport, decoded PCM, timeline, output and source-period capacity.
+    #[serde(skip)]
+    pub retained_audio_bytes: Option<std::num::NonZeroU64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub processing: Option<SendspinProcessingObservation>,
     pub timing: SendspinTiming,
@@ -283,6 +289,8 @@ impl SendspinSourceObservation {
             original_format: SourceFormatFact::unknown(SourceFormatUnknown::NotDeclared),
             received_format: SourceFormatFact::unknown(SourceFormatUnknown::NoStream),
             output_format: SourceFormatFact::unknown(SourceFormatUnknown::NoOutput),
+            output_identity_sha256: None,
+            retained_audio_bytes: None,
             processing: None,
             timing: SendspinTiming::UNANCHORED,
         }
@@ -306,6 +314,7 @@ pub struct SendspinGraphActivationAck {
     pub graph_hash: String,
     pub activation_frame: u64,
     pub format: PcmFormat,
+    pub backend: std::sync::Arc<crate::session::BackendObservation>,
 }
 
 #[cfg(test)]

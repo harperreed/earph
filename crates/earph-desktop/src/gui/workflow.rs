@@ -3872,9 +3872,7 @@ fn preview_matches_state(preview: &GraphPreviewView, state: &StateView) -> bool 
         && state.revision == binding.expected_revision
         && state.device_epoch == binding.device_epoch
         && state.epochs == binding.epochs
-        && state
-            .playback_facts()
-            .is_some_and(|p| p.format == preview.source_format)
+        && state.graph_source_format() == Some(preview.source_format)
         && state
             .output
             .as_ref()
@@ -3942,6 +3940,65 @@ mod tests {
         stale.binding.epochs.stream += 1;
         assert!(!preview_matches_state(&stale, &state));
     }
+    #[test]
+    fn sendspin_graph_controls_follow_the_live_stream_format() {
+        use earph_core::{
+            control::ReceiptStatus,
+            network_source::SourceFormatFact,
+            sendspin_source::{
+                SendspinSourceEvent, SendspinSourceObservation, SendspinTransportPhase,
+            },
+        };
+        let mut session = network_fixture::ready(None);
+        let before = session.snapshot();
+        let format = before.observation.network().unwrap().format;
+        session.enable_local_playback();
+        session.enable_sendspin();
+        let mut start = network_fixture::command(
+            &session,
+            "stream-profile-controls",
+            serde_json::json!({
+                "method":"sources.sendspin.start","device_id":before.output.unwrap().device_id,"takeover":true,
+            }),
+        );
+        start.session_id = Some(earph_core::ids::SessionId::new("stream").unwrap());
+        let receipt = session.submit_graph(start, before.monotonic_ns + 1);
+        assert_eq!(receipt.status, ReceiptStatus::Accepted, "{receipt:?}");
+        let state = |session: &earph_core::session::Session| -> StateView {
+            serde_json::from_value(serde_json::to_value(session.snapshot()).unwrap()).unwrap()
+        };
+        assert!(!state(&session).graph_source_available());
+        let fence = session.sendspin_connection().unwrap();
+        for phase in [
+            SendspinTransportPhase::Streaming,
+            SendspinTransportPhase::AwaitingStream,
+        ] {
+            let mut observed = SendspinSourceObservation::new(phase, 128);
+            observed.received_format = SourceFormatFact::known(format);
+            observed.output_format = SourceFormatFact::known(format);
+            session
+                .advance_sendspin(
+                    fence.generation,
+                    SendspinSourceEvent {
+                        epochs: fence.epochs,
+                        observation: observed,
+                        error: None,
+                    },
+                    session.snapshot().monotonic_ns + 1,
+                )
+                .unwrap();
+            let source = state(&session);
+            assert_eq!(
+                source.graph_source_available(),
+                phase == SendspinTransportPhase::Streaming
+            );
+            assert_eq!(
+                source.graph_source_format(),
+                (phase == SendspinTransportPhase::Streaming).then_some(format)
+            );
+        }
+    }
+
     #[test]
     fn network_graph_controls_close_when_the_actual_source_retires() {
         let mut session = network_fixture::ready(None);
