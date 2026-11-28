@@ -1,0 +1,35 @@
+#!/bin/sh
+# ABOUTME: Opens only the two expected emulated playback devices for the guest listener.
+# ABOUTME: Runs the owner as an unprivileged user under the inherited read-only mixer policy.
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/null >/dev/console 2>&1
+trap 'rc=$?; echo USB_GUEST_EXIT=$rc; poweroff -f' EXIT
+set -eu
+mount -t proc proc /proc
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+mount -t tmpfs -o size=96m,mode=1777,nosuid,nodev tmpfs /tmp
+test "$(ls /sys/class/net)" = lo
+while read -r module; do insmod "$module"; done </modules/order
+grant_port() {
+  for attempt in $(seq 1 240); do
+    for node in /sys/class/sound/pcmC*D0p; do
+      test -e "$node" || continue
+      iface=$(readlink -f "$node/../../..") || continue
+      usb=$(dirname "$iface")
+      test "$(cat "$usb/devpath" 2>/dev/null)" = "$1" || continue
+      test "$(cat "$usb/serial")" = "$2"
+      test "$(cat "$usb/idVendor")/$(cat "$usb/idProduct")" = 46f4/0002
+      name=$(basename "$node"); card=${name#pcmC}; card=${card%D0p}
+      chown 1000:1000 "/dev/snd/$name" "/dev/snd/controlC$card"
+      cat "/proc/asound/card$card/id"
+      return
+    done
+    sleep 0.04
+  done
+  return 1
+}
+first=$(grant_port 1 EARPH-TEST-A)
+(grant_port 2 EARPH-TEST-B >/tmp/usb-b-card) &
+export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf
+su -s /bin/sh tester -c "exec setpriv --nnp perl /read-only-mixer.pl sh /qualify '$first'"

@@ -1,0 +1,74 @@
+#!/usr/bin/env ruby
+# ABOUTME: Hot-plugs and then removes only a virtual USB DAC in a private single-CPU Linux guest.
+# ABOUTME: Routes both audio outputs to independent WAV files and retains failure diagnostics.
+require 'json'
+require 'socket'
+require 'timeout'
+File.umask(0077)
+scripts = File.expand_path(__dir__)
+Dir.chdir(ARGV.fetch(0))
+abort 'choose a fresh guest run directory' if %w[qmp.sock guest.serial dac-a.wav dac-b.wav qemu.log].any? { |f| File.exist?(f) }
+log = File.open('qemu.log','wx')
+args = ['taskset','-c','7','qemu-system-x86_64','-machine','q35,accel=kvm','-cpu','host,vmx=off,svm=off',
+        '-smp','1','-m','1536M','-nodefaults','-no-user-config','-display','none','-monitor','none','-parallel','none',
+        '-nic','none','-no-reboot','-device','qemu-xhci,id=bus']
+%w[a b].each do |id|
+  args.concat(['-audiodev',"wav,id=wave-#{id},path=dac-#{id}.wav,out.frequency=48000,out.channels=2,out.format=s16"])
+end
+args.concat(['-device','usb-audio,id=dac-a,bus=bus.0,port=1,serial=EARPH-TEST-A,audiodev=wave-a',
+             '-qmp','unix:qmp.sock,server=on,wait=off','-serial','file:guest.serial',
+             '-kernel','vmlinuz','-initrd','initramfs.cpio.gz','-append','console=ttyS0 quiet panic=-1 rdinit=/init'])
+pid = Process.spawn(*args,in:File::NULL,out:log,err:log)
+finished = false
+begin
+  Timeout.timeout(110) do
+    until File.socket?('qmp.sock')
+      raise File.read('qemu.log') if Process.waitpid(pid,Process::WNOHANG)
+      sleep 0.05
+    end
+    UNIXSocket.open('qmp.sock') do |qmp|
+      qmp.sync = true
+      raise 'QMP greeting missing' unless JSON.parse(qmp.readline).key?('QMP')
+      command = lambda do |name, params|
+        qmp.puts(JSON.generate({execute:name,arguments:params,id:name}))
+        loop do
+          reply = JSON.parse(qmp.readline)
+          next unless reply['id']==name
+          raise reply.inspect if reply.key?('error')
+          break
+        end
+      end
+      command.call('qmp_capabilities', {})
+      [
+        ['PLUG_DAC_B','device_add',{'driver'=>'usb-audio','id'=>'dac-b','bus'=>'bus.0','port'=>'2','serial'=>'EARPH-TEST-B','audiodev'=>'wave-b'}],
+        ['UNPLUG_DAC_B','device_del',{'id'=>'dac-b'}]
+      ].each do |marker,name,params|
+        loop do
+          serial = File.exist?('guest.serial') ? File.read('guest.serial').delete("\r").lines(chomp:true) : []
+          break if serial.include?(marker) || serial.any? { |s| s.start_with?('USB_GUEST_EXIT=') }
+          sleep 0.04
+        end
+        break if File.read('guest.serial').include?('USB_GUEST_EXIT=')
+        command.call(name,params)
+      end
+    end
+    _,status = Process.wait2(pid)
+    finished=true
+    raise status.inspect unless status.success?
+    lines = File.read('guest.serial').delete("\r").lines(chomp:true)
+    puts lines.grep(/^(\{|\[|PLUG_DAC_B|UNPLUG_DAC_B|USB_)/)
+    raise 'guest workload failed; inspect guest.serial' unless lines.include?('USB_LIVE_CHOICE_OK') && lines.include?('USB_GUEST_EXIT=0')
+    system('ruby',File.join(scripts,'audio'),'verify','image/track.wav','dac-a.wav','dac-b.wav', exception:true)
+  end
+ensure
+  unless finished
+    begin
+      unless Process.waitpid(pid,Process::WNOHANG)
+        Process.kill('TERM',pid)
+        Process.wait(pid)
+      end
+    rescue Errno::ESRCH,Errno::ECHILD
+    end
+  end
+  log.close
+end

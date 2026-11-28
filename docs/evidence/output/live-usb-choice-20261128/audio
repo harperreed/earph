@@ -1,0 +1,45 @@
+#!/usr/bin/env ruby
+# ABOUTME: Generates deterministic stereo PCM and locates played samples on that original timeline.
+# ABOUTME: Reads each virtual output independently and compares signs across volume changes.
+require 'json'
+require 'digest'
+rate = 48_000
+case ARGV.shift
+when 'generate'
+  random = Random.new(0x45415250)
+  pcm = String.new(capacity: 30 * rate * 4, encoding: Encoding::BINARY)
+  30.times do
+    samples = Array.new(rate) { [random.rand(2).zero? ? 10000 : -10000, random.rand(2).zero? ? 7000 : -7000] }
+    pcm << samples.flatten.pack('s<*')
+  end
+  File.binwrite(ARGV.fetch(0), 'RIFF' + [pcm.bytesize + 36].pack('V') + 'WAVEfmt ' +
+    [16, 1, 2, rate, rate * 4, 4, 16].pack('VvvVVvv') + 'data' + [pcm.bytesize].pack('V') + pcm)
+when 'verify'
+  # QEMU's WAV driver and the source both use a 44-byte PCM header.
+  frame_signs = lambda do |path|
+    wav = File.binread(path)
+    raise "invalid WAV #{path}" unless wav.start_with?('RIFF') && wav[8, 8] == 'WAVEfmt ' &&
+      wav[16,20].unpack('VvvVVvv') == [16,1,2,rate,rate*4,4,16] && wav[36,4] == 'data'
+    data = wav[44, wav[40, 4].unpack1('V')]
+    raise 'incomplete stereo frame' unless (data.bytesize % 4).zero?
+    data.unpack('s<*').each_slice(2).map { |l,r| l == 0 || r == 0 ? 0 : 1 + (l > 0 ? 1 : 0) + (r > 0 ? 2 : 0) }.pack('C*')
+  end
+  source = frame_signs.call(ARGV.shift)
+  routes = ARGV.map do |path|
+    samples = frame_signs.call(path)
+    first_nonzero = samples.index(/[^\x00]/n)
+    last_nonzero = samples.rindex(/[^\x00]/n)
+    raise "no audio in #{path}" unless first_nonzero
+    program = samples.byteslice(first_nonzero..last_nonzero)
+    raise "internal silence in #{path}" if program.include?("\x00".b)
+    position = source.index(program)
+    raise "captured sequence missing or ambiguous in source for #{path}" unless position && !source.index(program, position+1)
+    {file: File.basename(path), capture_frames: samples.size, matched_frames: program.size, first: position,
+     last: position + program.size - 1, wav_sha256: Digest::SHA256.file(path).hexdigest}
+  end
+  a,b = routes
+  raise 'replacement DAC restarted the track or received no continuation' unless b[:first]>a[:first] && b[:last]>a[:last]
+  puts JSON.generate({outputs: routes, intervening_source_frames: b[:first] - a[:last] - 1})
+else
+  abort 'usage: audio generate SOURCE.wav | verify SOURCE.wav DAC-A.wav DAC-B.wav'
+end
