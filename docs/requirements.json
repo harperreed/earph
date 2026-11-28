@@ -2682,7 +2682,8 @@
         "evidence/output/exercised-capability-20261126/capability-provenance.json",
         "evidence/output/profile-reload-20261126/capability-provenance.json",
         "evidence/output/profile-reload-20261126/invalidation-tests.json",
-        "evidence/output/usb-port-bound-capture-20261126/verification.json"
+        "evidence/output/usb-port-bound-capture-20261126/verification.json",
+        "evidence/output/capability-reload-20261128/invalidation-tests.json"
       ],
       "requirement_ids": [
         "OUT-03"

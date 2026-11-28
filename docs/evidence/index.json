@@ -4326,6 +4326,10 @@
       {
         "record": "docs/evidence/output/usb-port-bound-capture-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/capability-reload-20261128/invalidation-tests.json",
+        "scope": "complete"
       }
     ],
     "AC-24": [
