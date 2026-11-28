@@ -1294,6 +1294,10 @@
       {
         "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/output/listener-format-policy-20261128/verification.json",
+        "scope": "complete"
       }
     ],
     "DSP-01": [
@@ -2942,6 +2946,10 @@
       {
         "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/listener-format-policy-20261128/verification.json",
+        "scope": "scoped"
       }
     ],
     "AC-05": [
@@ -3307,6 +3315,10 @@
       },
       {
         "record": "docs/evidence/output/live-usb-choice-20261128/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/listener-format-policy-20261128/verification.json",
         "scope": "scoped"
       }
     ],

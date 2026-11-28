@@ -1,0 +1,148 @@
+#!/usr/bin/env ruby
+# ABOUTME: Exercises strict, compatible and expert PCM format policy through a packaged Linux owner and client.
+# ABOUTME: Compares every stereo sample with a separate integer reference on an isolated ALSA file over null.
+require 'json'
+require 'tmpdir'
+require 'open3'
+require 'digest'
+require 'time'
+
+File.umask(0077)
+abort 'usage: verify PACKAGED_BIN_DIR NEW_OUTPUT_DIR' unless ARGV.size == 2
+tools = File.realpath(ARGV.shift)
+out = File.expand_path(ARGV.shift)
+Dir.mkdir(out,0700)
+engine = File.join(tools,'earph-engine')
+cli = File.join(tools,'earph')
+# Include both signed limits, low bits, silence, and every intermediate value in each channel.
+pcm = (0...65_536).flat_map { |n| [n - 32_768, (n * 7_919 % 65_536) - 32_768] }
+source = pcm.pack('s<*')
+wide = pcm.map { |v| [v*256].pack('l<').byteslice(0,3) }.join
+wave = File.join(out,'source.wav')
+File.binwrite(wave, 'RIFF'+[36+source.bytesize].pack('V')+'WAVEfmt '+
+  [16,1,2,48000,192000,4,16].pack('VvvVVvv')+'data'+[source.bytesize].pack('V')+source)
+digest = ->(content){ Digest::SHA256.hexdigest(content) }
+started = Time.now.utc.iso8601(6)
+results = []
+%w[strict_preservation compatible_conversion expert_override].each do |policy|
+  strict = policy == 'strict_preservation'
+  mode = strict ? 'fixed' : 'software'
+  dir = File.join(out,policy)
+  Dir.mkdir(dir,0700)
+  capture = File.join(dir,'captured.raw')
+  config = File.join(dir,'alsa.conf')
+  endpoint = "ep_policy_#{Digest::SHA256.hexdigest(dir)[0,16]}"
+  File.write(config, "pcm.null { type null }\npcm.#{endpoint} { type file slave.pcm null file #{capture.dump} format raw }\n")
+  # Only the private file plugin and null exist in this process's ALSA configuration.
+  Dir.mktmpdir('ep-policy-') do |runtime|
+    env={'HOME'=>dir,'XDG_RUNTIME_DIR'=>runtime,'XDG_CONFIG_HOME'=>dir,'XDG_DATA_HOME'=>dir,'ALSA_CONFIG_PATH'=>config}
+    socket = File.join(runtime,'owner')
+    pid = Process.spawn(env,engine,'owner','--runtime',socket,out:File.join(dir,'owner.log'),err:File.join(dir,'owner.err'),in:File::NULL)
+    until_ready = lambda do |&test|
+      until_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)+15
+      loop do
+        break if test.call
+        raise "deadline in #{policy}" if Process.clock_gettime(Process::CLOCK_MONOTONIC)>until_time
+        sleep 0.02
+      end
+    end
+    until_ready.call { File.exist?(File.join(socket,'endpoint.json')) }
+    sequence = 0
+    request = lambda do |payload,basis={},expect='applied'|
+      sequence += 1
+      wire = JSON.generate({schema_version:1,request_id:"format-#{sequence}",zone_id:'main',payload:payload}.merge(basis))
+      receipt = nil
+      until_ready.call do
+        stdout,stderr,status = Open3.capture3(env,engine,'request','--runtime',socket,stdin_data:wire)
+        raise "#{policy}: #{stdout} #{stderr}" if stdout.empty? || (!status.success? && expect!="failed")
+        receipt = JSON.parse(stdout).fetch('receipt')
+        receipt['status']!='accepted' || expect=='accepted'
+      end
+      raise "#{policy}/#{payload[:method]}: #{receipt}" unless receipt['status']==expect
+      receipt
+    end
+    value = ->(receipt){receipt.fetch('result').fetch('value')}
+    state = ->{value.call(request.call({method:'state.get'}))}
+    change = lambda do |payload,expect='applied',session=nil|
+      s = state.call
+      request.call(payload,{owner_id:s.fetch('owner_id'),session_id:session || s['session_id'],expected_revision:s.fetch('revision')},expect)
+    end
+    begin
+      output = {backend:'alsa',route:'system',endpoint:endpoint,device_id:'file',profile_id:'base',
+        period_frames:64,buffer_frames:256,volume_mode:mode,fidelity:policy}
+      change.call({method:'output.select',output:output})
+      change.call({method:'volume.set',millidecibels:0,ramp_frames:0})
+      consent = ->(id){change.call({method:'output.consent',device_id:'file',profile_id:id})}
+      arm = ->(id){change.call({method:'volume.arm_fixed',device_id:'file',profile_id:id})}
+      consent.call('base')
+      arm.call('base') if strict
+      target={sample_rate_hz:48000,channels:'stereo',representation:'signed24'}
+      draft={name:'Explicit PCM',source_policy:'local_file',fidelity:policy,
+        output:{backend:'alsa',route:'system',device_id:'file',manual_setup:nil,exact_pcm_target:target},
+        volume:{mode:mode,software_cap_millidecibels:0,hardware_cap_millidecibels:nil},
+        latency:{mode:'balanced',max_resident_bytes:268435456,max_preparation_bytes:268435456,max_latency_frames:nil},corrections:[]}
+      graph = lambda do |integer,quantizer|
+        port={domain:'pcm',sample_rate_hz:48000,channels:'stereo',precision:integer ? 'signed16' : 'float64',max_quantum_frames:64}
+        processing = integer ? {kind:'integer_bypass'} : {kind:'float64',quantization:'round_ties_away_saturate_no_dither'}
+        processing[:output_representation]='signed24' if quantizer
+        {graph:{schema_version:1,nodes:%w[input output].map{|node| {id:node,kind:{kind:node},format:port}},
+          edges:[{from:'input',from_port:0,to:'output',to_port:0}],output:'output'},processing:processing}
+      end
+      save = lambda do |id,authored,wanted|
+        policy_draft=draft.merge(output:draft.fetch(:output).merge(exact_pcm_target:wanted))
+        response=change.call({method:'profiles.create',id:id,draft:policy_draft,graph:graph.call(strict,authored)})
+        {id:id,expected_profile_revision:1,profile_sha256:value.call(response).fetch('profile_sha256')}
+      end
+      missing=save.call('unconverted',false,target)
+      allowed_target=strict ? target.merge(representation:'signed16') : target
+      converted=save.call('authored',!strict,allowed_target)
+      change.call({method:'queue.append',path:wave})
+      change.call({method:'sessions.start',source:'local_file',device_id:'file',seekable:true,takeover:false},'accepted','music')
+      until_ready.call { state.call['transport']=='buffering' }
+      refusal=change.call(missing.merge(method:'profiles.prepare'),'failed').fetch('error')
+      expected_code=strict ? 'FIDELITY_POLICY_CONFLICT' : 'FORMAT_UNSUPPORTED'
+      expected_reason=strict ? /strict preservation.*source/ : /authored graph output sample representation/
+      raise refusal.inspect unless refusal['code']==expected_code && refusal['message'].match?(expected_reason)
+      raise 'rejected override emitted samples' if File.exist?(capture) && File.size(capture)>0
+      ready=value.call(change.call(converted.merge(method:'profiles.prepare')))
+      preview=ready.fetch('preview')
+      raise 'preview changed target' unless preview.fetch('native_output_format')==allowed_target.transform_keys(&:to_s)
+      change.call(converted.merge(method:'profiles.apply',token:ready.fetch('token'),graph_hash:preview.fetch('graph_hash')))
+      raise 'activation did not mute' unless state.call.values_at('muted','output_consented')==[true,false]
+      consent.call('authored')
+      arm.call('authored') if strict
+      path=value.call(request.call({method:'signal_path.get'})).fetch('report')
+      status,stderr,ok=Open3.capture3(env,cli,'--runtime',socket,'status','--json')
+      raise stderr unless ok.success? && JSON.parse(status).is_a?(Hash)
+      available=state.call
+      raise 'source changed' unless available.fetch('playback').fetch('format').fetch('representation')=='signed16'
+      stdout,stderr,ok=Open3.capture3(env,cli,'--runtime',socket,'unmute')
+      raise "#{stdout} #{stderr}" unless ok.success?
+      until_ready.call { %w[idle failed].include?(state.call['transport']) }
+      raise state.call.inspect unless state.call['transport']=='idle'
+      bytes=File.binread(capture)
+      expected=strict ? source : wide
+      raise "PCM differs in #{policy}: #{bytes.bytesize} captured / #{expected.bytesize} expected" unless bytes==expected
+      resolved=path.fetch('resolved')
+      conversions=resolved.fetch('conversions')
+      if strict
+        raise 'unexpected strict conversion' unless conversions.empty?
+      else
+        reasons=conversions.map{|c|c.fetch('reason')}
+        raise reasons.inspect unless reasons==%w[float64_graph_processing integer_native_output]
+      end
+      row={policy:policy,source_frames:pcm.length/2,compared_bytes:bytes.bytesize,capture_sha256:digest.call(bytes),
+        refused_target:target,refusal:refusal,applied_target:allowed_target,
+        preservation:resolved.fetch('preservation'),conversions:conversions,
+        graph_sha256:preview.fetch('graph_hash'),
+        observed_client:available.dig('playback','backend','client_format'),observed_device:available.dig('playback','backend','device_format')}
+      results << row
+      puts JSON.generate(row)
+    ensure
+      change.call({method:'owner.shutdown'})
+      Process.wait(pid)
+    end
+  end
+end
+File.write(File.join(out,'results.json'),JSON.pretty_generate({started_at:started,finished_at:Time.now.utc.iso8601(6),
+  source_wav_sha256:Digest::SHA256.file(wave).hexdigest,source_pcm_sha256:digest.call(source),observations:results})+"\n")

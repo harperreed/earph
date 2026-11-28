@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "evidence_id": "listener-format-policy-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-06"
+  ],
+  "acceptance_ids": [
+    "AC-04",
+    "AC-21"
+  ],
+  "requirements": {
+    "OUT-06": "pass"
+  },
+  "acceptance": {
+    "AC-04": "partial",
+    "AC-21": "partial"
+  },
+  "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "build_id": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "cli_sha256": "1e31062dffca9423e78505b9c44abf5d50bdf0bb7228655da802f6be3dc4b9f3",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA 1.2.15.3",
+    "device_identity": "A private ALSA file PCM over null for each policy",
+    "physical_output": false,
+    "measurement_boundary": "Captured bytes at the selected ALSA client"
+  },
+  "fixture_sha256": [
+    "81fb5adb3b65ad274b56ba2f7044334f2d00b0b3ab054581173568ad819e42dc"
+  ],
+  "graph_sha256": "24f7ff7f5ab9bf56e31e2608ebd0b416b43074e25c40daf5eba1595f836b04fc",
+  "graph_scope": "The top-level digest is the expert activation. Each policy has its own compiled digest in observations.json.",
+  "harness_version": "Listener format-policy verifier on Ruby 3.3.8",
+  "command": "verify PACKAGED_BIN_DIR NEW_OUTPUT_DIR",
+  "started_at": "2026-11-28T01:10:44.763029Z",
+  "finished_at": "2026-11-28T01:10:47.270040Z",
+  "expected_result": "Strict must preserve the source and refuse a width change. Compatible and expert must explain and refuse an unsupported override, then deliver an explicitly authored conversion.",
+  "observed_result": "All three owners matched every sample over 65,536 stereo frames. Strict kept signed 16-bit samples at unity. Compatible and expert widened them to packed signed 24-bit using the declared graph. Their signal paths identified float64 processing, integer quantization and the absence of dither. Every rejected profile left the muted source available.",
+  "reference": "Each channel visited every signed 16-bit value once. An independent integer calculation multiplied each value by 256 and packed the low three little-endian bytes for widening.",
+  "limitations": [
+    "The ALSA file route observes the client format only. Physical preservation and the named Core Audio and ALSA device matrix remain open under AC-04 and AC-21."
+  ],
+  "artifacts": [
+    {
+      "path": "observations.json",
+      "sha256": "e6bf1e1668b991a123915e3dcb86bad26992e59c1a64c2a83f408da1d551da57",
+      "bytes": 3934
+    },
+    {
+      "path": "verify",
+      "sha256": "35863a45a7877ca3aad4d2e616693f5475290f825056a65a2286497bfafe61e4",
+      "bytes": 8997
+    }
+  ]
+}

@@ -830,7 +830,8 @@
         "evidence/output/backend-20261124/backend-negotiation.json",
         "evidence/output/backend-20261124/hardware-matrix.json",
         "evidence/output/exact-profile-output-20261126.json",
-        "evidence/output/exact-pcm-seek-linux-20261126.json"
+        "evidence/output/exact-pcm-seek-linux-20261126.json",
+        "evidence/output/listener-format-policy-20261128/verification.json"
       ]
     },
     {
@@ -2142,7 +2143,8 @@
         "evidence/foundation/verification.json",
         "evidence/dsd/pcm-packet-boundary-20261124.json",
         "evidence/output/exact-profile-output-20261126.json",
-        "evidence/output/exact-pcm-seek-linux-20261126.json"
+        "evidence/output/exact-pcm-seek-linux-20261126.json",
+        "evidence/output/listener-format-policy-20261128/verification.json"
       ],
       "requirement_ids": [
         "ARCH-04",
@@ -2612,7 +2614,8 @@
         "evidence/output/reviewed-digital-capture-20261126.json",
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "evidence/output/usb-port-bound-capture-20261126/verification.json",
-        "evidence/output/live-usb-choice-20261128/verification.json"
+        "evidence/output/live-usb-choice-20261128/verification.json",
+        "evidence/output/listener-format-policy-20261128/verification.json"
       ],
       "requirement_ids": [
         "OUT-01",

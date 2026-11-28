@@ -1,0 +1,125 @@
+{
+  "started_at": "2026-11-28T01:10:44.763029Z",
+  "finished_at": "2026-11-28T01:10:47.270040Z",
+  "source_wav_sha256": "81fb5adb3b65ad274b56ba2f7044334f2d00b0b3ab054581173568ad819e42dc",
+  "source_pcm_sha256": "53da2d065ba250f662fa809c79ba93eb1681420675dd74e69c2dea50260128c8",
+  "observations": [
+    {
+      "policy": "strict_preservation",
+      "source_frames": 65536,
+      "compared_bytes": 262144,
+      "capture_sha256": "53da2d065ba250f662fa809c79ba93eb1681420675dd74e69c2dea50260128c8",
+      "refused_target": {
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "refusal": {
+        "code": "FIDELITY_POLICY_CONFLICT",
+        "message": "strict preservation requires the exact PCM target to match the source"
+      },
+      "applied_target": {
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "representation": "signed16"
+      },
+      "preservation": "retain_integer",
+      "conversions": [
+
+      ],
+      "graph_sha256": "460533d2ff434daf5fb0eadf6dc7f069cec356e60db4de724372b535dbfd3e99",
+      "observed_client": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "observed_device": null
+    },
+    {
+      "policy": "compatible_conversion",
+      "source_frames": 65536,
+      "compared_bytes": 393216,
+      "capture_sha256": "a145d97a721d70f7a10cf4a4acd6940a4bb8f0ecc337aa10d7372fe7e349c95b",
+      "refused_target": {
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "refusal": {
+        "code": "FORMAT_UNSUPPORTED",
+        "message": "authored graph output sample representation differs from the exact PCM target"
+      },
+      "applied_target": {
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "preservation": "unchanged_float64",
+      "conversions": [
+        {
+          "dither": null,
+          "kind": "sample_format",
+          "reason": "float64_graph_processing"
+        },
+        {
+          "dither": "none_by_quantization_policy",
+          "kind": "sample_format",
+          "reason": "integer_native_output"
+        }
+      ],
+      "graph_sha256": "4a7b4f2b0d6d8394c19d3bf63ecc3e7759f268cc0beb67d4be093ca6341f63fb",
+      "observed_client": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000.0
+      },
+      "observed_device": null
+    },
+    {
+      "policy": "expert_override",
+      "source_frames": 65536,
+      "compared_bytes": 393216,
+      "capture_sha256": "a145d97a721d70f7a10cf4a4acd6940a4bb8f0ecc337aa10d7372fe7e349c95b",
+      "refused_target": {
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "refusal": {
+        "code": "FORMAT_UNSUPPORTED",
+        "message": "authored graph output sample representation differs from the exact PCM target"
+      },
+      "applied_target": {
+        "sample_rate_hz": 48000,
+        "channels": "stereo",
+        "representation": "signed24"
+      },
+      "preservation": "unchanged_float64",
+      "conversions": [
+        {
+          "dither": null,
+          "kind": "sample_format",
+          "reason": "float64_graph_processing"
+        },
+        {
+          "dither": "none_by_quantization_policy",
+          "kind": "sample_format",
+          "reason": "integer_native_output"
+        }
+      ],
+      "graph_sha256": "24f7ff7f5ab9bf56e31e2608ebd0b416b43074e25c40daf5eba1595f836b04fc",
+      "observed_client": {
+        "bytes_per_frame": 6,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed24",
+        "sample_rate_hz": 48000.0
+      },
+      "observed_device": null
+    }
+  ]
+}
