@@ -36,6 +36,7 @@ pub struct GuiApp {
     dark: bool,
     applied_theme: Option<bool>,
     pub(super) confirm_shutdown: bool,
+    pub(super) pairing: Option<connect::WindowPairing>,
     pub(super) paired_server: String,
     pub(super) paired_read: Option<(String, earph_core::ids::RequestId)>,
     pub(super) paired_key: Option<String>,
@@ -82,6 +83,7 @@ impl GuiApp {
             dark: true,
             applied_theme: None,
             confirm_shutdown: false,
+            pairing: None,
             paired_server: String::new(),
             paired_read: None,
             paired_key: None,
@@ -115,6 +117,7 @@ impl GuiApp {
                     ui.selectable_value(&mut self.dark, false, "Light");
                     ui.selectable_value(&mut self.dark, true, "Dark");
                     if ui.button("Quit").clicked() {
+                        self.pairing = None;
                         self.controller.handle(UiIntent::Quit);
                     }
                 });
@@ -133,6 +136,9 @@ impl GuiApp {
                     }
                 });
                 ui.separator();
+                if self.view != View::Connect {
+                    self.pairing = None;
+                }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     match self.view {
                         View::Connect => connect::show(ui, self),
@@ -154,6 +160,7 @@ impl eframe::App for GuiApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.controller.tick(Instant::now());
         if ui.ctx().input(|i| i.viewport().close_requested()) && !self.controller.ready_to_close() {
+            self.pairing = None;
             // Closing the only window quits Earph, and Quit stops playback.
             self.controller.handle(UiIntent::Quit);
             ui.ctx()

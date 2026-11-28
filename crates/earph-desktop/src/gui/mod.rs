@@ -12,6 +12,8 @@ mod output;
 mod package_files;
 mod packages;
 mod paired;
+mod pairing;
+pub use pairing::{PairingDisplay, PairingSession};
 mod profile_files;
 mod profiles;
 mod queue;
