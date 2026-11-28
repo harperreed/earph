@@ -1007,7 +1007,7 @@ fn a_cancelled_dsd_control_still_acknowledges_the_matching_stop_as_closed() {
         &mut active,
         &mut stopped,
         &mut terminal,
-        Some(pause.clone()),
+        Some(pause.control_origin()),
         error,
         FailureContext::default(),
         &events,
@@ -1069,7 +1069,7 @@ fn stale_settings_do_not_retire_a_replacement_dsd_owner() {
         &mut active,
         &mut stopped,
         &mut terminal,
-        Some(old),
+        Some(old.control_origin()),
         error,
         FailureContext::default(),
         &events,
@@ -1275,7 +1275,7 @@ fn scripted_takeover_close_failure_keeps_the_old_dsd_prefix_and_source_identity(
     assert_eq!(result, Err(failure));
     retain_source_failure(
         &mut terminal,
-        &replacement,
+        &replacement.control_origin(),
         result.unwrap_err(),
         None,
         &events,
