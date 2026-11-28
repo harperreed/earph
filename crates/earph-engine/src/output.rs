@@ -44,6 +44,10 @@ pub(crate) trait Output {
         None
     }
     /// Actual Rust-owned adapter audio capacity; excludes metadata and opaque native storage.
+    /// Policy used when this output opened. A newly applied profile can precede the next settings snapshot.
+    fn requested_local_pull(&self) -> bool {
+        false
+    }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError>;
     fn is_running(&self) -> bool;
     fn observation(&self) -> Result<BackendObservation, EngineError>;

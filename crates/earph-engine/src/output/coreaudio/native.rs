@@ -211,6 +211,9 @@ impl Output for NativeOutput {
     fn activity(&self) -> Option<earph_core::session::OutputActivity> {
         Some(self.activity.snapshot())
     }
+    fn requested_local_pull(&self) -> bool {
+        self.allow_local_pull
+    }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError> {
         self.native.audio_storage_bytes().map_err(error)
     }
