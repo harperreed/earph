@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "scope": "Core Audio HAL render and AudioQueue buffer return on Apple Silicon. The live lifecycle used only an idle virtual Core Audio output.",
+  "status": "pass",
+  "requirements": {
+    "ARCH-05": "partial"
+  },
+  "acceptance": {
+    "AC-05": "partial"
+  },
+  "build": {
+    "commit": "48c68bceb806c51036d31965c6ac67a3f2d8e904",
+    "os": "27.2.1",
+    "sdk": "27.2",
+    "architecture": "arm64",
+    "library_test_binary_sha256": "ad170a28e70d449f5d40741f4bd928e27b3cbebcda0673082236b6196d0f517c",
+    "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a"
+  },
+  "change": "The AudioQueue release callback checks the registered buffer and atomically clears its own slot. The owner calculates frames and callback counts from admitted buffers and outstanding slots. Synchronous cancellation excludes buffers the SDK never returned.",
+  "regression": {
+    "before": "The earlier code retried checked updates on two shared counters. Overlapping duplicate returns could read the same prior slot count and both update the counters.",
+    "red": "The prior library admitted a new buffer that would exceed the frame counter. The new admission test failed before the fix.",
+    "green": "The queue now refuses exhausted counters before taking PCM. A two-thread barrier test returns one synthetic slot twice and observes exactly one return, two acquired frames and a fault. A separate test returns 16 independent slots concurrently without a fault.",
+    "cancellation": "Returning one of three slots and cancelling twice preserves only that returned buffer and its two frames."
+  },
+  "native_callback_tests": {
+    "audioqueue": {
+      "registered_returns": 32,
+      "acquired_frames": 48,
+      "unknown_buffer_returns": 1,
+      "marked_thread_rust_allocations_per_callback": 0,
+      "marked_thread_rust_frees_per_callback": 0
+    },
+    "hal": {
+      "abi_fixture_invocations": 13,
+      "marked_thread_rust_allocations_per_callback": 0,
+      "marked_thread_rust_frees_per_callback": 0,
+      "coverage": "Normal payload, underrun, timestamps, reentry and malformed SDK output shapes."
+    },
+    "prior_procedures": [
+      "docs/evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
+      "docs/evidence/coreaudio/ac05-macos-20261126/audioqueue-release-callback.json"
+    ]
+  },
+  "virtual_lifecycle": {
+    "route": "Float32 compatibility on a verified idle stereo 48 kHz virtual Core Audio output",
+    "buffer_frames": 512,
+    "submitted_frames": 36352,
+    "queue_acquired_frames": 36352,
+    "retired_frames": 36352,
+    "callbacks": 71,
+    "starved_frames": 0,
+    "remaining_frames_after_close": 0,
+    "checked": [
+      "Start, pause, hold the clock, resume, drain, stop and close.",
+      "Native settings matched before and after. The device returned idle."
+    ]
+  },
+  "commands": [
+    "cargo test --offline --locked -p earph-coreaudio --lib -- --test-threads=1",
+    "cargo clippy --offline --locked -p earph-coreaudio --lib --tests -- -D warnings",
+    "cargo test --offline --locked -p earph-coreaudio --test hardware_playback -- --ignored --exact owned_signal_float32_lifecycle_acceptance --test-threads=1"
+  ],
+  "results": {
+    "linux_library_passed": 69,
+    "macos_library_passed": 77,
+    "macos_library_ignored": 1,
+    "ignored_reason": "The optional default-output latency case was outside the explicit virtual selection.",
+    "macos_virtual_lifecycle_passed": 1,
+    "strict_clippy": [
+      "Linux",
+      "macOS"
+    ]
+  },
+  "limits": [
+    "The observed duplicate return came from a synthetic concurrency test. The virtual run reported zero faults.",
+    "Rust allocator instrumentation covered the two application callback bodies. It did not instrument internal Apple allocations or OS scheduling delays.",
+    "AudioQueue running-state notifications use an Apple property query. The study did not trace its calling thread or its latency.",
+    "No physical output, slow foreign observer or full DSP graph-swap workload was part of this route-specific run."
+  ]
+}
