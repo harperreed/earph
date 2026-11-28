@@ -46,5 +46,12 @@
     "terminal": "Each Stop reached muted idle and cleared the active target and track. The PCM file stayed at the same size after Stop.",
     "trace_sha256": "c4cdf5929b222926ff869489bb5f2c098f4a251d257268d497f1cc83e4b4dd43"
   },
-  "boundary": "This run measured software output. It did not exercise a physical device."
+  "boundary": "This run measured software output. It did not exercise a physical device.",
+  "pairing": {
+    "server": "Music Assistant 2.10.12 on an isolated container network.",
+    "setup": "The extracted Linux player displayed a code. Cancelling cleared it. The real server confirmed there was no pairing record.",
+    "join": "The player displayed a fresh six-digit code. The server accepted it. The player cleared the digits and joined the authenticated server.",
+    "observation_sha256": "17bb93e42d06704ed513609113112a2a945459bb20f011440d53c1660009617e",
+    "related_cases": "music-assistant-code-linux-20261128.json also exercises wrong and expired codes with the server setup form."
+  }
 }
