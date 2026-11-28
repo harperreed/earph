@@ -86,7 +86,7 @@
     "engine_library_ignored": 3,
     "listener_signal_summary": "passed",
     "clippy": "Core Audio and Engine library and tests passed with warnings denied.",
-    "live_window": "The test-hosted native view reached the Vision reader. Its two runs ended with e5rt error 13. Recipient visual qualification runs separately."
+    "live_window": "The direct test-hosted window reached Apple Vision error 13. The recipient default view retained its client format but lacked the callback label. The typed Signal query returned unavailable on this product. See named-profile-owner.json for the corrected query."
   },
   "limitations": [
     "The returned signal covers one virtual device. Analog output and other devices were outside the test.",
