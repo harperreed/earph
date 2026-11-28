@@ -6,7 +6,7 @@ use std::{
     future::{Future, poll_fn},
     io::{self, Read},
     net::SocketAddr,
-    sync::{Arc, Condvar, Mutex, MutexGuard, mpsc},
+    sync::{Arc, Condvar, Mutex, MutexGuard, TryLockError, mpsc},
     task::Poll,
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -285,10 +285,32 @@ impl FetchObserver {
         &self,
         expected: &SourceBinding,
     ) -> Result<PublicationGuard<'_>, FetchError> {
+        self.check_binding(expected)?;
+        Self::validate_pipe(self.shared.lock())
+    }
+
+    /// Returns None when transport is publishing. The caller must defer acceptance and retry.
+    pub fn try_publication_guard(
+        &self,
+        expected: &SourceBinding,
+    ) -> Result<Option<PublicationGuard<'_>>, FetchError> {
+        self.check_binding(expected)?;
+        let pipe = match self.shared.pipe.try_lock() {
+            Ok(pipe) => pipe,
+            Err(TryLockError::WouldBlock) => return Ok(None),
+            Err(TryLockError::Poisoned(error)) => error.into_inner(),
+        };
+        Self::validate_pipe(pipe).map(Some)
+    }
+
+    fn check_binding(&self, expected: &SourceBinding) -> Result<(), FetchError> {
         if expected != &self.shared.binding {
             return Err(FetchError::Admission(PolicyError::InvalidBinding));
         }
-        let pipe = self.shared.lock();
+        Ok(())
+    }
+
+    fn validate_pipe(pipe: MutexGuard<'_, Pipe>) -> Result<PublicationGuard<'_>, FetchError> {
         match pipe.terminal {
             Some(Terminal::Cancelled) => Err(FetchError::Cancelled),
             Some(Terminal::Failed(error)) => Err(error),

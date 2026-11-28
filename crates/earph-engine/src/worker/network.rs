@@ -2,7 +2,7 @@
 // ABOUTME: Preserves immutable source identity and retains timed-out transport ownership.
 use super::*;
 use crate::{
-    network_decode::{NetworkFlacWorker, Outcome, Ready, WorkerError},
+    network_decode::{NetworkFlacWorker, Outcome, Ready, RenderPoll, WorkerError},
     network_source::{LiveBinding, binding},
 };
 use earph_core::{
@@ -43,6 +43,28 @@ fn outcome_error(outcome: Option<Outcome>) -> Option<EngineError> {
         _ => None,
     }
 }
+impl RenderPoll {
+    pub(crate) fn check_authority(
+        self,
+        authority: Result<bool, EngineError>,
+    ) -> Result<Self, EngineError> {
+        // A busy publication fence may hide an earlier failure. Retry without authorizing output.
+        if matches!(self, Self::Pending) {
+            return Ok(Self::Pending);
+        }
+        if let Self::Terminal(outcome) = &self
+            && let Some(error) = outcome_error(Some(*outcome))
+        {
+            return Err(error);
+        }
+        if authority? {
+            Ok(self)
+        } else {
+            Ok(Self::Pending)
+        }
+    }
+}
+
 #[derive(Default)]
 struct NetworkEvents {
     progress_ticket: Arc<()>,
@@ -100,7 +122,7 @@ impl HttpSource {
         }
         Ok(source)
     }
-    fn current(&self) -> Result<earph_network::SourceBinding, EngineError> {
+    fn check_lifetime(&self) -> Result<(), EngineError> {
         if self.cancel.load(Ordering::Acquire) {
             return Err(EngineError::new(
                 ErrorCode::OperationCancelled,
@@ -110,6 +132,10 @@ impl HttpSource {
         if self.clock.elapsed().as_nanos() >= u128::from(self.context.expires_monotonic_ns) {
             return Err(DENIED);
         }
+        Ok(())
+    }
+    fn current(&self) -> Result<earph_network::SourceBinding, EngineError> {
+        self.check_lifetime()?;
         let live = self.live.lock().map_err(|_| FAILED)?;
         let current = live
             .as_ref()
@@ -146,12 +172,29 @@ impl HttpSource {
     pub fn owns_job(&self) -> bool {
         self.worker.ownership() != crate::network_decode::Ownership::Idle
     }
+    fn render_poll(&mut self, take_frame: bool) -> Result<RenderPoll, EngineError> {
+        let live = match self.live.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+            Err(std::sync::TryLockError::Poisoned(_)) => return Err(FAILED),
+        };
+        let authorized = live
+            .as_ref()
+            .map(|guard| guard.as_ref() == Some(&self.context.binding));
+        // Preserve decoder or transport failures even when the owner concurrently revokes authority.
+        let take = take_frame && authorized == Some(true) && self.check_lifetime().is_ok();
+        let read = self.worker.render_poll(take).map_err(worker_error)?;
+        let authority = self.check_lifetime().and(match authorized {
+            Some(true) => Ok(true),
+            Some(false) => Err(DENIED),
+            None => Ok(false),
+        });
+        read.check_authority(authority)
+    }
+
     pub(super) fn poll(&mut self) -> Result<SourcePoll, EngineError> {
-        let observed = self.inspect()?;
-        let current = self.current()?;
-        if let Some(accepted) = self.worker.take_frame(&current).map_err(worker_error)? {
-            self.current()?;
-            let frame = accepted.frame;
+        let read = self.render_poll(true)?;
+        if let RenderPoll::Active(Some(frame)) = read {
             let header = BlockHeader {
                 epochs: self.context.source_epochs,
                 sequence: frame.sequence(),
@@ -165,7 +208,7 @@ impl HttpSource {
                 frame.into_samples(),
             )?));
         }
-        Ok(if observed.outcome == Some(Outcome::Complete) {
+        Ok(if matches!(read, RenderPoll::Terminal(Outcome::Complete)) {
             SourcePoll::End
         } else {
             SourcePoll::Pending
@@ -205,6 +248,12 @@ impl Reader {
                 ErrorCode::CapabilityUnsupported,
                 "HTTP source is not seekable",
             )),
+        }
+    }
+    pub fn render_ready(&mut self) -> Result<bool, EngineError> {
+        match self {
+            Self::Local { .. } => Ok(true),
+            Self::Http(source) => Ok(!matches!(source.render_poll(false)?, RenderPoll::Pending)),
         }
     }
     pub fn check(&mut self) -> Result<(), EngineError> {
