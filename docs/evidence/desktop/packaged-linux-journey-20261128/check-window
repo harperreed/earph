@@ -3,19 +3,21 @@
 # ABOUTME: Checks the retained package and fixture inputs before starting a new isolated run.
 set -euo pipefail
 umask 077
-if [[ $# != 3 ]]; then
-    echo 'Usage: check-window PACKAGE_DIRECTORY RETAINED_AC37_NETWORK_FIXTURE NEW_RESULT_DIRECTORY' >&2
+if [[ $# != 3 && $# != 4 ]]; then
+    echo 'Usage: check-window PACKAGE_DIRECTORY RETAINED_AC37_NETWORK_FIXTURE NEW_RESULT_DIRECTORY [PACKAGE_RECEIPT]' >&2
     exit 2
 fi
 here=$(realpath "$(dirname "$0")")
 previous="$here/../packaged-correction-journey-20261126"
 package=$(realpath "$1")
+receipt=$(realpath "${4:-$here/gui-acceptance.json}")
+expected=$(jq -er '.manifest_sha256 | select(test("^[a-f0-9]{64}$"))' "$receipt")
 archive=$(realpath "$2")
 display=sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1
 [[ "$(docker image inspect --format '{{.Id}}' "$display")" == "$display" ]]
 (
     cd "$package"
-    echo '2dc8546a77cbe1ba629436227eca1930d14b620a1c29fff8ef5baf7eceb8835f  package.json' | sha256sum -c -
+    printf '%s  package.json\n' "$expected" | sha256sum -c -
     jq -r '.files[] | .sha256 + "  " + .path' package.json | sha256sum --quiet -c -
 )
 mkdir -m 700 "$3"
