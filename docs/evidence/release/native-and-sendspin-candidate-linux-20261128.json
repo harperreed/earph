@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "scope": "Linux workspace software checks and separately executed disposable installer tests",
+  "command": "scripts/check --skip-installer-interruptions",
+  "source_commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "provenance": {
+    "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "profile": "debug",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "schema_version": 1,
+    "source_dirty": false,
+    "source_inputs_sha256": "d6e1048f22be0cb896efd821fbe903be449c8be1ea9f0556664110f7317f7ebc",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "products_sha256": {
+    "earph": "1e31062dffca9423e78505b9c44abf5d50bdf0bb7228655da802f6be3dc4b9f3",
+    "earph-engine": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+    "earph-harness": "910de5c052a1b5badbbfffa9e6cbdbd7a44da34ab3bea38d30134d446e3d0cb4"
+  },
+  "log_sha256": "bde196cfa7f2ce0e8f6375c2616f70d1a60eda25b9aa46e38b3583c6289f604d",
+  "workspace_tests": {
+    "passed": 2420,
+    "failed": 0,
+    "ignored": 29,
+    "measured": 0,
+    "filtered_out": 31,
+    "result_summaries": 213,
+    "count_basis": "Sum of Rust test summaries, including child process test summaries."
+  },
+  "custom_process_cases": {
+    "sendspin_cli": 26,
+    "sendspin_owner": 18,
+    "credential_process_check_passed": true
+  },
+  "catalog_and_dependency_checks": [
+    {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    {
+      "links": 1058,
+      "records": 396,
+      "status": "pass"
+    },
+    {
+      "status": "pass"
+    },
+    {
+      "status": "pass"
+    }
+  ],
+  "guest": {
+    "source_commit": "a0439ff946da94603d920b9132a5ec8faf71e48e",
+    "tests": [
+      {
+        "test": "install_upgrade_rollback_and_uninstall_keep_prior_versions_and_user_files",
+        "serial_sha256": "5aca8fa2c4a17947649e1b5b252e5b6dfc0f8b460eee3f40c20200a316011780",
+        "elapsed_seconds": 1.65
+      },
+      {
+        "test": "killed_changes_recover_across_every_phase",
+        "serial_sha256": "037a2d45b72d89cd2d62ee50a344c2c230ee084b55f01539ed61d6441f7fe737",
+        "elapsed_seconds": 13.55
+      },
+      {
+        "test": "recovery_killed_at_every_step_finishes_on_the_next_run",
+        "serial_sha256": "2c53d08e1394aa47f08881ed5659c5edbcad37e18e6ed10b3460a46b6dca87c2",
+        "elapsed_seconds": 30.23
+      }
+    ],
+    "executable_sha256": "bc253fc348d7be5706609863779d93e5b8bc8ef71ed8d61831a15223a091c8fb"
+  },
+  "limits": [
+    "The shared host skipped both installer interruption sweeps. Each passed in its own disposable guest boot using the recorded earlier executable. The package installer, its tests and Cargo.lock were identical between the two commits.",
+    "One older full run caught renderer takeover. A second caught a short post-stall timing fixture. This run used the corrected source and test. Physical output was outside its scope."
+  ],
+  "evidence_id": "native-and-sendspin-candidate-linux-20261128",
+  "requirement_ids": [
+    "REL-04"
+  ],
+  "acceptance_ids": [
+    "AC-39"
+  ],
+  "requirements": {
+    "REL-04": "partial"
+  },
+  "acceptance": {
+    "AC-39": "partial"
+  }
+}

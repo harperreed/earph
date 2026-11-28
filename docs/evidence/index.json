@@ -2854,6 +2854,10 @@
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/native-and-sendspin-candidate-linux-20261128.json",
+        "scope": "scoped"
       }
     ],
     "REL-05": [
@@ -3673,6 +3677,10 @@
       },
       {
         "record": "docs/evidence/release/listener-formats-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/native-and-sendspin-candidate-linux-20261128.json",
         "scope": "scoped"
       }
     ],

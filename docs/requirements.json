@@ -2012,7 +2012,8 @@
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
-        "evidence/release/listener-formats-20261126.json"
+        "evidence/release/listener-formats-20261126.json",
+        "evidence/release/native-and-sendspin-candidate-linux-20261128.json"
       ]
     },
     {
@@ -3140,7 +3141,8 @@
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/release/listener-and-sendspin-release-20261126.json",
         "evidence/release/queue-drops-and-listener-rows-20261126.json",
-        "evidence/release/listener-formats-20261126.json"
+        "evidence/release/listener-formats-20261126.json",
+        "evidence/release/native-and-sendspin-candidate-linux-20261128.json"
       ],
       "requirement_ids": [
         "OBS-04",

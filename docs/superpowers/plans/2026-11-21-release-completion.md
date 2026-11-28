@@ -45,6 +45,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- Linux passed the workspace checks for live Sendspin filters and named listening profiles. The installer also recovered from interrupted upgrades in a disposable Linux guest. [Workspace and installer results](../../evidence/release/native-and-sendspin-candidate-linux-20261128.json)
+
 - The CLI and local socket returned identical receipts for a saved profile and a failed package read. Retrying a queue edit kept one entry. A client that resumed after the first event received only the second. [Owner control checks](../../evidence/control/typed-owner-20261128/qualification.json)
 
 - Linux and Apple silicon produced identical EQ samples at all six tested rates. Both matched the independent three-tap FIR reference at 96 kHz and refused an incompatible filter at 48 kHz. An active Linux track also switched EQ settings. [EQ captures](../../evidence/dsp/numerical-replay-20261127/peq-qualification.json) · [FIR captures](../../evidence/dsp/numerical-replay-20261127/fir-qualification.json)
