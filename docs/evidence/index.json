@@ -176,6 +176,10 @@
       {
         "record": "docs/evidence/local-playback/ac11-linux-20261124/contended-format-reopen.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261128/owner-lifecycle.json",
+        "scope": "complete"
       }
     ],
     "ARCH-04": [
@@ -2951,6 +2955,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/ac03-linux-20261128/owner-lifecycle.json",
         "scope": "complete"
       }
     ],
