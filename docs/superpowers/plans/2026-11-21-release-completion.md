@@ -9,13 +9,17 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-5c13aed3.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-586a1953.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
 Open **Profiles** beside **Signal** to create a profile for the selected output. The [extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json) passed output discovery, playback and playlist restore.
 Importing an AutoEq correction kept the current track playing. Applying the profile muted playback. Choosing the same output and pressing **Play** resumed that track with the correction active. [Mac correction test](../../evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json)
 If the engine disconnects, click **Reconnect**. The [native listener recovered its saved queue](../../evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json) and waited for playback input.
+
+To pair a server, open **File → Music Assistant…**. Choose your keychain, enter the server address and click **Pair with Music Assistant**.
+In Music Assistant, open the Earph player’s setup and enter the six digits shown in Earph.
+The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-34a5678f.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
 Choose **File → Export Diagnostic Report…** to review and save a local report.
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
