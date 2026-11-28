@@ -110,7 +110,11 @@ struct ListenerPlaybackTests {
         let client = snapshot.root["diagnostics"]["signal_path"]["report"]["observed"]["backend"]["client_format"]
         let clientFormat = SignalPathFormats.describe(client)
         guard clientFormat != "Unknown" else { throw DraftError.invalid("The open Core Audio client has no format.") }
-        let labels = ["Night Ferry.wav", "48000", "Signed 16-bit", "Core Audio client"] + clientFormat.components(separatedBy: " · ")
+        let observed = snapshot.root["diagnostics"]["signal_path"]["report"]["observed"]["backend"]
+        var labels = ["Night Ferry.wav", "48000", "Signed 16-bit", "Core Audio client"] + clientFormat.components(separatedBy: " · ")
+        if observed["measurement_boundary"].string == "audio_unit_client_and_observed_device_formats" {
+            labels.append("output callback")
+        }
         var signalText = ""
         repeat {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

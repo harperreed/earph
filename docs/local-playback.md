@@ -64,8 +64,9 @@ The reopened output counts from zero in the new epoch.
 The closed output's facts leave the state with the old epoch, and its late events are stale.
 A same-format join advances no epoch.
 
-The Engine writes no frame of its own to either output.
-The listener hears silence for as long as the device takes to close and open.
+For standard local playback on macOS, the System output can start with silence while its clock settles.
+Earph counts only source frames toward the track position. A profile with an explicit frame limit skips this startup silence.
+When the track format changes, the listener also hears silence while the device closes and opens.
 The Engine does not measure that time, and a DAC can add its own relock time.
 No fade runs: each track keeps its exact samples.
 

@@ -758,13 +758,11 @@ mod tests {
     use std::{io::Write, os::fd::AsFd};
 
     fn directory() -> PathBuf {
+        let mut nonce = [0; 16];
+        getrandom::fill(&mut nonce).unwrap();
         let directory = std::env::temp_dir().join(format!(
-            "earph-finalize-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
+            "earph-finalize-{:032x}",
+            u128::from_le_bytes(nonce)
         ));
         fs::DirBuilder::new()
             .mode(0o700)

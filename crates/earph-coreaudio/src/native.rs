@@ -198,7 +198,7 @@ fn string(object: u32, selector: u32) -> Result<String, CoreAudioError> {
     }
     Ok(value)
 }
-fn format(raw: AudioStreamBasicDescription) -> Result<StreamFormat, CoreAudioError> {
+pub(crate) fn format(raw: AudioStreamBasicDescription) -> Result<StreamFormat, CoreAudioError> {
     if !raw.mSampleRate.is_finite() {
         return Err(invalid("Core Audio reported a nonfinite stream rate"));
     }
