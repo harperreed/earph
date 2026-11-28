@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T02:23:34.871Z",
-  "headline": "Signal showed “Clipping detected” when the engine counted 1,200 clipped samples.",
-  "focus": "Reading playback metrics while music played left every captured frame unchanged. Two independent UPnP controllers worked with Earph. After reconnecting to Music Assistant, Earph played only fresh audio.",
+  "updated_at": "2026-11-28T02:35:17.304Z",
+  "headline": "The Mac listener can import a correction for your selected output while music plays.",
+  "focus": "The new Mac download uses the output you chose for each new profile. If a track fails, the player shows the audio engine’s reason. The full Linux test suite is running.",
   "summary": "The release verifier and catalog now agree on 36/59 requirements and 24/41 scenarios. The previous scenario count was 25. The server converted the source before sending it, so a format change on the Sendspin connection still needs a test.",
   "task_states": {
     "T01": "done",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and release checks",
-      "detail": "The current Mac Profiles download is build 67bd8af0. Its listener saved Evening, refreshed the profile list and returned to playback. A clean launch chose the Mac default before loading music. Playback and Signal passed on virtual Core Audio. The next correction and activation build is pending."
+      "detail": "Mac download b0bd25ca passed startup, playback and Signal checks on Apple Silicon. A virtual-output test imported an AutoEq correction during playback. Apply muted the output. Choosing the same device and pressing Play resumed the same track with the correction active."
     },
     {
       "title": "The compact player passed its first-listen checks",
