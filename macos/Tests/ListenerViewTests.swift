@@ -84,7 +84,9 @@ struct ListenerViewTests {
         let stateFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")
         let signalState = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: stateFixture))
         let signal = NSHostingView(rootView: ListenerSignalReadView(read: read, filename: "Night Ferry.wav", state: signalState))
+        signal.sizingOptions = []
         window.contentView = signal
+        window.setContentSize(NSSize(width: 360, height: 390))
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         let signalLines = try recognizedText(in: signal).map(\.string)
         let signalText = signalLines.joined(separator: " ")
@@ -105,7 +107,7 @@ struct ListenerViewTests {
             let rows = try recognizedText(in: signal).map(\.string)
             let formats = rows.filter { $0.contains("48000") }
             let expected = [2, 1, 0, 0][index]
-            guard formats.count == expected else {
+            guard rows.contains(where: { $0.contains("Technical details") }), formats.count == expected else {
                 throw ListenerViewCheck.missingLabel("Expected \(expected) stream format rows, found \(rows)")
             }
         }
