@@ -2864,6 +2864,10 @@
       {
         "record": "docs/evidence/release/offline-playback-and-export-opt-ins-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/release/offline-listening-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "AC-01": [
@@ -4422,6 +4426,10 @@
       {
         "record": "docs/evidence/release/private-owner-and-quit-helper-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/release/offline-listening-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "AC-35": [
