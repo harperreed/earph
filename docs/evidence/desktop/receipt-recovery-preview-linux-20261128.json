@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commit": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "desktop_fix": "9823340d8da9a4382657505977cf43689f065061",
+  "scope": "Desktop command recovery and an extracted Linux listener on a private software output.",
+  "command_recovery": {
+    "observed_failure": "After an accepted Start, the owner could decline a repeat request while busy. The desktop treated this as a rejection of the original Start.",
+    "before_fix": "Two model checks reproduced the loss of accepted and uncertain receipts. Dropping the Mute reply in the profile workflow also reproduced its timeout.",
+    "after_fix": "The desktop retains the original receipt. The real profile workflow recovered the same Mute request, observed it take effect and applied the saved profile.",
+    "tested": "Four model tests, 33 desktop workflow tests, and the real profile integration test passed."
+  },
+  "package": {
+    "archive": "Earph-Linux-x86_64-5ce2ab98.tar.gz",
+    "bytes": 50957998,
+    "sha256": "ca4bbe6f11f35c0183d21c05cc665322d05400dca90fbdcb95a73090f939e7f1",
+    "manifest_sha256": "5ce2ab98e9eade2dcc111f1a0a25f6b690734602ef6657f2f32663191b6a31be",
+    "manifest_files": 29,
+    "target": "x86_64-unknown-linux-gnu",
+    "profile": "debug",
+    "signing": "unsigned",
+    "recipient_umask": "022",
+    "extracted_package_verification": "pass"
+  },
+  "window": {
+    "environment": "Private Xvfb and AT-SPI, with ALSA file output.",
+    "gestures": [
+      "held-pointer",
+      "cached-atspi",
+      "fresh-atspi",
+      "pointer",
+      "visible",
+      "long-hold-control",
+      "held-pointer",
+      "held-pointer"
+    ],
+    "confirmed_stops": 8,
+    "terminal": "Each Stop reached muted idle and cleared the active target and track. The PCM file stayed at the same size after Stop.",
+    "trace_sha256": "c4cdf5929b222926ff869489bb5f2c098f4a251d257268d497f1cc83e4b4dd43"
+  },
+  "boundary": "This run measured software output. It did not exercise a physical device."
+}

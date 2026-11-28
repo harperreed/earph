@@ -2081,6 +2081,10 @@
     ],
     "CTL-03": [
       {
+        "record": "docs/evidence/desktop/receipt-recovery-preview-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/desktop/native-connect-queue-linux-20261119.json",
         "scope": "scoped"
       },
@@ -3626,6 +3630,10 @@
       }
     ],
     "AC-37": [
+      {
+        "record": "docs/evidence/desktop/receipt-recovery-preview-linux-20261128.json",
+        "scope": "scoped"
+      },
       {
         "record": "docs/evidence/local-playback/simple-player-20261121.json",
         "scope": "scoped"

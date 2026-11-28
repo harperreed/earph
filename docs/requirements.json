@@ -1458,6 +1458,7 @@
       "implementation_status": "implemented",
       "verification_status": "pass",
       "evidence": [
+        "evidence/desktop/receipt-recovery-preview-linux-20261128.json",
         "evidence/desktop/native-connect-queue-linux-20261119.json",
         "evidence/desktop/native-output-transport-linux-20261119.json",
         "evidence/desktop/native-profiles-dsp-linux-20261119.json",
@@ -3096,6 +3097,7 @@
       ],
       "status": "pass",
       "evidence": [
+        "evidence/desktop/receipt-recovery-preview-linux-20261128.json",
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/native-status-20261122.json",
         "evidence/desktop/configured-sendspin-join-linux-20261126.json",
