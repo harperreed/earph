@@ -19,13 +19,16 @@ pub struct Bridge {
 }
 impl Bridge {
     pub fn new() -> Self {
+        Self::with_script(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/support/session_peer.py"
+        ))
+    }
+    pub fn with_script(script: &str) -> Self {
         let launcher =
             std::env::var_os("EARPH_SENDSPIN_PEER").expect("set pinned offline Python launcher");
         let mut child = Command::new(launcher)
-            .arg(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/support/session_peer.py"
-            ))
+            .arg(script)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

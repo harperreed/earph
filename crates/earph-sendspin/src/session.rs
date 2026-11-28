@@ -1,14 +1,15 @@
 // ABOUTME: Owns ordered encrypted client sessions, pairing, admission, and key rotation.
 // ABOUTME: Emits bounded transport writes without granting clock or native output authority.
+pub use crate::pairing::PairingDigits;
 use crate::{
     message::{
         self, Complete, Direction, Envelope, MessageLimits, Outgoing, Reassembler, ReceiveStamp,
     },
     noise::{self, Category, Credential, Responder},
     pairing::{
-        AbortReason, ActivationError, AttemptId, Candidate, CommitOutcome, FlightAuthorization,
-        FlightPart, GoodbyeReason, PairingClient, PairingContext, PairingEffect, PairingEvent,
-        RecordCatalog, RecordUpdate,
+        AbortReason, ActivationError, AttemptId, Candidate, CodePart, CommitOutcome,
+        FlightAuthorization, FlightPart, GoodbyeReason, PairingClient, PairingContext,
+        PairingEffect, PairingEvent, RecordCatalog, RecordUpdate,
     },
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -273,6 +274,12 @@ impl fmt::Debug for ActivationNotice {
     }
 }
 pub enum SessionEvent {
+    /// Display six ASCII digits until the absolute monotonic deadline in milliseconds.
+    ShowPairingCode(AttemptId, PairingDigits, u64),
+    /// Remove this attempt's display. Terminal transport errors also end the display.
+    ClearPairingCode(AttemptId),
+    /// An unsuccessful setup ended. A fresh operator request may open another connection.
+    PairingCodeAborted(AttemptId),
     Unsent(ApplicationMessage),
     Admission(AdmissionProposal),
     Activated(ActivationNotice),
@@ -285,6 +292,9 @@ pub enum SessionEvent {
 impl fmt::Debug for SessionEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::ShowPairingCode(..) => "SessionEvent::ShowPairingCode([REDACTED])",
+            Self::PairingCodeAborted(_) => "SessionEvent::PairingCodeAborted",
+            Self::ClearPairingCode(_) => "SessionEvent::ClearPairingCode",
             Self::Unsent(_) => "SessionEvent::Unsent([REDACTED])",
             Self::Admission(_) => "SessionEvent::Admission",
             Self::Activated(_) => "SessionEvent::Activated",
@@ -304,6 +314,7 @@ enum Purpose {
     Hello,
     Application,
     TimeProbe,
+    Code(AttemptId, CodePart),
     PairInit(AttemptId),
     PairFinalize(AttemptId),
     PairAbort {
@@ -340,6 +351,9 @@ struct PendingAdmission {
 }
 static OWNER: AtomicU64 = AtomicU64::new(1);
 pub struct ClientSession {
+    code_deadline: Option<u64>,
+    visible_code: Option<AttemptId>,
+    code_abort_reported: bool,
     owner: u64,
     serial: u64,
     admission_serial: u64,
@@ -378,7 +392,35 @@ impl fmt::Debug for ClientSession {
     }
 }
 impl ClientSession {
-    pub fn new(mut config: SessionConfig, now_ms: u64) -> Result<Self, SessionError> {
+    pub fn new(config: SessionConfig, now_ms: u64) -> Result<Self, SessionError> {
+        Self::configured(config, now_ms, None)
+    }
+    /// Opens one roleless digits attempt for the selected connection. Times are absolute monotonic milliseconds.
+    pub fn new_code_setup(
+        config: SessionConfig,
+        now_ms: u64,
+        expires_at_ms: u64,
+    ) -> Result<Self, SessionError> {
+        if expires_at_ms <= now_ms
+            || !config
+                .hello
+                .get("supported_roles")
+                .and_then(Value::as_array)
+                .is_some_and(Vec::is_empty)
+        {
+            return Err(SessionError::Protocol);
+        }
+        Self::configured(
+            config,
+            now_ms,
+            Some(expires_at_ms.min(now_ms.saturating_add(120_000))),
+        )
+    }
+    fn configured(
+        mut config: SessionConfig,
+        now_ms: u64,
+        code_deadline: Option<u64>,
+    ) -> Result<Self, SessionError> {
         let limits = config.limits;
         if config.pairing_psk == noise::SENTINEL
             || config
@@ -409,7 +451,12 @@ impl ClientSession {
         {
             return Err(SessionError::Protocol);
         }
-        hello.insert("supported_pair_methods".into(), json!({"pairing_psk":{}}));
+        let mut methods = json!({"pairing_psk":{}});
+        if code_deadline.is_some() {
+            methods["dynamic_pairing_code"] =
+                json!({"formats":["digits"],"out_channels":["display"]});
+        }
+        hello.insert("supported_pair_methods".into(), methods);
         hello.insert("unpaired_access".into(), json!({"enabled":false}));
         let hello = json!({"type":"client/hello","payload":config.hello});
         if !within_depth(&hello, 1) {
@@ -438,6 +485,9 @@ impl ClientSession {
             purpose: Purpose::Init,
         }]);
         Ok(Self {
+            code_deadline,
+            visible_code: None,
+            code_abort_reported: false,
             owner,
             serial: 0,
             admission_serial: 0,
@@ -645,11 +695,15 @@ impl ClientSession {
             }
             let raw = decode_handshake(&envelope.payload, self.limits.noise)?;
             let credentials = self.credentials();
-            let reply = self
-                .channel
-                .as_mut()
-                .ok_or(SessionError::Protocol)?
-                .receive_handshake(&raw, &credentials)?;
+            let channel = self.channel.as_mut().ok_or(SessionError::Protocol)?;
+            let reply = channel.receive_handshake(&raw, &credentials)?;
+            if self.code_deadline.is_some()
+                && channel
+                    .selection()
+                    .is_none_or(|s| s.category != Category::Sentinel)
+            {
+                return Err(SessionError::Protocol);
+            }
             self.enqueue(
                 TransportKind::Text,
                 handshake_envelope(&reply, self.limits.pending_output_bytes)?,
@@ -691,7 +745,14 @@ impl ClientSession {
                             .map_or(deadline, |existing| existing.min(deadline)),
                     );
                     self.return_unstarted(events);
-                    self.queue.clear();
+                    // A rotation discards unsent old-key controls. Report an abandoned abort here.
+                    let abort = self.queue.drain(..).find_map(|w| match w.purpose {
+                        Purpose::PairAbort { id, .. } => Some(id),
+                        _ => None,
+                    });
+                    if let Some(id) = abort {
+                        self.report_code_abort(id, events);
+                    }
                 } else if self.quiet
                     && (self.pending_channel.is_some()
                         || self.phase == SessionPhase::Active
@@ -726,7 +787,10 @@ impl ClientSession {
             || self.outstanding.as_ref().is_some_and(|w| {
                 matches!(
                     w.purpose,
-                    Purpose::Hello | Purpose::PairFinalize(_) | Purpose::RotationReply
+                    Purpose::Hello
+                        | Purpose::Code(..)
+                        | Purpose::PairFinalize(_)
+                        | Purpose::RotationReply
                 )
             })
             || self
@@ -805,6 +869,12 @@ impl ClientSession {
                 self.protected.clone(),
             )
             .map_err(|_| SessionError::Storage)?;
+            if let Some(deadline) = self.code_deadline {
+                pairing.enable_digits(
+                    channel.handshake_hash().ok_or(SessionError::Protocol)?,
+                    deadline,
+                );
+            }
             pairing
                 .protect(channel.matched_id())
                 .map_err(|_| SessionError::Storage)?;
@@ -828,7 +898,7 @@ impl ClientSession {
             }
             match envelope.kind.as_str() {
                 "server/activate" => self.activation(envelope.payload, message.body, events),
-                "noise/handshake" => self.rotation(envelope.payload),
+                "noise/handshake" => self.rotation(envelope.payload, events),
                 "server/init" | "server/error" | "server/hello" => Err(SessionError::Protocol),
                 "server/pair-finalize" => {
                     self.pair_event(PairingEvent::ServerFinalize(envelope.payload), events)
@@ -837,9 +907,10 @@ impl ClientSession {
                     let reason = parse_abort(&envelope.payload)?;
                     self.pair_event(PairingEvent::RemoteAbort(reason), events)
                 }
-                "server/pair-init" | "server/pair-auth" | "server/pair-confirm" => {
-                    self.pair_event(PairingEvent::UnexpectedPairingMessage, events)
-                }
+                "server/pair-init" | "server/pair-auth" | "server/pair-confirm" => self.pair_event(
+                    PairingEvent::CodeMessage(envelope.kind, envelope.payload),
+                    events,
+                ),
                 kind => {
                     if !matches!(self.phase, SessionPhase::Active) {
                         return Err(SessionError::Protocol);
@@ -867,7 +938,7 @@ impl ClientSession {
         events: &mut Vec<SessionEvent>,
     ) -> Result<(), SessionError> {
         let pairing = self.pairing.as_ref().ok_or(SessionError::Protocol)?;
-        match pairing.validate_activation(&payload) {
+        match pairing.validate_activation(&payload, self.clock) {
             Err(ActivationError::Protocol) => return Err(SessionError::Protocol),
             Err(ActivationError::Goodbye(_)) => {
                 self.phase = SessionPhase::Closing;
@@ -884,7 +955,7 @@ impl ClientSession {
                 return self.pair_event(PairingEvent::Activate(payload), events);
             }
             Ok(checked) => {
-                self.retire_pairing_flight();
+                self.retire_pairing_flight(events);
                 self.admission_serial = self
                     .admission_serial
                     .checked_add(1)
@@ -970,7 +1041,7 @@ impl ClientSession {
         }
         let pairing = self.pairing.as_ref().ok_or(SessionError::Protocol)?;
         let checked = pairing
-            .validate_activation(&payload)
+            .validate_activation(&payload, self.clock)
             .map_err(|_| SessionError::Protocol)?;
         let removed_roles = pairing
             .roles()
@@ -1000,7 +1071,11 @@ impl ClientSession {
         self.drain(&mut events)?;
         Ok(events)
     }
-    fn rotation(&mut self, payload: Value) -> Result<(), SessionError> {
+    fn rotation(
+        &mut self,
+        payload: Value,
+        events: &mut Vec<SessionEvent>,
+    ) -> Result<(), SessionError> {
         if !self.quiet || self.pending_channel.is_some() || self.reassembler.is_assembling() {
             return Err(SessionError::Protocol);
         }
@@ -1018,7 +1093,7 @@ impl ClientSession {
             .ok_or(SessionError::Protocol)?
             .protect(pending.matched_id())
             .map_err(|_| SessionError::Storage)?;
-        self.retire_pairing_flight();
+        self.retire_pairing_flight(events);
         self.pending_channel = Some(pending);
         self.phase = SessionPhase::Quiet;
         self.enqueue(
@@ -1081,6 +1156,10 @@ impl ClientSession {
                             | "client/init"
                             | "client/hello"
                             | "client/pair-init"
+                            | "client/pair-auth"
+                            | "client/pair-confirm"
+                            | "client/pair-retry"
+                            | "client/pair-pending"
                             | "client/pair-finalize"
                             | "pair/abort"
                     )
@@ -1196,6 +1275,14 @@ impl ClientSession {
                 let Some(queued) = self.queue.pop_front() else {
                     return Ok(None);
                 };
+                if let Purpose::Code(id, part) = queued.purpose
+                    && !self
+                        .pairing
+                        .as_ref()
+                        .is_some_and(|p| p.can_write_code(id, part, now))
+                {
+                    continue;
+                }
                 let flight = match queued.purpose {
                     Purpose::PairInit(id) => Some((id, FlightPart::Init)),
                     Purpose::PairFinalize(id) => Some((id, FlightPart::Finalize)),
@@ -1318,6 +1405,13 @@ impl ClientSession {
                 Purpose::Init => self.phase = SessionPhase::AwaitServerInit,
                 Purpose::InitialReply => self.phase = SessionPhase::AwaitServerHello,
                 Purpose::Hello => self.phase = SessionPhase::AwaitInitialActivation,
+                Purpose::Code(id, part) => {
+                    self.pairing
+                        .as_mut()
+                        .ok_or(SessionError::Protocol)?
+                        .code_sent(id, part, now)
+                        .map_err(|_| SessionError::Protocol)?;
+                }
                 Purpose::PairInit(id) => {
                     self.pair_event(PairingEvent::PairingInitSent(id, now), &mut events)?;
                 }
@@ -1363,7 +1457,8 @@ impl ClientSession {
                     events.push(SessionEvent::Closed);
                     return Ok(events);
                 }
-                Purpose::Application | Purpose::TimeProbe | Purpose::PairAbort { .. } => {}
+                Purpose::PairAbort { id, .. } => self.report_code_abort(id, &mut events),
+                Purpose::Application | Purpose::TimeProbe => {}
             }
         }
         self.drain(&mut events)?;
@@ -1372,6 +1467,9 @@ impl ClientSession {
     fn prune_queued_pairing(&mut self) {
         let pairing = self.pairing.as_ref();
         self.queue.retain(|queued| match queued.purpose {
+            Purpose::Code(id, part) => {
+                pairing.is_some_and(|p| p.can_write_code(id, part, self.clock))
+            }
             Purpose::PairInit(id) => {
                 pairing.is_some_and(|p| p.queued_write_is_current(id, FlightPart::Init))
             }
@@ -1381,11 +1479,34 @@ impl ClientSession {
             _ => true,
         });
     }
-    fn retire_pairing_flight(&mut self) {
-        if let Some(pairing) = &mut self.pairing {
-            pairing.retire_unacknowledged_attempt();
+    fn clear_retired_code(&mut self, events: &mut Vec<SessionEvent>) {
+        if let Some(id) = self.visible_code
+            && self
+                .pairing
+                .as_ref()
+                .and_then(PairingClient::displayed_code)
+                != Some(id)
+        {
+            self.visible_code = None;
+            events.push(SessionEvent::ClearPairingCode(id));
         }
+    }
+    fn retire_pairing_flight(&mut self, events: &mut Vec<SessionEvent>) {
+        let retired = self
+            .pairing
+            .as_mut()
+            .and_then(PairingClient::retire_unacknowledged_attempt);
         self.prune_queued_pairing();
+        self.clear_retired_code(events);
+        if let Some(id) = retired {
+            self.report_code_abort(id, events);
+        }
+    }
+    fn report_code_abort(&mut self, id: AttemptId, events: &mut Vec<SessionEvent>) {
+        if self.code_deadline.is_some() && !self.code_abort_reported {
+            self.code_abort_reported = true;
+            events.push(SessionEvent::PairingCodeAborted(id));
+        }
     }
     fn pair_event(
         &mut self,
@@ -1405,8 +1526,27 @@ impl ClientSession {
         events: &mut Vec<SessionEvent>,
     ) -> Result<(), SessionError> {
         self.prune_queued_pairing();
+        self.clear_retired_code(events);
         for effect in effects {
             match effect {
+                PairingEffect::CodeAborted(id) => self.report_code_abort(id, events),
+                PairingEffect::ShowCode(id, digits, deadline) => {
+                    self.visible_code = Some(id);
+                    events.push(SessionEvent::ShowPairingCode(id, digits, deadline));
+                }
+                PairingEffect::CodeWrite(id, part, payload) => {
+                    let (kind, purpose) = match part {
+                        CodePart::Init => ("client/pair-init", Purpose::Code(id, part)),
+                        CodePart::Auth => ("client/pair-auth", Purpose::Code(id, part)),
+                        CodePart::Confirm => ("client/pair-confirm", Purpose::Code(id, part)),
+                        CodePart::Finalize => ("client/pair-finalize", Purpose::PairFinalize(id)),
+                    };
+                    self.enqueue(
+                        TransportKind::Binary,
+                        message::encode(kind, payload.0, self.limits.pending_output_bytes)?,
+                        purpose,
+                    )?;
+                }
                 PairingEffect::RequestCandidate(id) => {
                     events.push(SessionEvent::RequestCandidate(id))
                 }
