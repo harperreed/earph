@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# ABOUTME: Measures warmed HTTP FLAC rendering against real private HTTP and ALSA file output.
+# ABOUTME: Run inside a test-owned private Linux network, or pass its test runner as the third argument.
+set -euo pipefail
+if (( $# != 2 && $# != 3 )); then
+    echo "usage: qualify GIT_REVISION NEW_DIRECTORY [ISOLATED_TEST_RUNNER]" >&2
+    exit 2
+fi
+umask 077
+fixture=$(cd "$(dirname "$0")" && pwd)
+revision=$(git rev-parse "$1^{commit}")
+mkdir "$2"
+out=$(cd "$2" && pwd)
+mkdir "$out/source"
+git archive "$revision" | tar -xf - -C "$out/source"
+"$fixture/instrument" "$out/source"
+cd "$out/source"
+mkdir -p target
+find crates build_support -name '*.rs' -exec touch {} +
+rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib crates/earph-engine/tests/support/allocations.rs -o "$out/libearph_step_allocations.rlib"
+export EARPH_STEP_ALLOCATOR="$out/libearph_step_allocations.rlib"
+cat > "$out/wrapper" <<'WRAPPER'
+#!/usr/bin/env bash
+set -eu
+if [[ " $* " == *" --crate-name earph_engine "* ]]; then
+    exec "$@" --extern "earph_step_allocations=$EARPH_STEP_ALLOCATOR"
+fi
+exec "$@" -L "dependency=$(dirname "$EARPH_STEP_ALLOCATOR")"
+WRAPPER
+chmod 700 "$out/wrapper"
+export RUSTC_WRAPPER="$out/wrapper"
+cargo test --offline --locked -p earph-engine --lib --no-run --message-format=json > "$out/build.jsonl" 2> "$out/build.log"
+binary=$(jq -r 'select(.target.name=="earph_engine" and .executable != null)|.executable' "$out/build.jsonl")
+runner=()
+if (( $# == 3 )); then
+    runner=("$3")
+fi
+"${runner[@]}" "$binary" --exact host::renderer_ownership::playing_http_flac_defers_while_authority_is_held_and_delivers_every_frame > "$out/owner.log" 2>&1
+# An external runner must expose this archived source at its original absolute path.
+# Its generated target directory must be visible at source/target after it exits.
+report=$(find target/renderer-worker -path '*/resume/heap.json' -print -quit)
+test -s "$report"
+cp "$report" "$out/counts.json"
+jq -e 'length == 4 and (map(.frames) | add) == 65473 and (.[1].steps + .[3].steps > 0) and (.[2].steps + .[3].steps == 17)' "$out/counts.json" > /dev/null
+if ! jq -e 'all(.[]; .allocations == 0 and .frees == 0)' "$out/counts.json" > /dev/null; then
+    echo "Warmed HTTP playback used the Rust heap. See $out/counts.json." >&2
+    exit 1
+fi
+echo "Warmed HTTP playback: 65,473 frames, zero Rust allocations and frees. See $out/counts.json."
