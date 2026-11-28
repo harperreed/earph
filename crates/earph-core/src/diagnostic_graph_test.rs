@@ -34,6 +34,8 @@ pub struct GraphPlaybackTestResult {
     pub fixture_sha256: ProfileObjectHash,
     pub compiled_graph_sha256: ProfileObjectHash,
     pub producer_build: std::sync::Arc<RunningBuildProvenance>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub producer_environment: Option<DiagnosticEnvironment>,
     pub fixture_frames: u64,
     pub output_frames: u64,
     pub capture_sha256: ProfileObjectHash,
@@ -56,6 +58,7 @@ impl GraphPlaybackTestResult {
     pub fn validate(&self) -> Result<(), EngineError> {
         self.producer_build.validate_for_engine()?;
         if self.schema_version != 1
+            || self.producer_environment.is_some_and(|env| !env.valid())
             || self.fixture_sha256.as_str()
                 != "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a"
             || self.outcome != self.observed_outcome()

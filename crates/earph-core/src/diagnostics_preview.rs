@@ -200,7 +200,7 @@ impl DiagnosticEnvironment {
                 .then_some(UnavailableReason::NotObserved),
         }
     }
-    fn valid(&self) -> bool {
+    pub(super) fn valid(&self) -> bool {
         match self.os_release_unavailable_reason {
             None => self.os_release.is_some(),
             Some(UnavailableReason::NotObserved) => self.os_release.is_none(),
