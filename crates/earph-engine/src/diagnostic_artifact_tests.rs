@@ -46,7 +46,13 @@ fn command(s: &Session, id: &str, payload: Command) -> CommandEnvelope {
     }
 }
 fn export(s: &mut Session, directory: &Path) -> Arc<DiagnosticWorkRequest> {
-    let c = command(s, "preview", Command::DiagnosticsPreview {});
+    let c = command(
+        s,
+        "preview",
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
+    );
     let r = s.submit(c);
     let Some(QueryResult::DiagnosticPreview(p)) = r.result else {
         panic!("actual preview")

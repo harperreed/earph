@@ -35,6 +35,7 @@ struct ListenerActionsTests {
         store.connectAutomatically()
         do {
             try checkOutput(store, uid: uid)
+            try checkDiagnosticExport(store)
             try checkProfileWindow(store)
             try checkOwnerRecovery(store)
         } catch {
@@ -43,6 +44,43 @@ struct ListenerActionsTests {
         }
         try close(store)
         print("PASS native launch discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", silent default selection and restored output settings"))
+    }
+
+    @MainActor
+    static func checkDiagnosticExport(_ store: ControllerStore) throws {
+        let snapshot = try wait(store) { $0.flag("control_edit_available") }
+        try require(!snapshot.root["diagnostics"]["include_playback_test"].bool, "A new report must start with no attachment.")
+        func select(_ snapshot: NativeSnapshot, path: String? = nil) {
+            var fields: [String: JSONValue] = ["enabled": .bool(true), "owner": snapshot.state["owner_id"],
+                "selection_revision": snapshot.root["diagnostics"]["selection_revision"]]
+            if let path { fields["path"] = .string(path) }
+            store.send("diagnostic_playback_test", fields: fields, captured: snapshot)
+        }
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("fixtures/playback-test.json")
+        let expected = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
+        let destination = URL(fileURLWithPath: store.runtime).deletingLastPathComponent().appendingPathComponent("diagnostic-report")
+        store.send("diagnostic_destination", fields: ["directory": .string(destination.path)])
+        select(snapshot)
+        let enabled = try wait(store) { $0.root["diagnostics"]["include_playback_test"].bool }
+        select(enabled, path: fixture.path)
+        let loaded = try wait(store) { $0.root["diagnostics"]["playback_test"] == expected && $0.flag("diagnostic_read_available") }
+        NativeActions(store: store, snapshot: loaded).command("diagnostic_action", method: "diagnostics.preview",
+                                                             fields: ["playback_test": expected])
+        let preview = try wait(store) { $0.root["diagnostics"]["preview"] != .null }
+        let report = preview.root["diagnostics"]["preview"]["report"]
+        guard let bytes = report["bytes"].string.map({ Data($0.utf8) }) else { throw DraftError.invalid("Missing diagnostic preview bytes.") }
+        let bundle = try JSONDecoder().decode(JSONValue.self, from: bytes)
+        try require(bundle["test_inventory"]["reviewed_offline_render"] == expected, "Preview must show the selected playback result.")
+        store.send("review_diagnostic_preview", captured: preview)
+        let reviewed = try wait(store) { $0.flag("diagnostic_preview_reviewed") }
+        NativeActions(store: store, snapshot: reviewed).command("diagnostic_action", method: "diagnostics.export",
+            fields: ["directory": .string(destination.path), "expected_sha256": report["sha256"]])
+        let fresh = try wait(store) {
+            !$0.root["diagnostics"]["include_playback_test"].bool && $0.root["diagnostics"]["preview_available"].bool
+                && FileManager.default.fileExists(atPath: destination.appendingPathComponent("manifest.json").path)
+        }
+        let saved = try Data(contentsOf: destination.appendingPathComponent("diagnostics.json"))
+        try require(saved == bytes && !fresh.flag("diagnostic_preview_reviewed"), "Export must save the exact reviewed bytes and consume the attachment.")
     }
 
     @MainActor

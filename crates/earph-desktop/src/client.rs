@@ -253,7 +253,7 @@ impl Request {
                 | Command::FixedArmingGet {}
                 | Command::MetricsGet {}
                 | Command::EventsGet { .. }
-                | Command::DiagnosticsPreview {}
+                | Command::DiagnosticsPreview { .. }
         )
     }
 }
@@ -365,9 +365,16 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                 && value.validate_cursor(cursor.as_ref()).is_ok()
                 && diagnostic_target_matches(&value.binding, envelope)
         }
-        (Command::DiagnosticsPreview {}, Some(ResultView::DiagnosticPreview(value))) => {
+        (
+            Command::DiagnosticsPreview { playback_test },
+            Some(ResultView::DiagnosticPreview(value)),
+        ) => {
             receipt.status == ReplyStatus::Applied
                 && diagnostic_target_matches(&value.binding, envelope)
+                && earph_core::diagnostics::DiagnosticBundle::decode(value.report.bytes.as_bytes())
+                    .is_ok_and(|bundle| {
+                        bundle.test_inventory.playback_test() == playback_test.as_deref()
+                    })
         }
         (payload, _) if payload.is_diagnostic() => {
             receipt.status != ReplyStatus::Applied && receipt.result.is_none()

@@ -24,7 +24,13 @@ fn command(owner: &Session, id: &str, payload: Command) -> CommandEnvelope {
     }
 }
 fn preview(owner: &mut Session) -> earph_core::profiles::ProfileObjectHash {
-    let request = command(owner, "preview", Command::DiagnosticsPreview {});
+    let request = command(
+        owner,
+        "preview",
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
+    );
     let Some(QueryResult::DiagnosticPreview(preview)) = owner.submit(request).result else {
         panic!("actual Core preview")
     };

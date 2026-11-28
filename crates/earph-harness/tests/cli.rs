@@ -34,6 +34,19 @@ fn renderer_consumes_real_payload_and_keeps_capture_on_backend_failure() {
         std::fs::read(output_dir.join("capture.pcm")).unwrap(),
         original
     );
+    let read_test = |directory: &std::path::Path| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(directory.join("playback-test.json")).unwrap())
+            .unwrap()
+    };
+    let passed = read_test(&output_dir);
+    assert_eq!(passed["outcome"], "passed");
+    assert_eq!(passed["fixture_sha256"], document["payload_sha256"]);
+    assert_eq!(passed["capture_sha256"], passed["fixture_sha256"]);
+    assert_eq!(
+        passed["harness_inputs_sha256"],
+        earph_harness::build_provenance()["source_inputs_sha256"]
+    );
+    assert_eq!(passed["format"], document["spec"]["format"]);
     let schedule = temporary.0.join("faults.json");
     std::fs::write(
         &schedule,
@@ -59,6 +72,56 @@ fn renderer_consumes_real_payload_and_keeps_capture_on_backend_failure() {
         serde_json::from_slice(&std::fs::read(failed.join("report.json")).unwrap()).unwrap();
     assert_eq!(report["status"], "fail");
     assert_eq!(report["output_frames"], 7);
+    let partial = read_test(&failed);
+    assert_eq!(partial["outcome"]["failed"], "OUTPUT_FAULT");
+    assert_eq!(partial["output_frames"], report["output_frames"]);
+    assert_eq!(partial["decoded_frames"], report["decoded_frames"]);
+    assert_eq!(
+        partial["capture_sha256"],
+        earph_harness::sha256(&original[..42])
+    );
+    assert_ne!(
+        partial["fault_schedule_sha256"],
+        passed["fault_schedule_sha256"]
+    );
+    let mut session = earph_core::session::Session::new(
+        earph_core::ids::ZoneId::new("test-zone").unwrap(),
+        Default::default(),
+    );
+    let command: earph_core::control::CommandEnvelope = serde_json::from_value(serde_json::json!({
+        "schema_version":1, "request_id":"test-preview", "zone_id":"test-zone", "owner_id":null, "session_id":null,"expected_revision":null,
+        "payload":{"method":"diagnostics.preview","playback_test":partial}
+    })).unwrap();
+    let reply = serde_json::to_value(session.submit(command)).unwrap();
+    let bundle: serde_json::Value = serde_json::from_str(
+        reply["result"]["value"]["report"]["bytes"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(bundle["test_inventory"]["reviewed_offline_render"], partial);
+    assert_eq!(bundle["reproduction"], "incomplete");
+
+    let make_command = |test: serde_json::Value| serde_json::json!({"method":"diagnostics.preview","playback_test":test});
+    let mut extra_field = partial.clone();
+    extra_field["track_path"] = serde_json::json!("/private/music");
+    assert!(
+        serde_json::from_value::<earph_core::control::Command>(make_command(extra_field)).is_err()
+    );
+    let mut invalid = passed.clone();
+    invalid["output_frames"] = serde_json::json!(0);
+    assert!(
+        serde_json::from_value::<earph_core::diagnostics::PlaybackTestResult>(invalid)
+            .unwrap()
+            .validate()
+            .is_err()
+    );
+    let mut malformed_digest = partial.clone();
+    malformed_digest["capture_sha256"] = serde_json::json!("some local file");
+    assert!(
+        serde_json::from_value::<earph_core::control::Command>(make_command(malformed_digest))
+            .is_err()
+    );
     let response: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(response["error"]["code"], "OUTPUT_FAULT");
 }

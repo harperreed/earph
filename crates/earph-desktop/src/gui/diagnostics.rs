@@ -15,6 +15,11 @@ pub(super) struct Views {
     pub events: Option<(RequestId, Arc<EventsRead>)>,
     pub preview: Option<(RequestId, Arc<PreviewRead>)>,
     pub directory: String,
+    pub include_playback_test: bool,
+    pub selection_revision: u64,
+    pub playback_test: Option<Box<PlaybackTestResult>>,
+    pub pending_preview: Option<RequestId>,
+    playback_test_path: String,
     inspection_sha256: String,
     after_sequence: String,
     reviewed: Option<(RequestId, String)>,
@@ -26,8 +31,17 @@ impl Views {
         self.fixed_arming = None;
         self.metrics = None;
         self.events = None;
-        self.begin_preview();
+        self.select_playback_test(false);
         self.after_sequence.clear();
+    }
+    pub fn select_playback_test(&mut self, enabled: bool) {
+        self.begin_preview();
+        self.selection_revision += 1;
+        self.include_playback_test = enabled;
+        self.playback_test = None;
+        if !enabled {
+            self.playback_test_path.clear();
+        }
     }
     pub fn clear_arming(&mut self) {
         self.fixed_arming = None;
@@ -39,8 +53,25 @@ impl Views {
             .map(|read| read.report)
     }
     pub fn begin_preview(&mut self) {
+        self.pending_preview = None;
         self.preview = None;
         self.reviewed = None;
+    }
+    pub fn finish_preview(&mut self, id: &RequestId) -> bool {
+        self.pending_preview
+            .take_if(|current| current == id)
+            .is_some()
+    }
+    pub fn preview_available(&self) -> bool {
+        !self.include_playback_test || self.playback_test.is_some()
+    }
+    pub fn preview_command(&self) -> Result<Command, String> {
+        if !self.preview_available() {
+            return Err("Choose a playback-test.json result or turn off the attachment".into());
+        }
+        Ok(Command::DiagnosticsPreview {
+            playback_test: self.playback_test.clone(),
+        })
     }
     pub fn set_destination(&mut self, directory: String) -> bool {
         if self.directory == directory {
@@ -123,7 +154,7 @@ impl Views {
             (Command::EventsGet { .. }, ResultView::Events(value)) => {
                 self.events = Some((id, value))
             }
-            (Command::DiagnosticsPreview {}, ResultView::DiagnosticPreview(value)) => {
+            (Command::DiagnosticsPreview { .. }, ResultView::DiagnosticPreview(value)) => {
                 self.reviewed = None;
                 self.preview = Some((id, value));
             }
@@ -131,6 +162,24 @@ impl Views {
         }
         Ok(())
     }
+}
+
+pub(super) fn read_playback_test(
+    path: String,
+) -> Result<super::profile_files::LocalFileWorker<Box<PlaybackTestResult>>, String> {
+    super::profile_files::LocalFileWorker::start("playback test result", move |cancel| {
+        super::profile_files::check(cancel)?;
+        let bytes =
+            earph_media::correction_text::read_correction_file(std::path::Path::new(&path), 4096)
+                .map_err(|_| "Choose a regular playback-test.json result no larger than 4 KiB")?;
+        let result: PlaybackTestResult = serde_json::from_slice(&bytes)
+            .map_err(|_| "This file does not contain an Earph playback test result")?;
+        result
+            .validate()
+            .map_err(|_| "This playback test result has inconsistent measurements")?;
+        super::profile_files::check(cancel)?;
+        Ok(Box::new(result))
+    })
 }
 
 fn arming_matches(binding: &DiagnosticBinding, state: &StateView) -> bool {
@@ -167,10 +216,6 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
             ("Read diagnostic signal path", Command::SignalPathGet {}),
             ("Read diagnostic metrics", Command::MetricsGet {}),
             ("Read event recovery", Command::EventsGet { cursor: None }),
-            (
-                "Capture redacted diagnostic preview",
-                Command::DiagnosticsPreview {},
-            ),
         ] {
             if ui
                 .add_enabled(available, egui::Button::new(label))
@@ -234,6 +279,57 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
     }
     ui.separator();
     ui.heading("Redacted diagnostic artifact");
+    let mut include = controller.diagnostics.include_playback_test;
+    if ui
+        .checkbox(&mut include, "Include a playback test result")
+        .changed()
+    {
+        controller.handle(UiIntent::DiagnosticPlaybackTest {
+            enabled: include,
+            path: None,
+        });
+    }
+    if include {
+        let mut path = controller.diagnostics.playback_test_path.clone();
+        field(
+            ui,
+            "Playback test result file",
+            "diagnostic-playback-test",
+            &mut path,
+            1024,
+        );
+        if path != controller.diagnostics.playback_test_path {
+            controller.handle(UiIntent::DiagnosticPlaybackTest {
+                enabled: true,
+                path: None,
+            });
+            controller.diagnostics.playback_test_path = path.clone();
+        }
+        if ui
+            .add_enabled(
+                available && !path.is_empty(),
+                egui::Button::new("Load playback-test.json"),
+            )
+            .clicked()
+        {
+            controller.handle(UiIntent::DiagnosticPlaybackTest {
+                enabled: true,
+                path: Some(path),
+            });
+        }
+        if let Some(result) = &controller.diagnostics.playback_test {
+            ui.monospace(serde_json::to_string_pretty(result).expect("typed playback test"));
+        }
+    }
+    if ui
+        .add_enabled(
+            available && controller.diagnostic_preview_available(),
+            egui::Button::new("Capture redacted diagnostic preview"),
+        )
+        .clicked()
+    {
+        command = controller.diagnostics.preview_command().ok();
+    }
     let mut directory = controller.diagnostics.directory.clone();
     field(
         ui,
@@ -705,6 +801,7 @@ fn preview(ui: &mut egui::Ui, read: &PreviewRead) {
         };
         let inventory = match bundle.test_inventory {
             TestInventory::NotAttached => "not attached",
+            TestInventory::ReviewedOfflineRender(_) => "selected offline playback test",
         };
         ui.label(format!(
             "Evidence coverage: {coverage}; test inventory: {inventory}"
@@ -990,7 +1087,12 @@ mod tests {
             ("path", Command::SignalPathGet {}),
             ("metrics", Command::MetricsGet {}),
             ("events", Command::EventsGet { cursor: None }),
-            ("preview", Command::DiagnosticsPreview {}),
+            (
+                "preview",
+                Command::DiagnosticsPreview {
+                    playback_test: None,
+                },
+            ),
         ] {
             let (id, basis, result) = observe(&mut session, id, command.clone());
             gui.diagnostics.adopt(id, &command, result, &basis).unwrap();
@@ -1050,10 +1152,25 @@ mod tests {
     }
 
     #[test]
+    fn a_superseded_preview_reply_preserves_the_current_request() {
+        let mut views = Views::default();
+        let old = RequestId::new("before-selection").unwrap();
+        let current = RequestId::new("after-selection").unwrap();
+        views.pending_preview = Some(old.clone());
+        views.select_playback_test(false);
+        views.pending_preview = Some(current.clone());
+        assert!(!views.finish_preview(&old));
+        assert!(views.finish_preview(&current));
+        assert!(!views.finish_preview(&current));
+    }
+
+    #[test]
     fn review_binds_the_exact_preview_destination_and_owner_without_automatic_recapture() {
         let mut session = owner();
         let mut views = Views::default();
-        let command = Command::DiagnosticsPreview {};
+        let command = Command::DiagnosticsPreview {
+            playback_test: None,
+        };
         let (id, basis, result) = observe(&mut session, "first-preview", command.clone());
         views.adopt(id, &command, result, &basis).unwrap();
         views.set_destination("/owned/diagnostics-first".into());
@@ -1160,7 +1277,9 @@ mod tests {
         let (_, _, preview) = observe(
             &mut session,
             "artifact-preview",
-            Command::DiagnosticsPreview {},
+            Command::DiagnosticsPreview {
+                playback_test: None,
+            },
         );
         let ResultView::DiagnosticPreview(preview) = preview else {
             panic!("preview")
@@ -1213,7 +1332,9 @@ mod tests {
         let (_, _, preview) = observe(
             &mut session,
             "stable-preview",
-            Command::DiagnosticsPreview {},
+            Command::DiagnosticsPreview {
+                playback_test: None,
+            },
         );
         let ResultView::DiagnosticPreview(preview) = preview else {
             panic!("preview")

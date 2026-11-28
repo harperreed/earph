@@ -432,6 +432,115 @@ fn review_actions_require_the_context_that_the_person_saw() {
 }
 
 #[test]
+fn playback_test_selection_invalidates_diagnostic_review() {
+    let owner = Owner::start();
+    let controller = NativeController::new();
+    let initial = attach(&controller, &owner);
+    assert_eq!(initial["diagnostics"]["include_playback_test"], false);
+    use std::os::unix::fs::DirBuilderExt;
+    let parent = std::env::temp_dir().join(unique());
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&parent)
+        .unwrap();
+    let destination = parent.canonicalize().unwrap().join("reviewed-export");
+    send(
+        &controller,
+        json!({"version":1,"kind":"diagnostic_destination","directory":destination}),
+    );
+    let first = diagnostic_preview(&controller);
+    let reviewed = send(
+        &controller,
+        json!({"version":1,"kind":"review_diagnostic_preview","basis_token":first["basis_token"]}),
+    );
+    assert_eq!(reviewed["diagnostics"]["reviewed"], true);
+    let selection = |snapshot: &Value, enabled: bool, path: Option<&std::path::Path>| {
+        json!({
+            "version":1, "kind":"diagnostic_playback_test", "owner":snapshot["state"]["owner_id"],
+            "selection_revision":snapshot["diagnostics"]["selection_revision"], "enabled":enabled, "path":path
+        })
+    };
+    let empty = send(&controller, selection(&reviewed, true, None));
+    assert!(empty["diagnostics"]["preview"].is_null());
+    assert_eq!(empty["diagnostics"]["reviewed"], false);
+    assert_eq!(empty["diagnostics"]["preview_available"], false);
+
+    let path = parent.join("playback-test.json");
+    std::fs::write(&path, r#"{"private_note":"omit this"}"#).unwrap();
+    let invalid = send(&controller, selection(&empty, true, Some(&path)));
+    assert_eq!(invalid["diagnostics"]["preview_available"], false);
+    assert!(!invalid.to_string().contains("omit this"));
+    let rejected = wait(&controller, |s| {
+        s["error"]
+            .as_str()
+            .is_some_and(|message| message.contains("Earph playback test result"))
+    });
+    assert!(!rejected.to_string().contains("omit this"));
+
+    let result: Value = serde_json::from_str(include_str!(
+        "../../../macos/Tests/fixtures/playback-test.json"
+    ))
+    .unwrap();
+    std::fs::write(&path, result.to_string()).unwrap();
+    send(&controller, selection(&rejected, true, Some(&path)));
+    let loaded = wait(&controller, |s| {
+        s["diagnostics"]["preview_available"] == true
+    });
+    assert_eq!(loaded["diagnostics"]["playback_test"], result);
+    let stale_picker = selection(&loaded, true, Some(&path));
+    let mut other_owner = stale_picker.clone();
+    other_owner["owner"] = json!("different-owner");
+    assert!(controller.send(other_owner.to_string()).is_err());
+    send(
+        &controller,
+        json!({"version":1,"kind":"diagnostic_action","basis_token":loaded["basis_token"],
+        "command":{"method":"diagnostics.preview","playback_test":result}}),
+    );
+    let preview = wait(&controller, |s| !s["diagnostics"]["preview"].is_null());
+    let report = &preview["diagnostics"]["preview"]["report"];
+    let bytes = report["bytes"].as_str().unwrap();
+    let bundle: Value = serde_json::from_str(bytes).unwrap();
+    assert_eq!(bundle["test_inventory"]["reviewed_offline_render"], result);
+    assert!(!bytes.contains(path.to_str().unwrap()));
+    assert!(!destination.exists());
+    let reviewed = send(
+        &controller,
+        json!({"version":1,"kind":"review_diagnostic_preview","basis_token":preview["basis_token"]}),
+    );
+    send(
+        &controller,
+        json!({"version":1,"kind":"diagnostic_action","basis_token":reviewed["basis_token"],"command":{
+        "method":"diagnostics.export","directory":destination,"expected_sha256":report["sha256"]}}),
+    );
+    wait(&controller, |_| destination.join("manifest.json").exists());
+    assert_eq!(
+        std::fs::read(destination.join("diagnostics.json")).unwrap(),
+        bytes.as_bytes()
+    );
+    let disabled = wait(&controller, |s| {
+        s["diagnostics"]["preview_available"] == true
+    });
+    assert_eq!(disabled["diagnostics"]["include_playback_test"], false);
+    assert_eq!(disabled["diagnostics"]["preview_available"], true);
+    assert!(disabled["diagnostics"]["playback_test"].is_null());
+    assert!(disabled["diagnostics"]["preview"].is_null());
+    assert_eq!(disabled["diagnostics"]["reviewed"], false);
+    assert!(controller.send(stale_picker.to_string()).is_err());
+    assert_eq!(
+        value(&controller)["diagnostics"]["include_playback_test"],
+        false
+    );
+    let next = diagnostic_preview(&controller);
+    let next_bytes = next["diagnostics"]["preview"]["report"]["bytes"]
+        .as_str()
+        .unwrap();
+    let next_bundle: Value = serde_json::from_str(next_bytes).unwrap();
+    assert_eq!(next_bundle["test_inventory"], "not_attached");
+    send(&controller, json!({"version":1,"kind":"close_controller"}));
+    wait(&controller, |s| s["flags"]["ready_to_close"] == true);
+}
+
+#[test]
 fn diagnostic_review_uses_the_rendered_preview_and_destination() {
     let owner = Owner::start();
     let controller = NativeController::new();

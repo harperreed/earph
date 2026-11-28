@@ -124,11 +124,40 @@ struct ListenerViewTests {
         guard try recognizedText(in: detail).contains(where: { $0.string.contains("Clipping detected") }) else {
             throw ListenerViewCheck.missingLabel("Clipping detected in the signal report")
         }
+        try verifyPlaybackTestControls(store: store, window: window)
         var closed = false
         store.close { closed = true }
         let deadline = Date().addingTimeInterval(5)
         while !closed && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
         guard closed else { throw ListenerViewCheck.closeTimeout }
         print("PASS listener shows the recorded track, native controls and a failed file’s reason")
+    }
+
+    @MainActor
+    private static func verifyPlaybackTestControls(store: ControllerStore, window: NSWindow) throws {
+        func view(result: JSONValue?) throws -> DiagnosticExportView {
+            let snapshot = try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "state": .object(["owner_id": .string("view-owner")]),
+                "flags": .object(["connected": .bool(true), "diagnostic_read_available": .bool(true)]),
+                "diagnostics": .object(["include_playback_test": .bool(result != nil),
+                                        "playback_test": result ?? .null, "preview_available": .bool(true)])
+            ]).encoded())
+            return DiagnosticExportView(store: store, actions: NativeActions(store: store, snapshot: snapshot))
+        }
+        let hosting = NSHostingView(rootView: try view(result: nil))
+        window.contentView = hosting
+        window.setContentSize(NSSize(width: 680, height: 540))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let empty = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard empty.contains("Include a playback test result"), !empty.contains("Choose playback-test") else {
+            throw ListenerViewCheck.missingLabel("Optional playback test controls: \(empty)")
+        }
+        hosting.rootView = try view(result: .object(["outcome": .object(["failed": .string("OUTPUT_FAULT")]),
+            "output_frames": .uint(17), "fixture_frames": .uint(32)]))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let loaded = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard loaded.contains("Choose playback-test"), loaded.contains("Failed"), loaded.contains("17 of 32 frames") else {
+            throw ListenerViewCheck.missingLabel("Selected test result and frame counts: \(loaded)")
+        }
     }
 }

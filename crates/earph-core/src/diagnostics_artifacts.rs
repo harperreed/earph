@@ -307,6 +307,7 @@ impl DiagnosticArtifactManifest {
         })
     }
     pub fn validate(&self) -> Result<(), EngineError> {
+        self.test_inventory.validate()?;
         self.running_build.validate_for_engine()?;
         if self.schema_version != 1
             || self.policy_version != 1
