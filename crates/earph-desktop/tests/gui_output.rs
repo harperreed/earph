@@ -373,6 +373,20 @@ fn rejected_start_does_not_approve_unmute_raise_gain_or_enable_takeover() {
                     && r.presentation == Presentation::Rejected
             })
     });
+    let rejected = gui
+        .receipts()
+        .find(|r| matches!(r.request.envelope().payload, Command::Start { .. }))
+        .unwrap();
+    let Some(Ok(earph_desktop::Reply::Receipt(receipt))) = &rejected.outcome else {
+        panic!("missing playback receipt");
+    };
+    let reason = &receipt.error.as_ref().unwrap().message;
+    assert!(
+        gui.error()
+            .is_some_and(|visible| visible.contains(reason.as_str())),
+        "the player hid the owner's reason {reason:?} in {:?}",
+        gui.error()
+    );
     assert!(owner.state().muted && !owner.state().output_consented);
     assert_eq!(owner.state().software_gain_db, gain);
     assert!(owner.state().source.is_none() && owner.state().playback.is_none());
