@@ -464,7 +464,6 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
-        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/engine-retirement-linux-20261121.json",
@@ -1222,7 +1221,6 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
-        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
@@ -2493,7 +2491,6 @@
       ],
       "status": "partial",
       "evidence": [
-        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/pcm-packet-boundary-20261124.json",

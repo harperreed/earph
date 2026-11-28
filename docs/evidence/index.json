@@ -828,10 +828,6 @@
     ],
     "PLAY-07": [
       {
-        "record": "docs/evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
-        "scope": "scoped"
-      },
-      {
         "record": "docs/evidence/dsd/software-linux-20261120.json",
         "scope": "scoped"
       },
@@ -1839,10 +1835,6 @@
       }
     ],
     "SAFE-04": [
-      {
-        "record": "docs/evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
-        "scope": "scoped"
-      },
       {
         "record": "docs/evidence/dsd/software-linux-20261120.json",
         "scope": "scoped"
@@ -3505,10 +3497,6 @@
       }
     ],
     "AC-13": [
-      {
-        "record": "docs/evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
-        "scope": "scoped"
-      },
       {
         "record": "docs/evidence/dsd/software-linux-20261120.json",
         "scope": "scoped"
