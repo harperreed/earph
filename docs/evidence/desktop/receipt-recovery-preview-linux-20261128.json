@@ -52,6 +52,16 @@
     "setup": "The extracted Linux player displayed a code. Cancelling cleared it. The real server confirmed there was no pairing record.",
     "join": "The player displayed a fresh six-digit code. The server accepted it. The player cleared the digits and joined the authenticated server.",
     "observation_sha256": "17bb93e42d06704ed513609113112a2a945459bb20f011440d53c1660009617e",
-    "related_cases": "music-assistant-code-linux-20261128.json also exercises wrong and expired codes with the server setup form."
+    "setup_form": {
+      "server_record_by_case": {
+        "cancel": false,
+        "wrong": false,
+        "expire": false,
+        "pair": true
+      },
+      "expiry_timeout_seconds": 8,
+      "results": "The extracted command and credential helper used the server setup form. Only the correct current code created a pairing record. Both peers cleared or discarded the other attempts.",
+      "server_observations_sha256": "c708941644bd38bcd5df33e0bde7cf647b9d5102d32d4cedf1d952393a4a9a64"
+    }
   }
 }
