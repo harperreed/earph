@@ -1450,8 +1450,8 @@
         "CTL-01",
         "DSP-02"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/desktop/native-connect-queue-linux-20261119.json",
         "evidence/desktop/native-output-transport-linux-20261119.json",
@@ -1520,6 +1520,9 @@
         "evidence/desktop/combined-network-correction-linux-20261128/screenshots-manifest.json",
         "evidence/desktop/macos-first-use-pairing-20261128/package.json",
         "evidence/desktop/music-assistant-idle-window-linux-20261128.json",
+        "evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json",
+        "evidence/desktop/desktop-parity-20261128/gui-acceptance.json",
+        "evidence/desktop/desktop-parity-20261128/screenshots-manifest.json",
         "evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
         "evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "evidence/desktop/macos-listener-profiles-20261128/gui-acceptance.json",
@@ -3076,7 +3079,7 @@
         "gui-acceptance.json",
         "screenshots-manifest.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/local-playback/simple-player-20261121.json",
         "evidence/local-playback/native-status-20261122.json",
@@ -3136,6 +3139,9 @@
         "evidence/desktop/combined-network-correction-linux-20261128/screenshots-manifest.json",
         "evidence/desktop/macos-first-use-pairing-20261128/package.json",
         "evidence/desktop/music-assistant-idle-window-linux-20261128.json",
+        "evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json",
+        "evidence/desktop/desktop-parity-20261128/gui-acceptance.json",
+        "evidence/desktop/desktop-parity-20261128/screenshots-manifest.json",
         "evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
         "evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "evidence/desktop/macos-listener-profiles-20261128/gui-acceptance.json",
