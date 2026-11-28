@@ -1,0 +1,68 @@
+{
+  "source_commit": "0e150e6864b2974bc9bc7a562d691560fb227572",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for local seek, paused graph replacement and interruption.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 0,
+  "started_utc": "2026-11-28T07:11:45Z",
+  "finished_utc": "2026-11-28T07:32:19Z",
+  "original_log_sha256": "66a8fdde5cef053f404b427425fbd3f8a5bd0b0b1b9243ff1bf45eb9b57bc607",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2472,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 31,
+    "custom_cases_entered": {
+      "sendspin_cli": 26,
+      "sendspin_owner": 20
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1173,
+      "records": 455,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "9de0177c4f5f5a706c1fd8bf95759f11bb989c31e63955c164278bc4a3b188dc",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 13.79,
+        "serial_sha256": "0a9ccf8be42de931ad9f4f138185ac85c4f885455cc766010e5523da3dacc879"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 29.11,
+        "serial_sha256": "14da2fd8e040f2d9703e64710f4624f957f89b32e70387ac886c6ede95b995cb"
+      }
+    }
+  },
+  "seek_cases": {
+    "pcm_seek_returns_to_the_worker_before_the_decoder_acknowledges": "pass",
+    "seek_after_a_held_graph_replacement_keeps_its_target_and_acknowledgement_order": "pass",
+    "decoder_seek_failure_reports_the_source_error_without_acknowledging_the_target": "pass",
+    "stop_takeover_and_shutdown_wake_a_held_seek_with_another_command_queued": "pass",
+    "executable_pause_seek_and_resume_preserve_paused_intent_and_exact_suffix": "pass",
+    "executable_streaming_seek_starts_a_new_guard_at_the_exact_source_suffix": "pass",
+    "executable_paused_graph_swap_publishes_the_installed_observation": "pass"
+  }
+}
