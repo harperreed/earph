@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# ABOUTME: Build one private worker test binary with the thread-local allocation counter.
+# ABOUTME: Use the archived source and private Linux runner supplied by the measurement.
+set -euo pipefail
+out=${1:?provide the absolute measurement directory}
+runner=${2:?provide the absolute private runner}
+cat > "$out/wrapper" <<'WRAPPER'
+#!/usr/bin/env bash
+set -eu
+if [[ " $* " == *" --crate-name earph_engine "* && " $* " == *" --test "* ]]; then
+    exec "$@" --extern "earph_step_allocations=$EARPH_SEEK_ALLOCATOR"
+fi
+exec "$@"
+WRAPPER
+chmod 700 "$out/wrapper"
+"$runner" bash -c '
+set -eu
+cd "$1/source"
+export RUSTC_WRAPPER="$1/wrapper" EARPH_SEEK_ALLOCATOR="$1/libearph_step_allocations.rlib"
+rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib \
+  crates/earph-engine/tests/support/allocations.rs -o "$EARPH_SEEK_ALLOCATOR"
+cargo test --offline --locked -p earph-engine --lib --no-run --message-format=json
+' bash "$out" > "$out/build.jsonl" 2> "$out/build.log"
+binary=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="earph_engine" and .profile.test and .executable)|.executable' "$out/build.jsonl")
+cp --reflink=auto "$binary" "$out/worker-test"

@@ -136,6 +136,7 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/foundation/pcm-command-identities-20261128/allocation-report.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
         "evidence/foundation/verification.json",
@@ -463,6 +464,7 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/engine-retirement-linux-20261121.json",
@@ -1218,6 +1220,7 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
@@ -1935,6 +1938,8 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/packaging/linux-pairing-preview-20261128/qualification.json",
+        "evidence/packaging/macos-pairing-preview-20261128/qualification.json",
         "evidence/foundation/verification.json",
         "evidence/packaging/candidate-linux-20261121.json",
         "evidence/packaging/simple-player-candidates-20261122.json",
@@ -2219,6 +2224,7 @@
       ],
       "status": "partial",
       "evidence": [
+        "evidence/foundation/pcm-command-identities-20261128/allocation-report.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
         "evidence/foundation/verification.json",
@@ -2484,6 +2490,7 @@
       ],
       "status": "partial",
       "evidence": [
+        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/pcm-packet-boundary-20261124.json",
@@ -3425,6 +3432,8 @@
       ],
       "status": "partial",
       "evidence": [
+        "evidence/packaging/linux-pairing-preview-20261128/qualification.json",
+        "evidence/packaging/macos-pairing-preview-20261128/qualification.json",
         "evidence/foundation/verification.json",
         "evidence/release/gate-linux-20261123.json",
         "evidence/packaging/license-audit.json",

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# ABOUTME: Measure ordinary local seeks and graph changes across the actual worker command loop.
+# ABOUTME: Run against either side of the change using a private software-output namespace.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+    echo 'usage: qualify PRODUCT_COMMIT NEW_OUTPUT_DIR PRIVATE_COMMAND_RUNNER' >&2
+    exit 2
+fi
+umask 077
+revision=$(git rev-parse "$1^{commit}")
+runner=$(realpath "$3")
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir "$2"
+out=$(realpath "$2")
+mkdir "$out/source"
+git archive "$revision" | tar -x -C "$out/source"
+node "$here/instrument.mjs" "$out/source"
+"$here/../local-pcm-seek-wakeup-20261128/build-worker-test" "$out" "$runner"
+for trial in measure_plain_seek_acknowledgements seek_after_a_held_graph_replacement_keeps_its_target_and_acknowledgement_order; do
+    "$runner" "$out/worker-test" --exact "worker::tests::local_seek::$trial" --nocapture >"$out/$trial.log" 2>&1
+    rg -F '1 passed; 0 failed' "$out/$trial.log"
+    rg 'WORKER (seek|graph) allocations=' "$out/$trial.log"
+done

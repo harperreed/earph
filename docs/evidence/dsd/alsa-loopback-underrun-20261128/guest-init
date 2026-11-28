@@ -1,0 +1,15 @@
+#!/bin/sh
+# ABOUTME: Loads only the guest loopback card and runs the isolated typed DSD worker.
+# ABOUTME: Keeps guest audio and the generated carrier file within guest RAM.
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/null >/dev/console 2>&1
+trap 'rc=$?; echo DOP_GUEST_EXIT=$rc; poweroff -f' EXIT
+set -eu
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+for name in mc soundcore snd snd-timer snd-pcm snd-aloop; do insmod "/modules/$name.ko"; done
+test "$(cat /sys/class/sound/card0/id)" = Loopback
+test "$(ls /sys/class/net)" = lo
+export XDG_RUNTIME_DIR=/tmp/runtime ALSA_CONFIG_PATH=/route.conf
+/bin/probe --exact worker::dsd_tests::kernel_loopback_dop_underrun_preserves_the_accepted_prefix --nocapture
