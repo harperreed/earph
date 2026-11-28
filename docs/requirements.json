@@ -1281,7 +1281,8 @@
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/release/owner-safety-and-named-profiles-20261124.json",
         "evidence/desktop/profile-output-intent-macos-20261126.json",
-        "evidence/desktop/profile-output-intent-macos-merged-20261126.json"
+        "evidence/desktop/profile-output-intent-macos-merged-20261126.json",
+        "evidence/profiles/named-profile-restart-20261128/qualification.json"
       ]
     },
     {

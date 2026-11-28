@@ -1840,6 +1840,10 @@
       {
         "record": "docs/evidence/desktop/profile-output-intent-macos-merged-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/profiles/named-profile-restart-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "PROF-02": [
