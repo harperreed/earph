@@ -414,7 +414,6 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     let draft = &mut app.profiles;
     field(ui, "Profile ID", "profile-id", &mut draft.id, 128);
     field(ui, "Profile name", "profile-name", &mut draft.name, 256);
-    ui.label("Profile source policy: LocalFile");
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(
             &mut draft.backend,
