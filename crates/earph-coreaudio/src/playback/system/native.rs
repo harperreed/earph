@@ -75,6 +75,8 @@ pub(in crate::playback) struct Registration {
     clock: Clock,
     readiness: Readiness,
     drain: Drain,
+    priming_end: Option<f64>,
+    priming_clock: Option<f64>,
     requested_at: Option<std::time::Instant>,
     started: bool,
     paused: bool,
@@ -152,6 +154,8 @@ impl Registration {
             clock: Clock::new(),
             readiness: Readiness::new(),
             drain: Drain::new(),
+            priming_end: None,
+            priming_clock: None,
             requested_at: None,
             started: false,
             paused: false,
@@ -500,41 +504,136 @@ impl Registration {
             buffer.mAudioDataByteSize = (count * ring.frame_bytes) as u32;
             // Read the samples before the queue owns the buffer.
             let audible = audible(&destination[..count * ring.frame_bytes]);
-            // SAFETY: Numeric timestamp fields accept zero initialization. No returned field is trusted before validation.
-            let mut actual_start: AudioTimeStamp = unsafe { std::mem::zeroed() };
-            // SAFETY: This exact buffer belongs to this queue and contains whole initialized interleaved PCM frames.
-            self.checked(
-                unsafe {
-                    aq::AudioQueueEnqueueBufferWithParameters(
-                        self.queue,
-                        pointer.as_ptr(),
-                        0,
-                        ptr::null(),
-                        0,
-                        0,
-                        0,
-                        ptr::null(),
-                        ptr::null(),
-                        &mut actual_start,
-                    )
-                },
-                OutputFaultReason::NativeStart,
-                "AudioQueue enqueue failed after accepted PCM",
-            )?;
+            let first_source = self.priming_end.filter(|_| payload_start == 0);
+            let requested = first_source.map(|end| {
+                // The driver can acquire a device cycle ahead of the queue clock.
+                // If startup ran late, schedule the first payload in a future cycle.
+                end.max(
+                    self.schedule.borrow().clock as f64 + 2.0 * self.schedule.borrow().cycle as f64,
+                )
+            });
+            let actual_start = self.enqueue(pointer, requested)?;
             let mut schedule = self.schedule.borrow_mut();
             schedule
-                .append(
+                .append_at_or_after(
                     epochs,
                     payload_start,
                     count as u32,
                     actual_start.mSampleTime,
                     actual_start.mFlags.0,
+                    requested,
                 )
                 .map_err(|failure| self.readiness_error(failure))?;
             schedule.arrived(dry, audible);
             dry = false;
         }
         Ok(())
+    }
+    fn enqueue(
+        &self,
+        pointer: NonNull<aq::AudioQueueBuffer>,
+        earliest: Option<f64>,
+    ) -> Result<AudioTimeStamp, CoreAudioError> {
+        // SAFETY: These structs contain numeric fields. A zero stamp has no valid fields.
+        let mut actual: AudioTimeStamp = unsafe { std::mem::zeroed() };
+        let mut requested = actual;
+        if let Some(frame) = earliest {
+            requested.mFlags = AudioTimeStampFlags::SampleTimeValid;
+            requested.mSampleTime = frame;
+        }
+        // SAFETY: The owner filled and claimed this SDK buffer before the call.
+        self.checked(
+            unsafe {
+                aq::AudioQueueEnqueueBufferWithParameters(
+                    self.queue,
+                    pointer.as_ptr(),
+                    0,
+                    ptr::null(),
+                    0,
+                    0,
+                    0,
+                    ptr::null(),
+                    earliest.map_or(ptr::null(), |_| &requested),
+                    &mut actual,
+                )
+            },
+            OutputFaultReason::NativeStart,
+            "AudioQueue enqueue failed",
+        )?;
+        Ok(actual)
+    }
+    pub(in crate::playback) fn priming_frames(&self) -> Option<u64> {
+        priming_frames(self.schedule.borrow().cycle, self.context().ring.capacity)
+    }
+    pub(in crate::playback) fn prepare_silence(&mut self) -> Result<(), CoreAudioError> {
+        self.check()?;
+        self.verify_uid(&self.uid)?;
+        let ring = &self.context().ring;
+        if self.started || self.priming_end.is_some() || ring.write.load(Ordering::Acquire) != 0 {
+            return Err(error(
+                ErrorCode::CapabilityUnsupported,
+                "silent startup requires a fresh queue and a known device cycle",
+            ));
+        }
+        // Use at most the already allocated queue window. The device cycle is expressed at the client rate.
+        let mut left = self.priming_frames().ok_or(error(
+            ErrorCode::CapabilityUnsupported,
+            "opened device cycle cannot fit the priming window",
+        ))?;
+        let mut end = 0.0;
+        for (index, raw) in self.context().buffers.iter().enumerate() {
+            if left == 0 {
+                break;
+            }
+            let frames = left.min(u64::from(self.context().slots.capacities[index]));
+            let mut pointer = NonNull::new(raw.load(Ordering::Acquire)).ok_or_else(|| {
+                self.fail(
+                    OutputFaultReason::CallbackBufferPointer,
+                    "missing priming buffer",
+                    None,
+                )
+            })?;
+            self.context().slots.claim_silence(index)?;
+            // SAFETY: The worker owns this never-enqueued slot; its fixed allocation holds its entire capacity.
+            unsafe {
+                let buf = pointer.as_mut();
+                buf.mAudioDataByteSize = (frames as usize * ring.frame_bytes) as u32;
+                buf.mAudioData
+                    .as_ptr()
+                    .cast::<u8>()
+                    .write_bytes(0, buf.mAudioDataByteSize as usize);
+            }
+            let stamp = self.enqueue(pointer, None)?;
+            if !stamp.mFlags.contains(AudioTimeStampFlags::SampleTimeValid)
+                || !stamp.mSampleTime.is_finite()
+                || stamp.mSampleTime < end
+                || stamp.mSampleTime + frames as f64 >= 9007199254740992.0
+            {
+                return Err(self.fail(
+                    OutputFaultReason::NativePresentation,
+                    "invalid silent AudioQueue schedule",
+                    None,
+                ));
+            }
+            end = stamp.mSampleTime + frames as f64;
+            left -= frames;
+        }
+        self.priming_end = Some(end);
+        Ok(())
+    }
+    pub(in crate::playback) fn priming_ready(&mut self) -> Result<bool, CoreAudioError> {
+        let read = self.fresh_queue_read(ClockReadPurpose::Progress)?;
+        if read.restart.is_none() {
+            self.priming_clock = None;
+            return Ok(false);
+        }
+        let fresh = read
+            .clock
+            .filter(|r| r.flags & 1 != 0 && !r.discontinuity)
+            .map(|r| f64::from_bits(r.sample_bits))
+            .filter(|v| v.is_finite() && *v >= 0.0);
+        let previous = std::mem::replace(&mut self.priming_clock, fresh);
+        Ok(previous.zip(fresh).is_some_and(|(a, b)| b > a))
     }
     pub(in crate::playback) fn start(&mut self, uid: &str) -> Result<(), CoreAudioError> {
         self.check()?;
@@ -565,6 +664,21 @@ impl Registration {
     }
     pub(in crate::playback) fn restart_cursor_frames(&self) -> Result<Option<u64>, CoreAudioError> {
         Ok(self.fresh_queue_read(ClockReadPurpose::Progress)?.restart)
+    }
+    fn native_time(&self) -> (i32, AudioTimeStamp, u8) {
+        // SAFETY: AudioTimeStamp contains only numeric fields, including zero-valid timestamp flags.
+        let mut timestamp: AudioTimeStamp = unsafe { std::mem::zeroed() };
+        let mut discontinuity = 0;
+        // SAFETY: Queue and timeline are live. The timestamp and discontinuity outputs are initialized stack values.
+        let status = unsafe {
+            aq::AudioQueueGetCurrentTime(
+                self.queue,
+                self.timeline,
+                &mut timestamp,
+                &mut discontinuity,
+            )
+        };
+        (status, timestamp, discontinuity)
     }
     fn fresh_queue_read(
         &self,
@@ -613,18 +727,7 @@ impl Registration {
             });
         }
         self.clock.begin_read();
-        // SAFETY: AudioTimeStamp contains only numeric fields, including zero-valid timestamp flags.
-        let mut timestamp: AudioTimeStamp = unsafe { std::mem::zeroed() };
-        let mut discontinuity = 0;
-        // SAFETY: Queue and timeline are live. The timestamp and discontinuity outputs are initialized stack values.
-        let status = unsafe {
-            aq::AudioQueueGetCurrentTime(
-                self.queue,
-                self.timeline,
-                &mut timestamp,
-                &mut discontinuity,
-            )
-        };
+        let (status, timestamp, discontinuity) = self.native_time();
         let read = ClockRead {
             sample_bits: timestamp.mSampleTime.to_bits(),
             flags: timestamp.mFlags.0,
@@ -808,6 +911,7 @@ impl Registration {
                     None,
                 )
             })?;
+        let starting_source = self.schedule.borrow().primed_source_in_startup();
         self.drain.cancel();
         // SAFETY: Pause preserves buffers. Publish the proven running prefix only after this call succeeds.
         self.checked(
@@ -816,6 +920,37 @@ impl Registration {
             "AudioQueue pause outcome uncertain",
         )?;
         self.paused = true;
+        if let Some(first) = starting_source {
+            // Pause can keep rendering into its synchronous call. The sample clock stops past an
+            // internal fade and cannot identify the last source frame that reached the output.
+            let (status, stamp, jump) = self.native_time();
+            self.readiness.status.set(Some(status));
+            self.clock.begin_read();
+            if status == 0 {
+                self.clock.record_read(
+                    stamp.mSampleTime,
+                    stamp.mFlags.0,
+                    jump != 0,
+                    self.schedule.borrow().enqueued,
+                );
+            }
+            let still_before_source = status == 0
+                && jump == 0
+                && stamp.mFlags.contains(AudioTimeStampFlags::SampleTimeValid)
+                && self
+                    .clock
+                    .raw_last
+                    .get()
+                    .is_some_and(|last| stamp.mSampleTime >= last)
+                && stamp.mSampleTime < first;
+            if !still_before_source {
+                return Err(self.fail(
+                    OutputFaultReason::NativePresentation,
+                    "The Mac output could not confirm where playback stopped",
+                    None,
+                ));
+            }
+        }
         self.readiness.frozen_prefix.set(Some(frontier));
         Ok(())
     }
@@ -1040,6 +1175,8 @@ mod tests {
                 clock: Clock::new(),
                 readiness: Readiness::new(),
                 drain: Drain::new(),
+                priming_end: None,
+                priming_clock: None,
                 requested_at: None,
                 started: false,
                 paused: false,
