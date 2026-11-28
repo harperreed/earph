@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "evidence_id": "capability-reload-20261128",
+  "status": "pass",
+  "requirement_ids": [],
+  "acceptance_ids": [
+    "AC-23"
+  ],
+  "acceptance": {
+    "AC-23": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "source_dirty": false,
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA 1.2.15.3 and 1.2.14",
+    "device_identity": "Virtual file-over-null PCM and private named endpoint advertisements",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "08eeef3f53d911817cc059f756627d2dcaf8e874a43e83a1468a7fbd237b8bae",
+    "7b5c7a557ceb704b75c5ce8f0165005fb2bab2c7b0df182ad398e62f4a0dc0b3"
+  ],
+  "graph_sha256": "3cce52be9d837c6051017e6475a5bedaea08adf80d31f8b3441b401ee260b37b",
+  "harness_version": "Earph 0.1.0, isolated Linux containers, Bubblewrap and Python 3.13",
+  "command": [
+    "Supply first/earph-engine and second/earph-engine with the binary digests in capability-provenance.json. Supply alternates/libasound.so.2 with the recorded 1.2.14 digest.",
+    "EARPH_QUALIFICATION_IMAGE=sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d python reload.py",
+    "python verify_fingerprints.py PATH_TO_RUN",
+    "python device-os.py second/earph-engine alternates/kernel-release.fixture"
+  ],
+  "started_at": "2026-11-28T02:03:05Z",
+  "finished_at": "2026-11-28T02:05:32Z",
+  "expected_result": "Distinguish advertised, opened and exercised evidence. Changing the environment or device description marks saved observations stale. Reloading a profile or granting consent alone emits no signal.",
+  "observed_result": {
+    "stored_profile_identical_across_builds": true,
+    "old_ledgers_preserved": true,
+    "levels_after_library_change": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    },
+    "profile_reload_added_frames": 0,
+    "matching_consent_added_frames": 0,
+    "separate_explicit_playback_added_stereo_frames": 64800,
+    "os_and_device_cases": [
+      {
+        "case": "record",
+        "reason": "advertisement_matches",
+        "freshness": "current",
+        "capture_created": false
+      },
+      {
+        "case": "original",
+        "reason": "advertisement_matches",
+        "freshness": "current",
+        "capture_created": false
+      },
+      {
+        "case": "os",
+        "reason": "environment_changed",
+        "freshness": "stale",
+        "capture_created": false
+      },
+      {
+        "case": "device",
+        "reason": "advertisement_changed",
+        "freshness": "stale",
+        "capture_created": false
+      },
+      {
+        "case": "restored",
+        "reason": "advertisement_matches",
+        "freshness": "current",
+        "capture_created": false
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "capability-provenance.json",
+      "sha256": "7e0207ff571862bfc564e637137c60cd538693b01ae491c4f5e5581284482f75",
+      "bytes": 10536
+    },
+    {
+      "path": "capability-replay.zip",
+      "sha256": "877ff0a183972c642c2e489d2cf09e8508f89a228e53feb1ae751b49dd1f8860",
+      "bytes": 205124
+    }
+  ],
+  "limitations": [
+    "The OS change was a private mount of a different kernel release string. The device change altered a virtual endpoint advertisement. The host kernel and physical devices stayed untouched.",
+    "The recording measures the ALSA client. A physical DAC capability still requires a separately reviewed matching measurement."
+  ]
+}

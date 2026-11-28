@@ -1,0 +1,338 @@
+{
+  "builds": {
+    "first": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": false,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+      "source_inputs_sha256": "e686ff366a3c6d74e794cd72cdf84bd764029957c69e66e3bd8013410a4ceaad",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    },
+    "second": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "f04f596930b58aff90378b9a41d68f8937895614",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": false,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+      "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "x86_64-unknown-linux-gnu",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    }
+  },
+  "library_and_kernel": {
+    "first": {
+      "kernel": "7.0.0-44-generic",
+      "kernel_file_sha256": "1e2bedb9df88d596a37f2577dd16ece60b0e83a74e5e205f896cb6720b572f55",
+      "libasound_sha256": "40247a1edec481d7bbb229bbad85f3574448f689c3da7efc4768d4dcc7ef2dff",
+      "libasound_version": "1.2.15.3",
+      "libasound_name": "libasound.so.2",
+      "configuration_sha256": "48c373ec4a64bfd8b7269e506cc12bdd327e57b51666f1b2fd64abe999a81b47",
+      "test_output": "private_ac23",
+      "owner_diagnostic": {
+        "os": "linux",
+        "architecture": "x86_64",
+        "os_release": {
+          "major": 7,
+          "minor": 0,
+          "patch": 0
+        },
+        "os_release_unavailable_reason": null
+      }
+    },
+    "same-owner-alsa-1214": {
+      "kernel": "7.0.0-44-generic",
+      "kernel_file_sha256": "1e2bedb9df88d596a37f2577dd16ece60b0e83a74e5e205f896cb6720b572f55",
+      "libasound_sha256": "0faa79c7a37189b9efcd9bff5874cd1af1c05b0cc66831733087d84cbe87e811",
+      "libasound_version": "1.2.14",
+      "libasound_name": "libasound.so.2",
+      "configuration_sha256": "48c373ec4a64bfd8b7269e506cc12bdd327e57b51666f1b2fd64abe999a81b47",
+      "test_output": "private_ac23",
+      "owner_diagnostic": {
+        "os": "linux",
+        "architecture": "x86_64",
+        "os_release": {
+          "major": 7,
+          "minor": 0,
+          "patch": 0
+        },
+        "os_release_unavailable_reason": null
+      }
+    },
+    "second": {
+      "kernel": "7.0.0-44-generic",
+      "kernel_file_sha256": "1e2bedb9df88d596a37f2577dd16ece60b0e83a74e5e205f896cb6720b572f55",
+      "libasound_sha256": "40247a1edec481d7bbb229bbad85f3574448f689c3da7efc4768d4dcc7ef2dff",
+      "libasound_version": "1.2.15.3",
+      "libasound_name": "libasound.so.2",
+      "configuration_sha256": "48c373ec4a64bfd8b7269e506cc12bdd327e57b51666f1b2fd64abe999a81b47",
+      "test_output": "private_ac23",
+      "owner_diagnostic": {
+        "os": "linux",
+        "architecture": "x86_64",
+        "os_release": {
+          "major": 7,
+          "minor": 0,
+          "patch": 0
+        },
+        "os_release_unavailable_reason": null
+      }
+    }
+  },
+  "executable_sha256": {
+    "first": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+    "second": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332"
+  },
+  "independently_computed_fingerprints": {
+    "first": {
+      "advertised": "9aa406fbc84813c20ee2a306aff017d69a7ab8c8d21a204173e52f35d7440a6a",
+      "native": "47cad3cbbec2790b27cf041489bb0d0e10380d197b8b1898eaffca62e61789e1"
+    },
+    "second": {
+      "advertised": "792619f0c160a9fb96d236e5b4d1bc3a72b2d986074c7b5003aac529b41b746e",
+      "native": "9170fc33c37af3b355bee76481770d4e33ce346780a025ab8cfee1fd979d1f93"
+    }
+  },
+  "generated_device_and_kernel_cases": [
+    {
+      "case": "record",
+      "kernel_input": "7.0.0-44-generic",
+      "advertisement": "Recorded output",
+      "reason": "advertisement_matches",
+      "freshness": "current",
+      "capture_created": false,
+      "stored_record": {
+        "backend": "alsa",
+        "endpoint_sha256": "afa5fe0097f5d887abba0ef18e4d6c907cb400708591b59e1d67028bb8aa0ca7",
+        "environment_sha256": "792619f0c160a9fb96d236e5b4d1bc3a72b2d986074c7b5003aac529b41b746e",
+        "level": "advertised",
+        "observation_sha256": "f29c73bd69cbcb1bca56bf752c0b3af78fdfd50036f32be3c85ffbdc75949e25",
+        "observed_at_unix_ms": 1795831484563,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    },
+    {
+      "case": "original",
+      "kernel_input": "7.0.0-44-generic",
+      "advertisement": "Recorded output",
+      "reason": "advertisement_matches",
+      "freshness": "current",
+      "capture_created": false,
+      "stored_record": {
+        "backend": "alsa",
+        "endpoint_sha256": "afa5fe0097f5d887abba0ef18e4d6c907cb400708591b59e1d67028bb8aa0ca7",
+        "environment_sha256": "792619f0c160a9fb96d236e5b4d1bc3a72b2d986074c7b5003aac529b41b746e",
+        "level": "advertised",
+        "observation_sha256": "f29c73bd69cbcb1bca56bf752c0b3af78fdfd50036f32be3c85ffbdc75949e25",
+        "observed_at_unix_ms": 1795831484563,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    },
+    {
+      "case": "os",
+      "kernel_input": "7.0.0-43-generic",
+      "advertisement": "Recorded output",
+      "reason": "environment_changed",
+      "freshness": "stale",
+      "capture_created": false,
+      "stored_record": {
+        "backend": "alsa",
+        "endpoint_sha256": "afa5fe0097f5d887abba0ef18e4d6c907cb400708591b59e1d67028bb8aa0ca7",
+        "environment_sha256": "792619f0c160a9fb96d236e5b4d1bc3a72b2d986074c7b5003aac529b41b746e",
+        "level": "advertised",
+        "observation_sha256": "f29c73bd69cbcb1bca56bf752c0b3af78fdfd50036f32be3c85ffbdc75949e25",
+        "observed_at_unix_ms": 1795831484563,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    },
+    {
+      "case": "device",
+      "kernel_input": "7.0.0-44-generic",
+      "advertisement": "Renamed output",
+      "reason": "advertisement_changed",
+      "freshness": "stale",
+      "capture_created": false,
+      "stored_record": {
+        "backend": "alsa",
+        "endpoint_sha256": "afa5fe0097f5d887abba0ef18e4d6c907cb400708591b59e1d67028bb8aa0ca7",
+        "environment_sha256": "792619f0c160a9fb96d236e5b4d1bc3a72b2d986074c7b5003aac529b41b746e",
+        "level": "advertised",
+        "observation_sha256": "f29c73bd69cbcb1bca56bf752c0b3af78fdfd50036f32be3c85ffbdc75949e25",
+        "observed_at_unix_ms": 1795831484563,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    },
+    {
+      "case": "restored",
+      "kernel_input": "7.0.0-44-generic",
+      "advertisement": "Recorded output",
+      "reason": "advertisement_matches",
+      "freshness": "current",
+      "capture_created": false,
+      "stored_record": {
+        "backend": "alsa",
+        "endpoint_sha256": "afa5fe0097f5d887abba0ef18e4d6c907cb400708591b59e1d67028bb8aa0ca7",
+        "environment_sha256": "792619f0c160a9fb96d236e5b4d1bc3a72b2d986074c7b5003aac529b41b746e",
+        "level": "advertised",
+        "observation_sha256": "f29c73bd69cbcb1bca56bf752c0b3af78fdfd50036f32be3c85ffbdc75949e25",
+        "observed_at_unix_ms": 1795831484563,
+        "read_boundary": "alsa_pcm_hints"
+      }
+    }
+  ],
+  "observed_levels": {
+    "current": {
+      "advertised": [
+        "current",
+        "advertisement_matches"
+      ],
+      "opened": [
+        "current",
+        "negotiation_matches"
+      ],
+      "exercised": [
+        "current",
+        "exercise_matches"
+      ]
+    },
+    "historical": {
+      "advertised": [
+        "current",
+        "advertisement_matches"
+      ],
+      "opened": [
+        "unknown",
+        "incomplete_observation"
+      ],
+      "exercised": [
+        "unknown",
+        "incomplete_observation"
+      ]
+    },
+    "backend-only": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    },
+    "restored-backend": {
+      "advertised": [
+        "current",
+        "advertisement_matches"
+      ],
+      "opened": [
+        "unknown",
+        "incomplete_observation"
+      ],
+      "exercised": [
+        "unknown",
+        "incomplete_observation"
+      ]
+    },
+    "changed": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    },
+    "after-profile-apply": {
+      "advertised": [
+        "stale",
+        "environment_changed"
+      ],
+      "opened": [
+        "stale",
+        "environment_changed"
+      ],
+      "exercised": [
+        "stale",
+        "environment_changed"
+      ]
+    }
+  },
+  "observed_bytes": {
+    "silent-first-inspection-and-save": 0,
+    "same-build-stopped": 236544,
+    "changed-backend-only": 236544,
+    "restored-original-backend": 236544,
+    "silent-reloaded-profile-and-old-records": 236544,
+    "muted-profile-applied": 236544,
+    "silent-approved-output": 236544
+  },
+  "explicit_exercise": {
+    "name": "approved-second-exercise",
+    "freshness": "current",
+    "reason": "exercise_matches",
+    "consumed": 9280,
+    "submitted": 9280,
+    "captured_delta": 259200,
+    "nonzero_pcm_observed": true
+  }
+}
