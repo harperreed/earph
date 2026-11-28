@@ -75,6 +75,11 @@ impl RendererTimeline {
     pub fn cancel(&mut self) -> Result<(), PlayerError> {
         self.timeline.cancel()
     }
+    /// Retire buffered audio and timestamp bounds while the selected format remains active.
+    /// A held chunk stays charged until its renderer releases it.
+    pub fn discard_buffered_audio(&mut self) -> Result<(), PlayerError> {
+        self.timeline.reset()
+    }
     pub fn take_chunk(&mut self) -> Option<RendererChunk> {
         if self.held.is_some() {
             return None;
