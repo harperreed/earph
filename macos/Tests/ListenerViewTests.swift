@@ -159,5 +159,13 @@ struct ListenerViewTests {
         guard loaded.contains("Choose playback-test"), loaded.contains("Failed"), loaded.contains("17 of 32 frames") else {
             throw ListenerViewCheck.missingLabel("Selected test result and frame counts: \(loaded)")
         }
+        hosting.rootView = try view(result: .object(["fixture": .string("branch_impulse_v1"), "outcome": .string("passed"),
+            "output_frames": .uint(11), "fixture_frames": .uint(8)]))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let graph = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard graph.contains("Public graph test"), graph.contains("8 input frames"), graph.contains("11 output frames") else {
+            throw ListenerViewCheck.missingLabel("Public graph input and output: \(graph)")
+        }
+
     }
 }

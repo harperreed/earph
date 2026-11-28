@@ -18,10 +18,18 @@ const MAX_METADATA_BYTES: u64 = 1024 * 1024;
 pub fn open(path: &Path) -> Result<(File, LocalTrackLabels), EngineError> {
     let mut file = open_regular(path)?;
     let length = file.metadata().map_err(|_| INVALID)?.len();
-    let mut wave_labels = LocalTrackLabels::default();
-    preflight(&mut file, length, &mut wave_labels)?;
-    file.rewind().map_err(|_| INVALID)?;
+    let wave_labels = admit(&mut file, length)?;
     Ok((file, wave_labels))
+}
+
+pub(crate) fn admit(
+    source: &mut (impl Read + Seek),
+    length: u64,
+) -> Result<LocalTrackLabels, EngineError> {
+    let mut labels = LocalTrackLabels::default();
+    preflight(source, length, &mut labels)?;
+    source.rewind().map_err(|_| INVALID)?;
+    Ok(labels)
 }
 
 /// Classifies only container magic. The selected reader must admit its own reopened file.
@@ -62,7 +70,7 @@ fn open_error(error: std::io::Error) -> EngineError {
 }
 
 fn preflight(
-    file: &mut File,
+    file: &mut (impl Read + Seek),
     file_len: u64,
     wave_labels: &mut LocalTrackLabels,
 ) -> Result<(), EngineError> {
@@ -153,7 +161,7 @@ fn preflight(
 }
 
 fn trailing_wave_labels(
-    file: &mut File,
+    file: &mut (impl Read + Seek),
     mut position: u64,
     container_end: u64,
     chunks_left: usize,

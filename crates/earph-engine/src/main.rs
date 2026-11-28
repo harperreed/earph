@@ -102,6 +102,18 @@ fn execute() -> Result<u8, EngineError> {
             .map_err(|_| EngineError::new(ErrorCode::OutputFault, "cannot write offline usage"))?;
             return Ok(0);
         }
+        if let [_, test, fixture, flag, output] = args.as_slice()
+            && test == "--playback-test"
+            && fixture == "branch-impulse-v1"
+            && flag == "--output"
+        {
+            let result =
+                earph_engine::offline_render::run_public_graph_test(std::path::Path::new(output))?;
+            earph_engine::offline_render::write_json_report(&result, &mut io::stdout().lock())?;
+            return Ok(u8::from(
+                result.outcome != earph_core::diagnostics::GraphTestOutcome::Passed,
+            ));
+        }
         let report = earph_engine::offline_render::command(&args[1..]);
         let code = if report.status == "pass" { 0 } else { 1 };
         earph_engine::offline_render::write_json_report(&report, &mut io::stdout().lock())?;

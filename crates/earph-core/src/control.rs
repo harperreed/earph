@@ -162,7 +162,7 @@ pub enum Command {
     #[serde(rename = "diagnostics.preview")]
     DiagnosticsPreview {
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        playback_test: Option<Box<crate::diagnostics::PlaybackTestResult>>,
+        playback_test: Option<Box<crate::diagnostics::ReviewedPlaybackTest>>,
     },
     #[serde(rename = "diagnostics.export")]
     DiagnosticsExport {

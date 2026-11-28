@@ -11,6 +11,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+#[path = "diagnostic_graph_test.rs"]
+mod graph_test;
+pub use graph_test::*;
 #[path = "diagnostics_history.rs"]
 mod history;
 #[path = "diagnostics_preview.rs"]

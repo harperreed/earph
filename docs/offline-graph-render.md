@@ -81,3 +81,20 @@ An observed truncated library delay is not exact group delay.
 Aggregate exact audible timing remains unknown.
 Resource figures bound requested component storage and declared scratch overlap.
 They do not qualify allocator overhead, process RSS, realtime playback, DAC behavior, or acoustic quality.
+
+## Public graph playback test
+
+Run a repeatable test without providing media or graph settings.
+
+```sh
+earph-engine render-graph --playback-test branch-impulse-v1 --output new-test
+```
+
+The test uses [the public impulse and branch graph](evidence/dsp/offline-20261124).
+It uses 48 kHz stereo signed 16-bit output, unity gain, zero ramp and 64-frame processing blocks.
+The two branches sum after alignment. The reference capture has eleven frames, including the three-frame delay.
+The test compares its compiled graph hash, accepted input frames, capture frame count and capture digest against the reference.
+A completed test saves `playback-test.json` next to the ordinary capture and report.
+A capture that differs from the reference writes a `mismatch` result and exits with status 1.
+If rendering fails before completion, the command exits with an error and skips the attachment. Inspect its local `report.json` if available.
+Select `playback-test.json` in the diagnostic export dialog to review it for local export.

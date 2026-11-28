@@ -247,6 +247,14 @@ The file identifies the fixture, harness source inputs, fault schedule and outpu
 It records the PCM format, block size, fixture, decoded and output frame counts, and the pass or failure outcome.
 It contains no paths, audio samples, names or log messages.
 
+For a repeatable DSP test, run `earph-engine render-graph --playback-test branch-impulse-v1 --output NEW_DIR`.
+Choose its `playback-test.json` in the same picker.
+The engine decodes an embedded public stereo impulse and renders it through a three-frame delay and a parallel dry branch.
+The result identifies the fixed input WAV, compiled graph, producing engine build, actual frame counts and reread capture digest.
+Eight input frames produce eleven output frames in the reference capture.
+The engine marks a completed render that differs from the reference as `mismatch`.
+The owner can use a different build or graph when it previews this result.
+
 A control client can pass this file’s JSON object as `playback_test` in `diagnostics.preview`.
 The preview includes this caller-supplied result under `test_inventory.reviewed_offline_render`.
 The test describes virtual playback of its fixture. The diagnostic signal path describes the owner at preview time.

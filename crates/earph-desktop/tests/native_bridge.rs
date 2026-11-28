@@ -433,6 +433,22 @@ fn review_actions_require_the_context_that_the_person_saw() {
 
 #[test]
 fn playback_test_selection_invalidates_diagnostic_review() {
+    let result = serde_json::from_str(include_str!(
+        "../../../macos/Tests/fixtures/playback-test.json"
+    ))
+    .unwrap();
+    review_playback_test(result);
+}
+#[test]
+fn public_graph_result_can_be_previewed_exported_and_cleared() {
+    let output = std::env::temp_dir().join(unique());
+    let result = earph_engine::offline_render::run_public_graph_test(&output).unwrap();
+    let stored =
+        serde_json::from_slice(&std::fs::read(output.join("playback-test.json")).unwrap()).unwrap();
+    assert_eq!(serde_json::to_value(result).unwrap(), stored);
+    review_playback_test(stored);
+}
+fn review_playback_test(result: Value) {
     let owner = Owner::start();
     let controller = NativeController::new();
     let initial = attach(&controller, &owner);
@@ -477,10 +493,6 @@ fn playback_test_selection_invalidates_diagnostic_review() {
     });
     assert!(!rejected.to_string().contains("omit this"));
 
-    let result: Value = serde_json::from_str(include_str!(
-        "../../../macos/Tests/fixtures/playback-test.json"
-    ))
-    .unwrap();
     std::fs::write(&path, result.to_string()).unwrap();
     send(&controller, selection(&rejected, true, Some(&path)));
     let loaded = wait(&controller, |s| {
