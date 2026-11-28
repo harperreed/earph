@@ -248,9 +248,18 @@ struct NativeSnapshot: Sendable {
     }
     var state: JSONValue { root["state"] }
     func flag(_ name: String) -> Bool { root["flags"][name].bool }
+    var unconfirmedPause: JSONValue? {
+        guard flag("attached") else { return nil }
+        return root["receipts"].array.first {
+            $0["method"].string == "sessions.pause" && $0["presentation"].string == "uncertain"
+                && $0["owner_changed"] == .bool(false) && $0["request_id"].string != nil
+        }
+    }
+
     func queueForDisplay(previous: QueuePresentation?) -> QueuePresentation? {
-        guard flag("connected") else { return nil }
-        if flag("queue_stale") {
+        let connected = flag("connected")
+        guard connected || unconfirmedPause != nil else { return nil }
+        if !connected || flag("queue_stale") {
             guard let previous, previous.owner != .null, previous.zone != .null,
                   previous.owner == state["owner_id"], previous.zone == state["zone_id"] else { return nil }
             return previous

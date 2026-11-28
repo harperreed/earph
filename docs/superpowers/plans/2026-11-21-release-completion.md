@@ -21,6 +21,8 @@ Choose **File → Export Diagnostic Report…** to review and save a local repor
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
 The first virtual Pause returned an uncertain result. The same ZIP passed on rerun. Its cause remains unknown. [Mac preview receipt](../../evidence/desktop/macos-native-reviewed-report-20261128/package.json)
 
+If Pause takes effect but the listener cannot confirm it, choose **Check Pause**. A [Mac virtual-output test](../../evidence/desktop/mac-listener-pause-recovery-20261128.json) recovered the original request, kept the playlist visible and resumed playback.
+
 The native app keeps playlist rows visible during volume and transport changes. Relaunch restores the playlist muted and preserves the saved output.
 The native Signal popover displayed the playing track, its decoded format, and the Core Audio client and device formats. [Signal during virtual playback](../../evidence/desktop/macos-native-live-signal-20261128/listener-signal.png) · [Packaged Mac checks](../../evidence/desktop/macos-native-live-signal-20261128/verification.json)
 

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "evidence_id": "mac-listener-pause-recovery-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "requirements": {
+    "CTL-03": "partial"
+  },
+  "acceptance": {
+    "AC-37": "partial"
+  },
+  "scope": "A visible compact SwiftUI listener in a private window on an Apple silicon Mac. The test played silent local tracks through the verified virtual Core Audio output.",
+  "method": "A private local relay forwarded commands to the real packaged owner. It discarded the first Pause reply after receiving it from the owner. The listener clicked Check Pause, then Play, Next and Stop.",
+  "engine_product_commit": "f60fe1dde03a697f20ff3a5eb0961567ad0f8e3f",
+  "observed": {
+    "status": "pass",
+    "virtual_only": true,
+    "first_owner_reply": "accepted",
+    "last_owner_reply": "applied",
+    "pause_request_frames": 2,
+    "distinct_pause_requests": 1,
+    "same_request_bytes": true,
+    "resumed_and_advanced": true
+  },
+  "playlist": "The original playlist stayed visible through recovery and resumed playback.",
+  "regression_checks": [
+    "The recovery button appears for the current owner's uncertain Pause and disappears after the result.",
+    "An applied Pause and a replaced owner do not offer recovery. A mismatched owner cannot supply cached queue rows."
+  ],
+  "limits": "This is a controlled lost reply on a virtual output. The intermittent Pause in the earlier ZIP had no retained trace establishing its cause."
+}

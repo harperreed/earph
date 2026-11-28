@@ -74,7 +74,16 @@ struct ListenerPanel: View {
                 Label(guidance, systemImage: "speaker.badge.exclamationmark")
                     .font(.callout).textSelection(.enabled).padding(.horizontal, 16).padding(.vertical, 8)
             }
-            if let error = store.error ?? actions.value("action_error").string ?? actions.value("observation_error").string {
+            if actions.flag("connected"), let pause = snapshot?.unconfirmedPause {
+                Divider()
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Earph couldn’t confirm Pause.").font(.callout)
+                    Spacer()
+                    Button("Check Pause") {
+                        actions.send("reconcile", fields: ["request_id": pause["request_id"]])
+                    }.disabled(pause["in_flight"].bool)
+                }.padding(.horizontal, 16).padding(.vertical, 8)
+            } else if let error = store.error ?? actions.value("action_error").string ?? actions.value("observation_error").string {
                 Divider()
                 HStack(alignment: .firstTextBaseline) {
                     Text(error).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

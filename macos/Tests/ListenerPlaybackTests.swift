@@ -76,7 +76,7 @@ struct ListenerPlaybackTests {
             guard let range = line.string.range(of: "\\b" + label + "\\b", options: [.regularExpression, .caseInsensitive]),
                   let box = try line.boundingBox(for: range)?.boundingBox else { continue }
             // Next is the icon button immediately beside the visible Play/Pause button in this test window.
-            let footer = label == "Output" || label == "Signal"
+            let footer = ["Output", "Signal", "Check Pause"].contains(label)
             guard footer ? box.midY < 0.22 : (0.55...0.85).contains(box.midY) else { continue }
             let x = box.midX * view.bounds.width + (nextToLabel ? 60 : 0)
             let y = (view.isFlipped ? 1 - box.midY : box.midY) * view.bounds.height
@@ -215,7 +215,15 @@ struct ListenerPlaybackTests {
             try checkLiveSignal(store, in: window, session: playing.state["session_id"], entry: entries[0],
                                 capture: parent.appendingPathComponent("listener-signal.png"))
             try press("Pause", in: window)
-            _ = try wait(store, "Pause") { $0.state["transport"].string == "paused" && $0.flag("play_local_available") }
+            let paused = try wait(store, "Pause") {
+                ($0.flag("connected") && $0.unconfirmedPause != nil) || ($0.state["transport"].string == "paused" && $0.flag("play_local_available"))
+            }
+            if paused.unconfirmedPause != nil {
+                try press("Check Pause", in: window)
+                _ = try wait(store, "confirmed Pause") {
+                    $0.unconfirmedPause == nil && $0.state["transport"].string == "paused" && $0.flag("play_local_available")
+                }
+            }
             try press("Play", in: window)
             _ = try wait(store, "resume") { $0.state["transport"].string == "playing" && !$0.state["muted"].bool && $0.flag("play_local_available") && !$0.flag("queue_stale") }
             try press("Pause", in: window, nextToLabel: true)

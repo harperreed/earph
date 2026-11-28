@@ -52,6 +52,26 @@ struct ListenerViewTests {
         let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
         guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
         try png.write(to: directory.appendingPathComponent("listener.png"), options: .atomic)
+        for (status, changedOwner, shouldOfferCheck) in [
+            ("uncertain", false, true), ("applied", false, false), ("uncertain", true, false)
+        ] {
+            var fields = snapshot.root.object!
+            fields["receipts"] = .array([.object([
+                "method": .string("sessions.pause"), "request_id": .string("pause-under-review"),
+                "presentation": .string(status), "owner_changed": .bool(changedOwner), "in_flight": .bool(false)
+            ])])
+            fields["flags"] = .object(["connected": .bool(true), "attached": .bool(true)])
+            let current = try NativeSnapshot(json: JSONValue.object(fields).encoded())
+            fields["flags"] = .object(["connected": .bool(false), "attached": .bool(true)])
+            let checking = try NativeSnapshot(json: JSONValue.object(fields).encoded())
+            let cached = snapshot.queueForDisplay(previous: nil)
+            let kept = checking.queueForDisplay(previous: cached)?.queue == display["queue"]
+            guard kept == shouldOfferCheck else { throw ListenerViewCheck.missingLabel("Playlist during uncertain Pause") }
+            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            let visible = try recognizedText(in: hosting).contains { $0.string.contains("Check Pause") }
+            guard visible == shouldOfferCheck else { throw ListenerViewCheck.missingLabel("Check Pause for \(status), owner changed \(changedOwner)") }
+        }
         let reading = try NativeSnapshot(json: JSONValue.object([
             "version": .uint(1), "state": snapshot.state, "queue": display["queue"],
             "flags": .object(["connected": .bool(true), "queue_stale": .bool(true)])
