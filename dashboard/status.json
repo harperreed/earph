@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T05:42:55.529Z",
+  "updated_at": "2026-11-28T05:48:20.520Z",
   "headline": "Mac and Linux now explain when a track is missing.",
-  "focus": "Both new downloads stayed muted on a missing file, then played a replacement. The full Linux check is pending.",
+  "focus": "Linux accessibility testing found that Stop can miss a press just after Resume. Stop worked after Playing appeared. The full Linux check is pending.",
   "summary": "38 of 59 release requirements and 26 of 41 scenarios pass, including desktop controls, Music Assistant playback, profiles and recovery.",
   "task_states": {
     "T01": "done",
