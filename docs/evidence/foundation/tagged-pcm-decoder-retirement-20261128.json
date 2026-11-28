@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "base": "52fa14703683c8cd788ccf50df30f1d1da859fbe",
+  "implementation": "44ae80309b3c99a0c351ff12857a808c6e212ef2",
+  "boundary": "A renderer drops a decoded local track's Ready message while the reader still owns its lane.",
+  "before": "The final strong reference to the embedded title disappeared on the thread that discarded Ready.",
+  "after": "The decoder retains the shared labels until reader retirement. Discarding Ready leaves the labels alive. Releasing the reader allows the labels to expire.",
+  "checks": [
+    {
+      "command": "cargo test --locked -p earph-engine --lib discarded_track_labels_live_until_the_decoder_retires",
+      "revision": "base with regression test",
+      "result": "failed at the lifetime assertion",
+      "log_sha256": "944d7aedd6b5c6158f6d2b619bd1bba3926245fb79a1641d5a2ce571f393dd49"
+    },
+    {
+      "command": "cargo test --locked -p earph-engine --lib worker::local_decode_tests",
+      "result": "7 passed",
+      "log_sha256": "3066f0d2c79d5c886e7b3e2a51da6fa9bfb40650797a168bfbd4828185a3457f"
+    },
+    {
+      "command": "cargo test --locked -p earph-engine --test service_playback queued_track_displays_its_embedded_title_and_artist_during_playback",
+      "result": "1 passed. The standalone owner displayed both tags and delivered the expected PCM bytes.",
+      "log_sha256": "33ab90d7caf2bcacd8aa8557cb037c10c9b7ae563cac280ada82d34b133bdb79"
+    }
+  ],
+  "limits": "This measures metadata lifetime for a discarded decoder reply. It does not count all heap operations or determine when a host releases labels it retains after the reader retires."
+}

@@ -327,6 +327,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/foundation/tagged-pcm-decoder-retirement-20261128.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/release/local-decoder-handoff-linux-20261126.json",
         "scope": "scoped"
       },
@@ -3244,6 +3248,10 @@
       },
       {
         "record": "docs/evidence/foundation/local-pcm-decoder-handoff-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/tagged-pcm-decoder-retirement-20261128.json",
         "scope": "scoped"
       },
       {
