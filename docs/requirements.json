@@ -850,7 +850,8 @@
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/r7-reviewed-platform-verification-20261118.json",
         "evidence/dsp/offline-20261124/graph-fixture-baseline.json",
-        "evidence/dsp/offline-20261124/graph-fixture-results.json"
+        "evidence/dsp/offline-20261124/graph-fixture-results.json",
+        "evidence/dsp/graph-replay-20261128/qualification.json"
       ]
     },
     {
@@ -932,7 +933,8 @@
       "evidence": [
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/r7-reviewed-platform-verification-20261118.json",
-        "evidence/dsp/offline-20261124/branch-alignment.json"
+        "evidence/dsp/offline-20261124/branch-alignment.json",
+        "evidence/dsp/graph-replay-20261128/qualification.json"
       ]
     },
     {
@@ -2662,7 +2664,8 @@
       "status": "pass",
       "evidence": [
         "evidence/dsp/offline-20261124/graph-fixture-baseline.json",
-        "evidence/dsp/offline-20261124/graph-fixture-results.json"
+        "evidence/dsp/offline-20261124/graph-fixture-results.json",
+        "evidence/dsp/graph-replay-20261128/qualification.json"
       ],
       "requirement_ids": [
         "DSP-01",
@@ -2746,7 +2749,8 @@
       ],
       "status": "pass",
       "evidence": [
-        "evidence/dsp/offline-20261124/branch-alignment.json"
+        "evidence/dsp/offline-20261124/branch-alignment.json",
+        "evidence/dsp/graph-replay-20261128/qualification.json"
       ],
       "requirement_ids": [
         "DSP-04"
