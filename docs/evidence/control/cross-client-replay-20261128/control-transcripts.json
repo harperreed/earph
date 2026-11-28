@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "evidence_id": "cross-client-control-replay-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-02"
+  ],
+  "requirements": {
+    "ARCH-02": "pass"
+  },
+  "acceptance_ids": [
+    "AC-02"
+  ],
+  "acceptance": {
+    "AC-02": "pass"
+  },
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "build_id": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "cbb2aa645728ab541bceb0590f94d05d6f51c473989606b25bfe981f228e6bd2",
+  "source_dirty": false,
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file output over null; isolated Linux namespaces",
+    "device_identity": "One generated endpoint for all four fresh owners. No hardware devices were visible.",
+    "physical_output": false
+  },
+  "fixture_sha256": "41349ca39481d214bba05cdef0c728f53976f6af79e2c12c643dc8245c9d265e",
+  "graph_sha256": "50a233612b2ca33f79943ac20ff5e713b68007c9410d058ac62f492803f9443e",
+  "graph_hash_scope": "The graph prepared, committed and inspected with the ordinary graph commands. The wire transcripts also retain the saved profile graph hash.",
+  "started_at": "2026-11-28T00:39:39.548Z",
+  "finished_at": "2026-11-28T00:40:29.932Z",
+  "harness_version": "Earph 0.1.0 generated UniFFI clients, public Rust request client and shipping request CLI. Source and hashes are included in the archive.",
+  "command": [
+    "node operator/ffi-active-playback.mjs --engine ENGINE --rust RUST_CLIENT --swift SWIFT_CLIENT --library FFI_LIBRARY --output NEW_DIRECTORY",
+    "node operator/binding-lifetimes.mjs --language swift --binding-version 0.1.0 --engine ENGINE --library FFI_LIBRARY --program SWIFT_CLIENT --output NEW_DIRECTORY",
+    "node operator/binding-lifetimes.mjs --language kotlin --binding-version 0.1.0 --engine ENGINE --library FFI_LIBRARY --java JAVA --jar KOTLIN_CONSUMER --jna JNA_JAR --jna-native DISPATCHER_DIRECTORY --output NEW_DIRECTORY",
+    "python3 verify.py"
+  ],
+  "expected_result": "The four clients must reach the same playback, graph and profile outcomes from a fresh owner. Reads must expose ordered events and typed failures. Releasing or cancelling a foreign handle must preserve the owner and its original receipts.",
+  "observed_result": {
+    "control_surfaces": [
+      "Length-prefixed Unix socket",
+      "earph-engine request CLI",
+      "public earph_engine::request",
+      "generated Swift LocalClient"
+    ],
+    "products_sha256": {
+      "engine": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+      "rust": "5b89c2b46ca1710cf08d4e2e3fe22253435c88c2152df8935f2038b57d37af57",
+      "swift": "df717e248c380edc00c590951ab34a3ef21aebd4741a96f602c0120ec992fb88",
+      "library": "9800f9f1619b42dbfdc71425421c3a3b1b489e0399ded7dc9636630d1af7aebb"
+    },
+    "results_per_client": 26,
+    "observations": {
+      "api": {
+        "normalized_sha256": "8411a7934c8b6c310d51438ec487c9536a993dc416be42c0ccd22fa904ddca50",
+        "event_count": 53,
+        "transports": [
+          "buffering",
+          "idle",
+          "paused",
+          "playing",
+          "preparing",
+          "reconfiguring"
+        ]
+      },
+      "cli": {
+        "normalized_sha256": "8411a7934c8b6c310d51438ec487c9536a993dc416be42c0ccd22fa904ddca50",
+        "event_count": 53,
+        "transports": [
+          "buffering",
+          "idle",
+          "paused",
+          "playing",
+          "preparing",
+          "reconfiguring"
+        ]
+      },
+      "rust": {
+        "normalized_sha256": "8411a7934c8b6c310d51438ec487c9536a993dc416be42c0ccd22fa904ddca50",
+        "event_count": 54,
+        "transports": [
+          "buffering",
+          "idle",
+          "paused",
+          "playing",
+          "preparing",
+          "reconfiguring"
+        ]
+      },
+      "swift": {
+        "normalized_sha256": "8411a7934c8b6c310d51438ec487c9536a993dc416be42c0ccd22fa904ddca50",
+        "event_count": 87,
+        "transports": [
+          "buffering",
+          "idle",
+          "paused",
+          "playing",
+          "preparing",
+          "reconfiguring"
+        ]
+      }
+    },
+    "shared_results": [
+      "Each owner started at revision zero, idle and muted, with no selected output. The playback fixture contained 1,440,000 stereo signed-16 frames at 48 kHz.",
+      "Graph and named-profile preparation and installation each returned accepted before applied. The immutable profile applied muted and revoked output consent. An early unmute returned SAFETY_POLICY_BLOCKED.",
+      "A fresh profile consent allowed playback. A stale-session Pause returned STALE_SESSION. A valid Pause and Seek reached frame 96,000. Resume reached Playing and Stop reached Idle. All four rejected the unknown command with CAPABILITY_UNSUPPORTED.",
+      "Every client read a complete, ordered event page from the initial cursor. Event counts and live playback positions are observations of each individual run."
+    ],
+    "profile_sha256": "1809586ddb41b97231ee3667791b36d107e9f585edc7ff3f8da18bf1324d0476",
+    "bindings": {
+      "compared_cli_responses_per_language": 10,
+      "version": "0.1.0",
+      "consumers": [
+        "Swift",
+        "Kotlin"
+      ],
+      "cancellation": "Each consumer received OPERATION_CANCELLED. Exact replay returned the held applied receipt; the owner advanced one revision and retained one queue entry. The owner also remained reachable after foreign handle disposal.",
+      "retained_results": "ffi-test-results.json and bindings/ inside the archive"
+    },
+    "gui": {
+      "native_test_sha256": {
+        "gui_playback": "457da0adc71fb2383f257012e9ce8e8333ff69d84849d207824bdcb109725328",
+        "gui_profile_playback": "6a1f83614b8f4abf73bf686c0d19eaf703e593df9c0cd7a62e4a3ac401c9ca22",
+        "gui_profiles": "4b8ab2f21313dfeb59f1fcc3d94e59056342ec9a1ca19e80ec99f4bd8e30c79b",
+        "gui_transport": "812b9baea4713b59f1b32ce3f5c6c78a4c940f5bbb0d4316968fc662ad67e0b3"
+      },
+      "actual_outcomes": [
+        "The GUI resumed the same paused entry with one Start receipt and one Resume receipt.",
+        "The GUI kept exact muted Start and Resume receipts and sought to the selected position with a standalone owner.",
+        "The GUI saved, obtained, resolved and updated a named profile through an in-process Rust owner.",
+        "The GUI prepared and committed the graph and applied a saved profile to a standalone muted owner."
+      ],
+      "older_native_windows": "The linked Linux window records separately observed the actual rendered transport, graph and profile controls and their owner receipts."
+    }
+  },
+  "artifacts": [
+    {
+      "path": "control-replay.zip",
+      "sha256": "a4aec4c90955fd3f4adab29b40215dda9c04a5926d5fb53eba50f7bcff3fb21e",
+      "bytes": 103657
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac02-linux-20261125/control-transcripts.json",
+      "sha256": "b2b755b3fac8f778538d5bb59161572f25bc51a76cfef5062276b794efc3277d"
+    },
+    {
+      "path": "../ac02-linux-20261125/ffi-test-results.json",
+      "sha256": "72a209cf5c4e353cf8071033472137f6269ff007391be935d6873b1f67657e6e"
+    },
+    {
+      "path": "../../desktop/native-output-transport-linux-20261119.json",
+      "sha256": "3897047b63f7240cd4d500a07640367b6808d4d096bdb2522600a901d8fad31e"
+    },
+    {
+      "path": "../../desktop/native-profiles-dsp-linux-20261119.json",
+      "sha256": "8b8a09df39cf5d0c937cabbd8f85c63e537ce61072d9845345e34ed374b57654"
+    }
+  ],
+  "limitations": [
+    "The active-client comparisons used the same clean prebuilt Linux owner. The retained Rust and Swift consumer executables match the original trial hashes. This records the loaded FFI library by binary digest. Its source revision is not independently embedded.",
+    "The GUI replay exercised the production controller in four native integration binaries. The rendered-window results are earlier Linux runs on separately recorded builds. The GUI fixtures differ from the four-client playback fixture.",
+    "This verifies semantic control and foreign call lifetimes on software outputs. SDK installation, real-time callback load and physical audio are outside this scenario."
+  ]
+}
