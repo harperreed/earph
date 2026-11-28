@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T02:43:34.751Z",
-  "headline": "Earph Native can reconnect and restore your playlist if its audio engine exits.",
-  "focus": "The Mac preview shows why a file failed and lets you play another track. If the audio engine exits, click Reconnect to restore the playlist. The release count is 36/59 requirements and 24/41 scenarios.",
-  "summary": "The release verifier and catalog now agree on 36/59 requirements and 24/41 scenarios. The previous scenario count was 25. The server converted the source before sending it, so a format change on the Sendspin connection still needs a test.",
+  "updated_at": "2026-11-28T03:13:15.433Z",
+  "headline": "Music Assistant switched Earph from 16-bit to 24-bit playback and back.",
+  "focus": "The format changed on the Sendspin connection. On an isolated Linux software output, 228,960 bytes of 24-bit audio and 234,720 bytes of 16-bit audio matched the stream exactly.",
+  "summary": "With a 16-bit filter active, Earph rejoined Music Assistant and stayed muted until the same filter was back in place. The verified release count is 36/59 requirements and 25/41 scenarios.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -39,7 +39,7 @@
     },
     "M3": {
       "state": "active",
-      "detail": "Four of eight requirements and four of eight scenarios pass. Discovery, explicit pairing and authenticated Music Assistant reconnect worked. A Sendspin wire-format change, independent-clock timing and DSD carriage remain open."
+      "detail": "Four of eight requirements and five of eight scenarios pass. The authenticated Music Assistant player changed wire formats and rejoined with its filter. Independent-clock timing and DSD carriage remain open."
     },
     "M4": {
       "state": "active",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and release checks",
-      "detail": "Build 307a3d7b passed startup, profile save, playback, Signal and Reconnect checks. The listener restored three tracks paused and muted. New profiles use the selected output. After applying a correction, choose that output and press Play."
+      "detail": "The current Mac preview, build 307a3d7b, supports profiles, Signal and playlist recovery. Diagnostic export with a review step works in development. The next Mac preview awaits verification."
     },
     {
       "title": "The compact player passed its first-listen checks",
