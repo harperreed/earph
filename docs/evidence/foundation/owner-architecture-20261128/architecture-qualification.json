@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "evidence_id": "rust-owner-architecture-run-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-01"
+  ],
+  "requirements": {
+    "ARCH-01": "pass"
+  },
+  "acceptance_ids": [
+    "AC-01"
+  ],
+  "acceptance": {
+    "AC-01": "pass"
+  },
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "build_id": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "cbb2aa645728ab541bceb0590f94d05d6f51c473989606b25bfe981f228e6bd2",
+  "source_dirty": false,
+  "environment": {
+    "os": "Linux",
+    "os_version": "Linux 7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Offline PCM and isolated ALSA file-to-null capture",
+    "device_identity": "Generated source and private file client in an isolated device namespace",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "c443d6cfa9b4aecd0af7df928f14863473b89a144db8623ee6a690742bc3e42a",
+    "04e6b4c65168955516112ce31a6aee050154187500b42fd20231c4a81bb09cfb",
+    "f2acab09eaeaf5d35af614e108b047fe88c153619f519a3c02709832c40f57cd"
+  ],
+  "graph_sha256": "b5c0fdb796b89c636ea0e415743c283d29b6cd69b67d72505ff3414e87489a89",
+  "graph_hash_scope": "The offline three-tap FIR. The live owner receipt separately identifies both compiled EQ graphs.",
+  "harness_version": "Earph 0.1.0, shipping CLI and owner; archived candidate adapters; independent direct-convolution and sine fits",
+  "command": [
+    "ruby live.rb ./earph-engine",
+    "python3 render-fir.py",
+    "python3 owner-capabilities.py",
+    "python3 verify.py"
+  ],
+  "started_at": "2026-11-28T00:17:34.029354Z",
+  "finished_at": "2026-11-28T00:20:52Z",
+  "expected_result": "The Rust owner controls replay and graph changes. Its native and offline PCM agree with independent references. The product types own the graph interface. Candidate implementations, dependency choices, and both historical workspace builds remain attributable.",
+  "observed_result": {
+    "owner": "The shipping Rust owner accepted the private local IPC session and ran without a desktop process or an external network interface. An active EQ changed from -6 to -12 dB at a muted graph boundary. Six invalid graphs preserved the running graph and revision.",
+    "source_frames": 49152,
+    "output_frames": 49720,
+    "sample_errors_lsb": [
+      0.23731903585043312,
+      0.030509040705904766
+    ],
+    "final_transport": "idle",
+    "initial_capabilities": "ALSA was available in capabilities.get. The idle owner had no output selection or consent. Availability does not certify a physical device.",
+    "offline": {
+      "source_frames": 1024,
+      "captured_frames": 1282,
+      "latency_frames": 256,
+      "signed32_sample_differences": 0,
+      "captured_sha256": "d93623a02926839ca9ee45c745e1a779908e0fcdf18adacbb9ecc6b44d91d027"
+    },
+    "candidate_reanalysis": {
+      "boundary": "The original two candidate trial outputs and input were recovered by digest and compared sample by sample to a newly computed direct convolution. The current Earph engine processed the identical input amplitudes and taps.",
+      "trials": {
+        "camilla": {
+          "frames": 1024,
+          "output_sha256": "56637cf3e83dcc1a9084bcb2d25a54bcd05b4708d9fa3eb6f6524ec8920881b2",
+          "max_absolute_error": 1.6653345369377348e-16
+        },
+        "rustfft": {
+          "frames": 1024,
+          "output_sha256": "ee3765fd75fbe055026f00f6dfe5639095c5c58e57da7eaf4cec154cf777e2d3",
+          "max_absolute_error": 6.938893903907228e-17
+        }
+      },
+      "tolerance": 1e-12
+    },
+    "architecture": "Core and DSP manifests contain no GUI or network transport dependencies. The reviewed Rust interfaces accept Earph-owned graph types and f64 slices. Network and FLAC decoding own separate worker threads. The native output adapter consumes prepared buffers.",
+    "inventory": {
+      "registry_packages_matched": 534,
+      "protocols": [
+        "Sendspin",
+        "UPnP"
+      ],
+      "not_adopted": [
+        "camilladsp",
+        "rustfft"
+      ]
+    },
+    "earlier_workspace_builds": [
+      {
+        "source": "ad6ef0ff62c49b199225b4314b7e926164f6fafd",
+        "target": "x86_64-unknown-linux-gnu",
+        "command": "scripts/check",
+        "exit": 0,
+        "passed": 361,
+        "ignored": 2
+      },
+      {
+        "source": "ad6ef0ff62c49b199225b4314b7e926164f6fafd",
+        "target": "aarch64-apple-darwin",
+        "command": "scripts/check",
+        "exit": 0,
+        "passed": 331,
+        "ignored": 2
+      }
+    ],
+    "prior_capture_correction": "The historical PEQ archive counted 49,664 frames before its FIFO reader reached EOF. Its stored 198,880 bytes contain 49,720 frames. This run joined the reader at EOF and reproduced the same full-file digest. The measured gain windows lie inside both counts."
+  },
+  "artifacts": [
+    {
+      "path": "architecture-run.zip",
+      "sha256": "144e07f2d17448e37ff8b88ec18f22b39836377c7f42da79e6fd06ec73bec317",
+      "bytes": 91039
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../graph-ownership-20261124.json",
+      "sha256": "b707a7c71d17eedf6a9500b85b72bf2daecdfc66a0832dcc3ce5186f64e665df"
+    },
+    {
+      "path": "../candidate-filters-20261125/verification.json",
+      "sha256": "9f15d6fbfd797574c0c1d43760946451b6ca3d3ceddff3ec85456a118522ba93"
+    },
+    {
+      "path": "../../dsp/linux-final-review-canonical-20261118.json",
+      "sha256": "59939818550912c8477fc5e161da4bc8d3c435fdc914e5302ccf33d433a90731"
+    },
+    {
+      "path": "../../dsp/macos-final-review-canonical-20261118.json",
+      "sha256": "164714fc6cc915e62c920b936f97ef44fba79f79f13a7878eee909a26998bf6f"
+    },
+    {
+      "path": "../../release/dependency-protocol-pins-20261124.json",
+      "sha256": "566f411cdbc8b150c94741e12a62434c91b54b72b78e8888c76aea5c204be083"
+    },
+    {
+      "path": "../render-results.json",
+      "sha256": "3ec2cae9b123d89ad0329acf858441454d6c0a555060a77f439724ddfaf5e94a"
+    }
+  ],
+  "limitations": [
+    "The fresh engine, IPC, and PCM checks ran on Linux. The same-source macOS and Linux workspace builds are historical results from the linked records. This run did not rebuild either platform.",
+    "CamillaDSP and RustFFT are isolated evaluation candidates. The fresh analysis reused the two original candidate renders. Production still uses the Earph DSP graph.",
+    "The output boundary is a software file. These checks do not measure hardware, real-time deadlines, UI responsiveness, or cross-platform equivalence of every graph."
+  ]
+}

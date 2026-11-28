@@ -92,6 +92,10 @@
       {
         "record": "docs/evidence/foundation/graph-ownership-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/foundation/owner-architecture-20261128/architecture-qualification.json",
+        "scope": "complete"
       }
     ],
     "ARCH-02": [
@@ -2841,6 +2845,10 @@
       },
       {
         "record": "docs/evidence/foundation/candidate-filters-20261125/verification.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/foundation/owner-architecture-20261128/architecture-qualification.json",
         "scope": "complete"
       }
     ],
