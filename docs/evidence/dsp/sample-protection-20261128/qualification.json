@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "evidence_id": "sample-protection-linux-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "SAFE-02"
+  ],
+  "requirements": {
+    "SAFE-02": "pass"
+  },
+  "acceptance_ids": [
+
+  ],
+  "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "source_dirty": false,
+  "build_id": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph Engine 0.1.0 and the included Ruby reference. Both outputs used the same binary as the canonical workspace checks.",
+  "command": [
+    "ruby verify-gain.rb <earph-engine> attenuated",
+    "ruby verify-gain.rb <earph-engine> saturated",
+    "ruby compare.rb",
+    "scripts/check --skip-installer-interruptions"
+  ],
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file over null",
+    "device_identity": "Private signed 16-bit stereo output",
+    "physical_output": false
+  },
+  "started_at": "2026-11-28T01:11:56Z",
+  "finished_at": "2026-11-28T01:12:04.862365Z",
+  "fixture_sha256": [
+    "39b00f43b442a78b65f0a580521fe5d2352fcdb991a691218e079ee6870df4bd",
+    "3a0253c5597fbd56dcfafde82a3b43ec52331ea8f51f81915e61d5236c16fca8",
+    "578146e81a87c64418bd4081bd42380c3435fd6108937ff9b608ef12c6dad07d",
+    "2232c831990e1bcced44e04ca0c3b324cadbc885c406a9cf5d110a40842c077a"
+  ],
+  "graph_sha256": "fb123846f215c7cd45939a4fb324c1c4454ee5598a52a5cc46d3a90f46c50b62",
+  "graph_hash_scope": "The attenuating FIR graph. Both exact graph hashes are in observed_result.",
+  "expected_result": "Reject unsafe gain or excess filter storage while preserving the current correction. Render the predicted samples and report each saturation. A non-finite period must stop before it submits audio.",
+  "observed_result": {
+    "runs": {
+      "attenuated": {
+        "source_frames": 196608,
+        "output_frames": 196864,
+        "latency_frames": 256,
+        "saturation_count": 0,
+        "protective_alteration": "none",
+        "modified": true,
+        "expected_stereo": [
+          25,
+          -25
+        ],
+        "actual_pcm_sha256": "a5245ded14314c80c944a173198c0df31867bc3bba465e7309ebafd23f224f5f",
+        "graph_hash": "fb123846f215c7cd45939a4fb324c1c4454ee5598a52a5cc46d3a90f46c50b62"
+      },
+      "saturated": {
+        "source_frames": 196608,
+        "output_frames": 196864,
+        "latency_frames": 256,
+        "saturation_count": 196608,
+        "protective_alteration": "saturated",
+        "modified": true,
+        "expected_stereo": [
+          32767,
+          0
+        ],
+        "actual_pcm_sha256": "c438763fb4b1028297e0f24debd6a9f3d7f339e499d365bc2ed7f9ecaf15a045",
+        "graph_hash": "6357d3603ecf802c89d94691e3b0ee756c0e89a7e3dcf3d89f58e97213f7c108"
+      }
+    },
+    "per_run_refusals": {
+      "SAFETY_POLICY_BLOCKED": 8,
+      "RESOURCE_BUDGET_EXCEEDED": 8
+    },
+    "active_graph_and_service_unchanged": true,
+    "nonfinite_worker_test": "worker::tests::a_nonfinite_sample_fails_playback_and_never_reaches_the_output",
+    "nonfinite_result": "The test injected a non-finite sample in the active worker. It observed OUTPUT_FAULT, zero submitted frames and the same terminal failure on a second step."
+  },
+  "artifacts": [
+    {
+      "path": "samples.zip",
+      "bytes": 11135,
+      "sha256": "598f918f51cbb13753e73c91ee35e40e4ce69775a3f0c44e27ed825c9527af63"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../../release/native-and-sendspin-candidate-linux-20261128.json",
+      "sha256": "c450f4e2998634626849014f4409b408cd77218df00597df8d7fc242b5de3b0e"
+    }
+  ],
+  "limitations": [
+    "The two captured runs used regular finite PCM and an actual standalone engine. The non-finite result comes from the same revision’s worker regression.",
+    "A separate debugger probe could not inject a numerical fault into the standalone binary because its matching split debug information was unavailable. This record does not assign AC-31 a new result."
+  ]
+}

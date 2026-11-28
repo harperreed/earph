@@ -1646,6 +1646,10 @@
       {
         "record": "docs/evidence/release/owner-safety-and-named-profiles-20261124.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/sample-protection-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "SAFE-03": [

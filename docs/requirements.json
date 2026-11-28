@@ -1133,7 +1133,8 @@
         "evidence/dsp/coreaudio-final-review-engine-20261118.json",
         "evidence/dsp/ac31-linux-20261124/dsp-safety-tests.json",
         "evidence/dsp/ac31-linux-20261124/fault-events.json",
-        "evidence/release/owner-safety-and-named-profiles-20261124.json"
+        "evidence/release/owner-safety-and-named-profiles-20261124.json",
+        "evidence/dsp/sample-protection-20261128/qualification.json"
       ]
     },
     {
