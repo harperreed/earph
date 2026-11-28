@@ -1,0 +1,80 @@
+--- a/case/window.py
++++ b/case/window.py
+@@ -94,6 +94,39 @@
+     import profile_switch as profile
+     profile.connect_accessibility(child.pid)
++    ui.click('Playback details')
++    ui.target('Transport: Paused · Source: None · Muted: true', prefix=True)
++    assert profile.lookup('Paused', 'label')
+     profile.press(join)
+     stage('join-pressed')
++    # Observe only. Refreshing, reattaching or playing could conceal a stalled poll.
++    started = time.monotonic()
++    def shown(label, prefix=False):
++        widget = profile.lookup(label, 'label', prefix=prefix)
++        return widget and widget.box.width > 0 and widget.box.height > 0 and widget.box.y >= 0
++
++    def observe_transport():
++        # Record only known outcomes. Other accessibility text can contain credentials.
++        for transport in ('Preparing','Buffering','Paused'):
++            for source in ('Some(Sendspin)','None'):
++                label = f'Transport: {transport} · Source: {source} · Muted: true'
++                if shown(label, prefix=True):
++                    (results/'last-window-transport').write_text(transport+' '+source)
++                    if source == 'Some(Sendspin)' and transport != 'Paused':
++                        return transport
++        return None
++
++    transport = wait_for_observation(observe_transport, 12)
++    wait_for_observation(lambda: shown('Preparing playback'), 8)
++    elapsed_ms = round((time.monotonic() - started) * 1000)
++    ui.click('Signal Path / Recovery')
++    def phase():
++        for name in ('Preparing','AwaitingStream'):
++            if shown('Sendspin phase: '+name):
++                return name
++        return None
++    visible_phase = wait_for_observation(phase, 12)
++    wait_for_observation(lambda: shown('Submitted output: 0 frames'), 8)
++    (results/'window-idle').write_text(f'{transport} {visible_phase} {elapsed_ms}')
++    stage('joined-idle-visible')
+     gate('finish')
+ bus=Gio.bus_get_sync(Gio.BusType.SESSION,None)
+--- a/case/ma_queue.py
++++ b/case/ma_queue.py
+@@ -72,4 +72,10 @@
+         await until(joined, 30)
+         note('authenticated-join',paired=True)
++        player = await until(lambda: mass.players.get_player(pid))
++        parent = await until(lambda: player.protocol_parent_id)
++        queue = await until(lambda: mass.player_queues.get_active_queue(parent))
++        assert queue.state.value == 'idle' and queue.current_item is None
++        assert not list(mass.player_queues.items(queue.queue_id))
++        note('server-queue-idle', queue_entries=0)
+         await until(lambda:(data/'finish').exists())
+     finally:
+--- a/fixture.py
++++ b/fixture.py
+@@ -173,4 +173,22 @@
+             note('music-assistant-record',case=case,paired=record['server_record'])
+         note('music-assistant-join',paired=True)
++        wait(lambda: any(e['name']=='server-queue-idle' for e in ma_events()),20)
++        def idle_owner():
++            live = state()
++            if not live or live['source']!='sendspin' or live['session_id']!=joined['session_id']:
++                return None
++            stream = live.get('sendspin_playback')
++            if stream:
++                return (live['transport'], stream['phase'], stream['submitted_frames'], live['muted'])
++        owner = wait(idle_owner, 10)
++        note('idle-owner-observed',transport=owner[0],phase=owner[1],submitted_frames=owner[2],muted=owner[3])
++        ui_stage('joined-idle-visible', 25)
++        transport, phase, elapsed = (run/'window-idle').read_text().split()
++        expected_phase = {'Preparing':'preparing','AwaitingStream':'awaiting_stream'}[phase]
++        assert idle_owner()==(transport.lower(), expected_phase, 0, True)
++        note('joined-idle', prejoin_window='Paused', window_status='Preparing playback',
++             window_transport=transport, window_source='Sendspin', muted=True,
++             window_phase=phase, submitted_frames=0, server_queue_entries=0,
++             elapsed_ms_after_join=int(elapsed))
+         (run/'allow-finish').touch()
+         assert d('wait',window,timeout=10).stdout.strip()=='0'
