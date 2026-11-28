@@ -116,5 +116,6 @@
       "complete_expected_signal_exactly_once": true
     }
   },
+  "silent_startup_followup": "silent-prime.json",
   "engineering_decision": "Current receipts can represent a pending Pause and its later outcome. A tail drain can establish a truthful boundary, but its audible interval depends on the submitted tail and device. The listener contract has no numerical pause-tail budget. An immediate-pause design could instead keep real source frames outside the native queue until startup timing is known. That design still needs a separate startup-latency and audio-continuity check."
 }
