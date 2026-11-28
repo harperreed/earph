@@ -3,21 +3,32 @@
 # ABOUTME: Retains visible actions, read-only owner snapshots and exact samples outside the private home.
 set -euo pipefail
 umask 077
-if [[ $# != 3 ]]; then
-  echo 'Usage: check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY' >&2
+if [[ $# != 3 && $# != 4 ]]; then
+  echo 'Usage: check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY [MISSING_FILE_PACKAGE_RECEIPT]' >&2
   exit 2
 fi
 operator=$(realpath "$(dirname "$0")")
 observer=$(realpath "$operator/../linux-queue-visibility/observe.py")
 candidate=$(realpath "$2")
-echo "0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df  $candidate/package.json" | sha256sum -c -
+manifest=0b0c55ef7bfb2f21718e4a873662f58b33b4a7117d1023be8b3c5c2d4019f0df
+driver="$operator/window.py"
+if [[ $# == 4 ]]; then
+  manifest=$(jq -er '.package.manifest.sha256 | select(test("^[a-f0-9]{64}$"))' "$4")
+  driver="$operator/missing-file.py"
+fi
+(
+  cd "$candidate"
+  printf '%s  package.json\n' "$manifest" | sha256sum -c -
+  jq -r '.files[] | .sha256 + "  " + .path' package.json | sha256sum --quiet -c -
+)
 mkdir -m 700 "$3"
 result=$(realpath "$3")
 docker run --pull=never --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
   --cpus 1 --memory 768m --pids-limit 128 --user "$(id -u):$(id -g)" \
   --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=160m \
   --mount "type=bind,src=$candidate,dst=/binset,readonly" \
-  --mount "type=bind,src=$operator/window.py,dst=/operator/window.py,readonly" \
+  --mount "type=bind,src=$operator/window.py,dst=/operator/playback_ui.py,readonly" \
+  --mount "type=bind,src=$driver,dst=/operator/window.py,readonly" \
   --mount "type=bind,src=$observer,dst=/operator/observe.py,readonly" \
   --mount "type=bind,src=$result,dst=/results" --entrypoint /bin/sh "$1" -ec '
     umask 077
