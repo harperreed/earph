@@ -610,6 +610,7 @@ impl DiagnosticStage {
 #[serde(rename_all = "snake_case")]
 pub enum MeasurementBoundary {
     AlsaClientNegotiation,
+    AudioUnitClientAndObservedDeviceFormats,
     CoreAudioObservedStreamFormats,
     Unavailable,
 }
