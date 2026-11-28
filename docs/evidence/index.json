@@ -986,6 +986,10 @@
       {
         "record": "docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/source-fidelity-20261128/fidelity-snapshots.json",
+        "scope": "complete"
       }
     ],
     "SRC-05": [
@@ -4241,6 +4245,10 @@
       },
       {
         "record": "docs/evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/source-fidelity-20261128/fidelity-snapshots.json",
         "scope": "complete"
       }
     ],

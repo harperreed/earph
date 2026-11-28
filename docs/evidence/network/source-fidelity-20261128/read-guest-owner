@@ -1,0 +1,58 @@
+#!/bin/sh
+# ABOUTME: Read two matching signal snapshots and build provenance from the authenticated FIR owner fixture.
+# ABOUTME: Run as the test user in a fresh loopback-only Linux guest with the private route used by the fixture.
+set -eu
+test "$(ls /sys/class/net)" = lo
+test ! -e /dev/snd
+export PATH=/bin
+umask 077
+work=$(busybox mktemp -d /tmp/fidelity-XXXXXX)
+cd "$work"
+sendspin-owner applies_a_same_rate_fir_to_scheduled_audio >case.log 2>&1 &
+driver=$!
+for n in $(seq 1 500); do
+    runtime=$(awk '/^Sendspin owner artifacts:/ {print $4 "/rt";exit}' case.log)
+    test -z "$runtime" || break
+    sleep 0.01
+done
+test -n "$runtime" || { cat case.log; exit 1; }
+request() {
+  echo "{\"schema_version\":1,\"request_id\":\"fidelity-$i-$1\",\"zone_id\":\"main\",\"owner_id\":null,\"session_id\":null,\"expected_revision\":null,\"payload\":{\"method\":\"$1\"}}" | earph-engine request --runtime "$runtime" 2>/dev/null
+}
+: >pairs
+for i in $(seq 1 1200); do
+    kill -0 "$driver" 2>/dev/null || break
+    request state.get >state || { sleep 0.05; continue; }
+    stage=$(jq -r '.receipt.result.value as $s | $s.sendspin_playback as $v |
+        if $s.source!="sendspin" or $s.muted or $v.phase!="streaming" then "skip"
+        elif $v.processing==null then "bypass" else "filter" end' state)
+    if test "$stage" = skip || test -e "$stage.sample"; then sleep 0.08; continue; fi
+    request signal_path.get >signal || continue
+    jq -cn --slurpfile s state --slurpfile r signal '
+        $s[0].receipt.result.value as $s | $r[0].receipt.result.value as $r |
+        select($s.source=="sendspin" and $s.owner_id==$r.binding.owner_id and $s.session_id==$r.binding.session_id and $s.epochs==$r.binding.epochs and $s.graph_epoch==$r.binding.graph_epoch and $s.device_epoch==$r.binding.device_epoch and $s.revision==$r.binding.revision) |
+        {revision:$s.revision,transport:$s.transport,muted:$s.muted,epochs:$s.epochs,graph_epoch:$s.graph_epoch,device_epoch:$s.device_epoch,
+        source:$s.source,phase:$s.sendspin_playback.phase,original_format:$s.sendspin_playback.original_format,
+        received_format:$s.sendspin_playback.received_format,output_format:$s.sendspin_playback.output_format,
+        processing:$s.sendspin_playback.processing,submitted:$s.sendspin_playback.submitted_frames,report:($r.report | {requested,resolved,observed,unknown_segments})}' >>pairs
+    if test -s pairs; then tail -n1 pairs | jq -e --argjson revision "$(jq '.receipt.result.value.revision' state)" '.revision==$revision' >/dev/null && touch "$stage.sample"; fi
+    if test -e filter.sample && test ! -e preview; then
+        request diagnostics.preview >preview || :
+        jq -ce '.receipt.result.value.report.bytes | fromjson | .running_build | select(.!=null)' preview >build.json || :
+    fi
+    if test -s build.json && test -e filter.sample && test -e bypass.sample; then break; fi
+    sleep 0.09
+done
+wait "$driver" || { cat case.log >&2; exit 1; }
+cat case.log
+test -s build.json
+jq -se 'any(.[]; .processing==null and .graph_epoch==0) and any(.[]; .processing!=null and
+  (.report.resolved.transformations | index("convolution"))!=null) and
+  all(.[]; .original_format.unknown_reason=="not_declared" and .received_format==.output_format and
+  .received_format.format.representation=="signed16" and .received_format.format.sample_rate_hz==48000 and
+  (.report.unknown_segments | index("upstream_processing"))!=null)' pairs >/dev/null
+echo FIDELITY_BUILD
+cat build.json
+echo FIDELITY_PAIRS
+cat pairs
+echo FIDELITY_END

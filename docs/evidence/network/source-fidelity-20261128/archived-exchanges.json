@@ -1,0 +1,96 @@
+{
+  "upnp": {
+    "original": {
+      "codec_name": "flac",
+      "sample_rate": "192000",
+      "channels": 2,
+      "bits_per_raw_sample": "24"
+    },
+    "received": {
+      "codec_name": "flac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "bits_per_raw_sample": "16"
+    },
+    "captured_bytes": 7680000,
+    "phases": [
+      {
+        "phase": "before",
+        "revision": 12,
+        "gain_db": -16.0,
+        "widget_labels_verified": 9,
+        "samples_compared": 65536,
+        "maximum_absolute_error_lsb": 0.49995551222647805
+      },
+      {
+        "phase": "after",
+        "revision": 13,
+        "gain_db": -24.0,
+        "widget_labels_verified": 9,
+        "samples_compared": 65536,
+        "maximum_absolute_error_lsb": 0.49979153183188174
+      }
+    ]
+  },
+  "music_assistant": {
+    "tracks": [
+      {
+        "server_source": {
+          "codec_name": "pcm_s16le",
+          "sample_rate": "44100",
+          "channels": 2
+        },
+        "owner_original": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        },
+        "received": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "opened": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      },
+      {
+        "server_source": {
+          "codec_name": "flac",
+          "sample_rate": "96000",
+          "channels": 2,
+          "bits_per_raw_sample": "24"
+        },
+        "owner_original": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        },
+        "received": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "opened": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        }
+      }
+    ],
+    "capture_sha256": "3e1eff46257a757c81132b036bb7b90be2194d58e2d730b8344ee0d1a4fceea8",
+    "wire_codec": "pcm"
+  }
+}

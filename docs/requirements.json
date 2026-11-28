@@ -598,7 +598,8 @@
         "docs/diagnostics.md",
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
-        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json"
+        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "evidence/network/source-fidelity-20261128/fidelity-snapshots.json"
       ]
     },
     {
@@ -2561,7 +2562,8 @@
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/network/ac18-linux-20261124/fidelity-snapshots.json",
-        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json"
+        "evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
+        "evidence/network/source-fidelity-20261128/fidelity-snapshots.json"
       ],
       "requirement_ids": [
         "SRC-04",
