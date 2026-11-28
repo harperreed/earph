@@ -83,6 +83,27 @@ pub(crate) struct Settings {
     pub playing: bool,
     pub pcm_processing: bool,
 }
+impl Settings {
+    /// A capped or unconfirmed profile must not acquire an extra startup delay.
+    fn allows_silent_start(
+        &self,
+        profile: Option<&earph_core::profile_control::ProfileApplicationBinding>,
+    ) -> bool {
+        use earph_core::control::{OutputBackend, OutputRoute};
+        use earph_core::profiles::ProfileLatencyMode;
+        let state = &self.snapshot;
+        state.source == Some(SourceKind::LocalFile)
+            && state.output.as_ref().is_some_and(|output| {
+                output.backend == OutputBackend::CoreAudio && output.route == OutputRoute::System
+            })
+            && state.configured_profile.as_ref() == profile.map(|binding| &binding.profile)
+            && profile.is_none_or(|binding| {
+                binding.source == SourceKind::LocalFile
+                    && binding.latency.mode != ProfileLatencyMode::LowLatency
+                    && binding.latency.max_latency_frames.is_none()
+            })
+    }
+}
 #[derive(Clone)]
 pub(crate) struct StopRequest {
     pub request_id: RequestId,
@@ -967,6 +988,13 @@ impl Playback {
         self.pipeline
             .as_ref()
             .map_or(Some(0), |p| p.preview().timing.latency_frames())
+    }
+    fn allows_silent_start(&self) -> bool {
+        self.settings.allows_silent_start(
+            self.pipeline
+                .as_ref()
+                .and_then(|p| p.preview().profile_application.as_deref()),
+        )
     }
     fn native_period(&self) -> &PcmBlock {
         if let Some(stream) = self.pipeline.as_ref().and_then(|p| p.stream_render()) {
@@ -2000,7 +2028,11 @@ impl Playback {
             .as_ref()
             .and_then(|p| p.render())
             .map_or(&self.period, |r| r.period());
-        match self.output.write(period, self.period_offset, count)? {
+        let allow_silent_start = self.allows_silent_start();
+        match self
+            .output
+            .write_local(period, self.period_offset, count, allow_silent_start)?
+        {
             Some(frames) => {
                 if frames != 0 {
                     self.control_stop_observation = None;
@@ -2206,6 +2238,7 @@ impl Playback {
                 return Ok(false);
             }
         }
+        let allow_silent_start = self.allows_silent_start();
         let render = self
             .pipeline
             .as_mut()
@@ -2217,7 +2250,10 @@ impl Playback {
             self.waiting_for_source = true;
             return Ok(false);
         }
-        match self.output.write(render.period(), offset, count)? {
+        match self
+            .output
+            .write_local(render.period(), offset, count, allow_silent_start)?
+        {
             Some(frames) => {
                 render.accepted(frames)?;
                 if frames != 0 {
@@ -6280,6 +6316,67 @@ pub(crate) mod tests {
         }
         assert!(playback.is_none());
         assert!(terminal.is_none());
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn only_uncapped_local_mac_system_playback_allows_a_silent_start() {
+        use earph_core::control::{OutputBackend, OutputRoute};
+        use earph_core::profile_control::ProfileCatalogReference;
+        use earph_core::profiles::ProfileObjectHash;
+
+        let (mut current, _, _) = prepared_nonzero_source();
+        let state = &mut current.settings.snapshot;
+        state.source = Some(SourceKind::LocalFile);
+        state.output.as_mut().unwrap().backend = OutputBackend::CoreAudio;
+        state.output.as_mut().unwrap().route = OutputRoute::System;
+        assert!(current.allows_silent_start());
+        current.settings.snapshot.output.as_mut().unwrap().route = OutputRoute::DirectHardware;
+        assert!(!current.allows_silent_start());
+        current.settings.snapshot.output.as_mut().unwrap().route = OutputRoute::System;
+        current.settings.snapshot.configured_profile = Some(ProfileCatalogReference {
+            id: current
+                .settings
+                .snapshot
+                .output
+                .as_ref()
+                .unwrap()
+                .profile_id
+                .clone(),
+            revision: 1,
+            profile_sha256: ProfileObjectHash::try_from("a".repeat(64)).unwrap(),
+        });
+        assert!(!current.allows_silent_start());
+        let state = &current.settings.snapshot;
+        let config = state.output.as_ref().unwrap();
+        let profile = state.configured_profile.clone().unwrap();
+        let mut active = earph_core::profile_control::ProfileApplicationBinding {
+            exact_pcm_target: None,
+            graph_sha256: profile.profile_sha256,
+            profile,
+            device_identity_sha256: None,
+            volume_mode: config.volume_mode,
+            fidelity: config.fidelity,
+            source: SourceKind::LocalFile,
+            effective_policy: state.volume_policy.clone(),
+            software_gain_db: state.software_gain_db,
+            latency: earph_core::profiles::ProfileLatencyIntent {
+                mode: earph_core::profiles::ProfileLatencyMode::Balanced,
+                max_resident_bytes: 1 << 20,
+                max_preparation_bytes: 1 << 20,
+                max_latency_frames: None,
+            },
+        };
+        assert!(current.settings.allows_silent_start(Some(&active)));
+        for limit in [0, 127, 4096] {
+            active.latency.max_latency_frames = Some(limit);
+            assert!(!current.settings.allows_silent_start(Some(&active)));
+        }
+        active.latency.max_latency_frames = None;
+        active.profile.revision += 1;
+        assert!(!current.settings.allows_silent_start(Some(&active)));
+        current.settings.snapshot.configured_profile = None;
+        current.settings.snapshot.source = Some(SourceKind::Sendspin);
+        assert!(!current.allows_silent_start());
     }
     #[test]
     #[cfg(target_os = "linux")]

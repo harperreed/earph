@@ -422,6 +422,8 @@ Do not create another output owner, credential store, transport, requirement cat
 
 ## Approved product decisions
 
+On November 28, Doctor Biz chose a quiet, exact Pause and Resume after a Mac seek. The standard player may start with silence. Preserve explicit Low Latency limits. [Actual player experiment](../../evidence/coreaudio/startup-pause-20261128/owner-silent-prime.json)
+
 Doctor Biz approved these boundaries on November 26, 2026.
 
 - Accept local control only when the kernel confirms the peer's effective user matches the owner's. Close other connections before reading commands, including privileged clients from another user.

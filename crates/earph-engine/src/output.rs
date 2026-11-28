@@ -61,6 +61,16 @@ pub(crate) trait Output {
         offset: usize,
         frames: usize,
     ) -> Result<Option<usize>, EngineError>;
+    /// Local playback can permit a source-free start on an unconstrained system output.
+    fn write_local(
+        &mut self,
+        block: &PcmBlock,
+        offset: usize,
+        frames: usize,
+        _allow_silent_start: bool,
+    ) -> Result<Option<usize>, EngineError> {
+        self.write(block, offset, frames)
+    }
     /// True only while CoreAudio awaits its first valid client clock within its startup deadline.
     fn initial_restart_cursor_pending(&self) -> bool {
         false
