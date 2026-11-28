@@ -614,9 +614,9 @@ A `stream/end` and a lost player role stop the stream without a drain.
 Both stop and release the output at once. Nothing feeds the output between streams.
 The release drops the audio that the output still holds.
 `timing.output_discarded_frames` counts the scheduled frames measured at those releases and at precision changes.
-If the output cannot report its hold, `timing.unmeasured_output_discards` increases by one instead.
-When this counter is positive, the measured frame total is a lower bound.
-Both counters exclude local stops and pauses.
+If any release cannot measure its hold, `timing.output_discard_count_incomplete` stays true for that source. Earlier records omit this qualifier.
+While this flag is true, the measured frame total gives a lower bound.
+These measurements exclude local stops and pauses.
 The next `stream/start` starts it again, so audio due before the device runs is dropped as late.
 Each new activation gets a new available player state.
 

@@ -912,7 +912,7 @@ pub enum QueryResult {
     DiagnosticCancel(Arc<crate::diagnostics::DiagnosticCancelReceipt>),
     Sources(crate::source::SourceStagingSnapshot),
     Network(crate::network_source::NetworkSnapshot),
-    Sendspin(Arc<crate::sendspin_control::SendspinSnapshot>),
+    Sendspin(crate::sendspin_control::SendspinSnapshot),
     Renderer(crate::renderer::RendererSnapshot),
     Devices(Arc<crate::devices::DeviceQueryResult>),
     DeviceEvidence(Arc<crate::devices::DeviceEvidenceRead>),

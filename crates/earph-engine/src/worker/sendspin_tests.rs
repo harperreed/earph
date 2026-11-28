@@ -258,6 +258,7 @@ impl Bench {
         }));
         worker
             .send(Action::StartSendspin {
+                initial_format: earph_sendspin::player::StreamFormat::PCM,
                 settings,
                 handle,
                 clock: domain,
@@ -1205,7 +1206,7 @@ fn a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown() {
     let mut peer = streaming_peer(&bench);
     peer.send_chunk(peer.server_now_us() + 300_000, &[1; 480 * 4]);
     placed(&mut peer, &bench, 480);
-    assert_eq!(bench.observed().timing.unmeasured_output_discards, 0);
+    assert!(!bench.observed().timing.output_discard_count_incomplete);
     UNKNOWN_OUTPUT_HOLD.store(true, Ordering::Release);
     peer.start_stream_at_depth(24);
     peer.serve_until("the native output changes precision", || {
@@ -1215,7 +1216,7 @@ fn a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown() {
     });
     let timing = bench.observed().timing;
     assert_eq!(timing.output_discarded_frames, 0);
-    assert_eq!(timing.unmeasured_output_discards, 1);
+    assert!(timing.output_discard_count_incomplete);
     UNKNOWN_OUTPUT_HOLD.store(false, Ordering::Release);
     peer.send_chunk(peer.server_now_us() + 300_000, &[1; 480 * 6]);
     placed(&mut peer, &bench, 960);
@@ -1223,7 +1224,7 @@ fn a_precision_change_reports_a_discard_whose_held_frame_count_is_unknown() {
     peer.serve_until("the measured release completes", || {
         bench.observed().phase == SendspinTransportPhase::AwaitingStream
     });
-    assert_eq!(bench.observed().timing.unmeasured_output_discards, 1);
+    assert!(bench.observed().timing.output_discard_count_incomplete);
     peer.close();
 }
 

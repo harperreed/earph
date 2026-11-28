@@ -365,7 +365,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     max_clear_held_frames: u64,
     /// Measured scheduled frames that the output discarded across discontinuities.
     output_discarded_frames: u64,
-    unmeasured_output_discards: u64,
+    output_discard_count_incomplete: bool,
     delay_basis: Option<&'static str>,
     /// Decides when a live stream without due audio owes the output idle silence.
     pacer: SilencePacer,
@@ -529,7 +529,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             clear_held_frames: None,
             max_clear_held_frames: 0,
             output_discarded_frames: 0,
-            unmeasured_output_discards: 0,
+            output_discard_count_incomplete: false,
             delay_basis: None,
             pacer,
             idle_before: None,
@@ -914,7 +914,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                 clear_held_frames: self.clear_held_frames,
                 max_clear_held_frames: self.max_clear_held_frames,
                 output_discarded_frames: self.output_discarded_frames,
-                unmeasured_output_discards: self.unmeasured_output_discards,
+                output_discard_count_incomplete: self.output_discard_count_incomplete,
                 first_lead_us: facts.first_lead_us,
                 min_first_lead_us: facts.min_first_lead_us,
                 first_wait_us: facts.first_wait_us,
@@ -1211,7 +1211,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     fn record_output_discard(&mut self, held: Option<u64>) {
         match held {
             Some(frames) => self.output_discarded_frames += frames,
-            None => self.unmeasured_output_discards += 1,
+            None => self.output_discard_count_incomplete = true,
         }
     }
     /// Returns the scheduled frames that the output still holds.
