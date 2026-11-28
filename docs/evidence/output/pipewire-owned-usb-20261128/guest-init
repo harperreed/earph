@@ -1,0 +1,25 @@
+#!/bin/sh
+# ABOUTME: Grants the guest test user access to the single expected emulated USB card.
+# ABOUTME: Starts PipeWire and Earph under a private session bus with no host sound or network.
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/null >/dev/console 2>&1
+trap 'rc=$?; echo BUSY_GUEST_EXIT=$rc; poweroff -f' EXIT
+set -eu
+mount -t proc proc /proc
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
+mount -t tmpfs -o size=120m,mode=1777,nosuid,nodev tmpfs /tmp
+mkdir -p /dev/shm
+mount -t tmpfs -o size=120m,mode=1777,nosuid,nodev tmpfs /dev/shm
+test "$(ls /sys/class/net)" = lo
+for mod in $(cat /modules/order); do insmod "$mod"; done
+for i in $(seq 1 200); do test ! -c /dev/snd/pcmC0D0p || break; sleep .04; done
+test "$(cat /sys/bus/usb/devices/1-1/serial)" = EARPH-TEST-A
+chown 1000:1000 /dev/snd/pcmC0D0p /dev/snd/controlC0
+mkdir -p /bench/runtime /bench/config /bench/home /bench/owner
+chown -R 1000:1000 /bench
+cd /bench
+export HOME=/bench/home XDG_RUNTIME_DIR=/bench/runtime XDG_CONFIG_HOME=/bench/config
+export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf LC_ALL=C GIO_USE_VFS=local TERM=dumb
+chmod 0700 /bench /bench/runtime /bench/config /bench/home /bench/owner
+su -s /bin/sh tester -c 'export HOME=/bench/home; exec setpriv --nnp perl /read-only-mixer.pl dbus-run-session -- node /qualify-pipewire.mjs --emulated-usb'

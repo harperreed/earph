@@ -18,7 +18,6 @@ struct Context {
     ring: Arc<Ring>,
     slots: Slots,
     buffers: Box<[AtomicPtr<aq::AudioQueueBuffer>]>,
-    drain: Drain,
 }
 enum ClockReadPurpose {
     Progress,
@@ -53,33 +52,6 @@ unsafe extern "C-unwind" fn released(
     }
     context.slots.release(index);
 }
-unsafe extern "C-unwind" fn running_changed(
-    context: *mut c_void,
-    queue: aq::AudioQueueRef,
-    _: u32,
-) {
-    let Some(context) = NonNull::new(context.cast::<Context>()) else {
-        return;
-    };
-    // SAFETY: The listener remains owned by this queue until synchronous disposal returns.
-    let context = unsafe { context.as_ref() };
-    let mut running = 0_u32;
-    let mut size = size_of::<u32>() as u32;
-    // SAFETY: The queue is live during its listener. The outputs have the exact property sizes.
-    let status = unsafe {
-        aq::AudioQueueGetProperty(
-            queue,
-            aq::kAudioQueueProperty_IsRunning,
-            NonNull::from(&mut running).cast(),
-            NonNull::from(&mut size),
-        )
-    };
-    if status != 0 || size != size_of::<u32>() as u32 {
-        context.ring.fail(OutputFaultReason::NativePresentation);
-        return;
-    }
-    context.drain.observe(queue_running(running));
-}
 unsafe extern "C-unwind" fn device_changed(
     _: u32,
     _: u32,
@@ -102,6 +74,7 @@ pub(in crate::playback) struct Registration {
     schedule: RefCell<Schedule>,
     clock: Clock,
     readiness: Readiness,
+    drain: Drain,
     requested_at: Option<std::time::Instant>,
     started: bool,
     paused: bool,
@@ -129,7 +102,6 @@ impl Registration {
             ring,
             slots,
             buffers,
-            drain: Drain::new(),
         });
         let channels = request.format.channels().count() as u32;
         let mut asbd = AudioStreamBasicDescription {
@@ -179,6 +151,7 @@ impl Registration {
             schedule: RefCell::new(schedule),
             clock: Clock::new(),
             readiness: Readiness::new(),
+            drain: Drain::new(),
             requested_at: None,
             started: false,
             paused: false,
@@ -253,19 +226,6 @@ impl Registration {
                 None,
             ));
         }
-        // SAFETY: This context stays alive until worker-side synchronous queue disposal completes.
-        self.checked(
-            unsafe {
-                aq::AudioQueueAddPropertyListener(
-                    self.queue,
-                    aq::kAudioQueueProperty_IsRunning,
-                    Some(running_changed),
-                    ptr::from_ref(self.context()).cast_mut().cast(),
-                )
-            },
-            OutputFaultReason::NativeListenerRegistration,
-            "cannot register AudioQueue running listener",
-        )?;
         for index in 0..self.context().slots.capacities.len() {
             let bytes = self.context().slots.capacities[index] * expected.mBytesPerFrame;
             let mut buffer = ptr::null_mut();
@@ -471,7 +431,7 @@ impl Registration {
     fn stage(&self, tail: bool) -> Result<(), CoreAudioError> {
         self.check()?;
         self.verify_uid(&self.uid)?;
-        if self.context().drain.bits.load(Ordering::Acquire) & 10 != 0 {
+        if !self.drain.accepts_audio() {
             return Ok(());
         }
         let ring = &self.context().ring;
@@ -582,7 +542,7 @@ impl Registration {
         self.pump()?;
         if self.paused {
             self.readiness.frozen_prefix.set(None);
-            self.context().drain.bits.store(0, Ordering::Release);
+            self.drain = Drain::new();
         }
         self.readiness.begin(self.schedule.borrow().retired);
         self.requested_at = Some(std::time::Instant::now());
@@ -594,10 +554,14 @@ impl Registration {
         )?;
         self.started = true;
         self.paused = false;
-        let running: u32 = self.property(aq::kAudioQueueProperty_IsRunning, 0_u32)?;
-        self.readiness.running.set(Some(queue_running(running)));
-        self.context().drain.observe(queue_running(running));
+        self.observe_running()?;
         Ok(())
+    }
+    fn observe_running(&self) -> Result<bool, CoreAudioError> {
+        let running = queue_running(self.property(aq::kAudioQueueProperty_IsRunning, 0_u32)?);
+        self.readiness.running.set(Some(running));
+        self.drain.observe(running);
+        Ok(running)
     }
     pub(in crate::playback) fn restart_cursor_frames(&self) -> Result<Option<u64>, CoreAudioError> {
         Ok(self.fresh_queue_read(ClockReadPurpose::Progress)?.restart)
@@ -610,11 +574,11 @@ impl Registration {
         if !self.started {
             return Ok(FreshQueueRead::pending(Some(0)));
         }
-        if self.context().drain.complete() {
+        if self.drain.complete() {
             return Ok(FreshQueueRead::pending(
                 self.schedule
                     .borrow_mut()
-                    .drain_frontier(&self.context().drain, self.readiness.ready.get())
+                    .drain_frontier(&self.drain, self.readiness.ready.get())
                     .expect("completed drain owns its frontier"),
             ));
         }
@@ -625,13 +589,11 @@ impl Registration {
             .requested_at
             .expect("started queue owns its request time")
             .elapsed();
-        let running: u32 = self.property(aq::kAudioQueueProperty_IsRunning, 0_u32)?;
-        self.readiness.running.set(Some(queue_running(running)));
-        self.context().drain.observe(queue_running(running));
+        let running = self.observe_running()?;
         if let Some(frontier) = self
             .schedule
             .borrow_mut()
-            .drain_frontier(&self.context().drain, self.readiness.ready.get())
+            .drain_frontier(&self.drain, self.readiness.ready.get())
         {
             return Ok(FreshQueueRead::pending(frontier));
         }
@@ -639,14 +601,14 @@ impl Registration {
             && !self
                 .readiness
                 .before_clock(
-                    queue_running(running),
-                    self.context().drain.bits.load(Ordering::Acquire) & 1 != 0,
+                    running,
+                    self.drain.phase.get() == DrainPhase::Running,
                     elapsed,
                 )
                 .map_err(|failure| self.readiness_error(failure))?
         {
             return Ok(FreshQueueRead {
-                running_before: Some(queue_running(running)),
+                running_before: Some(running),
                 ..FreshQueueRead::pending(None)
             });
         }
@@ -688,7 +650,7 @@ impl Registration {
             .map_err(|failure| self.readiness_error(failure))?
         {
             return Ok(FreshQueueRead {
-                running_before: Some(queue_running(running)),
+                running_before: Some(running),
                 ..FreshQueueRead::pending(None)
             });
         }
@@ -709,7 +671,7 @@ impl Registration {
         {
             return Ok(FreshQueueRead {
                 clock: Some(read),
-                running_before: Some(queue_running(running)),
+                running_before: Some(running),
                 ..FreshQueueRead::pending(None)
             });
         }
@@ -722,9 +684,9 @@ impl Registration {
                 matches!(purpose, ClockReadPurpose::Progress)
                     && self.started
                     && !self.paused
-                    && queue_running(running)
+                    && running
                     && !self.context().ring.finished.load(Ordering::Acquire)
-                    && self.context().drain.bits.load(Ordering::Acquire) & 10 == 0,
+                    && self.drain.accepts_audio(),
                 elapsed,
             )
             .map_err(|failure| self.readiness_error(failure))?
@@ -753,7 +715,7 @@ impl Registration {
         Ok(FreshQueueRead {
             restart,
             clock: Some(read),
-            running_before: Some(queue_running(running)),
+            running_before: Some(running),
         })
     }
     pub(in crate::playback) fn timing_observation(
@@ -781,7 +743,10 @@ impl Registration {
         observation.restart_prefix = fresh.restart;
         observation.running_before = fresh.running_before;
         observation.running_after = running_after;
-        observation.availability = if self.context().drain.bits.load(Ordering::Acquire) & 2 != 0 {
+        observation.availability = if matches!(
+            self.drain.phase.get(),
+            DrainPhase::Draining | DrainPhase::Complete
+        ) {
             TimingAvailability::Draining
         } else if self.paused {
             TimingAvailability::Paused
@@ -815,7 +780,7 @@ impl Registration {
             && !self.paused
             && !self.closed
             && !self.context().ring.fault.is_set()
-            && !self.context().drain.complete()
+            && !self.drain.complete()
             && !self.readiness.ready.get()
     }
     pub(in crate::playback) fn clock_diagnostics(&self) -> QueueDiagnostics {
@@ -843,7 +808,7 @@ impl Registration {
                     None,
                 )
             })?;
-        self.context().drain.cancel();
+        self.drain.cancel();
         // SAFETY: Pause preserves buffers. Publish the proven running prefix only after this call succeeds.
         self.checked(
             unsafe { aq::AudioQueuePause(self.queue) },
@@ -866,7 +831,25 @@ impl Registration {
         {
             return Ok(None);
         }
-        if self.context().drain.request() {
+        if self.drain.complete() {
+            return Ok(Some(true));
+        }
+        let running = self.observe_running()?;
+        if !running && self.drain.accepts_audio() {
+            let elapsed = self
+                .requested_at
+                .expect("started queue owns its request time")
+                .elapsed();
+            self.readiness
+                .before_clock(
+                    false,
+                    self.drain.phase.get() == DrainPhase::Running,
+                    elapsed,
+                )
+                .map_err(|failure| self.readiness_error(failure))?;
+            return Ok(Some(false));
+        }
+        if self.drain.request() {
             // SAFETY: All accepted PCM is enqueued. Request asynchronous EOF drain exactly once for this queue generation.
             self.checked(
                 unsafe { aq::AudioQueueStop(self.queue, false) },
@@ -874,7 +857,7 @@ impl Registration {
                 "AudioQueue drain outcome uncertain",
             )?;
         }
-        Ok(Some(self.context().drain.complete()))
+        Ok(Some(self.drain.complete()))
     }
     pub(in crate::playback) fn stop(&mut self) -> Result<(), CoreAudioError> {
         if self.closed {
@@ -883,7 +866,7 @@ impl Registration {
         if let Some(result) = self.cancel_result {
             return result;
         }
-        self.context().drain.cancel();
+        self.drain.cancel();
         // SAFETY: Immediate stop is cancellation. Attempt it once, including when PCM was enqueued before start.
         let status = unsafe { aq::AudioQueueStop(self.queue, true) };
         let result = self.checked(
@@ -999,7 +982,6 @@ mod tests {
             ring: producer.ring.clone(),
             slots: Slots::new(2, 2, producer.ring.fault),
             buffers: Box::new([AtomicPtr::new(&mut buffer)]),
-            drain: Drain::new(),
         };
         let return_buffer = |returned: &mut aq::AudioQueueBuffer| {
             let (_, counts) = tracked(|| {
@@ -1051,13 +1033,13 @@ mod tests {
                     ring: producer.ring.clone(),
                     slots,
                     buffers: Box::default(),
-                    drain: Drain::new(),
                 })),
                 client: device.output_streams[0].virtual_format.clone(),
                 uid: device.uid,
                 schedule: RefCell::new(Schedule::new(4, Epochs::default())),
                 clock: Clock::new(),
                 readiness: Readiness::new(),
+                drain: Drain::new(),
                 requested_at: None,
                 started: false,
                 paused: false,

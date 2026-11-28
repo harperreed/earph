@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "product_commit": "4faf5acd914d3131659abee661b14f6ace61afe0",
+  "date_utc": "2026-11-28",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60506993,
+    "sha256": "b65e1f3797b695722ae9d5aaaa4e1373bbe8376c36b16cfaa8268324f674b615",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "strict_app_and_all_four_executables_verified": true
+  },
+  "recipient": {
+    "source": "Archive freshly extracted on the build Mac. Launch Services opened the compact listener in a private home. The test verified the child executable and its ownership of the private runtime.",
+    "natural_end": {
+      "route": "private 48 kHz virtual output",
+      "input_frames": 96000,
+      "max_submitted_frames": 96000,
+      "playing_unmuted": true,
+      "final_transport": "idle",
+      "final_muted": true,
+      "final_session_empty": true,
+      "explicit_stop_sent": false
+    },
+    "control": "The bundled player CLI started the generated stereo WAV through the extracted GUI owner. The observer sampled its status during playback until natural EOF.",
+    "quit_reaped_engine": true,
+    "queue_restore": "Two saved tracks survived quit and reopen with a fresh owner.",
+    "local_controls": "Source-matched SwiftUI checks attached to the extracted owner and exercised folder import, selecting the virtual output, Play, seek, pause, resume, next, Stop and playlist removal."
+  },
+  "test_environment": "The default Vision OCR engine failed its compute operation at revisions 3 and 2. The view and playback checks passed with accurate revision 1. The executable and application archive used the frozen product source.",
+  "scope": "48 kHz virtual output only. Real DAC output and end-to-end physical presentation remain unmeasured."
+}

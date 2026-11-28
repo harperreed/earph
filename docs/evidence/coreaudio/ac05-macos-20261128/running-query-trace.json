@@ -1,0 +1,221 @@
+{
+  "source_commit": "48c68bceb806c51036d31965c6ac67a3f2d8e904",
+  "build": "Temporary instrumented macOS arm64 test build; one process and one virtual queue per trial.",
+  "method": "The probe recorded Darwin kernel thread IDs for buffer callbacks, property notifications and the owner. It timed AudioQueueGetProperty with Instant immediately around the call. A fixed array captured events. The owner wrote results after synchronous disposal.",
+  "scope": "Three completed runs with the existing generated 48 kHz virtual-output start, pause, resume, drain, stop and close workload. These observations describe this route and run.",
+  "trials": [
+    {
+      "virtual": {
+        "rate_hz": 48000,
+        "frames": 36352,
+        "callbacks": 71,
+        "starved_frames": 0,
+        "fault": false
+      },
+      "distinct_threads": {
+        "owner": 1,
+        "buffer_returns": 2,
+        "running_notification": 1
+      },
+      "shared_threads": {
+        "owner_and_returns": 0,
+        "owner_and_notifications": 0,
+        "returns_and_notifications": 1
+      },
+      "query_times": {
+        "notification": {
+          "initial_start": {
+            "n": 1,
+            "min_ns": 1166,
+            "median_ns": 1166,
+            "max_ns": 1166
+          },
+          "draining": {
+            "n": 1,
+            "min_ns": 17375,
+            "median_ns": 17375,
+            "max_ns": 17375
+          }
+        },
+        "owner": {
+          "initial_start": {
+            "n": 440,
+            "min_ns": 375,
+            "median_ns": 1417,
+            "max_ns": 40542
+          },
+          "pause": {
+            "n": 1,
+            "min_ns": 3583,
+            "median_ns": 3583,
+            "max_ns": 3583
+          },
+          "resume": {
+            "n": 545,
+            "min_ns": 1125,
+            "median_ns": 1667,
+            "max_ns": 18125
+          }
+        }
+      },
+      "notification_values": [
+        {
+          "phase": "initial_start",
+          "is_running": true,
+          "on_return_thread": true,
+          "on_owner_thread": false,
+          "duration_ns": 1166
+        },
+        {
+          "phase": "draining",
+          "is_running": false,
+          "on_return_thread": true,
+          "on_owner_thread": false,
+          "duration_ns": 17375
+        }
+      ]
+    },
+    {
+      "virtual": {
+        "rate_hz": 48000,
+        "frames": 36352,
+        "callbacks": 71,
+        "starved_frames": 0,
+        "fault": false
+      },
+      "distinct_threads": {
+        "owner": 1,
+        "buffer_returns": 2,
+        "running_notification": 1
+      },
+      "shared_threads": {
+        "owner_and_returns": 0,
+        "owner_and_notifications": 0,
+        "returns_and_notifications": 1
+      },
+      "query_times": {
+        "notification": {
+          "initial_start": {
+            "n": 1,
+            "min_ns": 1584,
+            "median_ns": 1584,
+            "max_ns": 1584
+          },
+          "draining": {
+            "n": 1,
+            "min_ns": 16208,
+            "median_ns": 16208,
+            "max_ns": 16208
+          }
+        },
+        "owner": {
+          "initial_start": {
+            "n": 436,
+            "min_ns": 375,
+            "median_ns": 1791,
+            "max_ns": 35542
+          },
+          "pause": {
+            "n": 1,
+            "min_ns": 3541,
+            "median_ns": 3541,
+            "max_ns": 3541
+          },
+          "resume": {
+            "n": 531,
+            "min_ns": 1291,
+            "median_ns": 2959,
+            "max_ns": 38667
+          }
+        }
+      },
+      "notification_values": [
+        {
+          "phase": "initial_start",
+          "is_running": true,
+          "on_return_thread": true,
+          "on_owner_thread": false,
+          "duration_ns": 1584
+        },
+        {
+          "phase": "draining",
+          "is_running": false,
+          "on_return_thread": true,
+          "on_owner_thread": false,
+          "duration_ns": 16208
+        }
+      ]
+    },
+    {
+      "virtual": {
+        "rate_hz": 48000,
+        "frames": 36352,
+        "callbacks": 71,
+        "starved_frames": 0,
+        "fault": false
+      },
+      "distinct_threads": {
+        "owner": 1,
+        "buffer_returns": 2,
+        "running_notification": 1
+      },
+      "shared_threads": {
+        "owner_and_returns": 0,
+        "owner_and_notifications": 0,
+        "returns_and_notifications": 1
+      },
+      "query_times": {
+        "notification": {
+          "initial_start": {
+            "n": 1,
+            "min_ns": 1750,
+            "median_ns": 1750,
+            "max_ns": 1750
+          },
+          "draining": {
+            "n": 1,
+            "min_ns": 33458,
+            "median_ns": 33458,
+            "max_ns": 33458
+          }
+        },
+        "owner": {
+          "initial_start": {
+            "n": 448,
+            "min_ns": 375,
+            "median_ns": 1291,
+            "max_ns": 36084
+          },
+          "pause": {
+            "n": 1,
+            "min_ns": 4167,
+            "median_ns": 4167,
+            "max_ns": 4167
+          },
+          "resume": {
+            "n": 529,
+            "min_ns": 1167,
+            "median_ns": 3209,
+            "max_ns": 84209
+          }
+        }
+      },
+      "notification_values": [
+        {
+          "phase": "initial_start",
+          "is_running": true,
+          "on_return_thread": true,
+          "on_owner_thread": false,
+          "duration_ns": 1750
+        },
+        {
+          "phase": "draining",
+          "is_running": false,
+          "on_return_thread": true,
+          "on_owner_thread": false,
+          "duration_ns": 33458
+        }
+      ]
+    }
+  ]
+}
