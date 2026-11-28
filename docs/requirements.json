@@ -289,9 +289,11 @@
       "depends_on": [
         "PLAY-01"
       ],
-      "implementation_status": "implemented",
-      "verification_status": "pass",
+      "implementation_status": "in_progress",
+      "verification_status": "partial",
       "evidence": [
+        "evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "evidence/coreaudio/startup-pause-20261128/observation.json",
         "crates/earph-engine/tests/service_playback.rs",
         "crates/earph-engine/tests/worker_playback.rs",
         "crates/earph-engine/PLAYBACK.md",
@@ -2363,8 +2365,10 @@
         "transport-timeline.json",
         "recovery-state.json"
       ],
-      "status": "pass",
+      "status": "partial",
       "evidence": [
+        "evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "evidence/coreaudio/startup-pause-20261128/observation.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
         "evidence/output/exact-pcm-seek-linux-20261126.json",

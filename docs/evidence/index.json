@@ -7,6 +7,9 @@
     "ARCH-05": [
       "software_record"
     ],
+    "PLAY-02": [
+      "software_record"
+    ],
     "PLAY-03": [
       "physical_setup"
     ],
@@ -531,6 +534,14 @@
     ],
     "PLAY-02": [
       {
+        "record": "docs/evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/coreaudio/startup-pause-20261128/observation.json",
+        "scope": "scoped"
+      },
+      {
         "record": "crates/earph-engine/tests/service_playback.rs",
         "scope": "scoped"
       },
@@ -596,7 +607,7 @@
       },
       {
         "record": "docs/evidence/local-playback/mac-speaker-seek-20261127/transport-qualification.json",
-        "scope": "complete"
+        "scope": "scoped"
       }
     ],
     "PLAY-03": [
@@ -4263,12 +4274,20 @@
     ],
     "AC-09": [
       {
+        "record": "docs/evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/coreaudio/startup-pause-20261128/observation.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-state.json",
-        "scope": "complete"
+        "scope": "scoped"
       },
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
-        "scope": "complete"
+        "scope": "scoped"
       },
       {
         "record": "docs/evidence/output/exact-pcm-seek-linux-20261126.json",
