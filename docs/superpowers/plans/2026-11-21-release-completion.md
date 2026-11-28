@@ -47,6 +47,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- The Mac played for two hours through a virtual output. Its independent recording matched 345,888,768 consecutive stereo frames with zero missing, repeated or changed frames. The engine reported one missed deadline. [Mac playback and recording](../../evidence/dsp/ac32-macos-20261128/endurance.json)
+
 - Linux passed the workspace checks for live Sendspin filters and named listening profiles. The installer also recovered from interrupted upgrades in a disposable Linux guest. [Workspace and installer results](../../evidence/release/native-and-sendspin-candidate-linux-20261128.json)
 
 - The CLI and local socket returned identical receipts for a saved profile and a failed package read. Retrying a queue edit kept one entry. A client that resumed after the first event received only the second. [Owner control checks](../../evidence/control/typed-owner-20261128/qualification.json)

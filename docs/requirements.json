@@ -1057,7 +1057,8 @@
         "evidence/release/latency-refusal-linux-20261126.json",
         "evidence/dsp/ac32-linux-20261126/listening-mode-switch.json",
         "evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
-        "evidence/sendspin/latency-profiles-linux-20261128.json"
+        "evidence/sendspin/latency-profiles-linux-20261128.json",
+        "evidence/dsp/ac32-macos-20261128/endurance.json"
       ]
     },
     {
@@ -2882,7 +2883,8 @@
         "evidence/dsp/ac32-linux-20261126/known-latency-refusal.json",
         "evidence/release/latency-refusal-linux-20261126.json",
         "evidence/dsp/ac32-linux-20261126/listening-mode-switch.json",
-        "evidence/dsp/ac32-linux-20261126/profile-memory-admission.json"
+        "evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
+        "evidence/dsp/ac32-macos-20261128/endurance.json"
       ],
       "requirement_ids": [
         "DSP-08",
