@@ -461,7 +461,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         let retained = settings
             .snapshot
             .profile_storage_bytes
-            .checked_add(retained_audio_bytes)
+            .checked_add(retained_audio_bytes.get())
             .ok_or(BUDGET)?;
         MemoryBudget::default().admit(usize::try_from(retained).map_err(|_| BUDGET)?)?;
         let period = PcmBlock::prepare(
@@ -538,12 +538,13 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         output: &dyn Output,
         format: PcmFormat,
         period_frames: u64,
-    ) -> Result<u64, EngineError> {
+    ) -> Result<std::num::NonZeroU64, EngineError> {
         let native = output.audio_storage_bytes()?;
         let period = format.storage_bytes(period_frames)? as u64;
         source_bytes
             .checked_add(native)
             .and_then(|n| n.checked_add(period))
+            .and_then(std::num::NonZeroU64::new)
             .ok_or(BUDGET)
     }
 

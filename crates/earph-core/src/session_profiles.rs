@@ -996,15 +996,14 @@ impl Session {
     /// Known graph, adapter audio, and source-period storage; excludes opaque native and decoder allocations.
     pub fn profile_environment_bytes(&self) -> Result<u64, EngineError> {
         let mut bytes = self.graph_inspection().service.resident_bytes;
-        if let Some(stream) = self
+        if let Some(reserved) = self
             .sendspin
             .connection
             .as_ref()
             .and_then(|c| c.observation)
+            .and_then(|stream| stream.retained_audio_bytes)
         {
-            bytes = bytes
-                .checked_add(stream.retained_audio_bytes.unwrap_or(0))
-                .ok_or(BUDGET)?;
+            bytes = bytes.checked_add(reserved.get()).ok_or(BUDGET)?;
         }
         if self.state.source != Some(SourceKind::Sendspin)
             && let Some(playback) = self.measured_playback_facts()

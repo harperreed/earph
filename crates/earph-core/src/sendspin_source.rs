@@ -269,7 +269,7 @@ pub struct SendspinSourceObservation {
     pub output_identity_sha256: Option<crate::profiles::ProfileObjectHash>,
     /// Known transport, decoded PCM, timeline, output and source-period capacity.
     #[serde(skip)]
-    pub retained_audio_bytes: Option<u64>,
+    pub retained_audio_bytes: Option<std::num::NonZeroU64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub processing: Option<SendspinProcessingObservation>,
     pub timing: SendspinTiming,
