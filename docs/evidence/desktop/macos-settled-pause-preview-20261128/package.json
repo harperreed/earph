@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "product_commit": "270bdc888aec3683b9c5eda5c3965ad171077c9c",
+  "scope": "Signed Apple silicon SwiftUI preview, private 48 kHz virtual output and independent digital input capture.",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60578818,
+    "sha256": "945746b0914c9d6cc450167fdaac6b8ff7e08030812e682acc4205c5d6f17dd5",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "attachment": "Earph-Native-macOS-arm64-945746b0.zip",
+    "arch": "arm64",
+    "signing": "ad hoc",
+    "verified": "The extracted bundle and all four executables passed strict signature checks. Each executable links only to system libraries. The engine and listener embed the frozen SHA.",
+    "executable_sha256": {
+      "earph-engine": "5a4c8feffe1b2fd94be0ed687e58134be4518085a88b302e0c37671973931db5",
+      "earph-native": "2ae0571a5ca0a471f2418671166aefcba687dc818849b004661984c4d56fd6c1",
+      "earph": "781a67eff18587cd9203b5ca5f775b1bb99eef62b49f445c9ded9082bd80f518",
+      "earph-credential-helper": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943"
+    }
+  },
+  "swiftui_tests": {
+    "entry_point": "Source-matched native test window using the candidate engine built by scripts/build-macos-desktop --listener --check.",
+    "passed": [
+      "Timeline",
+      "Actions",
+      "ListenerView",
+      "Signal",
+      "ListenerPlayback"
+    ],
+    "controls": [
+      "Add folder",
+      "choose virtual output",
+      "Play",
+      "set volume",
+      "seek",
+      "Pause",
+      "Resume",
+      "Next",
+      "Stop",
+      "remove playlist row",
+      "quit"
+    ],
+    "signal_visible": "The captured Signal panel displayed the source title, 48 kHz signed 16-bit stereo input, float32 stereo Core Audio client and device format.",
+    "legacy_operator": "compiled and linked"
+  },
+  "extracted_app": {
+    "entry_point": "Launch Services opened the extracted app. Its exact signed engine held the private owner lock.",
+    "restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "natural_end": {
+      "route": "private 48 kHz virtual output",
+      "input_frames": 96000,
+      "max_submitted_frames": 96000,
+      "playing_unmuted": true,
+      "final_transport": "idle",
+      "final_muted": true,
+      "final_session_empty": true,
+      "explicit_stop_sent": false
+    },
+    "duplicate_controls": "A second driver attached to the extracted owner. Apple Vision returned e5rt(13) during two attempts to read the test window. The complete source-matched control run above passed."
+  },
+  "signed_owner_capture": {
+    "entry_point": "The extracted CLI and engine played a generated 48 kHz stereo track. A separate recorder captured the virtual output with callback timestamps.",
+    "settled_pause": {
+      "name": "settled",
+      "total": 65536,
+      "cut": 29696,
+      "missing": 0,
+      "repeated": 0,
+      "match": "all frames with configured gain ramps",
+      "held_quiet": true,
+      "target_start_source_frame": 384000,
+      "held_source_frame": 413696,
+      "held_consent": true,
+      "final_transport": "idle",
+      "gain_ramp_frames": 960
+    },
+    "early_pause": {
+      "name": "held",
+      "total": 8192,
+      "cut": 512,
+      "missing": 0,
+      "repeated": 0,
+      "match": "all frames with configured gain ramps",
+      "held_quiet": true,
+      "target_start_source_frame": 384000,
+      "held_source_frame": 384512,
+      "gain_ramp_frames": 960
+    },
+    "straight_seek": {
+      "target_frames": 8192,
+      "matched_target_frames": 8192,
+      "nonzero_target_frames": 8189,
+      "final_transport": "idle"
+    },
+    "comparison": "Split the source at the held cursor. Apply the configured 960-frame gain envelope to the start and to the resumed segment. Compare each complete stereo segment and all samples in the timestamped hold. Pausing 512 frames into the short marker starts a second ramp, which changes the expected samples."
+  },
+  "limits": [
+    "A virtual capture establishes the submitted digital sequence for this device and rate. It cannot establish physical DAC presentation.",
+    "The conditional AU callback label was absent from the captured Signal panel on this revision. The default GUI and CLI checkpoints both selected compatible stereo Core Audio System, period 64, buffer 4096, software volume and no saved profile."
+  ]
+}
