@@ -1,0 +1,86 @@
+#!/usr/bin/ruby
+# ABOUTME: Install two archived Linux players and compare playback before and after rollback.
+# ABOUTME: Run each package command in an offline namespace with an empty writable /opt.
+require 'digest'
+require 'json'
+require 'open3'
+
+archives = {
+  'previous' => 'c3bf9671a6e599e3afe9da83e03c9ee122ae012eaadba2794912d5997339cd79',
+  'pairing' => 'ca4bbe6f11f35c0183d21c05cc665322d05400dca90fbdcb95a73090f939e7f1'
+}
+unless ARGV == ['--inside-private-prefix']
+  abort 'Usage: install-and-play PREVIOUS_TAR_GZ PAIRING_TAR_GZ EARPH_HARNESS' unless ARGV.size == 3
+  previous, pairing, harness = ARGV.map { |arg| File.realpath(arg) }
+  exec 'bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
+       '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib',
+       '--symlink', 'usr/lib64', '/lib64', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp',
+       '--tmpfs', '/opt', '--tmpfs', '/home', '--ro-bind', previous, '/inputs/previous.tgz',
+       '--ro-bind', pairing, '/inputs/pairing.tgz', '--ro-bind', harness, '/inputs/earph-harness',
+       '--ro-bind', File.realpath(__FILE__), '/inputs/verify', '--setenv', 'PATH', '/usr/bin',
+       '--setenv', 'HOME', '/home/listener', '--setenv', 'EARPH_RUNTIME', '/home/listener/run',
+       '--setenv', 'ALSA_CONFIG_PATH', '/tmp/alsa.conf', '/usr/bin/ruby', '/inputs/verify', '--inside-private-prefix'
+end
+abort 'Expected an isolated /opt' unless File.read('/proc/self/mountinfo').lines.any? { |line| line.include?(' /opt ') && line.include?(' - tmpfs ') }
+abort 'Expected a new prefix' unless Dir.empty?('/opt')
+abort 'Expected no physical audio devices' if File.exist?('/dev/snd')
+
+def run(*cmd)
+  stdout, stderr, status = Open3.capture3(*cmd)
+  abort "#{cmd.first} #{cmd[1]} failed (#{status.exitstatus})\n#{stdout}\n#{stderr}" unless status.success?
+  stdout
+end
+
+def sha(file)
+  Digest::SHA256.file(file).hexdigest
+end
+
+prefix = '/opt/earph'
+Dir.mkdir(prefix, 0o700)
+Dir.mkdir(ENV.fetch('HOME'), 0o700)
+manifests = archives.to_h do |name, expected|
+  file = "/inputs/#{name}.tgz"
+  abort "Wrong archive: #{name}" unless sha(file) == expected
+  dir = "/tmp/#{name}"
+  Dir.mkdir(dir)
+  run('tar', 'xzf', file, '-C', dir)
+  [name, JSON.parse(File.read("#{dir}/package.json"))]
+end
+
+# Place listener-owned music inside the installation prefix to exercise the ownership boundary.
+music = "#{prefix}/Music"
+Dir.mkdir(music)
+track = "#{music}/Two channels.wav"
+frames = 8192
+samples = Array.new(frames) { |i| [1000 + i % 300, -1000 - i % 300] }.flatten.pack('s<*')
+fmt = [1, 2, 48_000, 192_000, 4, 16].pack('vvVVvv')
+File.binwrite(track, 'RIFF' + [36 + samples.bytesize].pack('V') + 'WAVEfmt ' + [16].pack('V') + fmt + 'data' + [samples.bytesize].pack('V') + samples)
+track_sha = sha(track)
+capture = '/tmp/capture.pcm'
+File.write('/tmp/alsa.conf', "pcm.null {type null}\npcm.listener {type file slave.pcm null file #{capture.dump} format raw hint {show on description \"Listener capture\"}}\n")
+
+steps = []
+player = "#{prefix}/bin/earph"
+[['install', 'previous'], ['upgrade', 'pairing'], ['rollback', 'previous'], ['uninstall', nil]].each do |action, name|
+  args = ['install', 'upgrade'].include?(action) ? ['--package', "/tmp/#{name}"] : []
+  receipt = JSON.parse(run('/inputs/earph-harness', "package-#{action}", '--prefix', prefix, *args))
+  step = {action: action, version: name}
+  abort 'The library changed' unless sha(track) == track_sha
+  if name
+    files = manifests.fetch(name).fetch('files')
+    files.each { |entry| abort entry.fetch('path') unless sha(File.join(prefix, entry.fetch('path'))) == entry.fetch('sha256') }
+    output = run(player, 'play', track, '--output', 'listener')
+    abort output unless output.match?(/^result\s+finished$/)
+    audio = File.binread(capture)
+    abort 'Unexpected software playback' unless audio.bytesize == samples.bytesize && audio.unpack('s<*').any?(&:positive?)
+    step.merge!(files_verified: files.size, frames: audio.bytesize / 4, captured_sha256: sha(capture))
+    File.unlink(capture)
+  else
+    listed = manifests.values.flat_map { |manifest| manifest.fetch('files').map { |entry| entry.fetch('path') } }.uniq
+    abort 'Installed payload remained' if listed.any? { |file| File.exist?(File.join(prefix, file)) }
+    step.merge!(absent_payloads: listed.size, music_preserved: true)
+  end
+  steps << step.merge(installer_status: receipt.fetch('status'))
+end
+abort 'Playback changed across versions' unless steps.first(3).map { |s| s.fetch(:captured_sha256) }.uniq.size == 1
+puts JSON.pretty_generate({archives: archives, harness_sha256: sha('/inputs/earph-harness'), source_wave_sha256: track_sha, steps: steps})

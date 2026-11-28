@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "source_commits": {
+    "previous": "4faf5acd914d3131659abee661b14f6ace61afe0",
+    "pairing": "324292aa47d352e860e054bd3208f5fc8fcf6298"
+  },
+  "scope": "Linux x86_64, same-user manifest v2 package installation and real offline playback. A disposable mount namespace provided the package's /opt/earph prefix. The listener's generated stereo WAV lived inside that prefix. The ALSA file output allowed independent capture at each installed version.",
+  "observed": {
+    "archives": {
+      "previous": "c3bf9671a6e599e3afe9da83e03c9ee122ae012eaadba2794912d5997339cd79",
+      "pairing": "ca4bbe6f11f35c0183d21c05cc665322d05400dca90fbdcb95a73090f939e7f1"
+    },
+    "harness_sha256": "eea09d98730e489c9862cec62ee1b57a53412315b15e7e5bf8f45a6c7b74ee05",
+    "source_wave_sha256": "1c8c4d7892ca11edc8af93dfbc5f4f190bc44feae4bdd6ef9537b72639ef5a54",
+    "steps": [
+      {
+        "action": "install",
+        "version": "previous",
+        "files_verified": 29,
+        "frames": 8192,
+        "captured_sha256": "2679b87bc29921cd7fe418bef29a577cdeaa15457b1c0bfdf7df4bde46d07854",
+        "installer_status": "pass"
+      },
+      {
+        "action": "upgrade",
+        "version": "pairing",
+        "files_verified": 29,
+        "frames": 8192,
+        "captured_sha256": "2679b87bc29921cd7fe418bef29a577cdeaa15457b1c0bfdf7df4bde46d07854",
+        "installer_status": "pass"
+      },
+      {
+        "action": "rollback",
+        "version": "previous",
+        "files_verified": 29,
+        "frames": 8192,
+        "captured_sha256": "2679b87bc29921cd7fe418bef29a577cdeaa15457b1c0bfdf7df4bde46d07854",
+        "installer_status": "pass"
+      },
+      {
+        "action": "uninstall",
+        "version": null,
+        "absent_payloads": 29,
+        "music_preserved": true,
+        "installer_status": "pass"
+      }
+    ]
+  },
+  "limits": [
+    "Both inputs are development archives. Production signing, Mac installation and power-loss recovery are separate checks.",
+    "The three captures matched each other at the player's default listening volume. This test does not qualify a physical output."
+  ]
+}

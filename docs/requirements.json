@@ -2027,7 +2027,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
         "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
-        "evidence/release/private-owner-and-quit-helper-20261126.json"
+        "evidence/release/private-owner-and-quit-helper-20261126.json",
+        "evidence/packaging/linux-pairing-preview-20261128/installation-matrix.json"
       ]
     },
     {
@@ -3492,7 +3493,8 @@
         "evidence/desktop/packaged-owner-startup-20261126/macos-application-quit.json",
         "evidence/packaging/installer-quit-helper-deadline-linux-20261126.json",
         "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
-        "evidence/release/private-owner-and-quit-helper-20261126.json"
+        "evidence/release/private-owner-and-quit-helper-20261126.json",
+        "evidence/packaging/linux-pairing-preview-20261128/installation-matrix.json"
       ],
       "requirement_ids": [
         "REL-03",
