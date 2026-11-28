@@ -1,4 +1,4 @@
-// ABOUTME: Defines the fixed PCM player wire contract after authenticated reassembly.
+// ABOUTME: Defines the supported PCM player wire formats after authenticated reassembly.
 // ABOUTME: Leaves connection admission, clock ownership, and output effects to their owners.
 use crate::{
     PlayerAudioFrame, ProtocolError, decode_player_audio_body,
@@ -12,7 +12,7 @@ pub mod timeline;
 pub use timeline::*;
 
 pub const MAX_CHUNK_FRAMES: usize = 7200;
-pub const MAX_CHUNK_WIRE_BYTES: usize = 28813;
+pub const MAX_CHUNK_WIRE_BYTES: usize = 13 + MAX_CHUNK_FRAMES * 6;
 pub const MAX_OUTSTANDING_WIRE_BYTES: usize = 1048576;
 pub const MAX_DECODED_FRAMES: usize = 262144;
 pub const MAX_CHUNKS: usize = 512;
@@ -42,13 +42,18 @@ impl fmt::Display for PlayerError {
 }
 impl std::error::Error for PlayerError {}
 
-/// The sole supported format. Chunks retain this value independently of later starts.
+/// Stereo little-endian PCM at 48 kHz. Each stream start declares its sample width.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StreamFormat(());
+pub struct StreamFormat(u8);
 impl StreamFormat {
-    pub const PCM: Self = Self(());
+    pub const PCM: Self = Self(16);
+    pub const PCM24: Self = Self(24);
+
+    pub const fn bytes_per_frame(self) -> usize {
+        self.0 as usize / 8 * 2
+    }
     pub fn to_value(self) -> Value {
-        json!({"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16})
+        json!({"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":self.0})
     }
     fn parse(value: &Value) -> Result<Self, PlayerError> {
         let object = value.as_object().ok_or(PlayerError::Malformed)?;
@@ -60,30 +65,49 @@ impl StreamFormat {
         if object.get("codec").and_then(Value::as_str) != Some("pcm")
             || object.get("sample_rate").and_then(Value::as_u64) != Some(48000)
             || object.get("channels").and_then(Value::as_u64) != Some(2)
-            || object.get("bit_depth").and_then(Value::as_u64) != Some(16)
             || object.contains_key("codec_header")
         {
             return Err(PlayerError::UnsupportedFormat);
         }
-        Ok(Self::PCM)
+        match object.get("bit_depth").and_then(Value::as_u64) {
+            Some(16) => Ok(Self::PCM),
+            Some(24) => Ok(Self::PCM24),
+            _ => Err(PlayerError::UnsupportedFormat),
+        }
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerSupport {
     buffer_capacity: usize,
+    pcm24: bool,
 }
 impl PlayerSupport {
     pub fn new(buffer_capacity: usize) -> Result<Self, PlayerError> {
         if buffer_capacity == 0 || buffer_capacity > MAX_OUTSTANDING_WIRE_BYTES {
             return Err(PlayerError::LocalBudget);
         }
-        Ok(Self { buffer_capacity })
+        Ok(Self {
+            buffer_capacity,
+            pcm24: false,
+        })
     }
     pub fn buffer_capacity(self) -> usize {
         self.buffer_capacity
     }
+    /// Advertises the extra format only for a consumer that can render packed 24-bit PCM.
+    pub fn with_pcm24(mut self) -> Self {
+        self.pcm24 = true;
+        self
+    }
+    pub fn supports(self, format: StreamFormat) -> bool {
+        format == StreamFormat::PCM || self.pcm24
+    }
     pub fn to_value(self) -> Value {
-        json!({"supported_formats":[StreamFormat::PCM.to_value()],"buffer_capacity":self.buffer_capacity})
+        let mut formats = vec![StreamFormat::PCM.to_value()];
+        if self.pcm24 {
+            formats.push(StreamFormat::PCM24.to_value());
+        }
+        json!({"supported_formats":formats,"buffer_capacity":self.buffer_capacity})
     }
 }
 /// A player volume from 0 to 100. The specification defines it as perceived loudness.
@@ -223,6 +247,14 @@ impl<'a> PlayerEvent<'a> {
         complete: &'a Complete,
         participating: bool,
     ) -> Result<Option<Self>, PlayerError> {
+        Self::decode_for_stream(complete, participating, StreamFormat::PCM)
+    }
+    /// Audio carries no format header. Validate its geometry against the accepted stream start.
+    pub fn decode_for_stream(
+        complete: &'a Complete,
+        participating: bool,
+        active_format: StreamFormat,
+    ) -> Result<Option<Self>, PlayerError> {
         let arrival = complete.arrival;
         if complete.id == 4 {
             if !participating {
@@ -230,7 +262,7 @@ impl<'a> PlayerEvent<'a> {
             }
             let frame = decode_player_audio_body(4, &complete.body, MAX_CHUNK_WIRE_BYTES)
                 .map_err(PlayerError::Header)?;
-            validate_audio(frame)?;
+            validate_audio_for_format(frame, active_format)?;
             return Ok(Some(Self::Audio { frame, arrival }));
         }
         if complete.id != 0 {
@@ -315,11 +347,18 @@ fn check_timestamp(value: i64) -> Result<(), PlayerError> {
     Ok(())
 }
 fn validate_audio(frame: PlayerAudioFrame<'_>) -> Result<usize, PlayerError> {
+    validate_audio_for_format(frame, StreamFormat::PCM)
+}
+fn validate_audio_for_format(
+    frame: PlayerAudioFrame<'_>,
+    format: StreamFormat,
+) -> Result<usize, PlayerError> {
     check_timestamp(frame.server_timestamp_us)?;
-    if !frame.payload.len().is_multiple_of(4) {
+    let stride = format.bytes_per_frame();
+    if !frame.payload.len().is_multiple_of(stride) {
         return Err(PlayerError::IncompleteFrame);
     }
-    let frames = frame.payload.len() / 4;
+    let frames = frame.payload.len() / stride;
     if frames > MAX_CHUNK_FRAMES {
         return Err(PlayerError::ChunkDuration);
     }

@@ -247,3 +247,45 @@ fn a_player_command_outside_its_range_or_shape_is_an_error() {
         );
     }
 }
+
+#[test]
+fn actual_peer_pcm24_stream_start_retains_precision() {
+    let payload = json!({"server_transmitted": 500, "player": {
+        "codec": "pcm", "sample_rate": 48000, "channels": 2, "bit_depth": 24
+    }});
+    let complete = message("stream/start", payload.clone());
+    let Some(PlayerEvent::Start { format, .. }) = PlayerEvent::decode(&complete, true).unwrap()
+    else {
+        panic!("expected a PCM stream start");
+    };
+    assert_eq!(format.to_value(), payload["player"]);
+}
+
+#[test]
+fn packed_pcm_checks_the_current_stream_width_and_the_same_frame_limit() {
+    let support = PlayerSupport::new(262144).unwrap();
+    assert!(!support.supports(StreamFormat::PCM24));
+    assert_eq!(
+        support.with_pcm24().to_value()["supported_formats"],
+        json!([StreamFormat::PCM.to_value(), StreamFormat::PCM24.to_value()])
+    );
+    let packed = |bytes: usize| {
+        let mut body = 123_i64.to_be_bytes().to_vec();
+        body.extend(u32::MAX.to_be_bytes());
+        body.resize(12 + bytes, 0);
+        wire(4, body)
+    };
+    let one = packed(6);
+    assert!(PlayerEvent::decode_for_stream(&one, true, StreamFormat::PCM24).is_ok());
+    assert_eq!(
+        PlayerEvent::decode_for_stream(&one, true, StreamFormat::PCM).unwrap_err(),
+        PlayerError::IncompleteFrame
+    );
+    let short = packed(5);
+    assert_eq!(
+        PlayerEvent::decode_for_stream(&short, true, StreamFormat::PCM24).unwrap_err(),
+        PlayerError::IncompleteFrame
+    );
+    assert!(PlayerEvent::decode_for_stream(&packed(7200 * 6), true, StreamFormat::PCM24).is_ok());
+    assert!(PlayerEvent::decode_for_stream(&packed(7201 * 6), true, StreamFormat::PCM24).is_err());
+}
