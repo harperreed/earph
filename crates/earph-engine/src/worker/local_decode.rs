@@ -75,6 +75,12 @@ struct Job {
     gate: Option<ReadGate>,
 }
 
+#[derive(Default)]
+struct TrackMetadata {
+    cover: Option<Arc<earph_core::queue::TrackCover>>,
+    labels: Option<Arc<earph_core::queue::LocalTrackLabels>>,
+}
+
 impl Job {
     fn live(&self, retired: &AtomicBool) -> bool {
         !retired.load(Ordering::Acquire) && !self.source_cancel.load(Ordering::Acquire)
@@ -83,7 +89,7 @@ impl Job {
     fn decode(
         &self,
         held: &mut Vec<Arc<PcmBlock>>,
-        retained_cover: &mut Option<Arc<earph_core::queue::TrackCover>>,
+        metadata: &mut TrackMetadata,
         retired: &AtomicBool,
         output: &SyncSender<Reply>,
         seeks: &Receiver<(u64, Epochs)>,
@@ -110,15 +116,15 @@ impl Job {
             }
         };
         let labels = file.track_labels();
-        let labels =
+        metadata.labels =
             (labels.title.is_some() || labels.artist.is_some()).then(|| Arc::new(labels.clone()));
-        *retained_cover = file.take_cover().map(Arc::new);
+        metadata.cover = file.take_cover().map(Arc::new);
         let mut reply = Some(Reply::Ready(Ready {
             format: file.format(),
             total_frames: file.total_frames(),
             first,
-            cover: retained_cover.clone(),
-            labels,
+            cover: metadata.cover.clone(),
+            labels: metadata.labels.clone(),
         }));
         let mut finished = false;
         while self.live(retired) {
@@ -222,12 +228,11 @@ impl Lane {
                             let _ = result.try_send(earph_media::is_dsd(Path::new(&path)));
                         }
                         Work::Decode(job) => {
-                            // An abandoned Ready reply can die on the renderer. Keep the allocation
-                            // here until the reader retires and all its stale replies are drained.
-                            let mut retained_cover = None;
+                            // Keep discarded Ready metadata alive until the reader retires.
+                            let mut metadata = TrackMetadata::default();
                             job.decode(
                                 &mut held,
-                                &mut retained_cover,
+                                &mut metadata,
                                 &reader_retired,
                                 &output,
                                 &requests,
@@ -247,7 +252,6 @@ impl Lane {
                                 thread::park_timeout(Duration::from_millis(1));
                             }
                             held.clear();
-                            drop(retained_cover);
                         }
                     }
                     occupied.store(false, Ordering::Release);

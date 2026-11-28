@@ -20,6 +20,35 @@ fn until<T>(mut poll: impl FnMut() -> Option<T>) -> T {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn discarded_track_labels_live_until_the_decoder_retires() {
+    let source = tests::owned_silence_waves(1).pop().unwrap();
+    let mut wave = std::fs::read(&source).unwrap();
+    wave.extend_from_slice(b"LIST\x18\0\0\0INFOINAM\x0c\0\0\0Night Ferry\0");
+    let riff_len = (wave.len() - 8) as u32;
+    wave[4..8].copy_from_slice(&riff_len.to_le_bytes());
+    std::fs::write(&source, wave).unwrap();
+    let pool = Decoders::new().unwrap();
+    let mut reader = pool.open(
+        0,
+        source.to_str().unwrap().to_owned(),
+        Epochs::default(),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let ready = until(|| reader.ready().unwrap());
+    let labels = ready.labels.as_ref().unwrap();
+    assert_eq!(labels.title.as_deref(), Some("Night Ferry"));
+    let retired = Arc::downgrade(labels);
+    drop(ready);
+    assert!(
+        retired.upgrade().is_some(),
+        "discarding Ready freed track labels on the renderer"
+    );
+    drop(reader);
+    until(|| retired.upgrade().is_none().then_some(()));
+}
+
 #[test]
 fn held_lane_leaves_other_pcm_seekable_and_skips_a_cancelled_successor() {
     let pool = Decoders::new().unwrap();
