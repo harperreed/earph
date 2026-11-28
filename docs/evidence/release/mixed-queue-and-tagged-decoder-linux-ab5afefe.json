@@ -1,0 +1,113 @@
+{
+  "source_commit": "ab5afefee9eac55296f33dcb12cafc0a2e81d495",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for mixed-format queues, tagged decoder retirement and Core Audio callback accounting.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 101,
+  "started_utc": "2026-11-28T06:24:02Z",
+  "finished_utc": "2026-11-28T06:44:50Z",
+  "original_log_sha256": "a72386e7dc841cf4198e0ed64185330f72bbbc58e946161e5dcb0fd5bd7736a3",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [
+      "-p earph-desktop --test gui_profile_playback",
+      "-p earph-engine --test sendspin_cli"
+    ],
+    "failed_cases": [
+      {
+        "suite": "gui_profile_playback",
+        "name": "actual_muted_graph_validation_commit_and_saved_profile_apply_keep_kind_and_authorization_separate",
+        "failure": "The GUI profile test reached its 15-second wait limit before the controls became ready. The local owner reported a full control queue. The last snapshot was buffering and muted with zero submitted frames.",
+        "cause": "A retained Start received SourceBusy on replay. The desktop replaced the accepted operation with a terminal failure before reading the owner’s decision.",
+        "followup_source": "9823340d8da9a4382657505977cf43689f065061",
+        "same_executable_sha256": "4c0f8e20344777141eb60b09b9b1e84eee9d5bd8ef55396bb670326c0df43de0",
+        "focused_replay_exit": 0,
+        "focused_replay_log_sha256": "ad0497a2bc5582eda90f2663cd4a8b56f0e507fc09793c80a5514e5af997644c"
+      },
+      {
+        "suite": "sendspin_cli",
+        "name": "reconnect_refused",
+        "failure": "The Sendspin CLI exited before establishing its initial connection in the reconnect_refused case. The CLI reported an IPC disconnect or deadline.",
+        "cause": "Unknown.",
+        "full_target_replay_exit": 0,
+        "full_target_replay_log_sha256": "494a4144215838a02a34831d38236da499075889bd8b7f7c2f27653578e6ba76",
+        "full_target_cases_entered": 26,
+        "same_executable_sha256": "435158ad2d8dadd0a8e99257fe0f9a27edee813e1076eea201f15fd568324171",
+        "focused_replay_exit": 0,
+        "focused_replay_log_sha256": "772c06ca5943f280f663a633d7825690a50ad964eecfa2ca39f16c477aa637f5"
+      }
+    ],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2465,
+    "libtest_summarized_failed": 1,
+    "libtest_summarized_ignored": 31,
+    "discarded_metadata_lifetime": "pass",
+    "standalone_tagged_track_playback": "pass"
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1163,
+      "records": 450,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "6f1b522032ee21b2f131d0d5a56bd6e1cb71d0bf8b3a96dd455316d2ccc06178",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 16.29,
+        "serial_sha256": "ff09f54603c4d4eb258f2fa3fa307f09b0f29f384b47d31df614bd808b956bd3"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 33.17,
+        "serial_sha256": "f3d1f282abf4b21f947b940589f0a5c2267d4c2e1e088e379f43e8acc97bc378"
+      }
+    }
+  },
+  "public_mixed_queue": {
+    "scope": "A new standalone Linux owner played the four-track generated queue for each fidelity policy. Both runs used a private ALSA output.",
+    "log_sha256": "f12f14429529f0f712f2d4d6ccc76fc2684db79a90139e5a899645eb25e8a02b",
+    "engine_sha256": "65b82af69ce2ee9a487b53052a83776b66ec52d7afcb954ffa4213b2af20ac86",
+    "runs": [
+      {
+        "policy": "strict_preservation",
+        "blocked_reopen_ms": 135.674,
+        "captured_pcm_bytes": [
+          2308,
+          96062,
+          4124
+        ],
+        "dsd_output_created": false,
+        "unmute_refusal": "SAFETY_POLICY_BLOCKED"
+      },
+      {
+        "policy": "compatible_conversion",
+        "blocked_reopen_ms": 134.056,
+        "captured_pcm_bytes": [
+          2308,
+          96062,
+          4124
+        ],
+        "dsd_output_created": false,
+        "unmute_refusal": "SAFETY_POLICY_BLOCKED"
+      }
+    ]
+  }
+}
