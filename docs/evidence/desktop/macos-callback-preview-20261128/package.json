@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "product_commit": "371630b6950483e5f7694f4ba2b9d769a1ac7099",
+  "scope": "Signed Apple silicon SwiftUI preview on a private 48 kHz virtual Core Audio output.",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60581728,
+    "sha256": "dbd6648f71530cb7ed2e028875da7e2ca8c9987b49f2dcf69491a8c54235f2ec",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-dbd6648f.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "verification": "The extracted bundle and its four executables passed strict signature verification. All four link only to macOS libraries. The listener and engine embed the frozen Git revision.",
+    "executable_sha256": {
+      "earph-engine": "96b641a2f28d8cdc25d3ef50033aa86c42997c7ba3bac7117ac4cab92a9ae9b2",
+      "earph-native": "4bfe3485eba6cebf0a94163321b25efe659584a7b70993df6219a22d06ca4cb5",
+      "earph": "50a567b0c4fbec9e68c34080ab1cd0aac2ebb5c187edddb805d5a4b843775cbe",
+      "earph-credential-helper": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943"
+    }
+  },
+  "native_suites": {
+    "entry_point": "Source-matched native SwiftUI test window with the frozen engine and the normal listener controls.",
+    "passed": [
+      "Timeline",
+      "Actions",
+      "ListenerView",
+      "Signal",
+      "ListenerPlayback"
+    ],
+    "controls": [
+      "Add folder",
+      "choose output",
+      "Play",
+      "change volume",
+      "seek",
+      "Pause",
+      "Resume",
+      "Next",
+      "Stop",
+      "remove a playlist row",
+      "quit"
+    ],
+    "legacy_operator": "compiled and linked",
+    "signal_image": "The Signal panel displayed the track and source format, processing, Core Audio client format, callback delivery and device format."
+  },
+  "same_session_native_play": {
+    "same_owner_session": true,
+    "control": "native SwiftUI Play",
+    "transport": "playing",
+    "submitted": 7168,
+    "route": {
+      "backend": "core_audio",
+      "route": "system",
+      "period_frames": 64,
+      "buffer_frames": 4096,
+      "volume_mode": "software",
+      "fidelity": "compatible_conversion"
+    },
+    "live_boundary": "audio_unit_client_and_observed_device_formats",
+    "signal_boundary": "audio_unit_client_and_observed_device_formats",
+    "live_client_format": {
+      "bytes_per_frame": 8,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "float32",
+      "sample_rate_hz": 48000
+    },
+    "live_device_format": {
+      "bytes_per_frame": 8,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "float32",
+      "sample_rate_hz": 48000
+    },
+    "consumption_basis": "audio_unit_render_callback_delivery",
+    "configured_profile": null
+  },
+  "extracted_app": {
+    "entry_point": "Launch Services opened the extracted application. Its bundled engine held the private owner lock.",
+    "queue_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "natural_end": {
+      "route": "private 48 kHz virtual output",
+      "input_frames": 96000,
+      "max_submitted_frames": 96000,
+      "playing_unmuted": true,
+      "final_transport": "idle",
+      "final_muted": true,
+      "final_session_empty": true,
+      "explicit_stop_sent": false
+    },
+    "playback_readback": {
+      "same_owner_session": true,
+      "control": "native SwiftUI Play",
+      "transport": "playing",
+      "submitted": 11264,
+      "route": {
+        "backend": "core_audio",
+        "route": "system",
+        "period_frames": 64,
+        "buffer_frames": 4096,
+        "volume_mode": "software",
+        "fidelity": "compatible_conversion"
+      },
+      "live_boundary": "audio_unit_client_and_observed_device_formats",
+      "signal_boundary": "audio_unit_client_and_observed_device_formats",
+      "live_client_format": {
+        "bytes_per_frame": 8,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "float32",
+        "sample_rate_hz": 48000
+      },
+      "live_device_format": {
+        "bytes_per_frame": 8,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "float32",
+        "sample_rate_hz": 48000
+      },
+      "consumption_basis": "audio_unit_render_callback_delivery",
+      "configured_profile": null
+    },
+    "controls": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    }
+  },
+  "capture": {
+    "entry_point": "The signed engine and CLI from the extracted ZIP played the generated tracks. A separate recorder captured digital output and callback timestamps.",
+    "settled_pause": {
+      "name": "settled",
+      "total": 65536,
+      "cut": 29696,
+      "missing": 0,
+      "repeated": 0,
+      "match": "all frames with configured gain ramps",
+      "held_quiet": true,
+      "source_target_frame": 384000,
+      "paused_source_frame": 413696,
+      "output_consent_kept": true,
+      "gain_ramp_frames": 960,
+      "ended": "idle"
+    },
+    "early_pause": {
+      "name": "held",
+      "total": 8192,
+      "cut": 512,
+      "missing": 0,
+      "repeated": 0,
+      "match": "all frames with configured gain ramps",
+      "held_quiet": true,
+      "source_target_frame": 384000,
+      "paused_source_frame": 384512,
+      "gain_ramp_frames": 960
+    },
+    "ordinary_seek": {
+      "matched_target_frames": 8192,
+      "nonzero_target_frames": 8189,
+      "ended": "idle"
+    },
+    "comparison": "The comparator splits the reference at the actual held source frame. It checks both stereo sequences with the startup and resumed gain ramps, every sample during the timestamped hold, and the final silence."
+  },
+  "limits": [
+    "The result covers the measured 48 kHz virtual device and software route. Physical DAC presentation remains unmeasured.",
+    "This capture does not qualify a different source or device rate."
+  ]
+}
