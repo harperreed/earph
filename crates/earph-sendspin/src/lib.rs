@@ -4,6 +4,7 @@ use std::fmt;
 
 pub mod controller;
 pub mod credentials;
+pub mod dynamic_code;
 pub mod message;
 pub mod noise;
 pub mod pairing;
