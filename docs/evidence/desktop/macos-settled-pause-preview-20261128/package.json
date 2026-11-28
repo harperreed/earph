@@ -66,7 +66,40 @@
       "final_session_empty": true,
       "explicit_stop_sent": false
     },
-    "duplicate_controls": "A second driver attached to the extracted owner. Apple Vision returned e5rt(13) during two attempts to read the test window. The complete source-matched control run above passed."
+    "duplicate_controls": "The full source-matched control suite passed. During the extra attached-window run, Apple Vision returned e5rt(13). A separate pixel reader reached playback and Pause, then could not read the Resume button. The probes confirmed the actual output transport before that reader stopped.",
+    "native_play_observation": {
+      "entry_point": "A test-owned SwiftUI listener attached to the signed engine launched by the extracted app. A local image reader clicked the visible Play control. The independent CLI queried status and signal_path.get while their session IDs matched.",
+      "same_owner_session": true,
+      "control": "native SwiftUI Play",
+      "transport": "playing",
+      "submitted": 7168,
+      "route": {
+        "backend": "core_audio",
+        "route": "system",
+        "period_frames": 64,
+        "buffer_frames": 4096,
+        "volume_mode": "software",
+        "fidelity": "compatible_conversion"
+      },
+      "live_boundary": "audio_unit_client_and_observed_device_formats",
+      "signal_boundary": "unavailable",
+      "live_client_format": {
+        "bytes_per_frame": 8,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "float32",
+        "sample_rate_hz": 48000
+      },
+      "live_device_format": {
+        "bytes_per_frame": 8,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "float32",
+        "sample_rate_hz": 48000
+      },
+      "consumption_basis": "audio_unit_render_callback_delivery",
+      "configured_profile": null
+    }
   },
   "signed_owner_capture": {
     "entry_point": "The extracted CLI and engine played a generated 48 kHz stereo track. A separate recorder captured the virtual output with callback timestamps.",
@@ -106,6 +139,6 @@
   },
   "limits": [
     "A virtual capture establishes the submitted digital sequence for this device and rate. It cannot establish physical DAC presentation.",
-    "The conditional AU callback label was absent from the captured Signal panel on this revision. The default GUI and CLI checkpoints both selected compatible stereo Core Audio System, period 64, buffer 4096, software volume and no saved profile."
+    "On this revision the live owner reports the output callback, while the same-session structured Signal query reports unavailable. The listener shows the observed client and device formats. Its callback-specific label is absent."
   ]
 }
