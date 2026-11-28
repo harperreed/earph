@@ -14,6 +14,8 @@ After the polling fix in `bff4dfc2`, the Linux window changed from Paused to Pre
 
 The native Mac window now shows **Server playback** before the first track starts. During playback, **Signal** displayed the received 48 kHz stream and the open output. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
 
+The desktop usability scenario passed on both platforms. It also covered local playback, saved profiles, correction import and recovery. [Desktop acceptance record](../../evidence/desktop/desktop-parity-20261128/gui-acceptance.json)
+
 ## What already works
 
 | Step | Current behavior and evidence |

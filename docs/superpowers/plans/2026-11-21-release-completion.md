@@ -63,6 +63,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+Both desktop players passed the release workflow for output selection, local and server playback, correction, profiles, Signal and safe recovery. The release gate verified 38 of 59 requirements and 26 of 41 scenarios after this run. [Desktop workflow on Linux and macOS](../../evidence/desktop/desktop-parity-20261128/gui-acceptance.json)
+
 - The native Signal panel showed the FIR filter, its delay and clipping when the engine counted 1,200 clipped samples. The same panel cleared old readings after reconnect. [Eight captured signal paths](../../evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json)
 - A Linux diagnostic read reported live worker load, queue depth and deadlines while a Kotlin client held its event page. All 196,608 stereo frames matched the source. [Metrics during playback](../../evidence/diagnostics/metrics-during-observer-20261128/worker-metrics.json)
 - Music Assistant and GUPnP independently controlled playback, subscribed to changes and rediscovered Earph after restart. [UPnP controller runs](../../evidence/network/upnp-two-controllers-20261128/upnp-conformance.json)
