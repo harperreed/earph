@@ -40,7 +40,8 @@ impl MonotonicDomain {
             i64::try_from(self.0.instant.elapsed().as_micros()).map_err(|_| DriverError::Clock)?;
         ReceiveStamp::new(micros).map_err(|_| DriverError::Clock)
     }
-    pub(super) fn milliseconds(&self) -> u64 {
+    /// Current time in the same domain as session event deadlines.
+    pub fn milliseconds(&self) -> u64 {
         u64::try_from(self.0.instant.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 }

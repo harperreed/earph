@@ -24,6 +24,7 @@ pub(super) const PLAYER_ROLE: &str = "player@v1";
 #[derive(Clone, Copy)]
 pub(super) enum Profile {
     Core,
+    CodeSetup,
     /// The player role, and whether the hello also declares the controller role.
     Player(PlayerSupport, bool),
 }

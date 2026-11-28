@@ -99,6 +99,11 @@ pub fn store(
     })
 }
 
+/// Pins the private runtime directory for setup and subsequent catalog reads.
+pub fn setup_runtime(path: &Path) -> Result<PathBuf, EngineError> {
+    crate::runtime::directory(path, true).map_err(|_| invalid("Choose a private Engine runtime"))
+}
+
 /// Explicit desktop store read. Only current public identities leave this function.
 pub fn paired_servers(
     runtime: &Path,
@@ -110,8 +115,7 @@ pub fn paired_servers(
     if !cfg!(target_os = "macos") && keychain.is_some() {
         return Err("Use the current desktop Secret Service session".into());
     }
-    let runtime =
-        crate::runtime::directory(runtime, true).map_err(|_| "Choose a private Engine runtime")?;
+    let runtime = setup_runtime(runtime).map_err(|error| error.message.to_owned())?;
     let configuration = store(&runtime, None, keychain, None).map_err(|e| e.message.to_owned())?;
     let mut store = CredentialStore::open(
         configuration.helper,
