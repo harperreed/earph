@@ -231,6 +231,7 @@ A reconnect mutes the session. Prepare and commit the saved filter against the n
 Between chunks, idle silence carries the delayed samples through the filter.
 A server stream end cancels pending audio and clears filter history immediately.
 See the [Linux filtered output capture](evidence/sendspin/fir-application-linux-20261127.json).
+The [Linux profile-switch capture](evidence/sendspin/latency-profiles-linux-20261128.json) records the rendered frames and server timing through three profile activations.
 
 Unmute waits until the server knows that the player is available.
 The server moves transport between `buffering` and `playing` inside the session.
