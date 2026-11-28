@@ -56,9 +56,9 @@ struct PairedServerSetup: View {
                 switch display {
                 case .waiting:
                     Text("Open Earph’s player setup in Music Assistant to get your code.")
-                case .code(let digits):
+                case .code(let formatted):
                     Text("Enter this one-time code in Music Assistant’s player setup.")
-                    Text(verbatim: digits).font(.title.monospacedDigit()).privacySensitive()
+                    Text(verbatim: formatted).font(.title.monospacedDigit()).privacySensitive()
                 case .finishing:
                     Text("Saving the paired server…")
                 case .paired:
