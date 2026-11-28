@@ -9,6 +9,15 @@ pub enum PublicGraphFixture {
     BranchImpulseV1,
 }
 
+/// A literal replay command for the public fixture. The caller cannot supply shell text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PublicGraphReplay {
+    #[serde(
+        rename = "earph-engine render-graph --playback-test branch-impulse-v1 --output earph-graph-test"
+    )]
+    BranchImpulseV1,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GraphTestOutcome {
@@ -21,6 +30,7 @@ pub enum GraphTestOutcome {
 pub struct GraphPlaybackTestResult {
     pub schema_version: u32,
     pub fixture: PublicGraphFixture,
+    pub replay_command: PublicGraphReplay,
     pub fixture_sha256: ProfileObjectHash,
     pub compiled_graph_sha256: ProfileObjectHash,
     pub producer_build: std::sync::Arc<RunningBuildProvenance>,

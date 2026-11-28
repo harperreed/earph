@@ -251,6 +251,7 @@ For a repeatable DSP test, run `earph-engine render-graph --playback-test branch
 Choose its `playback-test.json` in the same picker.
 The engine decodes an embedded public stereo impulse and renders it through a three-frame delay and a parallel dry branch.
 The result identifies the fixed input WAV, compiled graph, producing engine build, actual frame counts and reread capture digest.
+The exported `replay_command` runs this public test in a new `earph-graph-test` directory.
 Eight input frames produce eleven output frames in the reference capture.
 The engine marks a completed render that differs from the reference as `mismatch`.
 The owner can use a different build or graph when it previews this result.

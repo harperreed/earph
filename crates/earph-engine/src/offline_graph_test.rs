@@ -2,7 +2,9 @@
 // ABOUTME: Saves a typed shareable result only after observing the complete digital capture.
 use super::*;
 use earph_core::{
-    diagnostics::{GraphPlaybackTestResult, GraphTestOutcome, PublicGraphFixture},
+    diagnostics::{
+        GraphPlaybackTestResult, GraphTestOutcome, PublicGraphFixture, PublicGraphReplay,
+    },
     profiles::ProfileObjectHash,
 };
 
@@ -38,6 +40,7 @@ pub fn run_public_graph_test(output: &Path) -> Result<GraphPlaybackTestResult, E
     let mut result = GraphPlaybackTestResult {
         schema_version: 1,
         fixture: PublicGraphFixture::BranchImpulseV1,
+        replay_command: PublicGraphReplay::BranchImpulseV1,
         fixture_sha256: ProfileObjectHash::digest(IMPULSE),
         compiled_graph_sha256: report.graph_hash.ok_or(IO)?.try_into()?,
         producer_build: crate::build_provenance(),

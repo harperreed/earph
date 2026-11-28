@@ -959,10 +959,21 @@ fn public_graph_playback_test_uses_the_compiled_graph_and_reread_capture() {
             .arg(output);
         command
     };
-    let mut prior = None;
-    for name in ["one", "two"] {
+    let mut prior: Option<Value> = None;
+    for name in ["one", "earph-graph-test"] {
         let output = root.join(name);
-        let run = command(&output).output().unwrap();
+        let run = if let Some(result) = &prior {
+            let recipe = result["replay_command"].as_str().unwrap();
+            let mut arguments = recipe.split_ascii_whitespace();
+            assert_eq!(arguments.next(), Some("earph-engine"));
+            Command::new(env!("CARGO_BIN_EXE_earph-engine"))
+                .current_dir(&root)
+                .args(arguments)
+                .output()
+                .unwrap()
+        } else {
+            command(&output).output().unwrap()
+        };
         assert!(
             run.status.success(),
             "{}",
@@ -978,6 +989,10 @@ fn public_graph_playback_test_uses_the_compiled_graph_and_reread_capture() {
             serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
         let capture = fs::read(output.join("capture.pcm")).unwrap();
         assert_eq!(result["fixture"], "branch_impulse_v1");
+        assert_eq!(
+            result["replay_command"],
+            "earph-engine render-graph --playback-test branch-impulse-v1 --output earph-graph-test"
+        );
         assert_eq!(result["outcome"], "passed");
         assert_eq!(result["fixture_frames"], 8);
         assert_eq!(result["output_frames"], 11);
@@ -1024,6 +1039,14 @@ fn public_graph_playback_test_uses_the_compiled_graph_and_reread_capture() {
     assert!(refused["result"].is_null());
     result["outcome"] = json!("mismatch");
     check_bundle(preview("mismatch", &result), &result);
+    let mut injected = result.clone();
+    injected["replay_command"] = json!("an arbitrary command");
+    assert!(
+        serde_json::from_value::<earph_core::control::Command>(
+            json!({"method":"diagnostics.preview","playback_test":injected})
+        )
+        .is_err()
+    );
     result["node_name"] = json!("private authored name");
     assert!(
         serde_json::from_value::<earph_core::control::Command>(
