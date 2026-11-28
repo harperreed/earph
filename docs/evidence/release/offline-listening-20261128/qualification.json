@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "evidence_id": "offline-listening-and-private-export-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "REL-05"
+  ],
+  "requirements": {
+    "REL-05": "pass"
+  },
+  "acceptance_ids": [
+    "AC-34"
+  ],
+  "acceptance": {
+    "AC-34": "pass"
+  },
+  "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "source_dirty": false,
+  "build_id": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph Engine 0.1.0, qualify-local-queue.mjs and qualify-private-ipc.mjs from the indicated source commit.",
+  "command": [
+    "run-offline SOURCE ENGINE NODE NEW_RESULT_DIR",
+    "node scripts/qualify-private-ipc.mjs ENGINE",
+    "scripts/check --skip-installer-interruptions"
+  ],
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file over null",
+    "device_identity": "Generated stereo PCM file and two disposable Linux user identities",
+    "physical_output": false
+  },
+  "started_at": "2026-11-28T01:03:04Z",
+  "finished_at": "2026-11-28T01:03:25Z",
+  "fixture_sha256": [
+    "36bc2bf3b6a7362f3ba2699c4f086bcc0f2ec17ba5c09738988ac8a5c328aa98",
+    "192b5bc53bc13ac2da7a1230c16a33bdb8d504b65292639227883a5f8766150b",
+    "6f784a0b5ea6d435386071b3a864ae25264473d8e476b2505dec952d7bf55279"
+  ],
+  "graph_sha256": null,
+  "expected_result": "Play the local files with no account and no IP sockets. Export only the reviewed diagnostics or authorized measurement files. Refuse queue edits from another OS user.",
+  "observed_result": {
+    "generated_files": [
+      "first.wav",
+      "z.aiff",
+      "a.flac"
+    ],
+    "capture_bytes": 26112,
+    "expected_pcm_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "captured_pcm_sha256": "473f43ff73328af20d0f0c7561a17013c03d6142154ba50f93a87133d706cad4",
+    "network": {
+      "socket_controls": {
+        "ipv4": "Errno::EAFNOSUPPORT",
+        "ipv6": "Errno::EAFNOSUPPORT",
+        "unix": "passed"
+      },
+      "syscalls": {
+        "accept4": 445,
+        "bind": 1,
+        "connect": 52,
+        "getsockopt": 52,
+        "listen": 1,
+        "recvfrom": 260,
+        "sendto": 208,
+        "setsockopt": 660,
+        "shutdown": 55,
+        "socket": 53,
+        "socketpair": 165
+      },
+      "unix_connection_attempts": 52,
+      "internet_or_packet_attempts": 0,
+      "raw_trace_sha256": "96471298f6cd794076f94bec75d3256e2a555dc6f4710dacd3c27e5d0e0f7501"
+    },
+    "private_owner_and_redaction": {
+      "network": "none",
+      "owner_uid": 1000,
+      "other_uid": 1001,
+      "other_client_error": "AUTH_DENIED",
+      "other_client_exit": 3,
+      "queue_preserved_after_refusal": true,
+      "same_command_applied_as_owner": true,
+      "runtime_mode": "700:1000",
+      "socket_mode": "600:1000",
+      "export_matches_preview": true,
+      "fixture_markers_in_export": 0,
+      "report_sha256": "3e1348ae0de3942fc878585d5de0b9d175e0672268287fc141cc7d64fda51af4",
+      "manifest_sha256": "aac047678c3a071d414b8d235ebabb6af5fc81b2158ba83774de369b91424524"
+    },
+    "diagnostic_methods": [
+      "diagnostics.preview",
+      "diagnostics.export",
+      "diagnostics.inspect",
+      "diagnostics.cancel"
+    ],
+    "current_workspace_cases": [
+      "actual_owner_export_requires_exact_review_and_inspection_preserves_original_bytes",
+      "actual_owner_cli_and_foreign_client_reconcile_exact_export_and_restart",
+      "packages_require_explicit_content_privacy_and_redistribution_reviews",
+      "actual_measurement_export_requires_explicit_redistribution_and_preserves_original_source"
+    ],
+    "prior_reviewed_profile_exports": {
+      "packages": [
+        "autoeq",
+        "rew",
+        "camilladsp",
+        "fir-mono",
+        "fir-stereo"
+      ],
+      "refused_when_declined": 5,
+      "files_matching_after_review": 25
+    }
+  },
+  "artifacts": [
+    {
+      "path": "offline-checks.zip",
+      "sha256": "170130d4bef01c0b7ead64068bf108c1161e1ff18a79d29541c5e31feba9f344",
+      "bytes": 3847
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../../dsp/correction-packages-20261128/qualification.json",
+      "sha256": "184bbcd17e02b1b0e5a1df03321362b3215b6f12ae15d6451d9a3b5798d5ff71"
+    }
+  ],
+  "limitations": [
+    "This traces the generated local queue on Linux. The profile exchange used the separately identified build in the linked record.",
+    "The application provides a local diagnostic export. These checks cover its current interface and the connections observed during playback. The raw network trace stays private."
+  ]
+}
