@@ -20,7 +20,7 @@ If the engine disconnects, click **Reconnect**. The [native listener recovered i
 To pair a server, open **File → Music Assistant…**. Choose your keychain, enter the server address and click **Pair with Music Assistant**.
 In Music Assistant, open the Earph player’s setup and enter the six digits shown in Earph.
 After the server connects, Earph shows **Server playback**. When a track starts, open **Signal** to see its received format. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
-The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-41226850.tar.gz) uses the same code and saves the pairing in your desktop keyring.
+The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-91038afb.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
 The Linux window keeps **Mute** and **Stop** above changing status messages. Mouse clicks and accessibility actions stopped the selected session during Resume. [Linux Stop checks](../../evidence/desktop/recipient-stable-stop-linux-20261128.json)
 
