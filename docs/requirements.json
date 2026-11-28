@@ -1636,7 +1636,8 @@
         "evidence/release/listener-formats-20261126.json",
         "evidence/desktop/inspector-stage-timing-20261126.json",
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
-        "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json"
+        "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
+        "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json"
       ]
     },
     {
@@ -3073,7 +3074,8 @@
         "evidence/release/listener-formats-20261126.json",
         "evidence/desktop/inspector-stage-timing-20261126.json",
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
-        "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json"
+        "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
+        "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json"
       ],
       "requirement_ids": [
         "OBS-01",

@@ -2416,6 +2416,10 @@
       {
         "record": "docs/evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
+        "scope": "scoped"
       }
     ],
     "OBS-03": [
@@ -4472,6 +4476,10 @@
       {
         "record": "docs/evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
+        "scope": "scoped"
       }
     ],
     "AC-40": [],
