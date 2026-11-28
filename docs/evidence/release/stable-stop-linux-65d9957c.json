@@ -1,0 +1,56 @@
+{
+  "source_commit": "65d9957c05f7842b8e17d08b392f7e06d67f567f",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for the desktop playback controller.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 0,
+  "started_utc": "2026-11-28T05:52:00Z",
+  "finished_utc": "2026-11-28T06:12:00Z",
+  "original_log_sha256": "53e1acdc1af8b485d40c4b339beaeba2f053e4131c38ca6ebcab2b518893e8af",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2462,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 31,
+    "missing_file_keeps_its_detailed_start_error": "pass"
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1157,
+      "records": 446,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "5400d32a9c0457c52792bdcce60f9adc7adfb75a372b0b677b71257bab6d6fd8",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 13.78,
+        "serial_sha256": "c8872b10b8c8b51f2e1e764d544e4850b034f0e4194f7e256c6dceabdf4b9a9c"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 29.73,
+        "serial_sha256": "eb44a129d61c536907197f0c61c946585b377733771b2eddef996f08354d52d3"
+      }
+    }
+  }
+}
