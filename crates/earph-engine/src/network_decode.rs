@@ -6,7 +6,7 @@ use earph_network::{
     Cancellation, FetchError, FetchObserver, FetchPermit, NetworkWorker, SourceBinding, Terminal,
 };
 use std::{
-    sync::{Arc, Condvar, Mutex, MutexGuard, mpsc},
+    sync::{Arc, Condvar, Mutex, MutexGuard, TryLockError, mpsc},
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -54,6 +54,12 @@ pub struct AcceptedFrame {
     pub frame: DecodedPcmFrame,
 }
 
+pub(crate) enum RenderPoll {
+    Pending,
+    Active(Option<DecodedPcmFrame>),
+    Terminal(Outcome),
+}
+
 #[derive(Debug, Clone)]
 pub struct Observation {
     pub binding: SourceBinding,
@@ -84,6 +90,22 @@ impl DecodeState {
         if self.outcome.is_some_and(|o| o != Outcome::Complete) {
             self.pending = None;
         }
+    }
+    fn transport_complete(&mut self, terminal: Option<Terminal>) {
+        if self.outcome.is_none()
+            && self.eof
+            && self.pending.is_none()
+            && terminal == Some(Terminal::Complete)
+        {
+            self.settle(Outcome::Complete);
+        }
+    }
+    fn transport_error(&mut self, error: FetchError) {
+        self.observe_transport(Some(if error == FetchError::Cancelled {
+            Terminal::Cancelled
+        } else {
+            Terminal::Failed(error)
+        }));
     }
     fn observe_transport(&mut self, terminal: Option<Terminal>) {
         match terminal {
@@ -134,21 +156,11 @@ impl Job {
         state.observe_transport(transport.terminal);
         let publishable = match self.observer.publication_guard(&self.binding) {
             Ok(guard) => {
-                if state.outcome.is_none()
-                    && state.eof
-                    && state.pending.is_none()
-                    && guard.terminal() == Some(Terminal::Complete)
-                {
-                    state.settle(Outcome::Complete);
-                }
+                state.transport_complete(guard.terminal());
                 true
             }
             Err(error) => {
-                state.observe_transport(Some(if error == FetchError::Cancelled {
-                    Terminal::Cancelled
-                } else {
-                    Terminal::Failed(error)
-                }));
+                state.transport_error(error);
                 false
             }
         };
@@ -167,32 +179,38 @@ impl Job {
         }
     }
 
-    fn take_frame(&self) -> Option<AcceptedFrame> {
-        let mut state = self.shared.lock();
-        let guard = match self.observer.publication_guard(&self.binding) {
-            Ok(guard) => guard,
+    fn render_poll(&self, take_frame: bool) -> RenderPoll {
+        let mut state = match self.shared.state.try_lock() {
+            Ok(state) => state,
+            Err(TryLockError::WouldBlock) => return RenderPoll::Pending,
+            Err(TryLockError::Poisoned(error)) => error.into_inner(),
+        };
+        let guard = match self.observer.try_publication_guard(&self.binding) {
+            Ok(Some(guard)) => guard,
+            Ok(None) => return RenderPoll::Pending,
             Err(error) => {
-                state.observe_transport(Some(if error == FetchError::Cancelled {
-                    Terminal::Cancelled
-                } else {
-                    Terminal::Failed(error)
-                }));
+                state.transport_error(error);
                 self.shared.capacity.notify_all();
-                return None;
+                return state
+                    .outcome
+                    .map_or(RenderPoll::Pending, RenderPoll::Terminal);
             }
         };
-        let frame = if state.outcome.is_none() {
+        state.transport_complete(guard.terminal());
+        if let Some(outcome) = state.outcome {
+            return RenderPoll::Terminal(outcome);
+        }
+        // Accept at most one frame while both locks fence transport and decoder publication.
+        let frame = if take_frame {
             state.pending.take()
         } else {
             None
         };
-        // The move under both locks is this worker's acceptance linearization point.
         drop(guard);
-        self.shared.capacity.notify_all();
-        frame.map(|frame| AcceptedFrame {
-            binding: self.binding.clone(),
-            frame,
-        })
+        if frame.is_some() {
+            self.shared.capacity.notify_one();
+        }
+        RenderPoll::Active(frame)
     }
 
     fn retire(&mut self) -> Result<(), WorkerError> {
@@ -347,12 +365,28 @@ impl NetworkFlacWorker {
     pub fn inspect(&mut self, current: &SourceBinding) -> Result<Option<Observation>, WorkerError> {
         Ok(self.current_job(current)?.map(Job::inspect))
     }
-    /// Moves at most one frame under decode-state and transport-publication locks.
+    /// Polls the original job. The renderer checks its immutable context against live authority.
+    pub(crate) fn render_poll(&self, take: bool) -> Result<RenderPoll, WorkerError> {
+        match &self.state {
+            State::Active(job) | State::Retiring(job) => Ok(job.render_poll(take)),
+            State::Idle => Err(WorkerError::Internal),
+        }
+    }
+    /// Returns no frame while either publication lock is busy. Retry on a later render period.
     pub fn take_frame(
         &mut self,
         current: &SourceBinding,
     ) -> Result<Option<AcceptedFrame>, WorkerError> {
-        Ok(self.current_job(current)?.and_then(Job::take_frame))
+        let Some(job) = self.current_job(current)? else {
+            return Ok(None);
+        };
+        Ok(match job.render_poll(true) {
+            RenderPoll::Active(Some(frame)) => Some(AcceptedFrame {
+                binding: job.binding.clone(),
+                frame,
+            }),
+            _ => None,
+        })
     }
     pub fn cancel(&mut self) {
         self.state = match std::mem::take(&mut self.state) {
@@ -450,7 +484,7 @@ mod tests {
     use earph_core::ids::{OwnerId, SessionId, StagedMediaId};
     use earph_network::{CheckedUrl, OriginGrant};
     use std::{
-        io::Read,
+        io::{Read, Write},
         net::{IpAddr, TcpListener, UdpSocket},
         time::Instant,
     };
@@ -494,7 +528,7 @@ mod tests {
         url: String,
         address: IpAddr,
     }
-    fn held_job() -> HeldJob {
+    fn listener() -> (TcpListener, String, IpAddr) {
         let route = UdpSocket::bind("0.0.0.0:0").unwrap();
         route.connect("192.0.2.1:9").unwrap();
         let address = route.local_addr().unwrap().ip();
@@ -504,6 +538,10 @@ mod tests {
             "http://retirement-fixture.test:{}/",
             listener.local_addr().unwrap().port()
         );
+        (listener, url, address)
+    }
+    fn held_job() -> HeldJob {
+        let (listener, url, address) = listener();
         let (connected, connection) = mpsc::channel();
         let server = thread::spawn(move || {
             let (mut peer, _) = listener.accept().unwrap();
@@ -539,6 +577,112 @@ mod tests {
             url,
             address,
         }
+    }
+
+    #[test]
+    fn render_frame_poll_returns_while_transport_publication_is_held() {
+        let HeldJob {
+            job,
+            reader,
+            done,
+            server,
+            ..
+        } = held_job();
+        let observer = job.observer.clone();
+        let decoder = job.shared.clone();
+        let mut worker = NetworkFlacWorker {
+            state: State::Active(job),
+        };
+        fn poll_with_guard(worker: &mut NetworkFlacWorker, guard: impl Sized) -> bool {
+            thread::scope(|threads| {
+                let (sent, received) = mpsc::channel();
+                let (started, waiting) = mpsc::channel();
+                threads.spawn(move || {
+                    started.send(()).unwrap();
+                    let _ = sent.send(worker.take_frame(&binding(1)).unwrap().is_none());
+                });
+                waiting.recv().unwrap();
+                let yielded = received.recv_timeout(Duration::from_millis(300)) == Ok(true);
+                drop(guard);
+                yielded
+            })
+        }
+        let transport_yielded = poll_with_guard(
+            &mut worker,
+            observer.publication_guard(&binding(1)).unwrap(),
+        );
+        let decoder_yielded = poll_with_guard(&mut worker, decoder.lock());
+        drop(reader);
+        done.send(()).unwrap();
+        worker.retire().unwrap();
+        server.join().unwrap();
+        assert!(
+            transport_yielded,
+            "the audio poll waited for the transport mutex"
+        );
+        assert!(
+            decoder_yielded,
+            "the audio poll waited for the decoder mutex"
+        );
+    }
+
+    #[test]
+    fn recorded_transport_failure_survives_contention_and_revocation() {
+        let (listener, url, address) = listener();
+        let server = thread::spawn(move || {
+            let (mut peer, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                peer.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            peer.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .unwrap();
+        });
+        let mut worker = NetworkFlacWorker::new();
+        let current = binding(1);
+        worker.start(permit(&url, address, 1), &current).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while worker.inspect(&current).unwrap().unwrap().outcome.is_none() {
+            assert!(Instant::now() < deadline);
+            thread::yield_now();
+        }
+        let State::Active(job) = &worker.state else {
+            unreachable!()
+        };
+        let decoder = job.shared.clone();
+        let held = decoder.lock();
+        assert_eq!(
+            held.outcome,
+            Some(Outcome::TransportFailed(FetchError::Status))
+        );
+        let revoked = Err(EngineError::new(
+            earph_core::ErrorCode::AuthDenied,
+            "revoked",
+        ));
+        let pending = worker.render_poll(false).unwrap().check_authority(revoked);
+        drop(held);
+        let actual = loop {
+            let result = worker.render_poll(false).unwrap().check_authority(revoked);
+            if !matches!(result, Ok(RenderPoll::Pending)) {
+                break result;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the transport failure did not settle"
+            );
+            thread::yield_now();
+        };
+        worker.retire().unwrap();
+        server.join().unwrap();
+        assert!(
+            matches!(pending, Ok(RenderPoll::Pending)),
+            "authority superseded an unread terminal cause"
+        );
+        assert!(matches!(actual, Err(error) if error.code == earph_core::ErrorCode::AssetInvalid));
     }
 
     #[test]

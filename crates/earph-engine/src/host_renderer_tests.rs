@@ -48,6 +48,97 @@ const BRIDGE_CASES: [&str; 12] = [
 ];
 
 #[test]
+fn playing_http_flac_defers_while_authority_is_held_and_delivers_every_frame() {
+    scenario(
+        "contended",
+        "host::renderer_ownership::playing_http_flac_defers_while_authority_is_held_and_delivers_every_frame",
+    );
+}
+
+fn run_contended(directory: &Path, revoke: bool) {
+    let mut f = fixture(directory, "contended");
+    if revoke {
+        f.prepare_a();
+    } else {
+        f.prepare_and_run_a();
+    }
+    let live = f.live.clone();
+    let mut held = live.lock().unwrap();
+    if revoke {
+        // Submit the ordinary unmute while the owner holds the authority it is about to withdraw.
+        let unmute = f.command("unmute-a", json!({"method":"mute.set","muted":false}));
+        assert_eq!(
+            f.session.submit(unmute.clone()).status,
+            ReceiptStatus::Applied
+        );
+        dispatch_with_network(
+            &unmute,
+            f.worker.as_mut().unwrap(),
+            &f.session,
+            &f.live,
+            &f.clock,
+        )
+        .unwrap();
+    }
+    f.capture.release();
+    // Two round trips require the render loop to run between worker commands.
+    for _ in 0..2 {
+        let (reply, result) = mpsc::sync_channel(1);
+        f.worker
+            .as_mut()
+            .unwrap()
+            .send(Action::InspectSendspinGraph {
+                source: Arc::new(AtomicBool::new(false)),
+                reply,
+            })
+            .unwrap();
+        assert!(
+            result
+                .recv_timeout(Duration::from_secs(1))
+                .expect("HTTP playback held the worker while source authority was busy")
+                .is_err(),
+            "HTTP playback cannot inspect a Sendspin graph"
+        );
+    }
+    if revoke {
+        *held = None;
+    }
+    drop(held);
+    loop {
+        let event = f.event();
+        if let Event::Network(report, _) = &event {
+            match report.kind {
+                NetworkEventKind::Completed { .. } => {
+                    assert!(!revoke);
+                    break;
+                }
+                NetworkEventKind::Failed {
+                    code: ErrorCode::AuthDenied,
+                } if revoke => break,
+                NetworkEventKind::Failed { code } => panic!("HTTP playback failed: {code:?}"),
+                _ => {}
+            }
+        }
+        f.apply_event(event);
+    }
+    drop(f.worker.take());
+    let captured = f.capture.finish();
+    if revoke {
+        assert!(
+            captured.is_empty(),
+            "output accepted PCM without current authority"
+        );
+        return;
+    }
+    let expected = fs::read(directory.parent().unwrap().join("public.pcm")).unwrap();
+    assert_eq!(captured.len(), expected.len());
+    assert!(
+        captured == expected,
+        "PCM changed across the held authority"
+    );
+}
+
+#[test]
 fn measured_renderer_graph_bridge_uses_fresh_preparation_and_exact_fences() {
     scenario(
         "bridge",
@@ -86,6 +177,13 @@ fn started_renderer_source_joins_transport_before_exact_cleanup_settles() {
 }
 fn scenario(mode: &str, test: &str) {
     if let Ok(case) = std::env::var(CHILD) {
+        if mode == "contended" {
+            run_contended(
+                &PathBuf::from(std::env::var_os(DIRECTORY).unwrap()),
+                case == "revoke",
+            );
+            return;
+        }
         if mode == "owner" || mode == "paused" {
             run_owner_case(&PathBuf::from(std::env::var_os(DIRECTORY).unwrap()), &case);
             return;
@@ -123,6 +221,8 @@ fn scenario(mode: &str, test: &str) {
     encode(&root.join("b.pcm"), &root.join("b.flac"));
     for case in if mode == "bridge" {
         BRIDGE_CASES.as_slice()
+    } else if mode == "contended" {
+        &["resume", "revoke"][..]
     } else if mode == "owner" {
         &["play"][..]
     } else if mode == "paused" {
@@ -512,7 +612,7 @@ impl Fixture {
             }
         }
     }
-    fn prepare_and_run_a(&mut self) {
+    fn prepare_a(&mut self) {
         self.stage_play("a", 1, "/a");
         loop {
             let event = self.event();
@@ -567,6 +667,9 @@ impl Fixture {
             let event = self.event();
             self.apply_event(event);
         }
+    }
+    fn prepare_and_run_a(&mut self) {
+        self.prepare_a();
         let unmute = self.command("unmute-a", json!({"method":"mute.set","muted":false}));
         self.local(unmute);
         self.capture.full();

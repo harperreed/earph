@@ -1741,7 +1741,10 @@ impl Playback {
         if let Some(error) = self.preparation_failure.take() {
             return Err(error);
         }
-        self.current.file.check()?;
+        if !self.current.file.render_ready()? {
+            self.waiting_for_source = true;
+            return Ok(false);
+        }
         if self.cancel.load(Ordering::Acquire) {
             self.output.stop()?;
             return Ok(true);
@@ -2084,7 +2087,10 @@ impl Playback {
             .ok_or(FAILED)?;
         let offset = render.period_offset();
         let count = render.period().header().frame_count as usize - offset;
-        self.current.file.check()?;
+        if !self.current.file.render_ready()? {
+            self.waiting_for_source = true;
+            return Ok(false);
+        }
         match self.output.write(render.period(), offset, count)? {
             Some(frames) => {
                 render.accepted(frames)?;
@@ -2123,13 +2129,12 @@ impl Playback {
     }
     fn source_packet(&mut self, events: &SyncSender<Event>) -> Result<bool, EngineError> {
         if let Reader::Http(source) = &mut self.current.file {
-            source.check()?;
             if self.current.packet.is_some() {
                 return Ok(true);
             }
             match source.poll()? {
                 network::SourcePoll::Pending => {
-                    thread::sleep(Duration::from_millis(1));
+                    self.waiting_for_source = true;
                     return Ok(false);
                 }
                 network::SourcePoll::Block(block) => {

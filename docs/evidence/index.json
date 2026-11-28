@@ -310,6 +310,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/foundation/http-flac-render-contention-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "scope": "scoped"
       },
@@ -3159,6 +3163,10 @@
       },
       {
         "record": "docs/evidence/foundation/sendspin-filtered-render-step-20261128/qualification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/http-flac-render-contention-linux-20261128.json",
         "scope": "scoped"
       },
       {
