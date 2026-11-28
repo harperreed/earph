@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "scope": "Native Mac pairing, waiting for a first track, network playback and session-bound Signal. The subsequent local profile test used its own private runtime.",
+  "source_commit": "bff4dfc26c09d31f22c33b14ca959c31f26693b6",
+  "package": {
+    "sha256": "23099843eb921f20e0859d560bfcf1274d4bbdc870338e53943d0e3ca5ab45fd",
+    "bytes": 60493137,
+    "architecture": "arm64",
+    "minimum_macos": "26.0",
+    "signing": "ad hoc",
+    "engine_sha256": "ab8514f478cabad840ec84d703db47b648ef126628af63b5182e7aa2789d86bb"
+  },
+  "network": {
+    "service": "Music Assistant 2.10.12 with aiosendspin 10.2.1",
+    "isolation": "Host-only Apple container network. The unprivileged server published no ports. The test used an idle virtual Core Audio output.",
+    "intake": "A test initializer supplied the private keychain and server address. The production SwiftUI Pair button displayed the code. The server stored it through its real player setup form.",
+    "join": "Clicked the native operator\u2019s ServerJoinButton with a fresh private Engine restored Paused and muted. The server confirmed an authenticated player.",
+    "before_track": {
+      "listener_label": "Server playback",
+      "transport": "preparing",
+      "test_barrier": "The server waited until the listener rendered that label before it queued the generated track."
+    },
+    "stream": {
+      "media": "Generated 48 kHz stereo WAV tone",
+      "transport": "playing",
+      "phase": "streaming",
+      "received_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "latest_sample": {
+        "submitted_frames": 19008,
+        "idle_silence_frames": 3424,
+        "inserted_silence_frames": 237,
+        "received_content_frames_submitted": 15347
+      },
+      "wire_frames_total": null,
+      "wire_frames_unavailable_reason": "The test observed the receiver and submitted frames. The observer did not count transport packets."
+    },
+    "native_signal": "Opened Signal in the production listener while playback continued. The report matched the current owner, session, revision and epochs. OCR read Received, 48000 Hz and Output stream in the visible popover."
+  },
+  "verification": {
+    "normal_product": "The extracted shipping owner and helper served the source-matched SwiftUI windows. The signed app separately passed launch and playback checks.",
+    "accurate_ocr": "On the frozen build the standard test helper tried accurate Vision revisions 3 and 2. macOS failed both during model setup. A check with the same static pixels confirmed that failure. A private test helper used supported accurate revision 1 with the same view assertions.",
+    "physical_output": false,
+    "public_scope": "The exercise did not measure physical DAC response, physical delivery, or total wire traffic."
+  }
+}
