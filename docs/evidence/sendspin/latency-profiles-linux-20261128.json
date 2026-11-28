@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "evidence_id": "sendspin-latency-profiles-linux-20261128",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": ["SRC-03", "DSP-08"],
+  "acceptance_ids": ["AC-17"],
+  "product_source": "68190d34babb493cc91064b336dd20aa511bb035",
+  "owner": {
+    "case": "crates/earph-engine/tests/sendspin_owner.rs::switches_named_latency_profiles_on_the_same_live_output",
+    "transport": "A fixture server sent timestamped 48 kHz signed 16-bit stereo audio to a real authenticated owner. An isolated ALSA file output captured the rendered frames.",
+    "wire_state": [
+      {"profile": "Quality Focused", "ceiling_frames": 1024, "fir_frames": 256, "required_lead_time_ms": 156, "min_buffer_ms": 206, "output_delay_ms": 0},
+      {"profile": "Low Latency", "ceiling_frames": 256, "fir_frames": 256, "required_lead_time_ms": 156, "min_buffer_ms": 206, "output_delay_ms": 0},
+      {"profile": "Low Latency", "ceiling_frames": 0, "fir_frames": 0, "required_lead_time_ms": 150, "min_buffer_ms": 200, "output_delay_ms": 0}
+    ],
+    "same_output": "Every accepted switch retained the session, native period and buffer size. Each switch muted the output and required fresh consent before unmute.",
+    "refusals": [
+      "A local-file profile could not activate against Sendspin. A separate local-file owner refused a Sendspin profile.",
+      "A 255-frame limit refused the 256-frame FIR at save. The active Quality Focused profile continued playing.",
+      "An exact 24-bit target and matching quantizer could be saved. Preparing the profile on this live 16-bit output failed before any switch."
+    ],
+    "capture": {
+      "program_frames": 4800,
+      "sample_format": "stereo signed 16-bit little-endian",
+      "comparison": "The test compared every non-silent output frame in order. Four 1,200-frame stereo markers had opposite channel polarities. The first three used half gain. The fourth used unity gain.",
+      "expected_program_sha256": "6e170f506ecd87d3e6cac3af51a5c5d0457a805b0b2a32b41e849be28c0779bb"
+    },
+    "binary_sha256": "b15a1fc99e56358268f632c59185931371818a3c273a4612400afddcc5905a4c"
+  },
+  "authoring": {
+    "case": "crates/earph-engine/tests/sendspin_owner.rs::saving_a_profile_accounts_for_the_live_stream_reservation",
+    "draft": "A local-file profile contained 7,864,320 frames of stereo Float64 delay, which requires 120 MiB.",
+    "active_stream": "Saving returned RESOURCE_BUDGET_EXCEEDED. The live stream stayed unmuted.",
+    "after_retirement": "The same draft saved. Reading the stored profile returned all 7,864,320 delay frames."
+  },
+  "checks": {
+    "sendspin_owner_cases": 18,
+    "local_latency_profile_cases": 1,
+    "profile_schema_and_resolution_cases": 9,
+    "desktop_graph_control_cases": 1,
+    "desktop_profile_form_cases": 5
+  },
+  "private_log_sha256": {
+    "explicit_source_red": "8f539e713f473183891cf4e66b9517ca12fcced3eacc180e6c1bdcd924470eac",
+    "save_reservation_red": "d5b26c04b1dc260efdb173ceca1e180f3da1190cf7540c433a89ca197a817555",
+    "owner": "9f3fbf66b97a864e411052c0e0d04d1a21dd1c1357befb8148cf7f0136bdcc08",
+    "local": "4836ae867041844596c52cec1ede48130b0c3b04ccbf12fc7b45dac25620faab",
+    "profile_schema": "da9e0f273e71f6dfc3bc90cb589660f75897bb4c0ad026531edbd8f16cd624fa",
+    "desktop_live": "5dabef720bb51368610d731c52bda4110de53f7f45daed8350cd825cd8e971cf",
+    "desktop_form": "fb82e2e41f3ee5526452211fac2741d34c644a41e69175f5d4dfabf85f63e101"
+  },
+  "remaining": [
+    "The capture checks sample content and wire timing on one virtual output. Physical synchronization and independent hardware clocks still need measurement."
+  ]
+}

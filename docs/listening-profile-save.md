@@ -120,7 +120,11 @@ Core Audio System submits Float32 to AudioQueue, so it cannot satisfy a signed-i
 
 ### Preparing and applying a profile
 
-Profile preparation requires a live local source with actual opened backend observations and current output consent.
+A profile selects one playback source. Choose Local files or Sendspin in the profile editor.
+Preparation requires that source to be live, with an observed open backend and current output consent.
+Sendspin profiles process the received stereo PCM on the current output. They keep its format and native buffers.
+You can save profiles for either source while Sendspin plays. The save must fit alongside the live stream’s audio buffers.
+A Low Latency frame limit constrains graph delay. A tighter limit preserves the authored correction or refuses it.
 The selected backend, route, device ID, volume mode, and fidelity must match the saved profile.
 Preparation never supplies an endpoint, opens another device, grants consent, arms fixed output, or assumes hardware readback.
 Software and fixed application are available on the matching current output.

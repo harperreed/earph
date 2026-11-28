@@ -140,6 +140,17 @@ pub(crate) struct ActiveConnection {
     pub upstream: VecDeque<SendspinUpstreamRequest>,
 }
 
+impl ActiveConnection {
+    pub fn record(&mut self, mut observation: SendspinSourceObservation) {
+        // Host reconnect events can arrive while the worker still retires its native output.
+        if observation.retained_audio_bytes.is_none() {
+            observation.retained_audio_bytes =
+                self.observation.and_then(|o| o.retained_audio_bytes);
+        }
+        self.observation = Some(observation);
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SendspinControl {
     pub configured: bool,

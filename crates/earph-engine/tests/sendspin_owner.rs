@@ -84,7 +84,7 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 16] = [
+                let cases: [(&str, fn()); 18] = [
                     (
                         "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
                         upstream_commands_reach_the_server_and_leave_the_local_queue_alone,
@@ -96,6 +96,14 @@ mod linux {
                     (
                         "rejects_filter_latency_beyond_the_server_buffer_without_stopping",
                         rejects_filter_latency_beyond_the_server_buffer_without_stopping,
+                    ),
+                    (
+                        "saving_a_profile_accounts_for_the_live_stream_reservation",
+                        saving_a_profile_accounts_for_the_live_stream_reservation,
+                    ),
+                    (
+                        "switches_named_latency_profiles_on_the_same_live_output",
+                        switches_named_latency_profiles_on_the_same_live_output,
                     ),
                     (
                         "applies_a_same_rate_fir_to_scheduled_audio",
@@ -516,12 +524,17 @@ mod linux {
             assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
             reply["receipt"]["result"]["value"].clone()
         }
-        fn graph_command(&self, peer: &mut peer::PlayerPeer, id: &str, payload: &Value) -> Value {
-            let receipt = self.graph_receipt(peer, id, payload);
+        fn settled_command(&self, peer: &mut peer::PlayerPeer, id: &str, payload: &Value) -> Value {
+            let receipt = self.terminal_receipt(peer, id, payload);
             assert_eq!(receipt["status"], "applied", "{receipt}");
             receipt
         }
-        fn graph_receipt(&self, peer: &mut peer::PlayerPeer, id: &str, payload: &Value) -> Value {
+        fn terminal_receipt(
+            &self,
+            peer: &mut peer::PlayerPeer,
+            id: &str,
+            payload: &Value,
+        ) -> Value {
             let before = self.state();
             let request = json!({"schema_version":1,"request_id":id,"zone_id":"main",
                 "owner_id":before["owner_id"],"session_id":before["session_id"],
@@ -861,6 +874,230 @@ mod linux {
             "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}})
     }
 
+    fn profile(id: &str, source: &str, mode: &str, frames: Option<u64>, graph: &Value) -> Value {
+        json!({"method":"profiles.create","id":id,"draft":{
+                "name":id,"source_policy":source,"fidelity":"compatible_conversion",
+                "output":{"backend":"alsa","route":"system","device_id":"capture","manual_setup":null},
+                "volume":{"mode":"software","software_cap_millidecibels":0,"hardware_cap_millidecibels":null},
+                "latency":{"mode":mode,"max_resident_bytes":268435456,"max_preparation_bytes":268435456,"max_latency_frames":frames},
+                "corrections":[]},"graph":graph})
+    }
+
+    fn saving_a_profile_accounts_for_the_live_stream_reservation() {
+        let bench = Bench::gated(true);
+        let mut peer = bench.connect("profile-save-budget");
+        peer.start_stream();
+        bench.serve(&mut peer, "the stream reports its open output", |b| {
+            b.state()["sendspin_playback"]["received_format"]["format"].is_object()
+        });
+        let port = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo",
+            "precision":"float64","max_quantum_frames":480});
+        // 120 MiB of delay fits alongside the catalog reserve and save scratch. The live source
+        // additionally reserves its transport payload, decoded PCM, timeline, native output and period.
+        let frames = 120 * 1024 * 1024 / 16;
+        let graph = json!({"graph":{"schema_version":1,"nodes":[
+                {"id":"in","kind":{"kind":"input"},"format":port},
+                {"id":"delay","kind":{"kind":"delay","delay_frames":frames},"format":port},
+                {"id":"out","kind":{"kind":"output"},"format":port}],
+            "edges":[{"from":"in","to":"delay","from_port":0,"to_port":0},
+                {"from":"delay","to":"out","from_port":0,"to_port":0}],"output":"out"},
+            "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+        let save = profile(
+            "offline-delay",
+            "local_file",
+            "quality_focused",
+            None,
+            &graph,
+        );
+        let refused = bench.terminal_receipt(&mut peer, "save-while-streaming", &save);
+        assert_eq!(refused["status"], "failed", "{refused}");
+        assert_eq!(
+            refused["error"]["code"], "RESOURCE_BUDGET_EXCEEDED",
+            "{refused}"
+        );
+        assert_eq!(bench.state()["muted"], false);
+        bench.end("sessions.stop");
+        drop(peer);
+        let state = bench.state();
+        let request = json!({"schema_version":1,"request_id":"save-after-stop","zone_id":"main",
+            "owner_id":state["owner_id"],"session_id":null,"expected_revision":state["revision"],"payload":save});
+        let receipt = bench.send(&request);
+        assert_eq!(receipt["receipt"]["status"], "accepted", "{receipt}");
+        bench.wait("the same authoring operation fits after release", |b| {
+            let receipt = b.send(&request);
+            if receipt["receipt"]["status"] == "accepted" {
+                return false;
+            }
+            assert_eq!(receipt["receipt"]["status"], "applied", "{receipt}");
+            true
+        });
+        let stored = bench.query_with(json!({"method":"profiles.get","id":"offline-delay"}));
+        assert_eq!(
+            stored["graph"]["graph"]["nodes"][1]["kind"]["delay_frames"],
+            frames
+        );
+        drop(bench.capture());
+    }
+
+    fn switches_named_latency_profiles_on_the_same_live_output() {
+        let bench = Bench::gated(true);
+        let graph = one_tap_fir(&bench, "graph.prepare", 0.5);
+        let correction = json!({"graph":graph["graph"],"processing":graph["processing"]});
+        let mut peer = bench.connect("profile-source");
+        peer.start_stream();
+        bench.serve(&mut peer, "the stream declares its format", |b| {
+            b.state()["sendspin_playback"]["received_format"]["format"].is_object()
+        });
+        let initial = bench.state();
+        let prepare = |id: &str, saved: &Value| {
+            json!({"method":"profiles.prepare","id":id,
+            "expected_profile_revision":1,"profile_sha256":saved["result"]["value"]["profile_sha256"]})
+        };
+        let local = bench.settled_command(
+            &mut peer,
+            "save-local",
+            &profile("local", "local_file", "balanced", Some(512), &correction),
+        );
+        let refused = bench.command(prepare("local", &local), None);
+        assert_eq!(refused["status"], "rejected", "{refused}");
+        assert_eq!(refused["error"]["code"], "FIDELITY_POLICY_CONFLICT");
+
+        let mut direct = correction.clone();
+        direct["graph"]["nodes"].as_array_mut().unwrap().remove(1);
+        direct["graph"]["edges"] = json!([{"from":"in","from_port":0,"to":"out","to_port":0}]);
+
+        let mut expected = Vec::new();
+        let mut source_frames = 0_u64;
+        for (id, mode, limit, actual_delay, gain_divisor, input) in [
+            ("quality", "quality_focused", 1024, 256, 2, 2000_i16),
+            ("tight", "low_latency", 255, 256, 2, 3000),
+            ("low", "low_latency", 256, 256, 2, 4000),
+            ("direct", "low_latency", 0, 0, 1, 5000),
+        ] {
+            let graph = if id == "direct" { &direct } else { &correction };
+            let before = bench.state();
+            let saved = bench.terminal_receipt(
+                &mut peer,
+                &format!("save-{id}"),
+                &profile(id, "sendspin", mode, Some(limit), graph),
+            );
+            if id == "tight" {
+                assert_eq!(saved["status"], "failed", "{saved}");
+                assert_eq!(
+                    saved["error"]["code"], "RESOURCE_BUDGET_EXCEEDED",
+                    "{saved}"
+                );
+                let state = bench.state();
+                assert_eq!(state["configured_profile"], before["configured_profile"]);
+                assert_eq!(state["graph_epoch"], before["graph_epoch"]);
+                assert_eq!(state["muted"], false);
+            } else {
+                assert_eq!(saved["status"], "applied", "{saved}");
+                let prepared = bench.settled_command(
+                    &mut peer,
+                    &format!("prepare-{id}"),
+                    &prepare(id, &saved),
+                );
+                let prepared = &prepared["result"]["value"];
+                let preview = &prepared["preview"];
+                assert_eq!(preview["profile_application"]["source"], "sendspin");
+                assert_eq!(preview["profile_application"]["latency"]["mode"], mode);
+                assert_eq!(preview["latency_frames"], actual_delay);
+                bench.settled_command(&mut peer,&format!("apply-{id}"),&json!({"method":"profiles.apply",
+                    "id":id,"expected_profile_revision":1,"profile_sha256":saved["result"]["value"]["profile_sha256"],
+                    "token":prepared["token"],"graph_hash":preview["graph_hash"]}));
+                let state = bench.state();
+                assert_eq!(state["session_id"], initial["session_id"]);
+                assert_eq!(
+                    state["output"]["period_frames"],
+                    initial["output"]["period_frames"]
+                );
+                assert_eq!(
+                    state["output"]["buffer_frames"],
+                    initial["output"]["buffer_frames"]
+                );
+                assert_eq!(state["configured_profile"]["id"], id);
+                assert_eq!(state["muted"], true);
+                assert_eq!(state["output_consented"], false);
+                let refused = bench.command(json!({"method":"mute.set","muted":false}), None);
+                assert_eq!(refused["status"], "rejected", "{refused}");
+                bench.apply(
+                    json!({"method":"output.consent","device_id":"capture","profile_id":id}),
+                );
+                bench.apply(json!({"method":"mute.set","muted":false}));
+            }
+            if id == "quality" {
+                let mut wider = profile("wider", "sendspin", mode, Some(limit), &correction);
+                wider["draft"]["output"]["exact_pcm_target"] = json!({
+                    "sample_rate_hz":48000,"channels":"stereo","representation":"signed24"
+                });
+                wider["graph"]["processing"]["output_representation"] = json!("signed24");
+                let saved = bench.settled_command(&mut peer, "save-wider", &wider);
+                let refused =
+                    bench.terminal_receipt(&mut peer, "prepare-wider", &prepare("wider", &saved));
+                assert_eq!(refused["status"], "failed", "{refused}");
+                assert_eq!(refused["error"]["code"], "FORMAT_UNSUPPORTED", "{refused}");
+                let state = bench.state();
+                assert_eq!(state["configured_profile"]["id"], id);
+                assert_eq!(state["muted"], false);
+            }
+            let marker = [input.to_le_bytes(), (-input).to_le_bytes()]
+                .concat()
+                .repeat(CHUNK_FRAMES);
+            peer.send_chunk(peer.server_now_us() + 200_000, &marker);
+            source_frames += CHUNK_FRAMES as u64;
+            bench.serve(&mut peer, "the current profile sends its marker", |b| {
+                let stream = b.state()["sendspin_playback"].take();
+                stream["submitted_frames"].as_u64().unwrap()
+                    - stream["timing"]["inserted_silence_frames"]
+                        .as_u64()
+                        .unwrap()
+                    - stream["timing"]["idle_silence_frames"].as_u64().unwrap()
+                    == source_frames
+            });
+            let idle = |b: &Bench| {
+                b.state()["sendspin_playback"]["timing"]["idle_silence_frames"]
+                    .as_u64()
+                    .unwrap()
+            };
+            let previous = idle(&bench);
+            bench.serve(
+                &mut peer,
+                "the current filter emits its final samples",
+                |b| idle(b) >= previous + actual_delay,
+            );
+            let delay_ms = actual_delay.div_ceil(48);
+            assert_eq!(
+                peer.last_player_state["required_lead_time_ms"],
+                150 + delay_ms
+            );
+            assert_eq!(peer.last_player_state["min_buffer_ms"], 200 + delay_ms);
+            assert_eq!(peer.last_player_state["output_delay_ms"], 0);
+            let scaled = input / gain_divisor;
+            expected.extend(
+                [scaled.to_le_bytes(), (-scaled).to_le_bytes()]
+                    .concat()
+                    .repeat(CHUNK_FRAMES),
+            );
+        }
+        bench.end("sessions.stop");
+        drop(peer);
+        let capture = bench.capture();
+        let (frames, remainder) = capture.as_chunks::<4>();
+        assert!(remainder.is_empty());
+        let program: Vec<_> = frames
+            .iter()
+            .filter(|frame| **frame != [0; 4])
+            .flatten()
+            .copied()
+            .collect();
+        assert_eq!(program.len(), expected.len());
+        assert!(
+            program == expected,
+            "captured samples differ from the selected graph"
+        );
+    }
+
     fn rejects_filter_latency_beyond_the_server_buffer_without_stopping() {
         let bench = Bench::gated(true);
         let mut payload = one_tap_fir(&bench, "graph.prepare", 0.5);
@@ -872,10 +1109,10 @@ mod linux {
         // 4,800 ms plus the base 200 ms fits the server state. One extra frame does not.
         payload["graph"]["nodes"][1]["kind"] = json!({"kind":"delay","delay_frames":230400});
         payload["method"] = json!("graph.validate");
-        bench.graph_command(&mut peer, "maximum-lead", &payload);
+        bench.settled_command(&mut peer, "maximum-lead", &payload);
         payload["method"] = json!("graph.prepare");
         payload["graph"]["nodes"][1]["kind"]["delay_frames"] = json!(230401);
-        let receipt = bench.graph_receipt(&mut peer, "beyond-maximum-lead", &payload);
+        let receipt = bench.terminal_receipt(&mut peer, "beyond-maximum-lead", &payload);
         assert_eq!(receipt["status"], "failed", "{receipt}");
         assert_eq!(
             receipt["error"]["code"], "RESOURCE_BUDGET_EXCEEDED",
@@ -933,7 +1170,7 @@ mod linux {
             "the unfiltered introduction reaches the output",
             |b| scheduled_frames(b) == CHUNK_FRAMES as u64,
         );
-        let stale = bench.graph_command(&mut peer, "prepare-before-restart", &payload);
+        let stale = bench.settled_command(&mut peer, "prepare-before-restart", &payload);
         let stale = &stale["result"]["value"];
         peer.start_stream();
         peer.send_chunk(peer.server_now_us() + 200_000, &[0; 4]);
@@ -950,10 +1187,10 @@ mod linux {
         assert_ne!(refuse["status"], "accepted", "{refuse}");
         assert_eq!(refuse["error"]["code"], "STALE_SESSION", "{refuse}");
         assert_eq!(bench.state()["muted"], false);
-        let prepared = bench.graph_command(&mut peer, "prepare-attenuation", &payload);
+        let prepared = bench.settled_command(&mut peer, "prepare-attenuation", &payload);
         let prepared = &prepared["result"]["value"];
         let hash = &prepared["preview"]["graph_hash"];
-        bench.graph_command(
+        bench.settled_command(
             &mut peer,
             "apply-attenuation",
             &json!({"method":"graph.commit",
@@ -1043,9 +1280,9 @@ mod linux {
             bench.command(json!({"method":"mute.set","muted":false}), None)["error"]["code"],
             "SAFETY_POLICY_BLOCKED"
         );
-        let prepared = bench.graph_command(&mut peer, "prepare-restored-filter", &payload);
+        let prepared = bench.settled_command(&mut peer, "prepare-restored-filter", &payload);
         let prepared = &prepared["result"]["value"];
-        bench.graph_command(
+        bench.settled_command(
             &mut peer,
             "install-restored-filter",
             &json!({"method":"graph.commit",
@@ -1061,9 +1298,9 @@ mod linux {
             idle(b) >= before_idle + 256
         });
         let inverted = one_tap_fir(&bench, "graph.prepare", -0.999999);
-        let prepared = bench.graph_command(&mut peer, "prepare-inversion", &inverted);
+        let prepared = bench.settled_command(&mut peer, "prepare-inversion", &inverted);
         let prepared = &prepared["result"]["value"];
-        bench.graph_command(
+        bench.settled_command(
             &mut peer,
             "apply-inversion",
             &json!({"method":"graph.commit",
@@ -1142,7 +1379,7 @@ mod linux {
         });
         let mut validate_during_audio = |peer: &mut peer::PlayerPeer| {
             let before = bench.state();
-            let terminal = bench.graph_command(peer, "live-fir-validation", &payload);
+            let terminal = bench.settled_command(peer, "live-fir-validation", &payload);
             let preview = &terminal["result"]["value"];
             assert_eq!(preview["timing_kind"], "same_rate");
             assert_eq!(preview["latency_frames"], 256);

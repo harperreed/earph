@@ -538,6 +538,11 @@ pub struct BackendObservation {
     pub preservation: PreservationState,
 }
 impl BackendObservation {
+    pub fn core_audio_identity(&self) -> Option<crate::profiles::ProfileObjectHash> {
+        (self.backend == OutputBackend::CoreAudio)
+            .then_some(self.device_identity_sha256)
+            .flatten()
+    }
     /// System routes promise the client format; direct routes also promise the observed device mode.
     pub fn verify_exact_pcm_target(
         &self,
