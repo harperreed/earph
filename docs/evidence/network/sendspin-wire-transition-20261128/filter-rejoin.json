@@ -1,0 +1,184 @@
+{
+  "running_build": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "3ad209f8794fff177d6faf17153fa0feb6e46898",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": false,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "source_inputs_sha256": "4b602555ea620bae5818ef75875dec2eed8d56479c94b2772d795bc09a0977fc",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "original_hello": {
+    "name": "hello",
+    "roles": [
+      "player@v1",
+      "controller@v1"
+    ],
+    "active_roles": [
+      "player@v1",
+      "controller@v1"
+    ],
+    "formats": [
+      {
+        "codec": "pcm",
+        "channels": 2,
+        "sample_rate": 48000,
+        "bit_depth": 16
+      },
+      {
+        "codec": "pcm",
+        "channels": 2,
+        "sample_rate": 48000,
+        "bit_depth": 24
+      }
+    ],
+    "paired": true,
+    "hello_player_commands": null,
+    "player_state_commands": []
+  },
+  "rejoined_hello": {
+    "name": "filtered-hello",
+    "formats": [
+      {
+        "codec": "pcm",
+        "channels": 2,
+        "sample_rate": 48000,
+        "bit_depth": 16
+      }
+    ],
+    "paired": true,
+    "same_player": true
+  },
+  "reinstalled_kernel_sha256": "5bf3cc169d9011be8fb0db4f224a34eaae9774f6ff0d369cfd04ac5dc2970566",
+  "stream_depths": [
+    16,
+    24,
+    16,
+    16
+  ],
+  "owner": [
+    {
+      "stage": "first-filter",
+      "muted": false,
+      "session": "ac16-lifecycle",
+      "error": null,
+      "phase": "streaming",
+      "reconnects": 0,
+      "last_end": null,
+      "received": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "output": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      }
+    },
+    {
+      "stage": "fresh-mute",
+      "muted": true,
+      "session": "ac16-lifecycle",
+      "error": null,
+      "phase": "streaming",
+      "reconnects": 1,
+      "last_end": "filter_format_changed",
+      "received": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "output": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      }
+    },
+    {
+      "stage": "reapplied",
+      "muted": false,
+      "session": "ac16-lifecycle",
+      "error": null,
+      "phase": "streaming",
+      "reconnects": 1,
+      "last_end": "filter_format_changed",
+      "received": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "output": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      }
+    },
+    {
+      "stage": "retired",
+      "muted": true,
+      "session": null,
+      "error": null,
+      "phase": "closed",
+      "reconnects": 1,
+      "last_end": "filter_format_changed",
+      "received": {
+        "format": null,
+        "unknown_reason": "no_stream"
+      },
+      "output": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      }
+    }
+  ],
+  "native_capture_sha256": "5454c5df4d8dd10a6d4382493a5a074925f46684bb6e93fc0d240eb770b99c82"
+}

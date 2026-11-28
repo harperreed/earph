@@ -497,7 +497,11 @@ Music Assistant 2.10.12 received real desktop and CLI commands on a private Linu
 
 ## Player stream lifecycle
 
-The qualified player advertises stereo 48 kHz signed 16-bit PCM. Music Assistant converted 44.1 kHz WAV and 96 kHz FLAC fixtures to that wire format. After reconnection, the captured output contained the new track's marker and none of the prior tracks' markers. The test connected to an explicit server address. A separate DNS-SD observer saw the server advertisement. [Formats, controls and protocol revisions](evidence/network/ac16-linux-20261126/protocol-version-lock.json)
+The original 16-bit-only player advertised stereo 48 kHz signed PCM. Music Assistant converted 44.1 kHz WAV and 96 kHz FLAC fixtures to that wire format. After reconnection, the captured output contained the new track's marker and none of the prior tracks' markers. The test connected to an explicit server address. A separate DNS-SD observer saw the server advertisement. [Formats, controls and protocol revisions](evidence/network/ac16-linux-20261126/protocol-version-lock.json)
+
+Earph offers signed 16-bit and packed 24-bit stereo PCM at 48 kHz when the output has no configured filter. Music Assistant keeps the first offer under its Automatic preference. To select 24-bit PCM, change the player's preferred format in Music Assistant and start a new stream. The received and output fields in Signal show the negotiated precision. [Wire and native output comparison](evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json)
+
+A configured filter narrows the next hello to its compatible width. If a filter activates after the hello and the server later chooses an incompatible width, the owner stops the output and rejoins with a fresh offer. The connection records `filter_format_changed`. Reapply the saved filter before unmuting. The server retains its queue.
 
 The playback worker anchors a chunk to its own server timestamp at each stream start.
 It anchors again after a full clear, an output underrun, idle silence, and a timestamp gap longer than 100 ms.

@@ -1,0 +1,1036 @@
+{
+  "native_discovery": {
+    "name": "native-discovery",
+    "interface": 2,
+    "matches_private_server": true,
+    "path": "/sendspin",
+    "port": 8927,
+    "used_for_explicit_pair": true
+  },
+  "independent_discovery": {
+    "service": "_sendspin-server._tcp.local.",
+    "matches_private_server": true,
+    "port": 8927,
+    "path": "/sendspin"
+  },
+  "upstream_next": {
+    "name": "upstream-next",
+    "actor": "earph CLI"
+  },
+  "server": [
+    {
+      "name": "server",
+      "version": "2.10.12",
+      "aiosendspin": "10.2.1"
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {
+        "active_roles": []
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {
+        "active_roles": []
+      }
+    },
+    {
+      "name": "pairing-confirmed"
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {
+        "active_roles": [
+          "player@v1",
+          "controller@v1"
+        ]
+      }
+    },
+    {
+      "name": "hello",
+      "roles": [
+        "player@v1",
+        "controller@v1"
+      ],
+      "active_roles": [
+        "player@v1",
+        "controller@v1"
+      ],
+      "formats": [
+        {
+          "codec": "pcm",
+          "channels": 2,
+          "sample_rate": 48000,
+          "bit_depth": 16
+        },
+        {
+          "codec": "pcm",
+          "channels": 2,
+          "sample_rate": 48000,
+          "bit_depth": 24
+        }
+      ],
+      "paired": true,
+      "hello_player_commands": null,
+      "player_state_commands": []
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {}
+    },
+    {
+      "name": "protocol",
+      "type": "stream/start",
+      "payload": {
+        "server_transmitted": 650811557051,
+        "player": {
+          "codec": "pcm",
+          "sample_rate": 48000,
+          "channels": 2,
+          "bit_depth": 16
+        }
+      },
+      "wire_offset": 0
+    },
+    {
+      "name": "player-state",
+      "commands": [
+        "volume",
+        "mute"
+      ]
+    },
+    {
+      "name": "requested-silence"
+    },
+    {
+      "name": "protocol",
+      "type": "server/command",
+      "payload": {
+        "player": {
+          "command": "volume",
+          "volume": 65
+        }
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "server/command",
+      "payload": {
+        "player": {
+          "command": "mute",
+          "mute": true
+        }
+      }
+    },
+    {
+      "name": "released-silence"
+    },
+    {
+      "name": "protocol",
+      "type": "server/command",
+      "payload": {
+        "player": {
+          "command": "mute",
+          "mute": false
+        }
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "server/command",
+      "payload": {
+        "player": {
+          "command": "volume",
+          "volume": 100
+        }
+      }
+    },
+    {
+      "name": "changed",
+      "queue": {
+        "index": 1,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "stream/end",
+      "payload": {
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "stream/start",
+      "payload": {
+        "server_transmitted": 650815044536,
+        "player": {
+          "codec": "pcm",
+          "sample_rate": 48000,
+          "channels": 2,
+          "bit_depth": 16
+        }
+      },
+      "wire_offset": 715200
+    },
+    {
+      "name": "explicit-clear",
+      "producer": "aiosendspin.server.push_stream.PushStream.clear"
+    },
+    {
+      "name": "protocol",
+      "type": "stream/clear",
+      "payload": {
+        "server_transmitted": 650815658199,
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "stream/end",
+      "payload": {
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "seeked",
+      "queue": {
+        "index": 1,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "stream/start",
+      "payload": {
+        "server_transmitted": 650816297562,
+        "player": {
+          "codec": "pcm",
+          "sample_rate": 48000,
+          "channels": 2,
+          "bit_depth": 16
+        }
+      },
+      "wire_offset": 1046400
+    },
+    {
+      "name": "protocol",
+      "type": "stream/end",
+      "payload": {
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "configured-24",
+      "next_stream": "queue seek",
+      "queue": {
+        "index": 1,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "stream/start",
+      "payload": {
+        "server_transmitted": 650818015658,
+        "player": {
+          "codec": "pcm",
+          "sample_rate": 48000,
+          "channels": 2,
+          "bit_depth": 24
+        }
+      },
+      "wire_offset": 0
+    },
+    {
+      "name": "protocol",
+      "type": "stream/end",
+      "payload": {
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "configured-16",
+      "next_stream": "queue seek",
+      "queue": {
+        "index": 1,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "stream/start",
+      "payload": {
+        "server_transmitted": 650819532858,
+        "player": {
+          "codec": "pcm",
+          "sample_rate": 48000,
+          "channels": 2,
+          "bit_depth": 16
+        }
+      },
+      "wire_offset": 1420800
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {}
+    },
+    {
+      "name": "protocol",
+      "type": "stream/end",
+      "payload": {
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "ended",
+      "queue": {
+        "index": 1,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {
+        "active_roles": [
+          "player@v1",
+          "controller@v1"
+        ]
+      }
+    },
+    {
+      "name": "reconnected",
+      "same_player": true,
+      "paired": true
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {}
+    },
+    {
+      "name": "protocol",
+      "type": "stream/start",
+      "payload": {
+        "server_transmitted": 650828530924,
+        "player": {
+          "codec": "pcm",
+          "sample_rate": 48000,
+          "channels": 2,
+          "bit_depth": 16
+        }
+      },
+      "wire_offset": 1756800
+    },
+    {
+      "name": "third",
+      "queue": {
+        "index": 2,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    },
+    {
+      "name": "protocol",
+      "type": "server/activate",
+      "payload": {}
+    },
+    {
+      "name": "protocol",
+      "type": "stream/end",
+      "payload": {
+        "roles": [
+          "player"
+        ]
+      }
+    },
+    {
+      "name": "stopped",
+      "queue": {
+        "index": 2,
+        "state": "playing",
+        "entries": [
+          "9e77a0589e954fae8a5dddbe995e5454",
+          "e40d19c249fb452ca6601df1c8f3c543",
+          "e4ba573f809448bc9a570bb7795aad71"
+        ]
+      }
+    }
+  ],
+  "owner": [
+    {
+      "stage": "wav",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 357044,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 83621,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 1,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "server-muted",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 429044,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 104021,
+        "reconnects": 0,
+        "server_muted": true,
+        "server_volume": 65,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 1,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "server-unmuted",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 528404,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 129221,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 1,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "flac",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 877872,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 226308,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 2,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "cleared-flac",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 1042792,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 268258,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 3,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "seeked-flac",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 1517992,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 377039,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 4,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "precision-24-start",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 1722884,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 418804,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed24",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed24",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 5,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "precision-24-end",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 1951844,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 458404,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed24",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed24",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 5,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "precision-16-start",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 2144804,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 504351,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 6,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "precision-16-end",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 2379524,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 553551,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 6,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "ended-flac",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 2408134,
+      "transport": "buffering",
+      "sendspin": {
+        "phase": "preparing",
+        "submitted_frames": 563151,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": null,
+          "unknown_reason": "no_stream"
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 6,
+        "clear_held_frames": 0,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "reconnected-idle",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 2408134,
+      "transport": "buffering",
+      "sendspin": {
+        "phase": "reconnecting",
+        "submitted_frames": 0,
+        "reconnects": 0,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": null,
+          "unknown_reason": "no_stream"
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 0,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "reconnected-playing",
+      "session": "ac16-lifecycle",
+      "muted": false,
+      "error": null,
+      "captured_bytes": 2878722,
+      "transport": "playing",
+      "sendspin": {
+        "phase": "streaming",
+        "submitted_frames": 114767,
+        "reconnects": 1,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 1,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    },
+    {
+      "stage": "retired",
+      "session": null,
+      "muted": true,
+      "error": null,
+      "captured_bytes": 2910402,
+      "transport": "idle",
+      "sendspin": {
+        "phase": "closed",
+        "submitted_frames": 125567,
+        "reconnects": 1,
+        "server_muted": false,
+        "server_volume": 100,
+        "received_format": {
+          "format": null,
+          "unknown_reason": "no_stream"
+        },
+        "output_format": {
+          "format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "unknown_reason": null
+        },
+        "original_format": {
+          "format": null,
+          "unknown_reason": "not_declared"
+        }
+      },
+      "timing": {
+        "anchors": 1,
+        "clear_held_frames": null,
+        "max_clear_held_frames": 0,
+        "output_discard_count_incomplete": false,
+        "output_discarded_frames": 0
+      }
+    }
+  ],
+  "running_build": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "3ad209f8794fff177d6faf17153fa0feb6e46898",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": false,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "source_inputs_sha256": "4b602555ea620bae5818ef75875dec2eed8d56479c94b2772d795bc09a0977fc",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "product_sha256": {
+    "earph": "03f269476f4be956f7faec78a4b97eadae66cdb06801b084d1929d329114f00a",
+    "earph-engine": "074304a4d8bcf16c22252d0401edb45d58a0292c026ccb0281c60e7e159fac6b",
+    "earph-credential-helper": "b06f4e387b8bf15e0420bd454fcabfb9aa5654b63a20dea378f6b32dab553a03"
+  },
+  "fixture_sha256": {
+    "a.wav": "33e628bd74195ce9b112b6f618a01b992aecd1f6472c23e3dafa2d658a79bf41",
+    "b.flac": "7f176b283414afc9c77dd0031656149a13535fd8b1d046135dab8deec5c50897",
+    "c.wav": "02b186385818a7559fb9bc71f78673717b5262387020f16fe9c38ec21ecc25bd"
+  },
+  "wire_sha256": {
+    "16": "4852526095f95a5d583563ea8748ac59c49ee7c4a13168e8ac7aee645c022c33",
+    "24": "53e51ae673569694cb6c5676fe83a584ac51f6511f69af150b65397e5b7578b7"
+  },
+  "capture_sha256": "ad17063a8eb3354a5aa25053a97a3cc07a21bec61ca6b9d7b616d0d2df09ca6a"
+}
