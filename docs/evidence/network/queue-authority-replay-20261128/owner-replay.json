@@ -1,0 +1,128 @@
+{
+  "case": "upstream_commands_reach_the_server_and_leave_the_local_queue_alone",
+  "case_output": "Sendspin owner process checks: 1 passed",
+  "running_build": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "f04f596930b58aff90378b9a41d68f8937895614",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": false,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "binaries": [
+    {
+      "path": "earph-engine",
+      "bytes": 103852816,
+      "sha256": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332"
+    },
+    {
+      "path": "sendspin-owner",
+      "bytes": 103540712,
+      "sha256": "a403583d4653e2dfb03a93385b76d03c4cf7dc18869272edef5407c8e041b073"
+    }
+  ],
+  "test_source": {
+    "path": "crates/earph-engine/tests/sendspin_owner.rs",
+    "sha256": "02907c4ebe13e9f1ecb9531d3406fdb06539edfd723f4ba3dca808b8c96a0ff8"
+  },
+  "queue_reads": [
+    {
+      "revision": 3,
+      "epochs": {
+        "session": 0,
+        "stream": 0
+      },
+      "session_id": null,
+      "queue": {
+        "entries": [],
+        "selected": null,
+        "total": 0
+      }
+    },
+    {
+      "revision": 5,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "session_id": null,
+      "queue": {
+        "entries": [
+          "local-1"
+        ],
+        "selected": null,
+        "total": 1
+      }
+    },
+    {
+      "revision": 10,
+      "epochs": {
+        "session": 2,
+        "stream": 0
+      },
+      "session_id": null,
+      "queue": {
+        "entries": [
+          "local-1"
+        ],
+        "selected": null,
+        "total": 1
+      }
+    },
+    {
+      "revision": 24,
+      "epochs": {
+        "session": 3,
+        "stream": 0
+      },
+      "session_id": null,
+      "queue": {
+        "entries": [
+          "local-1"
+        ],
+        "selected": "local-1",
+        "total": 1
+      }
+    }
+  ],
+  "queue_reads_scope": "The read request did not bind a session. These snapshots report the owner epochs and the local queue read together.",
+  "wire_check": "The fixture matched the peer receipt for each request against the original payload in order.",
+  "commands_compared": [
+    "pause",
+    "play",
+    "next",
+    "previous",
+    "seek 61000 ms",
+    "stop"
+  ],
+  "control_limits_checked": "A player-only session refused Next. The active controller refused a seek beyond its offer. When the offer narrowed to Stop, the owner refused Next and Seek.",
+  "local_check": "The test compared the entire local queue before and after all six commands. After disconnect, local playback selected its retained entry and refused the upstream Next.",
+  "environment": "An unprivileged guest user ran the engine library through the unmodified integration executable. Its paired peer used generated fixture credentials. Only guest loopback and a private file sink were available."
+}

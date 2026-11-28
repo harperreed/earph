@@ -1,0 +1,148 @@
+{
+  "original_date_utc": "2026-11-26",
+  "checked_file_count": 16,
+  "original_events_sha256": "4e01a9cb44dcb6fc1cc830eeb5d2070ccb71ee0b185389134c2bbc243616237b",
+  "server_order_at_every_stage": [
+    "5f629cac268e4699aa5eecb7f3b3c11e",
+    "d71f6a4f73834d71ae528912fed4b1f3",
+    "9c5488b1b07148489a4ce659d23d8a2b"
+  ],
+  "selected_before_network": "local-1",
+  "observations": [
+    {
+      "stage": "initial",
+      "server_queue": "upa162c54f",
+      "server_item": "5f629cac268e4699aa5eecb7f3b3c11e",
+      "server_index": 0,
+      "server_seconds": 0.6571025848388672,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 45068,
+      "sent": 0
+    },
+    {
+      "stage": "gui-next",
+      "server_queue": "upa162c54f",
+      "server_item": "d71f6a4f73834d71ae528912fed4b1f3",
+      "server_index": 1,
+      "server_seconds": 0.8521397113800049,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 275533,
+      "sent": 1
+    },
+    {
+      "stage": "gui-seek",
+      "server_queue": "upa162c54f",
+      "server_item": "d71f6a4f73834d71ae528912fed4b1f3",
+      "server_index": 1,
+      "server_seconds": 9.843435049057007,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 449339,
+      "sent": 2
+    },
+    {
+      "stage": "cli-next",
+      "server_queue": "upa162c54f",
+      "server_item": "9c5488b1b07148489a4ce659d23d8a2b",
+      "server_index": 2,
+      "server_seconds": 0.7870059013366699,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 561658,
+      "sent": 3
+    },
+    {
+      "stage": "cli-seek",
+      "server_queue": "upa162c54f",
+      "server_item": "9c5488b1b07148489a4ce659d23d8a2b",
+      "server_index": 2,
+      "server_seconds": 13.812587976455688,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 686580,
+      "sent": 4
+    },
+    {
+      "stage": "gui-play",
+      "server_queue": "upa162c54f",
+      "server_item": "9c5488b1b07148489a4ce659d23d8a2b",
+      "server_index": 2,
+      "server_seconds": 16.641305685043335,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 824580,
+      "sent": 5
+    },
+    {
+      "stage": "gui-pause",
+      "server_queue": "upa162c54f",
+      "server_item": "9c5488b1b07148489a4ce659d23d8a2b",
+      "server_index": 2,
+      "server_seconds": 17.433963298797607,
+      "server_state": "idle",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-first",
+      "submitted_frames": 868980,
+      "sent": 6
+    },
+    {
+      "stage": "left",
+      "server_queue": "upa162c54f",
+      "server_item": "9c5488b1b07148489a4ce659d23d8a2b",
+      "server_index": 2,
+      "server_seconds": 17.433963298797607,
+      "server_state": "idle",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": null,
+      "submitted_frames": 868980,
+      "sent": 0
+    },
+    {
+      "stage": "rejoined",
+      "server_queue": "upa162c54f",
+      "server_item": "5f629cac268e4699aa5eecb7f3b3c11e",
+      "server_index": 0,
+      "server_seconds": 0.6542811393737793,
+      "server_state": "playing",
+      "local_entries": [
+        "local-1"
+      ],
+      "local_selected": "local-1",
+      "owner_session": "ac19-second",
+      "submitted_frames": 46250,
+      "sent": 0
+    }
+  ]
+}

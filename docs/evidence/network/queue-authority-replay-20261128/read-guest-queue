@@ -1,0 +1,40 @@
+#!/bin/sh
+# ABOUTME: Reads the private owner's queue and build during the authenticated queue test.
+# ABOUTME: Captures generated IDs and counts from the public local API.
+set -eu
+test "$(ls /sys/class/net)" = lo
+test ! -e /dev/snd
+umask 077
+cd "$(busybox mktemp -d /tmp/ac19-XXXXXX)"
+: >case.log
+sendspin-owner upstream_commands_reach_the_server_and_leave_the_local_queue_alone >case.log 2>&1 &
+driver=$!
+for n in $(seq 1 300); do
+    runtime=$(awk '/^Sendspin owner artifacts:/ {print $4 "/rt";exit}' case.log)
+    test -z "$runtime" || break
+    sleep 0.01
+done
+test -n "$runtime" || { cat case.log; exit 1; }
+request() {
+    echo "{\"schema_version\":1,\"request_id\":\"qa-$n-$1\",\"zone_id\":\"main\",\"owner_id\":null,\"session_id\":null,\"expected_revision\":null,\"payload\":$2}" | earph-engine request --runtime "$runtime" 2>/dev/null
+}
+: > reads
+for n in $(seq 1 200); do
+    kill -0 "$driver" 2>/dev/null || break
+    if ! test -s build; then
+        request build '{"method":"diagnostics.preview"}' >preview || continue
+        jq -ce '.receipt.result.value.report.bytes | fromjson | .running_build.record | select(.!=null)' preview >build || :
+    fi
+    request queue '{"method":"queue.get","offset":0,"limit":8}' >queue || continue
+    jq -c '.receipt | select(.status=="applied") | {revision,epochs,session_id,queue:(.result.value | {entries:[.entries[].id],selected,total})}' queue >>reads
+    sleep 0.06
+done
+wait "$driver" || { cat case.log; exit 1; }
+cat case.log
+test -s build
+test -s reads
+echo QUEUE_BUILD
+cat build
+echo QUEUE_READS
+jq -Msc 'unique_by([.epochs.session,.queue.selected,.queue.entries])' reads
+echo END_QUEUE_READS

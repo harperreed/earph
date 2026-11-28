@@ -1028,6 +1028,10 @@
       {
         "record": "docs/evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/queue-authority-replay-20261128/queue-authority-events.json",
+        "scope": "complete"
       }
     ],
     "SRC-06": [
@@ -4275,6 +4279,10 @@
       },
       {
         "record": "docs/evidence/network/ac19-linux-20261126/queue-authority-events.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/network/queue-authority-replay-20261128/queue-authority-events.json",
         "scope": "complete"
       }
     ],

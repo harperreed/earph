@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "evidence_id": "queue-authority-replay-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-05"
+  ],
+  "acceptance_ids": [
+    "AC-19"
+  ],
+  "requirements": {
+    "SRC-05": "pass"
+  },
+  "acceptance": {
+    "AC-19": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "source_dirty": false,
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "build_id": "a403583d4653e2dfb03a93385b76d03c4cf7dc18869272edef5407c8e041b073",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file over null",
+    "device_identity": "Generated queue and private software sink",
+    "physical_output": false
+  },
+  "harness_version": "Earph 0.1.0 Sendspin owner integration test, Music Assistant 2.10.12 with aiosendspin 10.2.1",
+  "started_at": "2026-11-28T02:05:04Z",
+  "finished_at": "2026-11-28T02:05:08Z",
+  "fixture_sha256": [
+    "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae"
+  ],
+  "graph_sha256": null,
+  "command": [
+    "verify-archive.py <original successful AC-19 observations directory>",
+    "read-guest-queue in the loopback-only guest with the frozen engine and sendspin-owner"
+  ],
+  "expected_result": "The service owns the remote queue and library. Next and Seek from both clients reach the service. Earph keeps its separate local queue and selection across leave and rejoin.",
+  "observed_result": "The real Music Assistant run kept all three server item IDs in order through nine snapshots. GUI Next moved to item two. GUI Seek requested 8 s and Music Assistant reported 9.843 s. CLI Next moved to item three. CLI Seek requested 12 s and Music Assistant reported 13.813 s. Earph retained local-1 through disconnect and the new session. Music Assistant chose the first item on rejoin. The fresh isolated owner sent all six offered commands to its peer and refused withdrawn commands.",
+  "artifacts": [
+    {
+      "path": "service-queues.json",
+      "bytes": 4048,
+      "sha256": "9e78ca8e8f6a38e75779f22f6b9b4dd522d589adb176fe0595ea6defc56f1c4a"
+    },
+    {
+      "path": "owner-replay.json",
+      "bytes": 3588,
+      "sha256": "ce9e0acbddd47c743dfd57ef05a903b96f9a37fe7b518ca43705e2450e9778db"
+    },
+    {
+      "path": "verify-archive.py",
+      "bytes": 4941,
+      "sha256": "97c706a9964c7017f6716c38ab03c8def8cd9685005b6eefc193f83e1d709140"
+    },
+    {
+      "path": "read-guest-queue",
+      "bytes": 1653,
+      "sha256": "dc3ea9eedb0c693fff16cf3be365a220b58c56a432bd87f841f4606ec25a7cfd"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac19-linux-20261126/queue-authority-events.json",
+      "bytes": 9494,
+      "sha256": "7921fb22e90a5e95ab4051a6b2867db12e0ae357e201c9a71ac361339aff5a20"
+    },
+    {
+      "path": "../ac15-linux-20261126/controller-results.json",
+      "bytes": 10093,
+      "sha256": "af58109e3e5a16e9977f81b92a6f5672de080b8383577294c15c95a0b26d6f55"
+    },
+    {
+      "path": "../ac16-linux-20261126/sendspin-transcript.json",
+      "bytes": 11558,
+      "sha256": "5647d12b749b8f06d9f3e2ec5e4c3502d5d8335d15fda9046520ab6c436be841"
+    }
+  ],
+  "limitations": [
+    "The real GUI, CLI and Music Assistant run was recorded on November 26. Its engine, desktop, CLI, input media, operator scripts and private observations matched the original hashes. The GUI used the Linux desktop on Xvfb.",
+    "The fresh case exercised the production engine library in the test owner, with a private authenticated test peer. The standalone engine executable read its public API. No macOS client or physical output took part.",
+    "This record covers queue authority only. The separate Sendspin interoperability scenario (AC-16) retains its own status."
+  ]
+}
