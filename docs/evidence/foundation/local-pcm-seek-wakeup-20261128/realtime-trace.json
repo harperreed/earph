@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "implementation": "08c3cab67c839e30fd84e6f1886c300c6a5a7eba",
+  "baseline": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "boundary": "The full engine worker handled a paused local PCM seek while the decoder held its acknowledgement. A second ordinary seek for frame 29 remained queued behind the first seek for frame 17.",
+  "procedure": "The test held the decoder for 60 ms after queuing the second seek. It issued Stop, source takeover or shutdown. It required completion before releasing the decoder. strace observed the actual worker between its park and wake markers.",
+  "worker": [
+    {
+      "operation": "stop",
+      "worker_kernel_waits": 1,
+      "kernel_wait_timeout": null,
+      "wait_duration_us": 60859,
+      "worker_nanosleeps": 0,
+      "completed_before_decoder_release": true
+    },
+    {
+      "operation": "source_takeover",
+      "worker_kernel_waits": 1,
+      "kernel_wait_timeout": null,
+      "wait_duration_us": 60730,
+      "worker_nanosleeps": 0,
+      "completed_before_decoder_release": true
+    },
+    {
+      "operation": "shutdown",
+      "worker_kernel_waits": 1,
+      "kernel_wait_timeout": null,
+      "wait_duration_us": 60937,
+      "worker_nanosleeps": 0,
+      "completed_before_decoder_release": true
+    }
+  ],
+  "baseline_observation": "On the original worker, the marked seek slept once, installing a graph slept twice, and replacing a graph slept once. Each requested a 1 ms sleep while checking the decoder. The held-acknowledgement regression failed because seek returned only after release.",
+  "failure_order": "A separate regression sought beyond the file end. The draft worker failed to deliver AssetInvalid until another command arrived. The final worker delivered the source error with no target acknowledgement or further command.",
+  "public_checks": [
+    "The standalone owner settled a paused seek to frame 4097 and reproduced the six-byte-per-frame PCM suffix exactly after resume.",
+    "The streaming graph seek restarted the source suffix and passed its guard and exact-output checks.",
+    "The standalone graph activation preserved joins and drained the exact tail. The public CLI seek passed on a muted PCM source."
+  ],
+  "linux_checks": {
+    "pcm_worker": 88,
+    "local_decoder": 7,
+    "guarded_entry_seek": 1,
+    "output_reconfiguration": 4,
+    "standalone_owner": 3,
+    "cli": 1,
+    "clippy_all_engine_targets": "passed with warnings denied"
+  },
+  "method": {
+    "capture": "strace -f -ttt -T -yy. Test-only markers identify the worker thread. The other thread deliberately held the decoder.",
+    "renderer_state": "Native output was suspended during each kernel wait. The worker woke on cancellation. In normal completion the decoder wakes it after publishing its FIFO seek marker.",
+    "allocation_report": "allocation-report.json",
+    "replay": "Run qualify with the product commit, a new output directory, and a command runner providing private Linux audio and process state. The runner takes a command and arguments.",
+    "binary_sha256": "b0531f46b19bdf4f5fd46b7e1ee1ec97f6fed2af6e0bac49bf164b18e7b4ff92",
+    "held_log_sha256": "6d37d23822c2c9bcbb56b9154198839761047b25435926450a12ebe77bc90b18",
+    "raw_syscall_trace_sha256": "271f066b26e56dc15f81e1af403671106f983ad978e56a4fc1760c4ffedb080c",
+    "baseline_syscall_trace_sha256": "d28badaeeec43e26c2e7e6a462736299b681221af244ff12e03aa53f6c51f03d"
+  },
+  "limits": [
+    "An indefinite kernel wait on the suspended worker remains. This run measures wakeups and correct sequencing. It establishes no wall-clock deadline.",
+    "The measured control transactions used the Rust heap. Other render paths and callbacks retain their own qualification boundaries.",
+    "The output was software. No acoustic, driver deadline or physical-device result follows."
+  ]
+}
