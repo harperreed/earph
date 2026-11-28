@@ -651,3 +651,148 @@ fn same_binding_timelines_only_accept_their_own_leases() {
     small.release_chunk(local).unwrap();
     assert_eq!(small.usage().allocated_frames, 0);
 }
+
+fn render_audio(
+    t: &mut RendererTimeline,
+    time: i64,
+    data: &[u8],
+) -> Result<TimelineAction, PlayerError> {
+    t.apply(
+        PlayerEvent::Audio {
+            frame: earph_sendspin::PlayerAudioFrame {
+                server_timestamp_us: time,
+                send_ahead_us: 150_000,
+                payload: data,
+            },
+            arrival: ReceiveStamp::new(100).unwrap(),
+        },
+        binding(),
+        true,
+        None,
+    )
+}
+
+fn render_timeline(frames: usize) -> RendererTimeline {
+    let mut timeline =
+        RendererTimeline::prepare(binding(), TimelineLimits::new(1000, frames, 8).unwrap())
+            .unwrap();
+    timeline.set_participation(true, true).unwrap();
+    timeline
+        .apply(
+            PlayerEvent::Start {
+                server_transmitted_us: 0,
+                format: StreamFormat::PCM,
+                arrival: ReceiveStamp::new(100).unwrap(),
+            },
+            binding(),
+            true,
+            None,
+        )
+        .unwrap();
+    timeline
+}
+
+#[test]
+fn renderer_accepts_five_five_then_ten_and_wraps_without_heap_traffic() {
+    let mut t = render_timeline(10);
+    let small = [1, 0, 255, 255].repeat(5);
+    let large = [2, 0, 254, 255].repeat(10);
+    let wrap = [4u8, 5, 6, 7].map(|v| [v, 0, 0xff, 0xff]).concat();
+    let (_, counts) = allocations::tracked(|| {
+        render_audio(&mut t, 1000, &small).unwrap();
+        let head = t.take_chunk().unwrap();
+        render_audio(&mut t, 2000, &small).unwrap();
+        assert!(t.take_chunk().is_none());
+        assert_eq!(
+            render_audio(&mut t, 3000, &large[..4]),
+            Err(PlayerError::LocalBudget)
+        );
+        t.release_chunk(head).unwrap();
+        let next = t.take_chunk().unwrap();
+        t.release_chunk(next).unwrap();
+        render_audio(&mut t, 2200, &large).unwrap();
+        let whole = t.take_chunk().unwrap();
+        assert!(t.frames(&whole, 0..10).unwrap().copied().eq([[2, -2]; 10]));
+        t.release_chunk(whole).unwrap();
+        // The head remains live while the next packet crosses the storage boundary.
+        render_audio(&mut t, 3000, &small[..12]).unwrap();
+        render_audio(&mut t, 3200, &small).unwrap();
+        let first = t.take_chunk().unwrap();
+        t.release_chunk(first).unwrap();
+        render_audio(&mut t, 3400, &wrap).unwrap();
+        let middle = t.take_chunk().unwrap();
+        t.release_chunk(middle).unwrap();
+        let wrapped = t.take_chunk().unwrap();
+        assert!(t.frames(&wrapped, 0..4).unwrap().copied().eq([
+            [4, -1],
+            [5, -1],
+            [6, -1],
+            [7, -1]
+        ]));
+        t.release_chunk(wrapped).unwrap();
+    });
+    assert_eq!(counts, allocations::AllocationCounts::default());
+}
+
+#[test]
+fn renderer_clear_preserves_the_held_lease_and_compacts_an_earlier_timestamp_replacement() {
+    let mut t = render_timeline(10);
+    let frame = [1, 0, 255, 255];
+    let repeated = [2, 0, 254, 255].repeat(10);
+    let clear = |time| PlayerEvent::Clear {
+        server_transmitted_us: 0,
+        from_timestamp_us: Some(time),
+        arrival: ReceiveStamp::new(100).unwrap(),
+    };
+    let (_, counts) = allocations::tracked(|| {
+        render_audio(&mut t, 1000, &frame).unwrap();
+        let head = t.take_chunk().unwrap();
+        render_audio(&mut t, 1100, &frame).unwrap();
+        t.apply(clear(1200), binding(), true, None).unwrap();
+        render_audio(&mut t, 1050, &repeated).unwrap();
+        // The replacement starts earlier on the wire but its retained suffix follows the middle packet.
+        t.apply(clear(1100), binding(), true, None).unwrap();
+        assert!(t.is_current(&head));
+        assert_eq!(
+            t.frames(&head, 0..1).unwrap().next().copied(),
+            Some([1, -1])
+        );
+        t.release_chunk(head).unwrap();
+        let suffix = t.take_chunk().unwrap();
+        assert_eq!(suffix.frames(), 6);
+        assert!(
+            t.frames(&suffix, 0..6)
+                .unwrap()
+                .all(|pair| *pair == [2, -2])
+        );
+        t.cancel().unwrap();
+        assert!(!t.is_current(&suffix));
+        assert_eq!(t.usage().allocated_frames, 6);
+        t.set_participation(true, true).unwrap();
+        t.apply(
+            PlayerEvent::Start {
+                server_transmitted_us: 3000,
+                format: StreamFormat::PCM,
+                arrival: ReceiveStamp::new(100).unwrap(),
+            },
+            binding(),
+            true,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            render_audio(&mut t, 3000, &repeated[..20]),
+            Err(PlayerError::LocalBudget)
+        );
+        render_audio(&mut t, 3000, &repeated[..16]).unwrap();
+        assert!(t.take_chunk().is_none());
+        t.release_chunk(suffix).unwrap();
+        let after = t.take_chunk().unwrap();
+        assert!(t.frames(&after, 0..4).unwrap().copied().eq([[2, -2]; 4]));
+        t.release_chunk(after).unwrap();
+        t.advance_server_time(ServerPosition::new(4000, 0).unwrap(), 0)
+            .unwrap();
+        assert_eq!(t.usage(), TimelineUsage::default());
+    });
+    assert_eq!(counts, allocations::AllocationCounts::default());
+}

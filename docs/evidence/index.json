@@ -294,6 +294,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/foundation/sendspin-variable-packet-storage-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/release/sendspin-pcm-reuse-linux-20261126.json",
         "scope": "scoped"
       },
@@ -2987,6 +2991,10 @@
       },
       {
         "record": "docs/evidence/foundation/sendspin-decoded-chunk-reuse-20261126.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/sendspin-variable-packet-storage-linux-20261128.json",
         "scope": "scoped"
       },
       {
