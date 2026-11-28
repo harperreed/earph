@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# ABOUTME: Measure PCM control heap use and observe how a suspended worker waits and resumes.
+# ABOUTME: Run archived source and instruments on a private Linux software route.
+set -euo pipefail
+if [[ $# != 3 ]]; then
+    echo 'usage: qualify PRODUCT_COMMIT NEW_OUTPUT_DIR PRIVATE_COMMAND_RUNNER' >&2
+    exit 2
+fi
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+revision=$(git rev-parse "$1^{commit}")
+runner=$(realpath "$3")
+mkdir "$2"
+out=$(realpath "$2")
+mkdir "$out/source"
+git archive "$revision" | tar -x -C "$out/source"
+cp "$here/controls.rs" "$out/source/crates/earph-engine/measured_controls.rs"
+python3 - "$out/source/crates/earph-engine/src" <<'PY'
+import pathlib, sys
+
+root = pathlib.Path(sys.argv[1])
+def replace(path, anchor, replacement):
+    source = path.read_text()
+    if source.count(anchor) != 1:
+        raise SystemExit(f"expected one measurement anchor in {path.name}")
+    path.write_text(source.replace(anchor, replacement))
+
+worker = root / 'worker.rs'
+tests = root / 'worker/tests/local_seek.rs'
+item = '    pub(super) fn settings(muted: bool) -> Settings {'
+replace(worker, item, '    include!("../measured_controls.rs");\n\n' + item)
+park = '                    thread::park();\n                    continue;'
+replace(worker, park, '                    eprintln!("AC05_PARK");\n'
+        '                    thread::park();\n                    eprintln!("AC05_WAKE");\n                    continue;')
+deadline = '        let deadline = Instant::now() + Duration::from_secs(3);\n        match operation {'
+replace(tests, deadline, '        eprintln!("AC05_TEST_QUEUED {operation}");\n'
+        '        thread::sleep(Duration::from_millis(60));\n'
+        '        eprintln!("AC05_TEST_SUPERSEDE {operation}");\n' + deadline)
+PY
+cat > "$out/wrapper" <<'WRAPPER'
+#!/usr/bin/env bash
+set -eu
+if [[ " $* " == *" --crate-name earph_engine "* && " $* " == *" --test "* ]]; then
+    exec "$@" --extern "earph_step_allocations=$EARPH_SEEK_ALLOCATOR"
+fi
+exec "$@"
+WRAPPER
+chmod 700 "$out/wrapper"
+"$runner" bash -c '
+set -eu
+cd "$1/source"
+export RUSTC_WRAPPER="$1/wrapper" EARPH_SEEK_ALLOCATOR="$1/libearph_step_allocations.rlib"
+rustc --edition=2024 --crate-name earph_step_allocations --crate-type=rlib \
+  crates/earph-engine/tests/support/allocations.rs -o "$EARPH_SEEK_ALLOCATOR"
+cargo test --offline --locked -p earph-engine --lib --no-run --message-format=json
+' bash "$out" > "$out/build.jsonl" 2> "$out/build.log"
+binary=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="earph_engine" and .profile.test and .executable)|.executable' "$out/build.jsonl")
+cp --reflink=auto "$binary" "$out/worker-test"
+for trial in warm held; do
+    case "$trial" in
+        warm) name=worker::tests::measure_warmed_pcm_seek_and_graph_replacement ;;
+        held) name=worker::tests::local_seek::stop_takeover_and_shutdown_wake_a_held_seek_with_another_command_queued ;;
+    esac
+    "$runner" strace -f -ttt -T -yy -s 140 -e trace=clock_nanosleep,nanosleep,futex,write,read,pread64 \
+        -o "$out/$trial.trace" "$out/worker-test" --exact "$name" --nocapture > "$out/$trial.log" 2>&1
+    rg -F '1 passed; 0 failed' "$out/$trial.log"
+done
+rg 'MEASURE end|MEASURE verified' "$out/warm.log"

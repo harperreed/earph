@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "implementation": "08c3cab67c839e30fd84e6f1886c300c6a5a7eba",
+  "baseline": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "boundary": "Real 48 kHz local PCM playback through a private stereo ALSA file over null. The fixture submitted 256 frames before measuring the seek and prepared graph controls.",
+  "method": "The thread-local Rust allocator counted the actual playback methods. Complete counts include dispatch and every poll through the applied acknowledgement. Setup, graph compilation and the observer ran outside each timed section.",
+  "cases": [
+    {
+      "operation": "seek",
+      "baseline_complete": {
+        "allocations": 5,
+        "frees": 8
+      },
+      "candidate_begin": {
+        "allocations": 0,
+        "frees": 6
+      },
+      "candidate_complete": {
+        "allocations": 5,
+        "frees": 8
+      }
+    },
+    {
+      "operation": "first_graph",
+      "baseline_complete": {
+        "allocations": 6,
+        "frees": 11
+      },
+      "candidate_begin": {
+        "allocations": 0,
+        "frees": 6
+      },
+      "candidate_complete": {
+        "allocations": 6,
+        "frees": 11
+      }
+    },
+    {
+      "operation": "replace_graph",
+      "baseline_complete": {
+        "allocations": 6,
+        "frees": 11
+      },
+      "candidate_begin": {
+        "allocations": 0,
+        "frees": 6
+      },
+      "candidate_complete": {
+        "allocations": 6,
+        "frees": 11
+      }
+    }
+  ],
+  "observed": {
+    "warmed_frames": 256,
+    "sought_frame": 17,
+    "final_graph_epoch": 2
+  },
+  "limits": [
+    "The complete transaction heap counts remained unchanged. No zero-heap qualification follows.",
+    "This counts Rust allocations on the invoking playback thread. Native library, decoder and host allocations are outside the counter."
+  ],
+  "logs": {
+    "baseline_sha256": "ad355b1e2b82db4ddb6aa3badca7933acc6d295b65ca697a99721a4b2ab1057c",
+    "candidate_sha256": "f7446181c1c79245e1d675a941fd330194210217217a5b279c4953292789ae00",
+    "instrumented_binary_sha256": "b0531f46b19bdf4f5fd46b7e1ee1ec97f6fed2af6e0bac49bf164b18e7b4ff92"
+  }
+}
