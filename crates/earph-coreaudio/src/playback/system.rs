@@ -15,6 +15,7 @@ struct Schedule {
     enqueued: u64,
     retired: u64,
     queue_end: Option<(u64, f64)>,
+    primed_source_start: Option<f64>,
     epochs: Epochs,
     returned: Option<QueueScheduleDiagnostic>,
     /// The latest validated queue clock, in whole queue frames.
@@ -54,6 +55,7 @@ impl Schedule {
             enqueued: 0,
             retired: 0,
             queue_end: None,
+            primed_source_start: None,
             epochs,
             returned: None,
             clock: 0,
@@ -86,6 +88,7 @@ impl Schedule {
         }
         Ok(end)
     }
+    #[cfg(test)]
     fn append(
         &mut self,
         epochs: Epochs,
@@ -93,6 +96,17 @@ impl Schedule {
         frames: u32,
         sample: f64,
         flags: u32,
+    ) -> Result<(), CoreAudioError> {
+        self.append_at_or_after(epochs, start, frames, sample, flags, None)
+    }
+    fn append_at_or_after(
+        &mut self,
+        epochs: Epochs,
+        start: u64,
+        frames: u32,
+        sample: f64,
+        flags: u32,
+        earliest: Option<f64>,
     ) -> Result<(), CoreAudioError> {
         // Keep the exact SDK result even when validation fails after native acceptance.
         self.returned = Some(QueueScheduleDiagnostic {
@@ -116,6 +130,15 @@ impl Schedule {
                 ErrorCode::OutputFault,
                 "AudioQueue returned no precise buffer schedule",
             ))?;
+        if earliest.is_some_and(|min| queue_start < min) {
+            return Err(error(
+                ErrorCode::OutputFault,
+                "AudioQueue scheduled source before its requested start",
+            ));
+        }
+        if earliest.is_some() {
+            self.primed_source_start = Some(queue_start);
+        }
         let start_whole = queue_start.floor() as u64;
         let fraction = queue_start.fract();
         let end_whole = start_whole.checked_add(u64::from(frames)).ok_or(error(
@@ -207,6 +230,11 @@ impl Schedule {
         }
         Ok(self.retired)
     }
+    /// The initial source window spans the same two observed device cycles used for priming.
+    fn primed_source_in_startup(&self) -> Option<f64> {
+        self.primed_source_start
+            .filter(|first| (self.clock as f64) < *first + 2.0 * self.cycle as f64)
+    }
     fn drain_frontier(&mut self, drain: &Drain, ready: bool) -> Option<Option<u64>> {
         if drain.complete() {
             self.retired = self.enqueued;
@@ -222,6 +250,8 @@ impl Schedule {
     }
 }
 
+// Payload slots hold at most 65,536 frames. A silence-only slot owns no payload credit.
+const PRIMING_SLOT: u32 = u32::MAX;
 struct Slots {
     capacities: Box<[u32]>,
     frames: Box<[AtomicU32]>,
@@ -275,6 +305,20 @@ impl Slots {
         slot.store(count, Ordering::Release);
         Ok(true)
     }
+    fn claim_silence(&self, index: usize) -> Result<(), CoreAudioError> {
+        let slot = self
+            .frames
+            .get(index)
+            .ok_or(error(ErrorCode::OutputFault, "invalid priming slot"))?;
+        slot.compare_exchange(0, PRIMING_SLOT, Ordering::AcqRel, Ordering::Acquire)
+            .map(|_| ())
+            .map_err(|_| {
+                error(
+                    ErrorCode::OutputFault,
+                    "priming requires an unused queue slot",
+                )
+            })
+    }
     fn release(&self, index: usize) {
         let Some(slot) = self.frames.get(index) else {
             self.fault
@@ -282,7 +326,7 @@ impl Slots {
             return;
         };
         let count = slot.swap(0, Ordering::AcqRel);
-        if count == 0 || count > self.capacities[index] {
+        if count != PRIMING_SLOT && (count == 0 || count > self.capacities[index]) {
             self.fault
                 .latch(OutputFaultReason::RingCursorInvalid, None, None);
         }
@@ -340,16 +384,13 @@ impl Slots {
     }
     fn counts(frames: impl Iterator<Item = u32>) -> (u64, u64) {
         frames
-            .filter(|&count| count != 0)
+            .filter(|&count| count != 0 && count != PRIMING_SLOT)
             .fold((0, 0), |(frames, buffers), count| {
                 (frames + u64::from(count), buffers + 1)
             })
     }
     fn pending(&self) -> u64 {
-        self.frames
-            .iter()
-            .map(|slot| u64::from(slot.load(Ordering::Acquire)))
-            .sum()
+        Self::counts(self.frames.iter().map(|slot| slot.load(Ordering::Acquire))).0
     }
     fn acquisition(&self) -> (u64, u64) {
         // Read each slot once so frames and callbacks describe the same set of returned buffers.
@@ -568,6 +609,12 @@ fn device_cycle_frames(buffer_frames: u32, device_rate_hz: f64, client_rate_hz: 
         return 0;
     }
     (f64::from(buffer_frames) * f64::from(client_rate_hz) / device_rate_hz).ceil() as u64
+}
+/// Two client-rate device cycles cover this queue's look-ahead and next device cycle.
+fn priming_frames(cycle: u64, capacity: u64) -> Option<u64> {
+    cycle
+        .checked_mul(2)
+        .filter(|frames| *frames > 0 && *frames <= capacity)
 }
 /// Returns whether these PCM bytes hold a nonzero sample.
 fn audible(bytes: &[u8]) -> bool {

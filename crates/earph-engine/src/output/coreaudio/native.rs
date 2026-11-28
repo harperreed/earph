@@ -73,6 +73,7 @@ pub(in crate::output) struct NativeOutput {
     reservation: std::sync::Arc<crate::runtime::OwnerLock>,
     /// Read when the native output opened, and again after each reopen.
     latency: Option<DeviceLatency>,
+    started_with_silence: bool,
     drain_deadline: Option<Instant>,
     complete: Option<Counters>,
     activity: ActivityTracker,
@@ -109,6 +110,7 @@ impl NativeOutput {
             native,
             request,
             reservation,
+            started_with_silence: false,
             drain_deadline: None,
             complete: None,
             activity: ActivityTracker::opened(epochs),
@@ -132,6 +134,7 @@ impl NativeOutput {
                 .map_err(|failure| open_error(open, failure))?;
         self.activity.reopened();
         self.latency = reported_latency(&self.native, &self.request);
+        self.started_with_silence = false;
         self.drain_deadline = None;
         self.complete = None;
         Ok(())
@@ -152,17 +155,19 @@ impl NativeOutput {
             .map_err(|failure| self.native_error(operation, failure))?;
         counters(restart, operation, progress)
     }
+    fn signal_permission(&self) -> SignalPermission {
+        #[cfg(test)]
+        if let Some(permission) = self.start_permission {
+            return permission;
+        }
+        SignalPermission::Granted
+    }
     fn start_ready(&mut self, eof: bool) -> Result<(), EngineError> {
         if self.native.state() == OutputState::Prepared
-            && self.native.progress().submitted_frames > 0
-            && (eof
-                || self.native.progress().submitted_frames
-                    >= u64::from(self.request.buffer_frames) * 2)
+            && self.native.submitted_frames() > 0
+            && (eof || self.native.submitted_frames() >= u64::from(self.request.buffer_frames) * 2)
         {
-            #[cfg(test)]
-            let permission = self.start_permission.unwrap_or(SignalPermission::Granted);
-            #[cfg(not(test))]
-            let permission = SignalPermission::Granted;
+            let permission = self.signal_permission();
             self.activity
                 .start(|| self.native.start(permission))
                 .map_err(|failure| self.native_error("start", failure))?;
@@ -182,7 +187,9 @@ impl Output for NativeOutput {
         self.native.audio_storage_bytes().map_err(error)
     }
     fn is_running(&self) -> bool {
-        self.native.state() == OutputState::Running && !self.native.initial_restart_cursor_pending()
+        self.native.state() == OutputState::Running
+            && !self.native.initial_restart_cursor_pending()
+            && (!self.started_with_silence || self.native.submitted_frames() != 0)
     }
     fn observation(&self) -> Result<BackendObservation, EngineError> {
         backend_observation(
@@ -207,6 +214,39 @@ impl Output for NativeOutput {
             WriteProgress::WouldBlock => Ok(None),
         }
     }
+    fn write_local(
+        &mut self,
+        block: &PcmBlock,
+        offset: usize,
+        frames: usize,
+        allow_silent_start: bool,
+    ) -> Result<Option<usize>, EngineError> {
+        if self.request.route == PlaybackRoute::Float32Compatibility
+            && self.native.submitted_frames() == 0
+        {
+            if allow_silent_start && self.native.supports_silent_start() {
+                if !self.started_with_silence {
+                    let permission = self.signal_permission();
+                    self.activity
+                        .start(|| self.native.start_silent(permission))
+                        .map_err(|failure| self.native_error("silent_start", failure))?;
+                    self.started_with_silence = true;
+                    return Ok(None);
+                }
+                if !self
+                    .native
+                    .silent_start_ready()
+                    .map_err(|failure| self.native_error("startup_clock", failure))?
+                {
+                    return Ok(None);
+                }
+            } else if self.started_with_silence {
+                // A newly applied ceiling may not inherit even an exclusively silent startup.
+                self.reopen(block.header().epochs, "startup_cancel", "startup_reopen")?;
+            }
+        }
+        self.write(block, offset, frames)
+    }
     fn initial_restart_cursor_pending(&self) -> bool {
         self.native.initial_restart_cursor_pending()
     }
@@ -222,6 +262,12 @@ impl Output for NativeOutput {
         self.latency
     }
     fn suspend(&mut self, epochs: Epochs) -> Result<Counters, EngineError> {
+        if self.started_with_silence && self.native.submitted_frames() == 0 {
+            // With no source admitted, closing the queue discards only backend-owned silence.
+            let progress = self.native.progress();
+            self.reopen(epochs, "suspend_close", "suspend_reopen")?;
+            return counters(Some(0), "source_free_suspend", progress);
+        }
         if self.native.state() == OutputState::Running {
             self.native
                 .pause()
@@ -302,6 +348,78 @@ mod tests {
         ids::{DeviceId, ProfileId},
         safety::{FidelityPolicy, VolumeMode},
     };
+
+    #[test]
+    #[ignore = "requires the explicitly selected private virtual Core Audio output"]
+    fn local_pause_discards_only_priming_and_one_source_frame_drains() {
+        let uid =
+            std::env::var("EARPH_TEST_VIRTUAL_UID").expect("select the private virtual output");
+        let device = earph_coreaudio::inspect(&uid).unwrap();
+        let format =
+            PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
+        let config = OutputConfiguration {
+            backend: OutputBackend::CoreAudio,
+            route: OutputRoute::System,
+            endpoint: uid,
+            device_id: DeviceId::new("virtual-pause").unwrap(),
+            profile_id: ProfileId::new("virtual-pause").unwrap(),
+            period_frames: 64,
+            buffer_frames: device.buffer_frames.checked_mul(4).unwrap(),
+            volume_mode: VolumeMode::Software,
+            fidelity: FidelityPolicy::CompatibleConversion,
+        };
+        let epochs = Epochs::default();
+        let block = PcmBlock::prepare(format, 1, epochs, MemoryBudget::default()).unwrap();
+        let reservation = crate::output::reservation::acquire(&config).unwrap();
+        let mut output = NativeOutput::open(&config, format, epochs, reservation).unwrap();
+
+        output.start_permission = Some(SignalPermission::Denied);
+        assert_eq!(
+            output.write_local(&block, 0, 1, true).unwrap_err().code,
+            ErrorCode::SafetyPolicyBlocked
+        );
+        assert_eq!(output.native.state(), OutputState::Prepared);
+        output.start_permission = Some(SignalPermission::Granted);
+        assert_eq!(output.write_local(&block, 0, 1, true).unwrap(), None);
+        assert_eq!(output.native.state(), OutputState::Running);
+        let idle_payload = output.native.progress();
+        assert_eq!(idle_payload.submitted_frames, 0);
+        assert_eq!(idle_payload.queue_acquired_frames, Some(0));
+        assert_eq!(idle_payload.queue_enqueued_frames, Some(0));
+        let held = output.suspend(epochs).unwrap();
+        assert_eq!(held.restart_cursor, Some(0));
+        assert_eq!(held.submitted, 0);
+
+        assert_eq!(output.write_local(&block, 0, 1, true).unwrap(), None);
+        // A newly applied frame ceiling drops a silence-only generation before accepting source PCM.
+        assert_eq!(output.write_local(&block, 0, 1, false).unwrap(), Some(1));
+        assert_eq!(output.native.state(), OutputState::Prepared);
+        assert_eq!(output.native.submitted_frames(), 1);
+        output.discard(epochs).unwrap();
+
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while output.write_local(&block, 0, 1, true).unwrap().is_none() {
+            assert!(
+                Instant::now() < deadline,
+                "silent startup did not acquire a clock"
+            );
+            output.wait().unwrap();
+        }
+        assert_eq!(output.native.submitted_frames(), 1);
+        let completed = loop {
+            if let Some(final_counts) = output.finish().unwrap() {
+                break final_counts;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "one-frame output did not complete"
+            );
+            output.wait().unwrap();
+        };
+        assert_eq!(completed.submitted, 1);
+        assert_eq!(completed.restart_cursor, Some(1));
+        output.stop().unwrap();
+    }
 
     #[test]
     #[ignore = "requires a real interleaved float32 output; run the explicit Mac native gate"]
