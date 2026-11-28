@@ -295,7 +295,7 @@ use earph_sendspin::{
     },
 };
 use earph_sendspin::{
-    player::{PlayerCommand, PlayerEvent, PlayerState, PlayerSupport},
+    player::{PlayerCommand, PlayerEvent, PlayerState, PlayerSupport, StreamFormat},
     timing::UsableMapping,
 };
 use futures_util::Stream;
@@ -1327,7 +1327,7 @@ struct Pump {
     candidate: Option<Service<Result<Candidate, DriverError>, AttemptId>>,
     commit: Option<Service<Result<(), CommitOutcome>, AttemptId>>,
     profile: Profile,
-    player_stream_active: bool,
+    player_stream_format: Option<StreamFormat>,
     player_state: Option<StateUpdate>,
     /// Whether the player state that reached the socket offers the volume and mute commands.
     commands_offered: bool,
@@ -1462,7 +1462,7 @@ impl Pump {
                         state.observation.controller = None;
                     }
                     if player.is_some() && !participating {
-                        self.player_stream_active = false;
+                        self.player_stream_format = None;
                     }
                     self.commands_offered = false;
                 }
@@ -1490,20 +1490,29 @@ impl Pump {
                         observation.controller = Some(state.unwrap_or_default());
                         continue;
                     }
-                    if matches!(self.profile, Profile::Player(..)) {
+                    if let Profile::Player(support, _) = self.profile {
                         let player = self.shared.lock().observation.player.unwrap();
                         if message.id == 4 && !player.participating {
                             continue;
                         }
-                        if let Some(event) = PlayerEvent::decode(&message, player.participating)
-                            .map_err(|_| DriverError::Protocol)?
+                        if let Some(event) = PlayerEvent::decode_for_stream(
+                            &message,
+                            player.participating,
+                            self.player_stream_format.unwrap_or(StreamFormat::PCM),
+                        )
+                        .map_err(|_| DriverError::Protocol)?
                         {
                             metadata = Some(PlayerMetadata::from(event));
                             match event {
-                                PlayerEvent::Start { .. } => self.player_stream_active = true,
-                                PlayerEvent::End { .. } => self.player_stream_active = false,
+                                PlayerEvent::Start { format, .. } => {
+                                    if !support.supports(format) {
+                                        return Err(DriverError::Protocol);
+                                    }
+                                    self.player_stream_format = Some(format);
+                                }
+                                PlayerEvent::End { .. } => self.player_stream_format = None,
                                 PlayerEvent::Audio { .. } => {
-                                    if !self.player_stream_active {
+                                    if self.player_stream_format.is_none() {
                                         return Err(DriverError::Protocol);
                                     }
                                     if player.state_sent && player.available {
@@ -1729,7 +1738,7 @@ async fn run(
         candidate: None,
         commit: None,
         profile,
-        player_stream_active: false,
+        player_stream_format: None,
         player_state: None,
         commands_offered: false,
         paired: false,
