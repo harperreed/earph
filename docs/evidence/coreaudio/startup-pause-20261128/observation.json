@@ -1,0 +1,120 @@
+{
+  "date_utc": "2026-11-28",
+  "investigation": "Pause on a starting Core Audio output after a local seek",
+  "product_context": "../../local-playback/macos-decoder-seek-20261128/qualification.json",
+  "native_scope": "Standalone Apple AudioQueue experiment on one 48 kHz stereo virtual route. There were no product edits. Measurements describe that route and SDK run.",
+  "apple_reference": "https://developer.apple.com/documentation/audiotoolbox/audioqueuepause(_:).md",
+  "method": [
+    "The probe bound its queue to the verified idle stereo virtual endpoint. A separate loopback recorder captured 192,000 frames per trial. An idle control returned only zero samples.",
+    "The probe enqueued at most 16 buffers of 512 stereo Float32 frames. The deterministic nonzero sequence started from unsigned 32-bit seed 47. For each frame x became 1664525*x+1013904223 modulo 2^32. Left equalled (1+(x>>20))/1048576 and right equalled its negative.",
+    "The initial IsRunning read was zero. AudioQueueGetCurrentTime returned -66678 at the decision point. The probe compared the full virtual return to the expected samples and related recording timestamps to the monotonic host clock.",
+    "The hold trials called AudioQueuePause immediately, held for at least 650 ms, and called AudioQueueStart on the same queue or synchronously cancelled it. The drain trials closed admissions, awaited a valid running queue clock, issued AudioQueueStop(false) once, and observed IsRunning return false."
+  ],
+  "controls": {
+    "idle": {
+      "nonzero_frames": 0,
+      "frames_sampled": 192000
+    },
+    "uninterrupted_8192": {
+      "nonzero_frames": 8192,
+      "frames_sampled": 192512,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "ended": 436.647
+      },
+      "first_marker_relative_ms": 20.832,
+      "last_marker_relative_ms": 191.477,
+      "complete_expected_signal_exactly_once": true
+    }
+  },
+  "immediate_native_pause": {
+    "resumed_trial_one": {
+      "nonzero_frames": 6127,
+      "frames_sampled": 192000,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "paused": 42.277,
+        "held": 702.344,
+        "resuming": 703.785,
+        "ended": 1113.19
+      },
+      "first_marker_relative_ms": 735.765,
+      "last_marker_relative_ms": 863.39,
+      "complete_expected_signal_exactly_once": false
+    },
+    "resumed_trial_two": {
+      "nonzero_frames": 6127,
+      "frames_sampled": 191488,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "paused": 42.281,
+        "held": 702.334,
+        "resuming": 704.059,
+        "ended": 1113.248
+      },
+      "first_marker_relative_ms": 735.883,
+      "last_marker_relative_ms": 863.508,
+      "complete_expected_signal_exactly_once": false,
+      "aligned_source_offset_at_first_nonzero": 2065,
+      "first_identical_source_frame": 3265,
+      "last_identical_source_frame": 8191
+    },
+    "cancelled_while_held": {
+      "nonzero_frames": 0,
+      "frames_sampled": 192512,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "paused": 42.3,
+        "held": 702.336,
+        "ended": 703.801
+      }
+    },
+    "meaning": "Both resume trials emitted silence throughout the hold. Each returned only 6,127 nonzero frames. The repeat aligned its first nonzero sample to source frame 2,065; the final 4,927 frames matched exactly. SDK buffer retention alone did not establish signal continuity."
+  },
+  "drain_without_further_admission": {
+    "128": {
+      "nonzero_frames": 128,
+      "frames_sampled": 192000,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "clock_ready": 21.258,
+        "ended": 106.359
+      },
+      "first_marker_relative_ms": 20.593,
+      "last_marker_relative_ms": 23.239,
+      "complete_expected_signal_exactly_once": true
+    },
+    "1337": {
+      "nonzero_frames": 1337,
+      "frames_sampled": 192512,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "clock_ready": 21.197,
+        "ended": 106.628
+      },
+      "first_marker_relative_ms": 20.782,
+      "last_marker_relative_ms": 48.615,
+      "complete_expected_signal_exactly_once": true
+    },
+    "8192": {
+      "nonzero_frames": 8192,
+      "frames_sampled": 192000,
+      "initial_clock_status": -66678,
+      "elapsed_ms": {
+        "before_pause": 0.0,
+        "clock_ready": 21.192,
+        "ended": 255.984
+      },
+      "first_marker_relative_ms": 20.817,
+      "last_marker_relative_ms": 191.463,
+      "complete_expected_signal_exactly_once": true
+    }
+  },
+  "engineering_decision": "Current receipts can represent a pending Pause and its later outcome. A tail drain can establish a truthful boundary, but its audible interval depends on the submitted tail and device. The listener contract has no numerical pause-tail budget. An immediate-pause design could instead keep real source frames outside the native queue until startup timing is known. That design still needs a separate startup-latency and audio-continuity check."
+}
