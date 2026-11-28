@@ -1,0 +1,118 @@
+{
+  "source_commit": "371630b6950483e5f7694f4ba2b9d769a1ac7099",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for source identity, explicit profile ceilings and device-independent handling of Core Audio startup timing. The suite also checks rate, channel layout, buffer constraints, named-profile eligibility and the Signal view measurement field. Native driver operation, audible output and recipient delivery require separate verification.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 2,
+  "started_utc": "2026-11-28T17:02:28Z",
+  "finished_utc": "2026-11-28T17:18:54Z",
+  "original_log_sha256": "9af8f41d69b70c1a0ae0be2e6110ce4606f634648ea52be0d9d5c14b31138855",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2480,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 31,
+    "custom_cases_entered": {
+      "sendspin_cli": 26,
+      "sendspin_owner": 20
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "exit": 0,
+      "observed": {
+        "deferred": 10,
+        "requirements": 69,
+        "scenarios": 50
+      }
+    },
+    "index": {
+      "exit": 0,
+      "observed": {
+        "links": 1196,
+        "records": 466,
+        "status": "pass"
+      }
+    },
+    "dependency": {
+      "exit": 2,
+      "observed": {
+        "error": {
+          "code": "ASSET_INVALID",
+          "message": "dependency inventory differs from locked features or license sources"
+        },
+        "status": "fail"
+      }
+    },
+    "sbom": {
+      "exit": 0,
+      "observed": {
+        "status": "pass"
+      }
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "74ef873c6fa3b12486fed945905fcb0c360aadda472d000d5d5919a0bc3b39f0",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 13.83,
+        "serial_sha256": "6c31bafe12e29c8ee4e9cacd312d72080813e29c579a38d59147662ad76fd4bc"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 28.98,
+        "serial_sha256": "24e5d543d5d507a50ebe2203728287bb172704133894edd9115c1431c0eedcc6"
+      }
+    }
+  },
+  "dependency_inventory": {
+    "packages": 546,
+    "affected_packages": [
+      {
+        "name": "objc2-audio-toolbox",
+        "version": "0.3.2",
+        "missing_features": [
+          "AUComponent",
+          "AudioComponent",
+          "AudioOutputUnit",
+          "AudioUnitProperties"
+        ]
+      },
+      {
+        "name": "objc2-core-audio",
+        "version": "0.3.2",
+        "missing_features": [
+          "HostTime"
+        ]
+      }
+    ],
+    "regenerated_inventory_sha256": "2568dccbd33ceb23f3f21588b1b6fe104f9c63e0aaca31981618cc12cca297e0",
+    "notices_identical": true
+  },
+  "control_cases": {
+    "signal_path_exposes_the_verified_core_audio_unit_readback": "pass",
+    "local_pull_needs_matching_device_clock_channels_and_room_for_device_cycles": "pass",
+    "only_uncapped_local_mac_system_playback_allows_a_silent_start": "pass",
+    "seek_without_a_live_source_keeps_requested_ids_or_reports_an_unbound_failure": "pass",
+    "priming_slot_never_credits_payload_on_return_or_cancellation": "pass",
+    "silent_start_needs_a_known_device_cycle_within_the_existing_window": "pass",
+    "an_early_first_source_stamp_retains_the_native_acceptance": "pass",
+    "only_a_primed_source_in_its_startup_window_needs_a_frozen_clock": "pass"
+  },
+  "initial_interruption": {
+    "started_utc": "2026-11-28T16:55:32Z",
+    "runner_exit": 143,
+    "log_sha256": "8a222bf4801ad2423700006fd637665978a94f0df7c4969a3c440dbe2d9fbce8",
+    "rust_summaries": 101,
+    "reported_passes": 1079,
+    "reported_failures": 0,
+    "limit": "The terminal process ended on SIGTERM before recording a canonical exit. Its partial results are separate from the complete run."
+  }
+}
