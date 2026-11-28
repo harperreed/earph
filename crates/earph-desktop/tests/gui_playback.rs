@@ -690,6 +690,29 @@ fn missing_source_fails_without_an_unmute_or_a_generic_receipt_message() {
     });
     settle(&mut p.gui);
     p.play();
+    // Let the owner finish opening the missing file before the desktop observes its next reply.
+    until(&mut p.gui, |g| {
+        g.receipts()
+            .any(|record| matches!(record.request.envelope().payload, Command::Start { .. }))
+    });
+    let client =
+        earph_desktop::OwnerClient::attach(p.owner.runtime.to_str().unwrap().to_owned()).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        let earph_desktop::Reply::Receipt(reply) =
+            client.request(&common::query(Command::State)).unwrap()
+        else {
+            panic!("missing owner state")
+        };
+        if reply.state().unwrap().transport == TransportView::Failed {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "owner did not report the missing file"
+        );
+        thread::sleep(Duration::from_millis(2));
+    }
     until(&mut p.gui, |g| {
         !g.play_local_pending() && g.error().is_some()
     });

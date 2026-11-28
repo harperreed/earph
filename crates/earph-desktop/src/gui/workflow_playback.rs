@@ -464,6 +464,22 @@ impl GuiController {
                 self.error = Some("Playback owner changed; the request remains retained".into());
                 return;
             }
+            // A failed open revokes consent before the desktop can read the final Start error.
+            if matches!(phase, PlayMutation::Start)
+                && matches!(
+                    record.presentation,
+                    Presentation::Queued | Presentation::Accepted
+                )
+                && self.state().is_some_and(|state| {
+                    state.owner_id == play.basis.owner_id
+                        && state.zone_id == play.basis.zone_id
+                        && state.session_id == record.request.envelope().session_id
+                        && state.transport == TransportView::Failed
+                })
+            {
+                self.local_play = Some(play);
+                return;
+            }
             if !record.in_flight {
                 if !matches!(
                     record.presentation,
