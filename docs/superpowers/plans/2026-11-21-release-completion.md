@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-986ff309.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-dbd6648f.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -33,7 +33,9 @@ Choose **File → Export Diagnostic Report…** to review and save a local repor
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
 A Linux player exported a Mac test while playing a different track. The report identified both systems and reproduced the Mac test’s eleven output frames. [Cross-platform playback report](../../evidence/diagnostics/reproducible-export-20261128/qualification.json)
 
-On Mac, wait for **Playing** after a seek before pressing **Pause**. Pressing Pause during **Buffering** can mute the output and clear its approval. This affected the posted preview and the follow-up engine. We reopened the transport requirement (PLAY-02) and scenario (AC-09). [Mac seek and Pause checks](../../evidence/local-playback/macos-decoder-seek-20261128/qualification.json) A separate Mac test played every source frame after a startup Pause by filling its initial queue with silence. This worked with a 1,024-frame lead on the tested virtual output. [Startup and Resume experiment](../../evidence/coreaudio/startup-pause-20261128/silent-prime.json)
+On a supported same-rate Mac System output, you can pause immediately after seeking. Resume starts at the next source frame and keeps the configured volume ramp. A separate recording of the default player matched all 65,536 frames across a mid-track Pause. [Packaged Mac playback test](../../evidence/desktop/macos-callback-preview-20261128/package.json)
+
+Open **Signal** to see whether the output uses the Core Audio callback. A saved Balanced profile can use it. An explicit Low Latency profile keeps its frame ceiling. If the output needs rate conversion, playback uses AudioQueue. Exact Pause on that route remains open. [Profile comparison](../../evidence/coreaudio/startup-pause-20261128/named-profile-owner.json)
 
 If Pause takes effect but the listener cannot confirm it, choose **Check Pause**. A [Mac virtual-output test](../../evidence/desktop/mac-listener-pause-recovery-20261128.json) recovered the original request, kept the playlist visible and resumed playback.
 
@@ -424,7 +426,7 @@ Do not create another output owner, credential store, transport, requirement cat
 
 On November 28, Doctor Biz chose a quiet, exact Pause and Resume after a Mac seek. The standard player may start with silence. Preserve explicit Low Latency limits. [Actual player experiment](../../evidence/coreaudio/startup-pause-20261128/owner-silent-prime.json)
 
-The current AudioQueue can lose the exact cutoff once music reaches the Mac. A standalone render callback paused at frame 8,192 and resumed at the next frame. All 32,768 recorded frames matched. Integrate and verify this behavior in the player before closing PLAY-02 or AC-09. [Mac callback recording](../../evidence/coreaudio/startup-pause-20261128/callback-pause.json)
+The standard same-rate player now uses the tested output callback. To extend exact Pause to mixed rates, retain the macOS converter and pause its device-rate output. Three independent virtual recordings preserved all 48,000 converted frames in the standalone trial. PLAY-02 and AC-09 stay partial pending verification in the mixed-rate player. [Mac callback recordings](../../evidence/coreaudio/startup-pause-20261128/callback-pause.json)
 
 Doctor Biz approved these boundaries on November 26, 2026.
 

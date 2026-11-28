@@ -295,6 +295,7 @@
       "verification_status": "partial",
       "evidence": [
         "evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "evidence/desktop/macos-callback-preview-20261128/package.json",
         "evidence/coreaudio/startup-pause-20261128/same-rate-owner.json",
         "evidence/coreaudio/startup-pause-20261128/observation.json",
         "crates/earph-engine/tests/service_playback.rs",
@@ -2379,6 +2380,7 @@
       "status": "partial",
       "evidence": [
         "evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "evidence/desktop/macos-callback-preview-20261128/package.json",
         "evidence/coreaudio/startup-pause-20261128/same-rate-owner.json",
         "evidence/coreaudio/startup-pause-20261128/observation.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
