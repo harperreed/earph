@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "product_commit": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60509559,
+    "sha256": "986ff30917fa638b11fe2f87426b7dd46ca18b44505b7ef31d1e7885f7536414",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "attachment": "Earph-Native-macOS-arm64-986ff309.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "strict_app_and_all_four_executables_verified": true
+  },
+  "model_tests": {
+    "platform": "macOS arm64",
+    "passed": 4,
+    "scope": "Pause stayed accepted after the owner declined to reconcile a busy request. A pending uncertain request preserved its original bytes and preceding error. A new owner kept its own state."
+  },
+  "recipient": {
+    "source": "Launch Services opened the freshly extracted listener. The test verified its bundled engine executable and lock in a private runtime.",
+    "local_controls": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "queue_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "natural_end": {
+      "route": "private 48 kHz virtual output",
+      "input_frames": 96000,
+      "max_submitted_frames": 96000,
+      "playing_unmuted": true,
+      "final_transport": "idle",
+      "final_muted": true,
+      "final_session_empty": true,
+      "explicit_stop_sent": false
+    },
+    "short_track_control": "The bundled CLI started a generated stereo WAV through the extracted GUI owner. Independent status polling observed natural EOF."
+  },
+  "native_checks": [
+    "Timeline",
+    "Native profile creation, reconnect and silent launch output selection",
+    "Listener view and failed-file reason",
+    "Live owner Signal and closed source",
+    "Playback, seek, pause, resume, next and Stop",
+    "Legacy operator compile and link"
+  ],
+  "test_environment": "The first native UI check hit a macOS Vision compute error. The successful checks used accurate OCR revision 1 with a CPU compute device on the same test window. The test reader runs separately from the shipped listener.",
+  "scope": "All playback used a private 48 kHz virtual output. Physical output and DAC presentation remain unmeasured."
+}
