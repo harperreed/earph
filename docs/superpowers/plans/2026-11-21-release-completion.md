@@ -9,10 +9,11 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a9f95989.zip) uses standard SwiftUI controls.
-The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-live-signal-20261128/empty-launch.json). Open **Output** to change it before adding music.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-67bd8af0.zip) uses standard SwiftUI controls.
+The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-profiles-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
+Open **Profiles** beside **Signal** to create a listening profile. The [Mac listener saved Evening and reloaded it](../../evidence/desktop/macos-listener-profiles-20261128/gui-acceptance.json). The [extracted preview](../../evidence/desktop/macos-native-profiles-20261128/package.json) also passed playback and queue restore. [Playing window](../../evidence/desktop/macos-native-profiles-20261128/listener-playing.png)
 
 The native app keeps playlist rows visible during volume and transport changes. Relaunch restores the playlist muted and preserves the saved output.
 The native Signal popover displayed the playing track, its decoded format, and the Core Audio client and device formats. [Signal during virtual playback](../../evidence/desktop/macos-native-live-signal-20261128/listener-signal.png) · [Packaged Mac checks](../../evidence/desktop/macos-native-live-signal-20261128/verification.json)

@@ -1,0 +1,136 @@
+{
+  "verified_utc": "2026-11-28T02:10:27.437475+00:00",
+  "product_commit": "df090b08eede97410c9e39d55081eb1a8b48775c",
+  "platform": {
+    "architecture": "arm64",
+    "macos": "27.2.1",
+    "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+    "rust": "rustc 1.98.1 (48a229cea 2026-09-01)"
+  },
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 58790513,
+    "sha256": "67bd8af0f4f457b2724ea10e62580afc8aaa39afe8a827bc5a90d5dcb5d88155",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0"
+  },
+  "signed_executables": [
+    {
+      "name": "earph",
+      "sha256": "bbb629ac35dcd661397289dd28c77bd6c804ae495a6ff6effdf4b0ec5d78b762",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    },
+    {
+      "name": "earph-credential-helper",
+      "sha256": "45fff9a8d8db20082e87ee98732657a905f0534fdbd4256732f90f196432399f",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    },
+    {
+      "name": "earph-engine",
+      "sha256": "6c0a34fb1d1337db525e854adc91e9a008b77c96e99bca6fddfb55d01e0e4cc9",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    },
+    {
+      "name": "earph-native",
+      "sha256": "b1e8815d746b7f1f3ad4d4a3685e5d8814a46308752e985fcf7870ff8e6deafc",
+      "architecture": "arm64",
+      "macho_minimum_macos": "26.0",
+      "ad_hoc_signature": true,
+      "system_dynamic_libraries_only": true
+    }
+  ],
+  "strict_signatures_verified_after_unzip": true,
+  "bundle_contents": {
+    "only_expected_members": true,
+    "notices": [
+      "Cargo.lock",
+      "LICENSE",
+      "SENDSPIN-SPEC-LICENSE.md",
+      "SOURCE-INSTRUCTIONS.txt",
+      "THIRD_PARTY_NOTICES.txt",
+      "dependency-lock.json"
+    ],
+    "verified_mpl_archives": 15
+  },
+  "native_checks": {
+    "listener-timeline": "PASS listener timeline uses the audible source clock and bounds seeks to the active local track",
+    "listener-actions": "PASS listener opens Profiles, creates a saved profile, refreshes its catalog and returns to playback\nPASS native launch discovery, silent default selection and restored output settings",
+    "listener-view": "PASS listener shows the recorded track, native controls and a failed file’s reason",
+    "listener-signal": "PASS real owner signal path and closed-source presentation",
+    "listener-playback": "PASS listener loaded an album, chose the virtual output, played, sought, paused, resumed, advanced, stopped, removed a playlist row and quit"
+  },
+  "legacy_operator": "PASS legacy operator compiled and linked against the frozen library",
+  "launch_services": {
+    "saved_virtual_route_before_launch": true,
+    "launch_services": true,
+    "signed_bundle_child_verified": true,
+    "separate_default": "~/.earph-native",
+    "queue_restored": 2,
+    "fresh_owner_after_reopen": true,
+    "quit_reaped_engine": true
+  },
+  "initial_and_restored_state": [
+    {
+      "transport": "paused",
+      "muted": true,
+      "source": null,
+      "output_consented": false,
+      "session_id": null,
+      "output_present": true
+    },
+    {
+      "transport": "paused",
+      "muted": true,
+      "source": null,
+      "output_consented": false,
+      "session_id": null,
+      "output_present": true
+    }
+  ],
+  "recipient_playback": {
+    "saved_virtual_route_before_launch": true,
+    "launch_services": true,
+    "explicit_private_runtime": true,
+    "source_matched_window_used_packaged_owner": true,
+    "virtual_output_only": true,
+    "actions": [
+      "add folder",
+      "choose output",
+      "play",
+      "set volume to -42.5 dB",
+      "seek",
+      "pause",
+      "resume",
+      "next",
+      "stop",
+      "remove nonplaying row; both audio files retained"
+    ],
+    "quit_reaped_engine": true
+  },
+  "screenshot": {
+    "file": "listener-playing.png",
+    "bytes": 28162,
+    "sha256": "9981ab41f2f690bbe66a965297c3e20be69624e1736425f220e2ed406a132fe0",
+    "source": "Window owned by the source-matched SwiftUI test, attached to the engine started by the extracted app.",
+    "size_points": [
+      520,
+      560
+    ]
+  },
+  "route_setup": "Before each GUI launch its private runtime was seeded with the same verified virtual device. The packaged app preserved the saved route. Fresh system-default selection is a distinct native integration test.",
+  "audio": "Two generated 32-second, stereo 48 kHz silence files with public track metadata. The check selected an idle Core Audio virtual device and sought Night Ferry to PCM frame 384000. No physical output played.",
+  "limitations": [
+    "Ad-hoc signature. Developer ID, notarization and quarantined downloads were not tested.",
+    "The virtual route reported no audible source position. The timeline displayed the measured duration and unknown elapsed time.",
+    "The test dispatched native clicks inside its own window. It exercised album intake and output choice through the production controller. A separate Launch Services check opened and quit the extracted app."
+  ]
+}

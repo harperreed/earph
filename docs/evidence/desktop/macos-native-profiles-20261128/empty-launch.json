@@ -1,0 +1,18 @@
+{
+  "started_at": "2026-11-28T02:10:27.802450+00:00",
+  "finished_at": "2026-11-28T02:10:29.755779+00:00",
+  "package_sha256": "67bd8af0f4f457b2724ea10e62580afc8aaa39afe8a827bc5a90d5dcb5d88155",
+  "engine_sha256": "6c0a34fb1d1337db525e854adc91e9a008b77c96e99bca6fddfb55d01e0e4cc9",
+  "new_private_runtime": true,
+  "launch_services": true,
+  "signed_bundle_child_verified": true,
+  "system_default_uid_matched_before_and_after": true,
+  "source": null,
+  "queue_entries": 0,
+  "transport": "idle",
+  "muted": true,
+  "output_consented": true,
+  "output_backend": "core_audio",
+  "output_route": "system",
+  "closed_app_and_child": true
+}
