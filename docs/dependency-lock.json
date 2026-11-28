@@ -6139,7 +6139,11 @@
     },
     {
       "features": [
+        "AUComponent",
+        "AudioComponent",
+        "AudioOutputUnit",
         "AudioQueue",
+        "AudioUnitProperties",
         "alloc",
         "bitflags",
         "objc2-core-audio-types",
@@ -6262,6 +6266,7 @@
     {
       "features": [
         "AudioHardware",
+        "HostTime",
         "alloc",
         "objc2-core-audio-types",
         "std"
