@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T01:05:54.065Z",
-  "headline": "Switching USB outputs kept the same song playing in a Linux test.",
-  "focus": "In a virtual machine, one explicit choice switched playback to a newly connected DAC. The capture missed 240 frames (5 ms). Unplugging the active DAC stopped playback, muted the output and reported OUTPUT_FAULT.",
-  "summary": "Offline WAV, AIFF and FLAC playback matched all 26,112 expected bytes with zero IP connection attempts. The local diagnostic export matched its redacted preview.",
+  "updated_at": "2026-11-28T01:23:25.460Z",
+  "headline": "Two hours of Mac playback returned every frame on a virtual output.",
+  "focus": "All 345,888,768 indexed stereo frames came back in order, with none changed, missing or repeated. The signal spanned 7,206.016 seconds. The capture clock had no gaps or overlaps, and the virtual driver reported zero overruns.",
+  "summary": "The playback worker missed one deadline. Core Audio did not expose an underrun count. Physical listening and latency checks remain open. The current Mac download remains available while its replacement builds.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and release checks",
-      "detail": "Linux 26bbecc passed 2,420 Rust results, 26 Sendspin CLI cases and 18 owner cases. The two installer interruption tests ran separately in disposable guests. Saved artifacts verify 18/59 requirements and 15/41 scenarios. The catalog lists 36/59 and 25/41 passing. All 534 pinned source archives matched. Six unsafe filter changes were refused. Physical DAC joins and VoiceOver remain open."
+      "detail": "A saved listening setup survived restart. Clipping counts matched the captured samples. Two compatible tracks through FIR matched all 8,457 reference frames. An incompatible successor stopped playback. Saved artifacts verify 22/59 requirements and 15/41 scenarios. The catalog lists 36/59 and 25/41 passing."
     },
     {
       "title": "The compact player passed its first-listen checks",
@@ -1855,7 +1855,7 @@
   "pending": [
     {
       "title": "Playback timing through a physical output remains open",
-      "detail": "The two-hour Mac virtual run and its dropout result are pending. At one hour Earph had submitted 172,863,488 frames with one worker deadline miss. The next Native download is pending. Physical latency and independent clocks still need measurements."
+      "detail": "The virtual Mac recording covers the tested route. Physical timing, independent device clocks, DAC joins and VoiceOver still need checks. In a separate Linux guest, switching USB outputs interrupted the track for 5 ms."
     },
     {
       "title": "Physical storage power loss and existing installations still need qualification",
