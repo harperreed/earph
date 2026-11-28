@@ -58,5 +58,19 @@
     "The rendered Mac listener showed eight input frames and eleven output frames for the public graph."
   ],
   "limits": "This fixed offline test reproduces its own digital output. Reproduction of the owner session stays incomplete. No device, private track, or user-authored graph ran in this test.",
-  "linux_test_storage": "A direct run reported a storage error while binding the test owner on shared temporary storage. The same binary passed under the private disk-backed test runner. The first failure did not retain a system error number."
+  "linux_test_storage": "A direct run reported a storage error while binding the test owner on shared temporary storage. The same binary passed under the private disk-backed test runner. The first failure did not retain a system error number.",
+  "mac_to_linux_reviewed_export": {
+    "status": "pass",
+    "export_bytes": 4671,
+    "export_sha256": "4ea1c9b574f50115a3b90cd105dbf9d04fef1c9228438344fd7e4dd0fb670fd8",
+    "mac_commit": "c79394b04becb9111822be555e905f14abb2df6f",
+    "linux_commit": "2d6bb5983df0e60dbefbe320035828f9c05aa990",
+    "mac_target": "aarch64-apple-darwin",
+    "linux_target": "x86_64-unknown-linux-gnu",
+    "source_frames": 8,
+    "capture_frames": 11,
+    "capture_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+    "empty_before_and_after": true,
+    "method": "A fresh Linux owner accepted the signed Mac engine’s public result. The exported file matched the preview and its manifest. The Linux engine replayed the command from the export and produced the identical capture."
+  }
 }

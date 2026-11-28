@@ -32,5 +32,36 @@
     "The recovery button appears for the current owner's uncertain Pause and disappears after the result.",
     "An applied Pause and a replaced owner do not offer recovery. A mismatched owner cannot supply cached queue rows."
   ],
-  "limits": "This is a controlled lost reply on a virtual output. The intermittent Pause in the earlier ZIP had no retained trace establishing its cause."
+  "limits": "This is a controlled lost reply on a virtual output. The intermittent Pause in the earlier ZIP had no retained trace establishing its cause.",
+  "signed_package": {
+    "product_commit": "c79394b04becb9111822be555e905f14abb2df6f",
+    "verified_utc": "2026-11-28T03:57:32.589357+00:00",
+    "architecture": "arm64",
+    "tested_macos": "27.2.1",
+    "minimum_macos": "26.0",
+    "signature": "ad hoc",
+    "signatures_verified_after_extraction": true,
+    "bytes": 59240385,
+    "sha256": "43f61f9ab60580bc9bab21414bb452012f84d4e4817555b1ff78b691ab394f63",
+    "lost_reply": {
+      "status": "pass",
+      "virtual_only": true,
+      "first_owner_reply": "accepted",
+      "last_owner_reply": "applied",
+      "pause_request_frames": 2,
+      "distinct_pause_requests": 1,
+      "same_request_bytes": true,
+      "resumed_and_advanced": true
+    },
+    "native_suites_passed": [
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "reviewed_export_bytes": 4492,
+    "reviewed_export_sha256": "5187dca0fdc07817dc9d009d972b12f274d2cdf53da9e3ca9b93a610dcdd4338",
+    "test_runner": "The recipient action test initially looked for its fixture relative to the remote home. The same binary passed from its source directory against the same extracted engine."
+  }
 }
