@@ -135,6 +135,29 @@ Dir.mktmpdir('ep-obs-', '/tmp') do |private_dir|
         fresh if fresh['transport'] == 'playing' && fresh.dig('playback','submitted_frames') > first_count
       end
       raise 'Session changed during observer hold' unless during['session_id'] == before['session_id']
+      # Pace the virtual capture across the worker's one-second CPU window before requesting metrics.
+      12.times do
+        sleep 0.1
+        read_to.call(captured.bytesize + 8192)
+      end
+      measurement = query.call(envelope.call('metrics.get')).fetch('result').fetch('value').fetch('report')
+      cut = measurement.fetch('cut')
+      unless cut.fetch('epochs') == during.fetch('epochs') && cut.fetch('graph_epoch') == during.fetch('graph_epoch')
+        raise 'The metrics belong to a different source or graph'
+      end
+      %w[underruns deadline_misses queue_depth_frames backend_delay_frames cpu_load].each do |name|
+        value = measurement.fetch(name).fetch('value')
+        raise "Missing or invalid live #{name}" unless value.is_a?(Numeric) && value.finite? && value >= 0
+      end
+      clipping = measurement.fetch('saturation_count')
+      raise 'A direct PCM route has no graph clipping observation' unless clipping.fetch('value').nil? && clipping.fetch('unavailable_reason') == 'not_observed'
+      at_measurement = state.call.fetch('playback').fetch('submitted_frames')
+      read_to.call(captured.bytesize + 65_536)
+      following = until_ready do
+        sample = state.call
+        sample if sample.dig('playback','submitted_frames') > at_measurement
+      end
+      raise 'Playback changed during the metrics read' unless following.fetch('session_id') == during.fetch('session_id')
       kotlin.puts('release')
       reply_line = line(kotlin)
       raise 'Missing retained reply' unless reply_line.start_with?('reply ')
@@ -148,6 +171,8 @@ Dir.mktmpdir('ep-obs-', '/tmp') do |private_dir|
       File.binwrite(File.join(out, 'held-reply.json'), bytes)
       outcome = {sdk_version:version.delete_prefix('ready '), page_events:report['events'].size,
                  page_after:initial_cut, held_reply_sha256:Digest::SHA256.hexdigest(bytes),
+                 metrics_during_hold:measurement, submitted_at_metrics:at_measurement,
+                 submitted_after_metrics:following.dig('playback','submitted_frames'),
                  submitted_before:first_count, submitted_while_held:during.dig('playback','submitted_frames'),
                  pcm_bytes_while_held:captured.bytesize - capture_start}
     end

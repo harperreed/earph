@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "evidence_id": "metrics-with-held-observer-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "OBS-03"
+  ],
+  "acceptance_ids": [],
+  "requirements": {
+    "OBS-03": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "fixture_sha256": "e6a1707d8c273703edd8bb131c1cb5512f168501f5fd651bf8b0d2d69b2215a5",
+  "graph_sha256": null,
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file over null",
+    "device_identity": "Private FIFO output",
+    "physical_output": false
+  },
+  "harness_version": "scripts/check-foreign-observer at 39e06c059f9f2e95e8a1950e1020a33d307c9312",
+  "command": "scripts/check-foreign-observer ENGINE UNPACKED_SDK KOTLINC JNA_JAR NEW_OUTPUT_DIRECTORY",
+  "started_at": "2026-11-28T02:15:45Z",
+  "finished_at": "2026-11-28T02:19:14Z",
+  "expected_result": "Measure worker load, underruns, misses, queue depth and backend delay on the active source and graph. The playback worker must progress while another client holds a reply and an independent reader inspects metrics.",
+  "observed_result": {
+    "status": "pass",
+    "metrics_during_hold": {
+      "backend_delay_frames": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      },
+      "cpu_load": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0.09475216116794521
+      },
+      "cut": {
+        "device_epoch": 1,
+        "epochs": {
+          "session": 1,
+          "stream": 0
+        },
+        "event_sequence": 127,
+        "graph_epoch": 0,
+        "monotonic_ns": 1483649368,
+        "revision": 9
+      },
+      "deadline_misses": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      },
+      "input_peak": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0.0078125
+      },
+      "output_peak": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0.0078125
+      },
+      "queue_depth_frames": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      },
+      "saturation_count": {
+        "scope": "graph_processing_since_reset",
+        "unavailable_reason": "not_observed",
+        "value": null
+      },
+      "schema_version": 1,
+      "underruns": {
+        "scope": "last_playback_observation",
+        "unavailable_reason": null,
+        "value": 0
+      }
+    },
+    "after_metrics_read": {
+      "submitted_frames_before": 82176,
+      "submitted_frames_after": 85376
+    },
+    "complete_capture_frames": 196608,
+    "differing_bytes": 0,
+    "processing_boundary": "Direct PCM reported no graph clipping observation. The linked live filtered graph reported 1,200 protective saturations, with separate graph and stream epochs."
+  },
+  "artifacts": [
+    {
+      "path": "observations.zip",
+      "sha256": "50220c5bed05eb276e5bed2cb5476d45e3db6bf38a44f823bb6e64221faac398",
+      "bytes": 17925
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../active-pcm-metrics-linux-20261126.json",
+      "sha256": "ee306100e7cac83080a18a65fccf77dd490578a9c5d98fb056abf301fca2bcb1",
+      "bytes": 7981
+    },
+    {
+      "path": "../native-signal-replay-20261127/signal-path-comparison.json",
+      "sha256": "db1d5ca3679081d25b643879f6bd380e5491d9174bbf38f2ac2227fa5e67dff8",
+      "bytes": 9115
+    },
+    {
+      "path": "../../dsp/ac32-macos-20261128/endurance.json",
+      "sha256": "706598810ed418a51fa158df894c84bc5953a3c3c8baba612fbe7ce593b8cbbd",
+      "bytes": 5580
+    }
+  ],
+  "limitations": [
+    "The measured queue and delay belong to the private ALSA output. On Core Audio, unsupported hardware counts remain unknown. The worker CPU field first becomes available after a complete measurement window.",
+    "The first trials expected a clipping tally on direct PCM or requested metrics before the CPU observation was ready. Polling then hit the diagnostic budget. Pacing the captured audio for a full window allowed one metrics read during playback."
+  ]
+}
