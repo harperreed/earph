@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T04:23:58.362Z",
-  "headline": "Reviewed playback reports now pass on Mac and Linux.",
-  "focus": "Export a report from the File menu. Adding a test is optional and starts off each time.",
-  "summary": "During Linux playback, Earph exported the reviewed Mac test with both environments recorded. Linux reproduced all 11 output frames exactly. The release count is 37/59 requirements and 25/41 scenarios.",
+  "updated_at": "2026-11-28T04:47:52.782Z",
+  "headline": "The Linux player can pair with Music Assistant using a one-time code.",
+  "focus": "Mac pairing checks are underway. The current Mac download includes the reviewed playback report.",
+  "summary": "The Linux window displayed a six-digit code for Music Assistant’s player setup. Earph cleared the code after pairing and found the saved server in its keyring. Release checks stand at 37/59 requirements and 25/41 scenarios.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -1829,7 +1829,7 @@
     },
     {
       "title": "First-run desktop controls (T13)",
-      "detail": "Both desktop windows show terminal commands for first-time Music Assistant pairing. The Linux packaged window journey is running against a pre-paired server. The full packaged Mac correction and recovery journey remains open."
+      "detail": "First-time pairing passed in the Linux window with Music Assistant 2.10.12. The packaged Mac pairing, correction and recovery checks are still open."
     },
     {
       "title": "Music Assistant over UPnP on Mac (T14)",
@@ -1868,6 +1868,10 @@
   ],
   "activity": [
     {
+      "title": "One-time pairing passed in the Linux window",
+      "detail": "Earlier builds showed terminal steps. The Linux window now pairs directly. Music Assistant saved a record for the correct code. Canceling, entering a wrong code or letting it expire left the server unpaired."
+    },
+    {
       "title": "Mac preview passed five native suites and recovered a lost Pause",
       "detail": "The extracted signed app kept its queue and resumed playback. Replaying the Mac test on Linux produced 11 identical output frames from eight input frames."
     },
@@ -1882,10 +1886,6 @@
     {
       "title": "The compact Mac player reached first-listen testing",
       "detail": "The current download stays available while the team tests the smaller window with a fresh player and an album. The release totals remain 35 of 59 requirements and 25 of 41 scenarios."
-    },
-    {
-      "title": "Both desktops now explain first-time Music Assistant pairing",
-      "detail": "The new build shows how to pair through the packaged terminal player and find the saved server afterward. The downloadable Mac preview predates this guide."
     },
     {
       "title": "Speaker playback confirmed on the Mac preview",
