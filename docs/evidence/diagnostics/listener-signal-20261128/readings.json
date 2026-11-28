@@ -1,0 +1,128 @@
+{
+  "direct": {
+    "captured_input_sha256": "614badab21ef7ec7c20267bd3b65cc9d82ea5f784c60379306faf93680acbbf4",
+    "visible": [
+      "Source",
+      "Local file \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Processing",
+      "No DSP graph configured",
+      "Output",
+      "ALSA client \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Device format",
+      "Unknown",
+      "> Technical details"
+    ]
+  },
+  "ended-flac": {
+    "captured_input_sha256": "0ac962b4ac8bfee1d53175cf9b5ed767ee6db70a53f0f1b84fefa21d5fd35097",
+    "visible": [
+      "Source",
+      "Sendspin \u2022 Received: Unknown",
+      "Original recording: Unknown",
+      "Processingi",
+      "No DSP graph configured",
+      "Output",
+      "Output stream \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Device tormati",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  },
+  "fixed": {
+    "captured_input_sha256": "bc28f35918f8b52b47e72c442e4fa1caf7152f4512e2be446a411ba287c36d92",
+    "visible": [
+      "Source",
+      "Local file \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Processing",
+      "Float conversion \u2192 Equalizer \u2192 Delay \u2192 Gain \u2192",
+      "Bounded filter tail \u2192 Software volume \u2192 Quantization",
+      "Calculated delay: 3 frames",
+      "Output",
+      "ALSA client \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Device format",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  },
+  "flac": {
+    "captured_input_sha256": "b85dd0eee05424f4aaeabb3366da08bd12c476cb23d3726029623fe7d2c70596",
+    "visible": [
+      "Source",
+      "Sendspin \u2022 Received: 48000 Hz \u2022 Stereo \u2022 Signed",
+      "16-bit",
+      "Original recording: Unknown",
+      "rrocessing",
+      "No DSP graph configured",
+      "Output",
+      "Output stream \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Device tormati",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  },
+  "mixed": {
+    "captured_input_sha256": "ece96da3ace17bb29aa9786511d077ca49b5ed6437e6cae76e320a49141952b1",
+    "visible": [
+      "Source",
+      "Local file \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Processing",
+      "Float conversion \u2192 Sample-rate conversion \u2192",
+      "Sample-rate conversion \u2192 Equalizer \u2192 Delay \u2192 Gain",
+      "\u2192 Bounded filter tail \u2192 Software volume \u2192",
+      "Quantization",
+      "Total graph delay unknown",
+      "Output",
+      "ALSA client \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Device format",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  },
+  "reconnected-idle": {
+    "captured_input_sha256": "03aaf8ca1bb3ad48089f97a802a243929ece80bef59332a9998b2ab578f8780b",
+    "visible": [
+      "Source",
+      "Sendspin \u2022 No current stream reading",
+      "rrocessing",
+      "No DSP graph configured",
+      "Output",
+      "Output format unknown",
+      "Device tormati",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  },
+  "retired": {
+    "captured_input_sha256": "bde7e0581336888c8d5fda7e84ef3000d4113fd180c945dcf05bd97ec69e6405",
+    "visible": [
+      "Source",
+      "No active source",
+      "rrocessing",
+      "No active processing reading",
+      "Output",
+      "No active output reading",
+      "Device tormati",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  },
+  "saturated": {
+    "captured_input_sha256": "e16d09533a7257253752d3c03fd4443049ce8feff6b4d53ef061ba43fbdbfc2c",
+    "visible": [
+      "Source",
+      "Sendspin \u2022 Received: 48000 Hz \u2022 Stereo \u2022 Signed",
+      "16-bit",
+      "Original recording: Unknown",
+      "Processingi",
+      "Float conversion \u2192 FIR filter \u2192 Software volume \u2192",
+      "Quantization",
+      "Calculated delay: 256 frames",
+      "Clipping detected",
+      "Output",
+      "Output stream \u2022 48000 Hz \u2022 Stereo \u2022 Signed 16-bit",
+      "Device tormati",
+      "Unknown",
+      "\u203a Technical details"
+    ]
+  }
+}
