@@ -36,6 +36,7 @@ struct ListenerActionsTests {
         do {
             try checkOutput(store, uid: uid)
             try checkProfileWindow(store)
+            try checkOwnerRecovery(store)
         } catch {
             try close(store)
             throw error
@@ -76,6 +77,31 @@ struct ListenerActionsTests {
         try pressVisibleControl("Done", in: editor, window: sheet)
         _ = try wait(store) { _ in window.attachedSheet == nil }
         print("PASS listener opens Profiles, creates a saved profile, refreshes its catalog and returns to playback")
+    }
+
+    @MainActor
+    static func checkOwnerRecovery(_ store: ControllerStore) throws {
+        let original = try wait(store) { $0.flag("connected") && $0.root["host"]["kind"].string == "owned_running" }
+        let hosting = NSHostingView(rootView: ListenerView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        let quit = Process()
+        quit.executableURL = URL(fileURLWithPath: store.executable).deletingLastPathComponent().appendingPathComponent("earph")
+        quit.arguments = ["--runtime", store.runtime, "quit"]
+        quit.standardOutput = FileHandle.nullDevice
+        try quit.run()
+        _ = try wait(store) { _ in !quit.isRunning }
+        try require(quit.terminationStatus == 0, "The test-owned engine must accept Quit.")
+        _ = try wait(store) { !$0.flag("connected") && !$0.flag("busy") }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        try pressVisibleControl("Reconnect", in: hosting, window: window)
+        let recovered = try wait(store) { $0.flag("queue_edit_available") && $0.state["owner_id"] != original.state["owner_id"] }
+        try require(recovered.state["muted"].bool && recovered.state["session_id"] == .null,
+                    "Reconnect must restore a silent, idle engine.")
+        print("PASS visible listener reconnects its private engine")
     }
 
     static func checkStartupOutput() throws {

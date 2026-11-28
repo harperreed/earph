@@ -112,6 +112,9 @@ struct ListenerPanel: View {
                 }
             }
             Spacer(minLength: 0)
+            if snapshot != nil, !actions.flag("connected"), !actions.flag("busy") {
+                Button("Reconnect") { store.reconnect() }
+            }
         }
     }
 

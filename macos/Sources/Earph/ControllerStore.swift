@@ -18,6 +18,7 @@ final class ControllerStore: ObservableObject {
     private var driver: ControllerDriver!
     private var closing = false
     private var shutdownRequested = false
+    private var reconnectAfterDisconnect = false
     private var closeCallbacks: [() -> Void] = []
     private var pendingFiles: [URL] = []
     private var pendingFileOwner: JSONValue = .null
@@ -75,6 +76,14 @@ final class ControllerStore: ObservableObject {
             send("attach", fields: ["runtime": .string(runtime)])
         } else {
             send("launch", fields: ["runtime": .string(runtime), "executable": .string(executable)])
+        }
+    }
+    func reconnect() {
+        guard !closing, !flag("connected"), !flag("busy"), !reconnectAfterDisconnect else { return }
+        if flag("attached") {
+            reconnectAfterDisconnect = send("disconnect")
+        } else {
+            connectAutomatically()
         }
     }
     func selectTrack(_ id: String?, owner: JSONValue) {
@@ -186,6 +195,14 @@ final class ControllerStore: ObservableObject {
                 profileDraftLoadCount &+= 1
             } else if completion.kind == "profile_draft_reset" {
                 loadedProfileDraft = .null
+            }
+        }
+        if reconnectAfterDisconnect {
+            if completed.contains(where: { $0.kind == "disconnect" }), flag("attached") {
+                reconnectAfterDisconnect = false
+            } else if !flag("attached"), !flag("busy") {
+                reconnectAfterDisconnect = false
+                connectAutomatically()
             }
         }
         if closing && flag("ready_to_close") {
