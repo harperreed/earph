@@ -68,6 +68,11 @@ To package the native build, run:
 scripts/package-macos-listener --build "$PWD/target/native-listener" --output "$PWD/target/Earph-Native.zip"
 ```
 
+The preview ZIP carries its dependency inventory, license notices, and original MPL source archives in the app’s Resources folder.
+The matching source revision carries the CycloneDX bill of materials.
+For installation and rollback testing, build the separate [schema-2 native package](../docs/native-packaging.md).
+The [pairing preview inventory](../docs/evidence/packaging/macos-pairing-preview-20261128/qualification.json) identifies the files and code examined in that download.
+
 Omit `--listener` from the build command to build the full desktop controller.
 
 Run the native control contract without the Engine:
