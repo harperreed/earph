@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T02:22:23.937Z",
-  "headline": "Signal showed all 1,200 clipped samples the player measured.",
+  "updated_at": "2026-11-28T02:23:34.871Z",
+  "headline": "Signal showed “Clipping detected” when the engine counted 1,200 clipped samples.",
   "focus": "Reading playback metrics while music played left every captured frame unchanged. Two independent UPnP controllers worked with Earph. After reconnecting to Music Assistant, Earph played only fresh audio.",
   "summary": "The release verifier and catalog now agree on 36/59 requirements and 24/41 scenarios. The previous scenario count was 25. The server converted the source before sending it, so a format change on the Sendspin connection still needs a test.",
   "task_states": {
