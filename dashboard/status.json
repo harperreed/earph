@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T06:00:18.638Z",
+  "updated_at": "2026-11-28T06:13:07.501Z",
   "headline": "Linux now keeps Stop and Mute in place during Resume.",
-  "focus": "All 13 tested mouse and accessibility actions stopped the intended session. The full Linux check is running.",
+  "focus": "Linux passed its workspace check and both installer tests. The Bluetooth track-change count is still open.",
   "summary": "38 of 59 release requirements and 26 of 41 scenarios pass, including desktop controls, Music Assistant playback, profiles and recovery.",
   "task_states": {
     "T01": "done",
@@ -1869,7 +1869,7 @@
   "activity": [
     {
       "title": "Linux Stop works across Resume",
-      "detail": "All 13 tested clicks and accessibility actions stopped the right session. No more audio frames followed. Both downloads also explain missing tracks."
+      "detail": "All 13 mouse or accessibility actions stopped playback with no more frames. Linux also passed 2,462 Rust tests, with 31 ignored."
     },
     {
       "title": "Desktop parity passed on Mac and Linux",
