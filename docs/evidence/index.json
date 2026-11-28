@@ -199,6 +199,14 @@
     ],
     "ARCH-05": [
       {
+        "record": "docs/evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/foundation/verification.json",
         "scope": "scoped"
       },
@@ -3150,6 +3158,14 @@
       }
     ],
     "AC-05": [
+      {
+        "record": "docs/evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
+        "scope": "scoped"
+      },
       {
         "record": "docs/evidence/foundation/verification.json",
         "scope": "scoped"

@@ -136,6 +136,8 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
+        "evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
         "evidence/foundation/verification.json",
         "evidence/dsp/verification-20261118.json",
         "evidence/dsp/linux-prepared-dsp-cpu-verification-20261118.json",
@@ -2215,6 +2217,8 @@
       ],
       "status": "partial",
       "evidence": [
+        "evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
+        "evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
         "evidence/foundation/verification.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
