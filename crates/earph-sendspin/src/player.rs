@@ -346,9 +346,6 @@ fn check_timestamp(value: i64) -> Result<(), PlayerError> {
     }
     Ok(())
 }
-fn validate_audio(frame: PlayerAudioFrame<'_>) -> Result<usize, PlayerError> {
-    validate_audio_for_format(frame, StreamFormat::PCM)
-}
 fn validate_audio_for_format(
     frame: PlayerAudioFrame<'_>,
     format: StreamFormat,

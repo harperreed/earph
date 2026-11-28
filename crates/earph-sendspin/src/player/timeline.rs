@@ -277,6 +277,7 @@ impl PcmStorage {
     fn decode(
         &mut self,
         payload: &[u8],
+        format: StreamFormat,
         available_frames: usize,
     ) -> Result<(Option<Vec<i16>>, usize), PlayerError> {
         if payload.is_empty() {
@@ -309,12 +310,7 @@ impl PcmStorage {
                 );
                 Ok((Some(samples), bytes))
             }
-            Self::Renderer(frames) => {
-                for &[l0, l1, r0, r1] in payload.as_chunks::<4>().0 {
-                    frames.push_back([i16::from_le_bytes([l0, l1]), i16::from_le_bytes([r0, r1])]);
-                }
-                Ok((None, payload.len()))
-            }
+            Self::Renderer(arena) => Ok((None, renderer::append(arena, format, payload)?)),
         }
     }
 }
@@ -432,6 +428,9 @@ impl PlayerTimeline {
                 ..
             } => {
                 check_timestamp(server_transmitted_us)?;
+                if format != StreamFormat::PCM && matches!(self.pcm, PcmStorage::Owned(_)) {
+                    return Err(PlayerError::UnsupportedFormat);
+                }
                 let revision = self
                     .format_revision
                     .checked_add(1)
@@ -451,11 +450,12 @@ impl PlayerTimeline {
                 Ok(TimelineAction::Started)
             }
             PlayerEvent::Audio { frame, arrival } => {
-                validate_audio(frame)?;
+                let format = self.format.unwrap_or(StreamFormat::PCM);
+                let frames = validate_audio_for_format(frame, format)?;
                 if !self.active {
                     return Err(PlayerError::InactiveStream);
                 }
-                self.admit(frame, arrival, accept_audio)
+                self.admit(frame, format, frames, arrival, accept_audio)
             }
             PlayerEvent::Clear {
                 server_transmitted_us,
@@ -493,10 +493,11 @@ impl PlayerTimeline {
     fn admit(
         &mut self,
         frame: PlayerAudioFrame<'_>,
+        format: StreamFormat,
+        frames: usize,
         arrival: ReceiveStamp,
         accept: bool,
     ) -> Result<TimelineAction, PlayerError> {
-        let frames = validate_audio(frame)?;
         let wire_bytes = frame.payload.len() + 13;
         let mut position = ServerPosition::new(frame.server_timestamp_us, 0)?;
         if frames > 0
@@ -542,18 +543,24 @@ impl PlayerTimeline {
         let payload = if retained_frames == 0 {
             &[]
         } else {
-            &frame.payload[trimmed_frames * 4..]
+            &frame.payload[trimmed_frames * format.bytes_per_frame()..]
         };
-        let (samples, allocation_bytes) = self
-            .pcm
-            .decode(payload, self.limits.decoded_frames - usage.allocated_frames)?;
-        let allocation_frames = allocation_bytes.div_ceil(4);
+        let (samples, allocation_bytes) = self.pcm.decode(
+            payload,
+            format,
+            self.limits.decoded_frames - usage.allocated_frames,
+        )?;
+        let allocation_frames = if samples.is_some() {
+            allocation_bytes.div_ceil(4)
+        } else {
+            retained_frames
+        };
         let pending = (retained_frames > 0).then_some(PcmChunk {
             timeline_id: self.timeline_id,
             id,
             binding: self.binding,
             generation: self.generation,
-            format: self.format.expect("active stream has format"),
+            format,
             format_revision: self.format_revision,
             timestamp: frame.server_timestamp_us,
             original_frames: frames,
@@ -621,11 +628,11 @@ impl PlayerTimeline {
         if entry.pending.is_some() || entry.allocation_bytes == 0 {
             return Err(PlayerError::UnknownChunk);
         }
-        entry.allocation_bytes = 0;
+        let allocation_bytes = std::mem::take(&mut entry.allocation_bytes);
         entry.allocation_frames = 0;
         match &mut self.pcm {
-            PcmStorage::Renderer(frames) => {
-                frames.drain(..chunk.frames());
+            PcmStorage::Renderer(arena) => {
+                arena.drain(..allocation_bytes / size_of::<[i16; 2]>());
             }
             PcmStorage::Owned(spares) => {
                 if entry.valid
@@ -722,7 +729,7 @@ impl PlayerTimeline {
                 .filter(|entry| entry.allocation_frames > 0)
                 .map(|entry| {
                     (
-                        entry.allocation_frames,
+                        entry.allocation_bytes / size_of::<[i16; 2]>(),
                         entry.pending.is_none() || !matches(entry),
                     )
                 });
