@@ -822,6 +822,7 @@ fn action_required(command: &Command, source: Option<SourceKind>) -> bool {
             } | Command::Stop
                 | Command::Pause
                 | Command::GraphCommit { .. }
+                | Command::ProfilesApply { .. }
                 | Command::OwnerShutdown
                 | Command::Mute { .. }
                 | Command::VolumeSet { .. }

@@ -571,30 +571,19 @@ fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphD
         if snapshot.source != Some(application.source) {
             return Err(STALE.into());
         }
-        if snapshot
-            .observation
-            .pcm()
-            .and_then(|p| p.backend.as_ref())
-            .is_none()
-        {
-            return Err(EngineError::new(
-                ErrorCode::DeviceUnavailable,
-                "profile preparation requires an observed open backend",
-            )
-            .into());
+        let backend = match application.source {
+            earph_core::control::SourceKind::Sendspin => {
+                sendspin.as_ref().map(|input| input.backend.as_ref())
+            }
+            _ => snapshot.observation.pcm().and_then(|p| p.backend.as_ref()),
         }
+        .ok_or(EngineError::new(
+            ErrorCode::DeviceUnavailable,
+            "profile preparation requires an observed open backend",
+        ))?;
         if snapshot.output.as_ref().is_none_or(|o| {
             o.volume_mode != application.volume_mode || o.fidelity != application.fidelity
-        }) || application.device_identity_sha256
-            != snapshot
-                .observation
-                .pcm()
-                .and_then(|p| p.backend.as_ref())
-                .and_then(|b| {
-                    (b.backend == earph_core::control::OutputBackend::CoreAudio)
-                        .then_some(b.device_identity_sha256)
-                        .flatten()
-                })
+        }) || application.device_identity_sha256 != backend.core_audio_identity()
             || application.software_gain_db
                 != snapshot
                     .software_gain_db
@@ -655,6 +644,13 @@ fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphD
             playback_facts(snapshot)?
         };
     let native = requested_native_format(source, output, request, playback_backend.as_ref())?;
+    if sendspin.is_some() && native != source {
+        return Err(EngineError::new(
+            ErrorCode::FormatUnsupported,
+            "this profile would change the live Sendspin output format",
+        )
+        .into());
+    }
     if let Some(backend) = &playback_backend
         && (backend.backend != output.backend
             || std::iter::once(&backend.client_format)

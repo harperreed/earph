@@ -66,6 +66,16 @@ impl From<ProfileObjectHash> for String {
 #[serde(rename_all = "snake_case")]
 pub enum ProfileSourcePolicy {
     LocalFile,
+    Sendspin,
+}
+
+impl ProfileSourcePolicy {
+    pub fn source_kind(self) -> crate::control::SourceKind {
+        match self {
+            Self::LocalFile => crate::control::SourceKind::LocalFile,
+            Self::Sendspin => crate::control::SourceKind::Sendspin,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

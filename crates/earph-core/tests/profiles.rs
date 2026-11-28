@@ -56,6 +56,16 @@ fn profile_roundtrip_preserves_listening_intent_without_output_authority() {
 }
 
 #[test]
+fn named_profiles_preserve_the_explicit_playback_source() {
+    let mut value = document();
+    for source in ["local_file", "sendspin"] {
+        value["source_policy"] = json!(source);
+        let profile = parse(&value).unwrap();
+        assert_eq!(serde_json::to_value(profile).unwrap(), value);
+    }
+}
+
+#[test]
 fn profile_schema_and_bounds_reject_unsupported_or_unbounded_intent() {
     for (field, value, code) in [
         ("schema_version", json!(2), ErrorCode::CapabilityUnsupported),

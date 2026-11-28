@@ -52,21 +52,24 @@ enum InstalledSourceObservation {
         total_frames: u64,
     },
     Network(crate::network_source::NetworkPlaybackObservation),
-    Sendspin(PcmFormat),
+    Sendspin {
+        format: PcmFormat,
+        backend: Arc<BackendObservation>,
+    },
 }
 impl InstalledSourceObservation {
     fn format(&self) -> PcmFormat {
         match self {
             Self::Local { observation, .. } => observation.format,
             Self::Network(p) => p.format,
-            Self::Sendspin(format) => *format,
+            Self::Sendspin { format, .. } => *format,
         }
     }
     fn backend(&self) -> Option<&BackendObservation> {
         match self {
             Self::Local { observation, .. } => observation.backend.as_ref(),
             Self::Network(p) => p.backend.as_ref(),
-            Self::Sendspin(_) => None,
+            Self::Sendspin { backend, .. } => Some(backend),
         }
     }
 }
@@ -213,7 +216,7 @@ impl Session {
     pub fn submit_graph(&mut self, command: CommandEnvelope, now_ns: u64) -> Receipt {
         self.submit_with_graph_effects(command, now_ns, |_| Err(STATE), |_| Ok(()))
     }
-    fn current_source_format(&self) -> Option<PcmFormat> {
+    pub(super) fn current_source_format(&self) -> Option<PcmFormat> {
         match self.state.source {
             Some(SourceKind::LocalFile) => self.state.observation.pcm().map(|p| p.format),
             Some(SourceKind::HttpFlac) => self.state.observation.network().map(|p| p.format),
@@ -694,10 +697,29 @@ impl Session {
             if preview.profile_application != job.request.profile_application {
                 return Err(STALE.into());
             }
-            if preview.profile_application.is_some()
-                && preview.backend != self.state.observation.pcm().and_then(|p| p.backend.clone())
-            {
-                return Err(STALE.into());
+            if let Some(application) = &preview.profile_application {
+                let backend = preview.backend.as_ref().ok_or(STALE)?;
+                let matches = match application.source {
+                    // The worker fences the full Sendspin backend and stream generation through installation.
+                    SourceKind::Sendspin => {
+                        self.state
+                            .output
+                            .as_ref()
+                            .is_some_and(|o| o.backend == backend.backend)
+                            && self.current_source_format() == Some(preview.source_format)
+                            && backend.core_audio_identity() == application.device_identity_sha256
+                    }
+                    _ => {
+                        self.state
+                            .observation
+                            .pcm()
+                            .and_then(|p| p.backend.as_ref())
+                            == Some(backend)
+                    }
+                };
+                if !matches {
+                    return Err(STALE.into());
+                }
             }
             let application = if let Some(application) = &job.request.profile_application {
                 let current = self
@@ -860,7 +882,10 @@ impl Session {
             ack.epochs,
             ack.graph_hash,
             ack.activation_frame,
-            InstalledSourceObservation::Sendspin(ack.format),
+            InstalledSourceObservation::Sendspin {
+                format: ack.format,
+                backend: ack.backend,
+            },
             now_ns,
             persist,
         )
@@ -941,9 +966,8 @@ impl Session {
                     device_epoch: p.device_epoch,
                 })
             }
-            InstalledSourceObservation::Local { .. } | InstalledSourceObservation::Sendspin(_) => {
-                None
-            }
+            InstalledSourceObservation::Local { .. }
+            | InstalledSourceObservation::Sendspin { .. } => None,
         };
         let id = &request_id;
         let hash = graph_hash.as_str();
@@ -984,11 +1008,9 @@ impl Session {
                     return Err(error);
                 }
             }
-            let observed_identity = installed.backend().and_then(|backend| {
-                (backend.backend == OutputBackend::CoreAudio)
-                    .then_some(backend.device_identity_sha256)
-                    .flatten()
-            });
+            let observed_identity = installed
+                .backend()
+                .and_then(BackendObservation::core_audio_identity);
             let valid = self
                 .profile_application_binding(&application.profile)
                 .is_ok_and(|current| current == *application)
@@ -1077,7 +1099,7 @@ impl Session {
         };
         staged.state.muted = true;
         match installed {
-            InstalledSourceObservation::Sendspin(_) => {
+            InstalledSourceObservation::Sendspin { .. } => {
                 staged.state.transport = TransportState::Playing;
             }
             InstalledSourceObservation::Local { observation, .. } => {

@@ -223,6 +223,10 @@ Preparation refuses a graph when its delay and the device delay would exceed the
 The existing stream keeps playing after this refusal.
 For an active graph, `metrics.get` reports the quantizer saturation count since its latest reset.
 `signal_path.get` reports protective saturation when that count is positive.
+To switch named profiles, choose one saved for Sendspin and prepare and apply it on the current output.
+After a successful switch, approve that output for the selected profile and unmute.
+A frame limit below the filter delay leaves the current profile playing.
+Profiles with the same filter request the same server lead even when their frame limits differ.
 A reconnect mutes the session. Prepare and commit the saved filter against the new stream before unmuting.
 Between chunks, idle silence carries the delayed samples through the filter.
 A server stream end cancels pending audio and clears filter history immediately.

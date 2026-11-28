@@ -301,6 +301,8 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     settings: Settings,
     handle: SendspinHandle,
     observer: SendspinObserver,
+    /// Transport payload, decoded PCM and the fixed timeline queues.
+    source_bytes: u64,
     clock: C,
     flags: Flags,
     state: PlayerState,
@@ -443,14 +445,23 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         // The schedule writes each chunk earlier by the applied device latency,
         // so the server must send it that much earlier.
         let state = Self::player_state(&*output, 0, &stage)?;
+        let observer = handle.observer();
+        let decoded = format.storage_bytes(MAX_DECODED_FRAMES as u64)?;
+        let source_bytes = observer
+            .transport_payload_limit()
+            .checked_add(decoded)
+            .and_then(|n| n.checked_add(reducer.timeline.metadata_capacity_bytes()))
+            .ok_or(BUDGET)? as u64;
+        let retained_audio_bytes = Self::retained_audio_bytes(
+            source_bytes,
+            &*output,
+            format,
+            config.period_frames.into(),
+        )?;
         let retained = settings
             .snapshot
             .profile_storage_bytes
-            .checked_add(output.audio_storage_bytes()?)
-            .and_then(|n| {
-                n.checked_add(format.storage_bytes(MAX_DECODED_FRAMES as u64).ok()? as u64)
-            })
-            .and_then(|n| n.checked_add(reducer.timeline.metadata_capacity_bytes() as u64))
+            .checked_add(retained_audio_bytes)
             .ok_or(BUDGET)?;
         MemoryBudget::default().admit(usize::try_from(retained).map_err(|_| BUDGET)?)?;
         let period = PcmBlock::prepare(
@@ -460,6 +471,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             MemoryBudget::default(),
         )?;
         let published = SendspinSourceObservation {
+            retained_audio_bytes: Some(retained_audio_bytes),
             server_volume: stage.volume().get(),
             server_muted: stage.muted(),
             ..SendspinSourceObservation::new(SendspinTransportPhase::Preparing, 0)
@@ -472,7 +484,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         };
         emit(events, Event::Sendspin(event))?;
         Ok(Self {
-            observer: handle.observer(),
+            observer,
+            source_bytes,
             handle,
             clock,
             flags,
@@ -520,6 +533,31 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             settings,
         })
     }
+    fn retained_audio_bytes(
+        source_bytes: u64,
+        output: &dyn Output,
+        format: PcmFormat,
+        period_frames: u64,
+    ) -> Result<u64, EngineError> {
+        let native = output.audio_storage_bytes()?;
+        let period = format.storage_bytes(period_frames)? as u64;
+        source_bytes
+            .checked_add(native)
+            .and_then(|n| n.checked_add(period))
+            .ok_or(BUDGET)
+    }
+
+    fn refresh_backend(&mut self) -> Result<(), EngineError> {
+        self.backend = self.output.observation().map(Arc::new);
+        self.published.retained_audio_bytes = Some(Self::retained_audio_bytes(
+            self.source_bytes,
+            &*self.output,
+            self.period.header().format,
+            self.period.capacity_frames() as u64,
+        )?);
+        Ok(())
+    }
+
     fn event(&self, error: Option<ErrorCode>) -> SendspinSourceEvent {
         SendspinSourceEvent {
             epochs: self.connection_epochs,
@@ -551,19 +589,12 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             return Err(GRAPH_SOURCE_CHANGED);
         }
         let format = self.period.header().format;
-        let decoded = format.storage_bytes(MAX_DECODED_FRAMES as u64)?;
-        let source_bytes = self
-            .observer
-            .transport_payload_limit()
-            .checked_add(decoded)
-            .and_then(|n| n.checked_add(self.reducer.timeline.metadata_capacity_bytes()))
-            .ok_or(BUDGET)?;
         Ok(crate::graph::SendspinGraphInput {
             format,
             backend: self.backend.clone()?,
             generation: self.graph_generation.clone(),
             observed_generation: generation,
-            source_bytes: source_bytes as u64,
+            source_bytes: self.source_bytes,
             max_processing_delay_frames: self
                 .device_latency()
                 .0
@@ -650,6 +681,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             source_epochs: self.connection_epochs,
             graph_hash: preview.graph_hash.clone(),
             format: preview.source_format,
+            backend: self.backend.clone()?,
             activation_frame: self.submitted_frames,
         };
         let graph_epoch = settings.snapshot.graph_epoch.checked_add(1).ok_or(BUDGET)?;
@@ -813,6 +845,12 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                     .map(|_| self.period.header().format),
                 SourceFormatUnknown::NoStream,
             ),
+            retained_audio_bytes: self.published.retained_audio_bytes,
+            output_identity_sha256: self
+                .backend
+                .as_ref()
+                .ok()
+                .and_then(|b| b.core_audio_identity()),
             output_format: if phase == SendspinTransportPhase::Closed {
                 SourceFormatFact::unknown(SourceFormatUnknown::NoOutput)
             } else {
@@ -1052,7 +1090,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.output_discarded_frames += held.unwrap_or(0);
         match self.output.discard(self.connection_epochs) {
             Ok(()) => {
-                self.backend = self.output.observation().map(Arc::new);
+                self.refresh_backend()?;
                 self.primed = false;
                 self.pacer.reset();
                 // A reopened output counts its starved frames from zero.
@@ -1105,7 +1143,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         if !self.primed || !self.output.recover(self.connection_epochs)? {
             return Err(error);
         }
-        self.backend = self.output.observation().map(Arc::new);
+        self.refresh_backend()?;
         self.primed = false;
         self.pacer.reset();
         self.underruns += 1;

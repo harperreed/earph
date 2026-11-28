@@ -1073,6 +1073,26 @@ fn switching_latency_modes_preserves_the_correction_and_refuses_an_impossible_li
     graph["nodes"][1]["kind"] = json!({"kind":"convolution","asset":asset});
     let intent = json!({"graph":graph,
         "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}});
+    let mut restricted = headphones_draft();
+    restricted["source_policy"] = json!("sendspin");
+    let save = ctl.document(
+        json!({"method":"profiles.create","id":"stream-only",
+        "draft":restricted, "graph":intent}),
+        None,
+    );
+    let saved = ctl.settled(&save)["receipt"]["result"]["value"].clone();
+    let prepare = ctl.document(
+        json!({"method":"profiles.prepare","id":"stream-only",
+        "expected_profile_revision":1,"profile_sha256":saved["profile_sha256"]}),
+        None,
+    );
+    let refused = ctl.send(&prepare);
+    assert_eq!(refused["receipt"]["status"], "rejected", "{refused}");
+    assert_eq!(
+        refused["receipt"]["error"]["code"], "FIDELITY_POLICY_CONFLICT",
+        "{refused}"
+    );
+    assert!(ctl.state()["configured_profile"].is_null());
     for (id, mode, frames) in [
         ("quality", "quality_focused", 1024),
         ("balanced", "balanced", 512),
