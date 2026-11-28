@@ -1,0 +1,78 @@
+{
+  "frames": 144000,
+  "input_wav_sha256": "e175a22c16ea3dfea9d07502abb481f8aa7e6d54e23fccb65ccac2aa18dedd74",
+  "input_pcm_sha256": "ab9fef3d2c1c3440e03466a93282e63360d6ac17efed7a82ce827c1a3a453495",
+  "capture_sha256": "ab9fef3d2c1c3440e03466a93282e63360d6ac17efed7a82ce827c1a3a453495",
+  "graph": null,
+  "reported_modified": true,
+  "requested_gain_db": 0.0,
+  "startup_ramp_frames": 960,
+  "signal_path": {
+    "cut": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "event_sequence": 32,
+      "graph_epoch": 0,
+      "monotonic_ns": 1374580640,
+      "revision": 9
+    },
+    "observed": {
+      "backend": {
+        "backend": "alsa",
+        "client_format": {
+          "bytes_per_frame": 4,
+          "channels": 2,
+          "interleaved": true,
+          "representation": "signed16",
+          "sample_rate_hz": 48000.0
+        },
+        "device_format": null,
+        "measurement_boundary": "alsa_client_negotiation",
+        "preservation": "unverified"
+      },
+      "modified": true,
+      "playback_format": {
+        "channels": "stereo",
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "protective_alteration": "none",
+      "sample_epochs": null,
+      "sample_monotonic_ns": null
+    },
+    "requested": {
+      "gain_ramp_frames": 960,
+      "graph_configured": false,
+      "hardware_cap_db": null,
+      "muted": false,
+      "output": {
+        "backend": "alsa",
+        "buffer_frames": 1024,
+        "fidelity": "compatible_conversion",
+        "period_frames": 256,
+        "route": "system",
+        "volume_mode": "software"
+      },
+      "software_cap_db": 0.0,
+      "software_gain_db": 0.0,
+      "software_gain_zero": false,
+      "source": "local_file"
+    },
+    "resolved": null,
+    "schema_version": 1,
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ]
+  },
+  "offline": {
+    "unity_s16_exact": true,
+    "received_s16_to_output_s24_gain_db": -6,
+    "compared_channel_samples": 2048,
+    "maximum_error_lsb": 0
+  }
+}

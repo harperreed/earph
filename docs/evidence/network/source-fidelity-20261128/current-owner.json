@@ -1,0 +1,297 @@
+{
+  "running_build": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "f04f596930b58aff90378b9a41d68f8937895614",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": false,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "binaries": [
+    {
+      "path": "earph-engine",
+      "bytes": 103852816,
+      "sha256": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332"
+    },
+    {
+      "path": "earph",
+      "bytes": 110537552,
+      "sha256": "a5f43dd1b38be6d97405e6ee378643d35f1ca774305464d1200c5e218ddb10d2"
+    },
+    {
+      "path": "sendspin-owner",
+      "bytes": 103540712,
+      "sha256": "a403583d4653e2dfb03a93385b76d03c4cf7dc18869272edef5407c8e041b073"
+    }
+  ],
+  "network": "QEMU guest with only loopback, no emulated NIC or sound device. The test peer used a private address on loopback and pre-provisioned synthetic credentials.",
+  "kernel": "7.0.0-44-generic",
+  "owner_case": "applies_a_same_rate_fir_to_scheduled_audio",
+  "result": "pass",
+  "filtered_program_frames_checked": 43200,
+  "sparse_reads": [
+    {
+      "revision": 9,
+      "transport": "playing",
+      "muted": false,
+      "epochs": {
+        "session": 1,
+        "stream": 0
+      },
+      "graph_epoch": 0,
+      "device_epoch": 1,
+      "source": "sendspin",
+      "phase": "streaming",
+      "original_format": {
+        "format": null,
+        "unknown_reason": "not_declared"
+      },
+      "received_format": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "output_format": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "processing": null,
+      "submitted": 2467,
+      "report": {
+        "requested": {
+          "gain_ramp_frames": 0,
+          "graph_configured": false,
+          "hardware_cap_db": null,
+          "muted": false,
+          "output": {
+            "backend": "alsa",
+            "buffer_frames": 1920,
+            "fidelity": "compatible_conversion",
+            "period_frames": 480,
+            "route": "system",
+            "volume_mode": "software"
+          },
+          "software_cap_db": 0.0,
+          "software_gain_db": 0.0,
+          "software_gain_zero": false,
+          "source": "sendspin"
+        },
+        "resolved": null,
+        "observed": null,
+        "unknown_segments": [
+          "upstream_processing",
+          "output_route_internals",
+          "dac_internals"
+        ]
+      }
+    },
+    {
+      "revision": 12,
+      "transport": "playing",
+      "muted": false,
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "graph_epoch": 1,
+      "device_epoch": 1,
+      "source": "sendspin",
+      "phase": "streaming",
+      "original_format": {
+        "format": null,
+        "unknown_reason": "not_declared"
+      },
+      "received_format": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "output_format": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "processing": {
+        "graph_epoch": 1,
+        "saturation_count": 0
+      },
+      "submitted": 27553,
+      "report": {
+        "requested": {
+          "gain_ramp_frames": 0,
+          "graph_configured": true,
+          "hardware_cap_db": null,
+          "muted": false,
+          "output": {
+            "backend": "alsa",
+            "buffer_frames": 1920,
+            "fidelity": "compatible_conversion",
+            "period_frames": 480,
+            "route": "system",
+            "volume_mode": "software"
+          },
+          "software_cap_db": 0.0,
+          "software_gain_db": 0.0,
+          "software_gain_zero": false,
+          "source": "sendspin"
+        },
+        "resolved": {
+          "compiled_nodes": [
+            {
+              "alias": 1,
+              "bypass": false,
+              "format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "gain_linear": null,
+              "implementation_unavailable_reason": null,
+              "implementation_version": "earph-structural-f64-v1",
+              "kind": "input",
+              "path_latency_frames": 0
+            },
+            {
+              "alias": 2,
+              "bypass": false,
+              "format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "gain_linear": null,
+              "implementation_unavailable_reason": null,
+              "implementation_version": "earph-convolution-ola256-radix2-f64-v1",
+              "kind": "convolution",
+              "path_latency_frames": 256
+            },
+            {
+              "alias": 3,
+              "bypass": false,
+              "format": {
+                "channels": "stereo",
+                "representation": "float64",
+                "sample_rate_hz": 48000
+              },
+              "gain_linear": null,
+              "implementation_unavailable_reason": null,
+              "implementation_version": "earph-structural-f64-v1",
+              "kind": "output",
+              "path_latency_frames": 256
+            }
+          ],
+          "conversions": [
+            {
+              "dither": null,
+              "kind": "sample_format",
+              "reason": "float64_graph_processing"
+            },
+            {
+              "dither": "none_by_quantization_policy",
+              "kind": "sample_format",
+              "reason": "integer_native_output"
+            }
+          ],
+          "native_output_format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "nodes_unavailable_reason": null,
+          "preparation_epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "preparation_revision": 9,
+          "preservation": "process_float64",
+          "processing_input_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "processing_output_format": {
+            "channels": "stereo",
+            "representation": "float64",
+            "sample_rate_hz": 48000
+          },
+          "required_headroom_db": 0.0,
+          "source_format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "timing": {
+            "kind": "same_rate",
+            "latency_frames": 256,
+            "sample_rate_hz": 48000,
+            "tail_frames": 256
+          },
+          "transformations": [
+            "integer_to_float64",
+            "convolution",
+            "software_volume",
+            "quantization"
+          ]
+        },
+        "observed": {
+          "backend": null,
+          "modified": true,
+          "playback_format": {
+            "channels": "stereo",
+            "representation": "signed16",
+            "sample_rate_hz": 48000
+          },
+          "protective_alteration": "none",
+          "sample_epochs": null,
+          "sample_monotonic_ns": null
+        },
+        "unknown_segments": [
+          "upstream_processing",
+          "output_route_internals",
+          "dac_internals"
+        ]
+      }
+    }
+  ],
+  "control": "The same case also passed with no external reader. Extra repeated diagnostic reads in two preliminary runs hit the bounded diagnostic receipt budget. The accepted run gathered two identity-matched snapshots and one build preview."
+}

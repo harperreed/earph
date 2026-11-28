@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "evidence_id": "source-transport-output-fidelity-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-04"
+  ],
+  "acceptance_ids": [
+    "AC-18"
+  ],
+  "requirements": {
+    "SRC-04": "pass"
+  },
+  "acceptance": {
+    "AC-18": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "source_dirty": false,
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Linux ALSA file over null plus offline rendering",
+    "device_identity": "Private software file outputs. The guest had only loopback and no emulated audio device.",
+    "physical_output": false
+  },
+  "harness_version": "Earph 0.1.0; authenticated sendspin_owner test, Earph CLI and render-graph; FFmpeg 8.0.1",
+  "started_at": "2026-11-28T01:44:35Z",
+  "finished_at": "2026-11-28T01:54:16Z",
+  "fixture_sha256": [
+    "b64c71bab9871b3990de6b1a03b2b915629bc6dfbd94f75e42c12b3693d66e29",
+    "a5bbd24bed51ef27cadce1dafe9bef27d500ee2842f12db23c80794050973d80",
+    "e175a22c16ea3dfea9d07502abb481f8aa7e6d54e23fccb65ccac2aa18dedd74"
+  ],
+  "graph_sha256": "6ab626b62c966e7221853bd78b043202e706fb7715ce6ec413278789ceb1f56a",
+  "command": [
+    "verify-archives.py <original UPnP run> <original Music Assistant Sendspin run>",
+    "read-guest-owner in the loopback-only software guest",
+    "earph --runtime <private> play <generated WAV> --output <ALSA file> --volume 0 --period 256 --buffer 1024",
+    "verify-offline.py <clean earph-engine>"
+  ],
+  "expected_result": "Keep declared original metadata, received audio and opened output separate. Show actual graph transformations and label upstream processing and device internals unknown. Check the before/after GUI and API reports against captured samples.",
+  "observed_result": "The UPnP widget and API kept the original 192 kHz/24-bit declaration separate from received and opened 48 kHz/16-bit PCM before and after gain changed. The 131,072 compared channel samples matched each gain within half a count. The independent Music Assistant run supplied a verified 96 kHz/24-bit FLAC to the server. Earph received 48 kHz/16-bit Sendspin PCM and kept the original unknown. A current owner reproduced that format separation and visibly added convolution and quantization when the FIR became active. The local no-graph path captured 144,000 exact stereo frames. Offline unity and gain runs reproduced both historical byte digests.",
+  "artifacts": [
+    {
+      "path": "archived-exchanges.json",
+      "bytes": 2356,
+      "sha256": "8dc2ca54d345c60d2d4cc47e7b5e89e599a7e0afa2d5f2d444466f2ae34f164c"
+    },
+    {
+      "path": "current-owner.json",
+      "bytes": 8734,
+      "sha256": "bae2f60a6adcabdf3dec0d8191b8ac839822cff499098fa89294a7c878cb9307"
+    },
+    {
+      "path": "local-replay.json",
+      "bytes": 2121,
+      "sha256": "241cdcdb5ca7773c9b9761dbe9d74286cea4e4d3de68496e28f6520e734cbb18"
+    },
+    {
+      "path": "offline-replay.tar.gz",
+      "bytes": 22648,
+      "sha256": "42bdb634feaa4da07ba15d76438563f269874786386e8c2e98c6cc33de3dc613"
+    },
+    {
+      "path": "read-guest-owner",
+      "bytes": 3521,
+      "sha256": "325deb969706ab01b7c27ac2ba484f8dd0bdaf4ab394d4b2bcfc424c45411868"
+    },
+    {
+      "path": "verify-archives.py",
+      "bytes": 7116,
+      "sha256": "b725aed1dae54d9659863ca041c359ec0866901f5759eb21af2e42f165baa0c9"
+    },
+    {
+      "path": "verify-offline.py",
+      "bytes": 2447,
+      "sha256": "f2558336db6915569a797f647d22db7a5a92f118bca41c1ff4b23f96789922f4"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac18-linux-20261124/fidelity-snapshots.json",
+      "bytes": 9774,
+      "sha256": "6158655b750f5c95c8c4273e56ba487f6ec53b0dbba6dd3c0faa16ab844ddb3b"
+    },
+    {
+      "path": "../ac18-linux-20261125/fidelity-snapshots.json",
+      "bytes": 11392,
+      "sha256": "384da877d6973b5eef5c0ed2ece56bdfe622c2804511aa41cfb27fce48863b01"
+    },
+    {
+      "path": "../ac16-linux-20261126/sendspin-transcript.json",
+      "bytes": 11558,
+      "sha256": "5647d12b749b8f06d9f3e2ec5e4c3502d5d8335d15fda9046520ab6c436be841"
+    },
+    {
+      "path": "../music-assistant-track-linux-20261121.json",
+      "bytes": 12611,
+      "sha256": "14fcd0e29bc15f3dfeac9a12d3ea4db77bc4f5095556d84fb62f762e3a8167d8"
+    },
+    {
+      "path": "../../desktop/macos-sendspin-signal-20261127/observations.json",
+      "bytes": 4524,
+      "sha256": "03108533c91c28ffefbdd3e9a531b1dd7300b981fca7788f8410ba7d7d647bfc"
+    }
+  ],
+  "limitations": [
+    "The high-rate UPnP GUI/API observations and independent Music Assistant exchanges came from the retained Linux runs. Revalidation reread original media, native GUI trees, service replies and capture files. The current Sendspin fixture used a local synthetic peer with existing test credentials.",
+    "The running owner exposes Sendspin stream formats in state.get. Before graph activation, signal_path.get reported null resolved and observed graphs. After activation it reported conversions through the graph, and both reads kept the physical path unknown.",
+    "The local no-graph capture matched all samples. Its Signal model retained modified=true after the startup gain ramp. Exact client samples do not establish hardware preservation. Dither, network-wide synchronization and other output implementations are outside this run.",
+    "One case without an observer and the sparse observer case passed. Earlier diagnostic polling hit the bounded receipt budget. This is a fidelity check, not a stress qualification."
+  ]
+}
