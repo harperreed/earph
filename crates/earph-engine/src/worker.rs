@@ -1540,10 +1540,19 @@ impl Playback {
             prequantization_peak: self.prequantization_peak,
         })
     }
+    // Command events share the admitted IDs. Replaceable period samples keep their own inline text.
     fn observation(&self, counters: Counters) -> PlaybackObservation {
-        self.pcm_progress(counters).into_observation()
+        self.pcm_progress_with_ids(counters, QueueEntryId::clone)
+            .into_observation()
     }
     fn pcm_progress(&self, counters: Counters) -> PcmProgress {
+        self.pcm_progress_with_ids(counters, |id| id.into())
+    }
+    fn pcm_progress_with_ids<EntryId>(
+        &self,
+        counters: Counters,
+        entry_id: impl Fn(&QueueEntryId) -> EntryId,
+    ) -> PcmProgress<EntryId> {
         let filter_phase = self.pipeline.as_ref().is_some_and(|p| {
             p.preview().transformations.iter().any(|t| {
                 matches!(
@@ -1570,7 +1579,7 @@ impl Playback {
                     .find(|span| position >= span.start)
                     .map(|span| {
                         (
-                            (&span.entry.id).into(),
+                            entry_id(&span.entry.id),
                             span.source_start + position.min(span.end).saturating_sub(span.start),
                         )
                     })
@@ -1584,12 +1593,13 @@ impl Playback {
             consumed_frames: counters.consumed,
             backend_delay_frames: counters.delay,
             consumption_basis: counters.basis,
-            source: (&self
-                .current
-                .local_entry()
-                .expect("local playback observation")
-                .id)
-                .into(),
+            source: entry_id(
+                &self
+                    .current
+                    .local_entry()
+                    .expect("local playback observation")
+                    .id,
+            ),
             source_position: if self
                 .pipeline
                 .as_ref()
@@ -4651,6 +4661,18 @@ pub(crate) mod tests {
                     assert_eq!(delayed.source_entry_id, entries[1].id);
                     assert_eq!(delayed.audible_entry_id.as_ref(), Some(&entries[0].id));
                     assert_eq!(delayed.audible_source_position_frames, Some(23));
+                    let event = playback.observation(counters);
+                    assert!(
+                        std::ptr::eq(event.source_entry_id.as_str(), entries[1].id.as_str()),
+                        "the playback event rebuilt its source queue ID"
+                    );
+                    assert!(
+                        std::ptr::eq(
+                            event.audible_entry_id.as_ref().unwrap().as_str(),
+                            entries[0].id.as_str()
+                        ),
+                        "the playback event rebuilt its audible queue ID"
+                    );
                 }
             }
         }

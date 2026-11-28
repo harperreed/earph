@@ -48,9 +48,9 @@ impl From<&QueueEntryId> for SampledText<128> {
         id.as_str().into()
     }
 }
-impl SampledText<128> {
-    fn into_id(self) -> QueueEntryId {
-        QueueEntryId::new(self.into_string()).expect("sampled an admitted queue ID")
+impl From<SampledText<128>> for QueueEntryId {
+    fn from(text: SampledText<128>) -> Self {
+        Self::new(text.into_string()).expect("sampled an admitted queue ID")
     }
 }
 
@@ -85,11 +85,11 @@ impl ProcessingProgress {
     }
 }
 
-pub(super) struct PcmProgress {
+pub(super) struct PcmProgress<EntryId = SampledText<128>> {
     pub processing: Option<ProcessingProgress>,
-    pub source: SampledText<128>,
+    pub source: EntryId,
     pub source_position: u64,
-    pub audible: Option<(SampledText<128>, u64)>,
+    pub audible: Option<(EntryId, u64)>,
     pub format: PcmFormat,
     pub submitted_frames: u64,
     pub consumed_frames: Option<u64>,
@@ -102,15 +102,15 @@ pub(super) struct PcmProgress {
     pub modified: bool,
     pub backend: BackendObservation,
 }
-impl PcmProgress {
+impl<EntryId: Into<QueueEntryId>> PcmProgress<EntryId> {
     pub(super) fn into_observation(self) -> PlaybackObservation {
         let (audible_entry_id, audible_source_position_frames) = self
             .audible
-            .map(|(id, position)| (id.into_id(), position))
+            .map(|(id, position)| (id.into(), position))
             .unzip();
         PlaybackObservation {
             processing: self.processing.map(ProcessingProgress::into_observation),
-            source_entry_id: self.source.into_id(),
+            source_entry_id: self.source.into(),
             source_position_frames: self.source_position,
             audible_entry_id,
             audible_source_position_frames,
