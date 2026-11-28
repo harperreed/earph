@@ -2,6 +2,7 @@
 // ABOUTME: Bounds commands, prefetches compatible joins, and drops stale work on cancellation.
 use crate::{
     graph::PreparedPipeline,
+    local_decode_budget::{POSITION_HISTORY_BYTES, PositionSpan},
     output::{self, Counters, Output},
     plan::PlanView,
     stream_render::SourceSpan,
@@ -14,7 +15,7 @@ use earph_core::{
     graph_control::{GraphActivationAck, GraphActivationRequest},
     ids::{Epochs, OwnerId, QueueEntryId, RequestId, SessionId},
     network_source::{DeclaredSourceFormat, SourceFormatFact, SourceFormatUnknown},
-    queue::{PreparationStatus, QueueEntry},
+    queue::{LocalQueue, PreparationStatus, QueueEntry},
     session::{
         BackendObservation, LocalPlaybackObservation, PlaybackObservation, PreservationState,
         SessionSnapshot, StreamingReplacementBoundary, StreamingRuntimeObservation, TransportState,
@@ -606,13 +607,6 @@ impl Track {
         self.entry.as_ref().ok_or(FAILED)
     }
 }
-#[derive(Clone)]
-struct Span {
-    entry: Arc<QueueEntry>,
-    start: u64,
-    source_start: u64,
-    end: u64,
-}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RenderPhase {
     Feeding,
@@ -683,7 +677,7 @@ struct Playback {
     gain: GainRamp,
     stream_position: u64,
     source_position: u64,
-    spans: Vec<Span>,
+    spans: Vec<PositionSpan>,
     sequence: u64,
     started: bool,
     cancel: Arc<AtomicBool>,
@@ -748,6 +742,7 @@ impl Playback {
         let base = profile_bytes
             .checked_add(metadata)
             .and_then(|n| n.checked_add(local_decode::STORAGE_BYTES))
+            .and_then(|n| n.checked_add(POSITION_HISTORY_BYTES))
             .ok_or(profile_budget)?;
         MemoryBudget::default().admit(usize::try_from(base).map_err(|_| profile_budget)?)?;
         let epochs = settings.snapshot.epochs;
@@ -815,7 +810,8 @@ impl Playback {
         base: u64,
     ) -> Result<Self, EngineError> {
         let epochs = settings.snapshot.epochs;
-        let format = current.as_ref().ok_or(FAILED)?.file.format();
+        let track = current.as_ref().ok_or(FAILED)?;
+        let format = track.file.format();
         if cancel.load(Ordering::Acquire) {
             return Err(EngineError::new(
                 ErrorCode::OperationCancelled,
@@ -832,7 +828,7 @@ impl Playback {
         progress.native_generation.fetch_add(1, Ordering::AcqRel);
         let gain = GainRamp::new(format)?;
         let declared_format = SourceFormatFact::from_option(
-            match &current.as_ref().ok_or(FAILED)?.file {
+            match &track.file {
                 Reader::Http(source) => earph_network::upnp::declared_source_format(
                     source.context.descriptor.metadata(),
                 ),
@@ -840,6 +836,11 @@ impl Playback {
             },
             SourceFormatUnknown::NotDeclared,
         );
+        let span_capacity = if track.entry.is_some() {
+            LocalQueue::MAX_ENTRIES
+        } else {
+            0
+        };
         let mut playback = Self {
             admitted_bytes: base,
             refused: None,
@@ -875,7 +876,7 @@ impl Playback {
             gain,
             stream_position: 0,
             source_position: 0,
-            spans: Vec::with_capacity(256),
+            spans: Vec::with_capacity(span_capacity),
             sequence: 0,
             started: false,
             cancel,
@@ -890,7 +891,7 @@ impl Playback {
             progress,
         };
         if let Some(entry) = &playback.current.entry {
-            playback.spans.push(Span {
+            playback.spans.push(PositionSpan {
                 entry: entry.clone(),
                 start: 0,
                 source_start: 0,
@@ -1279,7 +1280,7 @@ impl Playback {
         self.phase = RenderPhase::Feeding;
         self.pending_kind = PendingPeriodKind::Source;
         self.spans.clear();
-        self.spans.push(Span {
+        self.spans.push(PositionSpan {
             entry: self.current.local_entry()?.clone(),
             start: 0,
             source_start: source_position,
@@ -2199,7 +2200,7 @@ impl Playback {
                     if let Some(next) = self.next.take() {
                         self.current = next;
                         self.source_position = 0;
-                        self.spans.push(Span {
+                        self.spans.push(PositionSpan {
                             entry: self.current.local_entry()?.clone(),
                             start: self.source_stream_position,
                             source_start: 0,
@@ -4574,6 +4575,37 @@ pub(crate) mod tests {
             Arc::new(Mutex::new(PlanView::default())),
             Arc::default(),
             &events,
+        );
+        assert_eq!(
+            result.err().unwrap().code,
+            ErrorCode::ResourceBudgetExceeded
+        );
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn local_pcm_admits_its_position_history_before_starting_a_decoder() {
+        let (mut settings, queue) = local_source_fixture(1);
+        let entries = queue.snapshot().entries;
+        let source_bytes = PlanView::storage_bytes(&entries, entries.capacity()).unwrap()
+            + size_of::<Playback>()
+            + local_decode::STORAGE_BYTES as usize;
+        let span_bytes = LocalQueue::MAX_ENTRIES * size_of::<PositionSpan>();
+        settings.snapshot.profile_storage_bytes =
+            ((256 << 20) - source_bytes - span_bytes + 1) as u64;
+        let (events, _receiver) = mpsc::sync_channel(32);
+        let mut decoders = None;
+        let result = Playback::prepare(
+            settings,
+            entries,
+            &mut decoders,
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(Mutex::new(PlanView::default())),
+            Arc::default(),
+            &events,
+        );
+        assert!(
+            decoders.is_none(),
+            "over-budget position history started a decoder"
         );
         assert_eq!(
             result.err().unwrap().code,

@@ -223,6 +223,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/coreaudio/ac05-macos-20261128/queue-return.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "scope": "scoped"
       },
@@ -328,6 +332,14 @@
       },
       {
         "record": "docs/evidence/foundation/tagged-pcm-decoder-retirement-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/coreaudio/ac05-macos-20261128/owner-drain-trace.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/local-pcm-position-budget-20261128.json",
         "scope": "scoped"
       },
       {
@@ -1154,6 +1166,10 @@
       },
       {
         "record": "docs/evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
         "scope": "scoped"
       }
     ],
@@ -3143,6 +3159,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/coreaudio/ac05-macos-20261128/queue-return.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "scope": "scoped"
       },
@@ -3252,6 +3272,14 @@
       },
       {
         "record": "docs/evidence/foundation/tagged-pcm-decoder-retirement-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/coreaudio/ac05-macos-20261128/owner-drain-trace.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/foundation/local-pcm-position-budget-20261128.json",
         "scope": "scoped"
       },
       {
@@ -4520,6 +4548,10 @@
       },
       {
         "record": "docs/evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
         "scope": "scoped"
       }
     ],

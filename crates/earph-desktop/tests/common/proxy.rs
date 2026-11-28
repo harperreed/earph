@@ -26,6 +26,7 @@ pub struct Proxy {
     terminal_held: Arc<AtomicBool>,
     hold_state_reply: Arc<AtomicBool>,
     hold_volume_request: Arc<AtomicBool>,
+    drop_reply: Arc<Mutex<Option<&'static str>>>,
     pub entered: Receiver<()>,
     join: Option<JoinHandle<()>>,
 }
@@ -113,8 +114,9 @@ impl Proxy {
         let captured = frames.clone();
         let waiting = gate.clone();
         let retained = runtime.clone();
+        let drop_reply = Arc::new(Mutex::new(drop_method));
+        let dropping = drop_reply.clone();
         let join = thread::spawn(move || {
-            let first_append = Arc::new(AtomicBool::new(drop_method.is_some()));
             let first_capabilities = Arc::new(AtomicBool::new(hold_capabilities));
             let first_queue_reply = Arc::new(AtomicBool::new(hold_queue_reply));
             let accepted_export = Arc::new(Mutex::new(None));
@@ -126,7 +128,7 @@ impl Proxy {
                         let captured = captured.clone();
                         let waiting = waiting.clone();
                         let entered = entered_tx.clone();
-                        let first_append = first_append.clone();
+                        let drop_reply = dropping.clone();
                         let first_capabilities = first_capabilities.clone();
                         let first_queue_reply = first_queue_reply.clone();
                         let accepted_export = accepted_export.clone();
@@ -194,8 +196,7 @@ impl Proxy {
                                     })
                                     .unwrap();
                             }
-                            if Some(method) == drop_method
-                                && first_append.swap(false, Ordering::AcqRel)
+                            if drop_reply.lock().unwrap().take_if(|target| *target == method).is_some()
                             {
                                 if package_recovery && method == "profiles.export" {
                                     let actual: serde_json::Value = serde_json::from_slice(&reply).unwrap();
@@ -246,6 +247,7 @@ impl Proxy {
             terminal_held,
             hold_state_reply,
             hold_volume_request,
+            drop_reply,
             entered,
             join: Some(join),
         }
@@ -257,6 +259,9 @@ impl Proxy {
     pub fn hold_next_guarded_volume(&self) {
         *self.gate.0.lock().unwrap() = false;
         self.hold_volume_request.store(true, Ordering::Release);
+    }
+    pub fn drop_next_reply(&self, method: &'static str) {
+        *self.drop_reply.lock().unwrap() = Some(method);
     }
     pub fn hold_next_state_reply(&self) {
         *self.gate.0.lock().unwrap() = false;

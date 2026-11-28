@@ -142,6 +142,7 @@
         "evidence/dsp/macos-prepared-dsp-cpu-verification-20261118.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
+        "evidence/coreaudio/ac05-macos-20261128/queue-return.json",
         "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
         "evidence/foundation/lifecycle-pressure-linux-20261126.json",
@@ -169,6 +170,8 @@
         "evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
         "evidence/foundation/local-pcm-decoder-handoff-20261126.json",
         "evidence/foundation/tagged-pcm-decoder-retirement-20261128.json",
+        "evidence/coreaudio/ac05-macos-20261128/owner-drain-trace.json",
+        "evidence/foundation/local-pcm-position-budget-20261128.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
@@ -719,7 +722,8 @@
         "evidence/alsa/host-system.json",
         "evidence/alsa/matrix.json",
         "evidence/output/backend-20261124/linux-route-test.json",
-        "evidence/output/pipewire-linux-20261126/linux-route-test.json"
+        "evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json"
       ]
     },
     {
@@ -2213,6 +2217,7 @@
         "evidence/foundation/verification.json",
         "evidence/foundation/compatible-queue-join-linux-20261126.json",
         "evidence/coreaudio/ac05-macos-20261126/allocation-report.json",
+        "evidence/coreaudio/ac05-macos-20261128/queue-return.json",
         "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "evidence/foundation/renderer-progress-pressure-macos-20261126.json",
         "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
@@ -2241,6 +2246,8 @@
         "evidence/foundation/active-pcm-event-pressure-linux-20261126.json",
         "evidence/foundation/local-pcm-decoder-handoff-20261126.json",
         "evidence/foundation/tagged-pcm-decoder-retirement-20261128.json",
+        "evidence/coreaudio/ac05-macos-20261128/owner-drain-trace.json",
+        "evidence/foundation/local-pcm-position-budget-20261128.json",
         "evidence/release/local-decoder-handoff-linux-20261126.json",
         "evidence/foundation/compatible-pcm-render-steps-20261126/verification.json",
         "evidence/foundation/local-pcm-join-ownership-20261126/verification.json",
@@ -2698,7 +2705,8 @@
       "status": "partial",
       "evidence": [
         "evidence/output/backend-20261124/linux-route-test.json",
-        "evidence/output/pipewire-linux-20261126/linux-route-test.json"
+        "evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json"
       ],
       "requirement_ids": [
         "OUT-02"

@@ -216,7 +216,7 @@ impl DsdPlayback {
             .and_then(|n| n.checked_add(header_entries * SHARED_ENTRY_BYTES))
             .and_then(|n| n.checked_add(size_of::<Self>()))
             .ok_or(INVALID)? as u64;
-        let spans = Vec::with_capacity(256);
+        let spans = Vec::with_capacity(LocalQueue::MAX_ENTRIES);
         let budget = settings
             .snapshot
             .profile_storage_bytes
@@ -820,7 +820,7 @@ impl DsdPlayback {
                     if let Some(next) = self.next.take() {
                         let start = self.spans.last().ok_or(INVALID)?.end_frame;
                         let end = start.checked_add(next.total / 16).ok_or(INVALID)?;
-                        if self.spans.len() == 256 {
+                        if self.spans.len() == LocalQueue::MAX_ENTRIES {
                             return Err(EngineError::new(
                                 ErrorCode::ResourceBudgetExceeded,
                                 "DSD entry spans exceed queue capacity",
@@ -970,7 +970,7 @@ mod tests {
             fixture(&[path.clone(), path.clone(), path.clone(), path], "capture");
         let insufficient = PlanView::storage_bytes(&entries, entries.capacity()).unwrap()
             + size_of::<DsdPlayback>()
-            + 256 * size_of::<EntrySpan>()
+            + LocalQueue::MAX_ENTRIES * size_of::<EntrySpan>()
             + DSD_WORKING_BYTES
             + dsd_reader::MAILBOX_BYTES
             + local_decode::STORAGE_BYTES as usize

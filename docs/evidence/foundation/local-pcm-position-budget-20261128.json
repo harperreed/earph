@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "implementation": "f2dd88f9a1a542e64b88d7521b4ba04b7c31277e",
+  "base": "ab5afefee9eac55296f33dcb12cafc0a2e81d495",
+  "environment": "Linux x86_64, private software output",
+  "before": "A local source one byte over the memory limit started its decoder. Graph admission also left the playlist position table uncharged.",
+  "after": "Source and graph admission charge the same fixed position table. A local source one byte over budget now fails before creating its decoder. HTTP streams do not reserve local playlist positions.",
+  "checks": [
+    {
+      "name": "local_pcm_admits_its_position_history_before_starting_a_decoder",
+      "passed": 1,
+      "log_sha256": "5c7fd383000f38d11a38bc512a084951d10193a643f7b7704b75d13389d16e63"
+    },
+    {
+      "name": "graph_service",
+      "passed": 62,
+      "log_sha256": "f1b6b9d489c710c9afcba13ba476b77e9d0de93c9c11d1a3a8c21e88c2c1a1f8"
+    },
+    {
+      "name": "a_rate_change_reconfigures_the_output_and_plays_both_tracks_exactly",
+      "passed": 1,
+      "log_sha256": "26af71397fb45911640e0a35e71114b5a496454a4102fc25e479898c238091fd"
+    }
+  ],
+  "limits": "These checks exercise the declared source and graph budgets. They do not measure whole-process memory or the cost of every audio callback."
+}

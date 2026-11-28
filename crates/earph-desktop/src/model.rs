@@ -140,6 +140,14 @@ impl PresentationModel {
         }
         let record = &mut self.records[index];
         record.in_flight = false;
+        // A busy owner declined this replay before it could look up the original request.
+        if matches!(
+            record.presentation,
+            Presentation::Accepted | Presentation::Uncertain
+        ) && matches!(&completion.outcome, Ok(Reply::OwnerError(error)) if error.error.code == ErrorCode::SourceBusy)
+        {
+            return;
+        }
         record.presentation = match &completion.outcome {
             Err(_) => Presentation::Uncertain,
             Ok(Reply::OwnerError(error))
@@ -439,6 +447,17 @@ mod tests {
             model.pause_ack_pending(),
             "Reconciliation must not make Pause complete"
         );
+        model.observe(Completion {
+            request: pause.clone(),
+            outcome: Ok(busy_reply()),
+        });
+        let record = model.record(&pause.envelope().request_id).unwrap();
+        assert_eq!(record.presentation, Presentation::Accepted);
+        assert!(
+            matches!(&record.outcome, Some(Ok(Reply::Receipt(receipt))) if receipt.status == ReplyStatus::Accepted)
+        );
+        assert!(!record.in_flight);
+        assert!(model.pause_ack_pending());
         observe_core(&mut model, &mut core, pause.clone(), 60);
         assert!(model.pause_ack_pending());
         let state = core.snapshot();
@@ -494,6 +513,11 @@ mod tests {
             Command::State,
         )
         .unwrap()
+    }
+    fn busy_reply() -> Reply {
+        let busy = EngineError::new(ErrorCode::SourceBusy, "local control queue is full");
+        crate::decode_reply(serde_json::to_vec(&serde_json::json!({"error": busy})).unwrap())
+            .unwrap()
     }
     fn settle(client: &mut DesktopClient, id: &RequestId) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -646,12 +670,19 @@ mod tests {
         let error = EngineError::new(ErrorCode::InternalFault, "cannot serialize control receipt");
         let bytes = serde_json::to_vec(&serde_json::json!({"error": error})).unwrap();
         model.observe(Completion {
-            request,
+            request: request.clone(),
             outcome: Ok(crate::decode_reply(bytes).unwrap()),
+        });
+        model.observe(Completion {
+            request,
+            outcome: Ok(busy_reply()),
         });
         let record = model.records.front().unwrap();
         assert_eq!(record.presentation, Presentation::Uncertain);
         assert!(!record.presentation.settled());
         assert_eq!(record.request.bytes(), expected);
+        assert!(
+            matches!(&record.outcome, Some(Ok(Reply::OwnerError(prior))) if prior.error.code == ErrorCode::InternalFault)
+        );
     }
 }

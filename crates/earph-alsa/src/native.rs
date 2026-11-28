@@ -24,6 +24,15 @@ fn check(result: i32, code: ErrorCode, message: &'static str) -> Result<(), Alsa
     }
 }
 
+fn check_open(result: i32, route: Route) -> Result<(), AlsaError> {
+    let message = if result == -libc::EBUSY && route == Route::DirectHardware {
+        "This audio output is busy. Use the shared output or choose another device."
+    } else {
+        "cannot open selected endpoint; check access, availability, and other applications; no fallback attempted"
+    };
+    check(result, ErrorCode::DeviceUnavailable, message)
+}
+
 // All callers pass a library-owned, NUL-terminated string or a null optional field.
 unsafe fn text(pointer: *const c_char) -> String {
     if pointer.is_null() {
@@ -122,7 +131,7 @@ impl Pcm {
                 | sys::SND_PCM_NO_SOFTVOL;
         }
         // SAFETY: Device is a live C string; pointer receives one owned playback handle.
-        check(
+        check_open(
             unsafe {
                 sys::snd_pcm_open(
                     &mut pointer,
@@ -131,8 +140,7 @@ impl Pcm {
                     flags as i32,
                 )
             },
-            ErrorCode::DeviceUnavailable,
-            "cannot open selected endpoint; check access, availability, and other applications; no fallback attempted",
+            request.route,
         )?;
         if pointer.is_null() {
             return Err(AlsaError::new(
@@ -609,4 +617,28 @@ pub fn devices() -> Result<Vec<DeviceHint>, AlsaError> {
     result.sort_by(|a, b| a.device.cmp(&b.device));
     result.dedup_by(|a, b| a.device == b.device);
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_busy_direct_open_explains_how_to_keep_the_shared_output_playing() {
+        let error = check_open(-libc::EBUSY, Route::DirectHardware).unwrap_err();
+        assert_eq!(error.code, ErrorCode::DeviceUnavailable);
+        assert_eq!(error.native_errno, Some(libc::EBUSY));
+        assert_eq!(
+            error.message,
+            "This audio output is busy. Use the shared output or choose another device."
+        );
+        for (result, route) in [
+            (-libc::EACCES, Route::DirectHardware),
+            (-libc::EBUSY, Route::System),
+        ] {
+            let other = check_open(result, route).unwrap_err();
+            assert_ne!(other.message, error.message);
+            assert_eq!(other.native_errno, Some(-result));
+        }
+    }
 }
