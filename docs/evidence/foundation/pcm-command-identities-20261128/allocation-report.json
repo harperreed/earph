@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "baseline": "6911439c754e3c8f94379497a59da28bf1384b0d",
+  "source_commit": "27befcaed47c2c4332484b3e90e695fb37514420",
+  "change": "Local PCM command observations reuse the validated queue IDs belonging to the source and audible entries. The replaceable period sample still uses inline text.",
+  "regression": "With the decoder on track two and the audible cursor on track one, the old source rebuilt the source ID. The new source shares the matching backing bytes of each actual queue entry. The periodic observation still reports the same values.",
+  "probes": {
+    "prepared_controls": {
+      "procedure": "After 256 submitted frames, count Rust heap operations from control dispatch through decoder acknowledgement. The direct playback object excludes the outer worker loop.",
+      "baseline": {
+        "samples": [
+          {
+            "operation": "seek",
+            "allocations": 5,
+            "frees": 8
+          },
+          {
+            "operation": "first_graph",
+            "allocations": 6,
+            "frees": 11
+          },
+          {
+            "operation": "replace_graph",
+            "allocations": 6,
+            "frees": 11
+          }
+        ],
+        "log_sha256": "dfdbfb40d957373a8bb98c51771c7b3d544cc95e0f2e2a8c80da383c0aa7f2d6"
+      },
+      "candidate": {
+        "samples": [
+          {
+            "operation": "seek",
+            "allocations": 1,
+            "frees": 6
+          },
+          {
+            "operation": "first_graph",
+            "allocations": 2,
+            "frees": 9
+          },
+          {
+            "operation": "replace_graph",
+            "allocations": 2,
+            "frees": 9
+          }
+        ],
+        "log_sha256": "4d096ee5727f1be5acc5ad15c9021cf013e5f287265a27d6a4c63dad0ca823ba"
+      }
+    },
+    "command_loop": {
+      "procedure": "Count on the real renderer thread from command dequeue through successful delivery to the host FIFO. The plain worker seeks to frames 17 and 29. Another worker activates and replaces a graph before completing a queued seek to frame 17.",
+      "baseline": {
+        "measure_plain_seek_acknowledgements": {
+          "samples": [
+            {
+              "operation": "seek",
+              "allocations": 11,
+              "frees": 14
+            },
+            {
+              "operation": "seek",
+              "allocations": 11,
+              "frees": 14
+            }
+          ],
+          "log_sha256": "f9d2bcd6466d77235b2f027dbd3b2a38e19ea4ecbab0469e4a0ad388df847789"
+        },
+        "seek_after_a_held_graph_replacement_keeps_its_target_and_acknowledgement_order": {
+          "samples": [
+            {
+              "operation": "graph",
+              "allocations": 13,
+              "frees": 18
+            },
+            {
+              "operation": "graph",
+              "allocations": 13,
+              "frees": 18
+            },
+            {
+              "operation": "seek",
+              "allocations": 12,
+              "frees": 14
+            }
+          ],
+          "log_sha256": "134e22270b088f32b32ae72489ad549924ad0dacfbe71bee47e6d0163d5afcfd"
+        }
+      },
+      "candidate": {
+        "measure_plain_seek_acknowledgements": {
+          "samples": [
+            {
+              "operation": "seek",
+              "allocations": 7,
+              "frees": 12
+            },
+            {
+              "operation": "seek",
+              "allocations": 7,
+              "frees": 12
+            }
+          ],
+          "log_sha256": "1fb762ec302018861a420b3462032c2c6731107234546ef542baa9bf2bdb3916"
+        },
+        "seek_after_a_held_graph_replacement_keeps_its_target_and_acknowledgement_order": {
+          "samples": [
+            {
+              "operation": "graph",
+              "allocations": 9,
+              "frees": 16
+            },
+            {
+              "operation": "graph",
+              "allocations": 9,
+              "frees": 16
+            },
+            {
+              "operation": "seek",
+              "allocations": 8,
+              "frees": 12
+            }
+          ],
+          "log_sha256": "4760f818031fd2e614d833e190e2a9db2ebce46f2b54951774b50facba5f700a"
+        }
+      }
+    }
+  },
+  "limits": [
+    "These are two distinct test setups on a private Linux software output. Counts exclude native allocations, the decoder thread and the host thread.",
+    "The worker still clones settings for its command failure path. Allocation-free control handling and full real-time qualification remain open."
+  ]
+}
