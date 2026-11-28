@@ -1011,7 +1011,7 @@ impl Session {
                         Some(QueryResult::Network(self.network_snapshot()))
                     }
                     Command::SendspinGet {} => {
-                        Some(QueryResult::Sendspin(self.sendspin_snapshot()))
+                        Some(QueryResult::Sendspin(Arc::new(self.sendspin_snapshot())))
                     }
                     Command::SourcesGet {} | Command::SourceStageUri { .. } => {
                         Some(QueryResult::Sources(self.sources.snapshot()))
