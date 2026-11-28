@@ -50,6 +50,10 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- The native Signal panel showed the FIR filter, its delay and clipping when the engine counted 1,200 clipped samples. The same panel cleared old readings after reconnect. [Eight captured signal paths](../../evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json)
+- A Linux diagnostic read reported live worker load, queue depth and deadlines while a Kotlin client held its event page. All 196,608 stereo frames matched the source. [Metrics during playback](../../evidence/diagnostics/metrics-during-observer-20261128/worker-metrics.json)
+- Music Assistant and GUPnP independently controlled playback, subscribed to changes and rediscovered Earph after restart. [UPnP controller runs](../../evidence/network/upnp-two-controllers-20261128/upnp-conformance.json)
+
 - Changing the audio driver or device description made saved capabilities stale. Earph kept the profile and stayed silent until playback was explicitly enabled. [Capability reload checks](../../evidence/output/capability-reload-20261128/capability-provenance.json)
 
 - Local files, UPnP and Sendspin switched in all six directions. Across 792,918 captured stereo frames, the previous source never appeared after the replacement started playing. Its delayed Stop was refused each time. [Source changes and captures](../../evidence/local-playback/three-source-handoffs-20261128/handoff-events.json)
@@ -271,7 +275,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - Four control clients matched 26 results through playback, a graph change, and a named profile change. Swift and Kotlin each recovered the exact receipt after cancelling a wait. [Linux control replay](../../evidence/control/cross-client-replay-20261128/control-transcripts.json)
 - All first-release scenarios now have evidence. The release gate reports the current counts from the catalog.
 - Sendspin queue authority passed SRC-05 and AC-19. Music Assistant retained all three server entries across leave and rejoin. Earph kept the selected local entry. Linux GUI and CLI Next and Seek changed the server queue. [Server observations](../../evidence/network/ac19-linux-20261126/queue-authority-events.json)
-- The pinned Sendspin player passed SRC-02 and AC-16 with Music Assistant 2.10.12. Earph discovered the server, paired explicitly and played WAV and FLAC sources through its advertised PCM format. After reconnect, the capture contained silence followed by the new track. [Discovery and playback](../../evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json)
+- The pinned player passed SRC-02 with Music Assistant 2.10.12. Music Assistant converted WAV and FLAC sources to Earph’s advertised stereo 48 kHz, 16-bit PCM. After reconnect, the capture contained silence followed by the new track. AC-16 still needs a change in negotiated stream format. [Discovery and playback](../../evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json)
 - Both desktops can join an already configured server from idle. The Linux GUI joined, left and rejoined Music Assistant. The Mac GUI showed the owner's refusal when no server was configured. Packaged first-run setup remains open. [Linux playback](../../evidence/desktop/configured-sendspin-join-linux-20261126.json) · [Mac owner response](../../evidence/desktop/configured-sendspin-join-macos-20261126.json)
 - The [shared-runtime GUI and CLI test](../../evidence/local-playback/ac03-linux-20261124/owner-lifecycle.json) passed. The competing host attached to the existing owner. The [cross-runtime regression](../../evidence/local-playback/ac03-linux-20261124/endpoint-reservation.json) now passes. One owner kept the private output and its rival reported `SOURCE_BUSY`. ARCH-03 passed.
 - [Queue recovery](../../evidence/local-playback/ac09-linux-20261124/recovery-authorization.json) passed. A restored owner required matching consent and a separate Start before opening output.
@@ -622,9 +626,9 @@ No requirement moved to `pass`.
 A requirement with software evidence and a physical gate stays `partial`; the table names its gate.
 The catalog value `blocked` stays unused, because every gated requirement also has recorded software evidence.
 
-### Counts
+### Counts at the initial catalog review
 
-The catalog holds 59 first-release requirements. Only `ARCH-06` is complete, before and after.
+At that review, only `ARCH-06` had a complete record. The [live progress page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view) reports current results.
 
 | Implementation status | Before | After |
 |---|---|---|
