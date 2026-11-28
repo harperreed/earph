@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-e9d82793.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-986ff309.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -23,7 +23,7 @@ Each code works once and expires within two minutes. If it expires, click **Pair
 After Earph confirms the pairing, choose **Start Engine with paired server**. If prompted, stop the idle engine first.
 Choose an output and click **Join configured Sendspin server**. Earph shows **Server playback** when connected. [Mac pairing and join](../../evidence/desktop/macos-receipt-replay-preview-20261128/package.json) · [Linux pairing and expiry](../../evidence/desktop/receipt-recovery-preview-linux-20261128.json)
 When a track starts, open **Signal** to see its received format. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
-The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-91038afb.tar.gz) uses the same code and saves the pairing in your desktop keyring.
+The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
 The Linux window keeps **Mute** and **Stop** above changing status messages. Mouse clicks and accessibility actions stopped the selected session during Resume. [Linux Stop checks](../../evidence/desktop/recipient-stable-stop-linux-20261128.json)
 
