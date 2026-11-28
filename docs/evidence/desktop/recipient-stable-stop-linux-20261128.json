@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "Linux package qualification of the Stop control during Resume.",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commit": "65d9957c05f7842b8e17d08b392f7e06d67f567f",
+  "package": {
+    "target": "x86_64-unknown-linux-gnu",
+    "build_profile": "debug",
+    "compiler": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "source_cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+    "archive": {
+      "file": "Earph-Linux-x86_64-91038afb.tar.gz",
+      "byte_length": 50964704,
+      "sha256": "ebb9de1bb1f4b943fdcb9900dbadf4ea62649390637144cfffdb14a4ebfc3648"
+    },
+    "manifest": {
+      "file": "package.json",
+      "byte_length": 8010,
+      "sha256": "91038afb9c23c1e0c895924e70330566b1b21e2bb5f07578d514361d0fac99cd"
+    },
+    "files_verified": 29,
+    "signing": "unsigned",
+    "desktop": {
+      "path": "bin/earph-desktop",
+      "byte_length": 96284056,
+      "sha256": "c5be8b3ee99b7ee4a7c92c7af47d78b33cdd6c169807356968a8ead149e55f0c"
+    }
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 x86_64",
+    "display_image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "display": "Private Xvfb and AT-SPI",
+    "output": "ALSA file output over null",
+    "network": false,
+    "shared_desktop": false,
+    "physical_output": false
+  },
+  "predecessor": {
+    "source_commit": "9e9e18004749b25df2e690e50eee403326e25782",
+    "archive_sha256": "00d5f77763c9df49522323144419184596f7f83742cf460a6f72d2e11e6e40b0",
+    "sanitized_observations_sha256": "6de6936fced8b16ccbd92f21e008152a249aa0789e03c1931c9633eaf194fea7",
+    "completed_gestures": 20,
+    "by_gesture": {
+      "immediate": {
+        "stopped": 5,
+        "natural_eof": 3
+      },
+      "visible": {
+        "stopped": 4
+      },
+      "cached-immediate": {
+        "natural_eof": 3
+      },
+      "pointer": {
+        "stopped": 1,
+        "natural_eof": 2
+      },
+      "held-pointer": {
+        "natural_eof": 2
+      }
+    },
+    "observed": "The foreground message moved Stop from y=78 to y=96 and back while replacing its accessibility object. Two held mouse presses missed the original button on release. In all ten missed gestures the owner received no Stop. The same track and session reached frame 4,608,000 at natural EOF.",
+    "exclusion": "Twenty Stop gestures completed. An additional intended cycle ended during its preparatory seek when the owner reported “the worker could not claim this track change”. It produced no Stop gesture and is excluded."
+  },
+  "procedure": [
+    "Extract the archive. Verify its manifest, all file sizes, hashes and Unix modes. Start its owner and GUI on a private Xvfb display with an ALSA file output over null.",
+    "Use the Queue and Output controls to approve the software output and play the synthetic stereo track at −12 dB. Pause and resume. The first complete window also verified absent-file recovery and paused seek to frame 48,000.",
+    "For the held mouse test, press the center of Stop while the foreground message is visible. Hold through the change from Resuming playback to Playing. Release at the same coordinates.",
+    "For cached accessibility, keep the live Stop object acquired before Resume. Activate that object after the owner resumes. For fresh accessibility, find Stop again and activate it directly.",
+    "For ordinary mouse input, click the current Stop center after the owner reports playback. For the settled control, wait for Playing and then activate Stop.",
+    "Observe Stop and Mute through AT-SPI and control requests through a same-user relay. The relay forwards unchanged bytes. Use separate read-only state queries and compare the capture file size after Stop."
+  ],
+  "result": {
+    "completed_windows": 2,
+    "qualified_stop_clicks": 13,
+    "stable_stop_screen_bounds_xywh": [
+      62,
+      32,
+      42,
+      20
+    ],
+    "stable_mute_screen_bounds_xywh": [
+      8,
+      32,
+      46,
+      20
+    ],
+    "owner_receipts_per_gesture": "One session-bound state preflight applied. The owner accepted and applied one matching Stop request for the same session.",
+    "final_state_per_gesture": "Idle and muted with no source, session or active queue entry. The PCM capture size stayed constant for 350 milliseconds.",
+    "input_duration": "egui 0.37.0 uses an 800 ms maximum click duration. The timed run synchronized the press and release with the private X server. It includes a stationary 1.15-second settled hold and then a short click.",
+    "initial_unmeasured_miss": {
+      "trace_sha256": "fb33694bbd4cb9a3c06924efa331503388db44fc34f69a34c6dcf3fb6871a21f",
+      "observation": "One additional initial held gesture kept the same target but sent no Stop. The observer made several reads before release. Its exact press duration and terminal source frame were not recorded. The timing controls below characterize that limitation."
+    },
+    "other_fixture_runs": [
+      {
+        "trial": "trial-03",
+        "observation": "Waiting for Playing extended a measured hold beyond the maximum click duration. The fixture ended at its timing assertion.",
+        "press_ms_range": [
+          1316.63,
+          1318.12
+        ]
+      },
+      {
+        "trial": "trial-04",
+        "observation": "The fixture timed out selecting its output. It issued no Stop gesture under test."
+      },
+      {
+        "trial": "trial-05",
+        "observation": "The foreground message cleared before the timed gesture began. It issued no Stop gesture under test."
+      }
+    ],
+    "observations": {
+      "trial-01": {
+        "sanitized_trace_sha256": "dcc398fd1b165e9ad04b753747148a9158c68bb41a1b49c993805e4fb430407a",
+        "gestures": [
+          {
+            "gesture": "held-pointer",
+            "session": 2,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 276480,
+            "stopped_capture_bytes": 1827328,
+            "pressed_across_resume": true,
+            "window_at_mouse_down": [
+              "Resuming playback"
+            ]
+          },
+          {
+            "gesture": "cached-atspi",
+            "session": 3,
+            "entry": 1,
+            "window_before_release": [
+              "Resuming playback"
+            ],
+            "final_source_frame": 361728,
+            "stopped_capture_bytes": 1446912
+          },
+          {
+            "gesture": "fresh-atspi",
+            "session": 4,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 382464,
+            "stopped_capture_bytes": 1529856
+          },
+          {
+            "gesture": "pointer",
+            "session": 5,
+            "entry": 1,
+            "window_before_release": [
+              "Resuming playback"
+            ],
+            "final_source_frame": 366336,
+            "stopped_capture_bytes": 1462784
+          },
+          {
+            "gesture": "visible",
+            "session": 6,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 432000,
+            "stopped_capture_bytes": 1727488
+          }
+        ]
+      },
+      "trial-06": {
+        "sanitized_trace_sha256": "aaeb3781cc7995ee377bdeb3ef77e458f8ea0a4ed5b8b5b567639d880089d2af",
+        "gestures": [
+          {
+            "gesture": "held-pointer",
+            "session": 1,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 370944,
+            "stopped_capture_bytes": 1482240,
+            "x11_press_ms_range": [
+              120.15,
+              120.51
+            ],
+            "pressed_across_resume": true,
+            "window_at_mouse_down": [
+              "Resuming playback"
+            ]
+          },
+          {
+            "gesture": "cached-atspi",
+            "session": 2,
+            "entry": 1,
+            "window_before_release": [
+              "Resuming playback"
+            ],
+            "final_source_frame": 334080,
+            "stopped_capture_bytes": 1332736
+          },
+          {
+            "gesture": "fresh-atspi",
+            "session": 3,
+            "entry": 1,
+            "window_before_release": [
+              "Resuming playback"
+            ],
+            "final_source_frame": 358272,
+            "stopped_capture_bytes": 1433088
+          },
+          {
+            "gesture": "pointer",
+            "session": 4,
+            "entry": 1,
+            "window_before_release": [
+              "Resuming playback"
+            ],
+            "final_source_frame": 385920,
+            "stopped_capture_bytes": 1541120,
+            "x11_press_ms_range": [
+              90.07,
+              93.92
+            ]
+          },
+          {
+            "gesture": "visible",
+            "session": 5,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 551808,
+            "stopped_capture_bytes": 2204672
+          },
+          {
+            "gesture": "long-hold-control",
+            "session": 6,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 1726848,
+            "stopped_capture_bytes": 6905856,
+            "x11_press_ms_range": [
+              92.05,
+              93.8
+            ],
+            "preceding_ignored_long_press_ms_range": [
+              1184.17,
+              1184.86
+            ]
+          },
+          {
+            "gesture": "held-pointer",
+            "session": 7,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 396288,
+            "stopped_capture_bytes": 1582592,
+            "x11_press_ms_range": [
+              207.87,
+              208.22
+            ],
+            "pressed_across_resume": true,
+            "window_at_mouse_down": [
+              "Resuming playback"
+            ]
+          },
+          {
+            "gesture": "held-pointer",
+            "session": 8,
+            "entry": 1,
+            "window_before_release": [
+              "Playing"
+            ],
+            "final_source_frame": 413568,
+            "stopped_capture_bytes": 1653760,
+            "x11_press_ms_range": [
+              203.46,
+              203.72
+            ],
+            "pressed_across_resume": true,
+            "window_at_mouse_down": [
+              "Resuming playback"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "related_evidence": [
+    "docs/evidence/desktop/recipient-file-guidance-linux-20261128.json"
+  ],
+  "measurement_boundary": "Only disposable Linux software-output windows were used. This package was unsigned. The observations concern this Linux build and virtual output."
+}
