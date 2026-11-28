@@ -1721,8 +1721,8 @@
       "depends_on": [
         "OBS-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "evidence/diagnostics/preview-linux-20261119.json",
         "evidence/diagnostics/artifacts-linux-software-20261119.json",
@@ -1732,7 +1732,8 @@
         "evidence/diagnostics/macos-kernel-release-20261126.json",
         "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "evidence/diagnostics/reviewed-playback-test-linux-20261128.json",
-        "evidence/diagnostics/public-graph-playback-test-20261128.json"
+        "evidence/diagnostics/public-graph-playback-test-20261128.json",
+        "evidence/diagnostics/reproducible-export-20261128/qualification.json"
       ]
     },
     {

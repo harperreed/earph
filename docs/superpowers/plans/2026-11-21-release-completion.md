@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-43f61f9a.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-5c13aed3.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -19,7 +19,7 @@ If the engine disconnects, click **Reconnect**. The [native listener recovered i
 
 Choose **File → Export Diagnostic Report…** to review and save a local report.
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
-The packaged engine also runs a public DSP test. A Linux owner exported the Mac result and reproduced all eleven output frames from the command in the report. [Cross-platform replay](../../evidence/diagnostics/public-graph-playback-test-20261128.json)
+A Linux player exported a Mac test while playing a different track. The report identified both systems and reproduced the Mac test’s eleven output frames. [Cross-platform playback report](../../evidence/diagnostics/reproducible-export-20261128/qualification.json)
 
 If Pause takes effect but the listener cannot confirm it, choose **Check Pause**. A [Mac virtual-output test](../../evidence/desktop/mac-listener-pause-recovery-20261128.json) recovered the original request, kept the playlist visible and resumed playback.
 

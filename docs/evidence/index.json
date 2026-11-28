@@ -63,9 +63,6 @@
       "software_record",
       "physical_setup"
     ],
-    "OBS-04": [
-      "software_record"
-    ],
     "REL-01": [
       "software_record",
       "legal"
@@ -2644,6 +2641,10 @@
       {
         "record": "docs/evidence/diagnostics/public-graph-playback-test-20261128.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/reproducible-export-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "COR-01": [

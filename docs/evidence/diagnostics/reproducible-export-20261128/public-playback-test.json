@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "fixture": "branch_impulse_v1",
+  "replay_command": "earph-engine render-graph --playback-test branch-impulse-v1 --output earph-graph-test",
+  "fixture_sha256": "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a",
+  "compiled_graph_sha256": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+  "producer_build": {
+    "schema_version": 1,
+    "state": "available",
+    "unavailable_reason": null,
+    "record": {
+      "producer": "engine_package",
+      "input_set_version": 1,
+      "commit": {
+        "value": "86a3cdf87014e93c9309f7510c29c1bf1b948aeb",
+        "unavailable_reason": null
+      },
+      "source_dirty": {
+        "value": false,
+        "unavailable_reason": null
+      },
+      "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+      "source_inputs_sha256": "213a7fa4e13fada378868245bcf72ec9a1828ce362e76f554fc3c3a32e92682f",
+      "compiler": {
+        "value": {
+          "major": 1,
+          "minor": 98,
+          "patch": 1,
+          "channel": "stable",
+          "commit": {
+            "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+            "unavailable_reason": null
+          }
+        },
+        "unavailable_reason": null
+      },
+      "target": {
+        "value": "aarch64-apple-darwin",
+        "unavailable_reason": null
+      },
+      "cargo_profile_class": {
+        "value": "debug",
+        "unavailable_reason": null
+      }
+    }
+  },
+  "producer_environment": {
+    "os": "macos",
+    "architecture": "aarch64",
+    "os_release": {
+      "major": 27,
+      "minor": 2,
+      "patch": 0
+    },
+    "os_release_unavailable_reason": null
+  },
+  "fixture_frames": 8,
+  "output_frames": 11,
+  "capture_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+  "outcome": "passed"
+}

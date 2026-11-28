@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "evidence_id": "reproducible-diagnostic-export-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "OBS-04"
+  ],
+  "requirements": {
+    "OBS-04": "pass"
+  },
+  "scope": "Review and export a reproducible public playback test from a different computer while a private listening session is active.",
+  "commit": "86a3cdf87014e93c9309f7510c29c1bf1b948aeb",
+  "build_id": "18576d36d551e04dfe7d7316a7e54273a33da59ae4b390b01db98499d177f52f",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph engine 0.1.0 and SwiftUI listener from the recorded commit",
+  "started_at": "2026-11-28T04:18:57.082372Z",
+  "finished_at": "2026-11-28T04:19:00.613222Z",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file over null",
+    "device_identity": "Private stereo software sink paced through a socket pair",
+    "physical_output": false,
+    "test_producer": {
+      "os": "macOS",
+      "os_version": "27.2.1",
+      "architecture": "arm64",
+      "kernel_release": {
+        "major": 27,
+        "minor": 2,
+        "patch": 0
+      }
+    }
+  },
+  "command": [
+    "earph-engine render-graph --playback-test branch-impulse-v1 --output earph-graph-test",
+    "earph play GENERATED_WAV -o PRIVATE_ALSA_FILE_SINK",
+    "earph-engine request --runtime PRIVATE_RUNTIME"
+  ],
+  "procedure": [
+    "Run the built-in public graph test with the engine from the extracted Mac app.",
+    "On Linux, start the private player and play a generated stereo WAV at 48 kHz. Set software volume to −42 dB.",
+    "Request diagnostics.preview with the selected Mac playback test. Export the reviewed digest and compare the file with the exact preview bytes.",
+    "Run the replay command from the export with the Linux engine. Compare the input, compiled graph, frame counts, outcome and reread PCM digest. Request a new default preview."
+  ],
+  "fixture_sha256": [
+    "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a",
+    "6ad6c04be334aa5e61b92ffdbfd357c01454df21d5a8d30d0c8a5e551e21f83e"
+  ],
+  "graph_sha256": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+  "expected_result": "The reviewed report preserves the selected test’s build and environment. Its replay reproduces the public fixture output. The current session supplies separate redacted configuration, events, device observations and metrics.",
+  "observed_result": {
+    "status": "pass",
+    "started_at": "2026-11-28T04:18:57.082372+00:00",
+    "finished_at": "2026-11-28T04:19:00.613222+00:00",
+    "mac_environment": {
+      "os": "macos",
+      "architecture": "aarch64",
+      "os_release": {
+        "major": 27,
+        "minor": 2,
+        "patch": 0
+      },
+      "os_release_unavailable_reason": null
+    },
+    "linux_environment": {
+      "os": "linux",
+      "architecture": "x86_64",
+      "os_release": {
+        "major": 7,
+        "minor": 0,
+        "patch": 0
+      },
+      "os_release_unavailable_reason": null
+    },
+    "event_count": 40,
+    "reviewed_gain_db": -42.0,
+    "output_open": true,
+    "software_device_bytes": 96256,
+    "nonzero_pcm": true,
+    "session_fixture_sha256": "6ad6c04be334aa5e61b92ffdbfd357c01454df21d5a8d30d0c8a5e551e21f83e",
+    "owner_underrun_metric": {
+      "value": 0,
+      "unavailable_reason": null,
+      "scope": "last_playback_observation"
+    },
+    "export_bytes": 10850,
+    "export_sha256": "993fc6e9915231a58b28aa401e612cf1a094dc039788a210d6f953bfe69abadd",
+    "mac_commit": "86a3cdf87014e93c9309f7510c29c1bf1b948aeb",
+    "linux_commit": "86a3cdf87014e93c9309f7510c29c1bf1b948aeb",
+    "mac_target": "aarch64-apple-darwin",
+    "linux_target": "x86_64-unknown-linux-gnu",
+    "source_frames": 8,
+    "capture_frames": 11,
+    "capture_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+    "empty_before_and_after": true
+  },
+  "signed_mac_package": {
+    "filename": "Earph-Native-macOS-arm64-5c13aed3.zip",
+    "bytes": 59294871,
+    "sha256": "5c13aed33bdbeff7cb96196e012cb36a7f375bb8799ddd83d83d17690cc00e5d",
+    "tested_macos": "27.2.1",
+    "minimum_macos": "26.0",
+    "extracted_signatures_verified": true,
+    "signature": "ad hoc",
+    "native_suites": [
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "lost_pause_reconciled_once": true,
+    "pcm_preview_export_bytes": 4492
+  },
+  "idle_export": {
+    "bytes": 4942,
+    "sha256": "6671c18c8b914c490b3db231fbcf3e1b8b949a4e8bb84319c4ccd82593e42221",
+    "device_open": false,
+    "underrun_metric": {
+      "value": null,
+      "unavailable_reason": "not_observed",
+      "scope": "last_playback_observation"
+    }
+  },
+  "limits": [
+    "Only the public offline test has an exact replay recipe. The private session stays redacted.",
+    "The first live trial ended before export when the CLI reported a local IPC disconnect or deadline. Its cause was not established. The same binaries passed the idle and instrumented live trials.",
+    "The software sink establishes digital output and worker readings. This run made no acoustic measurement."
+  ],
+  "artifacts": [
+    {
+      "path": "public-playback-test.json",
+      "sha256": "14b597d4564a38f74a804ebe8b6c11be18c0f20fba75e42830b3af85dc7acbc7",
+      "bytes": 1859
+    },
+    {
+      "path": "../../dsp/offline-20261124/impulse.wav",
+      "sha256": "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a",
+      "bytes": 76
+    },
+    {
+      "path": "../../dsp/offline-20261124/branch-merge.graph.json",
+      "sha256": "449540cff4035638c82baae2f662702caab1e1c5f7653fed8dbf54c047430a14",
+      "bytes": 1092
+    },
+    {
+      "path": "../ac34-linux-20261125/redaction-report.json",
+      "sha256": "1ef0883dd803a5928a8fe5170f31b90a5a7ad56490905a5ad52c5d2403f723c4",
+      "bytes": 1573
+    }
+  ]
+}
