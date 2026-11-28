@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "evidence_id": "macos-listener-missing-file-and-reconnect-20261128",
+  "date_utc": "2026-11-28",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "status": "partial",
+  "scope_status": "pass",
+  "scope": "Recover from a missing local file and restore a saved queue after the native listener loses its own engine.",
+  "product_commit": "e19c027b38932837bbc4707b69b537abab048ad1",
+  "environment": {
+    "os": "macOS 27.2.1",
+    "architecture": "arm64",
+    "output": "Verified idle stereo 48 kHz virtual Core Audio route",
+    "source": "Three test-owned silent WAVs"
+  },
+  "binaries": {
+    "package_source": "916665cfa631fd23c8c34ffa1e2048cd6cc59b1b",
+    "published_archive_sha256": "b0bd25ca359f7fd14bd8345658014fa60c41421d5614669f6d3d1bde94ac6924",
+    "bridge_sha256": "85c3f6062a747045e0fe07646b206031a5b8f527e3d2e322f1bc88247fe898cd",
+    "owned_window_journey_sha256": "723640fc65f8005d9edc7e674796fec2c47e8d1dd3c2a7d760d581b99336fadf"
+  },
+  "regression": "The original listener showed Not connected and Dismiss after its engine exited. The native window test failed on the missing Reconnect button. The same test passed after the fix.",
+  "procedure": [
+    "Add two WAVs to a fresh private listener. Choose a virtual output. Move the first test WAV outside its queued path and press Play.",
+    "Read the listener\u2019s file-not-found message. Add a third WAV, select its playlist row and press Play.",
+    "When the Output picker opens, click the same virtual device. Dismiss the picker and press Play.",
+    "Stop the private engine using its own Quit command. Press Reconnect in the listener. Check the saved queue, transport and consent.",
+    "Close the listener. Open the published signed app in the background with the same private runtime. Read its child\u2019s queue and state. Quit the app."
+  ],
+  "observations": [
+    "The failed entry stayed in the playlist. The listener displayed Couldn\u2019t read this file and the owner\u2019s file-not-found guidance. The owner muted and revoked consent.",
+    "The new track played after a single output choice and Play. The engine submitted 14400 frames and cleared the error.",
+    "The exited owned engine left a disconnected client attached. Reconnect retired that client and launched a new owner for the same runtime.",
+    "The new owner restored all three queue IDs, in order. Its transport was paused, with no active session. Output remained muted and required consent.",
+    "The published signed app independently restored the same queue and virtual route after a background Launch Services launch. The app and its private child exited. The virtual route was idle afterward."
+  ],
+  "reproduction": "The Mac listener build runs ListenerActionsTests.swift during scripts/build-macos-desktop --listener --check. It exercises the visible Reconnect button after a real private owner exits. The procedure above covers the longer missing-file and saved-queue journey.",
+  "artifacts": [
+    {
+      "path": "owner-observations.json",
+      "sha256": "6b888ce78285686c7ec4259c8756c251852a2c88538d6c2e98f9d11ee7ad5641",
+      "bytes": 1780
+    },
+    {
+      "path": "recipient-queue.json",
+      "sha256": "83b9860ec6332967cfef75a80a40f9bcb054a13e3238c0a73ddf16b65e6371e4",
+      "bytes": 498
+    }
+  ],
+  "limits": [
+    "The owned-window journey rendered candidate SwiftUI controls and used the signed recipient engine. Intake used the native file-picker completion, and playlist selection used the native table. Play, output consent and Reconnect used visible window controls.",
+    "The signed app launch used the published build preceding the Reconnect change. It verifies saved-queue restoration on launch. The owned-window test verifies the new Reconnect control.",
+    "The test used digital silence. Network playback, other GUI journeys and physical playback remain separate checks."
+  ]
+}

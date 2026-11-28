@@ -1,0 +1,79 @@
+{
+  "missing_file": {
+    "transport": "failed",
+    "muted": true,
+    "output_consented": false,
+    "active_entry": "local-1",
+    "queue": [
+      "local-1",
+      "local-2"
+    ],
+    "submitted_frames": null,
+    "owner_error": "ASSET_INVALID",
+    "listener_message": "File not found. Locate the file and add it to the queue again."
+  },
+  "after_file_intake": {
+    "transport": "failed",
+    "muted": true,
+    "output_consented": false,
+    "active_entry": "local-1",
+    "queue": [
+      "local-1",
+      "local-2",
+      "local-3"
+    ],
+    "submitted_frames": null,
+    "owner_error": "ASSET_INVALID",
+    "listener_message": null
+  },
+  "explicit_output_choice": {
+    "transport": "failed",
+    "muted": true,
+    "output_consented": true,
+    "active_entry": "local-1",
+    "queue": [
+      "local-1",
+      "local-2",
+      "local-3"
+    ],
+    "submitted_frames": null,
+    "owner_error": "ASSET_INVALID",
+    "listener_message": null
+  },
+  "after_play": {
+    "transport": "playing",
+    "muted": false,
+    "output_consented": true,
+    "active_entry": "local-3",
+    "queue": [
+      "local-1",
+      "local-2",
+      "local-3"
+    ],
+    "submitted_frames": 14400,
+    "owner_error": null,
+    "listener_message": null
+  },
+  "after_private_owner_quit": {
+    "host": "exited",
+    "attached": true,
+    "connected": false
+  },
+  "after_visible_reconnect": {
+    "transport": "paused",
+    "muted": true,
+    "output_consented": false,
+    "active_entry": null,
+    "queue": [
+      "local-1",
+      "local-2",
+      "local-3"
+    ],
+    "submitted_frames": null,
+    "owner_error": null,
+    "listener_message": null
+  },
+  "different_owner_after_reconnect": true,
+  "same_virtual_output_after_reconnect": true,
+  "active_session_after_reconnect": null
+}

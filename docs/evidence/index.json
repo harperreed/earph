@@ -2306,6 +2306,10 @@
       {
         "record": "docs/evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3719,6 +3723,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json",
         "scope": "scoped"
       }
     ],

@@ -1,0 +1,17 @@
+{
+  "launch_services": true,
+  "signed_listener_sha256": "26ca9965e0c545b832d887178de65c7271c5a96091e6a5bae7ddaecdc5fd00c0",
+  "signed_engine_sha256": "44f1ed407e15a47d351b455af9e4103f13f11c134e0d2479c41a17f6ab2ed2b0",
+  "signed_app_owned_engine": true,
+  "restored_ids": [
+    "local-1",
+    "local-2",
+    "local-3"
+  ],
+  "transport": "paused",
+  "muted": true,
+  "output_consented": false,
+  "session_id": null,
+  "retained_exact_virtual_output": true,
+  "closed_app_and_private_child": true
+}
