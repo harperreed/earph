@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T01:56:27.397Z",
-  "headline": "Earph switched between local files, UPnP and Sendspin in all six directions.",
-  "focus": "All six switches worked without pressing Stop. Across 792,918 captured stereo frames, no samples from the previous source appeared after the new one began.",
-  "summary": "Signal showed the declared 192 kHz/24-bit source separately from the 48 kHz/16-bit audio it received. When the original format was unknown, Signal showed that too.",
+  "updated_at": "2026-11-28T02:01:13.372Z",
+  "headline": "Earph muted and stopped when a live filter returned an invalid sample.",
+  "focus": "A Linux test injected a NaN into the active FIR filter’s output. The capture contained all 448 correct frames before the fault and zero frames from the faulty period.",
+  "summary": "Earph kept the saved correction, released the active graph’s memory and refused to resume. Earlier in the test, it rejected 16 unsafe or over-budget requests while the existing graph kept running.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -48,8 +48,8 @@
   },
   "checks": [
     {
-      "title": "Source changes and playback control",
-      "detail": "A second host received SOURCE_BUSY before it could open the output. Disconnecting the GUI kept the session active. With a reply withheld, the CLI in the Mac download and the Linux CLI each reported a timeout in about one second. Evidence verifies 27/59 requirements and 19/41 scenarios. The catalog lists 36/59 and 25/41 passing."
+      "title": "Playback safety and source changes",
+      "detail": "Evidence verifies 28/59 requirements and 20/41 scenarios. The catalog lists 36/59 and 25/41 passing. All six source switches preserved playback without stale samples across 792,918 captured stereo frames. A competing host could not open the output. Disconnecting the GUI kept the session active. With a reply withheld, the Mac and Linux CLIs reported a timeout in about one second."
     },
     {
       "title": "The compact player passed its first-listen checks",
