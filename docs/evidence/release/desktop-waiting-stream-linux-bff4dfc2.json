@@ -1,0 +1,66 @@
+{
+  "source_commit": "bff4dfc26c09d31f22c33b14ca959c31f26693b6",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for the desktop playback controller.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 101,
+  "started_utc": "2026-11-28T05:23:27Z",
+  "finished_utc": "2026-11-28T05:44:01Z",
+  "original_log_sha256": "6d39c10b580cb22ca6d7e060796d1fb904cd91359c1d88f55b9587600080d01a",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "passing_libtest_targets": 215,
+    "failed_targets": [
+      "-p earph-desktop --test gui_playback"
+    ],
+    "failed_cases": [
+      {
+        "suite": "gui_playback",
+        "name": "missing_source_fails_without_an_unmute_or_a_generic_receipt_message",
+        "failure": "The desktop said the playback output, owner or volume policy had changed. This test expects File not found for a missing local track.",
+        "cause": "The owner recorded the failed source and revoked output consent before the desktop reconciled the terminal Start receipt. The observed error matched the general output guard.",
+        "followup_source": "9e9e18004749b25df2e690e50eee403326e25782",
+        "same_executable_sha256": "58d5dae0466a5faac49924c180f474a1380bb7123b922e21fce9fb86548b8e00",
+        "focused_replay_exit": 101,
+        "focused_replay_log_sha256": "098904a845bdb30bfa67f9ebb018bcfbb0dbe8a7d609f43e8003eb674a116c10"
+      }
+    ]
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1143,
+      "records": 439,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "3a65cd3c8cc19d45ae3f99e0c4897a1a6d7ea9afecddab1007125357c638fa02",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 13.97,
+        "serial_sha256": "46aaffc68ca05f5ca51be9cbd67734307ff5156543ef7d89ed3b3cf2a72704d7"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 29.95,
+        "serial_sha256": "777445e97374ca7bee905db0c3dd3db6d5e5e052defbd81b53aedd5e7e8595a4"
+      }
+    }
+  }
+}
