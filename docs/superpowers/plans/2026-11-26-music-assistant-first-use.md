@@ -10,6 +10,8 @@ The packaged Linux player in `471477e7` completed first use from its window. It 
 
 The Mac player paired with Music Assistant and joined as a player on a virtual output. The app cleared the code. Its window still showed Paused after the server connected. The test supplied the selected keychain and address. [Native pairing and Join](../../evidence/desktop/macos-first-use-pairing-20261128/package.json)
 
+After the polling fix in `bff4dfc2`, the Linux window changed from Paused to Preparing playback while the server queue was empty. Signal Path showed zero submitted frames. [Packaged Linux window and owner readings](../../evidence/desktop/music-assistant-idle-window-linux-20261128.json)
+
 ## What already works
 
 | Step | Current behavior and evidence |
