@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the DSD worker and a real kernel underrun with no host audio or guest network.
+# ABOUTME: Expects the Ubuntu 7.0.0-44 guest kernel and its installed ALSA modules.
+set -euo pipefail
+if (( $# != 3 )); then echo 'usage: qualify PRODUCT_COMMIT GUEST_KERNEL NEW_OUTPUT_DIR' >&2; exit 2; fi
+umask 077
+scripts=$(cd "$(dirname "$0")" && pwd)
+source_commit=$(git rev-parse "$1^{commit}")
+kernel=$(realpath "$2")
+printf '%s  %s\n' c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7 "$kernel" | sha256sum -c -
+mkdir "$3"
+out=$(realpath "$3")
+mkdir "$out/source"
+git archive "$source_commit" | tar -x -C "$out/source"
+cat "$scripts/probe.rs" >> "$out/source/crates/earph-engine/src/worker/dsd_tests.rs"
+cd "$out/source"
+export CARGO_TARGET_DIR="$out/build" CARGO_PROFILE_TEST_DEBUG=0
+cargo test --offline --locked -p earph-engine --lib --no-run --message-format=json > "$out/build.jsonl"
+binary=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="earph_engine" and .profile.test and .executable)|.executable' "$out/build.jsonl")
+cd "$out"
+image="$out/image"
+mkdir -p "$image"/{bin,dev,sys,proc,tmp/runtime,modules,lib64,usr/lib/x86_64-linux-gnu}
+install -m 755 "$scripts/guest-init" "$image/init"
+install -m 755 /usr/bin/busybox "$image/bin/"
+for name in sh cat insmod ls mount poweroff; do ln -s busybox "$image/bin/$name"; done
+strip --strip-debug -o "$image/bin/probe" "$binary"
+ldd "$image/bin/probe" > libs.txt
+if grep -Fq 'not found' libs.txt; then echo 'Missing loader dependencies' >&2; exit 1; fi
+while read -r file; do cp -L "$file" "$image/usr/lib/x86_64-linux-gnu/${file##*/}"; done \
+    < <(awk '$2=="=>" && $3 ~ /^\// {print $3}' libs.txt)
+cp -L /lib64/ld-linux-x86-64.so.2 "$image/lib64/"
+ln -s usr/lib "$image/lib"
+for module in mc soundcore snd snd-timer snd-pcm snd-aloop; do
+    input=$(modinfo -k 7.0.0-44-generic -n "$module")
+    zstd -dq "$input" -o "$image/modules/$module.ko"
+done
+cat >"$image/route.conf" <<'CONF'
+pcm.loopback { type hw card 0 device 0 }
+pcm.capture { type file slave.pcm loopback file "/tmp/carrier.raw" format raw }
+CONF
+(cd "$image" && find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner=0:0 --quiet) | gzip -1n >guest.cpio.gz
+timeout 45 qemu-system-x86_64 -machine q35,accel=kvm -cpu host,vmx=off,svm=off -smp 2 -m 2048M \
+    -nodefaults -no-user-config -display none -monitor none -parallel none -nic none -no-reboot \
+    -serial file:serial -kernel "$kernel" -initrd guest.cpio.gz -append 'console=ttyS0 quiet panic=-1'
+tr -d '\r' <serial >guest.log
+grep -Fxq 'DOP_GUEST_EXIT=0' guest.log
+grep -Fq '1 passed; 0 failed' guest.log
+grep -Fq '"native_errno":32' guest.log
+grep -o 'DOP_RESULT {.*' guest.log | cut -d' ' -f2- | jq -e .
