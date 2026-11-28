@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "Missing-file guidance, recovery and ordinary local playback in the extracted Linux desktop.",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "source_commit": "9e9e18004749b25df2e690e50eee403326e25782",
+  "package": {
+    "target": "x86_64-unknown-linux-gnu",
+    "build_profile": "debug",
+    "compiler": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "source_cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+    "archive": {
+      "file": "Earph-Linux-x86_64-41226850.tar.gz",
+      "byte_length": 50964565,
+      "sha256": "00d5f77763c9df49522323144419184596f7f83742cf460a6f72d2e11e6e40b0"
+    },
+    "manifest": {
+      "file": "package.json",
+      "byte_length": 8010,
+      "sha256": "412268506a25b3a0645d6050cda0e8ccd40748aac4ad4e8d5b001648e727b7d0"
+    },
+    "files_verified": 29,
+    "signing": "unsigned",
+    "binaries": [
+      {
+        "path": "bin/earph",
+        "byte_length": 62691272,
+        "sha256": "7d625ae6db06997b5e1aa306dca6f8f24b0803688b2e7414fb61212c3f7f98b0"
+      },
+      {
+        "path": "bin/earph-credential-helper",
+        "byte_length": 11205424,
+        "sha256": "7d443cd6a83ef40603938ba0709203a51326345603b64efc23eac370ccc53ff4"
+      },
+      {
+        "path": "bin/earph-desktop",
+        "byte_length": 96284056,
+        "sha256": "82d424609755e085a3186e8598fbfd730391592fec7df6ac22c458f90aff6577"
+      },
+      {
+        "path": "bin/earph-engine",
+        "byte_length": 56693480,
+        "sha256": "3149e61dee684301b4e0b2501300bac086afd04b47267552b24e58855829d8c9"
+      }
+    ]
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 x86_64",
+    "display_image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "display": "Private Xvfb and AT-SPI",
+    "output": "ALSA file output over null",
+    "network": false,
+    "shared_desktop": false,
+    "physical_output": false
+  },
+  "observed_result": {
+    "file_error": "ASSET_INVALID",
+    "queue_row": "Couldn’t read this file",
+    "owner_detail": "Action / connection error: File not found. Locate the file and add it to the queue again.",
+    "failure_muted": true,
+    "failure_consented": false,
+    "failed_pcm_bytes": 0,
+    "output_consented_after_recovery": true,
+    "gain_db": -12.0,
+    "first_play_frames": 9472,
+    "paused": "paused",
+    "seek_source_frame": 48000,
+    "resumed_frames": 8064,
+    "same_session_after_resume": true,
+    "capture_bytes": 2212864,
+    "capture_sha256": "36d0562a1e53f3822b1774e85fb730a057670434db30ae203e91787db520ec03",
+    "nonzero_pcm": true,
+    "final_transport": "idle",
+    "final_muted": true,
+    "quit_reaped_owner": true
+  },
+  "procedure": [
+    "The listener added and selected an absent WAV. It chose and approved the software output and pressed the main Queue Play button.",
+    "The window showed the failed queue row and file-open guidance. The owner revoked consent and stayed muted. The software capture contained zero bytes.",
+    "The listener stopped the failed session, removed its queue row, added a generated WAV and approved the output. It set the level to −12 dB.",
+    "Play, Pause, seek to frame 48,000, resume, Stop and Quit all used ordinary window controls. The read-only observer checked the owner and its private PCM file."
+  ],
+  "retained_operator_log_sha256": "441dff5f4ed4aed0f0715282e50168eb80a462b1481b1816cd8c2bf80c61f830",
+  "related_evidence": [
+    "docs/evidence/desktop/music-assistant-idle-window-linux-20261128.json",
+    "docs/evidence/desktop/combined-network-correction-linux-20261128/gui-acceptance.json"
+  ],
+  "measurement_boundary": "This run covers digital local playback and GUI recovery. The linked network runs identify their own tested packages.",
+  "replay": "docs/evidence/desktop/packaged-local-playback-20261126/README.md",
+  "earlier_stop_observation": "An earlier run activated Stop after the owner reported resume and timed out waiting for idle. That run had not checked whether the window showed Playing. The recorded passing run waited for the visible Playing status before Stop. The earlier timeout cause is unknown."
+}
