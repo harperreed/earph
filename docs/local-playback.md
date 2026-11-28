@@ -145,6 +145,7 @@ Approve the selected output before starting playback again.
 If PCM playback reaches a DSD entry, the Engine drains the PCM track and reports the unsupported format.
 When playback starts on DSD, the Engine checks the remaining queue before opening output.
 A later PCM entry or a change in DSD format therefore prevents the DSD track from starting.
+For a DSD retry on fixed output, renew consent and arm the selected profile before starting the DSD session.
 
 If a PCM entry fails because the preceding source is DSD, select the PCM entry for a fresh session.
 Approve the output again. If the failed session remains, explicitly allow takeover before starting.
