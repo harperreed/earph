@@ -860,6 +860,10 @@
       {
         "record": "docs/evidence/network/macos-selected-ssdp-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-two-controllers-20261128/upnp-conformance.json",
+        "scope": "complete"
       }
     ],
     "SRC-02": [
@@ -922,6 +926,10 @@
       {
         "record": "docs/evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-offer-20261128/sendspin-transcript.json",
+        "scope": "complete"
       }
     ],
     "SRC-03": [
@@ -4212,6 +4220,10 @@
       {
         "record": "docs/evidence/network/macos-selected-ssdp-20261126/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/upnp-two-controllers-20261128/upnp-conformance.json",
+        "scope": "complete"
       }
     ],
     "AC-16": [
@@ -4229,7 +4241,11 @@
       },
       {
         "record": "docs/evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
-        "scope": "complete"
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/network/sendspin-offer-20261128/sendspin-transcript.json",
+        "scope": "scoped"
       }
     ],
     "AC-17": [

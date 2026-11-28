@@ -1,0 +1,392 @@
+{
+  "running_build_from_both_owners": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "f04f596930b58aff90378b9a41d68f8937895614",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": false,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "owner_executable_sha256": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "graph_sha256": "7d05a843eaf2cebfa2b451686f3150694c4464b2186ea5c2cc58a9fa2ab77299",
+  "fixture_sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+  "software_pcm_capture_bytes": {
+    "music_assistant": 1395072,
+    "gupnp": 210816
+  },
+  "services": [
+    "urn:schemas-upnp-org:service:AVTransport:1",
+    "urn:schemas-upnp-org:service:ConnectionManager:1",
+    "urn:schemas-upnp-org:service:RenderingControl:1"
+  ],
+  "music_assistant": {
+    "version": "2.10.12",
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "controls_returning_http_200": {
+      "GetProtocolInfo": 1,
+      "GetMediaInfo": 1,
+      "GetDeviceCapabilities": 1,
+      "GetTransportSettings": 1,
+      "GetCurrentTransportActions": 1,
+      "GetMute": 3,
+      "GetVolume": 3,
+      "Stop": 2,
+      "SetAVTransportURI": 1,
+      "Play": 2,
+      "SetMute": 1,
+      "SetVolume": 1,
+      "Pause": 1,
+      "GetTransportInfo": 2,
+      "GetPositionInfo": 1
+    },
+    "subscriptions_opened_and_retired": [
+      "/upnp/avt/events",
+      "/upnp/cm/events",
+      "/upnp/rcs/events"
+    ],
+    "notify_callbacks": [
+      {
+        "sequence": 0,
+        "changes": [
+          [
+            "TransportState",
+            "NO_MEDIA_PRESENT"
+          ]
+        ]
+      },
+      {
+        "sequence": 0,
+        "changes": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "sequence": 0,
+        "changes": []
+      },
+      {
+        "sequence": 1,
+        "changes": [
+          [
+            "TransportState",
+            "STOPPED"
+          ]
+        ]
+      },
+      {
+        "sequence": 1,
+        "changes": []
+      },
+      {
+        "sequence": 1,
+        "changes": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "sequence": 2,
+        "changes": [
+          [
+            "TransportState",
+            "TRANSITIONING"
+          ]
+        ]
+      },
+      {
+        "sequence": 2,
+        "changes": [
+          [
+            "Mute",
+            "1"
+          ],
+          [
+            "Volume",
+            "30700"
+          ]
+        ]
+      },
+      {
+        "sequence": 3,
+        "changes": [
+          [
+            "TransportState",
+            "PLAYING"
+          ]
+        ]
+      },
+      {
+        "sequence": 3,
+        "changes": [
+          [
+            "Mute",
+            "0"
+          ],
+          [
+            "Volume",
+            "19034"
+          ]
+        ]
+      },
+      {
+        "sequence": 2,
+        "changes": []
+      }
+    ],
+    "owner_after_action": {
+      "play": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": 0.0,
+        "submitted_frames": 65664,
+        "source_position_frames": 65664,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      },
+      "paused": {
+        "transport": "paused",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "submitted_frames": 0,
+        "source_position_frames": 111552,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      },
+      "resumed": {
+        "transport": "playing",
+        "muted": false,
+        "software_gain_db": -45.602,
+        "submitted_frames": 72768,
+        "source_position_frames": 184320,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      },
+      "stopped": {
+        "transport": "idle",
+        "muted": true,
+        "software_gain_db": -45.602,
+        "submitted_frames": 120960,
+        "source_position_frames": 232512,
+        "format": {
+          "channels": "stereo",
+          "representation": "signed24",
+          "sample_rate_hz": 48000
+        }
+      }
+    },
+    "seek_advertised": false
+  },
+  "gupnp": {
+    "client_image": "sha256:403c9c1d6925352d9473190380df8251329d0546c882c46689e8aef41bf86fb5",
+    "avtransport_actions": [
+      "SetAVTransportURI",
+      "GetMediaInfo",
+      "GetTransportInfo",
+      "GetPositionInfo",
+      "GetDeviceCapabilities",
+      "GetTransportSettings",
+      "Stop",
+      "Play",
+      "Pause",
+      "Seek",
+      "Next",
+      "Previous",
+      "GetCurrentTransportActions"
+    ],
+    "actions": [
+      {
+        "action": "GetProtocolInfo",
+        "result": {
+          "Sink": "http-get:*:audio/flac:*"
+        }
+      },
+      {
+        "action": "GetMediaInfo",
+        "result": {
+          "NextURI": "NOT_IMPLEMENTED",
+          "NextURIMetaData": "NOT_IMPLEMENTED"
+        }
+      },
+      {
+        "action": "SetAVTransportURI",
+        "result": {}
+      },
+      {
+        "action": "Play",
+        "result": {}
+      },
+      {
+        "action": "SetMute",
+        "result": {}
+      },
+      {
+        "action": "SetVolume",
+        "result": {}
+      },
+      {
+        "action": "GetVolume",
+        "result": {
+          "CurrentVolume": 61
+        }
+      },
+      {
+        "action": "GetMute",
+        "result": {
+          "CurrentMute": false
+        }
+      },
+      {
+        "action": "Pause",
+        "result": {}
+      },
+      {
+        "action": "GetTransportInfo",
+        "result": {
+          "CurrentTransportState": "PAUSED_PLAYBACK",
+          "CurrentTransportStatus": "OK"
+        }
+      },
+      {
+        "action": "Play",
+        "result": {}
+      },
+      {
+        "action": "Seek",
+        "code": 710
+      },
+      {
+        "action": "Next",
+        "code": 711
+      },
+      {
+        "action": "Stop",
+        "result": {}
+      },
+      {
+        "action": "SetAVTransportURI",
+        "result": {}
+      },
+      {
+        "action": "Play",
+        "result": {}
+      },
+      {
+        "action": "SetMute",
+        "result": {}
+      },
+      {
+        "action": "GetTransportInfo",
+        "result": {
+          "CurrentTransportState": "STOPPED",
+          "CurrentTransportStatus": "ERROR_OCCURRED"
+        }
+      },
+      {
+        "action": "Stop",
+        "result": {}
+      },
+      {
+        "action": "GetTransportInfo",
+        "code": 606
+      },
+      {
+        "action": "GetTransportInfo",
+        "result": {
+          "CurrentTransportState": "NO_MEDIA_PRESENT",
+          "CurrentTransportStatus": "OK"
+        }
+      }
+    ],
+    "proxy_bytes_declared": 3788542,
+    "proxy_bytes_relayed": 131072,
+    "owner_transitions": [
+      {
+        "transport": "playing",
+        "error": null,
+        "lifecycle": "playing",
+        "muted": false
+      },
+      {
+        "transport": "failed",
+        "error": "ASSET_INVALID",
+        "lifecycle": "failed",
+        "muted": true
+      }
+    ],
+    "same_device_rediscovered": true,
+    "new_owner_muted_without_session": true
+  },
+  "run_file_hashes": {
+    "music_assistant": {
+      "steps.jsonl": "c048963ca09421cb9b16780df477639fea13845880eb95eedcced961b8c78af6",
+      "ma-events.json": "f553fa79ec0fcefb39bb62a8f72fbe713fbbd7727d17909918340844b7fbd85d",
+      "actual-play.json": "4632101368fe0a63c92c4494dd0002da34270bc793f6f0d67a3ed59943d924ef",
+      "actual-paused.json": "af1afaa7de911e566443abbcebe70a1043200fefa061a42e258d61fb938eb9b3",
+      "actual-resumed.json": "90b6e5aa8226a6962bfd3c8a2ba8f5214188a090ced2cc7f79bf885ecf97cb9b",
+      "actual-stopped.json": "48aa9f32c109210448283328471816916d5c31ee4fa79ad260e7676c2aa6c243",
+      "retirement.json": "7d0f848b9546d836b7bf8c74875be3794d0b423e3bebdc88f2d137fc1fb84838",
+      "provenance-preview.json": "269b74abf1e32c9c12e6564fdde2afc68a7dea4ad757230bd6435d06dda80907",
+      "objects.json": "f5a095e42768218cad19f9a6dd5685c1463df39682fb7c792e62da753eec730c"
+    },
+    "gupnp": {
+      "steps.jsonl": "9689e75f63bde147597ab839f4890d185191b866e34c3ab889af123b4f8f2696",
+      "client-events.json": "c9085f269c304898d939c17ac22211e10ff63d4ef4908d3078c5dabd93d91da8",
+      "paused.json": "e908c5d670a983b98a399c128fd71aba4c2fbe64b62d4e78180da2e9c8d42365",
+      "stopped.json": "225969f9e86d51c1a9f1339b05536673db9d82703e1c51f5cfa33cd3667af2a9",
+      "fault.json": "1245f88e9ec39238683ed9156eb8fe5945441568fbb966097f5081bf5dee5017",
+      "restarted.json": "ad43363892442fc2792148a6aeb8c57cceb13b88a377d6992712738b43f2f222",
+      "retirement.json": "933707c97de1596fa328b6c7fa0f098ab91ee1857917f09d17cc4442e82c6508",
+      "provenance-preview.json": "a38719444ba8dcfd2e118d194dbf1be501c53df81bbbd9d799742a7fed30b81a",
+      "objects.json": "8fe3dc1981378938b11974d1f5173baec5a52d0e6d0766e4d4dcaa62b856c9ad"
+    }
+  }
+}
