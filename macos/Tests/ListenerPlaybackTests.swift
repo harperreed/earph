@@ -76,13 +76,55 @@ struct ListenerPlaybackTests {
             guard let range = line.string.range(of: "\\b" + label + "\\b", options: [.regularExpression, .caseInsensitive]),
                   let box = try line.boundingBox(for: range)?.boundingBox else { continue }
             // Next is the icon button immediately beside the visible Play/Pause button in this test window.
-            guard label == "Output" ? box.midY < 0.22 : (0.55...0.85).contains(box.midY) else { continue }
+            let footer = label == "Output" || label == "Signal"
+            guard footer ? box.midY < 0.22 : (0.55...0.85).contains(box.midY) else { continue }
             let x = box.midX * view.bounds.width + (nextToLabel ? 60 : 0)
             let y = (view.isFlipped ? 1 - box.midY : box.midY) * view.bounds.height
             try clickOwnedWindow(window, at: view.convert(NSPoint(x: x, y: y), to: nil))
             return
         }
         throw DraftError.invalid("Missing visible control \(label) in \(lines.map(\.string)).")
+    }
+
+    @MainActor static func saveImage(of view: NSView, to url: URL) throws {
+        let pixels = try ownedWindowPixels(in: view)
+        guard let png = NSBitmapImageRep(cgImage: pixels).representation(using: .png, properties: [:]) else {
+            throw DraftError.invalid("Could not save the window image.")
+        }
+        try png.write(to: url, options: .withoutOverwriting)
+    }
+
+    @MainActor static func checkLiveSignal(_ store: ControllerStore, in window: NSWindow,
+                                           session: JSONValue, entry: JSONValue, capture: URL) throws {
+        let openWindows = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        try press("Signal", in: window)
+        let snapshot = try wait(store, "live signal path on the first track") { snapshot in
+            let path = snapshot.root["diagnostics"]["signal_path"]
+            let observed = path["report"]["observed"]
+            return path["binding"]["session_id"] == session
+                && snapshot.state["active_entry_id"] == entry
+                && observed["playback_format"]["sample_rate_hz"].uint == 48_000
+                && observed["backend"]["backend"].string == "core_audio"
+        }
+        let deadline = Date().addingTimeInterval(5)
+        let client = snapshot.root["diagnostics"]["signal_path"]["report"]["observed"]["backend"]["client_format"]
+        let clientFormat = SignalPathFormats.describe(client)
+        guard clientFormat != "Unknown" else { throw DraftError.invalid("The open Core Audio client has no format.") }
+        let labels = ["Night Ferry.wav", "48000", "Signed 16-bit", "Core Audio client"] + clientFormat.components(separatedBy: " · ")
+        var signalText = ""
+        repeat {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            for panel in NSApp.windows where panel.isVisible && !openWindows.contains(ObjectIdentifier(panel)) {
+                guard let view = panel.contentView else { continue }
+                signalText = try recognizedText(in: view).map(\.string).joined(separator: " ")
+                if labels.allSatisfy(signalText.contains) {
+                    try saveImage(of: view, to: capture)
+                    try press("Signal", in: window)
+                    return
+                }
+            }
+        } while Date() < deadline
+        throw DraftError.invalid("Missing live signal reading in \(signalText)")
     }
 
     @MainActor static func main() throws {
@@ -169,11 +211,9 @@ struct ListenerPlaybackTests {
                     && $0.flag("play_local_available") && PlaybackTimeline($0) != nil
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-            let pixels = try ownedWindowPixels(in: window.contentView!)
-            guard let png = NSBitmapImageRep(cgImage: pixels).representation(using: .png, properties: [:]) else {
-                throw DraftError.invalid("Could not save the playing window.")
-            }
-            try png.write(to: parent.appendingPathComponent("listener-playing.png"), options: .withoutOverwriting)
+            try saveImage(of: window.contentView!, to: parent.appendingPathComponent("listener-playing.png"))
+            try checkLiveSignal(store, in: window, session: playing.state["session_id"], entry: entries[0],
+                                capture: parent.appendingPathComponent("listener-signal.png"))
             try press("Pause", in: window)
             _ = try wait(store, "Pause") { $0.state["transport"].string == "paused" && $0.flag("play_local_available") }
             try press("Play", in: window)
