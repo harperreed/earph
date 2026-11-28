@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T03:20:18.375Z",
-  "headline": "Earph Native lets you review a diagnostic report before saving it.",
-  "focus": "Open File → Export Diagnostic Report… to save a local copy. “Include a playback test result” starts unchecked every time. A 1,031-frame test produced 4,492 reviewed bytes. The saved file matched exactly.",
-  "summary": "The extracted Mac app selected the default output while idle and muted. All five native suites passed, including Profiles, Reconnect and playlist restore. The first virtual Pause returned an uncertain result. The same ZIP passed on rerun. The cause remains unknown.",
+  "updated_at": "2026-11-28T04:03:42.904Z",
+  "headline": "Earph Native can recover when the audio engine stops answering Pause.",
+  "focus": "Test results start off in each diagnostic export. Choose a result to review it before saving.",
+  "summary": "The signed Mac app kept its queue and resumed on a virtual output. Linux release checks are running. The release count is 36/59 requirements and 25/41 scenarios.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -1829,7 +1829,7 @@
     },
     {
       "title": "First-run desktop controls (T13)",
-      "detail": "Both desktop windows now show the terminal commands for first-time Music Assistant pairing. Pairing entirely in the window and the full packaged Mac correction and recovery journey still need work."
+      "detail": "Both desktop windows show terminal commands for first-time Music Assistant pairing. The Linux packaged window journey is running against a pre-paired server. The full packaged Mac correction and recovery journey remains open."
     },
     {
       "title": "Music Assistant over UPnP on Mac (T14)",
@@ -1867,6 +1867,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "The Mac preview recovered from a lost Pause response",
+      "detail": "The signed SwiftUI app kept its queue and resumed on a virtual output. A packaged render produced 11 frames from eight input frames."
+    },
     {
       "title": "One-click output selection is available in the compact Mac download",
       "detail": "In the Linux player, one click switched ordinary PCM playback to a newly available software output. The track continued past the intro. Choosing an output while idle submitted zero frames."
