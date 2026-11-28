@@ -1379,7 +1379,8 @@
         "evidence/diagnostics/preview-linux-20261119.json",
         "evidence/control/ac36-linux-20261124/api-concurrency.json",
         "evidence/control/owner-control-contract-20261124.json",
-        "evidence/control/ac02-linux-20261125/control-transcripts.json"
+        "evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "evidence/control/typed-owner-20261128/qualification.json"
       ]
     },
     {

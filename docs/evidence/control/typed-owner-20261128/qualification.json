@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "evidence_id": "typed-owner-control-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-01"
+  ],
+  "requirements": {
+    "CTL-01": "pass"
+  },
+  "acceptance_ids": [
+
+  ],
+  "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "source_dirty": false,
+  "build_id": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph Engine 0.1.0 and the included Python 3.13 Unix socket consumer.",
+  "command": "From a fresh directory, run uv run --offline --no-project --python 3.13 <extracted>/probe.py <earph-engine>.",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Private Unix socket and request CLI",
+    "device_identity": "Private null-only ALSA configuration. The owner selected no output.",
+    "physical_output": false
+  },
+  "started_at": "2026-11-28T00:55:00Z",
+  "finished_at": "2026-11-28T00:55:01Z",
+  "fixture_sha256": "47e4edb97182dae3a0781a2c98b9d1b04123fe8a24faa2306a141403fc84cc4b",
+  "graph_sha256": "9bac342097ec2349e65f0260a27b167e6b374068e69268cff829d0d00ab96553",
+  "expected_result": "Read capabilities and state. Apply each accepted mutation at most once. Return its real terminal outcome and preserve sequenced updates for reconnecting clients.",
+  "observed_result": {
+    "capability_sections": [
+      "devices",
+      "diagnostics",
+      "output_activity",
+      "physical_output",
+      "profiles",
+      "schema_version",
+      "sources"
+    ],
+    "queue_entries_after_replay": 1,
+    "queue_revision_after_mutation": 1,
+    "refusals": {
+      "stale-revision": "STALE_REVISION",
+      "unknown": "CAPABILITY_UNSUPPORTED",
+      "unknown-field": "ASSET_INVALID"
+    },
+    "profile_creation": [
+      "accepted",
+      "applied"
+    ],
+    "missing_package": [
+      "accepted",
+      "failed",
+      "ASSET_INVALID"
+    ],
+    "terminal_replays_byte_exact": true,
+    "event_sequences": [
+      1,
+      2
+    ],
+    "resume_after_first": [
+      2
+    ],
+    "future_cursor_gap": true,
+    "wrong_owner_cursor": "STALE_SESSION",
+    "wire_exchanges": 27
+  },
+  "artifacts": [
+    {
+      "path": "wire-replay.zip",
+      "sha256": "f08b9dd7645aa6b84b2c68f2f1aec422776b3bfb82ac9ff100c4c3b76e12128b",
+      "bytes": 8861
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../cross-client-replay-20261128/control-transcripts.json",
+      "sha256": "56b29d1d4d6c03714f7c6b0234de4de197f05cadd7fad8c6c92803b8f3dc24b2"
+    },
+    {
+      "path": "../ac36-linux-20261124/event-recovery.json",
+      "sha256": "9e254b81580889a73b61a2196e7286dc849c06ba77e10691caef6a7602ccf246"
+    }
+  ],
+  "limitations": [
+    "This run covers the typed standalone local service with no active audio. The linked cross-client and concurrency runs cover playback and multiple clients."
+  ]
+}
