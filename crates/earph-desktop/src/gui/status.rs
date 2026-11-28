@@ -68,6 +68,16 @@ fn recovery_message(state: &StateView) -> Option<&'static str> {
 }
 
 pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
+    // Keep both click targets in place while status messages appear and disappear.
+    ui.horizontal(|ui| {
+        let enabled = controller.attached() && controller.state().is_some();
+        if ui.add_enabled(enabled, egui::Button::new("Mute")).clicked() {
+            controller.handle(UiIntent::Mute);
+        }
+        if ui.add_enabled(enabled, egui::Button::new("Stop")).clicked() {
+            controller.handle(UiIntent::Stop);
+        }
+    });
     let status = controller.playback_action_status();
     ui.horizontal_wrapped(|ui| {
         ui.strong(status);
@@ -110,15 +120,6 @@ pub(super) fn show(ui: &mut egui::Ui, controller: &mut GuiController) {
     } else if controller.queue_edit_pending() {
         ui.label("Foreground action preflight, mutation, or discovery pending. Inspect its receipts below.");
     }
-    ui.horizontal(|ui| {
-        let enabled = controller.attached() && controller.state().is_some();
-        if ui.add_enabled(enabled, egui::Button::new("Mute")).clicked() {
-            controller.handle(UiIntent::Mute);
-        }
-        if ui.add_enabled(enabled, egui::Button::new("Stop")).clicked() {
-            controller.handle(UiIntent::Stop);
-        }
-    });
     if let Some(error) = controller.error() {
         ui.group(|ui| {
             ui.label(format!("Action / connection error: {error}"));

@@ -10,6 +10,52 @@ use earph_core::{
 use std::thread;
 
 #[test]
+fn safety_buttons_keep_their_accessibility_targets_and_positions_during_foreground_work() {
+    use eframe::egui;
+
+    let mut owner = common::Owner::start();
+    let mut gui = GuiController::new();
+    gui.handle(UiIntent::Attach {
+        runtime: owner.runtime.to_str().unwrap().into(),
+    });
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !gui.queue_edit_available() || gui.busy() {
+        gui.tick(Instant::now());
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    let controls = |gui: &mut GuiController| {
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let mut frame = context.run_ui(egui::RawInput::default(), |ui| {
+            crate::gui::status::show(ui, gui);
+        });
+        frame.textures_delta.clear();
+        let tree = frame.platform_output.accesskit_update.unwrap();
+        ["Mute", "Stop"].map(|label| {
+            let (id, node) = tree
+                .nodes
+                .iter()
+                .find(|(_, node)| {
+                    node.role() == egui::accesskit::Role::Button && node.label() == Some(label)
+                })
+                .unwrap();
+            (*id, node.bounds().unwrap())
+        })
+    };
+    let settled = controls(&mut gui);
+    gui.handle(UiIntent::QueueEdit {
+        basis: Arc::new(gui.state().unwrap().clone()),
+        command: Command::QueueAppend {
+            path: "/queue-test.wav".into(),
+        },
+    });
+    assert!(gui.queue_edit_pending());
+    assert_eq!(controls(&mut gui), settled);
+    owner.stop();
+}
+
+#[test]
 fn a_crossed_queue_read_reports_refresh_status_without_an_action_failure() {
     let mut owner = common::Owner::start();
     let mut gui = GuiController::new();
