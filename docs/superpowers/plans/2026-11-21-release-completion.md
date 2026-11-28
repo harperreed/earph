@@ -24,6 +24,8 @@ Listing or connecting a device grants no consent.
 On Linux, connecting a second output during a song made it available after **Refresh**.
 Selecting it continued the same track beyond the intro. Both private output captures confirmed the switch.
 [Mid-song switch test](../../evidence/desktop/compact-output-choice-linux-20261127.json)
+Two emulated USB DACs also switched during the same track. The captures showed a 5 ms gap.
+Unplugging the selected DAC muted playback. [USB hot-plug captures](../../evidence/output/live-usb-choice-20261128/verification.json)
 
 On Apple silicon with macOS 26 or later, unzip the [compact Mac preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Compact-macOS-arm64-91fa76b7.zip) and open **Earph.app**.
 Each launch uses a fresh queue and settings. This preview is unnotarized.

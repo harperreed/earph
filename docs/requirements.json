@@ -679,7 +679,8 @@
         "evidence/profiles/macos-device-discovery-20261119.json",
         "evidence/output/backend-20261124/backend-negotiation.json",
         "evidence/output/backend-20261124/hardware-matrix.json",
-        "evidence/local-playback/ac14-linux-20261126/device-trace.json"
+        "evidence/local-playback/ac14-linux-20261126/device-trace.json",
+        "evidence/output/live-usb-choice-20261128/verification.json"
       ]
     },
     {
@@ -799,7 +800,8 @@
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
         "evidence/local-playback/ac14-linux-20261126/safety-event-log.json",
         "evidence/desktop/mixed-format-recovery-20261126.json",
-        "evidence/desktop/macos-output-recovery-window-20261126.json"
+        "evidence/desktop/macos-output-recovery-window-20261126.json",
+        "evidence/output/live-usb-choice-20261128/verification.json"
       ]
     },
     {
@@ -2440,7 +2442,8 @@
         "evidence/safety/fixed-arming-read-macos-20261126/native-controls.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
         "evidence/desktop/mixed-format-recovery-20261126.json",
-        "evidence/desktop/macos-output-recovery-window-20261126.json"
+        "evidence/desktop/macos-output-recovery-window-20261126.json",
+        "evidence/output/live-usb-choice-20261128/verification.json"
       ],
       "requirement_ids": [
         "PLAY-06",
@@ -2606,7 +2609,8 @@
         "evidence/output/exact-pcm-seek-linux-20261126.json",
         "evidence/output/reviewed-digital-capture-20261126.json",
         "evidence/local-playback/ac14-linux-20261126/device-trace.json",
-        "evidence/output/usb-port-bound-capture-20261126/verification.json"
+        "evidence/output/usb-port-bound-capture-20261126/verification.json",
+        "evidence/output/live-usb-choice-20261128/verification.json"
       ],
       "requirement_ids": [
         "OUT-01",
