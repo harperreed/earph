@@ -1,0 +1,119 @@
+{
+  "source_commit": "97677f793059a40278504dc77d06190c9a94f129",
+  "build": "macOS arm64 Core Audio tests. The three thread trials used the same source plus a temporary timing probe.",
+  "baseline": "running-query-trace.json",
+  "method": "The probe bracketed every application IsRunning query and captured its kernel thread ID. It also captured each buffer return thread ID. The owner wrote a bounded event array after disposal. All captured queries used the owner thread. Both return threads differed from that owner in each trial.",
+  "tests": {
+    "one_frame_drain_and_immediate_cancel": "The completion API alone polled natural EOF within the five-second test deadline. The validated restart cursor and acquired frame count both reached one. A separate one-frame queue cancelled immediately and reported no natural completion. Both closed.",
+    "unmodified_virtual_lifecycle": "The owner started, paused, resumed and drained the 48 kHz virtual route. Its settings stayed unchanged after close.",
+    "unit": "Linux 69 passed. macOS 77 passed and one optional device-latency test was skipped. Strict Clippy passed on both platforms."
+  },
+  "trials": [
+    {
+      "frames": 36352,
+      "return_callbacks": 71,
+      "return_threads": 2,
+      "property_reads": 1024,
+      "property_reads_on_return_threads": 0,
+      "queue_starved_frames": 0,
+      "fault": false,
+      "owner_property_read_by_phase": {
+        "initial_start": {
+          "n": 438,
+          "min_ns": 333,
+          "median_ns": 1667,
+          "max_ns": 15667
+        },
+        "pause": {
+          "n": 1,
+          "min_ns": 3667,
+          "median_ns": 3667,
+          "max_ns": 3667
+        },
+        "resume": {
+          "n": 534,
+          "min_ns": 1084,
+          "median_ns": 3417,
+          "max_ns": 64500
+        },
+        "draining": {
+          "n": 51,
+          "min_ns": 1416,
+          "median_ns": 2250,
+          "max_ns": 4750
+        }
+      }
+    },
+    {
+      "frames": 36352,
+      "return_callbacks": 71,
+      "return_threads": 2,
+      "property_reads": 1036,
+      "property_reads_on_return_threads": 0,
+      "queue_starved_frames": 0,
+      "fault": false,
+      "owner_property_read_by_phase": {
+        "initial_start": {
+          "n": 452,
+          "min_ns": 375,
+          "median_ns": 1375,
+          "max_ns": 103708
+        },
+        "pause": {
+          "n": 1,
+          "min_ns": 3833,
+          "median_ns": 3833,
+          "max_ns": 3833
+        },
+        "resume": {
+          "n": 532,
+          "min_ns": 1292,
+          "median_ns": 3334,
+          "max_ns": 20042
+        },
+        "draining": {
+          "n": 51,
+          "min_ns": 1625,
+          "median_ns": 3417,
+          "max_ns": 28167
+        }
+      }
+    },
+    {
+      "frames": 36352,
+      "return_callbacks": 71,
+      "return_threads": 2,
+      "property_reads": 1026,
+      "property_reads_on_return_threads": 0,
+      "queue_starved_frames": 0,
+      "fault": false,
+      "owner_property_read_by_phase": {
+        "initial_start": {
+          "n": 444,
+          "min_ns": 334,
+          "median_ns": 1708,
+          "max_ns": 33000
+        },
+        "pause": {
+          "n": 1,
+          "min_ns": 3500,
+          "median_ns": 3500,
+          "max_ns": 3500
+        },
+        "resume": {
+          "n": 530,
+          "min_ns": 1208,
+          "median_ns": 3375,
+          "max_ns": 40084
+        },
+        "draining": {
+          "n": 51,
+          "min_ns": 1167,
+          "median_ns": 2417,
+          "max_ns": 6375
+        }
+      }
+    }
+  ],
+  "scope": "Host timings include instrumentation and scheduling. No deadline bound or physical-device signal measurement follows from these runs."
+}
