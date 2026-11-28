@@ -1,0 +1,69 @@
+{
+  "source_commit": "27befcaed47c2c4332484b3e90e695fb37514420",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for queue ID ownership in renderer command events and ordinary periodic progress.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 0,
+  "started_utc": "2026-11-28T07:38:10Z",
+  "finished_utc": "2026-11-28T07:59:37Z",
+  "original_log_sha256": "6387783905ef8af4b712fd39627521e711e2235311be7c7555daabc1d98c60d3",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2472,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 31,
+    "custom_cases_entered": {
+      "sendspin_cli": 26,
+      "sendspin_owner": 20
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1181,
+      "records": 459,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "cf343c2288b31c75c66e8a30da9ed82c09d9f7f615b09c2573fe6e46becccc58",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 13.92,
+        "serial_sha256": "5d9d22f807e0b70136db7a90c1fb97c0e852509f70ea9aef35d160a4b67e5010"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 30.37,
+        "serial_sha256": "cf0bf0261aa5a0be0688a9ec03ccf2b285663f19a9b62a80cafd0e4af4e47f67"
+      }
+    }
+  },
+  "observation_cases": {
+    "plain_pcm_progress_matches_native_observations_on_both_compatible_tracks": "pass",
+    "local_start_and_retirement_can_finish_with_the_progress_reader_held": "pass",
+    "executable_pause_seek_and_resume_preserve_paused_intent_and_exact_suffix": "pass"
+  },
+  "review": {
+    "command_events": "The worker clones the current QueueEntryId and the audible span QueueEntryId independently. Each clone shares the admitted immutable bytes. The test checks both allocation addresses while those entries differ.",
+    "periodic_progress": "Periodic publication still copies bounded ID text into the replaceable slot under try_lock. The host takes the sample, releases the lock and then creates the owned observation.",
+    "limits": "Pointer identity tests cover queue ID storage. They do not measure other allocations made during a whole seek."
+  }
+}
