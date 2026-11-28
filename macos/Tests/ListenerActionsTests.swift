@@ -62,7 +62,13 @@ struct ListenerActionsTests {
             throw DraftError.invalid("Opening Profiles must present the native editor.")
         }
         try pressVisibleControl("Create Profile", in: editor, window: sheet)
-        _ = try wait(store) { $0.root["profiles"]["record"]["profile"]["id"].string == profileID }
+        let saved = try wait(store) { $0.root["profiles"]["record"]["profile"]["id"].string == profileID }
+        let selectedOutput = saved.state["output"]
+        if selectedOutput != .null {
+            let profileOutput = saved.root["profiles"]["record"]["profile"]["output"]
+            try require(["backend", "route", "device_id"].allSatisfy { profileOutput[$0] == selectedOutput[$0] },
+                        "A new profile must match the output already selected in the listener.")
+        }
         try pressVisibleControl("Refresh Profiles", in: editor, window: sheet)
         _ = try wait(store) { snapshot in
             snapshot.root["profiles"]["catalog"]["entries"].array.contains { $0["id"].string == profileID }
