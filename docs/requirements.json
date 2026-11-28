@@ -627,7 +627,8 @@
         "evidence/desktop/server-queue-controls-macos-20261126.json",
         "evidence/desktop/server-playback-controls-macos-20261126.json",
         "evidence/network/ac19-linux-20261126/queue-authority-events.json",
-        "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json"
+        "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
+        "evidence/network/queue-authority-replay-20261128/queue-authority-events.json"
       ]
     },
     {
@@ -2585,7 +2586,8 @@
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/desktop/server-queue-controls-macos-20261126.json",
         "evidence/desktop/server-playback-controls-macos-20261126.json",
-        "evidence/network/ac19-linux-20261126/queue-authority-events.json"
+        "evidence/network/ac19-linux-20261126/queue-authority-events.json",
+        "evidence/network/queue-authority-replay-20261128/queue-authority-events.json"
       ],
       "requirement_ids": [
         "SRC-05"
