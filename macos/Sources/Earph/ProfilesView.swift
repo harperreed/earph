@@ -11,6 +11,18 @@ struct ProfilesView: View {
     @State private var fields = plainProfileFields
     @State private var loadedReference: JSONValue = .null
     @State private var adoptedProfileLoadCount: UInt64 = 0
+    private var newDraftFields: [String: String] {
+        var defaults = plainProfileFields
+        let output = actions.snapshot?.state["output"] ?? .null
+        if actions.flag("connected"), let backend = output["backend"].string, let route = output["route"].string,
+           let device = output["device_id"].string {
+            defaults["backend"] = backend
+            defaults["route"] = route
+            defaults["device"] = device
+        }
+        return defaults
+    }
+
     var profiles: JSONValue { actions.value("profiles") }
     var record: JSONValue { profiles["record"] }
     var rows: [ProfileRow] { profiles["catalog"]["entries"].array.compactMap(ProfileRow.init) }
@@ -46,7 +58,7 @@ struct ProfilesView: View {
                         TextField("Name", text: field("name"))
                         TextField("Profile ID", text: field("id"))
                         HStack {
-                            Button("New Plain Draft") { loadedReference = .null; fields = plainProfileFields; actions.send("profile_draft_reset") }
+                            Button("New Plain Draft") { loadedReference = .null; fields = newDraftFields; actions.send("profile_draft_reset") }
                             Button("Create Profile") { save(update: false) }
                             Button("Update Loaded Revision") { save(update: true) }.disabled(loadedReference == .null)
                         }.disabled(!actions.flag("control_edit_available") || graphDirty)
@@ -97,6 +109,7 @@ struct ProfilesView: View {
             }.padding()
         }
         .onAppear {
+            fields = newDraftFields
             if let saved = store.drafts["profile_fields"]?.object { fields.merge(saved.compactMapValues(\.string)) { _, saved in saved } }
             loadedReference = store.drafts["profile_loaded"] ?? .null
             selected = store.drafts["profile_selected"]?.string
