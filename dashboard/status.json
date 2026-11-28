@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T16:32:28.061Z",
-  "headline": "Quiet, exact Pause and Resume are the target for standard Mac playback.",
+  "updated_at": "2026-11-28T16:52:58.900Z",
+  "headline": "The candidate Mac engine passed same-rate Pause and Resume on a virtual output.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "The earlier Linux suite hit one network test failure",
+      "detail": "On b0430261, standard Rust tests recorded 2,478 passes and 31 ignored. A separate Sendspin owner test saw a connection reset. The same test and all 20 owner cases passed on replay. Both offline installer interruption checks passed."
+    },
     {
       "title": "Linux passed the new control and profile checks",
       "detail": "On a4e48886, Rust reported 2,474 passes, zero failures and 31 ignored. All 46 Sendspin cases and both offline installer interruption checks passed. The newer Mac build is still being tested."
@@ -1862,6 +1866,10 @@
   ],
   "pending": [
     {
+      "title": "Finish the Mac playback update",
+      "detail": "The candidate’s Signal view omits the callback measurement name. Applying a saved Balanced profile also needs a correction. The downloadable Mac preview still needs the post-seek Pause workaround above."
+    },
+    {
       "title": "Playback timing through a physical output remains open",
       "detail": "The two-hour virtual Mac run returned all 345,888,768 indexed frames in order. The worker missed one deadline. Core Audio’s underrun count was unavailable. Physical latency, device clocks, DAC joins and VoiceOver still need checks."
     },
@@ -1875,6 +1883,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "A Mac candidate paused quietly and resumed at the next frame",
+      "detail": "The extracted engine retained all 65,536 test frames, including both volume ramps. It paused at frame 29,696. It also played a 44.1 kHz track at 48 kHz. Exact Pause during rate conversion remains open. The current downloads are still the pairing previews."
+    },
     {
       "title": "Seek and filter changes need less work on the audio thread",
       "detail": "In a Linux playback test, ordinary seek used one allocation, down from seven. Applying or replacing the filter used three, down from nine. Both seek positions and the active graph stayed correct. The probe measured the worker on a software output."
@@ -2485,7 +2497,7 @@
     },
     {
       "title": "November 22 checkpoint · Investigate the observed Bluetooth headphone clock rollback",
-      "detail": "Doctor Biz cannot play through headphones. Root’s read-only diagnosis confirms a selected Bluetooth headphone route and two CoreAudio System progress-clock faults from the installed Engine549f, after substantial submission. The reported whole-frame clock coordinate moves backwards by one, with OSStatus 0, flags 7 and no discontinuity flag. The previous raw value is floored in diagnostics, so the possible raw rollback lies in [1,2) frames; it is not an exact measured one-frame rollback. The cause and correct handling remain under investigation. The app fails muted with output consent revoked. The user’s current volume is preserved; no value is published. A separate headphone-clock investigation has regression tests and a no-op guard prepared. The pure Mac diagnostic operator awaits review. No headphone correction, new build or installation exists yet. The earlier first-origin correction does not establish that this post-origin headphone route works. Headphone help now precedes the requested pause checkpoint."
+      "detail": "The Bluetooth headphone progress clock rolled backward and playback stopped muted. The headphone fault record retains the readings, limits and the earlier build involved."
     },
     {
       "title": "November 22 checkpoint · Complete the combined rerun and explicit receipt-replay coverage",
