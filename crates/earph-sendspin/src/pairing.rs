@@ -1,7 +1,10 @@
-// ABOUTME: Plans protected pairing records and reduces authenticated Pairing PSK events.
+// ABOUTME: Plans protected pairing records for authenticated token and display-code exchanges.
 // ABOUTME: Fences local work and grants no persistence, transport, or playback authority.
+mod digits;
 use crate::noise::{Category, SENTINEL, Selection};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+pub use digits::{CodePart, CodePayload, PairingDigits};
+use digits::{CodeSetup, Reply};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fmt};
 
@@ -296,6 +299,7 @@ pub enum PairingEvent {
     ServerFinalize(Value),
     RemoteAbort(AbortReason),
     UnexpectedPairingMessage,
+    CodeMessage(String, Value),
     CommitSucceeded(AttemptId),
     CommitFailed(AttemptId, CommitOutcome),
     SendFailed(AttemptId),
@@ -312,6 +316,9 @@ impl fmt::Debug for PairingEvent {
 pub enum PairingEffect {
     RequestCandidate(AttemptId),
     SendFlight(AttemptId, PairingFlight),
+    CodeWrite(AttemptId, CodePart, CodePayload),
+    ShowCode(AttemptId, PairingDigits, u64),
+    CodeAborted(AttemptId),
     Abort(AttemptId, AbortReason),
     CommitRecord(AttemptId, RecordUpdate),
     Finishing(AttemptId),
@@ -359,6 +366,7 @@ pub struct PairingClient {
     clock_ms: Option<u64>,
     recovery_required: bool,
     roles: Vec<String>,
+    code: Option<CodeSetup>,
 }
 impl fmt::Debug for PairingClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -398,7 +406,97 @@ impl PairingClient {
             clock_ms: None,
             recovery_required: false,
             roles: vec![],
+            code: None,
         })
+    }
+    pub(crate) fn enable_digits(&mut self, hash: [u8; 32], deadline: u64) {
+        self.code = Some(CodeSetup::new(hash, deadline));
+    }
+    pub(crate) fn displayed_code(&self) -> Option<AttemptId> {
+        self.active
+            .filter(|_| self.code.as_ref().is_some_and(CodeSetup::showing))
+    }
+    pub(crate) fn can_write_code(&self, id: AttemptId, part: CodePart, now: u64) -> bool {
+        self.active == Some(id)
+            && self
+                .code
+                .as_ref()
+                .is_some_and(|code| now < code.deadline && code.can_send(part))
+    }
+    pub(crate) fn code_sent(
+        &mut self,
+        id: AttemptId,
+        part: CodePart,
+        now: u64,
+    ) -> Result<(), PairingError> {
+        if self.active == Some(id) && !self.code.as_mut().is_some_and(|code| code.sent(part, now)) {
+            return Err(PairingError::AdmissionInvariant);
+        }
+        Ok(())
+    }
+    fn prepare_record(&self, psk: [u8; 32]) -> Result<RecordUpdate, CloseReason> {
+        let record = PairingRecord {
+            server_public: self.context.server_public,
+            psk,
+            last_used_order: self
+                .catalog
+                .next_order()
+                .map_err(|_| CloseReason::CounterExhausted)?,
+        };
+        self.catalog
+            .plan_replace(record, &self.protected)
+            .map_err(|_| CloseReason::AdmissionInvariant)
+    }
+    fn code_message(&mut self, kind: &str, payload: &Value, now: u64) -> Vec<PairingEffect> {
+        if self.phase == PairingPhase::Discarding {
+            return vec![];
+        }
+        let Some((id, code)) = self.active.zip(self.code.as_mut()) else {
+            return self.close(CloseReason::Protocol);
+        };
+        match code.input(id, kind, payload) {
+            Err(reason) => self.close(reason),
+            Ok(Reply::Effect(effect)) => vec![effect],
+            Ok(Reply::Mismatch) => {
+                self.discard();
+                vec![PairingEffect::Abort(id, AbortReason::PairingCodeMismatch)]
+            }
+            Ok(Reply::Verified(proof, first)) => {
+                if *proof.long_term_psk == SENTINEL
+                    || *proof.long_term_psk == self.context.pairing_psk
+                {
+                    return self.close(CloseReason::Protocol);
+                }
+                let update = match self.prepare_record(*proof.long_term_psk) {
+                    Ok(v) => v,
+                    Err(reason) => return self.close(reason),
+                };
+                self.staged = Some(Staged {
+                    id,
+                    update,
+                    queued_ms: now,
+                    first_sent_ms: Some(first),
+                    finalize_started: false,
+                });
+                self.phase = PairingPhase::FlightQueued;
+                vec![
+                    PairingEffect::CodeWrite(
+                        id,
+                        CodePart::Confirm,
+                        CodePayload(
+                            json!({"client_kc":URL_SAFE_NO_PAD.encode(proof.client_tag),"wrapped_nonce_B":URL_SAFE_NO_PAD.encode(proof.wrapped_nonce)}),
+                        ),
+                    ),
+                    PairingEffect::CodeWrite(
+                        id,
+                        CodePart::Finalize,
+                        CodePayload(
+                            json!({"wrapped_psk":URL_SAFE_NO_PAD.encode(proof.wrapped_psk)}),
+                        ),
+                    ),
+                ]
+            }
+        }
     }
     pub fn phase(&self) -> PairingPhase {
         self.phase
@@ -482,6 +580,22 @@ impl PairingClient {
                 return vec![PairingEffect::DeferUntilCommitted(*id)];
             }
         }
+        if self.active.is_some()
+            && self.pending_commit.is_none()
+            && self
+                .code
+                .as_ref()
+                .is_some_and(|code| now_ms >= code.deadline)
+            && self.staged.as_ref().is_none_or(|s| !s.finalize_started)
+            && !matches!(
+                event,
+                PairingEvent::Disconnected | PairingEvent::SendFailed(_)
+            )
+        {
+            let id = self.active.expect("active setup");
+            self.discard();
+            return vec![PairingEffect::Abort(id, AbortReason::AttemptTimeout)];
+        }
         if !matches!(
             event,
             PairingEvent::Disconnected | PairingEvent::SendFailed(_) | PairingEvent::RemoteAbort(_)
@@ -502,8 +616,9 @@ impl PairingClient {
         }
         match event {
             PairingEvent::Activate(payload) => self.activate(payload),
+            PairingEvent::CodeMessage(kind, payload) => self.code_message(&kind, &payload, now_ms),
             PairingEvent::CandidateReady(id, candidate) => {
-                if self.phase != PairingPhase::AwaitCandidate {
+                if self.phase != PairingPhase::AwaitCandidate || self.code.is_some() {
                     return vec![];
                 }
                 if candidate.0 == SENTINEL
@@ -512,17 +627,9 @@ impl PairingClient {
                 {
                     return vec![PairingEffect::RequestCandidate(id)];
                 }
-                let record = PairingRecord {
-                    server_public: self.context.server_public,
-                    psk: candidate.0,
-                    last_used_order: match self.catalog.next_order() {
-                        Ok(order) => order,
-                        Err(_) => return self.close(CloseReason::CounterExhausted),
-                    },
-                };
-                let update = match self.catalog.plan_replace(record, &self.protected) {
+                let update = match self.prepare_record(candidate.0) {
                     Ok(update) => update,
-                    Err(_) => return self.close(CloseReason::AdmissionInvariant),
+                    Err(reason) => return self.close(reason),
                 };
                 self.staged = Some(Staged {
                     id,
@@ -602,18 +709,26 @@ impl PairingClient {
                 }
             }
             PairingEvent::RemoteAbort(reason) => {
-                if self.active.is_none() {
+                let Some(id) = self.active else {
+                    if let Some(code) = &mut self.code {
+                        code.spent();
+                    }
                     return vec![];
-                }
+                };
                 self.discard();
                 if reason == AbortReason::ConcurrentAttempt {
                     self.close(CloseReason::ConcurrentAttempt)
+                } else if self.code.is_some() {
+                    vec![PairingEffect::CodeAborted(id)]
                 } else {
                     vec![]
                 }
             }
             PairingEvent::Cancel => {
                 let Some(id) = self.active else {
+                    if let Some(code) = &mut self.code {
+                        code.spent();
+                    }
                     return vec![];
                 };
                 if self.phase == PairingPhase::AwaitCandidate
@@ -636,6 +751,7 @@ impl PairingClient {
     pub(crate) fn validate_activation(
         &self,
         payload: &Value,
+        now: u64,
     ) -> Result<CheckedActivation, ActivationError> {
         let object = payload.as_object().ok_or(ActivationError::Protocol)?;
         let activities = object
@@ -681,11 +797,19 @@ impl PairingClient {
             return Err(ActivationError::Protocol);
         }
         let method_allowed = !pairing
-            || (self.context.selection.category == Category::Pairing
+            || (self.code.as_ref().is_some_and(|code| code.available(now))
+                && self.context.selection.category == Category::Sentinel
+                && method == Some("dynamic_pairing_code")
+                && format.and_then(Value::as_str) == Some("digits"))
+            || (self.code.is_none()
+                && self.context.selection.category == Category::Pairing
                 && method == Some("pairing_psk")
                 && format.is_none());
         if !(paired && allowed) && explicit_roles.is_none() {
             roles.clear();
+        }
+        if self.code.is_some() && (activities.contains(&"playback") || !roles.is_empty()) {
+            return Err(ActivationError::Goodbye(GoodbyeReason::Unauthorized));
         }
         let requires_unpaired = !paired && (activities.contains(&"playback") || !roles.is_empty());
         if requires_unpaired && allowed && method_allowed {
@@ -760,13 +884,16 @@ impl PairingClient {
         self.handle(PairingEvent::PairingFlightSent(id, first), now)
     }
     /// Rotation and received activation abandon unacknowledged work without local-cancel effects.
-    pub(crate) fn retire_unacknowledged_attempt(&mut self) {
-        if self.pending_commit.is_none() && self.phase != PairingPhase::Closed {
-            self.discard();
+    pub(crate) fn retire_unacknowledged_attempt(&mut self) -> Option<AttemptId> {
+        if self.pending_commit.is_some() || self.phase == PairingPhase::Closed {
+            return None;
         }
+        let code_attempt = self.code.as_ref().and(self.active);
+        self.discard();
+        code_attempt
     }
     pub(crate) fn owns_candidate(&self, id: AttemptId) -> bool {
-        self.active == Some(id) && self.phase == PairingPhase::AwaitCandidate
+        self.code.is_none() && self.active == Some(id) && self.phase == PairingPhase::AwaitCandidate
     }
     pub(crate) fn owns_commit(&self, id: AttemptId) -> bool {
         self.pending_commit
@@ -809,13 +936,16 @@ impl PairingClient {
             return Err(PairingError::AdmissionInvariant);
         }
         self.discard();
+        if let Some(code) = &mut self.code {
+            code.spent();
+        }
         self.context.selection = selection;
         self.context.handshake_generation = generation;
         self.index = 0;
         Ok(())
     }
     fn activate(&mut self, payload: Value) -> Vec<PairingEffect> {
-        let validation = self.validate_activation(&payload);
+        let validation = self.validate_activation(&payload, self.clock_ms.unwrap_or(0));
         let pairing = payload
             .get("activities")
             .and_then(Value::as_array)
@@ -839,6 +969,9 @@ impl PairingClient {
             Err(ActivationError::Protocol) => return self.close(CloseReason::Protocol),
             Err(ActivationError::Goodbye(reason)) => return self.goodbye(reason),
             Err(ActivationError::Method) => {
+                if let Some(code) = &mut self.code {
+                    code.spent();
+                }
                 return vec![PairingEffect::Abort(
                     id.expect("pairing method rejection"),
                     AbortReason::MethodNotSupported,
@@ -852,17 +985,30 @@ impl PairingClient {
             }
             self.active = Some(id);
             self.phase = PairingPhase::AwaitCandidate;
-            vec![PairingEffect::RequestCandidate(id)]
+            if let Some(code) = &mut self.code {
+                match code.begin(id) {
+                    Ok(effect) => vec![effect],
+                    Err(reason) => self.close(reason),
+                }
+            } else {
+                vec![PairingEffect::RequestCandidate(id)]
+            }
         } else {
             vec![]
         }
     }
     fn discard(&mut self) {
+        if let Some(code) = &mut self.code {
+            code.discard_attempt();
+        }
         self.staged = None;
         self.active = None;
         self.phase = PairingPhase::Discarding;
     }
     fn close(&mut self, reason: CloseReason) -> Vec<PairingEffect> {
+        if let Some(code) = &mut self.code {
+            code.spent();
+        }
         self.staged = None;
         self.active = None;
         self.phase = PairingPhase::Closed;

@@ -63,6 +63,11 @@ fn peer_scenario(mode: &str) {
                 SessionEvent::Activated(_) => {}
                 SessionEvent::Finishing(_) => {}
                 SessionEvent::Closed => panic!("session closed"),
+                SessionEvent::ShowPairingCode(..)
+                | SessionEvent::ClearPairingCode(_)
+                | SessionEvent::PairingCodeAborted(_) => {
+                    panic!("token session emitted code setup events")
+                }
             }
         }
         while !fault_sent {
