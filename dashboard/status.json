@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T17:28:41.448Z",
+  "updated_at": "2026-11-28T17:43:25.852Z",
   "headline": "The Mac preview now pauses quietly and resumes at the next frame in same-rate local playback.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
@@ -1889,7 +1889,7 @@
   "activity": [
     {
       "title": "The Mac download now includes the corrected dependency list",
-      "detail": "The Mac archive now lists all five Apple library features. The notices and 15 MPL assets passed verification. The signed app opened on the test Mac. Linux is checking this build."
+      "detail": "The app opened on Mac. Its inventory, notices and 15 MPL source archives passed. Linux passed 2,480 Rust tests, 46 Sendspin cases and both offline installer interruption checks. Rust ignored 31 cases."
     },
     {
       "title": "Same-rate Mac playback passed early and settled Pause and Resume",
