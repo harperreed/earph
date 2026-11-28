@@ -33,6 +33,8 @@ Choose **File → Export Diagnostic Report…** to review and save a local repor
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
 A Linux player exported a Mac test while playing a different track. The report identified both systems and reproduced the Mac test’s eleven output frames. [Cross-platform playback report](../../evidence/diagnostics/reproducible-export-20261128/qualification.json)
 
+On Mac, wait for **Playing** after a seek before pressing **Pause**. Pressing Pause during **Buffering** can mute the output and clear its approval. This happened on the current Mac preview and the follow-up engine. [Mac seek and Pause checks](../../evidence/local-playback/macos-decoder-seek-20261128/qualification.json)
+
 If Pause takes effect but the listener cannot confirm it, choose **Check Pause**. A [Mac virtual-output test](../../evidence/desktop/mac-listener-pause-recovery-20261128.json) recovered the original request, kept the playlist visible and resumed playback.
 
 The native app keeps playlist rows visible during volume and transport changes. Relaunch restores the playlist muted and preserves the saved output.
