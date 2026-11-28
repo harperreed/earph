@@ -111,6 +111,7 @@
       "session_closed": true,
       "final_muted": true,
       "player_exit": 0
-    }
+    },
+    "independent_pause_capture": "mixed-rate-queue-pause.json"
   }
 }
