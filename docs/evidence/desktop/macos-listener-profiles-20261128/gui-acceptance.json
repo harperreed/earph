@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "evidence_id": "macos-listener-opens-and-saves-profiles-20261128",
+  "date_utc": "2026-11-28",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "status": "partial",
+  "scope_status": "pass",
+  "scope": "Profile access, save and refresh in the default SwiftUI listener view against a real, test-owned Mac owner.",
+  "product_commit": "df090b08eede97410c9e39d55081eb1a8b48775c",
+  "environment": {
+    "os": "macOS 27.2.1",
+    "architecture": "arm64",
+    "physical_output": false
+  },
+  "binaries": {
+    "engine_package_commit": "97d1523d5e231a08018f0fa671b8933b004b8ed4",
+    "signed_recipient_engine_sha256": "209c55a2af42134f5466141c5f61936ee4f526c8535f7bc4c24164cc1dae4a56",
+    "bridge_static_library_sha256": "7f79445d73e43baa98cf3e43f4e89c72c0ce394fe15ea54b4618c5921fd942bd",
+    "capture_program_sha256": "bb87e1f258a96b949598fe333491562ce5e4ca288899133d9543b0b2f3d1cd8c"
+  },
+  "regression": "Before the change, the ordinary listener view test failed on the missing Profiles label. The window and menu offered Output, Signal, file and folder actions. Only the separate operator app presented the editor.",
+  "procedure": [
+    "Start the real owner in a fresh private runtime. Supply the test-only profile ID and name as native draft fields.",
+    "Open the normal listener view. Press Profiles in its visible toolbar. Wait for the first owner catalog read.",
+    "Press Create Profile. Wait for the stored profile, then press Refresh Profiles and read the actual catalog.",
+    "Press Done and observe the sheet close. Quit the test owner."
+  ],
+  "observed_result": {
+    "clicks": [
+      "Profiles",
+      "Create Profile",
+      "Refresh Profiles",
+      "Done"
+    ],
+    "created_profile_id": "listener-evening",
+    "catalog_name": "Evening",
+    "catalog_revision": 1,
+    "initial_read_on_open": true,
+    "window_closed_after_done": true,
+    "owner_transport": "idle",
+    "selected_output": null,
+    "session_id": null,
+    "operator_actions": "Native events targeted only the two test-owned windows.",
+    "virtual_output_repeat": "A separate fresh runtime selected the verified idle virtual Core Audio output, restored its saved output settings and completed the same profile creation and refresh clicks. The owner stayed muted without an active source."
+  },
+  "reproduction": [
+    "On macOS, run scripts/build-macos-desktop --output NEW_ABSOLUTE_DIRECTORY --listener --check. ListenerActionsTests.swift drives the saved-profile journey. ListenerViewTests.swift checks the ordinary listener toolbar.",
+    "The retained screenshot run compiled the same listener views against the existing generated bridge. It added owned-window pixel and catalog capture after the tested actions."
+  ],
+  "artifacts": [
+    {
+      "path": "profile.json",
+      "sha256": "a14c9ed128f943aebf00a86d99e5b49b8192e3ae0a488393ab9d4ef1b1705dac",
+      "bytes": 247
+    },
+    {
+      "path": "screenshots-manifest.json",
+      "sha256": "b97f234af479f1d527544eea7f89b73b80f37978041576c989c2954c708e14ba",
+      "bytes": 740
+    }
+  ],
+  "limits": [
+    "The test renders the default listener view and uses the signed package engine. It does not exercise Finder launch of the changed app bundle.",
+    "It exercises an idle owner. Active profile switching, correction import, network playback and recovery through the Mac listener require separate checks."
+  ]
+}

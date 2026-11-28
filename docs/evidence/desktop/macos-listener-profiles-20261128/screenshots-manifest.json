@@ -1,0 +1,21 @@
+{
+  "method": "AppKit rendered the content view of each test-owned window. The capture read only those views.",
+  "screenshots": [
+    {
+      "path": "listener.png",
+      "sha256": "7d2f9058f20b4b0cf40276fb640a5102e67761c94852dd7a865fab368659e56e",
+      "bytes": 23858,
+      "width": 520,
+      "height": 560,
+      "observation": "Fresh private listener window. Its toolbar includes the enabled Profiles button."
+    },
+    {
+      "path": "listening-profiles.png",
+      "sha256": "2492bfbbc21a9a0a8b355efd5b11239fbbed0c1079a3762f626051568d3c0081",
+      "bytes": 33682,
+      "width": 640,
+      "height": 520,
+      "observation": "The native editor shows Evening in the catalog after storing and reloading revision 1."
+    }
+  ]
+}
