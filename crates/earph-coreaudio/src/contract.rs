@@ -48,7 +48,7 @@ impl PrecisionRequest {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StreamFormat {
     pub sample_rate_hz: f64,

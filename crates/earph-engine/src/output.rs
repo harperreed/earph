@@ -261,6 +261,18 @@ pub(crate) fn open_replacing(
     epochs: Epochs,
     previous: Option<&dyn Output>,
 ) -> Result<Box<dyn Output>, EngineError> {
+    open_with_local_policy(config, format, epochs, previous, false)
+}
+
+pub(crate) fn open_with_local_policy(
+    config: &OutputConfiguration,
+    format: PcmFormat,
+    epochs: Epochs,
+    previous: Option<&dyn Output>,
+    allow_local_pull: bool,
+) -> Result<Box<dyn Output>, EngineError> {
+    #[cfg(not(target_os = "macos"))]
+    let _ = allow_local_pull;
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     let reserve = || match previous.and_then(|output| output.reservation_for(config)) {
         Some(reservation) => Ok(reservation),
@@ -309,6 +321,7 @@ pub(crate) fn open_replacing(
             format,
             epochs,
             reserve()?,
+            allow_local_pull,
         )?)
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]

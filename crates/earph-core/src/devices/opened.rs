@@ -13,6 +13,7 @@ use crate::{
 pub enum OpenedBoundary {
     AlsaClientNegotiation,
     AudioQueueClientAndObservedDeviceFormats,
+    AudioUnitClientAndObservedDeviceFormats,
     CoreAudioObservedStreamFormats,
 }
 impl OpenedBoundary {
@@ -36,6 +37,9 @@ impl OpenedNegotiation {
     pub(crate) fn capture(backend: &BackendObservation) -> Option<Self> {
         let boundary = match backend.measurement_boundary {
             "alsa_client_negotiation" => OpenedBoundary::AlsaClientNegotiation,
+            "audio_unit_client_and_observed_device_formats" => {
+                OpenedBoundary::AudioUnitClientAndObservedDeviceFormats
+            }
             "audio_queue_client_and_observed_device_formats" => {
                 OpenedBoundary::AudioQueueClientAndObservedDeviceFormats
             }

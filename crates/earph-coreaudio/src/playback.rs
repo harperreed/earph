@@ -118,6 +118,8 @@ pub struct TimingObservation {
 pub struct OutputReport {
     pub requested: OutputRequest,
     pub observed: DeviceSnapshot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit_client_format: Option<crate::StreamFormat>,
     pub queue_client_format: Option<crate::StreamFormat>,
     pub evidence_level: &'static str,
     pub payload_preservation: &'static str,
@@ -229,6 +231,17 @@ fn permission(permission: SignalPermission) -> Result<(), CoreAudioError> {
     } else {
         Ok(())
     }
+}
+#[cfg(any(target_os = "macos", test))]
+fn supports_local_pull(request: &OutputRequest, device: &DeviceSnapshot) -> bool {
+    let rate = f64::from(request.format.sample_rate_hz());
+    request.route == PlaybackRoute::Float32Compatibility
+        && device.nominal_rate_hz == rate
+        && (1..=8192).contains(&device.buffer_frames)
+        && device.buffer_frames * 2 <= request.ring_frames
+        && matches!(device.output_streams.as_slice(), [stream]
+            if stream.virtual_format.sample_rate_hz == rate
+                && stream.virtual_format.channels_per_frame == request.format.channels().count() as u32)
 }
 #[cfg(any(target_os = "macos", test))]
 fn negotiate(request: &OutputRequest, device: &DeviceSnapshot) -> Result<usize, CoreAudioError> {
@@ -613,7 +626,7 @@ pub struct CoreAudioOutput {
 }
 impl CoreAudioOutput {
     pub fn open(request: OutputRequest, epochs: Epochs) -> Result<Self, CoreAudioError> {
-        Self::open_inner(request, epochs, None)
+        Self::open_inner(request, epochs, None, false)
     }
 
     /// Keeps the caller's endpoint reservation alive while native callbacks can still use it.
@@ -622,18 +635,28 @@ impl CoreAudioOutput {
         epochs: Epochs,
         reservation: Arc<dyn Send + Sync>,
     ) -> Result<Self, CoreAudioError> {
-        Self::open_inner(request, epochs, Some(reservation))
+        Self::open_inner(request, epochs, Some(reservation), false)
+    }
+
+    /// Opens uncapped local System playback with an exact callback cursor where available.
+    pub fn open_local_reserved(
+        request: OutputRequest,
+        epochs: Epochs,
+        reservation: Arc<dyn Send + Sync>,
+    ) -> Result<Self, CoreAudioError> {
+        Self::open_inner(request, epochs, Some(reservation), true)
     }
 
     fn open_inner(
         request: OutputRequest,
         epochs: Epochs,
         reservation: Option<Arc<dyn Send + Sync>>,
+        local: bool,
     ) -> Result<Self, CoreAudioError> {
         request.validate()?;
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (epochs, reservation);
+            let _ = (epochs, reservation, local);
             Err(error(
                 ErrorCode::CapabilityUnsupported,
                 "Core Audio playback requires macOS",
@@ -644,14 +667,20 @@ impl CoreAudioOutput {
             let observed = crate::inspect(&request.device_uid)?;
             negotiate(&request, &observed)?;
             let producer = Producer::new(request.clone(), epochs, reservation)?;
-            let native = match request.route {
-                PlaybackRoute::StrictInteger => Driver::Hal(native::Registration::new(
+            let unit = if local && supports_local_pull(&request, &observed) {
+                native::Registration::local(&request, &observed, producer.ring.clone())?
+            } else {
+                None
+            };
+            let native = match (request.route, unit) {
+                (PlaybackRoute::StrictInteger, _) => Driver::Hal(native::Registration::new(
                     observed.object_id,
                     observed.output_streams[0].object_id,
                     producer.ring.clone(),
                     request.format.channels().count() as u32,
                 )?),
-                PlaybackRoute::Float32Compatibility => {
+                (PlaybackRoute::Float32Compatibility, Some(unit)) => Driver::Hal(unit),
+                (PlaybackRoute::Float32Compatibility, None) => {
                     Driver::System(Box::new(system::native::Registration::new(
                         &request,
                         &observed,
@@ -668,10 +697,14 @@ impl CoreAudioOutput {
                         .fail(OutputFaultReason::DeviceConfigurationChanged);
                     return Err(error(
                         ErrorCode::OutputFault,
-                        "selected device changed while preparing AudioQueue",
+                        "selected device changed while preparing System output",
                     ));
                 }
             }
+            let unit_client_format = match &native {
+                Driver::Hal(hal) => hal.unit_format().cloned(),
+                Driver::System(_) => None,
+            };
             let queue_client_format = native.client_format();
             Ok(Self {
                 producer,
@@ -687,6 +720,7 @@ impl CoreAudioOutput {
                         "modified_integer_to_float32"
                     },
                     downstream_transformations: "unknown",
+                    unit_client_format,
                     queue_client_format,
                 },
             })
@@ -815,7 +849,7 @@ impl CoreAudioOutput {
                     .fail(OutputFaultReason::DeviceConfigurationChanged);
                 return Err(error(
                     ErrorCode::OutputFault,
-                    "selected device configuration changed before AudioQueue start",
+                    "selected device configuration changed before System output start",
                 ));
             }
             if let Err(error) = negotiate(&self.report.requested, &current) {
@@ -905,6 +939,8 @@ impl CoreAudioOutput {
             ),
             measurement_boundary: if queue.is_some() {
                 "audio_queue_buffer_acquisition_not_playback"
+            } else if self.report.unit_client_format.is_some() {
+                "audio_unit_render_callback_delivery"
             } else {
                 "core_audio_ioproc_delivery"
             },
@@ -1107,7 +1143,7 @@ impl Driver {
     }
     fn pause(&mut self) -> Result<(), CoreAudioError> {
         match self {
-            Self::Hal(hal) => hal.stop(),
+            Self::Hal(hal) => hal.pause(),
             Self::System(queue) => queue.pause(),
         }
     }

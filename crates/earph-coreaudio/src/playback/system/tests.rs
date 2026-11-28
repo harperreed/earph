@@ -900,6 +900,7 @@ fn raw_clock_diagnostics_survive_real_pcm_staging_and_lossless_json_serializatio
         report: OutputReport {
             requested: producer.request.clone(),
             observed: super::super::tests::device(),
+            unit_client_format: None,
             queue_client_format: None,
             evidence_level: "owned_pcm_model",
             payload_preservation: "modified_integer_to_float32",

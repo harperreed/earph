@@ -821,7 +821,13 @@ impl Playback {
         );
         let epochs = settings.snapshot.epochs;
         let config = settings.snapshot.output.as_ref().ok_or(FAILED)?;
-        let mut output = output::open_replacing(config, format, epochs, previous)?;
+        let mut output = output::open_with_local_policy(
+            config,
+            format,
+            epochs,
+            previous,
+            settings.allows_silent_start(None),
+        )?;
         let backend = output.observation()?;
         let retained = base
             .checked_add(output.audio_storage_bytes()?)
@@ -1027,7 +1033,10 @@ impl Playback {
     ) -> Result<(), EngineError> {
         let incoming_stream = pipeline.stream_render().is_some();
         let requested_native = pipeline.preview().native_output_format;
-        let change_native = requested_native != self.native_period().header().format;
+        let new_local_policy =
+            settings.allows_silent_start(pipeline.preview().profile_application.as_deref());
+        let change_native = requested_native != self.native_period().header().format
+            || self.allows_silent_start() != new_local_policy;
         let cancellable = incoming_stream || change_native;
         if self.cancelled_stream_source() || (cancellable && self.cancel.load(Ordering::Acquire)) {
             // Stop supersedes queued activation. Preserve the old source until native close.
@@ -1146,11 +1155,13 @@ impl Playback {
             if self.cancel.load(Ordering::Acquire) {
                 return Ok(());
             }
-            let mut replacement = output::open_replacing(
+            let mut replacement = output::open_with_local_policy(
                 config,
                 requested_native,
                 activation.epochs,
                 Some(self.output.as_ref()),
+                self.settings
+                    .allows_silent_start(pipeline.preview().profile_application.as_deref()),
             )?;
             if self.cancel.load(Ordering::Acquire) {
                 replacement.stop()?;

@@ -114,10 +114,13 @@ fn backend_observation(
             report
                 .queue_client_format
                 .as_ref()
+                .or(report.unit_client_format.as_ref())
                 .unwrap_or(&stream.virtual_format),
         ),
         device_format: Some(observed(&stream.physical)),
-        measurement_boundary: if report.queue_client_format.is_some() {
+        measurement_boundary: if report.unit_client_format.is_some() {
+            "audio_unit_client_and_observed_device_formats"
+        } else if report.queue_client_format.is_some() {
             "audio_queue_client_and_observed_device_formats"
         } else {
             "core_audio_observed_stream_formats"
@@ -288,6 +291,7 @@ mod tests {
             evidence_level: "registered_not_started",
             payload_preservation: "unverified",
             downstream_transformations: "unknown",
+            unit_client_format: None,
             queue_client_format: None,
         };
         let first = backend_observation(&report, 256).unwrap();
@@ -656,6 +660,7 @@ mod system_format_tests {
             evidence_level: "prepared_queue_client_readback",
             payload_preservation: "modified_integer_to_float32",
             downstream_transformations: "os_conversion_unverified",
+            unit_client_format: None,
             queue_client_format: Some(client),
         };
         let observation = backend_observation(&report, 4096).unwrap();

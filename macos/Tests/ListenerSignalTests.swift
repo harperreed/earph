@@ -14,6 +14,17 @@ struct ListenerSignalTests {
         precondition(summary.processing.contains("Equalizer") && summary.processing.split(separator: "\n").contains("Calculated delay: 3 frames"))
         precondition(summary.output.contains("ALSA") && summary.output.contains("Signed 16-bit"))
         precondition(summary.device == "Unknown")
+        var unitRead = read.object!
+        var unitReport = read["report"].object!
+        var unitObserved = read["report"]["observed"].object!
+        var unitBackend = read["report"]["observed"]["backend"].object!
+        unitBackend["backend"] = .string("core_audio")
+        unitBackend["measurement_boundary"] = .string("audio_unit_client_and_observed_device_formats")
+        unitObserved["backend"] = .object(unitBackend)
+        unitReport["observed"] = .object(unitObserved)
+        unitRead["report"] = .object(unitReport)
+        let unit = ListenerSignalSummary(read: .object(unitRead), filename: nil, state: state)
+        precondition(unit.output.contains("Core Audio client") && unit.output.contains("output callback"))
         let streamFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
         let captures = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: streamFile))
         let streams = captures.map { ListenerSignalSummary(read: $0["read"], filename: nil, state: $0["state"]) }
