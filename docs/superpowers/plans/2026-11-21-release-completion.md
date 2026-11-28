@@ -9,12 +9,13 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-b0bd25ca.zip) uses standard SwiftUI controls.
-The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-output-profile-20261128/empty-launch.json). Open **Output** to change it before adding music.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-307a3d7b.zip) uses standard SwiftUI controls.
+The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
-Open **Profiles** beside **Signal** to create a profile for the selected output. The [extracted preview](../../evidence/desktop/macos-native-output-profile-20261128/package.json) passed output discovery, playback and playlist restore.
+Open **Profiles** beside **Signal** to create a profile for the selected output. The [extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json) passed output discovery, playback and playlist restore.
 Importing an AutoEq correction kept the current track playing. Applying the profile muted playback. Choosing the same output and pressing **Play** resumed that track with the correction active. [Mac correction test](../../evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json)
+If the engine disconnects, click **Reconnect**. The [native listener recovered its saved queue](../../evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json) and waited for playback input.
 
 The native app keeps playlist rows visible during volume and transport changes. Relaunch restores the playlist muted and preserves the saved output.
 The native Signal popover displayed the playing track, its decoded format, and the Core Audio client and device formats. [Signal during virtual playback](../../evidence/desktop/macos-native-live-signal-20261128/listener-signal.png) · [Packaged Mac checks](../../evidence/desktop/macos-native-live-signal-20261128/verification.json)
