@@ -3,7 +3,8 @@
 use super::*;
 use earph_core::{
     diagnostics::{
-        GraphPlaybackTestResult, GraphTestOutcome, PublicGraphFixture, PublicGraphReplay,
+        DiagnosticEnvironment, GraphPlaybackTestResult, GraphTestOutcome, PublicGraphFixture,
+        PublicGraphReplay,
     },
     profiles::ProfileObjectHash,
 };
@@ -44,6 +45,9 @@ pub fn run_public_graph_test(output: &Path) -> Result<GraphPlaybackTestResult, E
         fixture_sha256: ProfileObjectHash::digest(IMPULSE),
         compiled_graph_sha256: report.graph_hash.ok_or(IO)?.try_into()?,
         producer_build: crate::build_provenance(),
+        producer_environment: Some(DiagnosticEnvironment::of_this_binary(
+            crate::host_os_release(),
+        )),
         fixture_frames: report.source_frames,
         output_frames: report.capture_frames.ok_or(IO)?,
         capture_sha256: report.capture_sha256.ok_or(IO)?.try_into()?,

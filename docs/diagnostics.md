@@ -254,12 +254,14 @@ The result identifies the fixed input WAV, compiled graph, producing engine buil
 The exported `replay_command` runs this public test in a new `earph-graph-test` directory.
 Eight input frames produce eleven output frames in the reference capture.
 The engine marks a completed render that differs from the reference as `mismatch`.
-The owner can use a different build or graph when it previews this result.
+The test’s `producer_environment` records its OS family, architecture and numeric kernel release.
+A test from an earlier build can omit this field. The export preserves that omission.
+The bundle’s `environment` describes the owner that prepared the preview. That owner can use a different build or graph.
 
 A control client can pass this file’s JSON object as `playback_test` in `diagnostics.preview`.
 The preview includes this caller-supplied result under `test_inventory.reviewed_offline_render`.
 The test describes virtual playback of its fixture. The diagnostic signal path describes the owner at preview time.
-Reproduction stays `incomplete` because the result omits the underlying fixture and capture.
+The command reproduces the public graph test. The owner’s listening session stays marked `incomplete` because the export omits private tracks and settings.
 Review the preview before exporting it to a local directory.
 
 ## Explicit artifact publication

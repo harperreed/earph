@@ -989,6 +989,15 @@ fn public_graph_playback_test_uses_the_compiled_graph_and_reread_capture() {
             serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
         let capture = fs::read(output.join("capture.pcm")).unwrap();
         assert_eq!(result["fixture"], "branch_impulse_v1");
+        let kernel = Command::new("uname").arg("-r").output().unwrap();
+        assert!(kernel.status.success());
+        let release =
+            earph_core::diagnostics::OsRelease::parse(std::str::from_utf8(&kernel.stdout).unwrap());
+        assert!(release.is_some());
+        assert_eq!(
+            result["producer_environment"],
+            json!(earph_core::diagnostics::DiagnosticEnvironment::of_this_binary(release))
+        );
         assert_eq!(
             result["replay_command"],
             "earph-engine render-graph --playback-test branch-impulse-v1 --output earph-graph-test"
@@ -1033,6 +1042,26 @@ fn public_graph_playback_test_uses_the_compiled_graph_and_reread_capture() {
         assert_eq!(bundle["reproduction"], "incomplete");
     };
     check_bundle(preview("pass", &result), &result);
+    let mut private_host = result.clone();
+    private_host["producer_environment"]["hostname"] = json!("private-host-name");
+    assert!(
+        serde_json::from_value::<earph_core::control::Command>(
+            json!({"method":"diagnostics.preview","playback_test":private_host})
+        )
+        .is_err()
+    );
+    let mut earlier = result.clone();
+    earlier
+        .as_object_mut()
+        .unwrap()
+        .remove("producer_environment");
+    check_bundle(preview("earlier-result", &earlier), &earlier);
+    let mut inconsistent = result.clone();
+    inconsistent["producer_environment"]["os_release_unavailable_reason"] = json!("not_observed");
+    assert_eq!(
+        preview("inconsistent-release", &inconsistent)["status"],
+        "rejected"
+    );
     result["capture_sha256"] = json!("0".repeat(64));
     let refused = preview("false-pass", &result);
     assert_eq!(refused["status"], "rejected");
