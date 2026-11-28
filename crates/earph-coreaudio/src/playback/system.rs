@@ -208,13 +208,12 @@ impl Schedule {
         Ok(self.retired)
     }
     fn drain_frontier(&mut self, drain: &Drain, ready: bool) -> Option<Option<u64>> {
-        let bits = drain.bits.load(Ordering::Acquire);
-        if bits & 15 == 7 {
+        if drain.complete() {
             self.retired = self.enqueued;
             self.spans.fill(None);
             self.len = 0;
             Some(Some(self.retired))
-        } else if bits & 10 == 2 {
+        } else if drain.phase.get() == DrainPhase::Draining {
             // Stop(false) resets the timeline; only its completion may retire the remaining payload.
             Some(ready.then_some(self.retired))
         } else {
@@ -473,42 +472,50 @@ impl Clock {
         Ok(Some(whole))
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DrainPhase {
+    WaitingForStart,
+    Running,
+    Draining,
+    Complete,
+    Cancelled,
+}
+
 struct Drain {
-    bits: AtomicU8,
+    phase: Cell<DrainPhase>,
 }
 impl Drain {
     const fn new() -> Self {
         Self {
-            bits: AtomicU8::new(0),
+            phase: Cell::new(DrainPhase::WaitingForStart),
         }
     }
     fn observe(&self, running: bool) {
-        let _ = self
-            .bits
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |bits| {
-                Some(if bits & 8 != 0 {
-                    bits
-                } else if running {
-                    bits | 1
-                } else if bits & 3 == 3 {
-                    bits | 4
-                } else {
-                    bits
-                })
-            });
+        match (self.phase.get(), running) {
+            (DrainPhase::WaitingForStart, true) => self.phase.set(DrainPhase::Running),
+            (DrainPhase::Draining, false) => self.phase.set(DrainPhase::Complete),
+            _ => {}
+        }
     }
     fn request(&self) -> bool {
-        self.bits
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |bits| {
-                (bits & 10 == 0).then_some(bits | 2)
-            })
-            .is_ok()
+        if self.phase.get() != DrainPhase::Running {
+            return false;
+        }
+        self.phase.set(DrainPhase::Draining);
+        true
     }
     fn cancel(&self) {
-        self.bits.store(8, Ordering::Release);
+        self.phase.set(DrainPhase::Cancelled);
     }
     fn complete(&self) -> bool {
-        self.bits.load(Ordering::Acquire) & 15 == 7
+        self.phase.get() == DrainPhase::Complete
+    }
+    #[cfg(target_os = "macos")]
+    fn accepts_audio(&self) -> bool {
+        matches!(
+            self.phase.get(),
+            DrainPhase::WaitingForStart | DrainPhase::Running
+        )
     }
 }
 #[cfg(target_os = "macos")]

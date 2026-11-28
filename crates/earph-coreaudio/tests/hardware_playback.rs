@@ -162,7 +162,7 @@ fn settings(device: &DeviceSnapshot) -> Value {
         "nominal_rate_hz":device.nominal_rate_hz,"buffer_frames":device.buffer_frames,
         "hog_owner_pid":device.hog_owner_pid,"output_streams":device.output_streams})
 }
-fn run() -> Check {
+fn selected_output() -> Result<(DeviceSnapshot, OutputRequest), String> {
     if std::env::var("EARPH_COREAUDIO_PLAYBACK_APPROVAL").as_deref() != Ok("granted") {
         return Err(
             "hardware acceptance requires explicit EARPH_COREAUDIO_PLAYBACK_APPROVAL=granted"
@@ -172,10 +172,6 @@ fn run() -> Check {
     let request_path = PathBuf::from(
         std::env::var_os("EARPH_COREAUDIO_PLAYBACK_REQUEST")
             .ok_or("missing private selected-device request path")?,
-    );
-    let report_path = PathBuf::from(
-        std::env::var_os("EARPH_COREAUDIO_PLAYBACK_REPORT")
-            .ok_or("missing private acceptance report path")?,
     );
     let selection: SavedSelection =
         serde_json::from_slice(&earph_harness::read_bounded(&request_path, 65536)?)
@@ -196,6 +192,23 @@ fn run() -> Check {
     };
     let format = PcmFormat::new(rate as u32, channels, PcmRepresentation::Signed24)
         .map_err(|error| error.to_string())?;
+    let request = OutputRequest {
+        device_uid: selection.device_uid.clone(),
+        format,
+        buffer_frames: before.buffer_frames,
+        ring_frames: 65536,
+        route: PlaybackRoute::Float32Compatibility,
+    };
+    Ok((before, request))
+}
+fn run() -> Check {
+    let (before, request) = selected_output()?;
+    let uid = request.device_uid.clone();
+    let format = request.format;
+    let report_path = PathBuf::from(
+        std::env::var_os("EARPH_COREAUDIO_PLAYBACK_REPORT")
+            .ok_or("missing private acceptance report path")?,
+    );
     let fixture = hardware_signal::generate(format, before.buffer_frames, Epochs::default())?;
     let mut stimulus_payload = vec![
         0;
@@ -208,20 +221,13 @@ fn run() -> Check {
         .pack_le(&mut stimulus_payload)
         .map_err(|error| error.to_string())?;
     let stimulus_sha256 = earph_harness::sha256(&stimulus_payload);
-    let request = OutputRequest {
-        device_uid: selection.device_uid.clone(),
-        format,
-        buffer_frames: before.buffer_frames,
-        ring_frames: 65536,
-        route: PlaybackRoute::Float32Compatibility,
-    };
     let mut raw_file = private_file(&report_path)?;
     let mut public_file = private_file(&report_path.with_extension("public.json"))?;
     let mut output =
         CoreAudioOutput::open(request, Epochs::default()).map_err(|error| error.to_string())?;
     let mut observations = Vec::new();
     let result = (|| {
-        let fresh = inspect(&selection.device_uid).map_err(|error| error.to_string())?;
+        let fresh = inspect(&uid).map_err(|error| error.to_string())?;
         if settings(&before) != settings(&fresh) {
             return Err("selected settings changed before hardware start".into());
         }
@@ -231,7 +237,7 @@ fn run() -> Check {
     checkpoint(&output, "stopped", &mut observations);
     let close = output.close().map_err(|error| error.to_string());
     checkpoint(&output, "closed", &mut observations);
-    let after = inspect(&selection.device_uid).map_err(|error| error.to_string());
+    let after = inspect(&uid).map_err(|error| error.to_string());
     let unchanged = after
         .as_ref()
         .is_ok_and(|after| settings(&before) == settings(after));
@@ -282,4 +288,58 @@ fn owned_signal_float32_lifecycle_acceptance() {
     if let Err(error) = run() {
         panic!("{error}");
     }
+}
+
+#[test]
+#[ignore = "starts short signals; requires explicit playback approval and a saved UID request"]
+fn one_frame_drain_and_immediate_cancel() -> Check {
+    let (device, request) = selected_output()?;
+    let fixture =
+        hardware_signal::generate(request.format, device.buffer_frames, Epochs::default())?;
+    for cancel in [false, true] {
+        let mut output = CoreAudioOutput::open(request.clone(), Epochs::default())
+            .map_err(|error| error.to_string())?;
+        assert_eq!(
+            output
+                .write(&fixture.block, 0, 1)
+                .map_err(|error| error.to_string())?,
+            WriteProgress::Accepted { frames: 1 }
+        );
+        output.finish().map_err(|error| error.to_string())?;
+        output
+            .start(SignalPermission::Granted)
+            .map_err(|error| error.to_string())?;
+        if cancel {
+            output.stop().map_err(|error| error.to_string())?;
+            assert_ne!(
+                output
+                    .scheduled_output_complete()
+                    .map_err(|error| error.to_string())?,
+                Some(true)
+            );
+        } else {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while output
+                .scheduled_output_complete()
+                .map_err(|error| error.to_string())?
+                != Some(true)
+            {
+                assert!(
+                    Instant::now() < deadline,
+                    "one-frame queue did not complete"
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(
+                output
+                    .restart_cursor_frames()
+                    .map_err(|error| error.to_string())?,
+                Some(1)
+            );
+            assert_eq!(output.progress().queue_acquired_frames, Some(1));
+            output.stop().map_err(|error| error.to_string())?;
+        }
+        output.close().map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
