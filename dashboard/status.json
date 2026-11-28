@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T02:13:01.954Z",
-  "headline": "Save a listening setup from Profiles in Earph Native.",
-  "focus": "In the new Mac preview, open Profiles from the player. The native window saved a profile named Evening, showed it after a refresh and returned to playback.",
-  "summary": "On an empty launch the app selected the Mac’s default output before any music was loaded. Playback and the Signal view passed on a virtual Core Audio output.",
+  "updated_at": "2026-11-28T02:22:23.937Z",
+  "headline": "Signal showed all 1,200 clipped samples the player measured.",
+  "focus": "Reading playback metrics while music played left every captured frame unchanged. Two independent UPnP controllers worked with Earph. After reconnecting to Music Assistant, Earph played only fresh audio.",
+  "summary": "The release verifier and catalog now agree on 36/59 requirements and 24/41 scenarios. The previous scenario count was 25. The server converted the source before sending it, so a format change on the Sendspin connection still needs a test.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -39,7 +39,7 @@
     },
     "M3": {
       "state": "active",
-      "detail": "Four of eight requirements and five of eight scenarios pass on local main. Earph discovered Music Assistant, paired explicitly and resumed playback without old samples. macOS Bonjour discovery also passed. Independent-clock timing and DSD endpoint carriage remain open."
+      "detail": "Four of eight requirements and four of eight scenarios pass. Discovery, explicit pairing and authenticated Music Assistant reconnect worked. A Sendspin wire-format change, independent-clock timing and DSD carriage remain open."
     },
     "M4": {
       "state": "active",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and release checks",
-      "detail": "Integrated checks verified device and driver change detection, Music Assistant queue ownership, muted recovery after a player exit, and packaged Swift and Kotlin clients. Saved artifacts verify 31/59 requirements and 22/41 scenarios. The catalog lists 36/59 and 25/41 passing. The live FIR fault test kept all 448 prior frames and sent none from the faulty period."
+      "detail": "The current Mac Profiles download is build 67bd8af0. Its listener saved Evening, refreshed the profile list and returned to playback. A clean launch chose the Mac default before loading music. Playback and Signal passed on virtual Core Audio. The next correction and activation build is pending."
     },
     {
       "title": "The compact player passed its first-listen checks",
