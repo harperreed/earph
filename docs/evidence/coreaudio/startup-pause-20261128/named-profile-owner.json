@@ -1,0 +1,65 @@
+{
+  "product_commit": "371630b6950483e5f7694f4ba2b9d769a1ac7099",
+  "reference_commit": "270bdc888aec3683b9c5eda5c3965ad171077c9c",
+  "date_utc": "2026-11-28",
+  "scope": "Production CLI, owner and typed signal_path.get query on one private stereo 48000 Hz virtual System output. The CPU-only debug build ran on Apple Silicon macOS 27.2.1.",
+  "cli_binary_sha256": "61d558f75acb3e8c0613c89738fd54d938f9aeee93664773af397a128bafb216",
+  "owner_binary_sha256": "e6fc3918e544b2cdf4a09e54b11032ffebffb34cba1123a5903a28b5b7ba7942",
+  "reproduced_before_fix": [
+    "Applying a saved uncapped Balanced profile switched the matching-rate file from the output unit to AudioQueue.",
+    "The typed Signal query serialized the observed audio-unit boundary as unavailable. The live playback status retained the correct boundary."
+  ],
+  "method": [
+    "Start a test-owned owner and play a generated stereo 48000 Hz signed 16-bit WAV through the explicitly selected idle virtual output. Observe the audio-unit client boundary.",
+    "Mute. Create a local-file profile for that device with System routing, compatible conversion and software volume. Give it a Float64 stereo delay graph with a 64-frame quantum and a seven-frame delay.",
+    "Use profiles.prepare and profiles.apply with the saved revision, object hash and prepared graph token. Inspect the configured revision, active graph and mute state.",
+    "Renew consent on the selected output and unmute. Read the actual backend from status. For the Balanced profile also compare signal_path.get with the same live status.",
+    "Repeat from a fresh owner for a Low Latency profile with a seven-frame ceiling. First attempt to update it to an eight-frame graph and verify the refusal.",
+    "For the third trial, apply Balanced and Low Latency successively on one owner. Keep the owner muted across both applies. Renew required output consent before the second prepare. Verify the selected native backend before unmuting."
+  ],
+  "balanced": {
+    "profile_revision": 1,
+    "explicit_ceiling_frames": null,
+    "prepared_graph_frames": 7,
+    "initial_backend": "audio_unit_client_and_observed_device_formats",
+    "active_backend": "audio_unit_client_and_observed_device_formats",
+    "consented_after_apply": true,
+    "submitted": 5632,
+    "transport": "playing"
+  },
+  "low_latency": {
+    "profile_revision": 1,
+    "explicit_ceiling_frames": 7,
+    "prepared_graph_frames": 7,
+    "initial_backend": "audio_unit_client_and_observed_device_formats",
+    "active_backend": "audio_queue_client_and_observed_device_formats",
+    "consented_after_apply": true,
+    "submitted": 9856,
+    "rejected_eight_frame_update": true,
+    "transport": "playing"
+  },
+  "back_to_back_muted": {
+    "balanced_active_backend": "audio_unit_client_and_observed_device_formats",
+    "capped_active_backend": "audio_queue_client_and_observed_device_formats",
+    "intervening_unmute_or_play": false,
+    "second_prepare_without_consent": "SAFETY_POLICY_BLOCKED",
+    "output_reapproved_while_muted": true,
+    "final_playback_observed": true
+  },
+  "readback": {
+    "balanced_status_matches_signal_query": true,
+    "client_rate_hz": 48000,
+    "device_rate_hz": 48000,
+    "signal_boundary": "audio_unit_client_and_observed_device_formats"
+  },
+  "checks": {
+    "mac_core_library_passed": 123,
+    "mac_engine_library_passed": 219,
+    "mac_engine_library_ignored": 3,
+    "clippy": "Core and engine library and tests passed with warnings denied."
+  },
+  "limits": [
+    "The seven-frame limit applies to the graph delay. End-to-end device latency was not measured.",
+    "This record checks the typed data the listener receives. The recipient test covers the visible window separately."
+  ]
+}
