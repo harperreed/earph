@@ -718,7 +718,8 @@
         "evidence/alsa/host-system.json",
         "evidence/alsa/matrix.json",
         "evidence/output/backend-20261124/linux-route-test.json",
-        "evidence/output/pipewire-linux-20261126/linux-route-test.json"
+        "evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json"
       ]
     },
     {
@@ -2694,7 +2695,8 @@
       "status": "partial",
       "evidence": [
         "evidence/output/backend-20261124/linux-route-test.json",
-        "evidence/output/pipewire-linux-20261126/linux-route-test.json"
+        "evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json"
       ],
       "requirement_ids": [
         "OUT-02"

@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "OUT-02"
+  ],
+  "acceptance_ids": [
+    "AC-22"
+  ],
+  "scope": "Two real applications played through the distribution PipeWire server and WirePlumber policy onto an emulated USB card in an offline Linux guest. Earph then requested direct access to the same occupied kernel PCM.",
+  "source_commit": "a5b9e15768a85ca4260f81d02e0fe0dcaa7eb09b",
+  "source_inputs_sha256": "29070a6a4195ddd9c77efe69939366a08df8399d547e5d964c68bdb886a5e4b4",
+  "source_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "guest": {
+    "distribution_tools": "Ubuntu 26.04.1 LTS x86_64",
+    "qemu": "10.2.1",
+    "kernel": "7.0.0-44-generic",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "base_record": "docs/evidence/output/live-usb-choice-20261128/verification.json",
+    "base_initramfs_sha256": "78355a57040b1221464c7d616764673617f7887dfed3890973e787a2df4e7722",
+    "workload_initramfs_sha256": "60efcea61525b1cf302835655ce2a0e42e5637430d9c6a86d6b875340269f5fa",
+    "engine_binary_sha256": "66e9697f44c5a16679bd270a89ce74935230abae81411edea1ebc2f8eef70f48",
+    "listener_binary_sha256": "9eb0ff4818ae195198f2e7c47b4630ba5e21d36168c30e5cb09b0d7acc12fb2a",
+    "device": "QEMU usb-audio, 46f4:0002, xHCI port 1, stereo WAV backend, 48000 Hz S16",
+    "isolation": "KVM q35 with two guest CPUs and 4 GiB RAM. No NIC or host device passthrough. The guest user ran under a read-only ALSA mixer policy. The emulated card wrote only to the result WAV."
+  },
+  "configuration": {
+    "server": "pipewire 1.6.2",
+    "session_manager": "wireplumber 0.5.13 --profile policy",
+    "system_endpoint": "pipewire",
+    "direct_endpoint": "hw:0,0",
+    "pipewire_conf_sha256": "f1ab85dc23c81d2980ba3c3367976c4fd68777fe12af908b06174c4ede808afa",
+    "wireplumber_conf_sha256": "f031e5ddb6058609948c1d896c96f94b8959df96a00c89d688f11a0ff583b590",
+    "server_dropin": "context.properties = { default.clock.rate = 48000 default.clock.allowed-rates = [ 44100 48000 ] }\ncontext.objects = [ { factory = adapter args = {\n  factory.name = api.alsa.pcm.sink api.alsa.path = \"hw:0,0\" api.alsa.period-size = 1024 api.alsa.period-num = 4 node.name = bench-sink node.description = bench-sink\n  media.class = Audio/Sink audio.position = [ FL FR ]\n} } ]"
+  },
+  "signal": {
+    "input_wav_sha256": {
+      "engine": "93a757fe3243c91dc3f650eada8bfa0a09726fb9a67b5b21378e7f5f191fde20",
+      "peer": "29ca9ad7980dcad7b2a01bdb8abca10c808184defbe4ec0eaf794b7defb92df2"
+    },
+    "monitor_rate_hz": 48000,
+    "monitor_window_frames": 9600,
+    "peer_only_before": {
+      "left440": 0,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "shared_48000": {
+      "left440": 120,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "shared_44100": {
+      "left440": 120,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "peer_only_after_refusal": {
+      "left440": 0,
+      "right660": 12000,
+      "left660": 0,
+      "right440": 0
+    },
+    "after_refusal_check": "The monitor wrote at least 9,600 new frames after direct failure and before the final sample window.",
+    "emulated_card_capture": {
+      "sample_rate_hz": 48000,
+      "window_frames": 4800,
+      "total_frames": 147600,
+      "sha256": "69bd7567909e7d954eb65a5abe414a65611c19b1cd78c0fcc0726e43b67fc4e1",
+      "windows": [
+        {
+          "first_frame": 4800,
+          "left440": 0,
+          "right660": 11294,
+          "phase": "peer_before"
+        },
+        {
+          "first_frame": 24000,
+          "left440": 113,
+          "right660": 11294,
+          "phase": "mixed"
+        },
+        {
+          "first_frame": 91200,
+          "left440": 0,
+          "right660": 11294,
+          "phase": "peer_after"
+        }
+      ]
+    }
+  },
+  "observations": {
+    "same_session_across_rate_change": true,
+    "submitted_frames_before": 19456,
+    "submitted_frames_after": 68992,
+    "backend_client_format": {
+      "bytes_per_frame": 4,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "backend_device_format": null,
+    "preservation": "unverified",
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ],
+    "direct": {
+      "status": [
+        "output   hw:0,0  not approved",
+        "state    failed    position unknown  -40.0 dB  muted",
+        "error    DEVICE_UNAVAILABLE"
+      ],
+      "native_error": 16,
+      "start_error": {
+        "code": "DEVICE_UNAVAILABLE",
+        "message": "This audio output is busy. Use the shared output or choose another device."
+      },
+      "listener_error": "earph: playback failed: This audio output is busy. Use the shared output or choose another device. (DEVICE_UNAVAILABLE)"
+    },
+    "ownership": "Before and after direct Start, ALSA reported RUNNING on card0/pcm0p/sub0. The kernel owner task belonged to the original PipeWire process. The same peer, WirePlumber and owner remained alive. The normal Play retry also left PipeWire holding the PCM.",
+    "listener_exit": 1,
+    "owner_exit": 0
+  },
+  "regression": {
+    "source_commit": "52fa14703683c8cd788ccf50df30f1d1da859fbe",
+    "native_errno": 16,
+    "old_start_message": "cannot open selected endpoint; check access, availability, and other applications; no fallback attempted",
+    "result": "The held-device guest failed the assertion for a specific busy explanation before the change. Direct EBUSY retains DEVICE_UNAVAILABLE and native errno 16.",
+    "red_trace_sha256": "4086afb3c26ef566fa01d185b5328682a68fc325b9c9db404f2135cef15f32b1"
+  },
+  "replay": "docs/evidence/output/pipewire-owned-usb-20261128/check-guest LIVE_USB_GUEST_DIR CLEAN_ENGINE_AND_CLI_BIN_DIR NEW_RESULT_DIRECTORY",
+  "measurement_boundary": "This guest demonstrates shared playback, both graph rates, direct EBUSY, and continuing peer PCM. The named physical PipeWire desktop remains to be tested. The emulated USB card and its WAV file do not measure a physical desktop route or acoustic output."
+}
