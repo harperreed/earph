@@ -25,7 +25,7 @@ use earph_network::sendspin::{
 };
 use earph_sendspin::{
     controller::ControllerCommand,
-    player::{PlayerBinding, PlayerSupport},
+    player::{PlayerBinding, PlayerSupport, StreamFormat},
     timing::{Binding, TimePolicy},
 };
 use std::{
@@ -729,9 +729,29 @@ impl Connection {
         let domain = MonotonicDomain::new(generation).map_err(driver_code)?;
         let policy = TimePolicy::new(250_000, 10_000_000, 60_000_000)
             .map_err(|_| ErrorCode::InternalFault)?;
-        let support = PlayerSupport::new(BUFFER_CAPACITY)
-            .map_err(|_| ErrorCode::ResourceBudgetExceeded)?
-            .with_pcm24();
+        let support =
+            PlayerSupport::new(BUFFER_CAPACITY).map_err(|_| ErrorCode::ResourceBudgetExceeded)?;
+        let support = match session
+            .sendspin_filter_format()
+            .map_err(|error| error.code)?
+        {
+            None => support.with_pcm24(),
+            Some(format)
+                if format.sample_rate_hz() == 48_000
+                    && format.channels() == earph_core::audio::ChannelLayout::Stereo =>
+            {
+                match format.representation() {
+                    earph_core::audio::PcmRepresentation::Signed16 => {
+                        support.only(StreamFormat::PCM)
+                    }
+                    earph_core::audio::PcmRepresentation::Signed24 => {
+                        support.only(StreamFormat::PCM24)
+                    }
+                    _ => return Err(ErrorCode::FormatUnsupported),
+                }
+            }
+            Some(_) => return Err(ErrorCode::FormatUnsupported),
+        };
         // A one millisecond join wait keeps each retirement poll inside the owner loop's own tick.
         let limits = DriverLimits {
             retire_ms: 1,

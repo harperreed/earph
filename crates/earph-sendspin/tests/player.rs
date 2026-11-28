@@ -269,6 +269,12 @@ fn packed_pcm_checks_the_current_stream_width_and_the_same_frame_limit() {
         support.with_pcm24().to_value()["supported_formats"],
         json!([StreamFormat::PCM.to_value(), StreamFormat::PCM24.to_value()])
     );
+    let pinned = support.only(StreamFormat::PCM24);
+    assert_eq!(
+        pinned.to_value()["supported_formats"],
+        json!([StreamFormat::PCM24.to_value()])
+    );
+    assert!(!pinned.supports(StreamFormat::PCM));
     let packed = |bytes: usize| {
         let mut body = 123_i64.to_be_bytes().to_vec();
         body.extend(u32::MAX.to_be_bytes());

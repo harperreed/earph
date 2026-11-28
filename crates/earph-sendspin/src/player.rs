@@ -79,7 +79,7 @@ impl StreamFormat {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerSupport {
     buffer_capacity: usize,
-    pcm24: bool,
+    only_format: Option<StreamFormat>,
 }
 impl PlayerSupport {
     pub fn new(buffer_capacity: usize) -> Result<Self, PlayerError> {
@@ -88,7 +88,7 @@ impl PlayerSupport {
         }
         Ok(Self {
             buffer_capacity,
-            pcm24: false,
+            only_format: Some(StreamFormat::PCM),
         })
     }
     pub fn buffer_capacity(self) -> usize {
@@ -96,17 +96,23 @@ impl PlayerSupport {
     }
     /// Advertises the extra format only for a consumer that can render packed 24-bit PCM.
     pub fn with_pcm24(mut self) -> Self {
-        self.pcm24 = true;
+        self.only_format = None;
+        self
+    }
+    /// Pins an immutable hello to the representation that its selected filter can process.
+    pub fn only(mut self, format: StreamFormat) -> Self {
+        self.only_format = Some(format);
         self
     }
     pub fn supports(self, format: StreamFormat) -> bool {
-        format == StreamFormat::PCM || self.pcm24
+        self.only_format.is_none_or(|only| only == format)
     }
     pub fn to_value(self) -> Value {
-        let mut formats = vec![StreamFormat::PCM.to_value()];
-        if self.pcm24 {
-            formats.push(StreamFormat::PCM24.to_value());
-        }
+        let formats: Vec<_> = [StreamFormat::PCM, StreamFormat::PCM24]
+            .into_iter()
+            .filter(|format| self.supports(*format))
+            .map(StreamFormat::to_value)
+            .collect();
         json!({"supported_formats":formats,"buffer_capacity":self.buffer_capacity})
     }
 }

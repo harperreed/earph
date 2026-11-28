@@ -177,6 +177,10 @@ impl PlayerPeer {
     pub fn declared_roles(&self) -> &Value {
         &self.hello["supported_roles"]
     }
+    /// Reads the exact player formats from this connection's authenticated hello.
+    pub fn player_formats(&self) -> &Value {
+        &self.hello["player@v1_support"]["supported_formats"]
+    }
     /// Sends this value as the controller object of a `server/state`, whatever its shape.
     pub fn controller_object(&mut self, controller: Value) {
         self.send_json("server/state", json!({"controller":controller}));
