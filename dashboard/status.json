@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T17:00:33.228Z",
+  "updated_at": "2026-11-28T17:08:44.636Z",
   "headline": "The Mac preview now pauses quietly and resumes at the next frame in same-rate local playback.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
@@ -1866,8 +1866,8 @@
   ],
   "pending": [
     {
-      "title": "Verify Pause when the Mac converts sample rates",
-      "detail": "A 44.1 kHz track plays on a 48 kHz output. Exact Pause and Resume during rate conversion and physical headphone qualification remain open."
+      "title": "Fix a repeated passage when playback resumes at a different sample rate",
+      "detail": "At 44.1→48 kHz, ten markers spanning at least 30 ms played twice. A 693 ms pause was silent. Without pausing, each marker played once."
     },
     {
       "title": "Playback timing through a physical output remains open",
