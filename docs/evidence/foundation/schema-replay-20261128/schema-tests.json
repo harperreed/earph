@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "evidence_id": "schema-replay-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "ARCH-07"
+  ],
+  "acceptance_ids": [
+    "AC-07"
+  ],
+  "requirements": {
+    "ARCH-07": "pass"
+  },
+  "acceptance": {
+    "AC-07": "pass"
+  },
+  "commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "source_dirty": false,
+  "build_id": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "d6e1048f22be0cb896efd821fbe903be449c8be1ea9f0556664110f7317f7ebc",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "offline PCM",
+    "device_identity": "generated mono WAV and local capture file",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "eeaf32241ae6a5e3212d15c5c61899ca957bc6b6aca139d834f79540dac90f2e",
+    "5626eef390c5b8f7e1df0f877ce84c69ca1662f8ed5d9116e72cfd0999fb3213"
+  ],
+  "graph_sha256": "0071ba2145fd70cbc4a83a5721b2419dcb9a96a7b609ee63e06777f4b586a1f5",
+  "harness_version": "Earph 0.1.0 Linux workspace tests and Python 3.13 offline render probe",
+  "command": [
+    "scripts/check --skip-installer-interruptions",
+    "python verify-graphs.py <frozen-earph-engine>"
+  ],
+  "started_at": "2026-11-28T01:37:36Z",
+  "finished_at": "2026-11-28T01:37:37Z",
+  "expected_result": "Supported documents round-trip. Invalid required features fail before producing samples. Earph preserves the original input files.",
+  "observed_result": "The supported graph returned all 128 mono samples exactly. Five invalid graphs returned stable errors with zero output bytes. Every input stayed intact. Nine canonical command, profile, package and owner tests passed on the identical source.",
+  "artifacts": [
+    {
+      "path": "verify-graphs.py",
+      "sha256": "a945a7be4365fd8e965c74fd9ea6704989422d6f71cff1daceb0cef01dfc568a",
+      "bytes": 3277
+    },
+    {
+      "path": "graph-results.json",
+      "sha256": "3d661b863a7af8f1cace56ac44a508f306d3d7c70f99c37e37d67513b9022af0",
+      "bytes": 1528
+    },
+    {
+      "path": "migration-diffs.json",
+      "sha256": "83cbfd82011715985686e5ec750aba604d75dc48041a28e53dee5f8495c628a9",
+      "bytes": 1537
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../../release/native-and-sendspin-candidate-linux-20261128.json",
+      "sha256": "c450f4e2998634626849014f4409b408cd77218df00597df8d7fc242b5de3b0e",
+      "bytes": 3263
+    },
+    {
+      "path": "../schema-compatibility-20261124/migration-diffs.json",
+      "sha256": "def6824543737136d5f4c3ad589cc03620a59200fb3f1c278a7c6922157130e8",
+      "bytes": 1699
+    }
+  ],
+  "limitations": [
+    "Version 1 is the only supported product schema under ADR 0001. This exercise covers historical and current v1 documents. The installer package version is a separate contract.",
+    "The timestamps describe the offline replay. The linked Linux workspace check ran earlier on the same frozen source."
+  ]
+}

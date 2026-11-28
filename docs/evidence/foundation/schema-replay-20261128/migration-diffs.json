@@ -1,0 +1,22 @@
+{
+  "product_schema_versions_supported": [
+    1
+  ],
+  "older_distinct_product_schema_exists": false,
+  "historical_command_sha256": "5626eef390c5b8f7e1df0f877ce84c69ca1662f8ed5d9116e72cfd0999fb3213",
+  "historical_profile_fixture_function_sha256": "6cd697eadf6f953881f1c42c1bf5dc3c4516eca611deef99728be66f8ab409b2",
+  "fixture_comparison": "The historical command bytes and the profile fixture function match the frozen build inputs.",
+  "meaning_and_recovery": "The core tests round-tripped each document and compared the decoded meaning. The owner imported the noncanonical revision-7 profile and graph and preserved the exact document bytes.",
+  "canonical_test_results": [
+    "test supported_wire_command_round_trips_without_changing_meaning ... ok",
+    "test unsupported_versions_fields_and_methods_fail ... ok",
+    "test parameterless_methods_refuse_extra_fields_and_preserve_valid_envelopes ... ok",
+    "test profile_roundtrip_preserves_listening_intent_without_output_authority ... ok",
+    "test profile_schema_and_bounds_reject_unsupported_or_unbounded_intent ... ok",
+    "test real_profile_and_graph_producers_roundtrip_declared_package_references ... ok",
+    "test strict_manifest_rejects_unknown_fields_versions_hashes_and_duplicate_fields ... ok",
+    "test executable_reports_usage_and_remote_protocol_failures ... ok",
+    "test import_preserves_noncanonical_original_documents_and_positive_revision ... ok"
+  ],
+  "canonical_test_log_sha256": "bde196cfa7f2ce0e8f6375c2616f70d1a60eda25b9aa46e38b3583c6289f604d"
+}

@@ -49,6 +49,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- The supported graph reproduced 128 samples exactly. Five unsupported or malformed graphs returned a typed error, produced no samples and preserved their inputs. Nine command, profile and package checks passed on the same build. [Schema checks](../../evidence/foundation/schema-replay-20261128/schema-tests.json)
+
 - The Mac played for two hours through a virtual output. Its independent recording matched 345,888,768 consecutive stereo frames with zero missing, repeated or changed frames. The engine reported one missed deadline. [Mac playback and recording](../../evidence/dsp/ac32-macos-20261128/endurance.json)
 
 - Linux passed the workspace checks for live Sendspin filters and named listening profiles. The installer also recovered from interrupted upgrades in a disposable Linux guest. [Workspace and installer results](../../evidence/release/native-and-sendspin-candidate-linux-20261128.json)

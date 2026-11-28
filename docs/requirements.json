@@ -230,7 +230,8 @@
       "evidence": [
         "evidence/foundation/verification.json",
         "crates/earph-core/tests/schema_contracts.rs",
-        "evidence/foundation/schema-compatibility-20261124/schema-tests.json"
+        "evidence/foundation/schema-compatibility-20261124/schema-tests.json",
+        "evidence/foundation/schema-replay-20261128/schema-tests.json"
       ]
     },
     {
@@ -2266,7 +2267,8 @@
       "status": "pass",
       "evidence": [
         "evidence/foundation/verification.json",
-        "evidence/foundation/schema-compatibility-20261124/schema-tests.json"
+        "evidence/foundation/schema-compatibility-20261124/schema-tests.json",
+        "evidence/foundation/schema-replay-20261128/schema-tests.json"
       ],
       "requirement_ids": [
         "ARCH-07"

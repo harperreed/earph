@@ -1,0 +1,49 @@
+{
+  "source_sha256": "eeaf32241ae6a5e3212d15c5c61899ca957bc6b6aca139d834f79540dac90f2e",
+  "expected_pcm_sha256": "7521a43a853c243173dda454a953a19838fd98ec0badf4250f9b7df3c96a1b42",
+  "source_and_documents_unchanged": true,
+  "cases": [
+    {
+      "case": "current",
+      "exit": 0,
+      "graph_sha256": "0071ba2145fd70cbc4a83a5721b2419dcb9a96a7b609ee63e06777f4b586a1f5",
+      "error_code": null,
+      "output_bytes": 256
+    },
+    {
+      "case": "future-version",
+      "exit": 1,
+      "graph_sha256": "27f87cc2c39f1db75adad11db89deb0305516099e76a2242950535b99e9cbcc1",
+      "error_code": "CAPABILITY_UNSUPPORTED",
+      "output_bytes": 0
+    },
+    {
+      "case": "malformed-version",
+      "exit": 1,
+      "graph_sha256": "20ee9926db80c3926cbe0d5f52eecb9140951c2569e35f941dd574131727c0b1",
+      "error_code": "ASSET_INVALID",
+      "output_bytes": 0
+    },
+    {
+      "case": "unknown-node",
+      "exit": 1,
+      "graph_sha256": "79fcd84c2db2940df0045d55a8124e7d8f33d924ab85cc89ae99399745b4d37a",
+      "error_code": "ASSET_INVALID",
+      "output_bytes": 0
+    },
+    {
+      "case": "required-node-field",
+      "exit": 1,
+      "graph_sha256": "3a2ca784d8d36715a14b9f4a77b25e7acc15284093f40aeed75c2d1850e1a123",
+      "error_code": "ASSET_INVALID",
+      "output_bytes": 0
+    },
+    {
+      "case": "required-document-field",
+      "exit": 1,
+      "graph_sha256": "fa1a44c930e04f0405cf77335c7b40d458267bd667a089f18d0a382c1db37725",
+      "error_code": "ASSET_INVALID",
+      "output_bytes": 0
+    }
+  ]
+}
