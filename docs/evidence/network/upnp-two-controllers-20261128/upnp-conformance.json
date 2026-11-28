@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "evidence_id": "upnp-two-controllers-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-01"
+  ],
+  "acceptance_ids": [
+    "AC-15"
+  ],
+  "requirements": {
+    "SRC-01": "pass"
+  },
+  "acceptance": {
+    "AC-15": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "source_dirty": false,
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA paced file over null",
+    "device_identity": "Two disposable renderer containers. Each used a private Docker internal bridge with no published ports or hardware device.",
+    "physical_output": false
+  },
+  "harness_version": "Music Assistant 2.10.12 DLNA provider and GUPnP 1.6.9 with GSSDP 1.6.4",
+  "started_at": "2026-11-28T02:11:07Z",
+  "finished_at": "2026-11-28T02:12:12Z",
+  "fixture_sha256": [
+    "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae"
+  ],
+  "graph_sha256": "7d05a843eaf2cebfa2b451686f3150694c4464b2186ea5c2cc58a9fa2ab77299",
+  "command": [
+    "Stage the two original AC-15 controller harnesses and their generated media. Keep their pinned local images. Bind the clean earph-engine read-only at /bin/earph-engine in each private renderer.",
+    "uv run --no-project native/outer.py",
+    "uv run --no-project default/outer.py",
+    "uv run --no-project verify-runs.py <successful Music Assistant run directory> <successful GUPnP run directory> <frozen earph-engine>"
+  ],
+  "expected_result": "Both controllers discover the renderer and its three services. Supported controls change owner state. Events agree with state. Unsupported transport actions report their limits. A truncated fetch fails and a fresh owner is discoverable.",
+  "observed_result": "Music Assistant discovered Earph, played the FLAC, changed volume, paused, resumed and stopped. It received 11 event notifications and retired all three subscriptions. The software sink captured 1,395,072 bytes. GUPnP read back volume 61 and observed a paused transport. The renderer advertised no next-URI setter and returned NOT_IMPLEMENTED for both next-URI fields. It rejected Next (711) and relative-time Seek (710). The proxy closed after 131,072 bytes. The owner muted and GUPnP observed STOPPED with ERROR_OCCURRED. The new owner advertised the same device identity. A fresh grant returned NO_MEDIA_PRESENT and OK.",
+  "original_comparison": "Both original November 26 controller traces passed the same checks. The archived engine executable, 14 run files and six operator sources matched their recorded digests. The new runs used identical controller programs and input bytes, with the frozen owner mounted into the renderer.",
+  "artifacts": [
+    {
+      "path": "controller-results.json",
+      "bytes": 9918,
+      "sha256": "51922de7a6f6bc3406dc510b95586b9c71812f8ad4bcb3a9a39b55dd14ca1b50"
+    },
+    {
+      "path": "verify-runs.py",
+      "bytes": 6948,
+      "sha256": "1322a411870326bb09601c8871232402a8bdaeefc91666ad677eda55241525ab"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac15-linux-20261126/controller-results.json",
+      "bytes": 10093,
+      "sha256": "af58109e3e5a16e9977f81b92a6f5672de080b8383577294c15c95a0b26d6f55"
+    },
+    {
+      "path": "../ac15-linux-20261126/upnp-conformance.json",
+      "bytes": 4510,
+      "sha256": "34d9a7e3df954b7d6398e36e2f30b431cf78cc769e39f1e83b268592e88f4c33"
+    }
+  ],
+  "limitations": [
+    "Music Assistant did not offer seek on this stream. GUPnP verified the unsupported seek mode explicitly. The renderer does not implement next-URI staging.",
+    "The controllers used private digital file sinks, a generated FLAC and a single controlled media interruption. This Linux interoperability result carries no formal third-party certification."
+  ]
+}
