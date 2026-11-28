@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "source_commit": "52fa14703683c8cd788ccf50df30f1d1da859fbe",
+  "engine_sha256": "ddfac7fd37d5e50c610de6ee3a370fb189d4167c5f935b773290a286e3c75801",
+  "replay": "docs/evidence/local-playback/mixed-queue-20261128/verify PATH_TO_UNINSTALLED_EARPH_ENGINE",
+  "replay_sha256": "c2b4d159aeb5b3d48232f569b7a4043c324798bae9f288e4f0332eeea67cfc70",
+  "scope": "Source, backend client format and captured PCM from the same mixed queues as transition-events.json.",
+  "policies": [
+    "strict_preservation",
+    "compatible_conversion"
+  ],
+  "fixture_sha256": {
+    "first.wav": "b043373548f0ae0666d734bbfbca6670237e20144ae6c31889dbe3222bb0c2cd",
+    "second.wav": "19f320f581b8d6d6207623c395d52b64cbf533d74d01f57bf1c1f9ec3c140696",
+    "third.dff": "56a203fe08270c96600e995a9f9de3309ee7f1189a2ef1fabbbc970fe5f562f8",
+    "last.wav": "36074c07f4a98471c938e991e8a40472e861f9131eb1dac9e5b427204e7819a1"
+  },
+  "pcm_tracks": [
+    {
+      "file": "first.wav",
+      "source_frames": 577,
+      "backend_client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 44100.0
+      },
+      "captured": {
+        "bytes": 2308,
+        "sha256": "96264037fb1af9f10bbd8b5ffa42f59f0d1c8096104ea0d3c45c2fb58e41979f"
+      },
+      "differing_bytes": 0
+    },
+    {
+      "file": "second.wav",
+      "source_frames": 48031,
+      "backend_client_format": {
+        "bytes_per_frame": 2,
+        "channels": 1,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "captured": {
+        "bytes": 96062,
+        "sha256": "5b6e48419c3901bb4aa31e4d251d01360b8ad37933d48140805e5a65c980f1b2"
+      },
+      "differing_bytes": 0
+    },
+    {
+      "file": "last.wav",
+      "source_frames": 1031,
+      "backend_client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000.0
+      },
+      "captured": {
+        "bytes": 4124,
+        "sha256": "b54c38680c89e6d6b22a401251c94e1094c1bc52f4c915eea0a7896fc1247bbc"
+      },
+      "differing_bytes": 0
+    }
+  ],
+  "dff": {
+    "file": "third.dff",
+    "prepared": {
+      "qualification": "unverified",
+      "source_format": {
+        "bit_rate_hz": 2822400,
+        "channels": "stereo"
+      },
+      "source_position_bits": 0,
+      "output": null
+    },
+    "submitted_carrier_frames": 0
+  },
+  "result": "Both policies preserved the PCM samples at each native format. While the FIFO blocked the reopen, playback and audible position were absent. The user mute setting stayed false. Neither policy converted DSD or submitted a carrier.",
+  "limits": "These software captures do not measure a DAC relock or acoustic output."
+}

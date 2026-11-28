@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "acceptance_ids": [
+    "AC-11"
+  ],
+  "requirement_ids": [
+    "PLAY-04"
+  ],
+  "source_commit": "52fa14703683c8cd788ccf50df30f1d1da859fbe",
+  "engine_sha256": "ddfac7fd37d5e50c610de6ee3a370fb189d4167c5f935b773290a286e3c75801",
+  "replay": "docs/evidence/local-playback/mixed-queue-20261128/verify PATH_TO_UNINSTALLED_EARPH_ENGINE",
+  "replay_sha256": "c2b4d159aeb5b3d48232f569b7a4043c324798bae9f288e4f0332eeea67cfc70",
+  "scope": "One standalone Linux owner per policy. All requests used the public endpoint. Each owner kept its four-entry queue through the two domain refusals and the final PCM restart.",
+  "runtime": "Private ALSA file endpoint over null. A FIFO delayed the second open. Both runs used fixed unity output.",
+  "procedure": [
+    "Queue the stereo WAV, mono WAV and stereo DFF. Start the queue muted. Rename the first open file and place a FIFO at its old name.",
+    "Unmute. During reconfiguration, withhold the FIFO reader for at least 120 ms. Read the public state again, then open the reader.",
+    "Observe the second WAV drain before the DFF refusal. Select the DFF, renew consent, arm the fixed output and start a fresh session.",
+    "Attempt to unmute the prepared DFF, then append the last PCM track. Read the new failure and select the last entry.",
+    "Renew consent. Start the last entry muted, arm the output and unmute. Compare every captured PCM byte and read the retained events."
+  ],
+  "policies": [
+    {
+      "policy": "strict_preservation",
+      "closed": {
+        "transport": "reconfiguring",
+        "muted": false,
+        "playback": null,
+        "audible_position_frames": null,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        }
+      },
+      "minimum_observed_reopen_delay_ms": 125.699,
+      "unmute_refusal": "SAFETY_POLICY_BLOCKED",
+      "dsd_output_created": false
+    },
+    {
+      "policy": "compatible_conversion",
+      "closed": {
+        "transport": "reconfiguring",
+        "muted": false,
+        "playback": null,
+        "audible_position_frames": null,
+        "epochs": {
+          "session": 1,
+          "stream": 1
+        }
+      },
+      "minimum_observed_reopen_delay_ms": 134.254,
+      "unmute_refusal": "SAFETY_POLICY_BLOCKED",
+      "dsd_output_created": false
+    }
+  ],
+  "events": "Ordered distinct public event states were identical under both policies. The five columns are session epoch, stream epoch, transport, user mute and error.",
+  "transitions": [
+    [
+      0,
+      0,
+      "idle",
+      true,
+      null
+    ],
+    [
+      1,
+      0,
+      "preparing",
+      true,
+      null
+    ],
+    [
+      1,
+      0,
+      "buffering",
+      true,
+      null
+    ],
+    [
+      1,
+      0,
+      "buffering",
+      false,
+      null
+    ],
+    [
+      1,
+      0,
+      "playing",
+      false,
+      null
+    ],
+    [
+      1,
+      1,
+      "reconfiguring",
+      false,
+      null
+    ],
+    [
+      1,
+      1,
+      "buffering",
+      false,
+      null
+    ],
+    [
+      1,
+      1,
+      "playing",
+      false,
+      null
+    ],
+    [
+      1,
+      2,
+      "failed",
+      true,
+      "FORMAT_UNSUPPORTED"
+    ],
+    [
+      2,
+      0,
+      "preparing",
+      true,
+      null
+    ],
+    [
+      2,
+      0,
+      "buffering",
+      true,
+      null
+    ],
+    [
+      2,
+      1,
+      "failed",
+      true,
+      "FORMAT_UNSUPPORTED"
+    ],
+    [
+      3,
+      0,
+      "preparing",
+      true,
+      null
+    ],
+    [
+      3,
+      0,
+      "buffering",
+      true,
+      null
+    ],
+    [
+      3,
+      0,
+      "buffering",
+      false,
+      null
+    ],
+    [
+      3,
+      0,
+      "playing",
+      false,
+      null
+    ],
+    [
+      3,
+      0,
+      "draining",
+      false,
+      null
+    ],
+    [
+      3,
+      1,
+      "idle",
+      true,
+      null
+    ]
+  ],
+  "limits": "The two failed transitions retained their queue entries and revoked output consent. The DFF reached preparation only. The public player still needs a supported qualified output path, or an explicitly supported conversion, to play across a PCM/DSD boundary.",
+  "prior_attempt": "Starting the selected DFF after renewed consent but before arming fixed unity failed with SAFETY_POLICY_BLOCKED. The recorded runs armed the fixed output before DSD preparation.",
+  "worker_control": {
+    "test": "worker::dsd_tests::mixed_rate_and_processing_refuse_before_open_while_bad_append_keeps_the_prefix",
+    "result": "One test passed. With test-only software-capture authority the worker can submit a DSD prefix and close on an incompatible successor. This separate control does not exercise public playback."
+  }
+}

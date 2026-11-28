@@ -2412,7 +2412,9 @@
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
         "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
-        "evidence/local-playback/track-boundaries-20261128/verification.json"
+        "evidence/local-playback/track-boundaries-20261128/verification.json",
+        "evidence/local-playback/mixed-queue-20261128/transition-events.json",
+        "evidence/local-playback/mixed-queue-20261128/output-format-trace.json"
       ],
       "requirement_ids": [
         "PLAY-04"
