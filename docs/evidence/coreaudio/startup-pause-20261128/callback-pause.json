@@ -87,6 +87,16 @@
       "mid_track_silence_device_frames": 19456,
       "expected_pcm_sha256": "7e887d7eb42ffd757517bd5973e885097b567e6c17c5713b029dbef5af45eae3",
       "method": "An AUHAL render callback requested device-rate PCM from the same Apple AudioConverter across the hold. It emitted silence without requesting converter output during Pause. The independent stereo recording matched the uninterrupted control byte-for-byte for early and mid-track Pause after removing only the declared mid-track silence."
+    },
+    "uninterrupted_owner_comparison": {
+      "baseline": "The uninterrupted 371630b6 AudioQueue control in mixed-rate-queue-pause.json.",
+      "alternative": "Offline Apple AudioConverter with its default settings. Feed the same signed 16-bit stereo markers as exact Float32 values and convert 44100 Hz to 48000 Hz.",
+      "alignment": "Align the first left-channel sample above 0.025 on marker 100 in both outputs. Compare from 18 device frames before that crossing through 102 device frames after the equivalent crossing on marker 600.",
+      "compared_channel_samples": 160242,
+      "identical_channel_samples": 39791,
+      "rms_delta_full_scale": 0.002666960743982952,
+      "maximum_delta_full_scale": 0.028827302157878876,
+      "limit": "This comparison aligns to whole device frames. A fractional phase difference can affect the result. No listening test assessed audibility. Continuous mixed-rate playback through the proposed converter cannot yet claim the same sample values as the default route."
     }
   }
 }
