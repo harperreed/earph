@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "evidence_id": "correction-import-and-portable-profile-packages-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "DSP-06",
+    "PROF-03",
+    "COR-01"
+  ],
+  "requirements": {
+    "DSP-06": "pass",
+    "PROF-03": "pass",
+    "COR-01": "pass"
+  },
+  "acceptance_ids": [
+    "AC-30"
+  ],
+  "acceptance": {
+    "AC-30": "pass"
+  },
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "source_dirty": false,
+  "build_id": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph Engine and CLI 0.1.0, the previously qualified Linux correction importer, Ruby, Node.js and strace.",
+  "command": [
+    "From the source checkout, extract package-replay.zip into a temporary directory.",
+    "ruby <extracted>/run.rb <earph-engine> <earph> <earph-correction-import> <new private directory>",
+    "node scripts/qualify-correction-roundtrips.mjs <earph-correction-import>",
+    "node <extracted>/verify.mjs"
+  ],
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Offline signed 16-bit PCM file",
+    "device_identity": "Two private local owners and a stereo PCM file",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "2d0cc109a7897b6b3d224b4563250919bb6bef6881593055365fecaf82a28278",
+    "4285cbd9d3baf91a82810505b8afa1f0b4e045d6816fe9e5264749dd3b609d08",
+    "927d402df1c3e25a0d5d38c5f69fbd86195abf1f648805f60e4245845f381b89",
+    "dcaf8cc53e4a5132ce0c132b66c31ed8afe6e23b26dca39df5fe44cbe2bbf53b",
+    "3287b4475dd692fd1cece0e7fc9c2914e6cad4b1d27838ac85b729002413fbdc",
+    "564cab8fe9a14d0fb621b99ef5e27f075575d44966e635d8f3f1bcdd2d50d3eb"
+  ],
+  "graph_sha256": "b22c504428cc5cf1a8a007403470cca1559b923b3430afb8b2677fd7e0c559a0",
+  "started_at": "2026-11-28T00:37:47Z",
+  "finished_at": "2026-11-28T00:40:34.006Z",
+  "expected_result": "Preserve filter parameters, FIR coefficients, source and license through preview, export and import. Reject invalid and unreviewed inputs. Keep live gain and consent unchanged. Render exact stereo samples from the returned graph and FIR.",
+  "observed_result": {
+    "package_ids": [
+      "autoeq",
+      "rew",
+      "camilladsp",
+      "fir-mono",
+      "fir-stereo"
+    ],
+    "identical_source_and_recipient_reexport_files": 25,
+    "profile_preview": "Each sender preview, recipient preview and returned package had the same manifest digest. Both owners returned identical saved profile and correction data.",
+    "provenance_fields": [
+      "headphone_model",
+      "measurement_provider",
+      "target",
+      "parameter_set",
+      "revision",
+      "redistribution_license"
+    ],
+    "prospective_software_cap_db": -1,
+    "controller_before": {
+      "transport": "idle",
+      "muted": true,
+      "session_id": null,
+      "software_gain_db": -40,
+      "output_consented": false,
+      "graph_epoch": 0,
+      "configured_profile": null
+    },
+    "controller_after": {
+      "transport": "idle",
+      "muted": true,
+      "session_id": null,
+      "software_gain_db": -40,
+      "output_consented": false,
+      "graph_epoch": 0,
+      "configured_profile": null
+    },
+    "denied_redistribution_exports": 5,
+    "refusals": {
+      "unknown_url": {
+        "code": "ASSET_INVALID",
+        "message": "invalid declared profile package"
+      },
+      "linked_object": {
+        "code": "ASSET_INVALID",
+        "message": "profile object is missing, corrupt, or differs from its reference"
+      },
+      "wrong_hash": {
+        "code": "ASSET_INVALID",
+        "message": "profile object is missing, corrupt, or differs from its reference"
+      },
+      "unknown_field": "{\"error\":{\"code\":\"INVALID_REPORT\",\"line\":null,\"message\":\"correction report has invalid or unknown fields\"}}",
+      "measured_ir": {
+        "code": "ASSET_INVALID",
+        "message": "invalid command document"
+      },
+      "unidentified_ir": {
+        "code": "ASSET_INVALID",
+        "message": "invalid command document"
+      },
+      "mismatched_rate": {
+        "code": "ASSET_INVALID",
+        "message": "invalid FIR correction manifest"
+      },
+      "nonfinite_fir": {
+        "code": "ASSET_INVALID",
+        "message": "correction WAV is corrupt or differs from its declared geometry"
+      }
+    },
+    "seeded_text_presets": {
+      "rew": {
+        "presets": 64,
+        "missing_q_refused": 64,
+        "filters": 212,
+        "bypassed": 72,
+        "mono": 32,
+        "stereo": 32
+      },
+      "autoeq": {
+        "presets": 64,
+        "missing_q_refused": 64,
+        "filters": 229,
+        "bypassed": 88,
+        "mono": 32,
+        "stereo": 32
+      },
+      "camilladsp": {
+        "presets": 64,
+        "missing_q_refused": 64,
+        "filters": 233,
+        "bypassed": 85,
+        "mono": 32,
+        "stereo": 32
+      }
+    },
+    "seed": 82357,
+    "seeded_inputs_sha256": "5ecce3ae19e2b6d39bfe091ed644ed33cf6c7f35050ef82d333752a6e0c4b7c8",
+    "capture": {
+      "input_sha256": "564cab8fe9a14d0fb621b99ef5e27f075575d44966e635d8f3f1bcdd2d50d3eb",
+      "capture_sha256": "d588fe3a47db4ad91150924b591c22a6176a03ff35a9da84f727a774e236b77e",
+      "reference_sha256": "d588fe3a47db4ad91150924b591c22a6176a03ff35a9da84f727a774e236b77e",
+      "frames": 386,
+      "bytes": 1544,
+      "leading_zero_frames": 256,
+      "signals": 129,
+      "graph_sha256": "b22c504428cc5cf1a8a007403470cca1559b923b3430afb8b2677fd7e0c559a0",
+      "distinct_left_right": true
+    },
+    "trace": {
+      "process_invocations": 15,
+      "program_images_per_invocation": 1,
+      "socket_families": [
+        "AF_UNIX"
+      ],
+      "connect_families": []
+    }
+  },
+  "binaries": {
+    "owner_reported_source_inputs_sha256": "cbb2aa645728ab541bceb0590f94d05d6f51c473989606b25bfe981f228e6bd2",
+    "controller_sha256": "d3aedd6eb7f6a35bd6843b9882d4193f10726025ab98363c09020f86578b0b9c",
+    "importer_sha256": "21b0eeff28745fbd5c4e03673b5d63ea78abc04fc8ce1f5baa725c88d2d6596a",
+    "importer_evidence": "docs/evidence/safety/generated-correction-roundtrips-20261126.json",
+    "importer_qualification_checkout": "22bc53eb0ee287b60a0f37c0eb2ca07374a7d5a2"
+  },
+  "related_checks": {
+    "workspace_log_sha256": "4b82636417d75b37339a2427dfcb67c0fc86cd1c26b5c874167a47e5a0417fd4",
+    "selection": "Six passing results in frozen-workspace-selected.txt cover actual PEQ response, asymmetric channels, disabled filters and rejected package contents. The full workspace run failed a separate Sendspin timing case."
+  },
+  "artifacts": [
+    {
+      "path": "package-replay.zip",
+      "bytes": 32494,
+      "sha256": "e9d7112ceb8f79735a307cea4c3f3c1ab8a96f244397c9aaead9092b4d47b5b4"
+    }
+  ],
+  "limitations": [
+    "The frozen offline renderer used the receiving runtime’s imported FIR bytes. Both service owners stayed idle. The software capture measures no physical route or room response.",
+    "Model, target, measurement source and redistribution license are user-supplied metadata. Normalized plain text requires these fields again. The package carries them independently.",
+    "The separately identified importer processed 192 generated presets. Five complete packages went through both frozen owners. The syscall observation covers the owner and importer calls in that package run.",
+    "The first operator attempt passed the full saved profile graph envelope to render-graph. The engine rejected it with ASSET_INVALID and wrote zero audio. The recorded run extracts the exact embedded graph document."
+  ]
+}
