@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# ABOUTME: Checks peer-only, mixed and peer-only PCM in the guest USB card's QEMU recording.
+# ABOUTME: Returns the frame offsets and tone amplitudes from three chronological 100 ms windows.
+require 'json'
+require 'digest'
+abort 'Usage: card-audio QEMU_OUTPUT.wav' unless ARGV.size == 1
+wave = File.binread(ARGV.first)
+raise 'expected stereo 48 kHz PCM' unless wave.start_with?('RIFF') && wave[8,8] == 'WAVEfmt ' &&
+  wave[20,16].unpack('vvVVvv') == [1,2,48000,192000,4,16]
+offset = wave.index('data',36) + 8
+length = wave[offset-4,4].unpack1('V')
+raise 'invalid payload length' unless length == wave.bytesize-offset && (length%4).zero?
+width = 4800
+projection = lambda do |samples,channel,hz|
+  sine = cosine = 0.0
+  width.times do |i|
+    angle = 2*Math::PI*hz*i/48000
+    value = samples[2*i+channel]
+    sine += value*Math.sin(angle)
+    cosine += value*Math.cos(angle)
+  end
+  (2*Math.hypot(sine,cosine)/width).round
+end
+windows = (length/4/width).times.map do |i|
+  samples = wave[offset+i*width*4,width*4].unpack('s<*')
+  {first_frame:i*width,left440:projection.call(samples,0,440),right660:projection.call(samples,1,660)}
+end
+observed = []
+[:peer_before,:mixed,:peer_after].each do |phase|
+  window = windows.find do |w|
+    w[:first_frame] > (observed.last&.fetch(:first_frame) || -1) && w[:right660] > 8000 &&
+      (phase==:mixed ? w[:left440].between?(80,180) : w[:left440] < 3)
+  end
+  raise "QEMU capture has no #{phase} window" unless window
+  observed << window.merge(phase:phase)
+end
+puts JSON.generate({sample_rate_hz:48000,window_frames:width,total_frames:length/4,
+                    sha256:Digest::SHA256.hexdigest(wave),windows:observed})

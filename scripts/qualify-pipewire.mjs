@@ -9,7 +9,8 @@ import { readOwnerAnnouncement } from './ffi-owner-readiness.mjs';
 
 assert.equal(process.cwd(), '/bench', 'use the scripts/qualify-pipewire launcher');
 assert.equal(process.env.XDG_RUNTIME_DIR, '/bench/runtime');
-assert(!fs.existsSync('/dev/snd'));
+const usb = process.argv[2] === '--emulated-usb' ? await import('./emulated-usb.mjs') : null;
+if (!usb) assert(!fs.existsSync('/dev/snd'));
 const sampleRate = 48000;
 const children = [];
 const save = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
@@ -91,10 +92,12 @@ const peerOnly = tones => peerPresent(tones) && tones.left440 < 3;
 const mixed = tones => peerPresent(tones) && Math.abs(tones.left440 - 120) <= 10;
 
 let sequence = 0;
+let lastStart;
 function request(payload, state, session) {
   const command = { schema_version: 1, request_id: 'pipewire-' + ++sequence, zone_id: 'main',
     owner_id: state?.owner_id ?? null, session_id: session ?? state?.session_id ?? null,
     expected_revision: state?.revision ?? null, payload };
+  if (payload.method === 'sessions.start') lastStart = command;
   const reply = JSON.parse(exec('earph-engine', ['request', '--runtime', '/bench/owner'], { input: JSON.stringify(command) + '\n' }));
   assert(['accepted', 'applied'].includes(reply.receipt?.status), JSON.stringify(reply));
   return reply.receipt.result?.value;
@@ -128,7 +131,7 @@ try {
   fs.writeFileSync('config/pipewire/pipewire.conf.d/fixture.conf', `
 context.properties = { default.clock.rate = 48000 default.clock.allowed-rates = [ 44100 48000 ] }
 context.objects = [ { factory = adapter args = {
-  factory.name = support.null-audio-sink node.name = bench-sink node.description = bench-sink
+  ${usb?.adapter ?? 'factory.name = support.null-audio-sink'} node.name = bench-sink node.description = bench-sink
   media.class = Audio/Sink audio.position = [ FL FR ]
 } } ]
 `);
@@ -175,17 +178,37 @@ context.objects = [ { factory = adapter args = {
   save('signal-path.json', signalPath);
   apply({ method: 'sessions.stop' });
   await waitFor('stopped output', state, s => s.transport === 'idle');
-  select('direct_hardware', 'hw:127,0', 'unavailable');
+  usb?.confirmOwner(server.pid);
+  select('direct_hardware', usb?.endpoint ?? 'hw:127,0', 'unavailable');
   begin('unavailable', 'direct');
   const refused = await waitFor('direct refusal', state, s => s.transport === 'failed');
   assert.equal(refused.error, 'DEVICE_UNAVAILABLE');
   assert(refused.muted);
   save('direct-refusal.json', refused);
+  // Sample a complete new peer window after the owner has reported the failure.
+  const afterFailureBytes = fs.statSync('monitor.raw').size;
+  await waitFor('new peer samples after direct refusal', () => fs.statSync('monitor.raw').size,
+    size => size >= afterFailureBytes + (sampleRate / 5) * 4);
   const afterRefusal = await waitFor('peer after refusal', readTones, peerOnly);
   assert([server, policy, peer, owner].every(p => p.exitCode === null && p.signalCode === null));
+  usb?.confirmOwner(server.pid);
+  const direct = usb?.refusal(lastStart);
+  if (usb) {
+    apply({ method: 'sessions.stop' });
+    await waitFor('stopped failed session', state, s => s.transport === 'idle');
+    apply({ method: 'output.consent', device_id: 'unavailable', profile_id: 'fixture' });
+    direct.listener_error = usb.playAgain();
+    usb.confirmOwner(server.pid);
+  }
   apply({ method: 'owner.shutdown' });
   await waitFor('orderly owner exit', () => owner.exitCode, code => code === 0);
-  save('result.json', { status: 'pass', fixtures, build, initial, at48000, at44100, afterRefusal, owner_exit: owner.exitCode });
+  const result = { status: 'pass', fixtures, build, initial, at48000, at44100, afterRefusal, direct, owner_exit: owner.exitCode };
+  save('result.json', result);
+  if (usb) console.log('BUSY_RESULT ' + JSON.stringify({ ...result,
+    server_dropin: fs.readFileSync('config/pipewire/pipewire.conf.d/fixture.conf', 'utf8'),
+    client_format: second.playback.backend.client_format, device_format: second.playback.backend.device_format,
+    preservation: second.playback.backend.preservation, unknowns: signalPath.report.unknown_segments,
+    submitted_before: first.playback.submitted_frames, submitted_after: second.playback.submitted_frames }));
   console.log('Shared playback, server rate change and direct refusal passed.');
 } catch (error) {
   if (owner && owner.exitCode === null && fs.existsSync('owner/endpoint.json')) {

@@ -1159,6 +1159,10 @@
       {
         "record": "docs/evidence/output/pipewire-linux-20261126/linux-route-test.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
+        "scope": "scoped"
       }
     ],
     "OUT-03": [
@@ -4528,6 +4532,10 @@
       },
       {
         "record": "docs/evidence/output/pipewire-linux-20261126/linux-route-test.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
         "scope": "scoped"
       }
     ],
