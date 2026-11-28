@@ -36,6 +36,19 @@
       "capture_frames": 11,
       "exported_bytes": 4669,
       "export_sha256": "6b93afe5839a1ea87c2ca703dc5463d31646994ddd1fd2417713b0054f662557"
+    },
+    {
+      "os": "linux",
+      "kernel_release": "7.0.0-44-generic",
+      "target": "x86_64-unknown-linux-gnu",
+      "engine_sha256": "d7e64c58fc0d4315d674e502d2cc2aad48d02a04a4b724b363fed9414541448e",
+      "outcome": "passed",
+      "compiled_graph_sha256": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+      "capture_sha256": "fdf728c12b2f5852464fd43431f9ecf998c84ed7b07490e567c77cc9c590945b",
+      "source_frames": 8,
+      "capture_frames": 11,
+      "exported_bytes": 4675,
+      "export_sha256": "bf196051478a4cb37b5df169811be32294ff08ec98666e171d7d4cd02733a502"
     }
   ],
   "checks": [
@@ -44,5 +57,6 @@
     "The native control bridge started with no result, loaded the selected test and exported the reviewed bytes. The next preview had no attachment.",
     "The rendered Mac listener showed eight input frames and eleven output frames for the public graph."
   ],
-  "limits": "This fixed offline test reproduces its own digital output. Reproduction of the owner session stays incomplete. No device, private track, or user-authored graph ran in this test."
+  "limits": "This fixed offline test reproduces its own digital output. Reproduction of the owner session stays incomplete. No device, private track, or user-authored graph ran in this test.",
+  "linux_test_storage": "A direct run reported a storage error while binding the test owner on shared temporary storage. The same binary passed under the private disk-backed test runner. The first failure did not retain a system error number."
 }
