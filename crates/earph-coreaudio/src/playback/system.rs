@@ -226,8 +226,9 @@ impl Schedule {
 struct Slots {
     capacities: Box<[u32]>,
     frames: Box<[AtomicU32]>,
-    acquired: AtomicU64,
-    callbacks: AtomicU64,
+    // The single queue owner admits every buffer. Only its return callback clears a live slot.
+    admitted_frames: AtomicU64,
+    admitted_buffers: AtomicU64,
     fault: &'static FaultSignal,
 }
 impl Slots {
@@ -238,11 +239,12 @@ impl Slots {
         Self {
             frames: capacities.iter().map(|_| AtomicU32::new(0)).collect(),
             capacities,
-            acquired: AtomicU64::new(0),
-            callbacks: AtomicU64::new(0),
+            admitted_frames: AtomicU64::new(0),
+            admitted_buffers: AtomicU64::new(0),
             fault,
         }
     }
+    // The queue owner calls this before giving the slot to AudioQueue.
     fn claim(&self, index: usize, count: u32) -> Result<bool, CoreAudioError> {
         let capacity = self
             .capacities
@@ -252,9 +254,27 @@ impl Slots {
         if count == 0 || count > capacity {
             return Err(error(ErrorCode::OutputFault, "invalid queue slot span"));
         }
-        Ok(self.frames[index]
-            .compare_exchange(0, count, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok())
+        let slot = &self.frames[index];
+        if slot.load(Ordering::Acquire) != 0 {
+            return Ok(false);
+        }
+        let Some(total) = self
+            .admitted_frames
+            .load(Ordering::Relaxed)
+            .checked_add(u64::from(count))
+        else {
+            self.fault
+                .latch(OutputFaultReason::RingCursorInvalid, None, None);
+            return Err(error(
+                ErrorCode::OutputFault,
+                "AudioQueue frame count exhausted",
+            ));
+        };
+        self.admitted_frames.store(total, Ordering::Relaxed);
+        // Each admitted buffer has at least one frame.
+        self.admitted_buffers.fetch_add(1, Ordering::Relaxed);
+        slot.store(count, Ordering::Release);
+        Ok(true)
     }
     fn release(&self, index: usize) {
         let Some(slot) = self.frames.get(index) else {
@@ -262,30 +282,8 @@ impl Slots {
                 .latch(OutputFaultReason::CallbackBufferPointer, None, None);
             return;
         };
-        let count = slot.load(Ordering::Acquire);
+        let count = slot.swap(0, Ordering::AcqRel);
         if count == 0 || count > self.capacities[index] {
-            self.fault
-                .latch(OutputFaultReason::RingCursorInvalid, None, None);
-            return;
-        }
-        if self
-            .acquired
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
-                v.checked_add(u64::from(count))
-            })
-            .is_err()
-            || self
-                .callbacks
-                .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| v.checked_add(1))
-                .is_err()
-        {
-            self.fault
-                .latch(OutputFaultReason::RingCursorInvalid, None, None);
-        }
-        if slot
-            .compare_exchange(count, 0, Ordering::Release, Ordering::Relaxed)
-            .is_err()
-        {
             self.fault
                 .latch(OutputFaultReason::RingCursorInvalid, None, None);
         }
@@ -341,11 +339,37 @@ impl Slots {
         ring.read.store(read + u64::from(count), Ordering::Release);
         Ok(count as usize)
     }
+    fn counts(frames: impl Iterator<Item = u32>) -> (u64, u64) {
+        frames
+            .filter(|&count| count != 0)
+            .fold((0, 0), |(frames, buffers), count| {
+                (frames + u64::from(count), buffers + 1)
+            })
+    }
     fn pending(&self) -> u64 {
         self.frames
             .iter()
-            .map(|f| u64::from(f.load(Ordering::Acquire)))
+            .map(|slot| u64::from(slot.load(Ordering::Acquire)))
             .sum()
+    }
+    fn acquisition(&self) -> (u64, u64) {
+        // Read each slot once so frames and callbacks describe the same set of returned buffers.
+        let (frames, buffers) =
+            Self::counts(self.frames.iter().map(|slot| slot.load(Ordering::Acquire)));
+        (
+            self.admitted_frames.load(Ordering::Relaxed) - frames,
+            self.admitted_buffers.load(Ordering::Relaxed) - buffers,
+        )
+    }
+    fn cancel_pending(&self) {
+        // After synchronous Stop, abandon claims the SDK never returned.
+        let (frames, buffers) = Self::counts(
+            self.frames
+                .iter()
+                .map(|slot| slot.swap(0, Ordering::AcqRel)),
+        );
+        self.admitted_frames.fetch_sub(frames, Ordering::Relaxed);
+        self.admitted_buffers.fetch_sub(buffers, Ordering::Relaxed);
     }
 }
 #[derive(Clone, Copy)]

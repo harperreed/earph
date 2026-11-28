@@ -458,10 +458,7 @@ impl Registration {
         }
     }
     pub(in crate::playback) fn acquisition(&self) -> (u64, u64) {
-        (
-            self.context().slots.acquired.load(Ordering::Acquire),
-            self.context().slots.callbacks.load(Ordering::Acquire),
-        )
+        self.context().slots.acquisition()
     }
     pub(in crate::playback) fn pump(&self) -> Result<(), CoreAudioError> {
         self.stage(false)
@@ -897,9 +894,7 @@ impl Registration {
         self.cancel_result = Some(result);
         result?;
         self.started = false;
-        for frames in &self.context().slots.frames {
-            frames.store(0, Ordering::Release);
-        }
+        self.context().slots.cancel_pending();
         Ok(())
     }
     pub(in crate::playback) fn close(&mut self) -> Result<(), CoreAudioError> {
@@ -1024,8 +1019,8 @@ mod tests {
             assert!(context.slots.claim(0, frames).unwrap());
             return_buffer(&mut buffer);
         }
-        assert_eq!(context.slots.acquired.load(Ordering::Acquire), 48);
-        assert_eq!(context.slots.callbacks.load(Ordering::Acquire), 32);
+        assert_eq!(context.slots.acquisition().0, 48);
+        assert_eq!(context.slots.acquisition().1, 32);
         assert!(!context.ring.fault.is_set());
 
         // The copied SDK metadata names the same slot, but this buffer was never registered.
@@ -1036,8 +1031,8 @@ mod tests {
             context.ring.fault.detail().unwrap().reason,
             OutputFaultReason::CallbackBufferPointer
         );
-        assert_eq!(context.slots.acquired.load(Ordering::Acquire), 48);
-        assert_eq!(context.slots.callbacks.load(Ordering::Acquire), 32);
+        assert_eq!(context.slots.acquisition().0, 48);
+        assert_eq!(context.slots.acquisition().1, 32);
         assert!(!context.slots.claim(0, 2).unwrap());
     }
 

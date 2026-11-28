@@ -77,24 +77,65 @@ fn partial_slots_reuse_only_after_acquisition_and_do_not_advance_restart_clock()
     assert!(slots.claim(2, 1).unwrap());
     assert_eq!(slots.pending(), 3);
     slots.release(0);
-    assert_eq!(slots.acquired.load(Ordering::Acquire), 2);
+    assert_eq!(slots.acquisition().0, 2);
     assert_eq!(slots.pending(), 1);
     assert!(slots.claim(0, 1).unwrap());
     assert!(slots.claim(2, 2).is_err());
     assert_eq!(Clock::new().observe(Some(0.0), false).unwrap(), Some(0));
 }
 #[test]
-fn duplicate_release_and_counter_overflow_latch_faults() {
+fn duplicate_release_latches_a_fault_without_counting_an_extra_return() {
     let slots = Slots::new(2, 2, FAULT_SIGNALS.reserve().unwrap());
+    assert!(slots.claim(0, 2).unwrap());
+    slots.release(0);
     slots.release(0);
     assert!(slots.fault.is_set());
-    let slots = Slots::new(2, 2, FAULT_SIGNALS.reserve().unwrap());
-    slots.claim(0, 1).unwrap();
-    slots.acquired.store(u64::MAX, Ordering::Release);
-    slots.release(0);
-    assert!(slots.fault.is_set());
-    assert_eq!(slots.acquired.load(Ordering::Acquire), u64::MAX);
+    assert_eq!(slots.acquisition(), (2, 1));
 }
+#[test]
+fn concurrent_duplicate_returns_credit_the_same_slot_once() {
+    let slots = Slots::new(2, 2, FAULT_SIGNALS.reserve().unwrap());
+    assert!(slots.claim(0, 2).unwrap());
+    let start = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                start.wait();
+                slots.release(0);
+            });
+        }
+    });
+    assert_eq!(slots.acquisition(), (2, 1));
+    assert_eq!(slots.pending(), 0);
+    assert_eq!(
+        slots.fault.detail().unwrap().reason,
+        OutputFaultReason::RingCursorInvalid
+    );
+}
+
+#[test]
+fn exhausted_return_counts_reject_new_pcm_before_the_callback() {
+    let slots = Slots::new(2, 2, FAULT_SIGNALS.reserve().unwrap());
+    slots.admitted_frames.store(u64::MAX - 1, Ordering::Release);
+    assert!(slots.claim(0, 2).is_err());
+    assert_eq!(slots.pending(), 0);
+    assert!(slots.fault.is_set());
+}
+
+#[test]
+fn cancellation_abandons_only_unreturned_slots() {
+    let slots = Slots::new(5, 2, FAULT_SIGNALS.reserve().unwrap());
+    for (slot, frames) in [(0, 2), (1, 2), (2, 1)] {
+        assert!(slots.claim(slot, frames).unwrap());
+    }
+    slots.release(1);
+    slots.cancel_pending();
+    assert_eq!(slots.pending(), 0);
+    assert_eq!(slots.acquisition(), (2, 1));
+    slots.cancel_pending();
+    assert_eq!(slots.acquisition(), (2, 1));
+}
+
 #[test]
 fn clock_keeps_strict_queue_time_separate_from_frozen_payload_prefix() {
     let clock = Clock::new();
@@ -461,7 +502,7 @@ fn slot_callback_accounting_and_clock_observation_allocate_nothing() {
         counts,
         super::super::tests::allocations::AllocationCounts::default()
     );
-    assert_eq!(slots.acquired.load(Ordering::Acquire), 2);
+    assert_eq!(slots.acquisition().0, 2);
 }
 
 #[test]
@@ -502,8 +543,8 @@ fn independent_buffer_callbacks_publish_complete_bounded_acquisition_totals() {
         callback.join().unwrap();
     }
     assert_eq!(slots.pending(), 0);
-    assert_eq!(slots.acquired.load(Ordering::Acquire), 16);
-    assert_eq!(slots.callbacks.load(Ordering::Acquire), 16);
+    assert_eq!(slots.acquisition().0, 16);
+    assert_eq!(slots.acquisition().1, 16);
     assert!(!slots.fault.is_set());
 }
 
@@ -877,7 +918,7 @@ fn raw_clock_diagnostics_survive_real_pcm_staging_and_lossless_json_serializatio
     let bytes = serde_json::to_vec(&progress).unwrap();
     let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(value["submitted_frames"], 4);
-    assert_eq!(slots.acquired.load(Ordering::Acquire), 2);
+    assert_eq!(slots.acquisition().0, 2);
     assert_eq!(value["queue_enqueued_frames"], 2);
     assert_eq!(value["queue_clock_observed_enqueued_frames"], 2);
     assert_eq!(
