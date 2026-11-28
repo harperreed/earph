@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T17:08:44.636Z",
+  "updated_at": "2026-11-28T17:20:35.751Z",
   "headline": "The Mac preview now pauses quietly and resumes at the next frame in same-rate local playback.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
@@ -48,8 +48,12 @@
   },
   "checks": [
     {
+      "title": "The Mac preview passed the Linux playback tests but failed its package inventory check",
+      "detail": "Build 371630b6 passed 2,480 Rust tests, 46 Sendspin cases and both offline installer interruption checks. Rust ignored 31 cases. The bundled dependency list omitted five features used by two Apple libraries. Its license notices matched."
+    },
+    {
       "title": "The earlier Linux suite hit one network test failure",
-      "detail": "On b0430261, standard Rust tests recorded 2,478 passes and 31 ignored. A separate Sendspin owner test saw a connection reset. The same test and all 20 owner cases passed on replay. Both offline installer interruption checks passed. Linux is checking 371630b6."
+      "detail": "On b0430261, standard Rust tests recorded 2,478 passes and 31 ignored. A separate Sendspin owner test saw a connection reset. The same test and all 20 owner cases passed on replay. Both offline installer interruption checks passed."
     },
     {
       "title": "Linux passed the new control and profile checks",
@@ -2501,7 +2505,7 @@
     },
     {
       "title": "November 22 checkpoint · Complete the combined rerun and explicit receipt-replay coverage",
-      "detail": "The first combined startup/Pause canonical run fails with exit 101 in gui_transport cleanup: an observation-only relay rejects reconciliation of the retained original Start. The test body printed success, but the cleanup failure remains failed. Root independently verifies all 2,107 source hashes unchanged afterward; the wrapper stopped before its usual after-source check. A two-test-file fixture correction allows only exact pinned original Start bytes and keeps the default guard unchanged. Its focused two-case run and independent review pass, but that run observes zero Start replay frames. The second combined canonical run is active, and explicit real receipt-replay coverage remains pending after its source freeze. No combined-green or final-checkpoint claim is made."
+      "detail": "The first combined run failed when the observation relay rejected the retained Start during cleanup. The focused fixture check passed. The second combined run and an explicit receipt-replay check were pending."
     },
     {
       "title": "November 22 checkpoint · Headphone correction and qualification are not complete",
