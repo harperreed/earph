@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "product_commit": "0e150e6864b2974bc9bc7a562d691560fb227572",
+  "cpu": "arm64",
+  "owner_binary_sha256": "c62677929d23c8461aee329e1d88c7f713977ccc88ad41d1dea8e172e8df5fe3",
+  "cli_binary_sha256": "3050f7124fc62482e440c9d5c05fa10abf1e8e0212efc87ac8a3190051757be6",
+  "checks": {
+    "engine_build": "Native owner and CLI built with the locked dependencies.",
+    "engine_library": "The frozen run passed 218 tests, failed one diagnostic fixture and ignored two. The same fixture also failed on 324292aa. The socket-only branch used the /tmp alias, which macOS links to /private/tmp.",
+    "fixture_commit": "f3eb8a36e6c8686d2fceef474399110900d7d0be",
+    "fixture_verification": "The one-line test correction canonicalized its newly created private directory. The exact diagnostic test and entire engine library then passed: 219 passed, 2 ignored. Engine library and test Clippy passed with warnings denied. The new Linux-only held-decoder tests do not run on macOS."
+  },
+  "workload": "Private 48 kHz stereo virtual output and generated silence. The normal bundled-player CLI command started the track. An independent process sent entry-bound seeks to the same owner and reconciled each original request to Applied. Source cursor polls followed the acknowledgement. The observer waited for running playback before Pause and Resume. Neither run issued Stop before natural completion.",
+  "standard_playback": {
+    "frames": 720000,
+    "first_seek": {
+      "requested_pcm_frames": 384007,
+      "matching_entry_and_applied_receipt": true,
+      "observed_source_position_frames": 384768
+    },
+    "pause_muted": false,
+    "resume_unmuted": true,
+    "second_seek": {
+      "requested_pcm_frames": 671997,
+      "matching_entry_and_applied_receipt": true,
+      "observed_source_position_frames": 672768
+    },
+    "end_frames": 720000,
+    "natural_idle": true
+  },
+  "active_graph": {
+    "setup": "Muted the open track, prepared a float64 identity graph and committed its exact token and hash. The active graph hash matched before seek and after resume.",
+    "active_graph_matched_after_seek_and_resume": true,
+    "frames": 960000,
+    "first_seek": {
+      "requested_pcm_frames": 384007,
+      "matching_entry_and_applied_receipt": true,
+      "observed_source_position_frames": 384768
+    },
+    "pause_muted": false,
+    "resume_unmuted": true,
+    "second_seek": {
+      "requested_pcm_frames": 911997,
+      "matching_entry_and_applied_receipt": true,
+      "observed_source_position_frames": 912384
+    },
+    "end_frames": 960000,
+    "natural_idle": true
+  },
+  "rapid_pause": {
+    "operation": "Pause immediately after the first Applied seek, while the new native queue still reported Buffering. Both runs returned OUTPUT_FAULT. Counts are asynchronous observations for each run. Each private session closed normally after observation. Further recovery within the failed session was not tested.",
+    "baseline_324292aa": {
+      "pre_pause": {
+        "transport": "buffering",
+        "muted": false,
+        "output_consented": true,
+        "active_session": true,
+        "submitted_frames": 1337,
+        "consumed_frames": null,
+        "audible_source_position_frames": null,
+        "source_position_frames": 385920,
+        "state_error_code": null,
+        "state_error_message": null
+      },
+      "pause_error": "earph: sessions.pause was failed: paused AudioQueue has no validated restart frontier (OUTPUT_FAULT)",
+      "after_failed_pause": {
+        "transport": "failed",
+        "muted": true,
+        "output_consented": false,
+        "active_session": true,
+        "submitted_frames": 8192,
+        "consumed_frames": null,
+        "audible_source_position_frames": null,
+        "source_position_frames": 392832,
+        "state_error_code": "OUTPUT_FAULT",
+        "state_error_message": null
+      }
+    },
+    "candidate_0e150e68": {
+      "pre_pause": {
+        "transport": "buffering",
+        "muted": false,
+        "output_consented": true,
+        "active_session": true,
+        "submitted_frames": 128,
+        "consumed_frames": null,
+        "audible_source_position_frames": null,
+        "source_position_frames": 384768,
+        "state_error_code": null,
+        "state_error_message": null
+      },
+      "pause_error": "earph: sessions.pause was failed: paused AudioQueue has no validated restart frontier (OUTPUT_FAULT)",
+      "after_failed_pause": {
+        "transport": "failed",
+        "muted": true,
+        "output_consented": false,
+        "active_session": true,
+        "submitted_frames": 192,
+        "consumed_frames": null,
+        "audible_source_position_frames": null,
+        "source_position_frames": 384768,
+        "state_error_code": "OUTPUT_FAULT",
+        "state_error_message": null
+      }
+    }
+  },
+  "limits": "A native UI probe hit an operating system OCR error. These checks exercised the public engine and CLI. Sample-level physical output and audible timing remain unmeasured."
+}
