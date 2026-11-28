@@ -105,20 +105,6 @@ struct BatchIntegrationTests {
     }
 
     @MainActor
-    static func pressVisibleControl(_ label: String, in hosting: NSView, window: NSWindow) throws {
-        let lines = try recognizedText(in: hosting)
-        for line in lines {
-            guard let range = line.string.range(of: label, options: .caseInsensitive),
-                  let bounds = try line.boundingBox(for: range)?.boundingBox else { continue }
-            let point = NSPoint(x: bounds.midX * hosting.bounds.width,
-                                y: (hosting.isFlipped ? 1 - bounds.midY : bounds.midY) * hosting.bounds.height)
-            try clickOwnedWindow(window, at: hosting.convert(point, to: nil))
-            return
-        }
-        throw RegressionFailure.message("Missing visible control \(label) among \(lines.map(\.string))")
-    }
-
-    @MainActor
     static func outputRecoveryWindow(_ store: ControllerStore, directory: URL) throws {
         let file = directory.appendingPathComponent("recovery.wav")
         try silentWAV().write(to: file, options: .withoutOverwriting)

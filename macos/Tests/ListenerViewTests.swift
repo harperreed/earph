@@ -46,7 +46,7 @@ struct ListenerViewTests {
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for label in ["Night Ferry", "Harbor Trio", "Playlist", "Output", "Signal"] {
+        for label in ["Night Ferry", "Harbor Trio", "Playlist", "Output", "Profiles", "Signal"] {
             guard text.localizedCaseInsensitiveContains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(text)") }
         }
         let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))

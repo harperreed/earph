@@ -18,8 +18,8 @@ struct ProfilesView: View {
         ScrollView {
             VStack(alignment: .leading) {
                 HStack {
-                    Button("Refresh Profiles") { list(offset: 0) }.disabled(!actions.flag("control_edit_available"))
-                    Button("Next Page") { if let next = profiles["catalog"]["next_offset"].uint { list(offset: next) } }
+                    Button("Refresh Profiles") { actions.listProfiles(offset: 0) }.disabled(!actions.flag("control_edit_available"))
+                    Button("Next Page") { if let next = profiles["catalog"]["next_offset"].uint { actions.listProfiles(offset: next) } }
                         .disabled(!actions.flag("control_edit_available") || profiles["catalog"]["next_offset"] == .null)
                     Button("Get Selected Profile") {
                         if let selected { actions.command("profile_action", method: "profiles.get", fields: ["id": .string(selected)]) }
@@ -157,7 +157,12 @@ struct ProfilesView: View {
             ])
         }
     }
-    func list(offset: UInt64) { actions.command("profile_action", method: "profiles.list", fields: ["offset": .uint(offset), "limit": .uint(16)]) }
+}
+
+extension NativeActions {
+    func listProfiles(offset: UInt64) {
+        command("profile_action", method: "profiles.list", fields: ["offset": .uint(offset), "limit": .uint(16)])
+    }
 }
 
 func profileDraftDocument(_ fields: [String: String]) throws -> JSONValue {

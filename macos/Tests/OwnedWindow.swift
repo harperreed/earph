@@ -3,7 +3,7 @@
 import AppKit
 import Vision
 
-private enum OwnedWindowError: Error { case missingMouseEvents, missingPixels }
+private enum OwnedWindowError: Error { case missingMouseEvents, missingPixels, missingControl(String, [String]) }
 
 @MainActor private var textRecognitionRevision = VNRecognizeTextRequest.defaultRevision
 
@@ -62,4 +62,18 @@ func clickOwnedWindow(_ window: NSWindow, at point: NSPoint) throws {
     if let release = NSApplication.shared.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true),
        release.windowNumber == window.windowNumber { window.sendEvent(release) }
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+}
+
+@MainActor
+func pressVisibleControl(_ label: String, in hosting: NSView, window: NSWindow) throws {
+    let lines = try recognizedText(in: hosting)
+    for line in lines {
+        guard let range = line.string.range(of: label, options: .caseInsensitive),
+              let bounds = try line.boundingBox(for: range)?.boundingBox else { continue }
+        let point = NSPoint(x: bounds.midX * hosting.bounds.width,
+                            y: (hosting.isFlipped ? 1 - bounds.midY : bounds.midY) * hosting.bounds.height)
+        try clickOwnedWindow(window, at: hosting.convert(point, to: nil))
+        return
+    }
+    throw OwnedWindowError.missingControl(label, lines.map(\.string))
 }

@@ -35,12 +35,41 @@ struct ListenerActionsTests {
         store.connectAutomatically()
         do {
             try checkOutput(store, uid: uid)
+            try checkProfileWindow(store)
         } catch {
             try close(store)
             throw error
         }
         try close(store)
         print("PASS native launch discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", silent default selection and restored output settings"))
+    }
+
+    @MainActor
+    static func checkProfileWindow(_ store: ControllerStore) throws {
+        _ = try wait(store) { $0.flag("control_edit_available") }
+        let profileID = "listener-evening"
+        store.drafts["profile_fields"] = .object(["id": .string(profileID), "name": .string("Evening")])
+        let hosting = NSHostingView(rootView: ListenerView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        try pressVisibleControl("Profiles", in: hosting, window: window)
+        _ = try wait(store) { $0.root["profiles"]["catalog"] != .null }
+        guard let sheet = window.attachedSheet, let editor = sheet.contentView else {
+            throw DraftError.invalid("Opening Profiles must present the native editor.")
+        }
+        try pressVisibleControl("Create Profile", in: editor, window: sheet)
+        _ = try wait(store) { $0.root["profiles"]["record"]["profile"]["id"].string == profileID }
+        try pressVisibleControl("Refresh Profiles", in: editor, window: sheet)
+        _ = try wait(store) { snapshot in
+            snapshot.root["profiles"]["catalog"]["entries"].array.contains { $0["id"].string == profileID }
+        }
+        try pressVisibleControl("Done", in: editor, window: sheet)
+        _ = try wait(store) { _ in window.attachedSheet == nil }
+        print("PASS listener opens Profiles, creates a saved profile, refreshes its catalog and returns to playback")
     }
 
     static func checkStartupOutput() throws {

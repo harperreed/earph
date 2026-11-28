@@ -15,6 +15,7 @@ struct ListenerPanel: View {
     var retainedQueue: QueuePresentation?
     @State private var showOutput = false
     @State private var showSignal = false
+    @State private var showProfiles = false
 
     private var store: ControllerStore { actions.store }
     private var snapshot: NativeSnapshot? { actions.snapshot }
@@ -61,6 +62,10 @@ struct ListenerPanel: View {
                         .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
+                Button("Profiles", systemImage: "slider.horizontal.3") { showProfiles = true }
+                    .disabled(!actions.flag("control_edit_available"))
+                    .help("Listening profiles and correction filters")
+                    .sheet(isPresented: $showProfiles) { ListenerProfiles(store: store) }
                 Button { showSignal.toggle() } label: { Label("Signal", systemImage: "waveform.path") }
                     .popover(isPresented: $showSignal) { ListenerSignal(actions: actions) }
             }.padding(.horizontal, 16).padding(.vertical, 10)
@@ -250,6 +255,28 @@ private struct ListenerArtwork: View, Equatable {
                 }.accessibilityHidden(true)
             }
         }.frame(width: 82, height: 82).clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct ListenerProfiles: View {
+    @ObservedObject var store: ControllerStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let actions = NativeActions(store: store, snapshot: store.snapshot)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Listening Profiles").font(.headline)
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }.padding()
+            Divider()
+            ProfilesView(store: store, actions: actions)
+        }
+        .frame(minWidth: 640, idealWidth: 720, minHeight: 460, idealHeight: 560)
+        .onAppear {
+            if actions.flag("control_edit_available") { actions.listProfiles(offset: 0) }
+        }
     }
 }
 
