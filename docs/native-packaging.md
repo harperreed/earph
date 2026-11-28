@@ -48,6 +48,10 @@ Products require owner read and execute permission and ordinary mode bits.
 The credential helper accepts up to 128 MiB. Its mode must prevent writes by other users outside its group.
 The tool preserves accepted input bytes and modes.
 Generated metadata uses mode `0644`.
+For a downloadable Linux preview, stage executables with mode `0755` in a private build directory.
+Stage metadata, notices and MPL source files with mode `0644`.
+Extract the finished archive with a normal `022` umask and run `package-verify` on that copy.
+An input mode of `0664` loses group write on extraction, which makes the manifest check fail.
 Private input modes can limit access for other accounts; broader-user installation remains unqualified.
 Symlinks in input, output, and ancestor paths are forbidden.
 Use private directories without concurrent writers; this tool does not provide a hostile-filesystem sandbox.
