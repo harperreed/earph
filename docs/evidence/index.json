@@ -2290,6 +2290,10 @@
       {
         "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-listener-profiles-20261128/gui-acceptance.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3679,6 +3683,10 @@
       },
       {
         "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-listener-profiles-20261128/gui-acceptance.json",
         "scope": "scoped"
       }
     ],
