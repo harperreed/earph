@@ -1692,7 +1692,8 @@
         "evidence/diagnostics/macos-pcm-worker-load-20261126.json",
         "evidence/diagnostics/active-pcm-metrics-linux-20261126.json",
         "evidence/dsp/ac32-linux-20261126/endurance.json",
-        "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json"
+        "evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json",
+        "evidence/diagnostics/metrics-during-observer-20261128/worker-metrics.json"
       ]
     },
     {

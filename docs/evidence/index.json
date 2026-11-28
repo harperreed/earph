@@ -2562,6 +2562,10 @@
       {
         "record": "docs/evidence/dsp/ac32-linux-20261126/observer-budget-first-attempt.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/metrics-during-observer-20261128/worker-metrics.json",
+        "scope": "complete"
       }
     ],
     "OBS-04": [
