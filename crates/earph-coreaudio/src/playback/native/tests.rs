@@ -66,6 +66,7 @@ fn sdk_output_timestamps_require_valid_flags_and_are_invalidated_between_starts(
         channels: 2,
         timing: Timing::new(),
         entered: AtomicBool::new(false),
+        silent_host: AtomicU64::new(0),
     };
     let mut bytes = [0_u8; 6];
     let mut output = AudioBufferList {
@@ -151,6 +152,7 @@ fn overlapping_sdk_callbacks_fault_without_publishing_delivery_or_timestamps() {
         channels: 2,
         timing: Timing::new(),
         entered: AtomicBool::new(true),
+        silent_host: AtomicU64::new(0),
     };
     let mut bytes = [255_u8; 6];
     let mut output = AudioBufferList {
@@ -181,6 +183,7 @@ fn sdk_callback_delivers_owned_frames_and_silences_after_underflow() {
         channels: 2,
         timing: Timing::new(),
         entered: AtomicBool::new(false),
+        silent_host: AtomicU64::new(0),
     };
     context.ring.enabled.store(true, Ordering::Release);
     let mut bytes = [255_u8; 12];
@@ -248,6 +251,7 @@ fn sdk_callback_shape_errors_retain_their_actual_first_reason() {
             channels: 2,
             timing: Timing::new(),
             entered: AtomicBool::new(false),
+            silent_host: AtomicU64::new(0),
         };
         let mut bytes = [255_u8; 12];
         let mut output = AudioBufferList {
@@ -275,6 +279,7 @@ fn sdk_callback_rejects_planar_or_changed_channels_with_silence() {
         channels: 2,
         timing: Timing::new(),
         entered: AtomicBool::new(false),
+        silent_host: AtomicU64::new(0),
     };
     context.ring.enabled.store(true, Ordering::Release);
     let mut bytes = [255_u8; 12];
@@ -302,6 +307,7 @@ fn observed_device_changes_disable_callbacks_and_reject_future_submission() {
         channels: 2,
         timing: Timing::new(),
         entered: AtomicBool::new(false),
+        silent_host: AtomicU64::new(0),
     };
     context.ring.enabled.store(true, Ordering::Release);
     let mut address = ca::AudioObjectPropertyAddress {
@@ -372,12 +378,13 @@ fn hal_reservation_survives_uncertain_teardown_and_releases_after_confirmed_tear
         // Both teardown outcomes were already recorded. Neither branch calls the SDK.
         let registration = Registration {
             device: 0,
-            id: None,
+            handle: Handle::IoProc(None),
             context: Some(Box::new(Context {
                 ring: producer.ring.clone(),
                 channels: 2,
                 timing: Timing::new(),
                 entered: AtomicBool::new(false),
+                silent_host: AtomicU64::new(0),
             })),
             started: false,
             closed,

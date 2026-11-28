@@ -16,11 +16,15 @@ func ownedWindowPixels(in view: NSView) throws -> CGImage {
           let context = CGContext(data: nil, width: content.width, height: content.height,
                                   bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { throw OwnedWindowError.missingPixels }
-    // AppKit caches the view without its window background. Fill the same system color before compositing.
+    // A popover's clear window relies on the system backdrop beneath its cached view.
     let bounds = CGRect(x: 0, y: 0, width: content.width, height: content.height)
     view.effectiveAppearance.performAsCurrentDrawingAppearance {
-        context.setFillColor((view.window?.backgroundColor ?? .windowBackgroundColor).cgColor)
+        context.setFillColor(NSColor.windowBackgroundColor.cgColor)
         context.fill(bounds)
+        if let background = view.window?.backgroundColor {
+            context.setFillColor(background.cgColor)
+            context.fill(bounds)
+        }
     }
     context.draw(content, in: bounds)
     guard let image = context.makeImage() else { throw OwnedWindowError.missingPixels }

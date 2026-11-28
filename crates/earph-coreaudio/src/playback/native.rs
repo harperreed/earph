@@ -5,6 +5,7 @@ use objc2_core_audio as ca;
 use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 use std::{ffi::c_void, marker::PhantomData, ptr::NonNull, rc::Rc};
 mod timing;
+mod unit;
 use timing::Timing;
 mod presentation;
 
@@ -13,6 +14,7 @@ struct Context {
     channels: u32,
     timing: Timing,
     entered: AtomicBool,
+    silent_host: AtomicU64,
 }
 unsafe extern "C-unwind" fn changed(
     _: u32,
@@ -31,9 +33,18 @@ unsafe extern "C-unwind" fn callback(
     _: NonNull<AudioTimeStamp>,
     _: NonNull<AudioBufferList>,
     _: NonNull<AudioTimeStamp>,
+    output: NonNull<AudioBufferList>,
+    output_time: NonNull<AudioTimeStamp>,
+    context: *mut c_void,
+) -> i32 {
+    // SAFETY: The IOProc supplies each SDK buffer and the retained callback context.
+    unsafe { render(output, output_time, context, None) }
+}
+unsafe fn render(
     mut output: NonNull<AudioBufferList>,
     output_time: NonNull<AudioTimeStamp>,
     context: *mut c_void,
+    unit_frames: Option<u32>,
 ) -> i32 {
     let Some(context) = NonNull::new(context.cast::<Context>()) else {
         return -50;
@@ -60,6 +71,11 @@ unsafe extern "C-unwind" fn callback(
         if size > 0 && buffer.mData.is_null() {
             context.ring.fail(OutputFaultReason::CallbackBufferPointer);
             return -50;
+        }
+        if unit_frames.is_some_and(|frames| {
+            frames == 0 || frames > 8192 || frames as usize * context.ring.frame_bytes != size
+        }) {
+            invalid.get_or_insert(OutputFaultReason::CallbackBufferSize);
         }
         if buffer.mNumberChannels != context.channels {
             invalid.get_or_insert(OutputFaultReason::CallbackBufferChannels);
@@ -92,7 +108,8 @@ unsafe extern "C-unwind" fn callback(
     let before = context.ring.consumed.load(Ordering::Acquire);
     context.ring.render(bytes);
     let total = context.ring.consumed.load(Ordering::Acquire);
-    if context.ring.enabled.load(Ordering::Acquire) && !context.ring.fault.is_set() {
+    let enabled = context.ring.enabled.load(Ordering::Acquire);
+    if !context.ring.fault.is_set() && (enabled || total != before) {
         // SAFETY: The SDK owns this output timestamp for the callback's duration.
         context.timing.record_buffer(
             unsafe { output_time.as_ref() },
@@ -103,13 +120,37 @@ unsafe extern "C-unwind" fn callback(
     } else if context.ring.fault.is_set() {
         bytes.fill(0);
     }
+    if unit_frames.is_some() {
+        // The first entirely silent output slice after the final payload bounds its device handoff.
+        // SAFETY: The SDK owns this timestamp for the entire callback.
+        let stamp = unsafe { output_time.as_ref() };
+        if total != before {
+            context.silent_host.store(0, Ordering::Release);
+        } else if (!enabled || context.ring.finished.load(Ordering::Acquire))
+            && stamp
+                .mFlags
+                .contains(objc2_core_audio_types::AudioTimeStampFlags::HostTimeValid)
+            && stamp.mHostTime != 0
+        {
+            let _ = context.silent_host.compare_exchange(
+                0,
+                stamp.mHostTime,
+                Ordering::Release,
+                Ordering::Relaxed,
+            );
+        }
+    }
     context.entered.store(false, Ordering::Release);
     0
 }
 
+enum Handle {
+    IoProc(ca::AudioDeviceIOProcID),
+    Unit(unit::OutputUnit),
+}
 pub(super) struct Registration {
     device: u32,
-    id: ca::AudioDeviceIOProcID,
+    handle: Handle,
     context: Option<Box<Context>>,
     started: bool,
     closed: bool,
@@ -129,6 +170,7 @@ impl Registration {
             channels,
             timing: Timing::new(),
             entered: AtomicBool::new(false),
+            silent_host: AtomicU64::new(0),
         });
         let mut id = None;
         // SAFETY: The static callback uses this unique owned context until checked destruction.
@@ -155,9 +197,47 @@ impl Registration {
                 )
             });
         }
+        Self::register(device, stream, context, Handle::IoProc(id))
+    }
+    pub(super) fn local(
+        request: &OutputRequest,
+        device: &DeviceSnapshot,
+        ring: Arc<Ring>,
+    ) -> Result<Option<Self>, CoreAudioError> {
+        let context = Box::new(Context {
+            ring,
+            channels: request.format.channels().count() as u32,
+            timing: Timing::new(),
+            entered: AtomicBool::new(false),
+            silent_host: AtomicU64::new(0),
+        });
+        let Some((unit, context)) = unit::OutputUnit::prepare(request, device.object_id, context)?
+        else {
+            return Ok(None);
+        };
+        Self::register(
+            device.object_id,
+            device.output_streams[0].object_id,
+            context,
+            Handle::Unit(unit),
+        )
+        .map(Some)
+    }
+    pub(super) fn unit_format(&self) -> Option<&crate::StreamFormat> {
+        match &self.handle {
+            Handle::Unit(unit) => Some(&unit.client),
+            Handle::IoProc(_) => None,
+        }
+    }
+    fn register(
+        device: u32,
+        stream: u32,
+        context: Box<Context>,
+        handle: Handle,
+    ) -> Result<Self, CoreAudioError> {
         let mut registration = Self {
             device,
-            id,
+            handle,
             context: Some(context),
             started: false,
             closed: false,
@@ -261,8 +341,20 @@ impl Registration {
             .expect("live registration owns context")
             .timing
             .invalidate()?;
+        if matches!(self.handle, Handle::Unit(_)) {
+            self.context
+                .as_ref()
+                .expect("live registration owns context")
+                .silent_host
+                .store(0, Ordering::Release);
+        }
         // SAFETY: This guard owns the live registration and context. The caller checks explicit permission first.
-        let status = unsafe { ca::AudioDeviceStart(self.device, self.id) };
+        let status = unsafe {
+            match &self.handle {
+                Handle::IoProc(id) => ca::AudioDeviceStart(self.device, *id),
+                Handle::Unit(unit) => unit.start(),
+            }
+        };
         if status != 0 {
             return Err(self.fail(
                 OutputFaultReason::NativeStart,
@@ -273,6 +365,32 @@ impl Registration {
         self.started = true;
         Ok(())
     }
+    fn silent_slice_reached(&self) -> bool {
+        let context = self
+            .context
+            .as_ref()
+            .expect("live registration owns context");
+        let host = context.silent_host.load(Ordering::Acquire);
+        // SAFETY: This process-wide monotonic clock query has no pointer arguments.
+        host != 0 && unsafe { ca::AudioGetCurrentHostTime() } >= host
+    }
+    pub(super) fn pause(&mut self) -> Result<(), CoreAudioError> {
+        if matches!(self.handle, Handle::Unit(_)) && self.started {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+            while !self.silent_slice_reached() {
+                if self.context.as_ref().unwrap().ring.fault.is_set()
+                    || std::time::Instant::now() >= deadline
+                {
+                    return Err(error(
+                        ErrorCode::OutputFault,
+                        "The Mac output could not confirm where playback stopped.",
+                    ));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+        self.stop()
+    }
     pub(super) fn stop(&mut self) -> Result<(), CoreAudioError> {
         if self.closed {
             return Ok(());
@@ -280,7 +398,12 @@ impl Registration {
         self.check()?;
         if self.started {
             // SAFETY: Stop only this guard's registration, never a null/global hardware registration.
-            let status = unsafe { ca::AudioDeviceStop(self.device, self.id) };
+            let status = unsafe {
+                match &self.handle {
+                    Handle::IoProc(id) => ca::AudioDeviceStop(self.device, *id),
+                    Handle::Unit(unit) => unit.stop(),
+                }
+            };
             if status != 0 {
                 return Err(self.fail(
                     OutputFaultReason::NativeStop,
@@ -311,6 +434,9 @@ impl Registration {
         self.check()?;
         if !self.started {
             return Ok(None);
+        }
+        if matches!(self.handle, Handle::Unit(_)) {
+            return Ok(Some(self.silent_slice_reached()));
         }
         let observation = self
             .context
@@ -351,7 +477,12 @@ impl Registration {
             }
         }
         // SAFETY: SDK stop completed, or this registration was never started. This guard owns the exact ID.
-        let status = unsafe { ca::AudioDeviceDestroyIOProcID(self.device, self.id) };
+        let status = unsafe {
+            match &self.handle {
+                Handle::IoProc(id) => ca::AudioDeviceDestroyIOProcID(self.device, *id),
+                Handle::Unit(unit) => unit.dispose(),
+            }
+        };
         if status != 0 {
             return Err(self.fail(
                 OutputFaultReason::NativeDestruction,

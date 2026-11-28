@@ -54,6 +54,8 @@ fn counters(
         delay: None,
         basis: if progress.queue_acquired_frames.is_some() {
             "audio_queue_sample_time_not_audible_position"
+        } else if progress.measurement_boundary == "audio_unit_render_callback_delivery" {
+            "audio_unit_render_callback_delivery"
         } else {
             "core_audio_ioproc_delivery_not_audible_position"
         },
@@ -62,6 +64,14 @@ fn counters(
 }
 /// Reads the latency that the opened device reports. The reads start no IO.
 fn reported_latency(native: &CoreAudioOutput, request: &OutputRequest) -> Option<DeviceLatency> {
+    if native.report().unit_client_format.is_some() {
+        let frames = earph_coreaudio::output_latency(&native.report().observed)
+            .frames_at(request.format.sample_rate_hz(), true)?;
+        return Some(DeviceLatency {
+            frames,
+            basis: "audio_unit_callback_plus_reported_device_latency_not_audible_position",
+        });
+    }
     device_latency(
         &earph_coreaudio::output_latency(&native.report().observed),
         request,
@@ -73,6 +83,7 @@ pub(in crate::output) struct NativeOutput {
     reservation: std::sync::Arc<crate::runtime::OwnerLock>,
     /// Read when the native output opened, and again after each reopen.
     latency: Option<DeviceLatency>,
+    allow_local_pull: bool,
     started_with_silence: bool,
     drain_deadline: Option<Instant>,
     complete: Option<Counters>,
@@ -86,6 +97,7 @@ impl NativeOutput {
         format: PcmFormat,
         epochs: Epochs,
         reservation: std::sync::Arc<crate::runtime::OwnerLock>,
+        allow_local_pull: bool,
     ) -> Result<Self, EngineError> {
         if RESTART_REQUIRED.load(Ordering::Acquire) {
             return Err(EngineError::new(
@@ -103,13 +115,19 @@ impl NativeOutput {
             ));
         }
         let request = request(config, format)?;
-        let native = CoreAudioOutput::open_reserved(request.clone(), epochs, reservation.clone())
+        let open = if allow_local_pull {
+            CoreAudioOutput::open_local_reserved
+        } else {
+            CoreAudioOutput::open_reserved
+        };
+        let native = open(request.clone(), epochs, reservation.clone())
             .map_err(|failure| open_error("open", failure))?;
         Ok(Self {
             latency: reported_latency(&native, &request),
             native,
             request,
             reservation,
+            allow_local_pull,
             started_with_silence: false,
             drain_deadline: None,
             complete: None,
@@ -129,9 +147,13 @@ impl NativeOutput {
             .close()
             .map_err(|failure| self.native_error(close, failure))?;
         self.activity.closed();
-        self.native =
-            CoreAudioOutput::open_reserved(self.request.clone(), epochs, self.reservation.clone())
-                .map_err(|failure| open_error(open, failure))?;
+        let prepare = if self.allow_local_pull {
+            CoreAudioOutput::open_local_reserved
+        } else {
+            CoreAudioOutput::open_reserved
+        };
+        self.native = prepare(self.request.clone(), epochs, self.reservation.clone())
+            .map_err(|failure| open_error(open, failure))?;
         self.activity.reopened();
         self.latency = reported_latency(&self.native, &self.request);
         self.started_with_silence = false;
@@ -165,7 +187,13 @@ impl NativeOutput {
     fn start_ready(&mut self, eof: bool) -> Result<(), EngineError> {
         if self.native.state() == OutputState::Prepared
             && self.native.submitted_frames() > 0
-            && (eof || self.native.submitted_frames() >= u64::from(self.request.buffer_frames) * 2)
+            && (eof
+                || self.native.submitted_frames()
+                    >= if self.native.report().unit_client_format.is_some() {
+                        u64::from(self.request.ring_frames)
+                    } else {
+                        u64::from(self.request.buffer_frames) * 2
+                    })
         {
             let permission = self.signal_permission();
             self.activity
@@ -182,6 +210,9 @@ impl Output for NativeOutput {
     }
     fn activity(&self) -> Option<earph_core::session::OutputActivity> {
         Some(self.activity.snapshot())
+    }
+    fn requested_local_pull(&self) -> bool {
+        self.allow_local_pull
     }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError> {
         self.native.audio_storage_bytes().map_err(error)
@@ -371,7 +402,7 @@ mod tests {
         let epochs = Epochs::default();
         let block = PcmBlock::prepare(format, 1, epochs, MemoryBudget::default()).unwrap();
         let reservation = crate::output::reservation::acquire(&config).unwrap();
-        let mut output = NativeOutput::open(&config, format, epochs, reservation).unwrap();
+        let mut output = NativeOutput::open(&config, format, epochs, reservation, false).unwrap();
 
         output.start_permission = Some(SignalPermission::Denied);
         assert_eq!(
@@ -462,7 +493,7 @@ mod tests {
         };
         let reservation = crate::output::reservation::acquire(&config).unwrap();
         let mut output =
-            NativeOutput::open(&config, format, Epochs::default(), reservation).unwrap();
+            NativeOutput::open(&config, format, Epochs::default(), reservation, false).unwrap();
         output.start_permission = Some(SignalPermission::Denied);
         let frames = device.buffer_frames as usize;
         let mut block =

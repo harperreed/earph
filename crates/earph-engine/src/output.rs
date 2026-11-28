@@ -44,6 +44,10 @@ pub(crate) trait Output {
         None
     }
     /// Actual Rust-owned adapter audio capacity; excludes metadata and opaque native storage.
+    /// Policy used when this output opened. A newly applied profile can precede the next settings snapshot.
+    fn requested_local_pull(&self) -> bool {
+        false
+    }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError>;
     fn is_running(&self) -> bool;
     fn observation(&self) -> Result<BackendObservation, EngineError>;
@@ -261,6 +265,18 @@ pub(crate) fn open_replacing(
     epochs: Epochs,
     previous: Option<&dyn Output>,
 ) -> Result<Box<dyn Output>, EngineError> {
+    open_with_local_policy(config, format, epochs, previous, false)
+}
+
+pub(crate) fn open_with_local_policy(
+    config: &OutputConfiguration,
+    format: PcmFormat,
+    epochs: Epochs,
+    previous: Option<&dyn Output>,
+    allow_local_pull: bool,
+) -> Result<Box<dyn Output>, EngineError> {
+    #[cfg(not(target_os = "macos"))]
+    let _ = allow_local_pull;
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     let reserve = || match previous.and_then(|output| output.reservation_for(config)) {
         Some(reservation) => Ok(reservation),
@@ -309,6 +325,7 @@ pub(crate) fn open_replacing(
             format,
             epochs,
             reserve()?,
+            allow_local_pull,
         )?)
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]

@@ -142,6 +142,11 @@ impl Session {
                                 "alsa_client_negotiation" => {
                                     MeasurementBoundary::AlsaClientNegotiation
                                 }
+                                "audio_unit_client_and_observed_device_formats"
+                                    if backend.backend == OutputBackend::CoreAudio =>
+                                {
+                                    MeasurementBoundary::AudioUnitClientAndObservedDeviceFormats
+                                }
                                 "core_audio_observed_stream_formats" => {
                                     MeasurementBoundary::CoreAudioObservedStreamFormats
                                 }
@@ -302,6 +307,25 @@ mod tests {
             panic!("path")
         };
         read
+    }
+    #[test]
+    fn signal_path_exposes_the_verified_core_audio_unit_readback() {
+        let mut session = retained_observation();
+        let backend = session
+            .state
+            .observation
+            .pcm_mut()
+            .unwrap()
+            .backend
+            .as_mut()
+            .unwrap();
+        backend.backend = OutputBackend::CoreAudio;
+        backend.measurement_boundary = "audio_unit_client_and_observed_device_formats";
+        let reply = serde_json::to_value(&path(&session).report).unwrap();
+        assert_eq!(
+            reply["observed"]["backend"]["measurement_boundary"],
+            "audio_unit_client_and_observed_device_formats"
+        );
     }
     #[test]
     fn retained_observation_keeps_actual_zero_and_unknown_sample_origin_separate() {

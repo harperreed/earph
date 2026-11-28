@@ -823,9 +823,16 @@ fn prepare(job: &Job, asset_store: Option<&Path>) -> Result<GraphSuccess, GraphD
         .map_or(0, |b| b.audio_storage_bytes);
     let current_native = request.active_native_format.unwrap_or(source);
     // Both native wrappers retain their Rust-owned staging across stop while opening a replacement.
-    let backend_audio_bytes =
+    let mut backend_audio_bytes =
         replacement_staging_bytes(output, current_backend_bytes, current_native, native)
             .ok_or(RESOURCE)?;
+    if playback_backend
+        .as_ref()
+        .is_some_and(|b| b.measurement_boundary == "audio_unit_client_and_observed_device_formats")
+    {
+        // A newly capped profile or a different output rate may require AudioQueue's second PCM ring.
+        backend_audio_bytes = backend_audio_bytes.checked_mul(2).ok_or(RESOURCE)?;
+    }
     let backend_audio_peak_bytes = if native != current_native
         || output.backend == earph_core::control::OutputBackend::CoreAudio
     {

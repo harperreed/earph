@@ -91,6 +91,14 @@ impl Settings {
         &self,
         profile: Option<&earph_core::profile_control::ProfileApplicationBinding>,
     ) -> bool {
+        self.snapshot.configured_profile.as_ref() == profile.map(|binding| &binding.profile)
+            && self.allows_validated_local_output(profile)
+    }
+    /// The owner publishes a newly applied profile only after the muted worker acknowledges it.
+    fn allows_validated_local_output(
+        &self,
+        profile: Option<&earph_core::profile_control::ProfileApplicationBinding>,
+    ) -> bool {
         use earph_core::control::{OutputBackend, OutputRoute};
         use earph_core::profiles::ProfileLatencyMode;
         let state = &self.snapshot;
@@ -98,7 +106,6 @@ impl Settings {
             && state.output.as_ref().is_some_and(|output| {
                 output.backend == OutputBackend::CoreAudio && output.route == OutputRoute::System
             })
-            && state.configured_profile.as_ref() == profile.map(|binding| &binding.profile)
             && profile.is_none_or(|binding| {
                 binding.source == SourceKind::LocalFile
                     && binding.latency.mode != ProfileLatencyMode::LowLatency
@@ -677,6 +684,7 @@ struct GraphAfterSeek {
     pipeline: PreparedPipeline,
     installed_epoch: u64,
     change_native: bool,
+    allow_local_pull: bool,
 }
 
 struct Playback {
@@ -814,6 +822,7 @@ impl Playback {
         format: PcmFormat,
         base: u64,
         previous: Option<&dyn Output>,
+        profile: Option<&earph_core::profile_control::ProfileApplicationBinding>,
     ) -> Result<OpenedOutput, EngineError> {
         let profile_budget = EngineError::new(
             ErrorCode::ResourceBudgetExceeded,
@@ -821,7 +830,13 @@ impl Playback {
         );
         let epochs = settings.snapshot.epochs;
         let config = settings.snapshot.output.as_ref().ok_or(FAILED)?;
-        let mut output = output::open_replacing(config, format, epochs, previous)?;
+        let mut output = output::open_with_local_policy(
+            config,
+            format,
+            epochs,
+            previous,
+            settings.allows_silent_start(profile),
+        )?;
         let backend = output.observation()?;
         let retained = base
             .checked_add(output.audio_storage_bytes()?)
@@ -867,7 +882,7 @@ impl Playback {
             backend,
             counters: last_counters,
             period,
-        } = Self::open_output(&settings, format, base, None)?;
+        } = Self::open_output(&settings, format, base, None, None)?;
         #[cfg(target_os = "linux")]
         progress.native_generation.fetch_add(1, Ordering::AcqRel);
         let gain = GainRamp::new(format)?;
@@ -1027,7 +1042,10 @@ impl Playback {
     ) -> Result<(), EngineError> {
         let incoming_stream = pipeline.stream_render().is_some();
         let requested_native = pipeline.preview().native_output_format;
-        let change_native = requested_native != self.native_period().header().format;
+        let allow_local_pull = settings
+            .allows_validated_local_output(pipeline.preview().profile_application.as_deref());
+        let change_native = requested_native != self.native_period().header().format
+            || self.output.requested_local_pull() != allow_local_pull;
         let cancellable = incoming_stream || change_native;
         if self.cancelled_stream_source() || (cancellable && self.cancel.load(Ordering::Acquire)) {
             // Stop supersedes queued activation. Preserve the old source until native close.
@@ -1045,6 +1063,8 @@ impl Playback {
             || settings.snapshot.epochs != activation.epochs
             || settings.snapshot.graph_epoch != self.installed_graph_epoch
             || pipeline.preview().source_format != self.format()
+            || pipeline.preview().profile_application
+                != activation.prepared.preview.profile_application
             || pipeline.preview().graph_hash != activation.prepared.preview.graph_hash
         {
             return Err(EngineError::new(
@@ -1110,6 +1130,7 @@ impl Playback {
             pipeline,
             installed_epoch: installed_graph_epoch,
             change_native,
+            allow_local_pull,
         };
         if let Some(seek) = self.seeking.as_mut() {
             seek.graph = Some(graph);
@@ -1128,6 +1149,7 @@ impl Playback {
             pipeline,
             installed_epoch: installed_graph_epoch,
             change_native,
+            allow_local_pull,
         } = graph;
         let requested_native = pipeline.preview().native_output_format;
         if pipeline.preview().backend.as_ref() != Some(&self.backend) {
@@ -1146,11 +1168,12 @@ impl Playback {
             if self.cancel.load(Ordering::Acquire) {
                 return Ok(());
             }
-            let mut replacement = output::open_replacing(
+            let mut replacement = output::open_with_local_policy(
                 config,
                 requested_native,
                 activation.epochs,
                 Some(self.output.as_ref()),
+                allow_local_pull,
             )?;
             if self.cancel.load(Ordering::Acquire) {
                 replacement.stop()?;
@@ -1407,6 +1430,9 @@ impl Playback {
             self.format(),
             self.admitted_bytes,
             Some(self.output.as_ref()),
+            self.pipeline
+                .as_ref()
+                .and_then(|p| p.preview().profile_application.as_deref()),
         ) {
             Ok(opened) => opened,
             Err(error) => {
@@ -6358,10 +6384,20 @@ pub(crate) mod tests {
         for limit in [0, 127, 4096] {
             active.latency.max_latency_frames = Some(limit);
             assert!(!current.settings.allows_silent_start(Some(&active)));
+            assert!(
+                !current
+                    .settings
+                    .allows_validated_local_output(Some(&active))
+            );
         }
         active.latency.max_latency_frames = None;
         active.profile.revision += 1;
         assert!(!current.settings.allows_silent_start(Some(&active)));
+        assert!(
+            current
+                .settings
+                .allows_validated_local_output(Some(&active))
+        );
         current.settings.snapshot.configured_profile = None;
         current.settings.snapshot.source = Some(SourceKind::Sendspin);
         assert!(!current.allows_silent_start());

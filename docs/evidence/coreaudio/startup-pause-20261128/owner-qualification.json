@@ -1,0 +1,61 @@
+{
+  "product_commit": "b0430261adcf823ad9ec964d08a5f19b760072e5",
+  "reference_owner": "3fa0f9cbb468fc98db668d523eff3f36002c511c",
+  "date_utc": "2026-11-28",
+  "scope": "Production CLI and owner on one private stereo 48 kHz virtual System output. The debug build used the locked Apple Silicon toolchain on macOS 27.2.1. Decoder, gain, standard output consent and public transport commands remained active.",
+  "owner_binary_sha256": "81c38f57d5d73787c22de82217df1aaac007496d0d7fe3392219f66373ae1f59",
+  "cli_binary_sha256": "e2a93974372623e13c4588177e505b8fa8da9eea3a2c470623499dc973331b3a",
+  "capture_method": "Repeat the independent fixture and sample comparison in owner-silent-prime.json. Use the regular System output with a 64-frame period, 4,096-frame ring and the device-reported 512-frame cycle. Send earph seek 8. Read status immediately. Send Pause during Buffering or after the first observed target payload as specified below. Timestamps include the CLI process launch.",
+  "baseline": "The reference owner reported Buffering with 128 submitted frames at the first read. Immediate Pause failed with OUTPUT_FAULT, muted playback and revoked output consent.",
+  "source_free_pause": {
+    "runs": 2,
+    "target_pcm_frames": 384000,
+    "status": "Both returned Paused at the exact target with zero source frames submitted. Consent stayed true and muted stayed false. The independent return remained silent through each hold. Resume reached Playing. Both play processes exited zero at natural Idle.",
+    "quiet_hold_ms": [
+      688.029,
+      683.742
+    ],
+    "resume_request_to_first_nonzero_target_ms": [
+      156.078,
+      152.337
+    ],
+    "complete_reference_frames_per_capture": 8192,
+    "nonzero_reference_frames": 8189,
+    "exact_reference_sha256": "18c594b4485649c3dd00bafdcb058dca29ef6594490ec64386021951c43d2959",
+    "post_seek_source_frames_submitted_at_end": 56192,
+    "final_source_cursor_frames": 440192,
+    "uninterrupted_control": "The independent uninterrupted seek returned the identical 65,536-byte reference window exactly once."
+  },
+  "early_source_handoff": {
+    "runs": 2,
+    "conditions": "Wait for the first submitted source readback after the seek. The owner reported Playing with 8,192 admitted source frames. Both synchronous native Pauses crossed the first scheduled source within its initial two-device-cycle window.",
+    "listener_error": "The Mac output could not confirm where playback stopped",
+    "result": "Both owners returned OUTPUT_FAULT, muted the output and revoked consent. The capture contained zero nonzero frames after the CLI Pause returned. In one trial a subsequent Resume command returned CAPABILITY_UNSUPPORTED and playback stayed failed and muted.",
+    "prefix_nonzero_target_frames_during_handoff": [
+      2122,
+      1595
+    ],
+    "earlier_probe": "Before the guard, the captured initial handoff and the software restart overlapped by 1,610 to 2,115 source positions in three trials. Even immediate native Stop left a rendered prefix and returned no valid clock. Two separate SDK trials preserved the same running queue over Pause and Start. Each returned 7,328 nonzero markers from the 8,192-frame reference, with altered samples. The two-clock guard retains the native failure details and refuses an uncertain restart."
+  },
+  "stop": "After the seek, Stop during source-free Buffering applied. The return contained no target markers. The play process observed normal termination.",
+  "graph": "A float64 identity graph remained active across an entry-bound seek to 384,007, rapid Pause, Resume and a second entry-bound seek to 911,997. The owner read back both exact positions. The private play process exited zero at natural Idle at frame 960,000.",
+  "settled_pause_comparison": {
+    "protocol": "Generate a 65,536-frame marker region at the seek target. Wait for Playing and at least 32,768 source frames of decoder progress before Pause. Compare the resumed steady samples with the generated source and measure the already-rendered prefix.",
+    "stock": {
+      "resume_offset_frames": 26240,
+      "captured_prefix_last_frame": 28336,
+      "overlap_frames": 2097
+    },
+    "candidate": {
+      "resume_offset_frames": 24896,
+      "captured_prefix_last_frame": 26723,
+      "overlap_frames": 1828
+    },
+    "limit": "The ordinary settled Pause and Resume commands worked on both builds and retained consent. Both captures repeated a short prefix. Exact settled Pause remains open. Physical DAC timing and acoustic presentation were outside this test."
+  },
+  "verification": [
+    "The native Core Audio unit suite passed 81 cases and ignored one separate hardware gate. The explicit virtual-output test passed permission denial, silence-only suspend, cancellation on a changed frame-limit policy and a bounded one-source-frame natural drain.",
+    "All-target Clippy passed for earph-coreaudio and earph-engine with warnings denied. One parallel Mac engine library run failed in offline_render at test directory creation with EEXIST. The exact test passed alone on the same binary. The full serialized engine library then passed all 219 cases with three explicit gates ignored.",
+    "Every frozen recorder trial reported zero gaps, overlaps and overruns. The final device observation showed zero output clients and an idle virtual endpoint."
+  ]
+}
