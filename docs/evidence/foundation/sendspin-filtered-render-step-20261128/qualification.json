@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "environment": "x86_64 Linux, Rust 1.98.1, offline debug build, one authenticated Sendspin owner process test. The selected ALSA file plugin wrote to a private FIFO over null.",
+  "input": "The pinned FIR owner case sent 20 packets of 600 frames and 20 of 1,800 frames at 48 kHz, signed16 stereo. A 4,800-frame silent preamble preceded 43,200 generated program frames. Both runs compared the complete program capture to the expected half-amplitude result.",
+  "measurement": "The counter enclosed each entire SendspinPlayback::step on the renderer thread. The window started in the step that admitted the first measured packet and ended in the step that submitted the last sample of the program. It covered transport polling and lease return, scheduling, filter and gain processing, native submission, and progress publication. A thread-local integer increment identified admitted packet sizes. The probe allocated its JSON report after the last measured call.",
+  "counting": "Program frames include the preamble and exclude scheduler and idle padding. Admission-only and audio-only refer to the two recorded events. Other steps included lead waits and idle work. The scheduler controls the exact grouping. The preallocation change preceded this measurement.",
+  "before_preallocated_storage": {
+    "worker_revision": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+    "unmodified_inputs_sha256": {
+      "crates/earph-engine/src/worker/sendspin.rs": "362470c29da2c2a03eff52fdd1e3fd273327616d99886426eae219bf9b119d98",
+      "crates/earph-engine/tests/sendspin_owner.rs": "02907c4ebe13e9f1ecb9531d3406fdb06539edfd723f4ba3dca808b8c96a0ff8",
+      "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4"
+    },
+    "instrumented_owner_test_sha256": "c55c9a3c6dd741b69dd54980a37da8a18c9baa9bcd66c9a68d056006dadc6939",
+    "counter_report_sha256": "30fc180de28afe200418a957e3966db2ada20bcdc0ae6353260f897eea8d40df",
+    "totals": {
+      "steps": 2770,
+      "allocations": 39,
+      "frees": 23
+    },
+    "observed": {
+      "packets_600_frames": 20,
+      "packets_1800_frames": 20,
+      "submitted_program_frames": 48000,
+      "other_steps": {
+        "steps": 2614,
+        "submitted_program_frames": 0,
+        "allocations": 0,
+        "frees": 0,
+        "max_allocations_per_step": 0,
+        "max_frees_per_step": 0
+      },
+      "admission_only": {
+        "steps": 36,
+        "submitted_program_frames": 0,
+        "allocations": 36,
+        "frees": 1,
+        "max_allocations_per_step": 1,
+        "max_frees_per_step": 1
+      },
+      "audio_only": {
+        "steps": 116,
+        "submitted_program_frames": 46560,
+        "allocations": 0,
+        "frees": 19,
+        "max_allocations_per_step": 0,
+        "max_frees_per_step": 1
+      },
+      "admission_and_audio": {
+        "steps": 4,
+        "submitted_program_frames": 1440,
+        "allocations": 3,
+        "frees": 3,
+        "max_allocations_per_step": 1,
+        "max_frees_per_step": 2
+      }
+    }
+  },
+  "with_preallocated_storage": {
+    "worker_revision": "9220c573331ae7a0387d68d21a3a708010fd1c5d",
+    "unmodified_inputs_sha256": {
+      "crates/earph-engine/src/worker/sendspin.rs": "84fa4e8aee76bc7394c5ba980d47b3fc58169e951ca2a9bcdc9fea0bb442eb34",
+      "crates/earph-engine/tests/sendspin_owner.rs": "02907c4ebe13e9f1ecb9531d3406fdb06539edfd723f4ba3dca808b8c96a0ff8",
+      "crates/earph-engine/tests/support/allocations.rs": "25ebe3aca45abb8d604413fe201fa646e2b41e794682ecfa4fcbe22bd711bbf4"
+    },
+    "instrumented_owner_test_sha256": "441cbf6ef9292d787bfdbf44ce0a4be0e47ea725a764773c0f27406f689793cd",
+    "counter_report_sha256": "00988e0bcb54b0d99e22ab93202b0468ddec16d09609bde0d1e50ffd08485dff",
+    "totals": {
+      "steps": 2734,
+      "allocations": 0,
+      "frees": 0
+    },
+    "observed": {
+      "packets_600_frames": 20,
+      "packets_1800_frames": 20,
+      "submitted_program_frames": 48000,
+      "other_steps": {
+        "steps": 2579,
+        "submitted_program_frames": 0,
+        "allocations": 0,
+        "frees": 0,
+        "max_allocations_per_step": 0,
+        "max_frees_per_step": 0
+      },
+      "admission_only": {
+        "steps": 35,
+        "submitted_program_frames": 0,
+        "allocations": 0,
+        "frees": 0,
+        "max_allocations_per_step": 0,
+        "max_frees_per_step": 0
+      },
+      "audio_only": {
+        "steps": 115,
+        "submitted_program_frames": 46320,
+        "allocations": 0,
+        "frees": 0,
+        "max_allocations_per_step": 0,
+        "max_frees_per_step": 0
+      },
+      "admission_and_audio": {
+        "steps": 5,
+        "submitted_program_frames": 1680,
+        "allocations": 0,
+        "frees": 0,
+        "max_allocations_per_step": 0,
+        "max_frees_per_step": 0
+      }
+    }
+  },
+  "replay": {
+    "script": "qualify",
+    "tooling": "Requires rustc, cargo, uv, jq and rg. Use a private Linux runner with ALSA file/null support. Each run needs a new output directory.",
+    "positive_control": "qualify 26bbecc1c53626fab2cdf7675aeaea1d18a12cfb OLD_OUTPUT_DIR",
+    "candidate": "qualify 9220c573331ae7a0387d68d21a3a708010fd1c5d NEW_OUTPUT_DIR",
+    "expected_exit_codes": {
+      "positive_control": 1,
+      "candidate": 0
+    },
+    "counter_source_sha256": "987b04e805cefd177dd121f7ddfb2aa979aeeb53d1e56b22b648681bc9bdb6e4"
+  },
+  "limits": [
+    "Counts cover calls to the Rust global allocator on the renderer thread. The network thread, owner control, UI, graph preparation and shutdown fall outside the interval.",
+    "This test does not measure ALSA or libc heap calls, scheduling deadlines, unbounded waits, physical presentation or macOS. It covers the tested one-tap filter and packet geometry."
+  ]
+}
