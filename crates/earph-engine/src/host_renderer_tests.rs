@@ -675,14 +675,31 @@ impl Fixture {
         self.capture.full();
     }
     fn ack(&mut self, binding: &NetworkSourceBinding) -> NetworkRetirementAck {
+        let mut progress = None;
         loop {
             match self.event() {
                 Event::NetworkRetired(ack) => {
                     assert_eq!(&ack.binding, binding);
+                    if let Some(final_observation) = &ack.observation
+                        && final_observation.submitted_frames > 0
+                    {
+                        let retained = progress
+                            .expect("the previous source queued progress before retirement");
+                        assert!(retained <= final_observation.submitted_frames);
+                    }
                     return ack;
                 }
-                // Stale progress/failure can precede retirement, exactly as in the real host loop.
+                // Read the queued sample after staging B. Its binding and epochs must still describe A.
                 Event::Network(mut event, _) => {
+                    if let NetworkEventKind::Progress { observation } = &event.kind {
+                        assert_eq!(&event.binding, binding);
+                        assert_eq!(observation.binding, event.binding);
+                        assert_eq!(observation.source_epochs, event.source_epochs);
+                        assert_eq!(observation.graph_epoch, event.graph_epoch);
+                        assert_eq!(observation.device_epoch, event.device_epoch);
+                        assert!(observation.processing.is_some());
+                        progress = Some(observation.submitted_frames);
+                    }
                     event.monotonic_ns = monotonic(&self.clock);
                     let _ = self.session.advance_network(event);
                 }

@@ -80,6 +80,14 @@ impl HostEvents {
             tail: Arc::default(),
         }
     }
+    fn materialize(event: Event) -> Event {
+        match event {
+            Event::NetworkProgress(sample, ticket) => {
+                Event::Network(sample.into_event(), Some(ticket))
+            }
+            other => other,
+        }
+    }
     fn next_tail(&self) -> Result<Event, TryRecvError> {
         let mut tail = self.tail.lock().map_err(|_| TryRecvError::Disconnected)?;
         let (head, rest) = tail.as_mut().ok_or(TryRecvError::Disconnected)?;
@@ -90,6 +98,7 @@ impl HostEvents {
             Err(TryRecvError::Disconnected) => self.next_tail(),
             result => result,
         }
+        .map(Self::materialize)
     }
     #[cfg(test)]
     pub(crate) fn recv_timeout(&self, wait: Duration) -> Result<Event, mpsc::RecvTimeoutError> {
@@ -99,6 +108,7 @@ impl HostEvents {
                 .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
             result => result,
         }
+        .map(Self::materialize)
     }
 }
 pub(super) struct Delivery {
@@ -138,7 +148,9 @@ impl Delivery {
         while let Some(event) = self.front.take().or_else(|| self.staged.try_recv().ok()) {
             match self.host.try_send(event) {
                 Ok(()) => {}
-                Err(TrySendError::Full(Event::Network(_, Some(_)))) => {}
+                Err(TrySendError::Full(
+                    Event::NetworkProgress(_, _) | Event::Network(_, Some(_)),
+                )) => {}
                 Err(TrySendError::Full(event)) => {
                     self.front = Some(event);
                     self.blocked = true;

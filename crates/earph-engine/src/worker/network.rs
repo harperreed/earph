@@ -8,6 +8,7 @@ use crate::{
 use earph_core::{
     audio::{BlockHeader, TimeDomain},
     network_source::*,
+    session::{OutputActivity, PlaybackLoad},
 };
 use std::time::Instant;
 
@@ -65,19 +66,87 @@ impl RenderPoll {
     }
 }
 
+/// Holds the facts read during one render step until the host builds its owned report.
+pub(crate) struct NetworkProgress {
+    binding: Arc<NetworkSourceBinding>,
+    source_epochs: Epochs,
+    event_epochs: Epochs,
+    output_epochs: Epochs,
+    graph_epoch: u64,
+    device_epoch: u64,
+    lifecycle: NetworkLifecycle,
+    original_format: SourceFormatFact<DeclaredSourceFormat>,
+    format: PcmFormat,
+    output_format: PcmFormat,
+    total_frames: Option<u64>,
+    source_position_frames: u64,
+    counters: Counters,
+    input_peak: Option<f64>,
+    output_peak: Option<f64>,
+    modified: bool,
+    backend: BackendObservation,
+    output_activity: Option<OutputActivity>,
+    load: PlaybackLoad,
+    processing: Option<ProcessingProgress>,
+    replacement_boundary: Option<Arc<NetworkReplacementBoundary>>,
+}
+impl NetworkProgress {
+    fn into_observation(self) -> NetworkPlaybackObservation {
+        NetworkPlaybackObservation {
+            binding: (*self.binding).clone(),
+            source_epochs: self.source_epochs,
+            output_epochs: self.output_epochs,
+            graph_epoch: self.graph_epoch,
+            device_epoch: self.device_epoch,
+            lifecycle: self.lifecycle,
+            original_format: self.original_format,
+            format: self.format,
+            output_format: self.output_format,
+            total_frames: self.total_frames,
+            source_position_frames: self.source_position_frames,
+            audible_source_position_frames: None,
+            submitted_frames: self.counters.submitted,
+            consumed_frames: self.counters.consumed,
+            backend_delay_frames: self.counters.delay,
+            consumption_basis: self.counters.basis,
+            input_peak: self.input_peak,
+            output_peak: self.output_peak,
+            modified: self.modified,
+            backend: Some(self.backend),
+            output_activity: self.output_activity,
+            load: self.load,
+            processing: self.processing.map(ProcessingProgress::into_observation),
+            replacement_boundary: self.replacement_boundary,
+        }
+    }
+    pub(super) fn into_event(self) -> NetworkEvent {
+        NetworkEvent {
+            binding: (*self.binding).clone(),
+            source_epochs: self.source_epochs,
+            output_epochs: self.event_epochs,
+            graph_epoch: self.graph_epoch,
+            device_epoch: self.device_epoch,
+            monotonic_ns: 0,
+            kind: NetworkEventKind::Progress {
+                observation: self.into_observation(),
+            },
+        }
+    }
+}
 #[derive(Default)]
 struct NetworkEvents {
     progress_ticket: Arc<()>,
 }
 impl NetworkEvents {
-    fn publish(&self, sender: &SyncSender<Event>, event: NetworkEvent) -> Result<(), EngineError> {
-        if !matches!(event.kind, NetworkEventKind::Progress { .. }) {
-            return emit(sender, Event::Network(event, None));
-        }
+    fn publish_progress(
+        &self,
+        sender: &SyncSender<Event>,
+        sample: impl FnOnce(Arc<()>) -> Event,
+    ) -> Result<(), EngineError> {
         if self.progress_pending() {
             return Ok(());
         }
-        match sender.try_send(Event::Network(event, Some(self.progress_ticket.clone()))) {
+        match sender.try_send(sample(self.progress_ticket.clone())) {
             Ok(()) | Err(mpsc::TrySendError::Full(_)) => Ok(()),
             Err(mpsc::TrySendError::Disconnected(_)) => Err(FAILED),
         }
@@ -89,6 +158,7 @@ impl NetworkEvents {
 }
 pub(super) struct HttpSource {
     events: NetworkEvents,
+    progress_binding: Arc<NetworkSourceBinding>,
     worker: NetworkFlacWorker,
     pub context: Arc<NetworkSourceContext>,
     live: LiveBinding,
@@ -106,6 +176,7 @@ impl HttpSource {
     ) -> Result<Self, (EngineError, Self)> {
         let mut source = Self {
             events: NetworkEvents::default(),
+            progress_binding: Arc::new(context.binding.clone()),
             worker: NetworkFlacWorker::new(),
             context,
             live,
@@ -162,6 +233,11 @@ impl HttpSource {
     }
     pub fn check(&mut self) -> Result<(), EngineError> {
         self.inspect().map(|_| ())
+    }
+    pub(super) fn retire_frame(&mut self, block: PcmBlock) -> Result<(), EngineError> {
+        self.worker
+            .retire_rendered_frame(block)
+            .map_err(worker_error)
     }
     pub fn retire(&mut self) -> Result<(), EngineError> {
         self.worker.retire().map_err(worker_error)
@@ -423,21 +499,24 @@ impl Playback {
         kind: NetworkEventKind,
     ) -> Result<(), EngineError> {
         let context = self.network_context();
-        self.http_source().events.publish(
+        emit(
             events,
-            NetworkEvent {
-                binding: context.binding.clone(),
-                source_epochs: context.source_epochs,
-                output_epochs: if matches!(kind, NetworkEventKind::Failed { .. }) {
-                    self.native_epochs
-                } else {
-                    self.epochs()
+            Event::Network(
+                NetworkEvent {
+                    binding: context.binding.clone(),
+                    source_epochs: context.source_epochs,
+                    output_epochs: if matches!(kind, NetworkEventKind::Failed { .. }) {
+                        self.native_epochs
+                    } else {
+                        self.epochs()
+                    },
+                    graph_epoch: self.installed_graph_epoch,
+                    device_epoch: self.settings.snapshot.device_epoch,
+                    monotonic_ns: 0,
+                    kind,
                 },
-                graph_epoch: self.installed_graph_epoch,
-                device_epoch: self.settings.snapshot.device_epoch,
-                monotonic_ns: 0,
-                kind,
-            },
+                None,
+            ),
         )
     }
     pub(super) fn observe_network(
@@ -461,10 +540,13 @@ impl Playback {
         counters: Counters,
         lifecycle: NetworkLifecycle,
     ) -> NetworkPlaybackObservation {
-        let context = self.network_context();
-        NetworkPlaybackObservation {
-            binding: context.binding.clone(),
-            source_epochs: context.source_epochs,
+        self.network_sample(counters, lifecycle).into_observation()
+    }
+    fn network_sample(&self, counters: Counters, lifecycle: NetworkLifecycle) -> NetworkProgress {
+        NetworkProgress {
+            binding: self.http_source().progress_binding.clone(),
+            event_epochs: self.epochs(),
+            source_epochs: self.network_context().source_epochs,
             output_epochs: self.native_epochs,
             graph_epoch: self.installed_graph_epoch,
             device_epoch: self.settings.snapshot.device_epoch,
@@ -474,18 +556,14 @@ impl Playback {
             output_format: self.native_period().header().format,
             total_frames: self.current.file.total_frames(),
             source_position_frames: self.source_position,
-            audible_source_position_frames: None,
-            submitted_frames: counters.submitted,
-            consumed_frames: counters.consumed,
-            backend_delay_frames: counters.delay,
-            consumption_basis: counters.basis,
+            counters,
             input_peak: self.input_peak,
             output_peak: self.output_peak,
             modified: self.modified || self.backend.preservation == PreservationState::Modified,
-            backend: Some(self.backend.clone()),
+            backend: self.backend.clone(),
             output_activity: self.output.activity(),
             load: self.load.report(self.output.underruns(), &counters),
-            processing: self.processing_observation(),
+            processing: self.processing_progress(),
             replacement_boundary: self.network_replacement_boundary.clone(),
         }
     }
@@ -499,16 +577,16 @@ impl Playback {
     ) -> Result<(), EngineError> {
         // Keep the native and DSP positions current even when the host still owns a previous sample.
         let counters = self.refresh_network_counters()?;
-        if self.http_source().events.progress_pending() {
-            return Ok(());
-        }
         let lifecycle = if self.started {
             NetworkLifecycle::Playing
         } else {
             NetworkLifecycle::Ready
         };
-        let observation = self.network_observation(counters, lifecycle);
-        self.emit_network(events, NetworkEventKind::Progress { observation })
+        self.http_source()
+            .events
+            .publish_progress(events, |ticket| {
+                Event::NetworkProgress(self.network_sample(counters, lifecycle), ticket)
+            })
     }
     pub(super) fn retire_network(
         &mut self,
@@ -635,13 +713,15 @@ mod tests {
         let producer = thread::spawn(move || {
             let publisher = NetworkEvents::default();
             for frame in 1..=64 {
-                publisher.publish(&events, progress_event(frame))?;
+                publisher.publish_progress(&events, |ticket| {
+                    Event::Network(progress_event(frame), Some(ticket))
+                })?;
             }
             let mut terminal = progress_event(64);
             terminal.kind = NetworkEventKind::Failed {
                 code: ErrorCode::OperationCancelled,
             };
-            publisher.publish(&events, terminal)?;
+            emit(&events, Event::Network(terminal, None))?;
             done.send(()).unwrap();
             Ok::<_, EngineError>(())
         });
@@ -668,8 +748,12 @@ mod tests {
         started.kind = NetworkEventKind::Started {
             activation_frame: 0,
         };
-        publisher.publish(&events, started).unwrap();
-        publisher.publish(&events, progress_event(1)).unwrap();
+        emit(&events, Event::Network(started, None)).unwrap();
+        publisher
+            .publish_progress(&events, |ticket| {
+                Event::Network(progress_event(1), Some(ticket))
+            })
+            .unwrap();
         assert!(matches!(
             received.try_recv(),
             Ok(Event::Network(
@@ -680,12 +764,22 @@ mod tests {
                 None
             ))
         ));
-        publisher.publish(&events, progress_event(2)).unwrap();
+        publisher
+            .publish_progress(&events, |ticket| {
+                Event::Network(progress_event(2), Some(ticket))
+            })
+            .unwrap();
         assert!(
             matches!(received.try_recv(),Ok(Event::Network(NetworkEvent{kind:NetworkEventKind::Progress{observation},..},Some(_))) if observation.submitted_frames==2)
         );
         drop(received);
-        assert_eq!(publisher.publish(&events, progress_event(3)), Err(FAILED));
+        assert_eq!(
+            publisher.publish_progress(&events, |ticket| Event::Network(
+                progress_event(3),
+                Some(ticket)
+            )),
+            Err(FAILED)
+        );
     }
 
     #[test]

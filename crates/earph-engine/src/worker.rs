@@ -16,9 +16,8 @@ use earph_core::{
     network_source::{DeclaredSourceFormat, SourceFormatFact, SourceFormatUnknown},
     queue::{PreparationStatus, QueueEntry},
     session::{
-        BackendObservation, LocalPlaybackObservation, PlaybackObservation,
-        PlaybackProcessingObservation, PreservationState, SessionSnapshot,
-        StreamingReplacementBoundary, StreamingRuntimeObservation, TransportState,
+        BackendObservation, LocalPlaybackObservation, PlaybackObservation, PreservationState,
+        SessionSnapshot, StreamingReplacementBoundary, StreamingRuntimeObservation, TransportState,
     },
 };
 use earph_media::LocalFile;
@@ -193,6 +192,7 @@ impl Action {
 pub(crate) enum Event {
     // A queued progress sample holds the source's ticket until the host takes it.
     Network(earph_core::network_source::NetworkEvent, Option<Arc<()>>),
+    NetworkProgress(network::NetworkProgress, Arc<()>),
     NetworkRetired(earph_core::network_source::NetworkRetirementAck),
     NetworkGraphActivated(earph_core::network_source::NetworkGraphActivationAck),
     NetworkGraphFailed {
@@ -581,6 +581,14 @@ impl Opening {
 }
 
 impl Track {
+    fn retire_packet(&mut self) -> Result<(), EngineError> {
+        match (self.packet.take(), &mut self.file) {
+            (Some(Packet::Network(block)), Reader::Http(source)) => source.retire_frame(block),
+            (Some(Packet::Local(_)), Reader::Local { .. }) => Ok(()),
+            _ => Err(FAILED),
+        }
+    }
+
     fn successor(&self, entry: Arc<QueueEntry>, epochs: Epochs) -> Result<Opening, EngineError> {
         let Reader::Local { source, .. } = &self.file else {
             return Err(FAILED);
@@ -1415,10 +1423,6 @@ impl Playback {
             self.control_stop_observation = Some((self.epochs(), self.failure_observation()));
         }
     }
-    fn processing_observation(&self) -> Option<PlaybackProcessingObservation> {
-        self.processing_progress()
-            .map(ProcessingProgress::into_observation)
-    }
     fn processing_progress(&self) -> Option<ProcessingProgress> {
         self.pipeline.as_ref().map(|p| ProcessingProgress {
             streaming: p.stream_render().map(|r| {
@@ -2061,7 +2065,7 @@ impl Playback {
                     .checked_add(consumed as u64)
                     .ok_or(FAILED)?;
                 if self.current.offset == packet.header().frame_count as usize {
-                    self.current.packet = None;
+                    self.current.retire_packet()?;
                 }
                 result?;
             }
