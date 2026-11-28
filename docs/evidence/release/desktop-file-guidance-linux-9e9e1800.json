@@ -1,0 +1,23 @@
+{
+  "source_commit": "9e9e18004749b25df2e690e50eee403326e25782",
+  "command": "scripts/check --skip-installer-interruptions",
+  "scope": "Partial Linux run. The next Linux recipient superseded this source after a completed test invocation.",
+  "started_utc": "2026-11-28T05:44:59Z",
+  "retired_utc": "2026-11-28T05:51:42Z",
+  "original_log_sha256": "b704b0c5439d608002d003cc3aa56e64d3f0fff020919498fb2f560f4e644cb5",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "completed_libtest_targets": 101,
+    "completed_libtest_failures": 0,
+    "gui_playback": {
+      "passed": 30,
+      "ignored": 3,
+      "missing_file_keeps_its_detailed_start_error": "pass"
+    }
+  },
+  "remaining": "The aggregate and repository gates did not finish on this source. Installer sweeps did not start.",
+  "next_linux_source": "65d9957c05f7842b8e17d08b392f7e06d67f567f"
+}
