@@ -13,12 +13,29 @@ struct EarphNativeApp: App {
         }
         .defaultSize(width: 520, height: 560)
         .commands { ListenerCommands(store: delegate.store) }
+        Window("Music Assistant", id: "music-assistant") {
+            ListenerMusicAssistant(store: delegate.store)
+        }
+        .defaultLaunchBehavior(.suppressed)
+        .defaultSize(width: 540, height: 420)
         Window("Diagnostic Report", id: "diagnostics") {
             ListenerDiagnostics(store: delegate.store)
                 .frame(minWidth: 580, minHeight: 440)
         }
         .defaultLaunchBehavior(.suppressed)
         .defaultSize(width: 760, height: 640)
+    }
+}
+
+private struct ListenerMusicAssistant: View {
+    @ObservedObject var store: ControllerStore
+    var body: some View {
+        Form {
+            PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+            if let error = store.error ?? store.value("action_error").string {
+                Text(error).foregroundStyle(.red)
+            }
+        }.formStyle(.grouped)
     }
 }
 
@@ -48,6 +65,7 @@ private struct ListenerCommands: Commands {
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(!store.flag("queue_edit_available"))
             Divider()
+            Button("Music Assistant…") { openWindow(id: "music-assistant") }
             Button("Export Diagnostic Report…") { openWindow(id: "diagnostics") }
         }
     }

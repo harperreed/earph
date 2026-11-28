@@ -3572,7 +3572,7 @@ impl Drop for GuiController {
         self.local_work.take();
     }
 }
-fn validate_runtime(runtime: &str) -> Result<(), String> {
+pub(super) fn validate_runtime(runtime: &str) -> Result<(), String> {
     let path = Path::new(runtime);
     if !path.is_absolute() || path.components().any(|p| p == Component::ParentDir) {
         return Err("Runtime must be an absolute path without parent traversal".into());

@@ -15,6 +15,8 @@ If you connect headphones during a song, open **Output**, click **Refresh**, and
 Open **Signal** during playback to see the formats the engine observes and any processing it applies.
 The panel labels calculated values and shows when the output format is unknown.
 For Music Assistant, it shows the received stream and the open output separately. [Signal window](../docs/evidence/desktop/macos-sendspin-signal-20261127/sendspin-playing.png)
+
+Choose **File → Music Assistant…** in Earph Native to pair a server. In the full operator, open **Connect → Music Assistant**. Choose an unlocked keychain, enter the server address, and press **Pair with Music Assistant**. Open Earph’s player setup in Music Assistant and enter the six digits shown in Earph. Closing setup or canceling dismisses the code. Once Earph confirms the saved identity, start the Engine with that server and choose **Join configured Sendspin server**.
 Double-click a playlist row to play it, or press Space to play or pause.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.

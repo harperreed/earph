@@ -47,10 +47,9 @@ struct ViewPresentationTests {
     }
     @MainActor
     static func readFirstPairingGuide() throws {
-        let view = FirstPairingInstructions(
-            client: URL(fileURLWithPath: "/Test/Earph.app/Contents/MacOS/earph"),
-            runtime: "/Test/Music Room", keychain: URL(fileURLWithPath: "/Test/Music.keychain-db")
-        )
+        let store = ControllerStore()
+        let view = Form { PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: nil)) }
+        defer { store.close {} }
         let hosting = NSHostingView(rootView: view.padding())
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -59,12 +58,12 @@ struct ViewPresentationTests {
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for word in ["sendspin init", "sendspin token", "sendspin pair", "Music.keychain-db",
-                     "Music Room", "8927/sendspin", "permanent secret", "Read paired servers"]
+        for word in ["Pair with Music Assistant", "Choose existing keychain", "Read paired servers"]
             where !text.localizedCaseInsensitiveContains(word) {
-            throw ViewCheckFailure.message("Missing \(word) in first-pair instructions: \(text)")
+            throw ViewCheckFailure.message("Missing idle pairing control: \(word)")
         }
-        print("PASS first-time pairing instructions show the packaged CLI, current store and return to the desktop")
+        precondition(!text.contains("Cancel pairing"))
+        print("PASS first-time Music Assistant setup stays idle until the operator chooses Pair")
     }
 
     @MainActor
