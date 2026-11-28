@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T01:34:35.091Z",
+  "updated_at": "2026-11-28T01:39:29.466Z",
   "headline": "Earph Native now shows readable Signal details during playback.",
-  "focus": "With an empty queue, the extracted app selected the system default output and stayed muted. During playback, open Signal to see the track source, audio processing, and the client and device formats reported by Core Audio.",
-  "summary": "The native test window played and sought with the packaged engine. The Signal labels were visible after the seek. All five native checks passed. Physical listening and latency checks remain open.",
+  "focus": "In the Mac preview, open Signal during playback to see the track source, audio processing and Core Audio formats. The packaged app chose the system default and stayed muted on an empty first launch.",
+  "summary": "Earlier and current v1 profiles and commands round-tripped. A supported graph preserved all 128 samples. Earph refused five invalid variants before producing audio and kept every input file intact.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -48,8 +48,8 @@
   },
   "checks": [
     {
-      "title": "Playback and release checks",
-      "detail": "Compatible FIR tracks matched 8,457 frames. An incompatible successor stopped playback. The two-hour Mac virtual run returned all 345,888,768 indexed frames in order. The worker missed one deadline. Core Audio’s underrun count was unavailable. Saved artifacts verify 22/59 requirements and 15/41 scenarios. The catalog lists 36/59 and 25/41 passing."
+      "title": "Profile compatibility and playback checks",
+      "detail": "Later Linux source ran 2,734 complete filtered Sendspin renderer calls with zero Rust heap allocations or frees. The prior renderer made 39 allocations and 23 frees with identical input. These Linux changes came after the current Mac download, build a9f95989. Saved artifacts verify 23/59 requirements and 16/41 scenarios. The catalog lists 36/59 and 25/41 passing."
     },
     {
       "title": "The compact player passed its first-listen checks",
@@ -1855,7 +1855,7 @@
   "pending": [
     {
       "title": "Playback timing through a physical output remains open",
-      "detail": "The virtual Mac recording covers the tested route. Physical timing, independent device clocks, DAC joins and VoiceOver still need checks. In a separate Linux guest, switching USB outputs interrupted the track for 5 ms."
+      "detail": "The two-hour virtual Mac run returned all 345,888,768 indexed frames in order. The worker missed one deadline. Core Audio’s underrun count was unavailable. Physical latency, device clocks, DAC joins and VoiceOver still need checks."
     },
     {
       "title": "Physical storage power loss and existing installations still need qualification",
