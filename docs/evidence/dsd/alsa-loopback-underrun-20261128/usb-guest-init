@@ -10,34 +10,50 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 test "$(ls /sys/class/net)" = lo
 for mod in mc soundcore snd snd-timer snd-pcm snd-seq-device snd-rawmidi snd-ump snd-hwdep \
-    snd-usbmidi-lib snd-usb-audio udc-core libcomposite u_audio usb_f_uac2 usbip-core vhci-hcd usbip-vudc; do
+    snd-usbmidi-lib snd-usb-audio udc-core libcomposite u_audio usb_f_uac2 usbip-core vhci-hcd; do
     insmod "/modules/$mod.ko"
 done
+insmod /modules/usbip-vudc.ko num=2
 mount -t configfs configfs /config
 ip link set lo up
-cd /config/usb_gadget
-mkdir device
-cd device
-echo 0x1209 >idVendor
-echo 0x0001 >idProduct
-mkdir strings/0x409
-echo EARPH-OFFLINE >strings/0x409/serialnumber
-echo Test >strings/0x409/manufacturer
-echo "Software stereo transport" >strings/0x409/product
-mkdir configs/c.1 functions/uac2.test
-for direction in p c; do
-    echo 3 >"functions/uac2.test/${direction}_ssize"
-    echo 176400 >"functions/uac2.test/${direction}_srate"
-done
-ln -s functions/uac2.test configs/c.1/
-echo usbip-vudc.0 >UDC
+make_device() {
+    cd /config/usb_gadget
+    mkdir "$1"
+    cd "$1"
+    echo 0x1209 >idVendor
+    echo 0x0001 >idProduct
+    mkdir strings/0x409
+    echo "$2" >strings/0x409/serialnumber
+    echo Test >strings/0x409/manufacturer
+    echo "Software stereo transport" >strings/0x409/product
+    mkdir configs/c.1 functions/uac2.test
+    for direction in p c; do
+        echo 3 >"functions/uac2.test/${direction}_ssize"
+        echo 176400 >"functions/uac2.test/${direction}_srate"
+    done
+    ln -s functions/uac2.test configs/c.1/
+    echo "$3" >UDC
+}
+make_device source EARPH-OFFLINE usbip-vudc.0
+make_device placeholder EARPH-OTHER usbip-vudc.1
 usbipd -4 -e >/tmp/usbipd.log 2>&1 &
 attempt=0
 until usbip list -r 127.0.0.1 2>/dev/null | grep -q '^usbip-vudc.0:'; do
     attempt=$((attempt+1)); test "$attempt" -lt 60; sleep .05
 done
-usbip attach -r 127.0.0.1 -b usbip-vudc.0
-attempt=0
-until test -c /dev/snd/pcmC1D0p; do attempt=$((attempt+1)); test "$attempt" -lt 60; sleep .05; done
+attach() {
+    usbip attach -r 127.0.0.1 -b "$1"
+    count=0
+    until test -d "/sys/bus/usb/devices/1-$2/1-$2:1.0/sound"; do count=$((count+1)); test "$count" -lt 60; sleep .05; done
+}
 export ALSA_CONFIG_PATH=/route.conf XDG_RUNTIME_DIR=/tmp/runtime
-/bin/probe --exact worker::dsd_tests::silent_dop_identifies_the_same_direct_usb_port_as_pcm --nocapture
+test_name=worker::dsd_tests::silent_dop_identifies_the_same_direct_usb_port_as_pcm
+attach usbip-vudc.0 1
+EARPH_TEST_USB_PORT=1 /bin/probe --exact "$test_name" --nocapture
+usbip detach -p 0
+count=0
+while test -e /sys/bus/usb/devices/1-1; do count=$((count+1)); test "$count" -lt 60; sleep .05; done
+attach usbip-vudc.1 1
+test "$(cat /sys/bus/usb/devices/1-1/serial)" = EARPH-OTHER
+attach usbip-vudc.0 2
+EARPH_TEST_USB_PORT=2 /bin/probe --exact "$test_name" --nocapture

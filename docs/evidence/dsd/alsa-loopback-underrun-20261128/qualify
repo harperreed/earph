@@ -70,7 +70,8 @@ tr -d '\r' <serial >guest.log
 grep -Fxq 'DOP_GUEST_EXIT=0' guest.log
 grep -Fq '1 passed; 0 failed' guest.log
 if [[ $mode == --usb-identity ]]; then
-    grep -o 'USB_DOP_RESULT {.*' guest.log | cut -d' ' -f2- | jq -e .
+    grep -o 'USB_DOP_RESULT {.*' guest.log | cut -d' ' -f2- |
+        jq -se 'select(map(.usb_port) == [1,2] and .[0].direct_identity_sha256 != .[1].direct_identity_sha256)'
 else
     grep -Fq '"native_errno":32' guest.log
     grep -o 'DOP_RESULT {.*' guest.log | cut -d' ' -f2- | jq -e .

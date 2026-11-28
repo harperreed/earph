@@ -468,7 +468,9 @@
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/engine-retirement-linux-20261121.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
+        "evidence/dsd/alsa-loopback-underrun-20261128/usb-port.json"
       ]
     },
     {
@@ -1224,7 +1226,8 @@
         "evidence/dsd/software-linux-20261120.json",
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json"
       ]
     },
     {
@@ -2495,7 +2498,9 @@
         "evidence/dsd/engine-software-linux-20261121.json",
         "evidence/dsd/pcm-packet-boundary-20261124.json",
         "evidence/local-playback/pcm-to-dff-boundary-linux-20261126.json",
-        "evidence/release/queue-drops-and-listener-rows-20261126.json"
+        "evidence/release/queue-drops-and-listener-rows-20261126.json",
+        "evidence/dsd/alsa-loopback-underrun-20261128/qualification.json",
+        "evidence/dsd/alsa-loopback-underrun-20261128/usb-port.json"
       ],
       "requirement_ids": [
         "ARCH-04",
