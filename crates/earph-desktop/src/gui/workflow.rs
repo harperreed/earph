@@ -151,6 +151,13 @@ fn record_view(r: &RequestRecord) -> Receipt<'_> {
         outcome: &r.outcome,
     }
 }
+fn owner_error_message(reply: Option<&Result<Reply, DeliveryFailure>>) -> Option<&str> {
+    match reply?.as_ref().ok()? {
+        Reply::Receipt(receipt) => receipt.error.as_ref().map(|error| error.message.as_str()),
+        Reply::OwnerError(reply) => Some(&reply.error.message),
+    }
+}
+
 fn same_context(a: &StateView, b: &StateView) -> bool {
     a.owner_id == b.owner_id
         && a.zone_id == b.zone_id
@@ -2622,7 +2629,11 @@ impl GuiController {
                         self.disconnect(true);
                     }
                 }
-                Some((p, _)) if !matches!(p, Presentation::Queued | Presentation::Accepted) => {
+                Some((p, reply)) if !matches!(p, Presentation::Queued | Presentation::Accepted) => {
+                    let message = match owner_error_message(reply) {
+                        Some(detail) => format!("Couldn’t quit. {detail}"),
+                        None => format!("Shutdown {p:?}; inspect its receipt before closing"),
+                    };
                     self.shutdown = None;
                     self.wait_for_child = false;
                     self.refresh = true;
@@ -2630,9 +2641,7 @@ impl GuiController {
                     if p == Presentation::Uncertain {
                         self.connected = false;
                     }
-                    self.error = Some(format!(
-                        "Shutdown {p:?}; inspect its receipt before closing"
-                    ));
+                    self.error = Some(message);
                 }
                 _ => {}
             }
@@ -2772,12 +2781,7 @@ impl GuiController {
                     self.cancel_local_play();
                 }
                 self.cancel_waiting_after_observation_error(background_observation);
-                let detail = match &reply {
-                    Some(Ok(Reply::Receipt(receipt))) => {
-                        receipt.error.as_ref().map(|error| error.message.as_str())
-                    }
-                    _ => None,
-                };
+                let detail = owner_error_message(reply.as_ref());
                 self.error = Some(match (&command, detail) {
                     (Command::VolumeSetGuarded { .. }, Some(detail)) => {
                         format!("Volume {presentation:?}: {detail}")
@@ -2790,6 +2794,10 @@ impl GuiController {
                     ) => {
                         format!("Couldn’t change output. {detail}")
                     }
+                    (Command::Start { .. }, Some(detail)) => {
+                        format!("Couldn’t start playback. {detail}")
+                    }
+                    (_, Some(detail)) => detail.to_owned(),
                     _ => format!("Request {presentation:?}; inspect its retained receipt"),
                 });
                 if presentation == Presentation::Uncertain {
@@ -2819,12 +2827,7 @@ impl GuiController {
                 } else {
                     "Mute"
                 };
-                let detail = match reply {
-                    Some(Ok(Reply::Receipt(receipt))) => {
-                        receipt.error.as_ref().map(|error| error.message.as_str())
-                    }
-                    _ => None,
-                };
+                let detail = owner_error_message(reply);
                 self.error = Some(format!(
                     "{label} {presentation:?}: {}",
                     detail.unwrap_or("inspect its retained receipt")

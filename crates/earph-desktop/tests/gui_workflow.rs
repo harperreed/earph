@@ -548,6 +548,16 @@ fn rejected_shutdown_keeps_its_receipt_without_blocking_refresh_or_reattachment(
         .receipts()
         .find(|r| matches!(r.request.envelope().payload, Command::OwnerShutdown))
         .unwrap();
+    let Some(Ok(earph_desktop::Reply::Receipt(receipt))) = &record.outcome else {
+        panic!("the owner must explain the rejection");
+    };
+    let reason = &receipt.error.as_ref().unwrap().message;
+    assert!(
+        gui.error()
+            .is_some_and(|visible| visible.contains(reason.as_str())),
+        "the player hid the owner's reason {reason:?} in {:?}",
+        gui.error()
+    );
     let id = record.request.envelope().request_id.clone();
     let bytes = record.request.bytes().to_vec();
     gui.handle(UiIntent::Refresh);
