@@ -789,6 +789,7 @@ impl Connection {
         // A refused send drops the handle, which cancels the connection.
         worker
             .send(Action::StartSendspin {
+                initial_format: support.preferred_format(),
                 settings: Settings {
                     pcm_processing: false,
                     snapshot,

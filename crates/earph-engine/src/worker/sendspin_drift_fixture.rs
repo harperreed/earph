@@ -64,6 +64,7 @@ pub(in crate::worker) fn play(
     let origin = Instant::now();
     let (events, _reports) = std::sync::mpsc::sync_channel(16);
     let flags = Flags {
+        initial_format: earph_sendspin::player::StreamFormat::PCM,
         cancel: Arc::new(AtomicBool::new(false)),
         shutting_down: Arc::new(AtomicBool::new(false)),
         correct_drift: matches!(scenario, Scenario::Drift { correct: true }),

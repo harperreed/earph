@@ -289,6 +289,7 @@ struct Held {
 
 /// The flags that the worker handle shares with a source.
 pub(super) struct Flags {
+    pub initial_format: StreamFormat,
     /// Ends the source without a queued action.
     pub cancel: Arc<AtomicBool>,
     /// Set once the owner shuts down.
@@ -427,7 +428,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         {
             return Err(LONG_BUFFER);
         }
-        let format = native_format(StreamFormat::PCM);
+        let format = native_format(flags.initial_format);
         let limits = TimelineLimits::default();
         // Every fallible step precedes the source, whose drop reports a clean close.
         let mut gain = GainRamp::new(format)?;

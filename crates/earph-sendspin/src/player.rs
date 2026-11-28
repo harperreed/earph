@@ -104,6 +104,10 @@ impl PlayerSupport {
         self.only_format = Some(format);
         self
     }
+    /// The first entry of the hello is the format prepared while awaiting the server.
+    pub fn preferred_format(self) -> StreamFormat {
+        self.only_format.unwrap_or(StreamFormat::PCM)
+    }
     pub fn supports(self, format: StreamFormat) -> bool {
         self.only_format.is_none_or(|only| only == format)
     }

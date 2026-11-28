@@ -1488,6 +1488,15 @@ mod linux {
                 ])
             );
             peer.activate_player();
+            bench.serve(
+                &mut peer,
+                "the owner opens its pinned format before the stream",
+                |b| {
+                    let playback = &b.state()["sendspin_playback"];
+                    playback["received_format"]["format"].is_null()
+                        && playback["output_format"]["format"]["representation"] == representation
+                },
+            );
             peer.start_stream_at_depth(depth);
             bench.serve(
                 &mut peer,

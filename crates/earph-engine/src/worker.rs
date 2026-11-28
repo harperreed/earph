@@ -160,6 +160,7 @@ pub(crate) enum Action {
     /// The caller starts the connection and joins its Network worker after this source closes.
     StartSendspin {
         settings: Settings,
+        initial_format: earph_sendspin::player::StreamFormat,
         handle: earph_network::sendspin::SendspinHandle,
         clock: earph_network::sendspin::MonotonicDomain,
         binding: earph_sendspin::player::PlayerBinding,
@@ -3129,6 +3130,7 @@ fn run(
                 }
                 Action::StartSendspin {
                     settings,
+                    initial_format,
                     handle,
                     clock,
                     binding,
@@ -3161,6 +3163,7 @@ fn run(
                         binding,
                         observation,
                         sendspin::Flags {
+                            initial_format,
                             cancel,
                             shutting_down: shutting_down.clone(),
                             correct_drift,
