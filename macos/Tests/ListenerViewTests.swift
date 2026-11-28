@@ -3,13 +3,41 @@
 import AppKit
 import SwiftUI
 
-private enum ListenerViewCheck: Error { case usage, missingPixels, closeTimeout, missingLabel(String) }
+private enum ListenerViewCheck: Error { case usage, missingPixels, closeTimeout, missingLabel(String), wrongBackground(String) }
 
 @main
 struct ListenerViewTests {
+    @MainActor private static func checkCaptureBackground() throws {
+        let frame = NSRect(x: 0, y: 0, width: 32, height: 32)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        for (surface, background) in [(window, NSColor.systemRed), (panel, .clear)] {
+            let view = NSView(frame: frame)
+            surface.contentView = view
+            surface.isOpaque = background != .clear
+            surface.backgroundColor = background
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                surface.appearance = NSAppearance(named: appearance)
+                let image = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: view))
+                var expected: NSColor?
+                view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                    expected = (background == .clear ? NSColor.windowBackgroundColor : background).usingColorSpace(.sRGB)
+                }
+                let sample = image.colorAt(x: 16, y: 16)?.usingColorSpace(.sRGB)
+                guard let expected, let actual = sample,
+                      abs(actual.redComponent - expected.redComponent) < 0.03,
+                      abs(actual.greenComponent - expected.greenComponent) < 0.03,
+                      abs(actual.blueComponent - expected.blueComponent) < 0.03 else {
+                    throw ListenerViewCheck.wrongBackground("\(appearance.rawValue), \(background): expected \(String(describing: expected)), saw \(String(describing: sample))")
+                }
+            }
+        }
+    }
+
     @MainActor static func main() throws {
         guard CommandLine.arguments.count == 2 else { throw ListenerViewCheck.usage }
         _ = NSApplication.shared
+        try checkCaptureBackground()
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
