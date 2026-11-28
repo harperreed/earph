@@ -71,6 +71,10 @@ struct SignalPathFormats {
         device = Self.describe(observed["backend"]["device_format"])
     }
 
+    static func reportsClipping(_ read: JSONValue) -> Bool {
+        read["report"]["observed"]["protective_alteration"].string == "saturated"
+    }
+
     static func describe(_ format: JSONValue) -> String {
         guard format["sample_rate_hz"] != .null, let representation = format["representation"].string else { return "Unknown" }
         let layout: String

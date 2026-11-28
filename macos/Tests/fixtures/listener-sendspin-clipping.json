@@ -1,0 +1,89 @@
+{
+  "read": {
+    "binding": {
+      "device_epoch": 1,
+      "epochs": {
+        "session": 2,
+        "stream": 2
+      },
+      "event_sequence": 48,
+      "graph_epoch": 3,
+      "monotonic_ns": 7516485283,
+      "owner_id": "o-a-18ec0c97c0fc5554-0",
+      "revision": 28,
+      "session_id": "filtered-again",
+      "zone_id": "main"
+    },
+    "report": {
+      "requested": {
+        "source": "sendspin",
+        "graph_configured": true
+      },
+      "resolved": {
+        "transformations": [
+          "integer_to_float64",
+          "convolution",
+          "software_volume",
+          "quantization"
+        ],
+        "timing": {
+          "kind": "same_rate",
+          "latency_frames": 256,
+          "sample_rate_hz": 48000,
+          "tail_frames": 256
+        }
+      },
+      "observed": {
+        "protective_alteration": "saturated",
+        "playback_format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "modified": true
+      }
+    }
+  },
+  "state": {
+    "owner_id": "o-a-18ec0c97c0fc5554-0",
+    "zone_id": "main",
+    "session_id": "filtered-again",
+    "epochs": {
+      "session": 2,
+      "stream": 2
+    },
+    "device_epoch": 1,
+    "graph_epoch": 3,
+    "revision": 28,
+    "event_sequence": 48,
+    "source": "sendspin",
+    "transport": "playing",
+    "sendspin_playback": {
+      "phase": "streaming",
+      "original_format": {
+        "format": null,
+        "unknown_reason": "not_declared"
+      },
+      "received_format": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "output_format": {
+        "format": {
+          "channels": "stereo",
+          "representation": "signed16",
+          "sample_rate_hz": 48000
+        },
+        "unknown_reason": null
+      },
+      "processing": {
+        "graph_epoch": 3,
+        "saturation_count": 1200
+      }
+    }
+  }
+}
