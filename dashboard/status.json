@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T15:56:30.264Z",
-  "headline": "The next engine uses fewer allocations when seeking or changing a filter.",
+  "updated_at": "2026-11-28T16:32:28.061Z",
+  "headline": "Quiet, exact Pause and Resume are the target for standard Mac playback.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Linux passed the new control and profile checks",
+      "detail": "On a4e48886, Rust reported 2,474 passes, zero failures and 31 ignored. All 46 Sendspin cases and both offline installer interruption checks passed. The newer Mac build is still being tested."
+    },
     {
       "title": "Both internal Linux builds passed the full checks",
       "detail": "Sources 27befcae and 474257a3 each reported 2,472 passing Rust results, zero failures and 31 ignored. All 46 Sendspin command and owner cases passed on each build. All four installer interruption runs passed in separate offline guests. The latest evidence index checked 1,194 links across 465 records."
@@ -1872,6 +1876,14 @@
   ],
   "activity": [
     {
+      "title": "Seek and filter changes need less work on the audio thread",
+      "detail": "In a Linux playback test, ordinary seek used one allocation, down from seven. Applying or replacing the filter used three, down from nine. Both seek positions and the active graph stayed correct. The probe measured the worker on a software output."
+    },
+    {
+      "title": "The Mac startup policy respects the selected latency limit",
+      "detail": "Linux policy tests covered limits of 0, 127 and 4,096 frames. Each kept the existing startup behavior. The quiet start applies to eligible local tracks on the standard Mac system output. The posted Mac preview still needs the Pause workaround above."
+    },
+    {
       "title": "Seeking uses fewer allocations in the next engine build",
       "detail": "Two Linux tests counted allocations on the audio worker. For seek, the warm control fell from five to one and the complete command fell from 11 to seven. Changing a filter fell from six to two and from 13 to nine. Both tests reached the requested frame. Native, decoder and host allocations were outside these counts."
     },
@@ -2485,7 +2497,7 @@
     },
     {
       "title": "November 22 checkpoint · Qualified Pause GUI is not installed; final software checkpoint remains gated",
-      "detail": "All six standard native checks and the newly linked client pass against the retained corrected Engine. The qualified Pause acknowledgement GUI e5d711aa763a0bac51fd8f2f3e1dcaef6fad3465b3ac53c3298e26e2f0a983b6 remains uninstalled. The installed GUI2ad and Engine549f are unchanged by those isolated checks. They establish no headphone, physical-timing or composited-visual acceptance. The first combined startup/Pause canonical run fails with exit 101 in gui_transport cleanup: an observation-only relay rejects reconciliation of the retained original Start. The test body printed success, but the cleanup failure remains failed. Root independently verifies all 2,107 source hashes unchanged afterward; the wrapper stopped before its usual after-source check. A two-test-file fixture correction allows only exact pinned original Start bytes and keeps the default guard unchanged. Its focused two-case run and independent review pass, but that run observes zero Start replay frames. The second combined canonical run is active, and explicit real receipt-replay coverage remains pending after its source freeze. No combined-green or final-checkpoint claim is made."
+      "detail": "The earlier native Pause build passed six checks, a linked client check and focused tests. It stayed uninstalled while a full Linux run and receipt replay were pending. The verification log records the original cleanup failure."
     },
     {
       "title": "November 22 checkpoint · Physical and whole-release gates remain open",
