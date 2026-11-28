@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "product_commit": "9e9e18004749b25df2e690e50eee403326e25782",
+  "scope": "Packaged Apple Silicon native listener. Local missing-file error, recovery on a virtual output, and authenticated server Join.",
+  "package": {
+    "filename": "Earph-Native-macOS-arm64-e9d82793.zip",
+    "sha256": "e9d827939c57d1018e440f8827a6ff0cbbbf3ef433c17e4f744c2a1ec37ecba2",
+    "bytes": 60492421,
+    "minimum_macos": "26.0",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "strict_bundle_and_four_executables_verified": true
+  },
+  "launch_services": {
+    "opened_signed_bundle": true,
+    "verified_signed_child": true,
+    "saved_queue_entries": 2,
+    "child_exited_on_quit": true
+  },
+  "missing_file": {
+    "action": "After the listener added two test tracks, the fixture moved the selected file aside. The test clicked Play.",
+    "visible_guidance": "File not found. Locate the file and add it to the queue again.",
+    "transport": "failed",
+    "muted": true,
+    "output_consented": false,
+    "retained_file_error": "ASSET_INVALID",
+    "queue_editable": true
+  },
+  "recovery": {
+    "action": "Added a third test file, selected its native queue row, chose the same private virtual device, and pressed Play.",
+    "transport": "playing",
+    "muted": false,
+    "submitted_frames": 8960
+  },
+  "join": {
+    "peer": "Music Assistant 2.10.12 on a host-only container network",
+    "actions": "The native setup paired through the real server form. The native Queue Join button attached the restored muted owner. The listener showed Server playback before a track started.",
+    "authenticated_player_role": true
+  },
+  "scope_notes": [
+    "The extracted shipping owner and helper served the source-matched SwiftUI window. The app also launched normally through Launch Services.",
+    "The test supplied the generated files, synthetic keychain and private server address. Accurate Vision revision 1 read controls in the test-owned window.",
+    "Both affected playback checks used the private virtual output. The full network stream and two-profile switch were checked on bff4dfc2."
+  ]
+}
