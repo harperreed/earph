@@ -128,7 +128,7 @@ struct ListenerSignal: View {
             if let firstEvent, let path = context?.currentRead(in: actions.snapshot, since: firstEvent) {
                 ScrollView {
                     ListenerSignalReadView(read: path, filename: filename, state: actions.snapshot?.state ?? .null)
-                }.frame(maxHeight: 390)
+                }.frame(minHeight: 240, idealHeight: 300, maxHeight: 390)
             } else {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
             }
