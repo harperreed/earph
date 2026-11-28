@@ -349,11 +349,15 @@ fn natural_drain_retires_short_eof_without_reading_the_reset_clock_and_cancel_ca
     assert_eq!(schedule.retire(epochs, raw).unwrap(), 0);
     let drain = Drain::new();
     drain.observe(false);
+    assert!(
+        !drain.request(),
+        "do not stop a short queue before the owner sees it running"
+    );
+    assert_eq!(schedule.drain_frontier(&drain, true), None);
+    drain.observe(true);
     assert!(drain.request());
     assert_eq!(schedule.drain_frontier(&drain, true), Some(Some(0)));
-    drain.observe(false);
     assert_eq!(schedule.drain_frontier(&drain, false), Some(None));
-    drain.observe(true);
     drain.observe(false);
     assert_eq!(schedule.drain_frontier(&drain, false), Some(Some(3)));
     assert_eq!(clock.raw_last.get(), Some(1002.0));
@@ -399,10 +403,11 @@ fn clock_rejects_invalid_or_discontinuous_queue_time() {
 fn drain_requires_request_and_observed_running_to_stopped_transition() {
     let drain = Drain::new();
     drain.observe(false);
+    assert!(!drain.request());
+    drain.observe(true);
+    assert!(!drain.complete());
     assert!(drain.request());
     assert!(!drain.request());
-    drain.observe(false);
-    assert!(!drain.complete());
     drain.observe(true);
     assert!(!drain.complete());
     drain.observe(false);
