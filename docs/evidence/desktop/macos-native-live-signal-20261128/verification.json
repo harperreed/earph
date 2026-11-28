@@ -1,0 +1,36 @@
+{
+  "status": "pass",
+  "scope": "Packaged SwiftUI listener startup and Signal during local playback on macOS.",
+  "requirement_ids": [
+    "CTL-03",
+    "OBS-01",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-37",
+    "AC-38"
+  ],
+  "product_commit": "97d1523d5e231a08018f0fa671b8933b004b8ed4",
+  "package_sha256": "a9f959893f2b785fca7da6ef9413e2ba09248931e960f5019eca0237c5137b2a",
+  "package_bytes": 58731544,
+  "package_receipt": "package.json",
+  "first_launch": "empty-launch.json",
+  "profile_entry": "profile.json",
+  "signal": {
+    "setup": "A source-matched native window used the engine started by the extracted app. Two generated silence tracks played through a private virtual output.",
+    "action": "Open Signal while Night Ferry plays and inspect the visible report before scrolling.",
+    "before": "The viewport was 16 points high. The live report returned the correct formats, but the window test could not read them.",
+    "after": "The visible report showed the current file, its decoded format, processing, the Core Audio client format and the device format.",
+    "source": "01 Night Ferry.wav · 48000 Hz · Stereo · Signed 16-bit",
+    "processing": "No DSP graph configured",
+    "output": "Core Audio client · 48000 Hz · Stereo · Float32",
+    "device": "48000 Hz · Stereo · Float32",
+    "capture": "listener-signal.png",
+    "capture_sha256": "6e559dc2330579864a6d4efd7e0242b2f4660d394aac4a625161166873808cc8"
+  },
+  "limitations": [
+    "The recipient playback used a virtual output. The clean first launch selected the default output and started no source.",
+    "The archive has ad hoc signatures. Notarization and quarantined first launch remain open.",
+    "This exercise covers local playback. It does not qualify every Signal or first-run scenario."
+  ]
+}

@@ -1498,7 +1498,8 @@
         "evidence/desktop/local-track-labels-20261126/verification.json",
         "evidence/desktop/track-covers-20261126/verification.json",
         "evidence/desktop/first-pairing-terminal-guide-20261126.json",
-        "evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json"
+        "evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
       ]
     },
     {
@@ -1618,7 +1619,8 @@
         "evidence/diagnostics/native-signal-path-20261124.json",
         "evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
         "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
-        "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json"
+        "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
       ]
     },
     {
@@ -1653,7 +1655,8 @@
         "evidence/desktop/inspector-stage-timing-20261126.json",
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
         "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
-        "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json"
+        "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
       ]
     },
     {
@@ -3078,7 +3081,8 @@
         "evidence/desktop/local-track-labels-20261126/verification.json",
         "evidence/desktop/track-covers-20261126/verification.json",
         "evidence/desktop/first-pairing-terminal-guide-20261126.json",
-        "evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json"
+        "evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
       ],
       "requirement_ids": [
         "CTL-03"
@@ -3109,7 +3113,8 @@
         "evidence/desktop/inspector-stage-timing-20261126.json",
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
         "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
-        "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json"
+        "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
       ],
       "requirement_ids": [
         "OBS-01",

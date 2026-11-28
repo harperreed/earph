@@ -2250,6 +2250,10 @@
       {
         "record": "docs/evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -2418,6 +2422,10 @@
       {
         "record": "docs/evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "scope": "scoped"
       }
     ],
     "OBS-02": [
@@ -2483,6 +2491,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "scope": "scoped"
       }
     ],
@@ -3608,6 +3620,10 @@
       {
         "record": "docs/evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "scope": "scoped"
       }
     ],
     "AC-39": [
@@ -4619,6 +4635,10 @@
       },
       {
         "record": "docs/evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "scope": "scoped"
       }
     ],

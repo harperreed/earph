@@ -9,12 +9,14 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-1244b44a.zip) uses standard SwiftUI controls.
-The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-sendspin-signal-20261127/empty-launch.json). Open **Output** to change it before adding music.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a9f95989.zip) uses standard SwiftUI controls.
+The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-live-signal-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
 
 The native app keeps playlist rows visible during volume and transport changes. Relaunch restores the playlist muted and preserves the saved output.
+The native Signal popover displayed the playing track, its decoded format, and the Core Audio client and device formats. [Signal during virtual playback](../../evidence/desktop/macos-native-live-signal-20261128/listener-signal.png) · [Packaged Mac checks](../../evidence/desktop/macos-native-live-signal-20261128/verification.json)
+
 Mac window tests covered these controls on a virtual device. [Playing window](../../evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Mac checks](../../evidence/packaging/macos-listener-controls-20261127/verified.json)
 
 The compact GPUI player opens its own engine.
@@ -83,7 +85,7 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - The inspector now identifies bypass, EQ, gain and delay inside a mixed-rate graph. Its Linux window matched the active owner and all 2,868 captured frames matched the earlier run. This verified the local compiler and backend comparisons. [Inspector comparisons](../../evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json)
 
-- The native Signal window matched captured local formats and graph timing. During filtered Sendspin playback, the owner reported 1,200 clipped samples. The window showed the FIR filter and its delay but omitted the clipping. [Native window and owner comparisons](../../evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json)
+- The native Signal window matched captured local formats and graph timing. During filtered Sendspin playback, the owner reported 1,200 clipped samples. The earlier window showed the FIR filter and its delay but omitted the clipping. Both current Mac Signal views show the warning when replaying that captured report. [Native window and owner comparisons](../../evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json)
 
 - A track that Earph wrongly refused now plays through a mixed-rate profile at its exact memory limits. The private Linux output matched all 2,296 expected stereo frames. [Playback regression](../../evidence/dsp/ac32-linux-20261126/profile-memory-admission.json)
 
