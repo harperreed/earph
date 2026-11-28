@@ -93,5 +93,13 @@
     "measured_frames": 65473,
     "allocations": 0,
     "frees": 0
+  },
+  "desktop_network_replay": {
+    "source": "8147e859690a40c1e3a4c83ff24b3d5a45dfd674",
+    "steps": 1033,
+    "measured_frames": 65473,
+    "allocations": 0,
+    "frees": 0,
+    "counts_sha256": "257ce021bbd174af088611e2381b87dd14588c5c2d154c876e53d3b54da24058"
   }
 }
