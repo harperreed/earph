@@ -1729,7 +1729,8 @@
         "evidence/diagnostics/ac34-linux-20261125/redaction-report.json",
         "evidence/diagnostics/ac34-linux-20261125/privacy-tests.json",
         "evidence/diagnostics/macos-kernel-release-20261126.json",
-        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json"
+        "evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
+        "evidence/diagnostics/reviewed-playback-test-linux-20261128.json"
       ]
     },
     {

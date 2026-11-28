@@ -148,6 +148,8 @@ impl NativeState {
                 "fixed_arming":controller.state().and_then(|state| controller.diagnostics.arming(state)),
                 "signal_path":controller.diagnostic_signal_path(),"metrics":controller.diagnostic_metrics(),
                 "events":controller.diagnostic_events(),"preview":controller.diagnostic_preview(),
+                "include_playback_test":controller.diagnostics.include_playback_test,"selection_revision":controller.diagnostics.selection_revision,
+                "playback_test":controller.diagnostics.playback_test,"preview_available":controller.diagnostic_preview_available(),
                 "directory":controller.diagnostics.directory,"reviewed":controller.diagnostic_preview_reviewed()
             },
             "local_review":{

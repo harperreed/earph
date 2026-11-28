@@ -13,10 +13,31 @@ struct EarphNativeApp: App {
         }
         .defaultSize(width: 520, height: 560)
         .commands { ListenerCommands(store: delegate.store) }
+        Window("Diagnostic Report", id: "diagnostics") {
+            ListenerDiagnostics(store: delegate.store)
+                .frame(minWidth: 580, minHeight: 440)
+        }
+        .defaultLaunchBehavior(.suppressed)
+        .defaultSize(width: 760, height: 640)
+    }
+}
+
+private struct ListenerDiagnostics: View {
+    @ObservedObject var store: ControllerStore
+    var body: some View {
+        VStack(alignment: .leading) {
+            if let message = store.error ?? store.value("action_error").string {
+                Text(message).foregroundStyle(.red).textSelection(.enabled).padding(.horizontal)
+            }
+            ScrollView {
+                DiagnosticExportView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot)).padding()
+            }
+        }
     }
 }
 
 private struct ListenerCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject var store: ControllerStore
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -26,6 +47,8 @@ private struct ListenerCommands: Commands {
             Button("Open Folder…") { store.chooseFolder() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(!store.flag("queue_edit_available"))
+            Divider()
+            Button("Export Diagnostic Report…") { openWindow(id: "diagnostics") }
         }
     }
 }

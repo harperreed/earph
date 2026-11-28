@@ -6,8 +6,6 @@ struct DiagnosticsView: View {
     @ObservedObject var store: ControllerStore
     let actions: NativeActions
     @State private var cursor = ""
-    @State private var directory = ""
-    @State private var digest = ""
     var diagnostic: JSONValue { actions.value("diagnostics") }
     var body: some View {
         ScrollView {
@@ -40,42 +38,82 @@ struct DiagnosticsView: View {
                         read("events.get", fields: ["cursor": .object(["owner_id": diagnostic["events"]["binding"]["owner_id"], "after_sequence": diagnostic["events"]["report"]["next_sequence"]])])
                     }.disabled(diagnostic["events"] == .null)
                 }.disabled(!actions.flag("diagnostic_read_available"))
-                GroupBox("Redacted Diagnostic Artifact") {
-                    VStack(alignment: .leading) {
-                        Button("Capture Redacted Preview") { read("diagnostics.preview") }.disabled(!actions.flag("diagnostic_read_available"))
-                        HStack {
-                            TextField("Destination Directory", text: $directory)
-                            Button("Choose Parent…") { store.choosePath(directory: true) { directory = $0 + "/Earph Diagnostics" } }
-                        }
-                        if let bytes = diagnostic["preview"]["report"]["bytes"].string {
-                            NativeTextEditor(text: .constant(bytes), editable: false, label: "Exact redacted diagnostic preview").frame(minHeight: 220)
-                        }
-                        ExactObservation("Preview Binding and Digest", value: diagnostic["preview"])
-                        HStack {
-                            Button("Mark Preview Reviewed") { actions.send("review_diagnostic_preview") }
-                            Button("Export Reviewed Preview") {
-                                read("diagnostics.export", fields: ["directory": .string(directory), "expected_sha256": diagnostic["preview"]["report"]["sha256"]])
-                            }.disabled(!actions.flag("diagnostic_preview_reviewed"))
-                        }.disabled(!actions.flag("control_edit_available") || diagnostic["preview"] == .null)
-                        TextField("Inspection SHA-256", text: $digest)
-                        Button("Inspect Diagnostic Artifact") { read("diagnostics.inspect", fields: ["directory": .string(directory), "expected_sha256": .string(digest)]) }
-                            .disabled(!actions.flag("diagnostic_read_available"))
-                        Text("Inspection does not repair files. Cancellation does not prove worker retirement or absence of filesystem effects.")
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }
+                DiagnosticExportView(store: store, actions: actions)
                 ReceiptsView(store: store, actions: actions, embedded: true)
             }.padding()
         }
         .onAppear {
-            directory = diagnostic["directory"].string ?? ""
             cursor = store.drafts["diagnostic_cursor"]?.string ?? ""
-            digest = store.drafts["diagnostic_digest"]?.string ?? ""
         }
         .onDisappear {
             store.drafts["diagnostic_cursor"] = .string(cursor)
-            store.drafts["diagnostic_digest"] = .string(digest)
         }
+    }
+    func read(_ method: String, fields: [String: JSONValue] = [:]) { actions.command("diagnostic_action", method: method, fields: fields) }
+}
+
+struct DiagnosticExportView: View {
+    @ObservedObject var store: ControllerStore
+    let actions: NativeActions
+    @State private var directory = ""
+    @State private var digest = ""
+    private var diagnostic: JSONValue { actions.value("diagnostics") }
+    var body: some View {
+        GroupBox("Redacted Diagnostic Artifact") {
+            VStack(alignment: .leading) {
+                Toggle("Include a playback test result", isOn: Binding(
+                    get: { diagnostic["include_playback_test"].bool },
+                    set: { selectPlaybackTest(enabled: $0) }
+                )).disabled(!actions.flag("connected"))
+                if diagnostic["include_playback_test"].bool {
+                    Button("Choose playback-test.json…") {
+                        store.choosePath(directory: false) { path in
+                            selectPlaybackTest(enabled: true, path: path)
+                        }
+                    }.disabled(!actions.flag("diagnostic_read_available"))
+                    let result = diagnostic["playback_test"]
+                    if let frames = result["output_frames"].uint, let total = result["fixture_frames"].uint {
+                        let outcome = result["outcome"].string == "passed" ? "Passed" : "Failed"
+                        Text("\(outcome) · \(frames) of \(total) frames at the engine output")
+                        ExactObservation("Selected playback test result", value: result)
+                    }
+                }
+                Button("Capture Redacted Preview") {
+                    let result = diagnostic["playback_test"]
+                    read("diagnostics.preview", fields: result == .null ? [:] : ["playback_test": result])
+                }.disabled(!actions.flag("diagnostic_read_available") || !diagnostic["preview_available"].bool)
+                HStack {
+                    TextField("Destination Directory", text: $directory)
+                    Button("Choose Parent…") { store.choosePath(directory: true) { directory = $0 + "/Earph Diagnostics" } }
+                }
+                if let bytes = diagnostic["preview"]["report"]["bytes"].string {
+                    NativeTextEditor(text: .constant(bytes), editable: false, label: "Exact redacted diagnostic preview").frame(minHeight: 220)
+                }
+                ExactObservation("Preview Binding and Digest", value: diagnostic["preview"])
+                HStack {
+                    Button("Mark Preview Reviewed") { actions.send("review_diagnostic_preview") }
+                    Button("Export Reviewed Preview") {
+                        read("diagnostics.export", fields: ["directory": .string(directory), "expected_sha256": diagnostic["preview"]["report"]["sha256"]])
+                    }.disabled(!actions.flag("diagnostic_preview_reviewed"))
+                }.disabled(!actions.flag("control_edit_available") || diagnostic["preview"] == .null)
+                TextField("Inspection SHA-256", text: $digest)
+                Button("Inspect Diagnostic Artifact") { read("diagnostics.inspect", fields: ["directory": .string(directory), "expected_sha256": .string(digest)]) }
+                    .disabled(!actions.flag("diagnostic_read_available"))
+                Text("Inspection does not repair files. Cancellation does not prove worker retirement or absence of filesystem effects.")
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onAppear {
+            directory = diagnostic["directory"].string ?? ""
+            digest = store.drafts["diagnostic_digest"]?.string ?? ""
+        }
+        .onDisappear { store.drafts["diagnostic_digest"] = .string(digest) }
         .onChange(of: directory) { _, value in actions.send("diagnostic_destination", fields: ["directory": .string(value)]) }
+    }
+    private func selectPlaybackTest(enabled: Bool, path: String? = nil) {
+        var fields: [String: JSONValue] = ["enabled": .bool(enabled), "owner": actions.snapshot?.state["owner_id"] ?? .null,
+                                         "selection_revision": diagnostic["selection_revision"]]
+        if let path { fields["path"] = .string(path) }
+        actions.send("diagnostic_playback_test", fields: fields)
     }
     func read(_ method: String, fields: [String: JSONValue] = [:]) { actions.command("diagnostic_action", method: method, fields: fields) }
 }

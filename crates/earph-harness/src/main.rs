@@ -1,6 +1,12 @@
 // ABOUTME: Runs the offline engine qualification tools.
 // ABOUTME: Reports structured outcomes without opening physical audio devices.
-use earph_core::{EngineError, ErrorCode, audio::MemoryBudget, ids::Epochs};
+use earph_core::{
+    EngineError, ErrorCode,
+    audio::MemoryBudget,
+    diagnostics::{PlaybackTestKind, PlaybackTestOutcome, PlaybackTestResult},
+    ids::Epochs,
+    profiles::ProfileObjectHash,
+};
 use earph_harness::package::install::{self, Action};
 use earph_harness::render::{self, FaultSchedule, RenderRequest};
 use earph_harness::{
@@ -55,6 +61,8 @@ fn render_file(
         FaultSchedule::default()
     };
     fs::create_dir(directory).map_err(|_| "capture destination must be a new directory")?;
+    let fixture_frames = manifest.spec.frames;
+    let schedule_bytes = serde_json::to_vec(&faults).map_err(|_| "cannot encode fault schedule")?;
     let result = render::render_pcm(
         RenderRequest {
             fixture: manifest.spec,
@@ -69,7 +77,14 @@ fn render_file(
         Ok(report) => (report, None),
         Err(failure) => (*failure.report, Some(failure.error)),
     };
-    persist_render(Path::new(directory), &report)?;
+    persist_render(
+        Path::new(directory),
+        &report,
+        manifest.payload_sha256.try_into()?,
+        fixture_frames,
+        block_frames,
+        ProfileObjectHash::digest(&schedule_bytes),
+    )?;
     if let Some(error) = error {
         return Err(error.into());
     }
@@ -78,7 +93,34 @@ fn render_file(
     )
 }
 
-fn persist_render(directory: &Path, report: &render::RenderReport) -> Result<(), CliFailure> {
+fn persist_render(
+    directory: &Path,
+    report: &render::RenderReport,
+    fixture_sha256: ProfileObjectHash,
+    fixture_frames: u64,
+    block_frames: usize,
+    fault_schedule_sha256: ProfileObjectHash,
+) -> Result<(), CliFailure> {
+    let provenance = earph_harness::build_provenance();
+    let test = PlaybackTestResult {
+        schema_version: 1,
+        kind: PlaybackTestKind::OfflinePcmRender,
+        harness_inputs_sha256: serde_json::from_value(provenance["source_inputs_sha256"].clone())
+            .map_err(|_| "missing harness source digest")?,
+        fixture_sha256,
+        fault_schedule_sha256,
+        format: report.requested_format,
+        block_frames: block_frames as u64,
+        fixture_frames,
+        decoded_frames: report.decoded_frames,
+        output_frames: report.output_frames,
+        capture_sha256: report.payload_sha256.clone().try_into()?,
+        outcome: report.error.map_or(PlaybackTestOutcome::Passed, |error| {
+            PlaybackTestOutcome::Failed(error.code)
+        }),
+    };
+    test.validate()?;
+
     fs::write(directory.join("capture.pcm"), report.capture_bytes())
         .map_err(|_| "cannot write capture")?;
     fs::write(
@@ -86,6 +128,7 @@ fn persist_render(directory: &Path, report: &render::RenderReport) -> Result<(),
         format!("{}\n", report.payload_sha256),
     )
     .map_err(|_| "cannot write capture hash")?;
+    atomic_json(&directory.join("playback-test.json"), &test)?;
     atomic_json(&directory.join("report.json"), report)?;
     Ok(())
 }
@@ -285,8 +328,6 @@ mod tests {
     use super::*;
     #[test]
     fn incomplete_artifact_write_cannot_publish_a_passing_render_report() {
-        let directory = test_support::TestDir::new();
-        fs::create_dir(directory.0.join("capture.sha256")).unwrap();
         let report = render::render(RenderRequest {
             fixture: fixture::qualification_specs().pop().unwrap(),
             block_frames: 64,
@@ -295,8 +336,25 @@ mod tests {
             faults: FaultSchedule::default(),
         })
         .unwrap();
-        assert!(persist_render(&directory.0, &report).is_err());
-        assert!(!directory.0.join("report.json").exists());
-        assert!(directory.0.join("capture.pcm").is_file());
+        for blocked in ["capture.sha256", "playback-test.json"] {
+            let directory = test_support::TestDir::new();
+            fs::create_dir(directory.0.join(blocked)).unwrap();
+            assert!(
+                persist_render(
+                    &directory.0,
+                    &report,
+                    report.payload_sha256.clone().try_into().unwrap(),
+                    report.output_frames,
+                    64,
+                    ProfileObjectHash::digest(
+                        &serde_json::to_vec(&FaultSchedule::default()).unwrap()
+                    )
+                )
+                .is_err(),
+                "{blocked}"
+            );
+            assert!(!directory.0.join("report.json").exists());
+            assert!(directory.0.join("capture.pcm").is_file());
+        }
     }
 }

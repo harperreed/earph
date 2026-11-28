@@ -160,7 +160,10 @@ pub enum Command {
         cursor: Option<crate::diagnostics::EventCursor>,
     },
     #[serde(rename = "diagnostics.preview")]
-    DiagnosticsPreview {},
+    DiagnosticsPreview {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        playback_test: Option<Box<crate::diagnostics::PlaybackTestResult>>,
+    },
     #[serde(rename = "diagnostics.export")]
     DiagnosticsExport {
         directory: String,
@@ -536,7 +539,7 @@ impl Command {
                 | Self::FixedArmingGet {}
                 | Self::MetricsGet {}
                 | Self::EventsGet { .. }
-                | Self::DiagnosticsPreview {}
+                | Self::DiagnosticsPreview { .. }
                 | Self::DiagnosticsInspect { .. }
                 | Self::QueueGet { .. }
                 | Self::QueueDisplay { .. }
@@ -559,7 +562,7 @@ impl Command {
                 | Self::FixedArmingGet {}
                 | Self::MetricsGet {}
                 | Self::EventsGet { .. }
-                | Self::DiagnosticsPreview {}
+                | Self::DiagnosticsPreview { .. }
         )
     }
     pub fn is_diagnostic_artifact(&self) -> bool {
@@ -760,7 +763,7 @@ impl CommandEnvelope {
                 | Command::FixedArmingGet {}
                 | Command::MetricsGet {}
                 | Command::EventsGet { .. }
-                | Command::DiagnosticsPreview {}
+                | Command::DiagnosticsPreview { .. }
                 | Command::DiagnosticsExport { .. }
                 | Command::DiagnosticsInspect { .. }
                 | Command::DiagnosticsCancel { .. }

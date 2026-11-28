@@ -196,7 +196,9 @@ fn bound_request_builder_accepts_only_the_new_diagnostic_queries() {
     };
     for payload in [
         Command::EventsGet { cursor: None },
-        Command::DiagnosticsPreview {},
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
     ] {
         let request =
             Request::diagnostic_query(RequestId::new("query").unwrap(), &state, payload.clone())
