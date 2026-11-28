@@ -429,7 +429,8 @@
         "evidence/dsp/final-review-verification-20261118.json",
         "evidence/local-playback/linux-canonical-20261118.json",
         "evidence/local-playback/ac09-linux-20261124/recovery-state.json",
-        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json"
+        "evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
+        "evidence/local-playback/crash-and-restore-20261128/qualification.json"
       ]
     },
     {

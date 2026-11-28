@@ -776,6 +776,10 @@
       {
         "record": "docs/evidence/local-playback/ac09-linux-20261124/recovery-authorization.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/crash-and-restore-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "PLAY-07": [
