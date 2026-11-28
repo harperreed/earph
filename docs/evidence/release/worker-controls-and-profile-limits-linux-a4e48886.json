@@ -1,0 +1,65 @@
+{
+  "source_commit": "a4e4888668aa13c0bdeed2204e5fe8e93fd8d7c2",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for source identity in failed controls and eligibility for silent local Mac startup. This Linux check exercises the profile policy. Native macOS behavior and delivery require separate verification.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 0,
+  "started_utc": "2026-11-28T16:10:25Z",
+  "finished_utc": "2026-11-28T16:31:05Z",
+  "original_log_sha256": "c22e0b6182837b08a050c14a5aa14a19a4a43f868e172b396999a0760cf3783d",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2474,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 31,
+    "custom_cases_entered": {
+      "sendspin_cli": 26,
+      "sendspin_owner": 20
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1196,
+      "records": 466,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "f08d7a6a71abe9b1cfee02a91b03f735ac94211707e354b5ae9ab00b41c2f506",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 14.09,
+        "serial_sha256": "8faeca5f3e73a480049ad653b57cf877d39417eeb2ed8d41a973249bf9207d48"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 29.75,
+        "serial_sha256": "c47fe0948c2eb674b493ecbe9d0ace5b9f5012635b505eeb761f0006cf531f93"
+      }
+    }
+  },
+  "control_cases": {
+    "only_uncapped_local_mac_system_playback_allows_a_silent_start": "pass",
+    "seek_without_a_live_source_keeps_requested_ids_or_reports_an_unbound_failure": "pass",
+    "executable_pause_seek_and_resume_preserve_paused_intent_and_exact_suffix": "pass",
+    "stop_takeover_and_shutdown_wake_a_held_seek_with_another_command_queued": "pass"
+  }
+}
