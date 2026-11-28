@@ -50,7 +50,10 @@ This mode connects to the existing Engine.
 Quitting any attached Earph window stops that Engine. If that connection fails, it reports the error without starting another Engine.
 Ordinary launches keep automatic Engine startup.
 
-System output uses macOS format conversion. The default buffer has 4096 frames; the period has 64 frames.
+Open **Signal** during playback to see the track format and the format Earph sends to Core Audio.
+For a matching output rate and layout, standard local playback can use an Audio Unit. Pause and Resume then preserve the exact source frame.
+For other formats, System output can use macOS conversion. Profiles with explicit Low Latency limits keep those limits.
+The default buffer holds 4,096 frames. The period is 64 frames.
 Keep explicit buffer choices when they suit the selected output.
 
 ## Build and check
