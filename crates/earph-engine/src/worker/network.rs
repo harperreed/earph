@@ -317,9 +317,9 @@ impl Reader {
             Self::Http(source) => source.ready.and_then(|r| r.total_frames),
         }
     }
-    pub fn seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
+    pub fn begin_seek(&mut self, position: u64, epochs: Epochs) -> Result<(), EngineError> {
         match self {
-            Self::Local { source, .. } => source.seek(position, epochs),
+            Self::Local { source, .. } => source.begin_seek(position, epochs),
             Self::Http(_) => Err(EngineError::new(
                 ErrorCode::CapabilityUnsupported,
                 "HTTP source is not seekable",
@@ -423,7 +423,7 @@ impl Playback {
         }
         let previous_output_epochs = self.native_epochs;
         let previous_output_format = self.native_period().header().format;
-        self.reposition(settings, None, events, false)?;
+        self.begin_reposition(settings, None, events, false)?;
         let replacement_boundary = self
             .pipeline
             .as_ref()
