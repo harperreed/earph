@@ -59,10 +59,6 @@
     "PROF-02": [
       "physical_setup"
     ],
-    "CTL-03": [
-      "software_record",
-      "physical_setup"
-    ],
     "REL-01": [
       "software_record",
       "legal"
@@ -2351,6 +2347,18 @@
       {
         "record": "docs/evidence/desktop/music-assistant-idle-window-linux-20261128.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-parity-20261128/gui-acceptance.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-parity-20261128/screenshots-manifest.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3820,6 +3828,18 @@
       },
       {
         "record": "docs/evidence/desktop/music-assistant-idle-window-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-parity-20261128/gui-acceptance.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/desktop/desktop-parity-20261128/screenshots-manifest.json",
         "scope": "scoped"
       }
     ],

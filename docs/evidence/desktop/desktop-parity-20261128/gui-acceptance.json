@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "evidence_id": "desktop-gui-parity-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "requirements": {
+    "CTL-03": "pass"
+  },
+  "acceptance": {
+    "AC-37": "pass"
+  },
+  "scope": "Packaged Ubuntu and macOS player controls, supported DSP and diagnostic features, observed playback, and recovery through the GUI.",
+  "commit": "bff4dfc26c09d31f22c33b14ca959c31f26693b6",
+  "build_id": "19fe4135988bf33fcd6bb7467f62299f02959caf71838d9cf4aaf138f4753964",
+  "dependency_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "harness_version": "Earph 0.1.0, Linux Xvfb/AT-SPI window operator, native SwiftUI and AppKit window checks",
+  "started_at": "2026-11-28T05:26:38Z",
+  "finished_at": "2026-11-28T05:34:43.062522Z",
+  "timing": "These timestamps bound the assessment of the linked platform runs. Each source record identifies its tested software.",
+  "environment": {
+    "os": "Ubuntu Linux and macOS",
+    "os_version": "Ubuntu 24.04.5 and macOS 27.2.1",
+    "architecture": "x86_64 and arm64",
+    "backend": "ALSA file output and virtual Core Audio",
+    "device_identity": "Test-owned software output on each host",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+    "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae"
+  ],
+  "graph_sha256": "3c51f1c17710dac1672cd9507b18449bf5d47d2fb3816432d3f6648497473d30",
+  "command": [
+    "docs/evidence/desktop/packaged-linux-journey-20261128/check-window PACKAGE RETAINED_FIXTURE RESULTS PACKAGE_RECEIPT",
+    "docs/evidence/desktop/music-assistant-window-linux-20261128/check-window PACKAGE RETAINED_FIXTURE RESULTS JOINED_IDLE_PACKAGE_RECEIPT",
+    "scripts/build-macos-desktop --output NEW_DIRECTORY --listener --check",
+    "earph-harness release-gate --catalog docs/requirements.json --index docs/evidence/index.json"
+  ],
+  "procedure": [
+    "Start both packaged players on their qualified desktop systems, then select an output and play a local track.",
+    "Join Music Assistant from the window. Play the server track and inspect Signal during playback.",
+    "Import a correction, switch saved profiles, check the active graph and recover safely from a failed action.",
+    "Corroborate the visible results with the owner, server, output captures, and screenshot manifests."
+  ],
+  "expected_result": "Both GUIs expose release features through accessible controls and actual state. The listener completes first-run output selection, local and network playback, correction import, profile switch, signal inspection and safe recovery without entering commands.",
+  "observed_result": {
+    "status": "pass",
+    "listener_actions": [
+      {
+        "action": "First-run output selection",
+        "linux": "Started with an empty queue, muted with no selected output. The listener chose an ALSA output in Output / Safety.",
+        "macos": "A fresh Launch Services start matched the Core Audio system default before loading a track. The listener also selected a virtual device and approved it in one click."
+      },
+      {
+        "action": "Local playback",
+        "linux": "Played a generated 48 kHz stereo file through the selected software output. The capture contained 384,310 frames, including the filter tail.",
+        "macos": "Loaded and played two tracks on a virtual Core Audio device. The packaged player supported volume, seek, pause, resume, next and stop."
+      },
+      {
+        "action": "Music Assistant playback",
+        "linux": "Paired through the window and joined an empty server. A separate corrected stream submitted 1,408,835 frames at observation and yielded 161,449 nonzero samples in the private capture.",
+        "macos": "After pairing with Music Assistant, the listener showed Server playback while the server waited. With a 48 kHz stereo track playing, the owner submitted 15,347 frames of received content and 19,008 frames in total."
+      },
+      {
+        "action": "Correction import and profile switch",
+        "linux": "Imported AutoEq text and switched from listening-a to corrected-b. Preparing and applying the network profile muted the output until the listener approved it.",
+        "macos": "Imported AutoEq during local playback. The graph added gain and a peaking filter. Selecting the same output and pressing Play resumed the track. Switching from saved Aster Mix to Cedar Mix applied distinct graph hashes. The same track resumed with 10,432 and 10,944 frames respectively."
+      },
+      {
+        "action": "Signal-path inspection",
+        "linux": "Read the actual compiled filter, gain cap and muted state. A joined empty server showed zero frames.",
+        "macos": "The visible local Signal window showed signed 16-bit source PCM, processing and the actual Core Audio Float32 output. During Music Assistant playback, Signal showed Received, 48000 Hz and Output stream for the live session."
+      },
+      {
+        "action": "Safe recovery",
+        "linux": "The unavailable output failed muted, cleared consent and retained the queued selection. The listener stopped, selected a working output and played the same track.",
+        "macos": "A missing file produced an actionable error and muted output. A replacement track played after choosing the output. Reconnect restored three saved rows with the owner paused and muted."
+      },
+      {
+        "action": "Diagnostics and accessible controls",
+        "linux": "The operator used named AT-SPI controls in the packaged window. The diagnostics window performed 22 semantic actions, rejected an expired preview and exported the exact fresh payload.",
+        "macos": "Native listener controls exposed Signal, Output and Profiles. A reviewed export succeeded on the signed recipient package."
+      }
+    ]
+  },
+  "packages": {
+    "ubuntu_corrected_playback_manifest_sha256": "c3cc194a2f8548c1c660cfa15a07c05110ff5e87c63b6ea8b1534fefb0d272c8",
+    "ubuntu_recipient_archive_sha256": "19fe4135988bf33fcd6bb7467f62299f02959caf71838d9cf4aaf138f4753964",
+    "macos_recipient_archive_sha256": "23099843eb921f20e0859d560bfcf1274d4bbdc870338e53943d0e3ca5ab45fd"
+  },
+  "boundaries": [
+    "Linux used a real packaged window in Xvfb. The test operator used its accessibility tree for named controls. Separate runs cover first-time pairing and sustained corrected audio.",
+    "On macOS, production SwiftUI and AppKit controls ran in test-owned windows with the extracted signed owner. Launch Services checks independently exercised the signed recipient. Tests supplied owned media and keychain paths through the normal intake bindings.",
+    "The checks cover desktop usability and digital playback on virtual outputs. Automated interaction used native controls. The Mac archive uses ad hoc signing."
+  ],
+  "artifacts": [
+    {
+      "path": "screenshots-manifest.json",
+      "bytes": 1729,
+      "sha256": "18684af54c495fd5c989080dbe4e2cf76b3451aef4da82735de937cccefbb706"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../combined-network-correction-linux-20261128/gui-acceptance.json",
+      "bytes": 5303,
+      "sha256": "e712e3e8d6426c6213a085d6e788d277dffa1e2f12b17f1de407d6f0329af8c5"
+    },
+    {
+      "path": "../music-assistant-idle-window-linux-20261128.json",
+      "bytes": 6103,
+      "sha256": "d23fbfbbfec4ed67d3e4fb511d62ecd364c4ed812ed5376344d5e8c53c93444c"
+    },
+    {
+      "path": "../native-diagnostics-linux-20261120.json",
+      "bytes": 2885,
+      "sha256": "6da186234205a2e502bc217d6f14a41cc73ccb2cb584a542104782a15e9be436"
+    },
+    {
+      "path": "../macos-native-live-signal-20261128/empty-launch.json",
+      "bytes": 638,
+      "sha256": "d9f887e1c12fc09bd9497284f1cec8393aaeb385bbb9c613a31d3956ceddcd48"
+    },
+    {
+      "path": "../macos-native-live-signal-20261128/verification.json",
+      "bytes": 1801,
+      "sha256": "59924247a9d2be1b212c043a6644aef2e6cc6d04a40921ee1a894703373d2ace"
+    },
+    {
+      "path": "../macos-listener-correction-20261128/gui-acceptance.json",
+      "bytes": 4302,
+      "sha256": "dc93c9581f3a528bd0c37cdfca94fca0af5356ee8116823bd159a1d6d2b8d018"
+    },
+    {
+      "path": "../macos-listener-recovery-20261128/gui-acceptance.json",
+      "bytes": 3930,
+      "sha256": "5d7b5cafc44f11a01074f25f928afcb183446df9fc1d3c3b8c6096231880d228"
+    },
+    {
+      "path": "../macos-first-use-pairing-20261128/package.json",
+      "bytes": 5270,
+      "sha256": "a1d2dfee40ff0d382db200b68d6e1503204dbce0336a942214a48e5e5f149a25"
+    },
+    {
+      "path": "../macos-live-network-journey-20261128/gui-acceptance.json",
+      "bytes": 4792,
+      "sha256": "cbf8543d0ef052eae98b8505753b9b13a7e7453c12345df62ca59b0e1b193066"
+    }
+  ]
+}
