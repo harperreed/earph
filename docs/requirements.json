@@ -59,7 +59,8 @@
         "crates/earph-desktop/tests/client.rs",
         "evidence/ffi/binding-version-cancellation-20261124.json",
         "evidence/ffi/in-flight-cancellation-20261124.json",
-        "evidence/control/ac02-linux-20261125/control-transcripts.json"
+        "evidence/control/ac02-linux-20261125/control-transcripts.json",
+        "evidence/control/cross-client-replay-20261128/control-transcripts.json"
       ]
     },
     {
@@ -2086,7 +2087,8 @@
         "evidence/control/packaged-cli-handshake-linux-20261124.json",
         "evidence/control/packaged-cli-handshake-macos-20261124.json",
         "evidence/control/ac02-linux-20261125/control-transcripts.json",
-        "evidence/control/ac02-linux-20261125/ffi-test-results.json"
+        "evidence/control/ac02-linux-20261125/ffi-test-results.json",
+        "evidence/control/cross-client-replay-20261128/control-transcripts.json"
       ],
       "requirement_ids": [
         "ARCH-02",

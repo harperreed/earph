@@ -130,6 +130,10 @@
       {
         "record": "docs/evidence/control/ac02-linux-20261125/control-transcripts.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/control/cross-client-replay-20261128/control-transcripts.json",
+        "scope": "complete"
       }
     ],
     "ARCH-03": [
@@ -3865,6 +3869,10 @@
       },
       {
         "record": "docs/evidence/control/ac02-linux-20261125/ffi-test-results.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/control/cross-client-replay-20261128/control-transcripts.json",
         "scope": "complete"
       }
     ],
