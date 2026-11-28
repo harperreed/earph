@@ -1,0 +1,67 @@
+{
+  "source_commit": "f60fe1dde03a697f20ff3a5eb0961567ad0f8e3f",
+  "scope": "Workspace software verification and native Mac preview checks",
+  "outcome": "Passed with environment-specific replays",
+  "linux": {
+    "initial_environment": "The first run used private disk-backed temporary storage. Its network exposed only loopback. Its read-only home and single-user PID namespace conflicted with some fixtures. OpenSSH rejected the mapped ownership of system configuration files.",
+    "compiler": "rustc 1.98.1",
+    "command": "scripts/check --skip-installer-interruptions",
+    "command_exit": 101,
+    "started_utc": "2026-11-28T03:20:08Z",
+    "command_finished_utc": "2026-11-28T03:38:50Z",
+    "format": "pass",
+    "clippy_all_targets": "pass",
+    "engine_and_cli_build": "pass",
+    "initial_failed_targets": 14,
+    "replayed_cases_passed": 201,
+    "replay_method": "Reused the same test executables and verified their SHA-256 digests.",
+    "network_fixtures": {
+      "environment": "A private container bridge supplied a non-loopback address and a writable test home. The bridge had no published ports.",
+      "passing_cases_by_target": {
+        "earph-engine --lib": 58,
+        "earph-engine --test network_decode": 9,
+        "earph-engine --test renderer_owner": 5,
+        "earph-engine --test sendspin_cli": 26,
+        "earph-engine --test sendspin_owner": 20,
+        "earph-engine --test service_playback": 22,
+        "earph-ffi --test client": 1,
+        "earph-media --test streaming_http": 4,
+        "earph-network --lib": 2,
+        "earph-network --test sendspin_transport": 17,
+        "earph-network --test transport": 21,
+        "earph-network --test upnp_event_delivery": 13
+      }
+    },
+    "ssh_configuration": "Both offline configuration checks passed with the original ownership of the system SSH files. The checks made no connection.",
+    "installer_process_visibility": "The retained-version test passed when its private PID namespace also contained a process owned by another user.",
+    "repository_checks": {
+      "catalog-check": "pass",
+      "evidence-index-check": "pass",
+      "dependency-check": "pass",
+      "sbom-check": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Separate disposable Linux VM boots tested the same candidate.",
+    "test_executable_sha256": "c5d6dce717b32288000c3ae2b85c4bdf909e261ff0d2ff82766e60b5ec293b33",
+    "passing_cases": [
+      "killed_changes_recover_across_every_phase",
+      "recovery_killed_at_every_step_finishes_on_the_next_run"
+    ]
+  },
+  "mac": {
+    "record": "../desktop/macos-native-reviewed-report-20261128/package.json",
+    "playback_route": "virtual Core Audio",
+    "first_pause": "Request Uncertain",
+    "cause": "unknown",
+    "repeat_with_unchanged_archive": "passed",
+    "diagnostic_export_matched_review": true
+  },
+  "release_gate": {
+    "status": "not ready",
+    "verified_requirements": 36,
+    "first_release_requirements": 59,
+    "verified_scenarios": 25,
+    "first_release_scenarios": 41
+  }
+}

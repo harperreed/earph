@@ -69,6 +69,7 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 - The Mac played for two hours through a virtual output. Its independent recording matched 345,888,768 consecutive stereo frames with zero missing, repeated or changed frames. The engine reported one missed deadline. [Mac playback and recording](../../evidence/dsp/ac32-macos-20261128/endurance.json)
 
 - Linux passed the workspace checks for live Sendspin filters and named listening profiles. The installer also recovered from interrupted upgrades in a disposable Linux guest. [Workspace and installer results](../../evidence/release/native-and-sendspin-candidate-linux-20261128.json)
+- The diagnostic export and Sendspin candidate passed Linux verification after 201 targeted test replays. Both installer interruption tests passed in disposable VMs. [Candidate checks and Mac retest](../../evidence/release/diagnostics-and-sendspin-candidate-20261128.json)
 
 - After a forced exit during playback, both queue entries returned in order. The player stayed paused and muted and wrote zero new frames. Restart required fresh consent for the saved output. [Crash and queue recovery](../../evidence/local-playback/crash-and-restore-20261128/qualification.json)
 
