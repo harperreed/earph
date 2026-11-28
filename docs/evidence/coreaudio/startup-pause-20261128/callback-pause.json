@@ -77,6 +77,16 @@
       ],
       "result": "Retaining the same platform converter and pending output frames across each split returned the uninterrupted bytes at every cut. Resetting the converter and dropping pending output at frame 23003 returned 47945 frames."
     },
-    "limit": "The converted frame split ran offline. An integrated mixed-rate player needs a bounded output buffer and cursor mapping. A physical route was outside these trials."
+    "limit": "The converter and callback were standalone. An integrated player must bind the source position across rate conversion, preserve graph and gain state, and handle changes while paused. Physical routes were outside these trials.",
+    "recorded_device_gate": {
+      "source_rate_hz": 44100,
+      "device_rate_hz": 48000,
+      "source_frames": 44100,
+      "captured_nonzero_frames_each": 48000,
+      "mid_track_cut_device_frames": 8192,
+      "mid_track_silence_device_frames": 19456,
+      "expected_pcm_sha256": "7e887d7eb42ffd757517bd5973e885097b567e6c17c5713b029dbef5af45eae3",
+      "method": "An AUHAL render callback requested device-rate PCM from the same Apple AudioConverter across the hold. It emitted silence without requesting converter output during Pause. The independent stereo recording matched the uninterrupted control byte-for-byte for early and mid-track Pause after removing only the declared mid-track silence."
+    }
   }
 }
