@@ -2915,9 +2915,13 @@ impl GuiController {
             self.safety.retain(|saved| saved != &id);
             self.refresh = true;
         }
-        self.poll_accepted(now);
         self.observe_package_issues();
         self.poll_local_play(now);
+        self.poll_ordinary(now);
+        // Submit a due state read before a retained Start can reclaim the ordinary lane.
+        self.poll_accepted(now);
+    }
+    fn poll_ordinary(&mut self, now: Instant) {
         if self.client.is_some()
             && self.pending.is_none()
             && self.local_work.is_none()

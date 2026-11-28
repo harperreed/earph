@@ -319,6 +319,27 @@ fn muted_start_and_resume_keep_exact_receipts_while_pause_seek_and_safety_remain
     let bytes = start.request.bytes().to_vec();
     let session = start.request.envelope().session_id.clone();
     assert_eq!(gui.state().unwrap().session_id, session);
+    let observed = gui.observed_at().unwrap();
+    let replay_count = || {
+        proxy
+            .frames
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|frame| **frame == retained_bytes)
+            .count()
+    };
+    let initial_replays = replay_count();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while gui.observed_at() == Some(observed) || replay_count() == initial_replays {
+        thread::sleep(Duration::from_millis(110));
+        gui.tick(Instant::now());
+        assert!(
+            Instant::now() < deadline,
+            "State and the accepted Start must both refresh at the desktop polling interval"
+        );
+    }
+    until(&mut gui, |g| !g.busy());
     assert!(gui.state().unwrap().muted);
     assert!(gui.control_edit_available());
     gui.handle(UiIntent::ControlEdit {
