@@ -61,5 +61,56 @@
   "limits": [
     "The seven-frame limit applies to the graph delay. End-to-end device latency was not measured.",
     "This record checks the typed data the listener receives. The recipient test covers the visible window separately."
-  ]
+  ],
+  "requested_rate_conversion": {
+    "source": "Eight seconds of 44100 Hz signed 16-bit stereo PCM. Left and right channels contain opposite-polarity 997 Hz tones.",
+    "requested_graph": "Float64 input at 44100 Hz, responsive SRC with a 64-frame chunk, stereo output at 48000 Hz; no frame ceiling.",
+    "without_exact_target": {
+      "operation": "profiles.prepare",
+      "code": "FORMAT_UNSUPPORTED",
+      "message": "explicit matching PCM formats required",
+      "node": "out"
+    },
+    "with_exact_target": {
+      "target": "48000 Hz stereo signed 16-bit, with an explicit signed 16-bit quantizer",
+      "operation": "profiles.prepare",
+      "code": "FORMAT_UNSUPPORTED",
+      "message": "Core Audio System uses a Float32 client and cannot open this exact PCM representation"
+    },
+    "opened_48000_hz_graph_client": false,
+    "recovery": "The original source retained consent. Unmute, Pause, Resume and Seek used the original AudioQueue client. This checks transport and EOF only.",
+    "original_audioqueue_transport": {
+      "media_hz": 44100,
+      "client_hz": 44100.0,
+      "device_hz": 48000.0,
+      "active_profile": null,
+      "refused_profile_stayed_muted": true,
+      "consent": true,
+      "pause": {
+        "exit": 0,
+        "message": "",
+        "transport": "paused",
+        "source_frames": 16832
+      },
+      "hold_preserved_source": true,
+      "resume": {
+        "exit": 0,
+        "message": "",
+        "transport": "playing",
+        "source_frames": 25344
+      },
+      "seek": {
+        "exit": 0,
+        "message": "",
+        "transport": "buffering",
+        "source_frames": 220500
+      },
+      "final": "idle",
+      "terminal_source_position": 352800,
+      "total_source": 352800,
+      "session_closed": true,
+      "final_muted": true,
+      "player_exit": 0
+    }
+  }
 }
