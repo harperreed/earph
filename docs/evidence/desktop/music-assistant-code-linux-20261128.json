@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scope": "scoped",
+  "native_scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "title": "Pair Earph through the Music Assistant player setup form on Linux",
+  "source_commit": "fa3e471d60690ab9bd3a872478ef3bb7a0cf7d82",
+  "binaries": {
+    "earph": "07a40b15718de9c6e29cb544d3f9b36a30c6928effeaad470416d86c10c87da5",
+    "earph-credential-helper": "382e600e3685ff9d697fc533f0c4e0cc5cc189d44689e02c08178defa9b19661"
+  },
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "server": {
+    "version": "2.10.12",
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "form_api": [
+      "config/players/setup",
+      "config/flows/submit"
+    ],
+    "pin_entry_step": "enter_pin"
+  },
+  "fixture": "An isolated Linux bridge connected a fresh Music Assistant server to the desktop helper. The native helper used a new Secret Service collection. The operator entered six digits through private pipes. No audio device opened.",
+  "outcomes": [
+    {
+      "action": "cancel",
+      "pin_form_shown": true,
+      "code_cleared": true,
+      "helper_result": "cancelled",
+      "server_stored_record": false
+    },
+    {
+      "action": "wrong",
+      "pin_form_shown": true,
+      "code_cleared": true,
+      "helper_result": "pairing_failed",
+      "server_stored_record": false
+    },
+    {
+      "action": "expire",
+      "pin_form_shown": true,
+      "code_cleared": true,
+      "helper_result": "expired",
+      "server_stored_record": false
+    },
+    {
+      "action": "pair",
+      "pin_form_shown": true,
+      "code_cleared": true,
+      "helper_result": "paired",
+      "server_stored_record": true
+    }
+  ],
+  "confirmation": "After the server accepted the code, Earph admitted the new long-term key on a fresh Noise handshake and reread the matching native credential before returning paired.",
+  "privacy_checks": [
+    "The helper emitted no stderr in any case.",
+    "The observed code did not appear in the server process log or the saved server events in any case."
+  ],
+  "limits": "This run exercised the helper and the actual Music Assistant setup form API. Desktop window interaction and packaged Mac checks have separate records."
+}
