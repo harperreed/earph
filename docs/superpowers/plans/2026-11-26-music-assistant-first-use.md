@@ -4,7 +4,9 @@
 
 **Approach.** Reuse the Rust CLI pairing driver, native Secret Service or Keychain, and checked Engine launch configuration. Add setup controls to egui and SwiftUI. Use the existing configured-server Join after setup.
 
-**Status.** Doctor Biz approved one-time desktop pairing on November 28, 2026. The joined implementation is `fa3e471d`. Its Linux helper paired through Music Assistant’s actual setup form using a fresh native keyring. Cancellation, expiry and incorrect entry each cleared the code and left the server unpaired. Seven existing CLI pairing cases also passed. [Linux setup results](../../evidence/desktop/music-assistant-code-linux-20261128.json)
+**Status.** Doctor Biz approved one-time desktop pairing on November 28, 2026. The pairing helper landed in `fa3e471d`. Its Linux helper paired through Music Assistant’s actual setup form using a fresh native keyring. Cancellation, expiry and incorrect entry each cleared the code and left the server unpaired. Seven existing CLI pairing cases also passed. [Linux setup results](../../evidence/desktop/music-assistant-code-linux-20261128.json)
+
+The packaged Linux player in `471477e7` completed first use from its window. It displayed the code in two groups and verified the paired key after restart. Join accepted the approved output on a paused, muted owner with no active source. [Linux desktop workflow](../../evidence/desktop/music-assistant-window-linux-20261128.json)
 
 ## What already works
 

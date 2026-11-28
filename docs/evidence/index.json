@@ -2319,6 +2319,10 @@
       {
         "record": "docs/evidence/desktop/music-assistant-code-linux-20261128.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/music-assistant-window-linux-20261128.json",
+        "scope": "scoped"
       }
     ],
     "CTL-04": [
@@ -3756,6 +3760,10 @@
       },
       {
         "record": "docs/evidence/desktop/music-assistant-code-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/desktop/music-assistant-window-linux-20261128.json",
         "scope": "scoped"
       }
     ],
