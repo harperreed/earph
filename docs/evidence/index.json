@@ -2458,6 +2458,10 @@
       {
         "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json",
+        "scope": "complete"
       }
     ],
     "OBS-02": [
@@ -2528,6 +2532,10 @@
       {
         "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json",
+        "scope": "complete"
       }
     ],
     "OBS-03": [
@@ -4696,6 +4704,10 @@
       {
         "record": "docs/evidence/desktop/macos-native-live-signal-20261128/verification.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json",
+        "scope": "complete"
       }
     ],
     "AC-40": [],

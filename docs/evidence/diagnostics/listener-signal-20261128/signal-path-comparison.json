@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "evidence_id": "mac-listener-signal-comparison-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "OBS-01",
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "requirements": {
+    "OBS-01": "pass",
+    "OBS-02": "pass"
+  },
+  "acceptance": {
+    "AC-38": "pass"
+  },
+  "commit": "df090b08eede97410c9e39d55081eb1a8b48775c",
+  "build_id": "535c0c208955bd94c1839246770a3c84d29eeab5fdbf361d62809dc71dcf5fda",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "fixture_sha256": "fcd75bfb6efae82838559b6ab56503adaf4c1e3053c6718348802c6f9e89b4a3",
+  "graph_sha256": "e15b2cb02b7fd0059941578b44cb3e8ed04326fef00370af3b2669f158496661",
+  "environment": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "AppKit, SwiftUI, Apple Vision; recorded ALSA and virtual USB mixer",
+    "device_identity": "Test window plus recorded virtual output",
+    "physical_output": false
+  },
+  "harness_version": "Earph Native 0.1.0; test-owned Mac window and compiled listener read view",
+  "command": [
+    "Unpack the linked signal-measurements.zip. Run its verify.py to check compiler reports, gain, PCM bytes, binding revisions, captured mixer observations and the earlier omitted warning.",
+    "Copy each direct/fixed/mixed/saturated owner.json to CASE.json. Copy the four lifecycle JSON files into the same directory. Build SignalReadings.swift with the frozen Mac listener sources and OwnedWindow.swift. Run signal-readings DIRECTORY."
+  ],
+  "started_at": "2026-11-28T02:13:43Z",
+  "finished_at": "2026-11-28T02:14:43Z",
+  "expected_result": "Show requested, resolved and observed state separately. Display compiled transforms, node facts and measurements within their observed bounds. Clear outdated readings and show protective clipping.",
+  "observed_result": {
+    "status": "pass",
+    "linux_compiler_backend_and_gain": "Fixed and mixed compiler/window/PCM, driver gain, native local and four Sendspin transitions matched.",
+    "reconciled_linux_stereo_frames": {
+      "input": 1319,
+      "fixed": 1591,
+      "mixed": 2868
+    },
+    "current_mac_windows_verified": [
+      "direct",
+      "ended-flac",
+      "fixed",
+      "flac",
+      "mixed",
+      "reconnected-idle",
+      "retired",
+      "saturated"
+    ],
+    "bypass": "No graph configured",
+    "fixed": "EQ, delay and gain; three calculated frames",
+    "mixed": "Two rate conversions and EQ; total graph delay unknown",
+    "positive_saturation": "The bound owner observed 1,200 clipped samples. The native Signal window displayed Clipping detected with the FIR and 256-frame delay.",
+    "lifecycle_format_row_counts": [
+      2,
+      1,
+      0,
+      0
+    ],
+    "driver_vs_requested": "The driver independently reported -50 centidB per channel. Its separate observation became stale after Stop.",
+    "downstream": "Device format remained unknown when no driver measurement existed."
+  },
+  "artifacts": [
+    {
+      "path": "readings.json",
+      "bytes": 4028,
+      "sha256": "48f025288b637c7165ff494064feab9714c17dda5beec258eb40b8eb1d5d16ae"
+    },
+    {
+      "path": "mac-window-readings.zip",
+      "bytes": 150986,
+      "sha256": "ce4ae166bcebe7292e546044a6a98b1fd9f15aa2b471b23fa9fcb9f9e3d7621a"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../native-signal-replay-20261127/signal-measurements.zip",
+      "bytes": 67956,
+      "sha256": "fcd75bfb6efae82838559b6ab56503adaf4c1e3053c6718348802c6f9e89b4a3"
+    },
+    {
+      "path": "../native-signal-replay-20261127/signal-path-comparison.json",
+      "bytes": 9115,
+      "sha256": "db1d5ca3679081d25b643879f6bd380e5491d9174bbf38f2ac2227fa5e67dff8"
+    },
+    {
+      "path": "../ac38-complete-20261126/signal-path-comparison.json",
+      "bytes": 3165,
+      "sha256": "4056c9e952147545ed31fb366734d89c526012f43101629ccd9559c2ddbdb209"
+    },
+    {
+      "path": "../../desktop/inspector-stage-timing-20261126.json",
+      "bytes": 4502,
+      "sha256": "b1adf6d94aa5875505a8a56ba6f8bb38487b1881bfbe38209a36247d7f21b0a9"
+    }
+  ],
+  "limitations": [
+    "The eight Mac windows replayed real captured owner responses. The separate native package test opened a live Signal popover during virtual Mac playback. Physical DAC and analog measurements are outside this inspector check.",
+    "The first replay expected a recording row after reconnect. The captured owner had no current stream; its visible label correctly reported that absence. The corrected replay checked all eight cases."
+  ]
+}

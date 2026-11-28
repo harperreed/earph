@@ -1628,7 +1628,8 @@
         "evidence/network/ac18-linux-20261125/fidelity-snapshots.json",
         "evidence/diagnostics/ac38-linux-20261126/signal-path-comparison.json",
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
-        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json"
       ]
     },
     {
@@ -1664,7 +1665,8 @@
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
         "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
         "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
-        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json"
       ]
     },
     {
@@ -3128,7 +3130,8 @@
         "evidence/diagnostics/mixed-rate-stages-20261126/signal-path-comparison.json",
         "evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json",
         "evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json",
-        "evidence/desktop/macos-native-live-signal-20261128/verification.json"
+        "evidence/desktop/macos-native-live-signal-20261128/verification.json",
+        "evidence/diagnostics/listener-signal-20261128/signal-path-comparison.json"
       ],
       "requirement_ids": [
         "OBS-01",
