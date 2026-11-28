@@ -71,7 +71,7 @@ To package the native build, run:
 scripts/package-macos-listener --build "$PWD/target/native-listener" --output "$PWD/target/Earph-Native.zip"
 ```
 
-Before sharing a preview, check the inventory against the workspace used for the build:
+Check the dependency inventory in the build checkout before sharing a preview.
 
 ```sh
 cargo run --quiet --locked -p earph-harness -- dependency-check --inventory docs/dependency-lock.json

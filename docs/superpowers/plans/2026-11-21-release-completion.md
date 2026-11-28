@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-dbd6648f.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -33,7 +33,7 @@ Choose **File → Export Diagnostic Report…** to review and save a local repor
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
 A Linux player exported a Mac test while playing a different track. The report identified both systems and reproduced the Mac test’s eleven output frames. [Cross-platform playback report](../../evidence/diagnostics/reproducible-export-20261128/qualification.json)
 
-On a supported same-rate Mac System output, you can pause immediately after seeking. Resume starts at the next source frame and keeps the configured volume ramp. A separate recording of the default player matched all 65,536 frames across a mid-track Pause. [Packaged Mac playback test](../../evidence/desktop/macos-callback-preview-20261128/package.json)
+On a supported same-rate Mac System output, you can pause immediately after seeking. Resume starts at the next source frame and keeps the configured volume ramp. A separate recording of the default player matched all 65,536 frames across a mid-track Pause. [Packaged Mac playback test](../../evidence/desktop/macos-sdk-inventory-preview-20261128/package.json)
 
 Open **Signal** to see whether the output uses the Core Audio callback. A saved Balanced profile can use it. An explicit Low Latency profile keeps its frame ceiling. If the output needs rate conversion, playback uses AudioQueue. A 44.1 kHz track on a 48 kHz virtual output repeated at least 30 ms on Resume. The hold stayed silent. [Mixed-rate recording](../../evidence/coreaudio/startup-pause-20261128/mixed-rate-queue-pause.json) [Profile comparison](../../evidence/coreaudio/startup-pause-20261128/named-profile-owner.json)
 
