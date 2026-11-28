@@ -53,6 +53,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - Both Mac Signal views displayed received and output PCM during recorded Music Assistant playback. At stream end they kept only the still-open output. Reconnect and retirement removed both readings. The native listener also recognized the MacBook’s built-in speaker terminal during discovery. [Rendered Mac checks](../../evidence/desktop/macos-sendspin-signal-20261127/observations.json) · [Packaged preview](../../evidence/desktop/macos-sendspin-signal-20261127/package.json)
 
+- Two Linux owners exchanged five correction profiles. All 25 package files survived export and reimport byte-for-byte. The receiver stayed muted until explicitly controlled. Its stored stereo filter reproduced all 386 reference frames offline. [Correction package checks](../../evidence/dsp/correction-packages-20261128/qualification.json)
+
 - Changing one parallel branch from three frames of delay to five moved the summed impulse exactly two frames. Reordering the graph preserved its plan and all output samples. [Compiler and branch captures](../../evidence/dsp/graph-replay-20261128/qualification.json)
 
 - All 534 external package archives matched their locked SHA-256 digests. The pinned Sendspin and UPnP revisions matched the implementations. [Dependency and protocol check](../../evidence/release/dependency-pins-20261128/qualification.json)

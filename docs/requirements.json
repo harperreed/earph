@@ -985,7 +985,8 @@
         "evidence/desktop/native-correction-linux-20261119.json",
         "evidence/dsp/offline-20261124/component-results.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
-        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json"
+        "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
+        "evidence/dsp/correction-packages-20261128/qualification.json"
       ]
     },
     {
@@ -1332,7 +1333,8 @@
         "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
         "evidence/profiles/profile-selection-20261124.json",
         "evidence/profiles/correction-assets-and-packages-20261124.json",
-        "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json"
+        "evidence/profiles/ac35-linux-20261126/profile-roundtrip.json",
+        "evidence/dsp/correction-packages-20261128/qualification.json"
       ]
     },
     {
@@ -1737,7 +1739,8 @@
         "evidence/desktop/native-fir-packages-linux-20261119.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
         "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
-        "evidence/profiles/correction-assets-and-packages-20261124.json"
+        "evidence/profiles/correction-assets-and-packages-20261124.json",
+        "evidence/dsp/correction-packages-20261128/qualification.json"
       ]
     },
     {
@@ -2794,7 +2797,8 @@
         "evidence/dsp/offline-20261124/component-results.json",
         "evidence/dsp/ac30-linux-20261124/asset-manifest.json",
         "evidence/dsp/ac30-linux-20261124/import-roundtrip.json",
-        "evidence/safety/generated-correction-roundtrips-20261126.json"
+        "evidence/safety/generated-correction-roundtrips-20261126.json",
+        "evidence/dsp/correction-packages-20261128/qualification.json"
       ],
       "requirement_ids": [
         "DSP-06",
