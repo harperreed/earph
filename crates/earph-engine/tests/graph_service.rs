@@ -2349,6 +2349,11 @@ fn diagnostic_review_core_decoder_preserves_actual_compiler_outer_format_contrac
 
 #[test]
 fn local_decoder_storage_reduces_the_remaining_engine_graph_budget() {
+    let limit = 256 << 20;
+    assert_eq!(
+        local_decode_budget::graph_allowance(limit, true),
+        limit - local_decode_budget::STORAGE_BYTES - local_decode_budget::POSITION_HISTORY_BYTES
+    );
     let mut state = snapshot();
     state
         .observation

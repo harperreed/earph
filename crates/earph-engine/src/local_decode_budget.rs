@@ -1,6 +1,11 @@
 // ABOUTME: Reserves bounded storage for simultaneous local PCM decoding and graph preparation.
 // ABOUTME: Keeps stalled file work charged until its owning decoder thread exits.
-use earph_core::{EngineError, ErrorCode, audio::MemoryBudget};
+use earph_core::{
+    EngineError, ErrorCode,
+    audio::MemoryBudget,
+    queue::{LocalQueue, QueueEntry},
+};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(crate) const PACKETS: usize = 3;
@@ -11,6 +16,16 @@ pub(crate) const STACK_BYTES: usize = 1024 * 1024;
 const DECODE_WORK_BYTES: usize = 4 * 1024 * 1024;
 const LANE_BYTES: usize = PACKETS * PACKET_BYTES + STACK_BYTES + DECODE_WORK_BYTES;
 pub(crate) const STORAGE_BYTES: u64 = (2 * LANE_BYTES) as u64;
+/// Maps the consumed output cursor to a local entry. Source and graph admission share its layout.
+pub(crate) struct PositionSpan {
+    pub entry: Arc<QueueEntry>,
+    pub start: u64,
+    pub source_start: u64,
+    pub end: u64,
+}
+pub(crate) const POSITION_HISTORY_BYTES: u64 =
+    (LocalQueue::MAX_ENTRIES * size_of::<PositionSpan>()) as u64;
+
 static LIVE_LANES: AtomicUsize = AtomicUsize::new(0);
 pub(crate) struct LaneBudget;
 impl LaneBudget {
@@ -43,5 +58,8 @@ pub(crate) fn graph_allowance(engine_limit: u64, local_pcm: bool) -> u64 {
     let lanes = LIVE_LANES
         .load(Ordering::Acquire)
         .max(if local_pcm { 2 } else { 0 });
-    engine_limit.saturating_sub((lanes as u64).saturating_mul(LANE_BYTES as u64))
+    let history = if local_pcm { POSITION_HISTORY_BYTES } else { 0 };
+    engine_limit
+        .saturating_sub(history)
+        .saturating_sub((lanes as u64).saturating_mul(LANE_BYTES as u64))
 }
