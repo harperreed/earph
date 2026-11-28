@@ -52,5 +52,36 @@
     "accurate_ocr": "On the frozen build the standard test helper tried accurate Vision revisions 3 and 2. macOS failed both during model setup. A check with the same static pixels confirmed that failure. A private test helper used supported accurate revision 1 with the same view assertions.",
     "physical_output": false,
     "public_scope": "The exercise did not measure physical DAC response, physical delivery, or total wire traffic."
+  },
+  "saved_profile_switch": {
+    "profiles": [
+      {
+        "name": "Aster Mix",
+        "revision": 1,
+        "profile_sha256": "6316a7b6603beb86feb48ac5be7e9600a12f4f29593b159b350aa4a99e54d63a",
+        "graph_sha256": "19b41ba2de32b7deab3007acfb001a7aadc1944f75b964bc22ff03f17c38b3dc",
+        "graph_epoch": 1,
+        "muted_on_apply": true,
+        "resumed_frames": 10432
+      },
+      {
+        "name": "Cedar Mix",
+        "revision": 1,
+        "profile_sha256": "1a8e667d7cc47823ca87804154dd8e22845ce32c6486d461c22f151f83a382e7",
+        "graph_sha256": "39cf9d4a3fabedddc0264b56955559f134a3f0fbcc44e7ee30c022894ee4db8f",
+        "graph_epoch": 2,
+        "muted_on_apply": true,
+        "resumed_frames": 10944
+      }
+    ],
+    "same_local_session_and_track": true,
+    "resumed_each_after_one_output_choice_and_play": true,
+    "procedure": [
+      "Start one 48 kHz stereo local track on the private virtual output. Use the listener\u2019s Profiles sheet to import two generated AutoEq files and save both named profiles before applying either.",
+      "Select Aster Mix in the native table. Choose Get Selected Profile, Load Saved Draft, Review Actual Imported Correction, Prepare Selected Profile, Apply Prepared Profile, then Inspect Graph.",
+      "Return to the listener, select the same virtual output and press Play. Repeat the same controls for the saved Cedar Mix row."
+    ],
+    "fixture": "The test supplied the synthetic files and draft names through native intake and draft bindings. It selected saved rows in the native table and clicked the labeled controls. The owner reported the exact saved digest and active graph after each Apply.",
+    "input": "Generated silent stereo PCM exercised the local route. The separate Music Assistant test used a generated tone."
   }
 }
