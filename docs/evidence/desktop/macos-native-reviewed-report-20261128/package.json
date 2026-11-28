@@ -1,0 +1,64 @@
+{
+  "product_commit": "f60fe1dde03a697f20ff3a5eb0961567ad0f8e3f",
+  "verified_utc": "2026-11-28T03:16:45.309634+00:00",
+  "package": {
+    "file": "Earph-Native-macOS-arm64-9682e6c8.zip",
+    "bytes": 59015583,
+    "sha256": "9682e6c87216a85314f041ba93812e607d77006610eea2474fcfa13fe4adcbf4",
+    "architecture": "arm64",
+    "minimum_macos": "26.0",
+    "tested_macos": "27.2.1",
+    "signature": "ad hoc",
+    "extracted_signatures_verified": true,
+    "extracted_engine_verified": true
+  },
+  "native_suites_passed": [
+    "listener-timeline",
+    "listener-actions",
+    "listener-view",
+    "listener-signal",
+    "listener-playback"
+  ],
+  "empty_launch": {
+    "selected_system_default": true,
+    "queue_entries": 0,
+    "transport": "idle",
+    "muted": true,
+    "app_and_child_exited": true
+  },
+  "reviewed_export": {
+    "menu": "File → Export Diagnostic Report…",
+    "option": "Include a playback test result",
+    "attachment_initially_selected": false,
+    "fixture_frames": 1031,
+    "captured_frames": 1031,
+    "reviewed_bytes": 4492,
+    "export_matched_review": true,
+    "next_export_initially_selected": false
+  },
+  "recipient_playback": {
+    "route": "virtual Core Audio",
+    "actions": [
+      "add folder",
+      "choose output",
+      "play",
+      "set volume to -42.5 dB",
+      "seek",
+      "pause",
+      "resume",
+      "next",
+      "stop",
+      "remove nonplaying row; both audio files retained"
+    ],
+    "playlist_restored_muted": true,
+    "profiles_and_reconnect_passed": true,
+    "signal_view_passed": true,
+    "first_pause": "Request Uncertain",
+    "unchanged_zip_rerun": "passed",
+    "reason_for_first_result": "unknown"
+  },
+  "limits": [
+    "The recipient playback run used a virtual output.",
+    "Developer ID signing and notarization remain open."
+  ]
+}
