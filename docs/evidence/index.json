@@ -1292,6 +1292,10 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/graph-fixture-results.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/graph-replay-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "DSP-02": [
@@ -1381,6 +1385,10 @@
       },
       {
         "record": "docs/evidence/dsp/offline-20261124/branch-alignment.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/graph-replay-20261128/qualification.json",
         "scope": "complete"
       }
     ],
@@ -4160,6 +4168,10 @@
       {
         "record": "docs/evidence/dsp/offline-20261124/graph-fixture-results.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/graph-replay-20261128/qualification.json",
+        "scope": "complete"
       }
     ],
     "AC-25": [
@@ -4207,6 +4219,10 @@
     "AC-28": [
       {
         "record": "docs/evidence/dsp/offline-20261124/branch-alignment.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/dsp/graph-replay-20261128/qualification.json",
         "scope": "complete"
       }
     ],

@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "evidence_id": "graph-compiler-and-branch-alignment-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "DSP-01",
+    "DSP-04"
+  ],
+  "requirements": {
+    "DSP-01": "pass",
+    "DSP-04": "pass"
+  },
+  "acceptance_ids": [
+    "AC-24",
+    "AC-28"
+  ],
+  "acceptance": {
+    "AC-24": "pass",
+    "AC-28": "pass"
+  },
+  "commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+  "source_dirty": false,
+  "build_id": "058ae90bbba5bfa393007f3ed7406edac2f17d6d7456af85b378ffcf27c81cd4",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph 0.1.0 with the original offline graph harnesses and v26.13.1",
+  "command": [
+    "node align.mjs graph.json <earph-engine> alignment",
+    "node compiler-fixtures.mjs <earph-engine> .",
+    "EARPH_DSP_FIXTURE_DIR=<fresh directory> compiler-cases --exact documents_roundtrip_and_unsupported_features_reject"
+  ],
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Offline signed 16-bit PCM file",
+    "device_identity": "Generated stereo impulse",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "fe97f1729dd54f7d2c9be8f346717a7d4300520e8550a0de8ad30d589358699a",
+    "449540cff4035638c82baae2f662702caab1e1c5f7653fed8dbf54c047430a14"
+  ],
+  "graph_sha256": "a86cff3c968c2bba328062faf3e7f285cc2c1122e05bcaffbde0bdd74abe80d3",
+  "started_at": "2026-11-28T00:23:39.607946342Z",
+  "finished_at": "2026-11-28T00:28:14.970856473Z",
+  "expected_result": "Reordering the graph preserves the execution plan and samples. A channel matrix changes the impulse as specified. Invalid graphs identify the rejected element. Merge inputs align at the requested integer frame. Unsupported fractional delays reject before output.",
+  "observed_result": {
+    "same_graph_and_capture_after_reordering": true,
+    "schedule": [
+      "in",
+      "dry",
+      "slow",
+      "sum",
+      "out"
+    ],
+    "input_impulse": [
+      4096,
+      -2048
+    ],
+    "aligned_impulse": [
+      8192,
+      -4096
+    ],
+    "aligned_frames": [
+      3,
+      5
+    ],
+    "rendered_frame_counts": [
+      11,
+      13
+    ],
+    "channel_swap_sum_at_frame_3": [
+      2048,
+      2048
+    ],
+    "plan_buffer_bytes": 5216,
+    "rejected_graphs": {
+      "cycle": {
+        "code": "GRAPH_INVALID",
+        "message": "graph contains a cycle",
+        "node": "dry",
+        "edge": null
+      },
+      "domain": {
+        "code": "CAPABILITY_UNSUPPORTED",
+        "message": "DSD graph processing is unsupported",
+        "node": "dry",
+        "edge": null
+      },
+      "excessive": {
+        "code": "RESOURCE_BUDGET_EXCEEDED",
+        "message": "graph resource budget exceeded",
+        "node": "slow",
+        "edge": null
+      },
+      "unsupported": {
+        "code": "ASSET_INVALID",
+        "message": "invalid explicit offline render arguments or graph",
+        "collection": "nodes",
+        "index": 1
+      }
+    },
+    "fractional_delay": {
+      "delay_frames": 0.5,
+      "status": "fail",
+      "exit": 1,
+      "error": {
+        "domain": "engine",
+        "detail": {
+          "code": "ASSET_INVALID",
+          "message": "invalid explicit offline render arguments or graph",
+          "collection": "nodes",
+          "index": 2
+        }
+      },
+      "capture_bytes": 0
+    }
+  },
+  "related_owner_check": {
+    "source_commit": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+    "command": "cargo test -p earph-engine --test service_playback executable_paused_graph_swap_publishes_the_installed_observation",
+    "actual_invocation": "Filtered here from the serialized workspace run; the canonical suite executed the entire service_playback target.",
+    "result": "The private paused and muted owner committed a three-frame delay, then a seven-frame delay. The active graph and each new graph epoch matched the committed preview.",
+    "workspace_log_sha256": "4b82636417d75b37339a2427dfcb67c0fc86cd1c26b5c874167a47e5a0417fd4",
+    "complete_suite_result": "Failed a separate Sendspin starvation timing assertion. All six tests extracted into selected-tests.txt passed."
+  },
+  "compiler_test_sha256": "2e613738d8de286dc620b38e386740f90bffc042ae91e070f7362f5e0cd16c03",
+  "artifacts": [
+    {
+      "path": "graph-measurements.zip",
+      "bytes": 20580,
+      "sha256": "773287458f509adbc15b44f566d744ca71c4c5e69930e68f241ff9bad8740fbc"
+    }
+  ],
+  "limitations": [
+    "The check measures integer sample alignment. Filter phase, acoustic delay and DAC behavior require other measurements."
+  ]
+}
