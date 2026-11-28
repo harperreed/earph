@@ -20,7 +20,7 @@ const EXPIRED: &str = "The pairing code expired. Pair again to get another code.
 #[derive(Clone, PartialEq, uniffi::Enum)]
 pub enum PairingDisplay {
     Waiting,
-    Code { digits: String },
+    Code { formatted: String },
     Finishing,
     Paired { server_key: String },
     Failed { message: String },
@@ -139,7 +139,9 @@ impl Attempt {
                 && (1..=120).contains(&expires_in_seconds) =>
             {
                 self.expires = Some(now + Duration::from_secs(expires_in_seconds));
-                self.display = PairingDisplay::Code { digits: code };
+                self.display = PairingDisplay::Code {
+                    formatted: format!("{}-{}", &code[..3], &code[3..]),
+                };
             }
             Event::Clear if matches!(self.display, PairingDisplay::Code { .. }) => {
                 self.expires = None;
@@ -325,7 +327,7 @@ printf '%s\n' '{"event":"failed","reason":"connection_failed"}'"#,
         );
         until(
             &session,
-            |state| matches!(state, PairingDisplay::Code { digits } if digits == "000000"),
+            |state| matches!(state, PairingDisplay::Code { formatted } if formatted == "000-000"),
         );
         session.cancel();
         until(&session, |state| matches!(state, PairingDisplay::Canceled));

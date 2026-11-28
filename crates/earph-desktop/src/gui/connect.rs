@@ -160,9 +160,9 @@ fn paired_server(ui: &mut egui::Ui, app: &mut GuiApp) {
             PairingDisplay::Waiting => {
                 ui.label("Open Earph’s player setup in Music Assistant to get your code.");
             }
-            PairingDisplay::Code { digits } => {
+            PairingDisplay::Code { formatted } => {
                 ui.label("Enter this one-time code in Music Assistant’s player setup.");
-                ui.monospace(digits);
+                ui.monospace(formatted);
             }
             PairingDisplay::Finishing => {
                 ui.label("Saving the paired server…");
