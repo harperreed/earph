@@ -419,7 +419,7 @@ fn diagnostic_inspection_rejects_corrupt_extra_and_linked_objects_without_repair
                     .as_nanos()
             ));
             fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
-            root
+            fs::canonicalize(root).unwrap()
         } else {
             root()
         };
