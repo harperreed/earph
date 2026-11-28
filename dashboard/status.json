@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T02:35:17.304Z",
-  "headline": "The Mac listener can import a correction for your selected output while music plays.",
-  "focus": "The new Mac download uses the output you chose for each new profile. If a track fails, the player shows the audio engine’s reason. The full Linux test suite is running.",
+  "updated_at": "2026-11-28T02:43:34.751Z",
+  "headline": "Earph Native can reconnect and restore your playlist if its audio engine exits.",
+  "focus": "The Mac preview shows why a file failed and lets you play another track. If the audio engine exits, click Reconnect to restore the playlist. The release count is 36/59 requirements and 24/41 scenarios.",
   "summary": "The release verifier and catalog now agree on 36/59 requirements and 24/41 scenarios. The previous scenario count was 25. The server converted the source before sending it, so a format change on the Sendspin connection still needs a test.",
   "task_states": {
     "T01": "done",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and release checks",
-      "detail": "Mac download b0bd25ca passed startup, playback and Signal checks on Apple Silicon. A virtual-output test imported an AutoEq correction during playback. Apply muted the output. Choosing the same device and pressing Play resumed the same track with the correction active."
+      "detail": "Build 307a3d7b passed startup, profile save, playback, Signal and Reconnect checks. The listener restored three tracks paused and muted. New profiles use the selected output. After applying a correction, choose that output and press Play."
     },
     {
       "title": "The compact player passed its first-listen checks",
