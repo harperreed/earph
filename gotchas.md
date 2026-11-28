@@ -6,6 +6,8 @@
 
 - If Clippy cannot find a type present in the checked source, check whether the target directory served another revision.
   Clippy once resolved older `earph-core` metadata and reported a missing `DriverGainLevels` type.
+  A renderer test also relinked against another worktree's library and omitted the new diagnostic from its binary.
+  When sharing a target, serialize builds and refresh changed Rust source timestamps before rebuilding an older checkout.
   Preserve the failed log. Retry in a fresh target. The same source passed workspace Clippy there.
 
 - Core Audio System uses AudioQueue conversion; DirectHardware keeps strict HAL format and callback requirements.
