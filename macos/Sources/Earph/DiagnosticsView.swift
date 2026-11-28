@@ -99,6 +99,9 @@ struct SignalPathView: View {
                 LabeledContent("Graph destination", value: formats.destination)
                 LabeledContent("Observed output client", value: formats.client)
                 LabeledContent("Observed device", value: formats.device)
+                if SignalPathFormats.reportsClipping(read) {
+                    Label("Clipping detected in this reading", systemImage: "exclamationmark.triangle")
+                }
                 Divider()
                 Text("Conversion reasons").font(.headline)
                 if let status = compiled.conversionStatus { Text(status) }

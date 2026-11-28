@@ -38,7 +38,8 @@ struct ListenerSignalSummary {
         case nil: source = "No active source"
         default: source = "Unknown source"
         }
-        if !active { processing = "No active processing reading" }
+        let stepsDescription: String
+        if !active { stepsDescription = "No active processing reading" }
         else if resolved != .null {
             let names = ["peq": "Equalizer", "convolution": "FIR filter", "src": "Sample-rate conversion",
                          "delay": "Delay", "gain": "Gain", "matrix": "Channel mix", "sum": "Mix",
@@ -49,10 +50,23 @@ struct ListenerSignalSummary {
             let timing = resolved["timing"]
             let delay = timing["kind"].string == "same_rate" ? timing["latency_frames"].uint : nil
             let timingText = delay.map { "Calculated delay: \($0) frames" } ?? "Total graph delay unknown"
-            processing = [steps.isEmpty ? "No graph transformations listed" : steps.joined(separator: " → "), timingText].joined(separator: "\n")
+            stepsDescription = [steps.isEmpty ? "No graph transformations listed" : steps.joined(separator: " → "), timingText].joined(separator: "\n")
         } else {
-            processing = requested["graph_configured"] == .bool(false) ? "No DSP graph configured" : "Compiled processing unknown"
+            stepsDescription = requested["graph_configured"] == .bool(false) ? "No DSP graph configured" : "Compiled processing unknown"
         }
+        let clipped: Bool
+        if kind == "sendspin" {
+            let stream = state["sendspin_playback"]
+            let filter = stream["processing"]
+            clipped = sendspin != nil && stream["phase"].string == "streaming"
+                && filter["graph_epoch"].uint != nil && filter["graph_epoch"] == state["graph_epoch"]
+                && (filter["saturation_count"].uint ?? 0) > 0
+        } else {
+            let sample = kind == "http_flac" ? state["network_playback"] : state["playback"]
+            clipped = active && hasLiveObservation && (sample["processing"]["saturation_count"].uint.map { $0 > 0 }
+                ?? SignalPathFormats.reportsClipping(read))
+        }
+        processing = clipped ? stepsDescription + "\nClipping detected" : stepsDescription
         if !active { output = "No active output reading" }
         else if let sendspin { output = "Output stream · \(sendspin.output)" }
         else if let name = backend["backend"].string {
