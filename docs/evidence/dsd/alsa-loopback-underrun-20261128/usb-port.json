@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "pass",
+  "scope": "Linux silent DoP route identification on two emulated USB ports",
+  "product_commit": "dc0884bc3c34b4c7f6fe7c3e29ff759617cb3f6b",
+  "requirement_ids": [
+    "PLAY-07"
+  ],
+  "acceptance_ids": [
+    "AC-13"
+  ],
+  "regression": {
+    "base_commit": "6911439c754e3c8f94379497a59da28bf1384b0d",
+    "outcome": "Direct PCM returned a digest. Direct DoP returned null on the same port.",
+    "guest_serial_sha256": "8a685bb20cf31c160fc1253d2deffc8cf8cc2d372d849b1984b33b0832422338"
+  },
+  "guest": {
+    "kernel": "Ubuntu 7.0.0-44-generic x86_64",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs_sha256": "0ca92fcfa6051b4369fa9f3f2472de2763c1b94c5c6ab756a5867454ba204f36",
+    "worker_test_sha256": "201897c13414b500df691188f4bd95802b5ae27f954cb24a304e442f382f022f",
+    "guest_serial_sha256": "ce1af55f39cd5c3fb7c127c1f1c51cf8469643693bc820f7896a3a7cb192efef",
+    "setup": "USB Audio Class 2 via the in-guest usbip-vudc and vhci-hcd kernel modules. The guest has loopback networking only, no host sound and no host filesystem mounts."
+  },
+  "procedure": [
+    "Create a stereo USB audio gadget offering S24_3LE at 176400 Hz. Attach it on port 1.",
+    "Open and stop the native PCM stream. Open and stop the typed DoP stream through both System and DirectHardware. Check zero accepted frames and the prepared native stream status.",
+    "Detach that gadget. Attach a second device on port 1, then reattach the original gadget on port 2. Repeat all three silent opens and compare against port 1."
+  ],
+  "observed": [
+    {
+      "carrier_rate_hz": 176400,
+      "direct_identity_sha256": "08f622413af6dce144d90cc071a1da7d6972a45c78884330691868d034c56ea5",
+      "kernel_state": "PREPARED",
+      "payload_preservation": "unverified",
+      "submitted_frames": 0,
+      "system_identity": null,
+      "usb_port": 1
+    },
+    {
+      "carrier_rate_hz": 176400,
+      "direct_identity_sha256": "b307788140c9651b72f736251c403406b98e081682b66a52943f33c5bf5ff566",
+      "kernel_state": "PREPARED",
+      "payload_preservation": "unverified",
+      "submitted_frames": 0,
+      "system_identity": null,
+      "usb_port": 2
+    }
+  ],
+  "replay": {
+    "command": "qualify PRODUCT_COMMIT GUEST_KERNEL NEW_OUTPUT_DIR --usb-identity",
+    "script_sha256": "0435fb1d9b93f28ea8425bfc24286ada79b6bbe3c3b987219d42ba829eb3d98d"
+  },
+  "limits": "Identifies the opened device and port. The gadget received no carrier and remains unqualified for DSD playback. A physical DAC, public submission, Core Audio carriage and mixed-domain playback remain open."
+}
