@@ -1,0 +1,89 @@
+{
+  "source_commit": "324292aa47d352e860e054bd3208f5fc8fcf6298",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for the audio budget, direct-output guidance, callback and desktop receipt fixes.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 0,
+  "started_utc": "2026-11-28T06:46:27Z",
+  "finished_utc": "2026-11-28T07:07:29Z",
+  "original_log_sha256": "7c7b91a742919e69a9b7e38f8dda9fcde461abca96a0c7656bbdb93b4788f3ed",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2468,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 31,
+    "discarded_metadata_lifetime": "pass",
+    "standalone_tagged_track_playback": "pass",
+    "muted_desktop_profile_after_busy_replay": "pass",
+    "sendspin_command_line_cases_passed": 26,
+    "busy_direct_output_guidance": "pass"
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1171,
+      "records": 454,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "52d99772aba1e9d2d68dcc00a2ddb8bc2ff79beee327cdfb1efd62473de4f9f5",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 14.76,
+        "serial_sha256": "ef74b17a3b860d6bf99ebdb429a8defe21ef8663a7b65e8757a6377df87712b3"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 30.35,
+        "serial_sha256": "a3844f36abccd487bf76b46fd8f174dba67d49e44e97015c4087a86804df40e0"
+      }
+    }
+  },
+  "public_mixed_queue": {
+    "scope": "A new standalone Linux owner played the four-track generated queue for each fidelity policy. Both runs used a private ALSA output.",
+    "log_sha256": "db9995fedd6e2362039c61e4f85cc0bc8b02df7ce08f14bc2ea6504a91c73bc3",
+    "engine_sha256": "f47c5ab8c9ea3b20b3415a325bdb0e35742d802c6a60740ec134d3748cde9b72",
+    "runs": [
+      {
+        "policy": "strict_preservation",
+        "blocked_reopen_ms": 125.98,
+        "captured_pcm_bytes": [
+          2308,
+          96062,
+          4124
+        ],
+        "dsd_output_created": false,
+        "unmute_refusal": "SAFETY_POLICY_BLOCKED"
+      },
+      {
+        "policy": "compatible_conversion",
+        "blocked_reopen_ms": 124.811,
+        "captured_pcm_bytes": [
+          2308,
+          96062,
+          4124
+        ],
+        "dsd_output_created": false,
+        "unmute_refusal": "SAFETY_POLICY_BLOCKED"
+      }
+    ]
+  }
+}
