@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "evidence_id": "macos-listener-import-and-activate-correction-20261128",
+  "date_utc": "2026-11-28",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "status": "partial",
+  "scope_status": "pass",
+  "scope": "Import an AutoEq correction while a local track plays. Activate the saved profile and resume through the native listener.",
+  "product_commit": "c8acb0c67bae929425ea0243b621a86d725bdf43",
+  "environment": {
+    "os": "macOS 27.2.1",
+    "architecture": "arm64",
+    "output": "Verified idle phoaudio virtual Core Audio output at 48 kHz",
+    "physical_output": false,
+    "source": "Generated 48 kHz stereo signed 16-bit silence"
+  },
+  "binaries": {
+    "engine_package_commit": "97d1523d5e231a08018f0fa671b8933b004b8ed4",
+    "signed_recipient_engine_sha256": "209c55a2af42134f5466141c5f61936ee4f526c8535f7bc4c24164cc1dae4a56",
+    "bridge_static_library_sha256": "7f79445d73e43baa98cf3e43f4e89c72c0ce394fe15ea54b4618c5921fd942bd",
+    "capture_program_sha256": "8d5beeafef3eee895d56e0e2ff9631fef26fc11b5b324f99f6ef98e58788e001"
+  },
+  "regression": "The fresh profile used device mac-output while the listener used player-output. The live native test failed its saved-output assertion before the fix and passed afterward.",
+  "procedure": [
+    "On a Mac with an idle virtual output, open the listener in a fresh private runtime. Load a stereo PCM file. Choose the virtual output, then press Play.",
+    "Open Profiles. Name the draft Aster Mix and enter aster-mix for its ID. In Correction, select an AutoEq text file and supply owned-autoeq.txt.",
+    "Press Preview Source and Import as New Profile. Check that the same session is playing.",
+    "Press Refresh Profiles and select the saved Aster Mix row. Press Get Selected Profile and Load Saved Draft.",
+    "Press Review Actual Imported Correction, Prepare Selected Profile and Apply Prepared Profile. Inspect Graph to see the active graph.",
+    "Press Done. Open Output, click the same virtual device once, dismiss Output and press Play."
+  ],
+  "observed_result": [
+    "The owner returned the stored revision and source digest. Import kept the same track playing.",
+    "Apply advanced the graph and stream epochs from zero to one. The owner held output muted and cleared consent.",
+    "Inspect Graph returned the prepared hash and the compiled gain and peaking filter.",
+    "One click on the device restored consent. Pressing Play resumed the same track in the same session with 10240 submitted frames.",
+    "The test owner closed. Core Audio reported an idle virtual device after exit."
+  ],
+  "automation_scope": [
+    "The test rendered the ordinary SwiftUI listener in owned windows. It supplied the track, correction source and profile name through their native intake and draft bindings.",
+    "The test selected the profile through its native AppKit table. It clicked the visible preview, import, prepare, apply and graph controls.",
+    "The initial device choice used the listener row action. The post-Apply choice used a click on the scrolled, visible row of the native Output picker.",
+    "The focused regression runs in ListenerActionsTests.swift during scripts/build-macos-desktop --listener --check. Set EARPH_TEST_VIRTUAL_UID to an idle virtual output to exercise the selected route."
+  ],
+  "artifacts": [
+    {
+      "path": "owned-autoeq.txt",
+      "sha256": "b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+      "bytes": 63
+    },
+    {
+      "path": "owner-observations.json",
+      "sha256": "1c649f91139736e232da1aabe712545910fb71836cb620f3699fdd627e1cc096",
+      "bytes": 2729
+    },
+    {
+      "path": "saved-profile.png",
+      "sha256": "add77abb337686046deabd3cb137e6306eef12f64194816f9816d6af04b7af87",
+      "bytes": 33651
+    }
+  ],
+  "limits": [
+    "The native test linked the candidate views and used a signed recipient engine. Finder launch of the candidate bundle belongs to the separate delivery check.",
+    "The input was silent. Submitted frames and the active graph establish digital playback state. Acoustic output and independent measurement of the filter response were outside this run.",
+    "Network source switching and the full operator recovery journey remain separate acceptance work."
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "local_track": {
+    "channels": "stereo",
+    "representation": "signed16",
+    "sample_rate_hz": 48000
+  },
+  "before_apply": {
+    "graph_epoch": 0,
+    "transport": "playing",
+    "output_consented": true,
+    "muted": false,
+    "submitted_frames": 19456,
+    "stream_epoch": 0
+  },
+  "after_apply": {
+    "graph_epoch": 1,
+    "transport": "buffering",
+    "output_consented": false,
+    "muted": true,
+    "submitted_frames": 0,
+    "stream_epoch": 1
+  },
+  "same_session_and_track": true,
+  "saved_profile": {
+    "name": "Aster Mix",
+    "reference": {
+      "id": "aster-mix",
+      "profile_sha256": "6316a7b6603beb86feb48ac5be7e9600a12f4f29593b159b350aa4a99e54d63a",
+      "revision": 1
+    },
+    "route": {
+      "backend": "core_audio",
+      "device_id": "player-output",
+      "manual_setup": null,
+      "route": "system"
+    }
+  },
+  "correction": {
+    "source": {
+      "format": "autoeq",
+      "sha256": "b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+      "bytes": 63,
+      "application_version": null
+    },
+    "object_sha256": "48a2d6257c2fbf9f8e7b6699f28410517e8b61a5ce08e1074d83021f61b5b9bb",
+    "preamp_db": -6.0,
+    "filters": [
+      {
+        "name": "1",
+        "description": null,
+        "filter": {
+          "kind": "peaking",
+          "frequency_hz": 1000.0,
+          "gain_db": -6.0,
+          "q": 1.0
+        }
+      }
+    ]
+  },
+  "authored_graph_sha256": "3d596bf1c12c22f87f3102e326faebf646bda536a416803936b4689fcf43170b",
+  "prepared_and_active_graph_sha256": "19b41ba2de32b7deab3007acfb001a7aadc1944f75b964bc22ff03f17c38b3dc",
+  "active_transformations": [
+    {
+      "kind": "integer_to_float64"
+    },
+    {
+      "kind": "kernel",
+      "transformation": {
+        "kind": "gain",
+        "node": "preamp"
+      }
+    },
+    {
+      "kind": "kernel",
+      "transformation": {
+        "kind": "peq",
+        "node": "filter-0"
+      }
+    },
+    {
+      "kind": "kernel",
+      "transformation": {
+        "frames": 310,
+        "kind": "bounded_iir_truncation",
+        "node": "filter-0"
+      }
+    },
+    {
+      "kind": "software_volume"
+    },
+    {
+      "kind": "quantization",
+      "policy": "round_ties_away_saturate_no_dither"
+    },
+    {
+      "client_representation": "float32",
+      "kind": "backend_adapter_conversion"
+    }
+  ],
+  "after_output_choice": {
+    "graph_epoch": 1,
+    "transport": "buffering",
+    "output_consented": true,
+    "muted": true,
+    "submitted_frames": 0,
+    "stream_epoch": 1
+  },
+  "corrected_playback": {
+    "graph_epoch": 1,
+    "transport": "playing",
+    "output_consented": true,
+    "muted": false,
+    "submitted_frames": 10240,
+    "stream_epoch": 1
+  },
+  "resumed_same_session": true
+}
