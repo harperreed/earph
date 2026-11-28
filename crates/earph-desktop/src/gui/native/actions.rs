@@ -88,6 +88,12 @@ pub(super) enum NativeAction {
         basis_token: String,
         command: Command,
     },
+    DiagnosticPlaybackTest {
+        owner: OwnerId,
+        selection_revision: u64,
+        enabled: bool,
+        path: Option<String>,
+    },
     DiagnosticDestination {
         directory: String,
     },
@@ -341,6 +347,28 @@ impl NativeState {
                 basis: self.basis(&basis_token, false)?.state,
                 command,
             },
+            NativeAction::DiagnosticPlaybackTest {
+                owner,
+                selection_revision,
+                enabled,
+                path,
+            } => {
+                let selected = &self.controller.diagnostics;
+                if self
+                    .controller
+                    .state()
+                    .and_then(|state| state.owner_id.as_ref())
+                    != Some(&owner)
+                    || !self.controller.connected()
+                    || selected.selection_revision != selection_revision
+                    || (path.is_some() && (!enabled || !selected.include_playback_test))
+                {
+                    return Err(invalid(
+                        "The player or playback test selection changed. Choose the file again.",
+                    ));
+                }
+                UiIntent::DiagnosticPlaybackTest { enabled, path }
+            }
             NativeAction::DiagnosticDestination { directory } => {
                 UiIntent::DiagnosticDestination(directory)
             }

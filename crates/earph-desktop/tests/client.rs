@@ -234,7 +234,9 @@ fn pending_diagnostic_export() -> (
     let preview = Request::diagnostic_query(
         RequestId::new("preview").unwrap(),
         &state,
-        Command::DiagnosticsPreview {},
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
     )
     .unwrap();
     let Some(QueryResult::DiagnosticPreview(preview)) =

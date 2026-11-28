@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "evidence_id": "reviewed-playback-test-export-linux-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "OBS-04"
+  ],
+  "acceptance_ids": [],
+  "requirements": {
+    "OBS-04": "partial"
+  },
+  "scope": "A real offline PCM render and a private Linux owner with no active graph or audio output.",
+  "engine_sha256": "ee5cad8c57bee78a1652737a4bafc68c991d93ce5c5737d2c1377856486ab865",
+  "harness_sha256": "63c4c0b51df98e89a194550ea01712dfd3aec1037205d47fd7677da907738000",
+  "observed": {
+    "status": "pass",
+    "default_attachment": false,
+    "selected_outcome": {
+      "failed": "OUTPUT_FAULT"
+    },
+    "output_frames": 7,
+    "fixture_sha256": "8b4a544837a1a0280fa8a7c82865c27a1064b3cc6281fda0753566b9bb104a87",
+    "capture_sha256": "40a1ed73b46030c8d7e88682078c5ab1ae5a2e524e066e8c8743c484de0e21e5",
+    "harness_inputs_sha256": "04f8a5758798c97cef0b2c14c2aa939ac4d0b78fe01c7d6f25bfccbc06a27815",
+    "export_sha256": "97db0451d59a291fead065797d507e51dcf296623cd0d904bb118746807c9d4d",
+    "export_bytes": 3998,
+    "stale_review_refused": true,
+    "removed_attachment": true
+  },
+  "limits": "The test ran against a virtual PCM sink. The result omits the fixture and capture bytes. It makes no claim about an active listening graph or a physical output."
+}

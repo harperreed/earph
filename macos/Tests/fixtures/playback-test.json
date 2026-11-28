@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "offline_pcm_render",
+  "harness_inputs_sha256": "04f8a5758798c97cef0b2c14c2aa939ac4d0b78fe01c7d6f25bfccbc06a27815",
+  "fixture_sha256": "afa3e001db26121b60c689745479f99edd67a8cac0a9738d9b985cfce2cd3ae4",
+  "fault_schedule_sha256": "26080d7dc8f4108a369962ecad1d2e29941a991af68beb415067eae1dc1de6f8",
+  "format": {
+    "sample_rate_hz": 44100,
+    "channels": "mono",
+    "representation": "signed16"
+  },
+  "block_frames": 64,
+  "fixture_frames": 1031,
+  "decoded_frames": 1031,
+  "output_frames": 1031,
+  "capture_sha256": "afa3e001db26121b60c689745479f99edd67a8cac0a9738d9b985cfce2cd3ae4",
+  "outcome": "passed"
+}

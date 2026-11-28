@@ -289,7 +289,7 @@ Use the [live catalog](../../requirements.json) for current status. The reconcil
 - OBS-03 passed. The Linux owner reported worker load, deadlines, clipping and backend depth during active sample-rate conversion. Submitted frames advanced from 128 to 13,440 under the same session and graph. AC-32 endurance remains open. [Playing metrics](../../evidence/diagnostics/active-pcm-metrics-linux-20261126.json)
 - The Linux workspace and two complete target reruns recorded 2,257 passing results and 23 ignored. Two custom Sendspin targets selected zero cases because they received the installer exclusions. On a shared desktop, pass the exclusions only to the installer package. [Linux release checks](../../evidence/release/integrated-lifecycle-and-profiles-linux-20261126.json)
 - The PCM worker can play its reserved compatible track while a queue edit holds the lock. All 195 frames reached the test output. Other worker locks, allocations and observer pressure still need qualification. [Queue contention test](../../evidence/foundation/compatible-queue-join-linux-20261126.json)
-- OBS-04 still needs a decision on including qualification records in diagnostic exports.
+- OBS-04 permits optional reviewed playback-test results in a local diagnostic export.
 - The Bluetooth skip result is pending. Continue software work independently. Signing, real-device timing and the legal review retain separate gates.
 - AC-23 passed. Reloading a saved profile preserved the original records. Changing the engine build or the ALSA library marked all three records stale. The private output emitted no extra frames until explicit unmute. Independent device measurement remains open for OUT-03. [Capability invalidation](../../evidence/output/profile-reload-20261126/invalidation-tests.json)
 - Doctor Biz approved independently measured capability records only for a reviewed capture tied to the exact device and route. Earph now retains the reviewed result and digests. The recording stays outside Earph. A real muted ALSA owner declined measurement and emitted zero bytes. Four Mac engine cases and a typed desktop-to-owner test passed with generated inputs. The named DAC and external digital return are still unmeasured. [Review workflow](../../evidence/output/reviewed-digital-capture-20261126.json) · [Combined release checks](../../evidence/release/integrated-reviewed-capture-linux-20261126.json)
@@ -394,9 +394,10 @@ Doctor Biz approved these boundaries on November 26, 2026.
 - If shutdown cannot report a failed DSD output close, retain the latest exact close record in the owner's private runtime directory. Preserve its identifiers, frame counts and native error for recovery.
 - Give the installer’s own `earph quit` helper five seconds. On timeout, stop and reap only that child. Report the timeout and leave the owner and installation untouched. Qualify the timeout in a disposable installation.
 
-## Open product decisions
+## Diagnostic exports
 
-- **Diagnostic exports.** Decide whether the caller can explicitly attach exact qualification results to a reviewed redacted export.
+Doctor Biz approved optional playback-test results on November 27, 2026. Start each export without an attachment. Show the exact report before export and write only the reviewed bytes to the selected local directory.
+A [local export test](../../evidence/diagnostics/reviewed-playback-test-linux-20261128.json) matched all 3,998 preview bytes and rejected the previous digest after the attachment changed.
 
 During playback on emulated DAC A, the kernel mapped the owner’s open PCM and the observer’s read-only mixer to the same USB device. Both channels reported −0.50 dB. Unplugging A invalidated its held controls. DAC B retained its levels with zero PCM opens. The ALSA adapter now reads the same two driver values on its open PCM. It returned unknown after unplug and submitted zero audio frames during the read. [Adapter and guest tests](../../evidence/safety/alsa-driver-gain-20261126/verification.json) [Kernel handles, levels and unplug](../../evidence/safety/open-pcm-mixer-20261126/verification.json)
 

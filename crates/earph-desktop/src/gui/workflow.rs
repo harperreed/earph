@@ -97,6 +97,10 @@ pub enum UiIntent {
         command: Command,
     },
     DiagnosticDestination(String),
+    DiagnosticPlaybackTest {
+        enabled: bool,
+        path: Option<String>,
+    },
     ReviewDiagnosticPreview,
     PreviewCorrection {
         basis: Arc<StateView>,
@@ -202,22 +206,26 @@ pub(super) struct ProfileViews {
 }
 enum FileWorker {
     Correction(CorrectionWorker),
+    PlaybackTest(LocalFileWorker<Box<earph_core::diagnostics::PlaybackTestResult>>),
     Package(LocalFileWorker<PackageRead>, Option<Command>),
 }
 enum FileResult {
     Correction(Result<CorrectionPreview, String>),
+    PlaybackTest(Result<Box<earph_core::diagnostics::PlaybackTestResult>, String>),
     Package(Result<PackageRead, String>, Option<Command>),
 }
 impl FileWorker {
     fn cancel(&self) {
         match self {
             Self::Correction(worker) => worker.cancel(),
+            Self::PlaybackTest(worker) => worker.cancel(),
             Self::Package(worker, _) => worker.cancel(),
         }
     }
     fn poll(&mut self) -> Option<FileResult> {
         match self {
             Self::Correction(worker) => worker.poll().map(FileResult::Correction),
+            Self::PlaybackTest(worker) => worker.poll().map(FileResult::PlaybackTest),
             Self::Package(worker, command) => worker
                 .poll()
                 .map(|result| FileResult::Package(result, command.take())),
@@ -867,6 +875,8 @@ impl GuiController {
         }
         self.local_status = "Local file worker retired".into();
         match result {
+            FileResult::PlaybackTest(Ok(result)) => self.diagnostics.playback_test = Some(result),
+            FileResult::PlaybackTest(Err(error)) => self.error = Some(error),
             FileResult::Correction(Ok(preview)) => {
                 self.local_preview = Some(CapturedCorrection {
                     basis: local.basis,
@@ -1331,6 +1341,20 @@ impl GuiController {
     pub fn diagnostic_read_available(&self) -> bool {
         self.foreground_available() && self.capabilities.is_some()
     }
+    pub fn diagnostic_preview_available(&self) -> bool {
+        self.diagnostics.preview_available()
+            && !self.model().records().iter().any(|record| {
+                !record.owner_changed
+                    && matches!(
+                        record.request.envelope().payload,
+                        Command::DiagnosticsExport { .. }
+                    )
+                    && matches!(
+                        record.presentation,
+                        Presentation::Queued | Presentation::Accepted | Presentation::Uncertain
+                    )
+            })
+    }
     pub fn diagnostic_signal_path(&self) -> Option<&earph_core::diagnostics::SignalPathRead> {
         self.diagnostics
             .signal_path
@@ -1742,6 +1766,43 @@ impl GuiController {
                 self.invalidate_packages();
                 Ok(())
             }
+            UiIntent::DiagnosticPlaybackTest { enabled, path } => {
+                self.diagnostics.select_playback_test(enabled);
+                self.cancel_unsent_diagnostic_export();
+                if matches!(
+                    self.waiting_edit,
+                    Some(Task::Diagnostic {
+                        command: Command::DiagnosticsPreview { .. },
+                        ..
+                    })
+                ) {
+                    self.waiting_edit = None;
+                }
+                if let Some(local) = self.local_work.as_mut()
+                    && matches!(local.worker, FileWorker::PlaybackTest(_))
+                {
+                    local.worker.cancel();
+                    local.canceled = true;
+                }
+                if enabled && let Some(path) = path {
+                    if self.local_work.is_some() {
+                        return Err("Wait for the current file read to finish, then choose the result again".into());
+                    }
+                    let basis = Arc::new(
+                        self.state()
+                            .cloned()
+                            .ok_or("Connect the player before choosing a playback test")?,
+                    );
+                    let worker = super::diagnostics::read_playback_test(path)?;
+                    self.local_work = Some(LocalWork {
+                        basis,
+                        draft_epoch: self.draft_epoch,
+                        worker: FileWorker::PlaybackTest(worker),
+                        canceled: false,
+                    });
+                }
+                Ok(())
+            }
             UiIntent::DiagnosticDestination(directory) => {
                 if self.diagnostics.set_destination(directory) {
                     self.cancel_unsent_diagnostic_export();
@@ -1808,7 +1869,18 @@ impl GuiController {
                 if matches!(command, Command::FixedArmingGet {}) {
                     self.diagnostics.clear_arming();
                 }
-                if matches!(command, Command::DiagnosticsPreview {}) {
+                if matches!(command, Command::DiagnosticsPreview { .. }) {
+                    if self.diagnostics.preview_command()? != command {
+                        return Err(
+                            "The selected playback test changed. Capture the preview again".into(),
+                        );
+                    }
+                    if !self.diagnostic_preview_available() {
+                        return Err(
+                            "Wait for the diagnostic export to finish or reconcile its receipt"
+                                .into(),
+                        );
+                    }
                     self.diagnostics.begin_preview();
                 }
                 let task = Task::Diagnostic {
@@ -2279,7 +2351,14 @@ impl GuiController {
             )
         }
         .map_err(|e| format!("{e:?}"))?;
+        let preview = matches!(
+            request.envelope().payload,
+            Command::DiagnosticsPreview { .. }
+        );
         let id = self.submit(request)?;
+        if preview {
+            self.diagnostics.pending_preview = Some(id.clone());
+        }
         self.pending = Some((id, task));
         Ok(())
     }
@@ -3287,6 +3366,8 @@ impl GuiController {
                     self.validate_prepared_action(&state, &command)?;
                 }
                 self.validate_diagnostic_export(&state, &command)?;
+                let consumes_playback_test = matches!(command, Command::DiagnosticsExport { .. })
+                    && self.diagnostics.include_playback_test;
                 let request = match session {
                     Some(session) => Request::start(mutation_id, &state, session, command),
                     None if command.is_diagnostic_artifact() => {
@@ -3297,6 +3378,9 @@ impl GuiController {
                 .map_err(|e| format!("{e:?}"))?;
                 let target_session = request.envelope().session_id.clone();
                 let id = self.submit(request)?;
+                if consumes_playback_test {
+                    self.diagnostics.select_playback_test(false);
+                }
                 if let Some(play) = play {
                     self.local_play_submitted(play, &state, id.clone(), target_session)?;
                 }
@@ -3350,6 +3434,11 @@ impl GuiController {
                     return Err("Diagnostic owner or zone changed before adoption".into());
                 }
                 if command.is_diagnostic() {
+                    if matches!(command, Command::DiagnosticsPreview { .. })
+                        && !self.diagnostics.finish_preview(request_id)
+                    {
+                        return Ok(());
+                    }
                     let result = receipt.result.ok_or("Diagnostic result unavailable")?;
                     let read_stages = !self.diagnostics.stage_read_unsupported
                         && matches!(command, Command::SignalPathGet {})

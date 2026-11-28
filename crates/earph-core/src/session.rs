@@ -1027,7 +1027,9 @@ impl Session {
                         .diagnostic_events(cursor.as_ref())
                         .ok()
                         .map(|read| QueryResult::Events(Arc::new(read))),
-                    Command::DiagnosticsPreview {} => self.diagnostic_preview_reply(&c.request_id),
+                    Command::DiagnosticsPreview { .. } => {
+                        self.diagnostic_preview_reply(&c.request_id)
+                    }
                     Command::DiagnosticsCancel { .. } => {
                         self.diagnostic_cancel_reply(&c.request_id)
                     }
@@ -1607,7 +1609,7 @@ impl Session {
                 | Command::MetricsGet {}
                 | Command::FixedArmingGet {}
                 | Command::EventsGet { .. }
-                | Command::DiagnosticsPreview {}
+                | Command::DiagnosticsPreview { .. }
                 | Command::DiagnosticsExport { .. }
                 | Command::DiagnosticsInspect { .. }
                 | Command::DiagnosticsCancel { .. }
@@ -1662,8 +1664,12 @@ impl Session {
             if let Command::EventsGet { cursor } = &command.payload {
                 self.diagnostic_events(cursor.as_ref())?;
             }
-            if matches!(command.payload, Command::DiagnosticsPreview {}) {
-                self.prepare_diagnostic_preview(&command.request_id, now_ns)?;
+            if let Command::DiagnosticsPreview { playback_test } = &command.payload {
+                self.prepare_diagnostic_preview(
+                    &command.request_id,
+                    now_ns,
+                    playback_test.as_deref(),
+                )?;
             }
             self.diagnostic_query(&command.payload)?;
             if matches!(

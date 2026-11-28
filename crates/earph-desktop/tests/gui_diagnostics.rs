@@ -91,7 +91,12 @@ fn action(gui: &mut GuiController, command: Command) {
     gui.handle(UiIntent::DiagnosticAction { basis, command });
 }
 fn capture(gui: &mut GuiController) -> Arc<PreviewRead> {
-    action(gui, Command::DiagnosticsPreview {});
+    action(
+        gui,
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
+    );
     until(gui, |gui| {
         gui.diagnostic_preview().is_some() && !gui.queue_edit_pending()
     });
@@ -608,7 +613,9 @@ fn owner_replaced_candidate_refusal_requires_a_new_explicit_capture_and_review()
     let external = earph_desktop::Request::diagnostic_query(
         RequestId::new(unique()).unwrap(),
         &owner.state(),
-        Command::DiagnosticsPreview {},
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
     )
     .unwrap();
     let earph_desktop::Reply::Receipt(reply) = owner.client().request(&external).unwrap() else {

@@ -361,7 +361,7 @@ mod tests {
             .with_diagnostic_os_release(OsRelease::parse("7.0.0-44-secret-kernel").unwrap())
             .unwrap();
         session
-            .prepare_diagnostic_preview(&RequestId::new("secret-request").unwrap(), 5)
+            .prepare_diagnostic_preview(&RequestId::new("secret-request").unwrap(), 5, None)
             .unwrap();
         let candidate = session.diagnostics.candidate.as_ref().unwrap();
         let bytes = candidate.read.report.bytes.to_lowercase();
@@ -719,6 +719,7 @@ impl Session {
         &mut self,
         id: &RequestId,
         now_ns: u64,
+        playback_test: Option<&PlaybackTestResult>,
     ) -> Result<(), EngineError> {
         if self
             .diagnostics
@@ -754,7 +755,10 @@ impl Session {
             history,
             running_build: (*self.diagnostics.build).clone(),
             environment: self.diagnostic_environment(),
-            test_inventory: TestInventory::NotAttached,
+            test_inventory: match playback_test {
+                Some(test) => TestInventory::ReviewedOfflineRender(Box::new(test.clone())),
+                None => TestInventory::NotAttached,
+            },
             reproduction: ReproductionCoverage::Incomplete,
             missing_evidence: MISSING_DIAGNOSTIC_EVIDENCE,
             omitted_categories: DIAGNOSTIC_OMISSIONS,
@@ -924,7 +928,12 @@ mod lifecycle_tests {
     #[test]
     fn expired_candidate_is_removed_before_historical_receipt_replay() {
         let mut s = owner();
-        let command = query(0, Command::DiagnosticsPreview {});
+        let command = query(
+            0,
+            Command::DiagnosticsPreview {
+                playback_test: None,
+            },
+        );
         let receipt =
             s.submit_with_graph_effects(command.clone(), 9, |_| unreachable!(), |_| Ok(()));
         assert_eq!(receipt.status, ReceiptStatus::Applied);
@@ -943,7 +952,12 @@ mod lifecycle_tests {
     #[test]
     fn aggregate_budget_refusal_keeps_the_prior_candidate_and_receipt() {
         let mut s = owner();
-        let first = query(0, Command::DiagnosticsPreview {});
+        let first = query(
+            0,
+            Command::DiagnosticsPreview {
+                playback_test: None,
+            },
+        );
         let receipt = s.submit(first.clone());
         let prior = s.diagnostics.candidate.as_ref().unwrap().read.clone();
         let mut refused = false;
@@ -959,7 +973,12 @@ mod lifecycle_tests {
             }
         }
         assert!(refused);
-        let rejected = s.submit(query(2000, Command::DiagnosticsPreview {}));
+        let rejected = s.submit(query(
+            2000,
+            Command::DiagnosticsPreview {
+                playback_test: None,
+            },
+        ));
         assert_eq!(rejected.status, ReceiptStatus::Rejected);
         assert!(Arc::ptr_eq(
             &prior,
@@ -1012,7 +1031,13 @@ mod admission_tests {
                 payload,
             }
         }
-        let c = request(&s, 0, Command::DiagnosticsPreview {});
+        let c = request(
+            &s,
+            0,
+            Command::DiagnosticsPreview {
+                playback_test: None,
+            },
+        );
         s.submit(c);
         for id in 1..=1024 {
             let c = request(&s, id, Command::Mute { muted: true });
@@ -1028,7 +1053,13 @@ mod admission_tests {
                     bad.owner_id = Some(OwnerId::new("wrong-owner").unwrap());
                     assert_eq!(attempt.submit(bad).status, ReceiptStatus::Rejected);
                 }
-                let c = request(&attempt, id + 1000, Command::DiagnosticsPreview {});
+                let c = request(
+                    &attempt,
+                    id + 1000,
+                    Command::DiagnosticsPreview {
+                        playback_test: None,
+                    },
+                );
                 let r = attempt.submit(c);
                 if r.status == ReceiptStatus::Rejected {
                     failures += 1;

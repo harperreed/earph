@@ -35,7 +35,9 @@ fn standalone_diagnostics_history_and_preview_preserve_exact_bytes_without_outpu
     let request = Request::diagnostic_query(
         RequestId::new(unique()).unwrap(),
         &state,
-        Command::DiagnosticsPreview {},
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
     )
     .unwrap();
     let reply = client.request(&request).unwrap();

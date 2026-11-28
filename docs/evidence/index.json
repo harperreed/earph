@@ -2628,6 +2628,10 @@
       {
         "record": "docs/evidence/release/mac-profile-selection-and-dsd-entries-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/diagnostics/reviewed-playback-test-linux-20261128.json",
+        "scope": "scoped"
       }
     ],
     "COR-01": [

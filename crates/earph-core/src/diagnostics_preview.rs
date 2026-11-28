@@ -11,8 +11,67 @@ pub const MAX_DIAGNOSTIC_RETAINED_BYTES: usize = 8 * 1024 * 1024;
 pub const DIAGNOSTIC_CANDIDATE_LIFETIME_NS: u64 = 30_000_000_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum PlaybackTestKind {
+    OfflinePcmRender,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlaybackTestOutcome {
+    Passed,
+    Failed(ErrorCode),
+}
+/// A caller-supplied result from an offline fixture render. It carries no file names or audio.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybackTestResult {
+    pub schema_version: u32,
+    pub kind: PlaybackTestKind,
+    pub harness_inputs_sha256: ProfileObjectHash,
+    pub fixture_sha256: ProfileObjectHash,
+    pub fault_schedule_sha256: ProfileObjectHash,
+    pub format: PcmFormat,
+    pub block_frames: u64,
+    pub fixture_frames: u64,
+    pub decoded_frames: u64,
+    pub output_frames: u64,
+    pub capture_sha256: ProfileObjectHash,
+    pub outcome: PlaybackTestOutcome,
+}
+impl PlaybackTestResult {
+    pub fn validate(&self) -> Result<(), EngineError> {
+        if self.schema_version != 1
+            || self.output_frames > self.decoded_frames
+            || self.decoded_frames > self.fixture_frames
+            || (self.outcome == PlaybackTestOutcome::Passed
+                && (self.block_frames == 0
+                    || self.output_frames != self.fixture_frames
+                    || self.capture_sha256 != self.fixture_sha256))
+        {
+            return Err(INVALID);
+        }
+        self.format.representation().integer_bounds()?;
+        Ok(())
+    }
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TestInventory {
     NotAttached,
+    ReviewedOfflineRender(Box<PlaybackTestResult>),
+}
+impl TestInventory {
+    pub fn playback_test(&self) -> Option<&PlaybackTestResult> {
+        match self {
+            Self::NotAttached => None,
+            Self::ReviewedOfflineRender(result) => Some(result),
+        }
+    }
+    pub(super) fn validate(&self) -> Result<(), EngineError> {
+        if let Some(result) = self.playback_test() {
+            result.validate()?;
+        }
+        Ok(())
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -152,6 +211,7 @@ pub struct DiagnosticBundle {
 }
 impl DiagnosticBundle {
     pub fn validate(&self) -> Result<(), EngineError> {
+        self.test_inventory.validate()?;
         self.signal_path.validate()?;
         self.metrics.validate()?;
         self.history.validate_history(MAX_DIAGNOSTIC_HISTORY)?;

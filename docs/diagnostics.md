@@ -238,9 +238,20 @@ The compiled target, the commit, and the dependency lock stay in `running_build`
 The selected and observed backend stay in `signal_path`.
 The backend library version and the driver stay unreported.
 
-An owner knows no fixture and no test outcome, so it attaches none.
-Test inventory remains `not_attached`; reproduction remains `incomplete`.
-A test run that needs both can name this bundle by its SHA256 in its own evidence record. This build adds no such binding.
+A preview starts with `test_inventory: "not_attached"`.
+In the Mac listener, open **File → Export Diagnostic Report…**. In the operator app, open **Diagnostics**.
+Select **Include a playback test result** and choose `playback-test.json`.
+Capture a preview to see exactly what will be exported.
+The `earph-harness render` command saves `playback-test.json` alongside its capture for both completed and failed offline renders.
+The file identifies the fixture, harness source inputs, fault schedule and output capture by SHA-256.
+It records the PCM format, block size, fixture, decoded and output frame counts, and the pass or failure outcome.
+It contains no paths, audio samples, names or log messages.
+
+A control client can pass this file’s JSON object as `playback_test` in `diagnostics.preview`.
+The preview includes this caller-supplied result under `test_inventory.reviewed_offline_render`.
+The test describes virtual playback of its fixture. The diagnostic signal path describes the owner at preview time.
+Reproduction stays `incomplete` because the result omits the underlying fixture and capture.
+Review the preview before exporting it to a local directory.
 
 ## Explicit artifact publication
 

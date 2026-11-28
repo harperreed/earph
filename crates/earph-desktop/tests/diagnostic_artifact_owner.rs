@@ -48,7 +48,9 @@ fn lost_export_reply_reconciles_exact_files_and_a_replacement_owner_without_play
     let capture = Request::diagnostic_query(
         RequestId::new(unique()).unwrap(),
         &before,
-        Command::DiagnosticsPreview {},
+        Command::DiagnosticsPreview {
+            playback_test: None,
+        },
     )
     .unwrap();
     let Reply::Receipt(captured) = client.request(&capture).unwrap() else {
