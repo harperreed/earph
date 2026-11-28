@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scope": "scoped",
+  "native_scope_status": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "title": "Pair, cancel and join Music Assistant from one packaged Linux window",
+  "source_commit": "471477e75b22d15faaa754bf56f4ce3f1215017f",
+  "package": {
+    "target": "x86_64-unknown-linux-gnu",
+    "build_profile": "debug",
+    "compiler": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "source_cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+    "manifest": {
+      "file": "package.json",
+      "byte_length": 8010,
+      "sha256": "34a5678fbdd1546340d5157c878665e480fc9203b80b172717956a2b367d855d"
+    },
+    "archive": {
+      "file": "Earph-Linux-x86_64-34a5678f.tar.gz",
+      "byte_length": 53866882,
+      "sha256": "a38ff3a107f0f5b50442d07e24b58a8c717343bb8d09c53399315cc126ea9a0a"
+    },
+    "files_verified": 29,
+    "binaries": [
+      {
+        "path": "bin/earph",
+        "byte_length": 62678496,
+        "sha256": "dfb401d5878e0a401d2ae3ccf37220d535edcd1762b393d278bcced48925b1ef"
+      },
+      {
+        "path": "bin/earph-credential-helper",
+        "byte_length": 11205424,
+        "sha256": "7d443cd6a83ef40603938ba0709203a51326345603b64efc23eac370ccc53ff4"
+      },
+      {
+        "path": "bin/earph-desktop",
+        "byte_length": 96281536,
+        "sha256": "a865c6e6fea67f82693c2739144a688a920d65942628a7fdfc2c2e18d7f5e24b"
+      },
+      {
+        "path": "bin/earph-engine",
+        "byte_length": 56680744,
+        "sha256": "96a7f3288af9e68de521f20c671069f027625238043702f4e4b3b7642911cbb9"
+      }
+    ],
+    "original_package_verified": true,
+    "extracted_package_verified": true,
+    "signed": false
+  },
+  "fixture": {
+    "music_assistant_version": "2.10.12",
+    "music_assistant_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "display_image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "private_store_image": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+    "server_approach": "Music Assistant setup_player and submit_setup_flow with its installed Sendspin provider",
+    "output": "ALSA gui_sink software file device",
+    "private_display": "Ubuntu Xvfb, real AT-SPI controls, separate D-Bus and Secret Service on an internal bridge"
+  },
+  "checks": [
+    "Opening setup leaves pairing off.",
+    "An explicit Pair with Music Assistant action displays two groups of three digits. Cancel removes the code. Music Assistant has no record.",
+    "The next explicit pairing uses the real Music Assistant setup form. Earph dismisses the code, rereads the saved identity and selects its exact public key.",
+    "The operator stops the idle Engine and starts it with the verified server. The restored owner is muted and Paused with no source or session.",
+    "After selecting and approving the output, Join starts an authenticated Sendspin session. The player stays muted."
+  ],
+  "initial_acceptance": {
+    "events_sha256": "d3caff1c9d349dea442ab535292ee6e39b365dab6e1824d14acd5b475636fc38"
+  },
+  "recipient_acceptance": {
+    "result_directory": "target/verified-recipient-gui/observations-9edyhywh",
+    "events_sha256": "17bb93e42d06704ed513609113112a2a945459bb20f011440d53c1660009617e",
+    "observations": [
+      {
+        "name": "gui-idle"
+      },
+      {
+        "name": "gui-cancel-code-visible"
+      },
+      {
+        "name": "gui-cancel-cleared"
+      },
+      {
+        "name": "gui-pair-code-visible"
+      },
+      {
+        "name": "gui-pair-cleared"
+      },
+      {
+        "name": "gui-configured"
+      },
+      {
+        "name": "restored-owner",
+        "transport": "paused",
+        "session_present": false,
+        "muted": true
+      },
+      {
+        "name": "select-observed",
+        "endpoint": "gui_sink",
+        "consent": false,
+        "muted": true,
+        "source": null,
+        "transport": "paused"
+      },
+      {
+        "name": "approval-observed",
+        "endpoint": "gui_sink",
+        "consent": true,
+        "muted": true,
+        "source": null,
+        "transport": "paused"
+      },
+      {
+        "name": "ready-to-join",
+        "transport": "paused",
+        "vacant": true,
+        "muted": true,
+        "consent": true
+      },
+      {
+        "name": "joined",
+        "source": "sendspin",
+        "muted": true,
+        "output_consented": true
+      },
+      {
+        "name": "music-assistant-record",
+        "case": "cancel",
+        "paired": false
+      },
+      {
+        "name": "music-assistant-record",
+        "case": "pair",
+        "paired": true
+      },
+      {
+        "name": "music-assistant-join",
+        "paired": true
+      },
+      {
+        "name": "complete"
+      }
+    ]
+  },
+  "regression": "With the previous build, the UI disabled Join after approving the restored owner’s output. Its transport was Paused. The shared controller now recognizes this empty, muted state and still refuses an active source or a missing approval.",
+  "privacy": "The test delivered the temporary code through private FIFOs. The source and archive contain no code from either live attempt. The fixture never captured the screen.",
+  "limits": "This synthetic Linux run ends with a muted, authenticated session. It does not measure physical output, macOS behavior or server-stream audio. The separate corrected-playback qualification covers Linux software output.",
+  "replay": "docs/evidence/desktop/music-assistant-window-linux-20261128/README.md"
+}

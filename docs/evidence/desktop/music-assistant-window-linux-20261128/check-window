@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the exact Ubuntu player against a private Music Assistant setup form and keyring.
+# ABOUTME: Refuses different packages or helper fixtures before starting any process.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+    echo 'Usage: check-window PACKAGE_DIRECTORY RETAINED_MUSIC_ASSISTANT_SETUP_FIXTURE NEW_RESULT_DIRECTORY' >&2
+    exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+package=$(realpath "$1")
+fixture=$(realpath "$2")
+(
+    cd "$package"
+    echo '34a5678fbdd1546340d5157c878665e480fc9203b80b172717956a2b367d855d  package.json' | sha256sum -c -
+    while read -r mode path; do
+        expected=$(printf '%o' "$mode")
+        [[ $(stat -c '%a' -- "$path") == "$expected" ]] || { echo "Package mode differs: $path" >&2; exit 1; }
+    done < <(jq -r '.files[] | [.mode, .path] | @tsv' package.json)
+    jq -r '.files[] | .sha256 + "  " + .path' package.json | sha256sum --quiet -c -
+)
+mkdir -m 700 "$3"
+run=$(realpath "$3")
+mkdir "$run/case"
+cp "$fixture/fixture.py" "$fixture/image-id" "$run/"
+cp "$fixture/case/ma_queue.py" "$run/case/"
+cp "$here/../packaged-profile-switch-20261126/profile_switch.py" "$run/case/"
+cp "$here/../packaged-local-playback-20261126/window.py" "$run/case/playback_ui.py"
+cp "$here/../linux-queue-visibility/observe.py" "$run/case/"
+(cd "$run" && sha256sum --quiet --check "$here/fixture-inputs.sha256")
+patch --batch --forward --fuzz=0 -d "$run" -p1 < "$here/window.patch"
+cp "$here/window.py" "$here/window.sh" "$here/software-output.conf" "$run/case/"
+ln -s "$package/bin" "$run/products"
+uv run --no-project python -B "$run/fixture.py" >"$run/check.log" 2>&1
+tail -1 "$run/check.log"
