@@ -1,0 +1,328 @@
+{
+  "date_utc": "2026-11-28",
+  "question": "Can Core Audio acquire a progressing client clock on silence, then play every source frame after a startup Pause?",
+  "parent_investigation": "observation.json",
+  "context_commit": "a7e7637c678828ce1f8efb78262dbaa286c9db36",
+  "scope": "Test-only standalone Audio Queue probe on one idle virtual Core Audio output. macOS 27.2.1, Apple Silicon, SDK 27.2, 48,000 Hz, stereo packed Float32, 512-frame buffers.",
+  "result": "A 1,024-frame silent lead preserved all 8,192 markers in six trials, including four with Pause and Resume. Two trials with 512 frames each lost the first 512 markers, although every buffer callback returned.",
+  "method": [
+    "Check the explicit endpoint UID, virtual transport, liveness, rate and idle state. Bind the queue to that UID and read it back before starting. Start the independent virtual return recorder first.",
+    "Generate 8,192 nonzero stereo markers using the recurrence in observation.json. The SHA-256 of the 65,536 expected little-endian sample bytes is 6b2cfde0f8c976b45ed44ec1f0a8fc186bafb27a9912ad98ebe91305c6959eda.",
+    "For the baseline, enqueue the source before AudioQueueStart. For gated trials, enqueue only positive-zero priming buffers. Keep source buffers outside the queue.",
+    "Read IsRunning and AudioQueueGetCurrentTime on the queue timeline. Require two successful, increasing sample times with no reported discontinuity. Each observed pair carried advancing valid host times. At both observations the queue still owned zero source frames.",
+    "For early Pause, stop the silence-only queue synchronously just after Start returns, before the first clock read. For the later Pause, stop it after the clock pair, before enqueueing any source. Dispose of that queue. Hold for at least 650 ms. On Resume, create a fresh queue, prime again and establish its own clock. Cancel exits after stopping the silence-only queue.",
+    "Enqueue the source once using AudioQueueEnqueueBufferWithParameters. Read the actual start timestamp of the first source buffer. Count priming and source frames separately. Await all source callbacks, call AudioQueueStop(false), and observe IsRunning become false.",
+    "Compare the entire virtual Float32 return with the expected bytes. Require a single exact continuous sequence with no other nonzero frames. Verify captured input sample indices across every recorder callback. Relate source samples to the corresponding callback host timestamp using the observed Mach timebase.",
+    "Measure Play at the start of queue preparation, Resume immediately before preparing its new queue, and Start directly before AudioQueueStart. The first five exploratory trials recorded Start timing only. Millisecond pairs below give the observed minimum and maximum, rounded to three decimal places."
+  ],
+  "controls": {
+    "total_independent_captures": 22,
+    "capture_duration_requested_seconds": 4,
+    "recorder_gaps_overlaps_and_overruns": 0,
+    "capture_frames_range": [
+      190976,
+      192512
+    ],
+    "final_virtual_output_clients": 0,
+    "marker_timing": "Every complete sequence spanned 170.646 ms between its first and last frame, within 0.001 ms. For primed queues, sample zero was scheduled at the priming frame count. Its captured time agreed with the scheduled host time to 0.001 ms in every complete sequence.",
+    "pause_accounting": "The abandoned queue admitted only priming silence. The fresh queue scheduled its first source frame after its own priming silence. Input stayed zero until after Resume in every hold trial."
+  },
+  "trials": [
+    {
+      "mode": "recorder_only",
+      "priming_frames_per_queue": 0,
+      "trials": 1,
+      "captured_nonzero_frames": 0
+    },
+    {
+      "mode": "uninterrupted_source",
+      "priming_frames_per_queue": 0,
+      "trials": 3,
+      "admitted_priming_frames_across_queues": 0,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        64.132,
+        69.239
+      ],
+      "first_marker_from_play_request_ms": [
+        65.487,
+        70.578
+      ]
+    },
+    {
+      "mode": "uninterrupted_after_silence",
+      "priming_frames_per_queue": 512,
+      "trials": 2,
+      "admitted_priming_frames_across_queues": 512,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 7680,
+      "index_of_first_captured_source_frame": 512,
+      "complete_marker_sequence_once": false,
+      "first_marker_from_final_start_call_ms": [
+        87.82,
+        89.163
+      ],
+      "first_marker_from_play_request_ms": [
+        89.05,
+        89.05
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        10.667,
+        10.667
+      ],
+      "source_free_queues_with_advancing_clock": 2,
+      "first_clock_observation_pair_example_frames": [
+        3,
+        28
+      ]
+    },
+    {
+      "mode": "uninterrupted_after_silence",
+      "priming_frames_per_queue": 1024,
+      "trials": 2,
+      "admitted_priming_frames_across_queues": 1024,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        88.734,
+        96.205
+      ],
+      "first_marker_from_play_request_ms": [
+        89.984,
+        97.647
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "source_free_queues_with_advancing_clock": 2,
+      "first_clock_observation_pair_example_frames": [
+        16,
+        52
+      ]
+    },
+    {
+      "mode": "pause_before_clock_read_then_resume",
+      "priming_frames_per_queue": 1024,
+      "trials": 2,
+      "admitted_priming_frames_across_queues": 2048,
+      "source_frames_at_pause": 0,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        96.747,
+        100.079
+      ],
+      "first_marker_from_resume_request_ms": [
+        97.251,
+        100.683
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "silent_hold_ms": [
+        653.846,
+        657.016
+      ],
+      "source_free_queues_with_advancing_clock": 2,
+      "first_clock_observation_pair_example_frames": [
+        6,
+        43
+      ]
+    },
+    {
+      "mode": "pause_after_clock_read_then_resume",
+      "priming_frames_per_queue": 1024,
+      "trials": 2,
+      "admitted_priming_frames_across_queues": 2048,
+      "source_frames_at_pause": 0,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        92.209,
+        92.879
+      ],
+      "first_marker_from_resume_request_ms": [
+        92.699,
+        93.293
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "silent_hold_ms": [
+        650.889,
+        660.014
+      ],
+      "source_free_queues_with_advancing_clock": 4,
+      "first_clock_observation_pair_example_frames": [
+        23,
+        60
+      ]
+    },
+    {
+      "mode": "uninterrupted_after_silence",
+      "priming_frames_per_queue": 1536,
+      "trials": 1,
+      "admitted_priming_frames_across_queues": 1536,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        101.281,
+        101.281
+      ],
+      "first_marker_from_play_request_ms": [
+        102.547,
+        102.547
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "source_free_queues_with_advancing_clock": 1,
+      "first_clock_observation_pair_example_frames": [
+        20,
+        57
+      ]
+    },
+    {
+      "mode": "uninterrupted_after_silence",
+      "priming_frames_per_queue": 2048,
+      "trials": 3,
+      "admitted_priming_frames_across_queues": 2048,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        103.68,
+        110.013
+      ],
+      "first_marker_from_play_request_ms": [
+        110.689,
+        111.35
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "source_free_queues_with_advancing_clock": 3,
+      "first_clock_observation_pair_example_frames": [
+        19,
+        56
+      ]
+    },
+    {
+      "mode": "pause_before_clock_read_then_resume",
+      "priming_frames_per_queue": 2048,
+      "trials": 2,
+      "admitted_priming_frames_across_queues": 4096,
+      "source_frames_at_pause": 0,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        117.952,
+        124.533
+      ],
+      "first_marker_from_resume_request_ms": [
+        118.345,
+        124.972
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "silent_hold_ms": [
+        650.93,
+        656.889
+      ],
+      "source_free_queues_with_advancing_clock": 2,
+      "first_clock_observation_pair_example_frames": [
+        0,
+        37
+      ]
+    },
+    {
+      "mode": "pause_after_clock_read_then_resume",
+      "priming_frames_per_queue": 2048,
+      "trials": 2,
+      "admitted_priming_frames_across_queues": 4096,
+      "source_frames_at_pause": 0,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        120.408,
+        125.623
+      ],
+      "first_marker_from_resume_request_ms": [
+        121.054,
+        126.347
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "silent_hold_ms": [
+        654.108,
+        660.034
+      ],
+      "source_free_queues_with_advancing_clock": 4,
+      "first_clock_observation_pair_example_frames": [
+        21,
+        58
+      ]
+    },
+    {
+      "mode": "cancel_before_clock_read",
+      "priming_frames_per_queue": 2048,
+      "trials": 1,
+      "admitted_priming_frames_across_queues": 2048,
+      "source_frames_at_pause": 0,
+      "captured_nonzero_frames": 0
+    },
+    {
+      "mode": "uninterrupted_after_silence",
+      "priming_frames_per_queue": 4096,
+      "trials": 1,
+      "admitted_priming_frames_across_queues": 4096,
+      "source_frames_admitted_and_callback_returned": 8192,
+      "captured_nonzero_frames": 8192,
+      "index_of_first_captured_source_frame": 0,
+      "complete_marker_sequence_once": true,
+      "first_marker_from_final_start_call_ms": [
+        151.494,
+        151.494
+      ],
+      "capture_minus_scheduled_source_zero_ms": [
+        0.0,
+        0.0
+      ],
+      "source_free_queues_with_advancing_clock": 1,
+      "first_clock_observation_pair_example_frames": [
+        27,
+        63
+      ]
+    }
+  ],
+  "limits": [
+    "Measurements describe one virtual route with one rate, buffer size, format and scheduler workload. They do not set a safe lead or latency bound for other routes.",
+    "An advancing queue clock and a successful buffer callback do not establish source presentation on their own. The virtual sample return established continuity here. Acoustic presentation, hardware DAC behavior and underrun counters remain unmeasured.",
+    "This probe checked startup and explicitly discarded only source-free queues. It did not pause after admitting source frames, run Earph’s decoder or DSP graph, set a playback policy or change the player."
+  ]
+}
