@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T06:13:07.501Z",
-  "headline": "Linux now keeps Stop and Mute in place during Resume.",
-  "focus": "Linux passed its workspace check and both installer tests. The Bluetooth track-change count is still open.",
-  "summary": "38 of 59 release requirements and 26 of 41 scenarios pass, including desktop controls, Music Assistant playback, profiles and recovery.",
+  "updated_at": "2026-11-28T07:09:17.855Z",
+  "headline": "Both previews paired with Music Assistant using a one-time code.",
+  "focus": "The Linux suite passed 2,468 Rust tests, with 31 ignored. Both installer interruption checks passed in offline guests.",
+  "summary": "38 of 59 release requirements and 26 of 41 scenarios pass. Linux now explains when another app holds a direct output.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -43,7 +43,7 @@
     },
     "M4": {
       "state": "active",
-      "detail": "Six of ten requirements and five of 12 scenarios pass. The desktop workflows and SDK bindings passed. AC-22 still needs physical desktop and direct-device checks. Signing and resource checks remain open."
+      "detail": "Six of ten requirements and five of 12 scenarios pass. GUI and SDK checks passed. PipeWire kept the emulated DAC when direct access failed. Physical output, signing and resource checks remain open."
     }
   },
   "checks": [
@@ -177,7 +177,7 @@
     },
     {
       "title": "The private DSD capture matched all 12,288 carrier bytes",
-      "detail": "The baseline renderer made four and 81 source reads in the measured intervals. The staged decoder reduced both counts to zero. The capture preserves the source bytes across the join. Physical playback and timing remain open."
+      "detail": "A staged decoder cut source reads from four and 81 to zero in both measured intervals. Bytes matched across the join. Physical timing remains open."
     },
     {
       "title": "The combined Linux and Mac checks passed",
@@ -185,7 +185,7 @@
     },
     {
       "title": "The compatible PCM join delivered all 393,220 expected bytes",
-      "detail": "Across 1,547 complete render calls, the renderer made zero Rust allocations or frees. This includes reserving the successor, waiting for it and writing its first frames. Two decoder threads performed the source reads."
+      "detail": "Across 1,547 render calls, including the join, the renderer made zero Rust allocations or frees. Two decoder threads read the source."
     },
     {
       "title": "The Mac correction form required the acknowledged draft",
@@ -197,7 +197,7 @@
     },
     {
       "title": "Linux and macOS verified the decoder handoff",
-      "detail": "Linux passed 2,295 top-level Rust tests, two nested results and 39 Sendspin process checks. macOS passed the decoder tests and all 23 native desktop stages on the same code. The shared Linux run excluded the two installer interruption sweeps already qualified in disposable guests."
+      "detail": "Linux passed 2,295 top-level Rust tests, two nested results and 39 Sendspin checks. Mac passed decoder tests and all 23 desktop stages. Two installer sweeps passed in separate guests."
     },
     {
       "title": "The frozen Linux package showed different startup results across distributions",
@@ -497,7 +497,7 @@
     },
     {
       "title": "PCM format changes preserved every sample in a delayed reopen",
-      "detail": "Eight private track transitions tested both strict preservation and compatible conversion. Rate or channel layout changes preserved the PCM samples through a controlled reopen delay. Successful transitions between PCM and DSD remain unqualified."
+      "detail": "Eight private transitions preserved PCM across rate or layout changes under both policies. A later four-track queue preserved the samples and refused both unsupported PCM/DSD boundaries."
     },
     {
       "title": "Version 1 command and profile compatibility passed",
@@ -1868,16 +1868,20 @@
   ],
   "activity": [
     {
+      "title": "The Mac and Linux downloads joined Music Assistant 2.10.12",
+      "detail": "Both cleared the six digits after pairing. On Linux, wrong, expired and canceled codes left the server unpaired. Mac tests supplied the address and keychain."
+    },
+    {
+      "title": "Three PCM captures matched the source",
+      "detail": "Both output policies preserved all samples when changing from 44.1 kHz stereo to 48 kHz mono. After the DSD refusal, the selected PCM track played. The tagged track displayed its embedded title and artist."
+    },
+    {
       "title": "Linux Stop works across Resume",
       "detail": "All 13 mouse or accessibility actions stopped playback with no more frames. Linux also passed 2,462 Rust tests, with 31 ignored."
     },
     {
       "title": "Desktop parity passed on Mac and Linux",
       "detail": "The Mac switched Aster Mix to Cedar Mix and resumed the same track with each graph. Its 48 kHz Music Assistant stream sent 15,347 content frames to virtual output."
-    },
-    {
-      "title": "Mac and Linux pairing previews are ready",
-      "detail": "Both players cleared the six-digit code after pairing. On Linux, canceling, entering a wrong code or letting it expire left the server unpaired."
     },
     {
       "title": "Mac preview passed five native suites and recovered a lost Pause",
