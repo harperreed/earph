@@ -360,7 +360,8 @@
         "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/local-playback/track-boundaries-20261128/verification.json"
       ]
     },
     {
@@ -2330,7 +2331,8 @@
       "evidence": [
         "evidence/release/playback-network-linux-20261124.json",
         "evidence/local-playback/ac10-linux-20261124/gapless-comparison.json",
-        "evidence/local-playback/ac10-macos-20261127/gapless-comparison.json"
+        "evidence/local-playback/ac10-macos-20261127/gapless-comparison.json",
+        "evidence/local-playback/track-boundaries-20261128/verification.json"
       ],
       "requirement_ids": [
         "PLAY-03",
@@ -2360,7 +2362,8 @@
         "evidence/local-playback/ac11-linux-20261126/submitted-dsd-to-pcm.json",
         "evidence/release/pcm-join-correction-and-dsd-close-linux-20261126.json",
         "evidence/local-playback/ac11-linux-20261126/manual-pcm-restart.json",
-        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json"
+        "evidence/release/fixed-arming-and-dsd-progress-linux-20261126.json",
+        "evidence/local-playback/track-boundaries-20261128/verification.json"
       ],
       "requirement_ids": [
         "PLAY-04"
