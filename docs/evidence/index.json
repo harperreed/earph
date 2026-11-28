@@ -546,6 +546,10 @@
         "scope": "scoped"
       },
       {
+        "record": "docs/evidence/coreaudio/startup-pause-20261128/same-rate-owner.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/coreaudio/startup-pause-20261128/observation.json",
         "scope": "scoped"
       },
@@ -4335,6 +4339,10 @@
     "AC-09": [
       {
         "record": "docs/evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/coreaudio/startup-pause-20261128/same-rate-owner.json",
         "scope": "scoped"
       },
       {
