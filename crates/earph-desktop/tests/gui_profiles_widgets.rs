@@ -205,3 +205,23 @@ fn operator_can_find_a_profile_for_the_output_after_choosing_a_manual_profile() 
     let state = owner.state();
     assert!(state.muted && !state.output_consented && state.output.is_none());
 }
+
+#[test]
+fn sendspin_draft_shows_its_selected_source() {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = GuiApp::new(GuiController::new());
+    let tree = draw(&context, &mut app, vec![]);
+    let event = click(&tree, named(&tree, "Profiles / DSP"));
+    let tree = draw(&context, &mut app, vec![event]);
+    let event = click(&tree, named(&tree, "Sendspin"));
+    draw(&context, &mut app, vec![event]);
+    let tree = draw(&context, &mut app, vec![]);
+    named(
+        &tree,
+        "Keep the stream’s sample rate and choose 64-bit floating-point processing.",
+    );
+    assert!(!tree.nodes.iter().any(|(_, node)| {
+        node.label().or_else(|| node.value()) == Some("Profile source policy: LocalFile")
+    }));
+}

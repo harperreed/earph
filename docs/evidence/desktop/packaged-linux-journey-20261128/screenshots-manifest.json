@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "scope": "Uncropped 1350 by 2000 private Xvfb frames. The frame names resolve within the retained run. Bounds are screen pixels.",
+  "screens": {
+    "safe-recovery": {
+      "frame_file": "safe-recovery.xwd",
+      "xwd_sha256": "09ec47b7f4731cab7e087252bf3382349007ae20fa23ce4b03f05efd6f50ebd2",
+      "widgets": [
+        {
+          "text": "Transport: Failed · Source: Some(LocalFile) · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            26,
+            132,
+            653,
+            15
+          ]
+        }
+      ]
+    },
+    "review": {
+      "frame_file": "review.xwd",
+      "xwd_sha256": "a7d1770c2f914ce04de9986e09cddc4f0e5cbab5e4bcbce6b21e2424187c5789",
+      "widgets": [
+        {
+          "text": "Captured source byte SHA256: b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+          "bounds": [
+            8,
+            1170,
+            641,
+            15
+          ]
+        }
+      ]
+    },
+    "listening-a": {
+      "frame_file": "listening-a.xwd",
+      "xwd_sha256": "5f4c41bec4f88f66736403e4e768231f3b2bd99dd048103a46b6fb83f1e41b32",
+      "widgets": [
+        {
+          "text": "Configured profile intent: Some(ProfileCatalogReference { id: ProfileId(\"listening-a\"), revision: 1, profile_sha256: ProfileObjectHash([55, 56, 98, 98, 54, 53, 51, 57, 51, 101, 48, 55, 99, 51, 56, 102, 99, 53, 48, 52, 56, 52, 102, 98, 102, 50, 99, 101, 53, 56, 101, 56, 55, 99, 101, 57, 49, 50, 98, 55, 102, 54, 101, 98, 54, 50, 100, 98, 49, 98, 97, 48, 57, 56, 99, 98, 57, 50, 49, 50, 48, 56, 55, 51]) })",
+          "bounds": [
+            8,
+            379,
+            1261,
+            30
+          ]
+        },
+        {
+          "text": "Requested output: Some(OutputConfiguration { backend: Alsa, route: System, endpoint: \"gui_sink\", device_id: DeviceId(\"private-file\"), profile_id: ProfileId(\"listening-a\"), period_frames: 256, buffer_frames: 1024, volume_mode: Software, fidelity: CompatibleConversion })",
+          "bounds": [
+            26,
+            204,
+            1208,
+            30
+          ]
+        }
+      ]
+    },
+    "corrected-b": {
+      "frame_file": "corrected-b.xwd",
+      "xwd_sha256": "b7fbf0012c9e1cdb33b20fd435bb105f81828427a42898d36e9f0bd06497f5ee",
+      "widgets": [
+        {
+          "text": "Configured profile intent: Some(ProfileCatalogReference { id: ProfileId(\"corrected-b\"), revision: 1, profile_sha256: ProfileObjectHash([51, 53, 55, 53, 99, 55, 49, 55, 51, 51, 100, 98, 52, 48, 100, 48, 51, 48, 55, 48, 48, 97, 51, 55, 54, 99, 48, 56, 56, 50, 102, 52, 51, 98, 97, 53, 57, 56, 49, 49, 49, 57, 97, 101, 49, 48, 54, 53, 100, 100, 98, 49, 97, 51, 50, 55, 50, 57, 102, 52, 53, 55, 99, 48]) })",
+          "bounds": [
+            8,
+            379,
+            1261,
+            30
+          ]
+        },
+        {
+          "text": "Requested output: Some(OutputConfiguration { backend: Alsa, route: System, endpoint: \"gui_sink\", device_id: DeviceId(\"private-file\"), profile_id: ProfileId(\"corrected-b\"), period_frames: 256, buffer_frames: 1024, volume_mode: Software, fidelity: CompatibleConversion })",
+          "bounds": [
+            26,
+            204,
+            1215,
+            30
+          ]
+        }
+      ]
+    },
+    "compiled-correction": {
+      "frame_file": "compiled-correction.xwd",
+      "xwd_sha256": "a9725834326ecd94d5da8c75b202c6bbe739a57013302f7f0f68fef0d964ea5d",
+      "widgets": [
+        {
+          "text": "Resolved compilation",
+          "bounds": [
+            8,
+            1514,
+            171,
+            21
+          ]
+        },
+        {
+          "text": "Resolved preparation: revision 18; epochs Epochs { session: 2, stream: 1 }; source PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed24 }; processing input PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Float64 }; processing output PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Float64 }; intended native output PcmFormat { sample_rate_hz: 48000, channels: Stereo, representation: Signed24 }",
+          "bounds": [
+            8,
+            1538,
+            1257,
+            45
+          ]
+        }
+      ]
+    },
+    "network-join": {
+      "frame_file": "network-join.xwd",
+      "xwd_sha256": "293e0655546c72abf2def0d953157794415901097047a569c628c547752f5888",
+      "widgets": [
+        {
+          "text": "Transport: Playing · Source: Some(Sendspin) · Muted: false · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            26,
+            114,
+            666,
+            15
+          ]
+        }
+      ]
+    },
+    "network-leave": {
+      "frame_file": "network-leave.xwd",
+      "xwd_sha256": "03be96237a376f2ccf27570c43ca2bcba2012a4ef9d5ca958368c89f90673361",
+      "widgets": [
+        {
+          "text": "Transport: Idle · Source: None · Muted: true · Effective software gain: finite · Finite setting: -40.000 dB",
+          "bounds": [
+            26,
+            114,
+            581,
+            15
+          ]
+        }
+      ]
+    }
+  }
+}

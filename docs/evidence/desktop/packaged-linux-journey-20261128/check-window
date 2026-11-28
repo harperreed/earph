@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# ABOUTME: Replays a packaged Linux desktop journey against private software outputs and Music Assistant.
+# ABOUTME: Checks the retained package and fixture inputs before starting a new isolated run.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+    echo 'Usage: check-window PACKAGE_DIRECTORY RETAINED_AC37_NETWORK_FIXTURE NEW_RESULT_DIRECTORY' >&2
+    exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+previous="$here/../packaged-correction-journey-20261126"
+package=$(realpath "$1")
+archive=$(realpath "$2")
+display=sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1
+[[ "$(docker image inspect --format '{{.Id}}' "$display")" == "$display" ]]
+(
+    cd "$package"
+    echo '2dc8546a77cbe1ba629436227eca1930d14b620a1c29fff8ef5baf7eceb8835f  package.json' | sha256sum -c -
+    jq -r '.files[] | .sha256 + "  " + .path' package.json | sha256sum --quiet -c -
+)
+mkdir -m 700 "$3"
+run=$(realpath "$3")
+mkdir "$run"/{case,gui,modules}
+cp "$archive/fixture.py" "$run/"
+cp "$archive/case/"{ma_queue.py,dbus.conf,generated.flac} "$run/case/"
+cp "$here/software-output.conf" "$run/case/journey-alsa.conf"
+cp "$previous/network-display" "$run/gui/setup-local.sh"
+cp "$here/../linux-queue-visibility/observe.py" "$run/modules/"
+cp "$here/../packaged-local-playback-20261126/window.py" "$run/modules/playback_window.py"
+cp "$here/../packaged-profile-switch-20261126/profile_switch.py" "$run/modules/"
+cp "$previous/journey.py" "$run/modules/correction_steps.py"
+cp "$here/window.py" "$run/modules/__main__.py"
+(cd "$run" && sha256sum --check --quiet "$here/fixture-inputs.sha256")
+patch --batch --forward --fuzz=0 -d "$run" -p1 < "$here/combined-window.patch"
+jq -r '.fixture.client_image_id' "$here/../configured-sendspin-join-linux-20261126.json" > "$run/image-id"
+ln -s "$package/bin" "$run/products"
+ln -s "$package/bin/earph-desktop" "$run/desktop"
+uv run --no-project python -m zipapp "$run/modules" -o "$run/window.py"
+export AC37_PACKAGE="$package" AC37_DISPLAY_IMAGE="$display" AC37_WINDOW="$run/window.py"
+uv run --no-project python -B "$run/fixture.py" > "$run/operator.log" 2>&1
+echo "See the observations directory named in $run/operator.log"

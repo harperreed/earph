@@ -73,26 +73,29 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         }
     });
     ui.label("Live validation requires an actual opened source. Saving plain intent uses the owner's offline compiler.");
-    let selected = profiles::selected_record(app)
-        .map(|r| (r.profile.id.clone(), r.profile.revision, r.profile_sha256));
-    let reviewed = profiles::selected_record(app).is_some_and(|record| {
-        app.controller.profile_review_available(
-            &earph_core::profile_control::ProfileCatalogReference {
+    let current_source = app.controller.state().and_then(|state| state.source);
+    let selected = profiles::selected_record(app);
+    if let Some(record) = selected
+        && current_source.is_some()
+        && current_source != Some(record.profile.source_policy.source_kind())
+    {
+        ui.label("Choose a profile for the current playback source.");
+    }
+    let selected = selected
+        .filter(|record| current_source == Some(record.profile.source_policy.source_kind()))
+        .map(
+            |record| earph_core::profile_control::ProfileCatalogReference {
                 id: record.profile.id.clone(),
                 revision: record.profile.revision,
                 profile_sha256: record.profile_sha256,
             },
-        )
-    });
+        );
     if ui
         .add_enabled(
             source
-                && app
-                    .controller
-                    .state()
-                    .is_some_and(|s| s.source == Some(earph_core::control::SourceKind::LocalFile))
-                && selected.is_some()
-                && reviewed
+                && selected
+                    .as_ref()
+                    .is_some_and(|reference| app.controller.profile_review_available(reference))
                 && app
                     .controller
                     .capabilities()
@@ -100,12 +103,12 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             egui::Button::new("Prepare selected profile"),
         )
         .clicked()
-        && let Some((id, expected_profile_revision, profile_sha256)) = selected
+        && let Some(reference) = selected
     {
         command = Some(Command::ProfilesPrepare {
-            id,
-            expected_profile_revision,
-            profile_sha256,
+            id: reference.id,
+            expected_profile_revision: reference.revision,
+            profile_sha256: reference.profile_sha256,
         });
     }
     if let Some(preview) = &app.controller.profiles.preview {
@@ -150,12 +153,10 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         if ui
             .add_enabled(
                 applicable
-                    && app.controller.state().is_some_and(|s| {
-                        s.source == Some(earph_core::control::SourceKind::LocalFile)
-                    })
                     && candidate
                         .as_ref()
-                        .is_some_and(|p| p.preview.profile_application.is_some()),
+                        .and_then(|p| p.preview.profile_application.as_ref())
+                        .is_some_and(|binding| current_source == Some(binding.source)),
                 egui::Button::new("Apply prepared profile"),
             )
             .clicked()
