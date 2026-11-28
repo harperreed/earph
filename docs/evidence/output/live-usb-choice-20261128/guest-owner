@@ -1,0 +1,103 @@
+#!/bin/sh
+# ABOUTME: Plays a generated track through the owner and chooses a second hot-plugged output once.
+# ABOUTME: Checks device discovery, transport continuity, consent and a real unplugged-output failure.
+set -eu
+umask 077
+cd /tmp
+mkdir -m 700 usb-listener
+cd usb-listener
+trap 'rc=$?; if test "$rc" -ne 0; then echo SCENARIO_FAILED; test ! -f wire || jq -Mc ".payload" wire; test ! -f reply || jq -Mc ".receipt|{status,error,kind:.result.kind}" reply; test ! -f state || cat state; test ! -f owner.err || tail -c 2000 owner.err; fi; exit "$rc"' EXIT
+export HOME=$PWD XDG_RUNTIME_DIR=$PWD/xdg XDG_DATA_HOME=$PWD/data XDG_CONFIG_HOME=$PWD/config
+mkdir -p "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+runtime=$PWD/runtime
+earph-engine owner --runtime "$runtime" >owner.out 2>owner.err </dev/null &
+owner=$!
+for n in $(seq 1 160); do test ! -e "$runtime/endpoint.json" || break; sleep 0.05; done
+test -e "$runtime/endpoint.json"
+count=0
+request() {
+  count=$((count+1))
+  jq -cn --arg id "choice-$count" --argjson action "$1" --argjson basis "$2" \
+    '{schema_version:1,request_id:$id,zone_id:"main",payload:$action}+$basis' >wire
+  for t in $(seq 1 160); do
+    earph-engine request --runtime "$runtime" <wire >reply || return 1
+    case "$(jq -r '.receipt.status' reply)" in
+      applied) return 0;;
+      accepted) if test "$(jq -r .payload.method wire)" = sessions.start; then return 0; fi; sleep 0.025;;
+      *) cat reply; return 1;;
+    esac
+  done
+  return 1
+}
+state() { request '{"method":"state.get"}' '{}'; jq '.receipt.result.value' reply >state; }
+change() {
+  state
+  basis=$(jq -Mc '{owner_id,session_id,expected_revision:.revision}' state)
+  if test -n "${2:-}"; then basis=$(echo "$basis" | jq -Mc --arg s "$2" '.session_id=$s'); fi
+  request "$1" "$basis"
+}
+list() {
+  request '{"method":"devices.list","backend":"alsa"}' '{}'
+  jq -ce '.receipt.result.value.observation|select(.complete)|[.devices[].endpoint|select(startswith("hw:"))]' reply >devices
+  cat devices
+}
+snapshot() {
+  jq -Mc --arg phase "$1" '{phase:$phase,session_id,active_entry_id,transport,muted,output_consented,
+    endpoint:.output.endpoint,device_epoch,stream_epoch:.epochs.stream,error,
+    submitted:.playback.submitted_frames,decoded:.playback.source_position_frames,
+    consumed:.playback.consumed_frames,audible: .audible_position_frames,
+    identity:.playback.backend.device_identity_sha256}' state
+}
+wait_state() {
+  for t in $(seq 1 160); do
+    state
+    if jq -e "$1" state >/dev/null; then return 0; fi
+    sleep 0.03
+  done
+  return 1
+}
+choose() {
+  change "$(jq -cn --arg ep "$1" --arg id "$2" '{method:"output.choose",output:{
+    backend:"alsa",route:"direct_hardware",endpoint:$ep,device_id:$id,profile_id:"listener",
+    period_frames:2048,buffer_frames:8192,volume_mode:"software",fidelity:"compatible_conversion"}}')"
+}
+list
+a=$(jq -er --arg id "$1" '.[]|select(.==("hw:CARD="+$id+",DEV=0"))' devices)
+test "$(jq length devices)" = 1
+choose "$a" dac-a
+change '{"method":"queue.append","path":"/track.wav"}'
+change '{"method":"sessions.start","source":"local_file","device_id":"dac-a","takeover":false,"seekable":true}' usb-listening
+wait_state '.playback.backend != null and .muted and .output_consented'
+change '{"method":"mute.set","muted":false}'
+wait_state '.transport=="playing" and .playback.consumed_frames >= 24000'
+snapshot first
+cp_cursor=$(jq -er .audible_position_frames state)
+before_entry=$(jq -er .active_entry_id state)
+first_epoch=$(jq -er .device_epoch state)
+echo PLUG_DAC_B
+for t in $(seq 1 200); do test ! -s /tmp/usb-b-card || break; sleep 0.03; done
+test -s /tmp/usb-b-card
+list
+b=$(jq -er --arg id "$(cat /tmp/usb-b-card)" '.[]|select(.==("hw:CARD="+$id+",DEV=0"))' devices)
+test "$(jq length devices)" = 2
+state
+snapshot appeared
+jq -e --arg ep "$a" --arg entry "$before_entry" --argjson cursor "$cp_cursor" --argjson epoch "$first_epoch" \
+  '.transport=="playing" and .session_id=="usb-listening" and .active_entry_id==$entry and .output.endpoint==$ep and
+  .output_consented and (.muted|not) and .device_epoch==$epoch and .audible_position_frames>$cursor' state >/dev/null
+last_a=$(jq -er .audible_position_frames state)
+choose "$b" dac-b
+wait_state '.transport=="playing" and .playback.consumed_frames >= 24000'
+snapshot switched
+jq -e --arg ep "$b" --arg entry "$before_entry" --argjson cursor "$last_a" --argjson epoch "$first_epoch" \
+  '.session_id=="usb-listening" and .active_entry_id==$entry and .output.endpoint==$ep and
+  .output_consented and (.muted|not) and .device_epoch==($epoch+1) and .audible_position_frames>$cursor and .error==null' state >/dev/null
+echo UNPLUG_DAC_B
+wait_state '.transport=="failed" or .transport=="suspended"'
+snapshot removed
+jq -e '.error!=null and .muted' state >/dev/null
+list
+jq -e --arg a "$a" --arg b "$b" 'index($a)!=null and index($b)==null' devices >/dev/null
+change '{"method":"owner.shutdown"}'
+wait "$owner"
+echo USB_LIVE_CHOICE_OK

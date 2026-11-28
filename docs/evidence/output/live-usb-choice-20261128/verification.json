@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "Linux direct ALSA listening through two hot-pluggable QEMU USB audio devices.",
+  "requirement_ids": [
+    "OUT-01",
+    "OUT-05"
+  ],
+  "acceptance_ids": [
+    "AC-14",
+    "AC-21"
+  ],
+  "source_commit": "26bbecc1c53626fab2cdf7675aeaea1d18a12cfb",
+  "engine_build_sha256": "d354c05e866f441bb0265921e2fa0d82250e2ccf57053ffbe2369c1ccc6a6833",
+  "guest": {
+    "qemu": "10.2.1",
+    "kernel_sha256": "c03704b51f9bb8b4803739e4e303db0be18ae545b57e4267e6b6583837fb9dd7",
+    "initramfs_sha256": "78355a57040b1221464c7d616764673617f7887dfed3890973e787a2df4e7722",
+    "engine_sha256": "1b83461c30ece4a067f2f8f47324626e7e1ee5445a383270b689dc4d6426c85c",
+    "configuration": "One KVM vCPU, no networking or host device passthrough. Each emulated DAC wrote a separate 48 kHz stereo WAV. The owner ran as guest UID 1000 with read-only mixer controls."
+  },
+  "discovery": "devices.list reported only A at launch, A and B after plugging B, then only A after unplugging B.",
+  "choice": "The same local track and session played throughout discovery and the switch. A single output.choose for B approved it and resumed playback. No separate consent, play or unmute was sent for B.",
+  "states": [
+    {
+      "phase": "first",
+      "transport": "playing",
+      "device_epoch": 1,
+      "stream_epoch": 0,
+      "audible": 24144,
+      "consumed": 24144,
+      "output_consented": true,
+      "muted": false,
+      "error": null
+    },
+    {
+      "phase": "appeared",
+      "transport": "playing",
+      "device_epoch": 1,
+      "stream_epoch": 0,
+      "audible": 74880,
+      "consumed": 74880,
+      "output_consented": true,
+      "muted": false,
+      "error": null
+    },
+    {
+      "phase": "switched",
+      "transport": "playing",
+      "device_epoch": 2,
+      "stream_epoch": 1,
+      "audible": 104208,
+      "consumed": 26496,
+      "output_consented": true,
+      "muted": false,
+      "error": null
+    },
+    {
+      "phase": "removed",
+      "transport": "failed",
+      "device_epoch": 3,
+      "stream_epoch": 2,
+      "audible": null,
+      "consumed": null,
+      "output_consented": false,
+      "muted": true,
+      "error": "OUTPUT_FAULT"
+    }
+  ],
+  "capture": {
+    "source_sha256": "7ffa6069f35f5c6353fca09c95ac302dae22cc0e5539005ff98be2cd9b6ff5f4",
+    "comparison": "Every output frame matched its unique source position by both channel polarities. The output gain was -40 dB.",
+    "outputs": [
+      {
+        "file": "dac-a.wav",
+        "capture_frames": 77472,
+        "matched_frames": 77472,
+        "first": 0,
+        "last": 77471,
+        "wav_sha256": "19962ea4653b340bf93886aa47e45155efb6c92982562c3eca7bece103efc42f"
+      },
+      {
+        "file": "dac-b.wav",
+        "capture_frames": 28656,
+        "matched_frames": 28656,
+        "first": 77712,
+        "last": 106367,
+        "wav_sha256": "ea8a6e0a7fffda038bc20af7ae73f443e351334bc9092c4a96254a9040af5c86"
+      }
+    ],
+    "intervening_source_frames": 240,
+    "intervening_source_ms": 5
+  },
+  "unplug": "Removing the selected DAC stopped playback with OUTPUT_FAULT, muted it and revoked consent. Both consumed and audible position became unknown. The owner stayed responsive.",
+  "limits": "The 240 source frames between the two captures show a 5 ms discontinuity. This run does not qualify gapless switching, macOS headphones, Bluetooth, physical DACs, or audible level.",
+  "serial_sha256": "9202d08fc05c1aff7a33c2c08999024662de7034f560a0e271b44912eda0c177"
+}
