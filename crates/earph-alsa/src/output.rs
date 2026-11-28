@@ -673,6 +673,10 @@ impl DopOutput {
     pub fn report(&self) -> &OpenReport {
         self.output.report()
     }
+    /// Identifies the direct USB port and device bound to this open carrier stream.
+    pub fn opened_device_identity(&self) -> Option<earph_core::profiles::ProfileObjectHash> {
+        self.output.opened_device_identity()
+    }
     pub fn state(&self) -> OutputState {
         self.output.state()
     }

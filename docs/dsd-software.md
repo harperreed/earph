@@ -72,6 +72,8 @@ No additional native owner, thread, or transport buffer is created.
 `stop()` and Drop close without drain, PCM filler, or suffix replay.
 The typed writer exposes no generic PCM suspend, drain, or silence operation.
 Opening verifies exact ALSA parameter readback and leaves payload preservation `unverified`.
+Direct USB opens report the same device and port digest as PCM when the kernel identifies the held handle.
+System routes leave the digest unknown.
 A file-to-null software route establishes no physical DSD capability.
 
 ## Safety and evidence
@@ -137,6 +139,7 @@ See [operational storage](operational-storage.md#recovering-an-unreported-dsd-cl
 Cursor unit tests cover zero and partial progress without claiming native short-write or `EAGAIN` evidence.
 File-to-null may accept every offered span; caller-selected small spans do not establish native short writes.
 The real `/dev/full` fixture covers terminal native error cleanup.
+A [kernel loopback underrun](evidence/dsd/alsa-loopback-underrun-20261128/qualification.json) stopped the worker after 1,024 carrier frames and preserved their exact bytes.
 Stop-based captures prove accepted software bytes, without establishing safe physical EOF, pause, or mute.
 The software pipeline establishes no DAC carriage, acoustic behavior or safe device transition.
 PLAY-07 and SAFE-04 remain partial.

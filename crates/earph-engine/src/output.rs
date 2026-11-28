@@ -173,7 +173,7 @@ impl DsdOutput {
                 consumption_basis: progress.measurement_boundary,
                 backend: BackendObservation {
                     backend: OutputBackend::Alsa,
-                    device_identity_sha256: None,
+                    device_identity_sha256: self.native.opened_device_identity(),
                     audio_storage_bytes: self.native.audio_storage_bytes().map_err(error)?,
                     client_format: format.clone(),
                     device_format: (report.requested.route == earph_alsa::Route::DirectHardware)
