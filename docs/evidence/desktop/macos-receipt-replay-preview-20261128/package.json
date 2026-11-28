@@ -70,5 +70,18 @@
     "Legacy operator compile and link"
   ],
   "test_environment": "The first native UI check hit a macOS Vision compute error. The successful checks used accurate OCR revision 1 with a CPU compute device on the same test window. The test reader runs separately from the shipped listener.",
-  "scope": "All playback used a private 48 kHz virtual output. Physical output and DAC presentation remain unmeasured."
+  "scope": "All playback used a private 48 kHz virtual output. Physical output and DAC presentation remain unmeasured.",
+  "music_assistant_first_use": {
+    "peer": "Music Assistant 2.10.12 aiosendspin 10.2.1",
+    "transport": "The real server ran on an internal host-only network with zero published ports. It accepted the digits through its player setup flow.",
+    "client": "A test host rendered the candidate SwiftUI pairing panel, with the private server address and fresh synthetic keychain preselected. The view launched the engine, CLI and credential helper from the extracted archive.",
+    "observed": [
+      "The native Pair button displayed a six-digit code.",
+      "After the server accepted it, the native form confirmed the identity and cleared the code.",
+      "A freshly configured owner restored muted with no source. The test selected the private virtual output and clicked the native Join control.",
+      "The server reported an authenticated player role. The native listener displayed Server playback before any track arrived."
+    ],
+    "keychain": "The test checked that the user keychain search list and default matched their pre-test values.",
+    "scope": "This test covers pairing and authenticated Join up to the first track. The test supplied the server address and keychain selection."
+  }
 }
