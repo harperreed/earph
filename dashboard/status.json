@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T00:24:57.777Z",
-  "headline": "Earph Native picks the Mac’s default output before Play.",
-  "focus": "The downloadable Mac app chose the default output while idle and muted. In a separate candidate test, Earph refused six unsafe filter changes and kept the active filter running.",
-  "summary": "The player produced 49,720 frames. All 1,282 frames of a separate FIR capture matched the reference. Saved artifacts verify passes for 10/59 requirements and 10/41 scenarios. The catalog lists 36/59 and 25/41 passing.",
+  "updated_at": "2026-11-28T01:05:54.065Z",
+  "headline": "Switching USB outputs kept the same song playing in a Linux test.",
+  "focus": "In a virtual machine, one explicit choice switched playback to a newly connected DAC. The capture missed 240 frames (5 ms). Unplugging the active DAC stopped playback, muted the output and reported OUTPUT_FAULT.",
+  "summary": "Offline WAV, AIFF and FLAC playback matched all 26,112 expected bytes with zero IP connection attempts. The local diagnostic export matched its redacted preview.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -49,7 +49,7 @@
   "checks": [
     {
       "title": "Playback and release checks",
-      "detail": "All 534 pinned external source archives matched. Linux passed the renderer takeover test, then exposed a late-frame recovery timing failure. Its fix is being checked. Earlier candidate captures matched all 43,200 filtered Sendspin frames and all 6,528 frames after queue reordering. Mac virtual gapless joins matched Linux through filter tails. Physical DAC joins and VoiceOver remain open."
+      "detail": "Linux 26bbecc passed 2,420 Rust results, 26 Sendspin CLI cases and 18 owner cases. The two installer interruption tests ran separately in disposable guests. Saved artifacts verify 18/59 requirements and 15/41 scenarios. The catalog lists 36/59 and 25/41 passing. All 534 pinned source archives matched. Six unsafe filter changes were refused. Physical DAC joins and VoiceOver remain open."
     },
     {
       "title": "The compact player passed its first-listen checks",
@@ -1855,7 +1855,7 @@
   "pending": [
     {
       "title": "Playback timing through a physical output remains open",
-      "detail": "At one hour Earph had submitted 172,863,488 frames to the Mac virtual output. The worker missed one deadline. Dropout results await the full two-hour capture. Physical latency and clock measurements remain open."
+      "detail": "The two-hour Mac virtual run and its dropout result are pending. At one hour Earph had submitted 172,863,488 frames with one worker deadline miss. The next Native download is pending. Physical latency and independent clocks still need measurements."
     },
     {
       "title": "Physical storage power loss and existing installations still need qualification",
