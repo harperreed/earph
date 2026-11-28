@@ -266,10 +266,38 @@ fn actual_muted_graph_validation_commit_and_saved_profile_apply_keep_kind_and_au
     );
     // The owner still owns the discarded candidate. A separate safety action changes context.
     let previous_revision = gui.state().unwrap().revision;
+    transport.drop_next_reply("mute.set");
     gui.handle(UiIntent::Mute);
+    let mute = gui
+        .receipts()
+        .find(|r| matches!(r.request.envelope().payload, Command::Mute { muted: true }))
+        .expect("submitted safety Mute")
+        .request
+        .clone();
+    let mute_status = |g: &GuiController| {
+        g.receipts()
+            .find(|r| r.request.envelope().request_id == mute.envelope().request_id)
+            .map(|r| r.presentation)
+    };
     until(&mut gui, |g| {
-        !g.busy() && g.state().unwrap().revision > previous_revision
+        mute_status(g) == Some(Presentation::Uncertain)
     });
+    gui.handle(UiIntent::Reconcile(mute.envelope().request_id.clone()));
+    until(&mut gui, |g| {
+        !g.busy()
+            && mute_status(g) == Some(Presentation::Applied)
+            && g.state().unwrap().revision > previous_revision
+    });
+    assert!(
+        transport
+            .frames
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|frame| frame.as_slice() == mute.bytes())
+            .count()
+            >= 2
+    );
     profile(
         &mut gui,
         Command::GraphPrepare {
