@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "product_commit": "b0430261adcf823ad9ec964d08a5f19b760072e5",
+  "test_capture_commit": "9015fa9c29300326a8ad87ada13b002f7b1cae88",
+  "scope": "Private Apple silicon recipient check on a 48 kHz virtual Core Audio output.",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60562994,
+    "sha256": "e453464c554792bdc4b876718da1e2845da3b534389868e0ab7c16aff683d651",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "attachment": "Earph-Native-macOS-arm64-e453464c.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "strict_signatures": "Verified the extracted bundle and each executable. All four link only to macOS libraries.",
+    "source_verification": "The native listener and engine contain the exact source revision. The remote checkout was clean.",
+    "executable_sha256": {
+      "earph-engine": "4c96972853522b88db675afa6ea4e83e010ce18f30555f8e76a3b77677ad2b79",
+      "earph-native": "2c19616c1e5c2270af1e99eec83c57044919e1b025a05c51d9cd4382e641b265",
+      "earph": "4c26e2f753e6d3370061f4eb5b64024520c0f78f64fd2a38aeec899e3294c062",
+      "earph-credential-helper": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943"
+    }
+  },
+  "checks": {
+    "native_suites": [
+      "Timeline",
+      "Actions",
+      "Listener View",
+      "Signal",
+      "Playback"
+    ],
+    "legacy_operator": "compiled and linked",
+    "queue_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "listener_controls": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "natural_end": {
+      "route": "private 48 kHz virtual output",
+      "input_frames": 96000,
+      "max_submitted_frames": 96000,
+      "playing_unmuted": true,
+      "final_transport": "idle",
+      "final_muted": true,
+      "final_session_empty": true,
+      "explicit_stop_sent": false
+    },
+    "source_free_seek": [
+      {
+        "case": "pause_during_source_free_seek",
+        "target_frame": 384000,
+        "source_frames_submitted_after_seek": 0,
+        "matched_target_frames": 8192,
+        "nonzero_target_frames": 8189,
+        "independent_reference_sha256": "18c594b4485649c3dd00bafdcb058dca29ef6594490ec64386021951c43d2959",
+        "final_transport": "idle",
+        "consent_after_pause": true,
+        "source_cursor_while_paused": 384000,
+        "nonzero_frames_during_hold": 0,
+        "nonzero_target_before_resume": 0,
+        "after_resume": "playing"
+      },
+      {
+        "case": "ordinary_seek",
+        "target_frame": 384000,
+        "source_frames_submitted_after_seek": 0,
+        "matched_target_frames": 8192,
+        "nonzero_target_frames": 8189,
+        "independent_reference_sha256": "18c594b4485649c3dd00bafdcb058dca29ef6594490ec64386021951c43d2959",
+        "final_transport": "idle"
+      }
+    ]
+  },
+  "visible_signal": {
+    "source": "01 Night Ferry.wav · 48000 Hz · Stereo · Signed 16-bit",
+    "processing": "No DSP graph configured",
+    "output": "Core Audio client · 48000 Hz · Stereo · Float32",
+    "device": "48000 Hz · Stereo · Float32",
+    "verified_from": "Inspected the test-owned SwiftUI Signal panel pixels while it used the signed owner launched by the extracted app."
+  },
+  "test_environment": "The initial playback test captured only gray labels on black. Its transparent popover lacked a backdrop. The corrected reader uses the effective system appearance. Light and dark pixel checks passed on a regular window and transparent panel. Host Vision checks used accurate revision 1 on the CPU.",
+  "limits": [
+    "The private virtual route measures client playback and digital capture. Physical devices and acoustic output are outside this check.",
+    "The source-free Pause check paused before the first target payload. It does not qualify Pause after payload submission.",
+    "The signed app was launched through Launch Services. The control driver used its own view built from the same SwiftUI source and checked the signed owner and runtime lock."
+  ]
+}
