@@ -5,8 +5,8 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 
 ## Listen with Earph Native
 
-On Apple silicon with macOS 26 or later, unzip the [native player preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-1244b44a.zip) and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Mac package checks](../docs/evidence/desktop/macos-sendspin-signal-20261127/package.json)
+On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac** on the [Earph downloads page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view). Unzip the download and open **Earph Native.app**.
+This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Pairing preview checks](../docs/evidence/desktop/macos-receipt-replay-preview-20261128/package.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
@@ -16,7 +16,7 @@ Open **Signal** during playback to see the formats the engine observes and any p
 The panel labels calculated values and shows when the output format is unknown.
 For Music Assistant, it shows the received stream and the open output separately. [Signal window](../docs/evidence/desktop/macos-sendspin-signal-20261127/sendspin-playing.png)
 
-Choose **File → Music Assistant…** in Earph Native to pair a server. In the full operator, open **Connect → Music Assistant**. Choose an unlocked keychain, enter the server address, and press **Pair with Music Assistant**. Open Earph’s player setup in Music Assistant and enter the six digits shown in Earph. Closing setup or canceling dismisses the code. Once Earph confirms the saved identity, start the Engine with that server and choose **Join configured Sendspin server**.
+Choose **File → Music Assistant…** in Earph Native to pair a server. In the full operator, open **Connect → Music Assistant**. Choose an unlocked keychain, enter the server address, and press **Pair with Music Assistant**. Open Earph’s player setup in Music Assistant and enter the six digits shown in Earph. The code works once and expires within two minutes. If it expires, choose **Pair with Music Assistant** again. Once Earph confirms the saved identity, start the Engine with that server and choose **Join configured Sendspin server**.
 Double-click a playlist row to play it, or press Space to play or pause.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.

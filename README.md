@@ -4,7 +4,7 @@ Earph plays local music on macOS and Linux. You can inspect the audio path and a
 
 ## Play a track
 
-In **Earph Native** on Mac, open or drop an album folder, choose a device in **Output**, and press **Play**.
+In **Earph Native** on Mac, open or drop an album folder and press **Play**. On first launch, Earph selects the Mac’s default output. Open **Output** to change it.
 Use **Playlist** to choose a track and **Signal** to inspect its audio path. [Mac players](macos/README.md)
 
 In the compact GPUI player, choose **Open folder…** in the playlist or drop an album folder onto the window.
