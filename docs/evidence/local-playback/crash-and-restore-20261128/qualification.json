@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "evidence_id": "playing-owner-crash-recovery-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-06"
+  ],
+  "acceptance_ids": [],
+  "requirements": {
+    "PLAY-06": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "source_dirty": false,
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file-over-null FIFO",
+    "device_identity": "Private virtual output in separate process, mount and network namespaces",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "9af29f91886d28c029f539dd57c3f3e12b83af67b6ac73c9fefb81e2a69137b9",
+    "19a9596a994fd3648b691969e635d0f951c6ee1b0fd4b976b75eb854d65509a5"
+  ],
+  "graph_sha256": null,
+  "harness_version": "Earph 0.1.0 command-line owner, bubblewrap and generated 48 kHz stereo PCM",
+  "command": "bash run-sandbox PATH_TO_DEBUG_ENGINE",
+  "started_at": "2026-11-28T02:01:26Z",
+  "finished_at": "2026-11-28T02:01:29Z",
+  "expected_result": "After an abrupt exit, preserve the queue and restart paused and muted. Refuse stale commands, unapproved output and fixed gain without fresh arming.",
+  "observed_result": {
+    "playing_frames_captured_before_restart": 29544,
+    "all_capture_segments_match_source": true,
+    "queue_before": {
+      "entries": [
+        {
+          "id": "local-1",
+          "path": "first.wav"
+        },
+        {
+          "id": "local-2",
+          "path": "second.wav"
+        }
+      ],
+      "selection": null
+    },
+    "queue_after": {
+      "entries": [
+        {
+          "id": "local-1",
+          "path": "first.wav"
+        },
+        {
+          "id": "local-2",
+          "path": "second.wav"
+        }
+      ],
+      "selection": null
+    },
+    "new_owner": true,
+    "stale_request_error": "STALE_SESSION",
+    "transport_after_restart": "paused",
+    "muted": true,
+    "output_consented": false,
+    "source": null,
+    "passive_observation_ms": 150,
+    "frames_after_restart": 0,
+    "requests_after_restart": [
+      {
+        "id": "start-before-consent",
+        "status": "rejected",
+        "error": "SAFETY_POLICY_BLOCKED"
+      },
+      {
+        "id": "unmute-before-consent",
+        "status": "rejected",
+        "error": "SAFETY_POLICY_BLOCKED"
+      },
+      {
+        "id": "wrong-output",
+        "status": "rejected",
+        "error": "STALE_SESSION"
+      },
+      {
+        "id": "matching-output",
+        "status": "applied",
+        "error": null
+      },
+      {
+        "id": "fresh-start",
+        "status": "accepted",
+        "error": null
+      },
+      {
+        "id": "unmute-unarmed",
+        "status": "rejected",
+        "error": "FIDELITY_POLICY_CONFLICT"
+      }
+    ],
+    "fresh_start": {
+      "muted": true,
+      "consented": true,
+      "transport": "buffering",
+      "frames_since_restart": 0
+    }
+  },
+  "artifacts": [
+    {
+      "path": "recovery-run.zip",
+      "bytes": 65347,
+      "sha256": "e7481cde0183ff4a542cbbcbf0090d95d060fd6c6644b22d23f3884dfce3816e"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac09-linux-20261124/recovery-authorization.json",
+      "bytes": 9279,
+      "sha256": "e221d7805461cf26b0ef438256e41bf81898657e930efb41ce1b6c8140cea09e"
+    }
+  ],
+  "limitations": [
+    "The abrupt exit targeted one identified direct child in a disposable PID namespace. The positive control opened a virtual output and prepared audio muted. Physical cable and default-device changes remain separate scenarios."
+  ]
+}
