@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": ["ARCH-05"],
+  "acceptance_ids": ["AC-05"],
+  "before": "2d6bb5983df0e60dbefbe320035828f9c05aa990",
+  "implementation": "a9dda859c13f2e8e599e4b782a3cfb7a41f8121b",
+  "environment": "Linux x86_64. The unprivileged test ran on an internal Docker bridge without published ports. A generated FLAC traveled over private HTTP into a real decoder, a streaming PCM graph, and the ALSA file plugin over null.",
+  "contention": {
+    "transport": "The old public frame poll remained blocked for the entire 300 ms hold. The changed poll returned no frame before the transport guard released. It also returned before a held decoder guard released.",
+    "owner": "The old playback worker timed out on a read-only command while the owner held live source authority. The changed worker answered two successive commands before authority released. Each command had a one-second timeout.",
+    "resume": {
+      "sample_rate_hz": 48000,
+      "format": "signed 16-bit stereo",
+      "generated_frames": 65537,
+      "generated_bytes": 262148,
+      "generated_pcm_sha256": "dbdd5c4bbee806a194cff07b0506b29dd16391c516f629b28d9a42ffa5015ebe",
+      "captured_equals_generated": true
+    },
+    "revoke": "The source and graph prepared while muted. The worker received unmute while live authority was held. The owner withdrew authority before release. The worker reported AuthDenied and the ALSA capture contained zero bytes.",
+    "terminal": "A real HTTP 404 settled as TransportFailed(Status). A held decoder mutex and simultaneous revoked authority yielded a pending render poll. After release the renderer reported the original media failure."
+  },
+  "replay": {
+    "setup": "Use a test-owned private Linux network with an interface route to 192.0.2.1 for address discovery. Install FFmpeg and the ALSA null and file plugins. The host renderer tests create a private ALSA configuration.",
+    "commands": [
+      "cargo test --locked -p earph-engine --lib network_decode::tests:: -- --test-threads=1",
+      "cargo test --locked -p earph-engine --lib host::renderer_ownership:: -- --test-threads=1",
+      "cargo test --locked -p earph-engine --test network_decode -- --test-threads=1",
+      "cargo test --locked -p earph-network --lib fetch:: -- --test-threads=1"
+    ],
+    "verified_test_counts": [5, 6, 10, 3]
+  },
+  "limits": "These holds measure the HTTP renderer's three publication or authority mutexes. The runs did not count all allocations, inspect every possible wait, measure physical output, exercise macOS or cover graph replacement and lifecycle costs. The timeouts establish control responsiveness during a held guard, not a render-deadline distribution."
+}
