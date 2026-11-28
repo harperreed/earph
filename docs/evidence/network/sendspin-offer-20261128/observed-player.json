@@ -1,0 +1,211 @@
+{
+  "running_build": {
+    "producer": "engine_package",
+    "input_set_version": 1,
+    "commit": {
+      "value": "f04f596930b58aff90378b9a41d68f8937895614",
+      "unavailable_reason": null
+    },
+    "source_dirty": {
+      "value": false,
+      "unavailable_reason": null
+    },
+    "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+    "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+    "compiler": {
+      "value": {
+        "major": 1,
+        "minor": 98,
+        "patch": 1,
+        "channel": "stable",
+        "commit": {
+          "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+          "unavailable_reason": null
+        }
+      },
+      "unavailable_reason": null
+    },
+    "target": {
+      "value": "x86_64-unknown-linux-gnu",
+      "unavailable_reason": null
+    },
+    "cargo_profile_class": {
+      "value": "debug",
+      "unavailable_reason": null
+    }
+  },
+  "product_hashes": {
+    "earph": "a5f43dd1b38be6d97405e6ee378643d35f1ca774305464d1200c5e218ddb10d2",
+    "earph-engine": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+    "earph-credential-helper": "8db12733b0795186039f8605ad336630366b4e9cbc48e13479dc43958338b933"
+  },
+  "raw_hashes": {
+    "events": "64a5003261441fb0c1eef9c3fb3e73c0bf4ec5c13254e2fa848ea951ab695985",
+    "server-events.json": "9b02836633b5e7526866e88812a1382befc93a40fd7ffc1a75a1675bae99e341",
+    "marker-analysis.json": "69e4b4fa00b679eed080c391c34eecb21b2f8b37952b479c33e0ecc63b89df2e"
+  },
+  "server_version": "2.10.12",
+  "aiosendspin": "10.2.1",
+  "service": "_sendspin-server._tcp.local.",
+  "discovered_port": 8927,
+  "discovered_path": "/sendspin",
+  "matched_independent_observer": true,
+  "active_roles": [
+    "player@v1",
+    "controller@v1"
+  ],
+  "offered_formats": [
+    {
+      "codec": "pcm",
+      "channels": 2,
+      "sample_rate": 48000,
+      "bit_depth": 16
+    }
+  ],
+  "wire_stream_starts": [
+    {
+      "codec": "pcm",
+      "sample_rate": 48000,
+      "channels": 2,
+      "bit_depth": 16
+    },
+    {
+      "codec": "pcm",
+      "sample_rate": 48000,
+      "channels": 2,
+      "bit_depth": 16
+    },
+    {
+      "codec": "pcm",
+      "sample_rate": 48000,
+      "channels": 2,
+      "bit_depth": 16
+    },
+    {
+      "codec": "pcm",
+      "sample_rate": 48000,
+      "channels": 2,
+      "bit_depth": 16
+    }
+  ],
+  "stream_order": [
+    "stream/start",
+    "stream/end",
+    "stream/start",
+    "stream/clear",
+    "stream/end",
+    "stream/start",
+    "stream/end",
+    "stream/start",
+    "stream/end"
+  ],
+  "offered_player_commands": [
+    "volume",
+    "mute"
+  ],
+  "server_commands": [
+    {
+      "command": "volume",
+      "volume": 65
+    },
+    {
+      "command": "mute",
+      "mute": true
+    },
+    {
+      "command": "mute",
+      "mute": false
+    },
+    {
+      "command": "volume",
+      "volume": 100
+    }
+  ],
+  "source_fixtures": [
+    {
+      "file": "a.wav",
+      "codec": "pcm_s16le",
+      "hz": 44100,
+      "channels": 2,
+      "depth": 16,
+      "seconds": 32,
+      "marker_hz": [
+        750
+      ],
+      "sha256": "33e628bd74195ce9b112b6f618a01b992aecd1f6472c23e3dafa2d658a79bf41"
+    },
+    {
+      "file": "b.flac",
+      "codec": "flac",
+      "hz": 96000,
+      "channels": 2,
+      "depth": 24,
+      "seconds": 32,
+      "marker_hz": [
+        1500,
+        2250
+      ],
+      "sha256": "7f176b283414afc9c77dd0031656149a13535fd8b1d046135dab8deec5c50897"
+    },
+    {
+      "file": "c.wav",
+      "codec": "pcm_s16le",
+      "hz": 48000,
+      "channels": 2,
+      "depth": 16,
+      "seconds": 32,
+      "marker_hz": [
+        3000
+      ],
+      "sha256": "02b186385818a7559fb9bc71f78673717b5262387020f16fe9c38ec21ecc25bd"
+    }
+  ],
+  "capture_markers": [
+    {
+      "stage": "wav",
+      "marker_hz": 750,
+      "matched_1024_frame_windows": 45
+    },
+    {
+      "stage": "flac",
+      "marker_hz": 1500,
+      "matched_1024_frame_windows": 11
+    },
+    {
+      "stage": "seeked-flac",
+      "marker_hz": 2250,
+      "matched_1024_frame_windows": 115
+    },
+    {
+      "stage": "reconnected-playing",
+      "marker_hz": 3000,
+      "matched_1024_frame_windows": 100
+    }
+  ],
+  "capture": {
+    "sha256": "4f7f323281ae362ef045bda772e2b4581a09e2381c4d80be239eca74af434097",
+    "total_frames": 481869,
+    "reconnected_idle_frame": 358333,
+    "post_reconnect_channels": [
+      {
+        "channel": 0,
+        "initial_zero_frames": 11937,
+        "new_track_frames": 111599,
+        "max_error_s16": 1.98244
+      },
+      {
+        "channel": 1,
+        "initial_zero_frames": 11937,
+        "new_track_frames": 111599,
+        "max_error_s16": 1.98244
+      }
+    ]
+  },
+  "clear_held_frames": 0,
+  "anchors_before_and_after_clear": [
+    2,
+    3
+  ],
+  "same_paired_player_after_reconnect": true,
+  "stable_server_queue_entries": 3
+}

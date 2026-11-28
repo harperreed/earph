@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "evidence_id": "sendspin-offer-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "SRC-02"
+  ],
+  "acceptance_ids": [
+    "AC-16"
+  ],
+  "requirements": {
+    "SRC-02": "pass"
+  },
+  "acceptance": {
+    "AC-16": "partial"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "source_dirty": false,
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "Paced ALSA file over null",
+    "device_identity": "Private generated media in an isolated internal bridge. Fresh D-Bus Secret Service and Avahi discovery. No published ports or physical audio.",
+    "physical_output": false
+  },
+  "harness_version": "Music Assistant 2.10.12 with aiosendspin 10.2.1, Earph 0.1.0. Protocol and peer commits are pinned in protocol-version-lock.json.",
+  "started_at": "2026-11-28T02:17:19Z",
+  "finished_at": "2026-11-28T02:18:03Z",
+  "fixture_sha256": [
+    "33e628bd74195ce9b112b6f618a01b992aecd1f6472c23e3dafa2d658a79bf41",
+    "7f176b283414afc9c77dd0031656149a13535fd8b1d046135dab8deec5c50897",
+    "02b186385818a7559fb9bc71f78673717b5262387020f16fe9c38ec21ecc25bd"
+  ],
+  "graph_sha256": null,
+  "command": [
+    "Stage the private AC-16 controller fixture, generated WAV/FLAC files, pinned local images and the three frozen products. Record running_build from diagnostics.preview after the owner starts.",
+    "AC16_NATIVE_BROWSE=1 uv run --no-project fixture.py",
+    "uv run --no-project measure.py <private run>",
+    "uv run --no-project verify-exchange.py run <private run> <products>",
+    "uv run --no-project verify-exchange.py capture <retained evidence directory>"
+  ],
+  "expected_result": "Earph offers only the player formats and controls it implements. The pinned service can discover, pair, control playback, clear/end and reconnect with the retained service queue. A full AC-16 pass also requires observing a negotiated format change.",
+  "observed_result": "Earph discovered Music Assistant and paired with it. The server activated the player and controller roles. It exercised both advertised player controls. All four starts negotiated stereo 48 kHz signed 16-bit PCM. The source files changed from 44.1 kHz WAV to 96 kHz FLAC and then 48 kHz WAV. Server-side conversion let those tracks play. Earph reported the received format and left upstream originals unknown. A clear renewed the scheduling anchor. After reconnect, each channel had 11,937 zero frames followed by 111,599 frames matching the new 3 kHz track within two integer counts. The three server entries retained their order. The linked queue test covers Next and Seek from both clients.",
+  "wire_format_transition": "Open. The player advertises one fully implemented wire format. A second wire representation was never negotiated. Advertising a codec without decoding support would let the server send a stream Earph cannot play.",
+  "artifacts": [
+    {
+      "path": "observed-player.json",
+      "bytes": 4895,
+      "sha256": "8671cb46f18c197217cab029acf2ddf1413b1860fc3e2220fdca36d03b342e44"
+    },
+    {
+      "path": "output.s16le.gz",
+      "bytes": 271897,
+      "sha256": "429574f17696428cc863618551b6967610e96d7aeaad5132cb105e1cb2deb0bd"
+    },
+    {
+      "path": "verify-exchange.py",
+      "bytes": 7678,
+      "sha256": "136c467256ae4a043001324e6d1efe30b9c4a0aaf0b809a574c6802bc33ec4e7"
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac16-linux-20261126/protocol-version-lock.json",
+      "bytes": 2494,
+      "sha256": "9970cbd134353ab0a9346b799e8c761539714315670dbc81c33b0d4a9fa0c836"
+    },
+    {
+      "path": "../ac16-linux-20261126/discovered-server-lifecycle.json",
+      "bytes": 6921,
+      "sha256": "e75f9f1fe5964b95ea8b0026cef5da70bedf57ce4c7b8f11eb9e3c805dd66dbc"
+    },
+    {
+      "path": "../queue-authority-replay-20261128/queue-authority-events.json",
+      "bytes": 3888,
+      "sha256": "c07783ae515426c4698b5f34a3d1f7d7d2fad8c62cf4073db427d8b2f29ab3fb"
+    }
+  ],
+  "limitations": [
+    "The source FLAC was decoded by Music Assistant. This case does not exercise FLAC or Opus on the wire.",
+    "The output was digital software capture. The backend reported zero held frames at the explicit clear. The every-sample post-reconnect check applies to the measured capture."
+  ]
+}
