@@ -9,7 +9,7 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-23099843.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-e9d82793.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
@@ -20,7 +20,9 @@ If the engine disconnects, click **Reconnect**. The [native listener recovered i
 To pair a server, open **File → Music Assistant…**. Choose your keychain, enter the server address and click **Pair with Music Assistant**.
 In Music Assistant, open the Earph player’s setup and enter the six digits shown in Earph.
 After the server connects, Earph shows **Server playback**. When a track starts, open **Signal** to see its received format. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
-The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-d708956f.tar.gz) uses the same code and saves the pairing in your desktop keyring.
+The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-41226850.tar.gz) uses the same code and saves the pairing in your desktop keyring.
+
+If a queued file has moved, Earph names the problem and stays muted. Add the file from its current location and press Play. [Mac recovery](../../evidence/desktop/macos-missing-file-recipient-20261128/package.json) · [Linux recovery](../../evidence/desktop/recipient-file-guidance-linux-20261128.json)
 
 Choose **File → Export Diagnostic Report…** to review and save a local report.
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
