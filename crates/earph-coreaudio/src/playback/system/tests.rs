@@ -1389,3 +1389,72 @@ fn running_clock_retreat_keeps_its_deadline_and_rejects_other_clock_failures() {
         "Resume preparation must not use running-clock holds"
     );
 }
+
+#[test]
+fn priming_slot_never_credits_payload_on_return_or_cancellation() {
+    let p = producer(PlaybackRoute::Float32Compatibility);
+    let slots = Slots::new(8, 4, p.ring.fault);
+    slots.claim_silence(0).unwrap();
+    assert!(!slots.claim(0, 1).unwrap());
+    assert_eq!(slots.pending(), 0);
+    assert_eq!(slots.acquisition(), (0, 0));
+    slots.release(0);
+    assert!(slots.claim(0, 3).unwrap());
+    slots.claim_silence(1).unwrap();
+    assert_eq!(slots.pending(), 3);
+    slots.release(0);
+    slots.cancel_pending();
+    assert_eq!(slots.acquisition(), (3, 1));
+    assert!(!p.ring.fault.is_set());
+}
+
+#[test]
+fn silent_start_needs_a_known_device_cycle_within_the_existing_window() {
+    assert_eq!(
+        priming_frames(device_cycle_frames(512, 48_000.0, 44_100), 4096),
+        Some(942)
+    );
+    assert_eq!(
+        priming_frames(device_cycle_frames(0, 48_000.0, 48_000), 4096),
+        None
+    );
+    assert_eq!(
+        priming_frames(device_cycle_frames(512, f64::NAN, 48_000), 4096),
+        None
+    );
+    assert_eq!(priming_frames(512, 1023), None);
+    assert_eq!(priming_frames(u64::MAX, 4096), None);
+}
+
+#[test]
+fn an_early_first_source_stamp_retains_the_native_acceptance() {
+    let epochs = Epochs::default();
+    let mut schedule = Schedule::new(16, epochs);
+    let failure = schedule
+        .append_at_or_after(epochs, 0, 4, 10.25, 1, Some(11.0))
+        .unwrap_err();
+    assert_eq!(failure.code, ErrorCode::OutputFault);
+    assert_eq!(schedule.enqueued, 4);
+    assert_eq!(schedule.retired, 0);
+    assert_eq!(
+        schedule.returned.unwrap().sample_time_bits,
+        Some(10.25f64.to_bits())
+    );
+    assert_eq!(schedule.len, 0);
+}
+
+#[test]
+fn only_a_primed_source_in_its_startup_window_needs_a_frozen_clock() {
+    let mut queue = Schedule::new(128, Epochs::default());
+    queue.cycle = 16;
+    assert_eq!(queue.primed_source_in_startup(), None);
+    queue
+        .append_at_or_after(queue.epochs, 0, 64, 40.0, 1, Some(40.0))
+        .unwrap();
+    for clock in [0, 40, 71] {
+        queue.retire(queue.epochs, clock).unwrap();
+        assert_eq!(queue.primed_source_in_startup(), Some(40.0));
+    }
+    queue.retire(queue.epochs, 72).unwrap();
+    assert_eq!(queue.primed_source_in_startup(), None);
+}

@@ -707,6 +707,10 @@ impl CoreAudioOutput {
             ))?;
         Ok(bytes)
     }
+    /// Source PCM admitted by this producer. Reading this count never pumps the native queue.
+    pub fn submitted_frames(&self) -> u64 {
+        self.producer.submitted
+    }
     pub fn state(&self) -> OutputState {
         if self.producer.ring.fault.is_set() {
             OutputState::Failed
@@ -744,6 +748,41 @@ impl CoreAudioOutput {
             ));
         }
         self.start_native()
+    }
+    /// Reports whether the opened System output can prime inside its existing storage.
+    #[cfg(target_os = "macos")]
+    pub fn supports_silent_start(&self) -> bool {
+        matches!(&self.native, Driver::System(queue) if queue.priming_frames().is_some())
+    }
+    /// Starts a fresh System queue with silence owned solely by the backend.
+    #[cfg(target_os = "macos")]
+    pub fn start_silent(&mut self, approved: SignalPermission) -> Result<(), CoreAudioError> {
+        permission(approved)?;
+        if self.state() != OutputState::Prepared || self.producer.submitted != 0 {
+            return Err(error(
+                ErrorCode::OutputFault,
+                "silent startup requires an unused prepared output",
+            ));
+        }
+        let Driver::System(queue) = &mut self.native else {
+            return Err(error(
+                ErrorCode::CapabilityUnsupported,
+                "silent startup requires the System queue",
+            ));
+        };
+        queue.prepare_silence()?;
+        self.start_native()
+    }
+    /// Checks for two advancing native clock samples while the queue still contains only priming silence.
+    #[cfg(target_os = "macos")]
+    pub fn silent_start_ready(&mut self) -> Result<bool, CoreAudioError> {
+        let Driver::System(queue) = &mut self.native else {
+            return Err(error(
+                ErrorCode::CapabilityUnsupported,
+                "silent startup requires the System queue",
+            ));
+        };
+        queue.priming_ready()
     }
     pub fn resume(&mut self, approved: SignalPermission) -> Result<(), CoreAudioError> {
         permission(approved)?;
