@@ -214,6 +214,8 @@ pub struct LocalQueue {
 }
 
 impl LocalQueue {
+    pub const MAX_ENTRIES: usize = 256;
+
     pub(crate) fn page(&self, offset: usize, limit: usize) -> Result<QueuePage, EngineError> {
         if limit == 0 || limit > 64 || offset > self.entries.len() {
             return Err(INVALID);
@@ -261,7 +263,7 @@ impl LocalQueue {
     }
 
     pub fn restore(snapshot: QueueSnapshot) -> Result<Self, EngineError> {
-        if snapshot.entries.len() > 256 {
+        if snapshot.entries.len() > Self::MAX_ENTRIES {
             return Err(FULL);
         }
         for (index, entry) in snapshot.entries.iter().enumerate() {
@@ -309,7 +311,7 @@ impl LocalQueue {
     pub fn append(&mut self, path: impl Into<String>) -> Result<QueueEntryId, EngineError> {
         let path = path.into();
         validate_path(&path)?;
-        if self.entries.len() >= 256 {
+        if self.entries.len() >= Self::MAX_ENTRIES {
             return Err(FULL);
         }
         let counter = increment(self.counter)?;
