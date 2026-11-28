@@ -136,6 +136,7 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/foundation/worker-control-origin-20261128/allocation-report.json",
         "evidence/foundation/pcm-command-identities-20261128/allocation-report.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",
@@ -2224,6 +2225,7 @@
       ],
       "status": "partial",
       "evidence": [
+        "evidence/foundation/worker-control-origin-20261128/allocation-report.json",
         "evidence/foundation/pcm-command-identities-20261128/allocation-report.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/realtime-trace.json",
         "evidence/foundation/local-pcm-seek-wakeup-20261128/allocation-report.json",

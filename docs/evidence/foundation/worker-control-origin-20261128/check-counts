@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# ABOUTME: Checks both ordinary seeks and graph confirmations from the full-worker allocator probe.
+# ABOUTME: Compares each measured operation to its matching command on the predecessor.
+set -eu
+if [[ $# != 2 ]]; then echo "usage: check-counts BASELINE_MEASUREMENT CANDIDATE_MEASUREMENT" >&2; exit 2; fi
+ruby - "$1" "$2" <<'RUBY'
+names = %w[measure_plain_seek_acknowledgements seek_after_a_held_graph_replacement_keeps_its_target_and_acknowledgement_order]
+names.each do |name|
+  runs = ARGV.map do |dir|
+    log = File.read(File.join(dir, "#{name}.log"))
+    raise "failed worker test: #{name}" unless log.include?('1 passed; 0 failed')
+    log.scan(/WORKER (seek|graph) allocations=(\d+) frees=(\d+)/)
+  end
+  old, current = runs
+  expected = name.start_with?('measure') ? %w[seek seek] : %w[graph graph seek]
+  raise "unexpected confirmations: #{name}" unless [old, current].all? { |run| run.map(&:first) == expected }
+  old.zip(current).each do |(operation, alloc, free), (_, after_alloc, after_free)|
+    raise "#{operation} retained its temporary backup: #{after_alloc}/#{after_free}, previously #{alloc}/#{free}" unless
+      alloc.to_i - after_alloc.to_i >= 6 && free.to_i - after_free.to_i >= 6
+  end
+end
+RUBY
