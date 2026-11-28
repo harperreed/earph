@@ -1,0 +1,28 @@
+{
+  "summary": {
+    "schema_version": 1,
+    "status": "pass",
+    "target": "aarch64-apple-darwin",
+    "version": "0.1.0",
+    "library_sha256": "0eec19e4c0908745915475d21d3127091ea0ba49c6da338e4f5fcb549ef8096d",
+    "engine_sha256": "209c55a2af42134f5466141c5f61936ee4f526c8535f7bc4c24164cc1dae4a56",
+    "swift": {
+      "version": "0.1.0",
+      "matching_owner_replies": 2,
+      "owner_survives_handle_release": true,
+      "cancelled_wait": "OPERATION_CANCELLED"
+    },
+    "owner_exit_code": 0,
+    "native_output_opened": false
+  },
+  "archive": "earph-sdk-0.1.0-aarch64-apple-darwin.tar.gz",
+  "archive_sha256": "403e0c16e21b742035e7056ca0c733ec29c443c639b5561b4a8c238634dfcc08",
+  "generated_sources_sha256": {
+    "swift/earph_ffi.swift": "57a0931d6e7c846814f321410fe8dbc9a0704f2e6400b2e56f412cd69d694c8b",
+    "swift/earph_ffiFFI.h": "ff974b2f9a90b031dd48bbac696bc8cc9ecb52ea3867c9a6597829a507d9be17",
+    "swift/earph_ffiFFI.modulemap": "defae014a523c246523ef0c711015b7e87bee744fd75f2cf357678c779ecc030",
+    "kotlin/uniffi/earph_ffi/earph_ffi.kt": "f13195a15bab7577c44434f70a6bccd878b46405860e8944a30553081f63d5b5"
+  },
+  "sdk_original_build_lock": "967da6856ef947cea725791bca543f62ee2dcd4168c9a5181b6ce532f8669ff0",
+  "owner_commit": "97d1523d5e231a08018f0fa671b8933b004b8ed4"
+}
