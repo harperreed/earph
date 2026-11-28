@@ -71,6 +71,14 @@ To package the native build, run:
 scripts/package-macos-listener --build "$PWD/target/native-listener" --output "$PWD/target/Earph-Native.zip"
 ```
 
+Before sharing a preview, check the inventory against the workspace used for the build:
+
+```sh
+cargo run --quiet --locked -p earph-harness -- dependency-check --inventory docs/dependency-lock.json
+```
+
+If a Cargo feature changed, regenerate the inventory and rebuild the ZIP. The package includes those feature selections.
+
 The preview ZIP carries its dependency inventory, license notices, and original MPL source archives in the app’s Resources folder.
 The matching source revision carries the CycloneDX bill of materials.
 For installation and rollback testing, build the separate [schema-2 native package](../docs/native-packaging.md).
