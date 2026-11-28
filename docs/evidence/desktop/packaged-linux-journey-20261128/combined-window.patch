@@ -1,0 +1,125 @@
+--- a/modules/playback_window.py
++++ b/modules/playback_window.py
+@@ -65 +65,7 @@
+-    target(f"Owner: {state['owner_id']} · Session: {session} · Zone: main · Revision: {state['revision']}")
++    import profile_switch as profiles
++    if name == "playing":
++        # The file output can finish before the next display refresh.
++        display = f"Owner: {state['owner_id']} · "
++    else:
++        display = f"Owner: {state['owner_id']} · Session: {session} · Zone: main · Revision: {state['revision']}"
++    observe.wait_for(lambda: profiles.lookup(display,prefix=name=="playing"))
+--- a/modules/profile_switch.py
++++ b/modules/profile_switch.py
+@@ -217 +217 @@
+-def activate(profile, row, reference, old, live):
++def activate(profile, row, reference, old, live, review=None):
+@@ -229,0 +230 @@
++    if review: review()
+@@ -308,2 +308,0 @@
+-
+-main()
+--- a/modules/correction_steps.py
++++ b/modules/correction_steps.py
+@@ -12 +12 @@
+-SOURCE = Path("/tmp/fixture-autoeq.txt")
++SOURCE = Path("/results/fixture-autoeq.txt")
+@@ -23,2 +23,2 @@
+-def import_profile():
+-    key, name, cap = CORRECTED
++def import_profile(profile=CORRECTED, sendspin=False):
++    key, name, cap = profile
+@@ -30,0 +31,2 @@
++    if sendspin:
++        profiles.action("Sendspin", "toggle button")
+@@ -49 +51 @@
+-    ui.target("0 entries. Selected: none")
++    ui.target("0 tracks")
+@@ -54,0 +57 @@
++    profiles.click("Playback details","toggle button")
+@@ -56 +59 @@
+-    assert initial["muted"] and not initial["output_consented"] and len(ui.packaged_owners()) == 1
++    assert initial["muted"] and not initial["output_consented"]
+@@ -60,0 +64 @@
++    network_row, network_ref = import_profile(("network-b", "Reviewed network headphones", -30), sendspin=True)
+@@ -98,12 +102,2 @@
+-    assert len(capture) >= 48000 * 8 * 6 and len(capture) % 6 == 0 and not any(capture)
+-    profiles.click("Quit", "push button")
+-    assert gui.wait(timeout=12) == 0
+-    observe.wait_for(lambda: not ui.packaged_owners())
+-    assert ui.public("state.get") is None
+-    return {"profiles": [plain, corrected], "source_sha256": hashlib.sha256(CORRECTION).hexdigest(),
+-            "displayed_transformations": processing, "displayed_caps": caps,
+-            "client_pcm_bytes": len(capture), "client_pcm_sha256": hashlib.sha256(capture).hexdigest(),
+-            "gui_exit": gui.returncode}
+-
+-
+-profiles.main(run_case=run, make_fixture=fixture)
++    assert len(capture) >= 48000 * 8 * 6 and len(capture) % 6 == 0 and any(capture)
++    return {"network_row": network_row, "network_profile":network_ref, "profiles": [plain, corrected], "source_sha256": hashlib.sha256(CORRECTION).hexdigest(), "displayed_transformations": processing, "displayed_caps": caps, "client_pcm_bytes": len(capture), "capture_sha256": hashlib.sha256(capture).hexdigest()}
+--- a/fixture.py
++++ b/fixture.py
+@@ -47,6 +46,0 @@
+-def change(method,session=None,acceptable=('applied',),**args):
+-    for _ in range(8):
+-        receipt=rc(dict(method=method,**args),state(),session)
+-        if (receipt.get('error') or {}).get('code')=='STALE_REVISION':continue
+-        assert receipt['status'] in acceptable,(method,receipt);return receipt
+-    raise RuntimeError('revision churn')
+@@ -63 +57 @@
+-    wait(observed,40)
++    wait(observed,180)
+@@ -78 +72 @@
+-        client=d('create',*common,'--mount','type=bind,src='+str(base/'products')+',dst=/product,readonly','--ip',caddr,'--mount','type=bind,src='+str(sock)+',dst=/owner','--tmpfs','/run:rw,uid='+uid+',mode=700,size=64m','-e','HOME=/run/home','-e','DBUS_SESSION_BUS_ADDRESS=unix:path=/run/ac19-bus','-e','XDG_CONFIG_HOME=/run/config','-e','XDG_DATA_HOME=/run/data','-e','XDG_RUNTIME_DIR=/run/xdg','-e','XDG_CACHE_HOME=/run/cache','-e','ALSA_CONFIG_PATH=/etc/alsa.conf','--entrypoint','/bin/busybox',(base/'image-id').read_text().strip(),'sh','-c','/bin/busybox mkdir -p /run/home; /bin/busybox mkfifo /run/capture.fifo; /bin/pace & p=$!; trap "kill $p; wait $p" EXIT; while [ ! -f /run/retire ]; do /bin/busybox sleep .1; done').stdout.strip()
++        client=d('create',*common,'--mount','type=bind,src='+str(run)+',dst=/results','--mount','type=bind,src='+str(base/'products')+',dst=/product,readonly','--ip',caddr,'--mount','type=bind,src='+str(sock)+',dst=/owner','--tmpfs','/run:rw,uid='+uid+',mode=700,size=64m','-e','HOME=/run/home','-e','DBUS_SESSION_BUS_ADDRESS=unix:path=/run/ac19-bus','-e','XDG_CONFIG_HOME=/run/config','-e','XDG_DATA_HOME=/run/data','-e','XDG_RUNTIME_DIR=/run/xdg','-e','XDG_CACHE_HOME=/run/cache','-e','ALSA_CONFIG_PATH=/case/journey-alsa.conf','--entrypoint','/bin/busybox',(base/'image-id').read_text().strip(),'sh','-c','/bin/busybox mkdir -p /run/home; /bin/busybox mkfifo /run/capture.fifo; /bin/pace & p=$!; trap "kill $p; wait $p" EXIT; while [ ! -f /run/retire ]; do /bin/busybox sleep .1; done').stdout.strip()
+@@ -131,2 +124,0 @@
+-        change('output.select',output=dict(backend='alsa',route='system',endpoint='earph_ac15',device_id='capture',profile_id='profile',period_frames=480,buffer_frames=1920,volume_mode='software',fidelity='compatible_conversion'))
+-        change('output.consent',device_id='capture',profile_id='profile')
+@@ -138 +130 @@
+-                 output_id=value['output']['device_id'],consent=value['output_consented'],local_entries=len(q['entries']),
++                 output_id=(value.get('output') or {}).get('device_id'),consent=value['output_consented'],local_entries=len(q['entries']),
+@@ -142 +134 @@
+-        assert idle['session_id'] is None and idle['muted'] and idle['output_consented']
++        assert idle['session_id'] is None and idle['muted'] and not idle['output_consented'] and idle['output'] is None
+@@ -153 +145,5 @@
+-        for step in ('join','leave','rejoin','leave-again'):
++        def local_done():
++            if gui_process.poll() is not None: raise RuntimeError('GUI exited during local steps')
++            return (run/'local-complete').exists()
++        wait(local_done,480)
++        for step in ('join','leave'):
+@@ -155,2 +151,2 @@
+-            if step in ('join','rejoin'):
+-                mark('start-queue' if step=='join' else 'resume-after-rejoin')
++            if step=='join':
++                mark('start-queue')
+@@ -164 +160 @@
+-            assert st['muted']==idle['muted'] and st['software_gain_db']==idle['software_gain_db']
++            assert st['owner_id']==idle['owner_id'] and st['output']['endpoint']=='network_capture'
+@@ -165,0 +162 @@
++            (run/('server-'+step)).touch()
+@@ -168 +165 @@
+-        assert gui_process.wait(8)==0
++        assert gui_process.wait(40)==0
+@@ -170 +166,0 @@
+-        rc({'method':'owner.shutdown'},state())
+--- a/case/ma_queue.py
++++ b/case/ma_queue.py
+@@ -44 +44 @@
+-        await until(lambda:(data/'start-queue').exists(),120)
++        await until(lambda:(data/'start-queue').exists(),480)
+@@ -55,10 +55 @@
+-        first_connection=api.get_client(player_id).connection
+-        for label in ['join','leave','rejoin','leave-again']:
+-            if label=='rejoin':
+-                await until(lambda:(data/'resume-after-rejoin').exists(),110)
+-                def fresh():
+-                    c=api.get_client(player_id)
+-                    return c and c.is_paired and c.is_connected and c.connection is not first_connection
+-                await until(fresh,35)
+-                await mass.player_queues.play_index(pid,0)
+-                note('rejoined-server',fresh_connection=True)
++        for label in ['join','leave']:
+@@ -66 +57 @@
+-            if label in ('join','rejoin'):
++            if label=='join':

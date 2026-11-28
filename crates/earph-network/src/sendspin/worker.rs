@@ -758,6 +758,26 @@ impl SendspinWorker {
             Profile::Core,
         )
     }
+    /// Opens a roleless connection for one operator-requested dynamic pairing attempt.
+    pub fn start_code_setup(
+        &mut self,
+        permit: SendspinConnectPermit,
+        current: &SendspinConnectPermit,
+        config: SessionConfig,
+        clock: ClockConfiguration,
+        services: Box<dyn SendspinServices>,
+        limits: DriverLimits,
+    ) -> Result<SendspinHandle, DriverError> {
+        self.start_profile(
+            permit,
+            current,
+            config,
+            clock,
+            services,
+            limits,
+            Profile::CodeSetup,
+        )
+    }
     /// Makes the next player connection declare the controller role beside the player role.
     /// Without this call the hello lists the player role alone, and no activation may name another role.
     pub fn with_controller(mut self, declared: bool) -> Self {
@@ -833,8 +853,16 @@ impl SendspinWorker {
         }
         config.catalog = config.catalog.clone();
         config.protected = config.protected.into_boxed_slice().into_vec();
-        let session =
-            ClientSession::new(config, clock.domain.milliseconds()).map_err(session_error)?;
+        let now = clock.domain.milliseconds();
+        let session = if matches!(profile, Profile::CodeSetup) {
+            let remaining = permit.expires.saturating_duration_since(Instant::now());
+            let milliseconds =
+                u64::try_from(remaining.as_millis()).map_err(|_| DriverError::Deadline)?;
+            ClientSession::new_code_setup(config, now, now.saturating_add(milliseconds))
+        } else {
+            ClientSession::new(config, now)
+        }
+        .map_err(session_error)?;
         let (return_event, returned_events) = mpsc::sync_channel(limits.events);
         let shared = Arc::new(Shared {
             requested_close: AtomicU8::new(0),

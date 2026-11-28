@@ -1,6 +1,9 @@
 // ABOUTME: Composes admitted HTTP transport and FLAC decoding with one bounded PCM slot.
 // ABOUTME: Fences result acceptance and retains both threads through explicit retirement.
-use earph_core::{EngineError, audio::PcmFormat};
+use earph_core::{
+    EngineError,
+    audio::{PcmBlock, PcmFormat},
+};
 use earph_media::{DecodedPcmFrame, StreamingFlac};
 use earph_network::{
     Cancellation, FetchError, FetchObserver, FetchPermit, NetworkWorker, SourceBinding, Terminal,
@@ -74,6 +77,7 @@ pub struct Observation {
 struct DecodeState {
     ready: Option<Ready>,
     pending: Option<DecodedPcmFrame>,
+    retired: Option<PcmBlock>,
     decoded_packets: u64,
     eof: bool,
     outcome: Option<Outcome>,
@@ -131,6 +135,8 @@ impl Shared {
 }
 
 struct Job {
+    // The renderer keeps its exhausted packet until the next frame handoff or source retirement.
+    rendered: Option<PcmBlock>,
     binding: SourceBinding,
     shared: Arc<Shared>,
     observer: FetchObserver,
@@ -179,7 +185,7 @@ impl Job {
         }
     }
 
-    fn render_poll(&self, take_frame: bool) -> RenderPoll {
+    fn render_poll(&mut self, take_frame: bool) -> RenderPoll {
         let mut state = match self.shared.state.try_lock() {
             Ok(state) => state,
             Err(TryLockError::WouldBlock) => return RenderPoll::Pending,
@@ -208,6 +214,9 @@ impl Job {
         };
         drop(guard);
         if frame.is_some() {
+            // The decoder reclaimed the previous return before it could publish this frame.
+            debug_assert!(state.retired.is_none());
+            state.retired = self.rendered.take();
             self.shared.capacity.notify_one();
         }
         RenderPoll::Active(frame)
@@ -314,6 +323,7 @@ impl NetworkFlacWorker {
                 let _ = done_tx.send(());
             });
         let job = Box::new(Job {
+            rendered: None,
             binding,
             shared,
             observer,
@@ -347,7 +357,7 @@ impl NetworkFlacWorker {
             }
         }
     }
-    fn current_job(&mut self, current: &SourceBinding) -> Result<Option<&Job>, WorkerError> {
+    fn current_job(&mut self, current: &SourceBinding) -> Result<Option<&mut Job>, WorkerError> {
         let mismatched = match &self.state {
             State::Active(job) | State::Retiring(job) => &job.binding != current,
             State::Idle => false,
@@ -356,18 +366,30 @@ impl NetworkFlacWorker {
             self.cancel();
             return Err(WorkerError::StaleBinding);
         }
-        Ok(match &self.state {
+        Ok(match &mut self.state {
             State::Idle => None,
             State::Active(job) | State::Retiring(job) => Some(job),
         })
     }
     /// Reads measured readiness and terminal facts only after checking current authority.
     pub fn inspect(&mut self, current: &SourceBinding) -> Result<Option<Observation>, WorkerError> {
-        Ok(self.current_job(current)?.map(Job::inspect))
+        Ok(self.current_job(current)?.map(|job| job.inspect()))
     }
+    /// Keeps the exhausted block until a frame exchange or source retirement.
+    pub(crate) fn retire_rendered_frame(&mut self, block: PcmBlock) -> Result<(), WorkerError> {
+        let State::Active(job) = &mut self.state else {
+            return Err(WorkerError::Internal);
+        };
+        if job.rendered.is_some() {
+            return Err(WorkerError::Internal);
+        }
+        job.rendered = Some(block);
+        Ok(())
+    }
+
     /// Polls the original job. The renderer checks its immutable context against live authority.
-    pub(crate) fn render_poll(&self, take: bool) -> Result<RenderPoll, WorkerError> {
-        match &self.state {
+    pub(crate) fn render_poll(&mut self, take: bool) -> Result<RenderPoll, WorkerError> {
+        match &mut self.state {
             State::Active(job) | State::Retiring(job) => Ok(job.render_poll(take)),
             State::Idle => Err(WorkerError::Internal),
         }
@@ -441,7 +463,10 @@ fn decode(reader: earph_network::MediaReader, shared: &Shared, observer: &FetchO
         if state.outcome.is_some() {
             return;
         }
+        let retired = state.retired.take();
         drop(state);
+        // Release the renderer's previous packet before preparing another decoded payload.
+        drop(retired);
         // Decoder and transport reads never run under either publication lock.
         let result = decoder.next_frame();
         let mut state = shared.lock();
@@ -561,6 +586,7 @@ mod tests {
         connection.recv_timeout(Duration::from_secs(3)).unwrap();
         let (done_tx, done) = mpsc::channel();
         let job = Box::new(Job {
+            rendered: None,
             binding: binding(1),
             shared: Arc::new(Shared::default()),
             observer: reader.observer(),

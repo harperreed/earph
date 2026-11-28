@@ -286,6 +286,19 @@ pub fn an_incomplete_pairing_fails_and_leaves_the_store_unchanged() {
     assert_eq!(output.status.code(), Some(130), "{}", text(&output.stderr));
     assert!(text(&output.stderr).contains("Nothing was stored"));
     unchanged("an interrupted pair");
+
+    // A stored record and a key exchange still need an authenticated activation.
+    let (player, mut peer) = pairing(&bench, "empty", &[]);
+    let secret = peer.receive_pairing();
+    peer.acknowledge_pairing();
+    peer.rotate(secret, "lt");
+    peer.abandon();
+    let output = player.finish_unprinted();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(text(&output.stderr).contains("did not confirm"));
+    assert_eq!(bench.stored("empty").unwrap().catalog().records().len(), 1);
+    assert_holds_no(&output, &[&secret], "an unconfirmed switch");
 }
 
 /// The synthetic helper answers a write in this case with an unknown outcome.

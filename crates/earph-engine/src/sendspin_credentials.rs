@@ -25,6 +25,7 @@ use std::{
 };
 use tokio::sync::oneshot;
 
+#[derive(Clone)]
 pub struct StoreConfiguration {
     pub helper: PathBuf,
     pub native: NativeConfig,

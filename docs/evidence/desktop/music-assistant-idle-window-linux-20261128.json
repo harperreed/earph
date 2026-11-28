@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-28",
+  "title": "The Linux window updates after joining an idle Music Assistant server",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "status": "partial",
+  "scope": "scoped",
+  "native_scope_status": "pass",
+  "source_commit": "bff4dfc26c09d31f22c33b14ca959c31f26693b6",
+  "package": {
+    "target": "x86_64-unknown-linux-gnu",
+    "build_profile": "debug",
+    "compiler": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "source_cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+    "signed": false,
+    "manifest": {
+      "file": "package.json",
+      "byte_length": 8010,
+      "sha256": "d708956f6b74ae504e1c0ffa18735073f85733ff12bb614bf5b4268669020030"
+    },
+    "archive": {
+      "file": "Earph-Linux-x86_64-d708956f.tar.gz",
+      "byte_length": 50964396,
+      "sha256": "19fe4135988bf33fcd6bb7467f62299f02959caf71838d9cf4aaf138f4753964"
+    },
+    "files_verified": 29,
+    "binaries": [
+      {
+        "path": "bin/earph",
+        "byte_length": 62691272,
+        "sha256": "8a28c8620e90b9dd36deb736714a78c57c370148cb6f866c7f4928ed67f17180"
+      },
+      {
+        "path": "bin/earph-credential-helper",
+        "byte_length": 11205424,
+        "sha256": "7d443cd6a83ef40603938ba0709203a51326345603b64efc23eac370ccc53ff4"
+      },
+      {
+        "path": "bin/earph-desktop",
+        "byte_length": 96283000,
+        "sha256": "63fe6376d355e27b6f3208abf6dbaea582e3ea90b5d9eb9259baa030a0a8374d"
+      },
+      {
+        "path": "bin/earph-engine",
+        "byte_length": 56693480,
+        "sha256": "e760757da1d975209ddc44ed7227c04ffe56ed7568ada89d6a34cf0a7b04cc5b"
+      }
+    ],
+    "original_package_verified": true,
+    "extracted_package_verified": true
+  },
+  "fixture": {
+    "music_assistant_version": "2.10.12",
+    "music_assistant_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "display_image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "private_store_image": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+    "server_approach": "Music Assistant setup_player and submit_setup_flow with its installed Sendspin provider",
+    "output": "ALSA gui_sink software file device",
+    "private_display": "Ubuntu Xvfb, real AT-SPI controls, separate D-Bus and Secret Service on an internal bridge"
+  },
+  "checks": [
+    "A listener canceled the first pairing, then completed pairing through the Music Assistant setup form. Earph cleared both temporary codes.",
+    "The window restarted the player with the verified server. The listener selected and approved a software output. The window showed Paused before Join.",
+    "After Join, ordinary window updates showed Preparing playback and the Sendspin source. The Signal Path agreed with the owner. The Music Assistant queue was empty."
+  ],
+  "recipient_acceptance": {
+    "result_directory": "target/linux-idle-join/window-02/observations-g4q4vtol",
+    "events_sha256": "a588abd5be78efa13e68ce050db89766c5a4708ae8775921f7d9719ae030ffce",
+    "observations": [
+      {
+        "name": "gui-idle"
+      },
+      {
+        "name": "gui-cancel-code-visible"
+      },
+      {
+        "name": "gui-cancel-cleared"
+      },
+      {
+        "name": "gui-pair-code-visible"
+      },
+      {
+        "name": "gui-pair-cleared"
+      },
+      {
+        "name": "gui-configured"
+      },
+      {
+        "name": "restored-owner",
+        "transport": "paused",
+        "session_present": false,
+        "muted": true
+      },
+      {
+        "name": "gui-output-selected"
+      },
+      {
+        "name": "select-observed",
+        "endpoint": "gui_sink",
+        "consent": false,
+        "muted": true,
+        "source": null,
+        "transport": "paused"
+      },
+      {
+        "name": "gui-output-approved"
+      },
+      {
+        "name": "approval-observed",
+        "endpoint": "gui_sink",
+        "consent": true,
+        "muted": true,
+        "source": null,
+        "transport": "paused"
+      },
+      {
+        "name": "ready-to-join",
+        "transport": "paused",
+        "vacant": true,
+        "muted": true,
+        "consent": true
+      },
+      {
+        "name": "gui-join-pressed"
+      },
+      {
+        "name": "joined",
+        "source": "sendspin",
+        "muted": true,
+        "output_consented": true
+      },
+      {
+        "name": "music-assistant-record",
+        "case": "cancel",
+        "paired": false
+      },
+      {
+        "name": "music-assistant-record",
+        "case": "pair",
+        "paired": true
+      },
+      {
+        "name": "music-assistant-join",
+        "paired": true
+      },
+      {
+        "name": "idle-owner-observed",
+        "transport": "preparing",
+        "phase": "preparing",
+        "submitted_frames": 0,
+        "muted": true
+      },
+      {
+        "name": "gui-joined-idle-visible"
+      },
+      {
+        "name": "joined-idle",
+        "prejoin_window": "Paused",
+        "window_status": "Preparing playback",
+        "window_transport": "Preparing",
+        "window_source": "Sendspin",
+        "muted": true,
+        "window_phase": "Preparing",
+        "submitted_frames": 0,
+        "server_queue_entries": 0,
+        "elapsed_ms_after_join": 352
+      },
+      {
+        "name": "complete"
+      }
+    ]
+  },
+  "related_records": {
+    "earlier_paired_window": "docs/evidence/desktop/music-assistant-window-linux-20261128.json",
+    "corrected_local_and_network_audio": "docs/evidence/desktop/combined-network-correction-linux-20261128/gui-acceptance.json"
+  },
+  "limits": "This Linux run used an idle server and a muted software endpoint. The corrected-audio record covers a separate earlier build.",
+  "replay": "docs/evidence/desktop/music-assistant-window-linux-20261128/README.md",
+  "initial_trial": "The first smoke run required Buffering after Join. The follow-up checked the displayed phase against the live owner. Both reported Preparing with zero frames while the server queue was idle."
+}

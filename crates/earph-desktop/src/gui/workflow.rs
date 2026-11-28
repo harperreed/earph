@@ -2028,7 +2028,7 @@ impl GuiController {
             UiIntent::JoinSendspin { basis } => {
                 if !self.join_sendspin_available() || !can_join_sendspin(&basis) {
                     return Err(
-                        "Join requires an idle owner, an approved output and no pending edit"
+                        "Join needs an approved output, no active source, and no pending change."
                             .into(),
                     );
                 }
@@ -2915,9 +2915,13 @@ impl GuiController {
             self.safety.retain(|saved| saved != &id);
             self.refresh = true;
         }
-        self.poll_accepted(now);
         self.observe_package_issues();
         self.poll_local_play(now);
+        self.poll_ordinary(now);
+        // Submit a due state read before a retained Start can reclaim the ordinary lane.
+        self.poll_accepted(now);
+    }
+    fn poll_ordinary(&mut self, now: Instant) {
         if self.client.is_some()
             && self.pending.is_none()
             && self.local_work.is_none()
@@ -3572,7 +3576,7 @@ impl Drop for GuiController {
         self.local_work.take();
     }
 }
-fn validate_runtime(runtime: &str) -> Result<(), String> {
+pub(super) fn validate_runtime(runtime: &str) -> Result<(), String> {
     let path = Path::new(runtime);
     if !path.is_absolute() || path.components().any(|p| p == Component::ParentDir) {
         return Err("Runtime must be an absolute path without parent traversal".into());
@@ -3597,7 +3601,10 @@ fn validate_queue(command: &Command) -> Result<(), String> {
     }
 }
 fn can_join_sendspin(state: &StateView) -> bool {
-    state.transport == crate::TransportView::Idle
+    let transport_ready = state.transport == crate::TransportView::Idle
+        || (state.transport == crate::TransportView::Paused && state.muted);
+    transport_ready
+        && state.source.is_none()
         && state.session_id.is_none()
         && state.output.is_some()
         && state.output_consented
@@ -4113,6 +4120,57 @@ mod tests {
             serde_json::from_value(serde_json::to_value(session.snapshot()).unwrap()).unwrap();
         assert!(closing.network_playback.is_some());
         assert!(!closing.graph_source_available());
+    }
+    #[test]
+    fn restored_muted_owner_can_join_only_with_a_vacant_session_and_approved_output() {
+        let prior = network_fixture::ready(None);
+        let mut restored = earph_core::session::Session::restore_owner(
+            ZoneId::new("main").unwrap(),
+            OwnerId::new("paired-owner").unwrap(),
+            earph_core::control::ControlLimits::default(),
+            prior.checkpoint(),
+        )
+        .unwrap();
+        restored.enable_local_playback();
+        let view = |s: &earph_core::session::Session| -> StateView {
+            serde_json::from_value(serde_json::to_value(s.snapshot()).unwrap()).unwrap()
+        };
+        assert_eq!(view(&restored).transport, crate::TransportView::Paused);
+        assert!(!can_join_sendspin(&view(&restored)));
+        let output = prior.snapshot().output.clone().unwrap();
+        let select = network_fixture::command(
+            &restored,
+            "select-output",
+            serde_json::json!({
+                "method":"output.select", "output": output,
+            }),
+        );
+        assert_eq!(
+            restored.submit(select).status,
+            earph_core::control::ReceiptStatus::Applied
+        );
+        let consent = network_fixture::command(
+            &restored,
+            "approve-output",
+            serde_json::json!({
+                "method":"output.consent", "device_id":output.device_id, "profile_id":output.profile_id,
+            }),
+        );
+        assert_eq!(
+            restored.submit(consent).status,
+            earph_core::control::ReceiptStatus::Applied
+        );
+        let mut state = view(&restored);
+        assert!(state.muted && state.source.is_none() && state.session_id.is_none());
+        assert!(can_join_sendspin(&state));
+        state.source = Some(earph_core::control::SourceKind::LocalFile);
+        assert!(!can_join_sendspin(&state));
+        state.source = None;
+        state.session_id = Some(earph_core::ids::SessionId::new("active").unwrap());
+        assert!(!can_join_sendspin(&state));
+        state.session_id = None;
+        state.muted = false;
+        assert!(!can_join_sendspin(&state));
     }
     #[test]
     fn network_control_factory_rejects_strict_output_before_sending() {

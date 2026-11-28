@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the exact Ubuntu player against a private Music Assistant setup form and keyring.
+# ABOUTME: Refuses different packages or helper fixtures before starting any process.
+set -euo pipefail
+umask 077
+if [[ $# != 3 && $# != 4 ]]; then
+    echo 'Usage: check-window PACKAGE_DIRECTORY RETAINED_MUSIC_ASSISTANT_SETUP_FIXTURE NEW_RESULT_DIRECTORY [JOINED_IDLE_PACKAGE_RECEIPT]' >&2
+    exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+package=$(realpath "$1")
+fixture=$(realpath "$2")
+receipt=${4:-"$here/../music-assistant-window-linux-20261128.json"}
+expected=$(jq -er '.package.manifest.sha256 | select(test("^[a-f0-9]{64}$"))' "$receipt")
+(
+    cd "$package"
+    printf '%s  package.json\n' "$expected" | sha256sum -c -
+    while read -r mode path; do
+        expected=$(printf '%o' "$mode")
+        [[ $(stat -c '%a' -- "$path") == "$expected" ]] || { echo "Package mode differs: $path" >&2; exit 1; }
+    done < <(jq -r '.files[] | [.mode, .path] | @tsv' package.json)
+    jq -r '.files[] | .sha256 + "  " + .path' package.json | sha256sum --quiet -c -
+)
+mkdir -m 700 "$3"
+run=$(realpath "$3")
+mkdir "$run/case"
+cp "$fixture/fixture.py" "$fixture/image-id" "$run/"
+cp "$fixture/case/ma_queue.py" "$run/case/"
+cp "$here/../packaged-profile-switch-20261126/profile_switch.py" "$run/case/"
+cp "$here/../packaged-local-playback-20261126/window.py" "$run/case/playback_ui.py"
+cp "$here/../linux-queue-visibility/observe.py" "$run/case/"
+(cd "$run" && sha256sum --quiet --check "$here/fixture-inputs.sha256")
+patch --batch --forward --fuzz=0 -d "$run" -p1 < "$here/window.patch"
+cp "$here/window.py" "$here/window.sh" "$here/software-output.conf" "$run/case/"
+if [[ $# == 4 ]]; then
+    patch --batch --forward --fuzz=0 -d "$run" -p1 < "$here/joined-idle.patch"
+fi
+ln -s "$package/bin" "$run/products"
+uv run --no-project python -B "$run/fixture.py" >"$run/check.log" 2>&1
+tail -1 "$run/check.log"

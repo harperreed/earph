@@ -59,6 +59,9 @@ earph quit
 
 ## Pair with a server
 
+The Mac and Linux players can display a one-time code for Music Assistant’s setup form.
+The desktop instructions cover pairing and joining from the player. [Desktop pairing](../earph-desktop/README.md#pair-with-music-assistant)
+
 The owner ran these steps against Music Assistant 2.10.13 from a Mac on November 22, 2026, and they worked.
 Local test servers pass them, and so does the pinned aiosendspin 10.2.1 pairing server.
 On a Mac, `scripts/sendspin-mac-test` runs the same steps with a dedicated keychain file.

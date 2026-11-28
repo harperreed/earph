@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "scope": "Desktop views used during the Linux and Mac listener journeys.",
+  "linux": {
+    "manifest": {
+      "path": "../combined-network-correction-linux-20261128/screenshots-manifest.json",
+      "bytes": 5179,
+      "sha256": "d09e25fd639f355c31c38bc0268d46c638ca9d6fd5542054cfed0809d181ed02"
+    },
+    "earlier_viewable_pngs": {
+      "path": "../packaged-correction-journey-20261126/screenshots-manifest.json",
+      "bytes": 3024,
+      "sha256": "cb03e16aaae61ddcf6fa3ac48e7a62d1ed5452917efff5d4336e07b6838099f3"
+    },
+    "stages": [
+      "safe-recovery",
+      "review",
+      "listening-a",
+      "corrected-b",
+      "compiled-correction",
+      "network-join",
+      "network-leave"
+    ],
+    "retention": "Seven private Xvfb frames. The referenced manifest records hashes and accessibility text with screen coordinates. Verification reread the retained raw captures."
+  },
+  "macos": {
+    "profile_windows": {
+      "path": "../macos-listener-profiles-20261128/screenshots-manifest.json",
+      "bytes": 740,
+      "sha256": "b97f234af479f1d527544eea7f89b73b80f37978041576c989c2954c708e14ba"
+    },
+    "local_signal": {
+      "path": "../macos-native-live-signal-20261128/listener-signal.png",
+      "bytes": 19795,
+      "sha256": "6e559dc2330579864a6d4efd7e0242b2f4660d394aac4a625161166873808cc8"
+    },
+    "imported_profile": {
+      "path": "../macos-listener-correction-20261128/saved-profile.png",
+      "bytes": 33651,
+      "sha256": "add77abb337686046deabd3cb137e6306eef12f64194816f9816d6af04b7af87"
+    },
+    "retention": "The Mac captures include the listener, the profile editor, the imported profile and the local Signal window. Pairing codes were excluded."
+  }
+}

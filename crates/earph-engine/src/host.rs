@@ -1272,6 +1272,7 @@ fn observation(
         | Event::SendspinGraphActivated(_)
         | Event::GraphFailed { .. }
         | Event::Network(_, _)
+        | Event::NetworkProgress(_, _)
         | Event::NetworkRetired(_)
         | Event::NetworkGraphActivated(_)
         | Event::NetworkGraphFailed { .. } => {

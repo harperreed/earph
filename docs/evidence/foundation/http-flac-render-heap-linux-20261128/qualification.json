@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "ARCH-05"
+  ],
+  "acceptance_ids": [
+    "AC-05"
+  ],
+  "base": "a9dda859c13f2e8e599e4b782a3cfb7a41f8121b",
+  "implementation": "d4ad041ccc5271cd53f390c8bb000d77c4a91d5c",
+  "environment": "Linux x86_64. A test-owned private HTTP service sent generated FLAC to the real decoder. The streaming identity graph submitted 64-frame periods to the ALSA file plugin over null.",
+  "boundary": "The allocator counts all Rust allocations and frees on the playback worker inside each complete Playback::step after the first accepted native write. Thread-local labels identify fresh progress samples and exhausted packets. Codec, transport, host, preparation, first-write and close activity are outside this measurement.",
+  "fixture": {
+    "source_and_capture_equal": true,
+    "pcm_sha256": "dbdd5c4bbee806a194cff07b0506b29dd16391c516f629b28d9a42ffa5015ebe",
+    "format": "48000 Hz, signed 16-bit stereo",
+    "total_frames": 65537,
+    "measured_frames": 65473,
+    "exhausted_packets": 17
+  },
+  "baseline": {
+    "groups": {
+      "other": {
+        "steps": 365,
+        "frames": 22528,
+        "allocations": 0,
+        "frees": 0
+      },
+      "progress_only": {
+        "steps": 655,
+        "frames": 41920,
+        "allocations": 4585,
+        "frees": 0
+      },
+      "packet_retirement_only": {
+        "steps": 3,
+        "frames": 192,
+        "allocations": 0,
+        "frees": 3
+      },
+      "progress_and_packet_retirement": {
+        "steps": 14,
+        "frames": 833,
+        "allocations": 98,
+        "frees": 14
+      }
+    },
+    "steps": 1037,
+    "allocations": 4683,
+    "frees": 17
+  },
+  "after": {
+    "groups": {
+      "other": {
+        "steps": 409,
+        "frames": 25728,
+        "allocations": 0,
+        "frees": 0
+      },
+      "progress_only": {
+        "steps": 605,
+        "frames": 38720,
+        "allocations": 0,
+        "frees": 0
+      },
+      "packet_retirement_only": {
+        "steps": 8,
+        "frames": 449,
+        "allocations": 0,
+        "frees": 0
+      },
+      "progress_and_packet_retirement": {
+        "steps": 9,
+        "frames": 576,
+        "allocations": 0,
+        "frees": 0
+      }
+    },
+    "steps": 1031,
+    "allocations": 0,
+    "frees": 0
+  },
+  "interpretation": "Each newly published baseline progress report allocated seven objects. Each exhausted FLAC packet freed one allocation. Both operations fell to zero on the warmed rendering worker. Progress counts vary with host polling.",
+  "replay": "Run qualify with either revision and a new directory on an isolated private Linux network. The allocator gate rejects the baseline. The test requires FFmpeg, ALSA null and file plugins, and a private route to 192.0.2.1 for interface discovery.",
+  "limits": "This is one ordinary HTTP FLAC graph on Linux. Allocations for owned progress strings now occur on the receiving host. The decoder reclaims returned blocks before decoding again. Source retirement owns the last exhausted block. This run does not measure libc, native calls, other codecs, graph changes, seek, macOS, physical output, or a render deadline.",
+  "archived_commit_replay": {
+    "steps": 1030,
+    "fresh_progress_reports": 618,
+    "retired_packets": 17,
+    "measured_frames": 65473,
+    "allocations": 0,
+    "frees": 0
+  },
+  "desktop_network_replay": {
+    "source": "8147e859690a40c1e3a4c83ff24b3d5a45dfd674",
+    "steps": 1033,
+    "measured_frames": 65473,
+    "allocations": 0,
+    "frees": 0,
+    "counts_sha256": "257ce021bbd174af088611e2381b87dd14588c5c2d154c876e53d3b54da24058"
+  }
+}

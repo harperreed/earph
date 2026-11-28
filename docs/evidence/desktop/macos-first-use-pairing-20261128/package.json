@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "product_commit": "471477e75b22d15faaa754bf56f4ce3f1215017f",
+  "date_verified": "2026-11-28T04:59:32.685324+00:00",
+  "scope": "Packaged macOS helpers with the production SwiftUI setup controls, a private Keychain and Music Assistant's real player-setup form.",
+  "package": {
+    "archive": "Earph-Native-macOS-arm64-586a1953.zip",
+    "bytes": 60489612,
+    "sha256": "586a1953e9550293da826c76d9a5990837c87423601307d0d49ea862278ddf1c",
+    "architecture": "arm64",
+    "minimum_macos": "26.0",
+    "signing": "ad hoc",
+    "signed_executables": [
+      {
+        "name": "earph",
+        "sha256": "2b41770c2dfe079d545e48c1b5fdb7a14390adaf51662176f09f14744e8068ed",
+        "architecture": "arm64",
+        "macho_minimum_macos": "26.0",
+        "ad_hoc_signature": true,
+        "system_dynamic_libraries_only": true
+      },
+      {
+        "name": "earph-credential-helper",
+        "sha256": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943",
+        "architecture": "arm64",
+        "macho_minimum_macos": "26.0",
+        "ad_hoc_signature": true,
+        "system_dynamic_libraries_only": true
+      },
+      {
+        "name": "earph-engine",
+        "sha256": "eeedee6d2615037cadeb07526ea764c70213da527c34daf5c319f9b3bb09c498",
+        "architecture": "arm64",
+        "macho_minimum_macos": "26.0",
+        "ad_hoc_signature": true,
+        "system_dynamic_libraries_only": true
+      },
+      {
+        "name": "earph-native",
+        "sha256": "9bedab18b2942e510b33f51c97e6fc7697b8ae42f35d816a6ca271254987acc4",
+        "architecture": "arm64",
+        "macho_minimum_macos": "26.0",
+        "ad_hoc_signature": true,
+        "system_dynamic_libraries_only": true
+      }
+    ]
+  },
+  "server": {
+    "music_assistant": "2.10.12",
+    "aiosendspin": "10.2.1",
+    "official_arm64_manifest": "sha256:f4eea91ce45bbfdd2b37749f6259ba5c8bbb85754a88ed03b5391c8c67a6a1e7",
+    "network": "A new host-only Apple container network with no published ports.",
+    "user": "Unprivileged container user with all Linux capabilities dropped."
+  },
+  "pairing": {
+    "view": "Source-matched production PairedServerSetup in a test-owned SwiftUI window.",
+    "input_preparation": "The test initializer supplied the previously selected keychain and server address. The system file picker requires a manual acceptance check.",
+    "user_action": "Clicked Pair with Music Assistant in the native view.",
+    "display": "Read three digits, a hyphen and three digits from the view in memory.",
+    "server_action": "Submitted the six digits through the server's real enter_pin setup flow. The server stored a new pairing.",
+    "confirmation": "The native view reread the private keychain, confirmed one stored identity, and cleared the spent code.",
+    "sensitive_data": "No displayed code, credential, media path or device identifier appears in this receipt.",
+    "keychain": "A new synthetic keychain stayed unlocked for the child process. The default keychain and search list matched before and after."
+  },
+  "join": {
+    "restored_owner": "A private owned engine saved its source-less, muted state and exited.",
+    "start": "Clicked Start Engine with paired server in the setup window.",
+    "output": "The listener selected the exact synthetic virtual Core Audio device after the owner advertised its capabilities.",
+    "before_join": {
+      "transport": "paused",
+      "source": null,
+      "session_id": null,
+      "muted": true,
+      "output_consented": true
+    },
+    "user_action": "Clicked the native operator Queue view\u2019s ServerJoinButton in a test-owned window with the live store.",
+    "compact_setup_join": "Unverified. The fixture could not distinguish the compact button from its hint.",
+    "owner_receipt": "sources.sendspin.start accepted",
+    "after_join": {
+      "signed_owner": {
+        "transport": "preparing",
+        "source": "sendspin",
+        "phase": "preparing"
+      },
+      "real_server": "The paired client reconnected and advertised the player role.",
+      "native_view": {
+        "transport": "paused",
+        "source": null,
+        "phase": null,
+        "observation_seconds": 38
+      },
+      "awaiting_stream_view_check": "Failed. The native view still showed Paused after the server connected."
+    },
+    "audio": "No media stream or physical playback was part of this pairing test."
+  },
+  "recipient_checks": {
+    "empty_launch_muted": true,
+    "profile_and_reconnect_controls": true,
+    "signed_recipient_virtual_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "retained_pause_reply": 1,
+    "reviewed_diagnostic_export": "pass",
+    "public_graph_replay": "passed"
+  },
+  "qualification_log_sha256": "08b3a92b14193069e96690930416136c2293e5371958ef0dfb82ed761dd9be13"
+}

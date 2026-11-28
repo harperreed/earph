@@ -12,16 +12,29 @@ struct PairedServerSetup: View {
     @State private var listedKeychain: URL?
     @State private var listedRuntime: String?
     @State private var readID: String?
+    @State private var session: PairingSession?
+    @State private var attemptID: UUID?
+    @State private var display: PairingDisplay?
+    @State private var expectedKey: String?
+
+    private func dismissPairing() {
+        session?.cancel()
+        session = nil
+        attemptID = nil
+        display = nil
+        expectedKey = nil
+    }
+    private func readStoredServers() {
+        listedKeychain = keychain
+        listedRuntime = store.runtime
+        selected = nil
+        let id = UUID().uuidString
+        readID = id
+        guard let keychain else { return }
+        actions.send("read_paired", fields: ["read_id": .string(id), "runtime": .string(store.runtime), "keychain": .string(keychain.path)])
+    }
     var body: some View {
-        Section {
-            DisclosureGroup("First-time Music Assistant pairing") {
-                FirstPairingInstructions(
-                    client: Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("earph"),
-                    runtime: store.runtime, keychain: keychain
-                )
-            }
-        }
-        Section("Use a paired Music Assistant server") {
+        Section("Music Assistant") {
             Button("Choose existing keychain…") {
                 let panel = NSOpenPanel()
                 panel.canChooseDirectories = false
@@ -37,30 +50,67 @@ struct PairedServerSetup: View {
             }
             if let keychain {
                 Text(keychain.lastPathComponent)
-                Button("Read paired servers") {
-                    listedKeychain = keychain
-                    listedRuntime = store.runtime
+            }
+            TextField("Server address (ws://IP:PORT/PATH)", text: $address)
+            if let display {
+                switch display {
+                case .waiting:
+                    Text("Open Earph’s player setup in Music Assistant to get your code.")
+                case .code(let formatted):
+                    Text("Enter this one-time code in Music Assistant’s player setup.")
+                    Text(verbatim: formatted).font(.title.monospacedDigit()).privacySensitive()
+                case .finishing:
+                    Text("Saving the paired server…")
+                case .paired:
+                    if actions.value("paired_setup")["reading"].bool {
+                        Text("Checking the saved server identity…")
+                    } else if let expectedKey, readID == actions.value("paired_setup")["read_id"].string,
+                              actions.value("paired_setup")["servers"].array.compactMap(\.string).contains(expectedKey) {
+                        Text("Music Assistant is paired. Start the Engine with this server.")
+                    } else {
+                        Text("Could not confirm the paired identity in this keychain. Read paired servers again.")
+                    }
+                case .failed(let message):
+                    Text(message)
+                case .canceled:
+                    EmptyView()
+                }
+                Button(session == nil ? "Dismiss pairing result" : "Cancel pairing") {
+                    if let expectedKey, !actions.value("paired_setup")["servers"].array.compactMap(\.string).contains(expectedKey) {
+                        selected = nil
+                        readID = nil
+                    }
+                    dismissPairing()
+                }
+            } else {
+                Button("Pair with Music Assistant") {
+                    guard let keychain, !address.isEmpty else { return }
                     selected = nil
-                    let id = UUID().uuidString
-                    readID = id
-                    actions.send("read_paired", fields: ["read_id": .string(id), "runtime": .string(store.runtime), "keychain": .string(keychain.path)])
-                }.disabled(actions.value("paired_setup")["reading"].bool)
+                    readID = nil
+                    expectedKey = nil
+                    session = PairingSession.start(runtime: store.runtime, keychain: keychain.path, server: address)
+                    display = .waiting
+                    attemptID = UUID()
+                }
+                .disabled(keychain == nil || address.isEmpty || actions.value("paired_setup")["reading"].bool)
+                Button("Read paired servers") { readStoredServers() }
+                    .disabled(keychain == nil || actions.value("paired_setup")["reading"].bool)
             }
             let keys = readID != nil && actions.value("paired_setup")["read_id"].string == readID && listedKeychain == keychain && listedRuntime == store.runtime
                 ? actions.value("paired_setup")["servers"].array.compactMap(\.string) : []
-            let choice = keys.count == 1 ? keys.first : selected.flatMap { keys.contains($0) ? $0 : nil }
+            let choice = expectedKey.map { key in keys.contains(key) ? key : nil }
+                ?? (keys.count == 1 ? keys.first : selected.flatMap { keys.contains($0) ? $0 : nil })
             if keys.count == 1, let choice {
                 Text("One paired server found.")
                 DisclosureGroup("Public server identity") {
                     Text(choice).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 }
-            } else if keys.count > 1 {
+            } else if keys.count > 1 && expectedKey == nil {
                 Picker("Paired server", selection: $selected) {
                     Text("Choose a stored identity").tag(Optional<String>.none)
                     ForEach(keys, id: \.self) { Text($0).tag(Optional($0)) }
                 }
             }
-            TextField("Server address (ws://IP:PORT/PATH)", text: $address)
             if actions.value("paired_setup")["can_stop"].bool {
                 Button("Stop this idle Engine for setup") {
                     actions.send("stop_idle_for_setup")
@@ -76,42 +126,34 @@ struct PairedServerSetup: View {
             if actions.value("paired_setup")["configured"].bool {
                 Text("The Engine is configured. Choose an output and use Join configured Sendspin server to connect.")
             }
+            Button("Join configured Sendspin server") { actions.send("join_sendspin") }
+                .disabled(!actions.flag("join_sendspin_available"))
         }
-    }
-}
-
-struct FirstPairingInstructions: View {
-    let client: URL?
-    let runtime: String
-    let keychain: URL?
-
-    private func shellPath(_ path: String) -> String? {
-        guard path.hasPrefix("/"), path.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
-        return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let keychain {
-                if let client = client.flatMap({ shellPath($0.path) }),
-                   let runtime = shellPath(runtime), let store = shellPath(keychain.path) {
-                    let command = "\(client) --runtime \(runtime) \\\n  --credential-store \(store) \\\n  sendspin"
-                    Text("Open Terminal. Run each command in order with the keychain you selected.")
-                    Text("Create a player identity once. If Earph says it already exists, continue with the next command.")
-                    Text(verbatim: "\(command) init").font(.body.monospaced()).textSelection(.enabled)
-                    Text("Show the player’s permanent secret token in your private terminal.")
-                    Text(verbatim: "\(command) token").font(.body.monospaced()).textSelection(.enabled)
-                    Text("Replace SERVER-IP with your Music Assistant server’s numeric IP address. Use its own port and path if they differ.")
-                    Text(verbatim: "\(command) pair --server 'ws://SERVER-IP:8927/sendspin'").font(.body.monospaced()).textSelection(.enabled)
-                    Text("While pair waits, enter the permanent secret token only in Music Assistant’s player setup.")
-                    Text("When the terminal reports paired, choose Read paired servers below and select that server.")
-                } else {
-                    Text("Use the packaged Earph app and an absolute runtime and keychain path to see the commands.")
+        .task(id: attemptID) {
+            guard let id = attemptID, let session else { return }
+            while !Task.isCancelled && id == attemptID {
+                let next = session.poll()
+                if display != next { display = next }
+                switch next {
+                case .paired(let key):
+                    expectedKey = key
+                    readStoredServers()
+                    selected = key
+                    self.session = nil
+                    return
+                case .failed, .canceled:
+                    self.session = nil
+                    return
+                default:
+                    try? await Task.sleep(for: .milliseconds(100))
                 }
-            } else {
-                Text("Choose an existing unlocked keychain below. If you use your login keychain, choose login.keychain-db in your Library/Keychains folder. Earph will show commands for the file you select.")
             }
         }
-        .lineLimit(nil)
+        .onChange(of: address) { _, _ in dismissPairing(); selected = nil; readID = nil }
+        .onChange(of: keychain) { _, _ in dismissPairing(); selected = nil; readID = nil }
+        .onChange(of: store.runtime) { _, _ in dismissPairing(); selected = nil; readID = nil }
+        .onChange(of: actions.snapshot?.state["owner_id"]) { _, _ in if session != nil { dismissPairing() } }
+        .onChange(of: actions.flag("connected")) { _, _ in if session != nil { dismissPairing() } }
+        .onDisappear { dismissPairing() }
     }
 }

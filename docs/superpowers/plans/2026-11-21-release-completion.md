@@ -9,13 +9,17 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 ## Using the player today
 
 Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-5c13aed3.zip) uses standard SwiftUI controls.
+[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-586a1953.zip) uses standard SwiftUI controls.
 The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
 If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
 Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
 Open **Profiles** beside **Signal** to create a profile for the selected output. The [extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json) passed output discovery, playback and playlist restore.
 Importing an AutoEq correction kept the current track playing. Applying the profile muted playback. Choosing the same output and pressing **Play** resumed that track with the correction active. [Mac correction test](../../evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json)
 If the engine disconnects, click **Reconnect**. The [native listener recovered its saved queue](../../evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json) and waited for playback input.
+
+To pair a server, open **File → Music Assistant…**. Choose your keychain, enter the server address and click **Pair with Music Assistant**.
+In Music Assistant, open the Earph player’s setup and enter the six digits shown in Earph.
+The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-34a5678f.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
 Choose **File → Export Diagnostic Report…** to review and save a local report.
 Each export starts with **Include a playback test result** unchecked. The 1,031-frame test produced 4,492 reviewed bytes, which matched the exported file exactly.
@@ -101,7 +105,9 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - During playback from a Sendspin test server, the Linux owner switched between Quality Focused and Low Latency on the same output. A 255-frame ceiling refused a 256-frame filter and kept the previous profile playing. [Profile switch and captured samples](../../evidence/sendspin/latency-profiles-linux-20261128.json)
 
-- Open **First-time Music Assistant pairing** in Connect to get the terminal commands for this player. After Music Assistant confirms pairing, return to **Read paired servers**. Pairing entirely inside the window remains open. [Desktop setup guide checks](../../evidence/desktop/first-pairing-terminal-guide-20261126.json)
+- The packaged Linux player paired through Music Assistant’s setup form. It joined the same server after restart with the selected output approved and playback muted. [Linux desktop pairing and Join](../../evidence/desktop/music-assistant-window-linux-20261128.json)
+
+- The Mac player paired with Music Assistant and joined as a player on a virtual output. The app cleared the code. Its window still showed Paused after the server connected. The test supplied the selected keychain and address. [Native pairing and Join](../../evidence/desktop/macos-first-use-pairing-20261128/package.json)
 
 - A Mac player answered discovery on its selected loopback interface. The reply identified the same player as its device description. A test with an independent controller on a physical Mac network remains open. [Mac discovery](../../evidence/network/macos-selected-ssdp-20261126/verification.json)
 

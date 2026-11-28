@@ -1,0 +1,88 @@
+{
+  "source_commit": "86a3cdf87014e93c9309f7510c29c1bf1b948aeb",
+  "source_dirty": false,
+  "scope": "Linux workspace, HTTP FLAC ownership contention, public diagnostic graph replay and isolated installer recovery.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 101,
+  "started_utc": "2026-11-28T04:16:58Z",
+  "finished_utc": "2026-11-28T04:48:36Z",
+  "original_log_sha256": "a8eeae5a20170fd7dad2c79768cc468e9c6503017fb430da74cfaade8c7da9ea",
+  "cargo_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "result": "All eight initial failures passed focused replay on the same executables. Three initial local IPC failures remain unexplained.",
+  "qualified_cases": [
+    "public_graph_playback_test_uses_the_compiled_graph_and_reread_capture",
+    "public_graph_result_can_be_previewed_exported_and_cleared",
+    "host::renderer_ownership::playing_http_flac_defers_while_authority_is_held_and_delivers_every_frame"
+  ],
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_original_targets": [
+      "-p earph-engine --lib",
+      "-p earph-engine --test service_playback"
+    ],
+    "device_process": {
+      "failed_cases": [
+        "devices::tests::actual_child_cancellation_preserves_original_command_and_confirms_reaping",
+        "devices::tests::actual_child_timeout_crash_and_pipe_limits_always_reap",
+        "devices::tests::actual_spawn_failure_reports_its_os_code_without_the_private_path",
+        "devices::tests::explicit_helper_preserves_only_native_environment_and_rejects_changed_bytes",
+        "devices::tests::fixture_publisher_copies_independent_executable_bytes_and_reports_failure"
+      ],
+      "cause": "The isolated container exposed the pinned Rust compiler but lacked its cc linker. The compiler could not build the synthetic process fixture.",
+      "same_executable_sha256": "27bb3ea5d9b968d409cb52be9ed7e94b437ed7c265378b571ea1b3d3e22cfe34",
+      "focused_cases_passed_with_linker": 5,
+      "repeat_log_sha256": "9671c2381b4b674214acd44ef6c8289798721f3d5415bf02e67d878b8f12a767"
+    },
+    "service_playback": {
+      "failed_cases": [
+        "executable_fixed_profiles_require_fresh_arming_and_restore_lower_gain",
+        "network_playback::network_owner_reserves_retirement_and_start_before_accepting_a_backpressured_takeover",
+        "opened_evidence::opened_evidence_requires_current_negotiation_and_reloads_without_output"
+      ],
+      "initial_error": "The local CLI client reported a disconnect or deadline at the shared IPC reply assertion. The diagnostic could not distinguish those conditions.",
+      "cause": "unknown",
+      "same_executable_sha256": "46282f3ef8331260370ea31047dac8a982c6a478419d529d0b59d4a99fe83636",
+      "focused_cases_passed": 3,
+      "repeat_log_sha256": [
+        "18e38d3b249c3a8caa90f6b220b2f778f06c94cc50fd8f6ad2ac86941869e3fd",
+        "697a073fbd914cd8240696f10f1539dcb02f611aef7544c2f1d8432a3f19e75c"
+      ]
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1128,
+      "records": 431,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Two separate diskless Linux KVM guests ran without a network or sound device.",
+    "executable_sha256": "51c978d41065e0934d06b31376b0e9567eba261a87c01f8ebff8c4395d075dd2",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 16.62,
+        "serial_sha256": "8829185ddc0a8f1bb03cdeb6bf458db082c52effea3bd2f7ca04d486567238ff"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 34.22,
+        "serial_sha256": "1946b7fe0206b96d5fb3754a5aa122e041072606e9fc262c896e352f2b79422d"
+      }
+    }
+  }
+}

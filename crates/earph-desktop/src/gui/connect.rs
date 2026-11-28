@@ -1,7 +1,17 @@
 // ABOUTME: Presents explicit owner attachment, launch, disconnect, and shutdown controls.
 // ABOUTME: Keeps runtime paths and executable drafts separate from connection observations.
 use super::{GuiApp, UiIntent, app::field};
+use super::{PairingDisplay, PairingSession};
 use eframe::egui;
+use std::sync::Arc;
+
+pub(super) struct WindowPairing {
+    session: Arc<PairingSession>,
+    runtime: String,
+    server: String,
+    owner: Option<earph_core::ids::OwnerId>,
+    read_id: Option<earph_core::ids::RequestId>,
+}
 
 pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     ui.heading("Connect to the local owner");
@@ -57,15 +67,14 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
             .add_enabled(app.controller.attached(), egui::Button::new("Disconnect"))
             .clicked()
         {
+            app.pairing = None;
             app.controller.handle(UiIntent::Disconnect);
         }
     });
-    ui.collapsing("First-time Music Assistant pairing", |ui| {
-        first_pairing(ui, &app.runtime)
-    });
-    ui.collapsing("Use a paired Music Assistant server", |ui| {
-        paired_server(ui, app)
-    });
+    let panel = ui.collapsing("Music Assistant", |ui| paired_server(ui, app));
+    if panel.header_response.clicked() || panel.body_returned.is_none() {
+        app.pairing = None;
+    }
     ui.label(format!(
         "Host observation: {:?}",
         app.controller.host_status()
@@ -101,43 +110,107 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
     }
 }
 
-fn first_pairing(ui: &mut egui::Ui, runtime: &str) {
-    use std::path::Path;
-    ui.label("Open a terminal in this desktop session. Run each command in order. Earph uses your desktop keyring.");
-    let client = std::env::current_exe()
-        .ok()
-        .map(|p| p.with_file_name("earph"));
-    let quote = |path: &str| {
-        (Path::new(path).is_absolute() && !path.chars().any(char::is_control))
-            .then(|| format!("'{}'", path.replace('\'', "'\\''")))
-    };
-    let Some((client, runtime)) = client
-        .as_deref()
-        .and_then(Path::to_str)
-        .and_then(quote)
-        .zip(quote(runtime))
-    else {
-        ui.label("Use the packaged Earph app and enter an absolute runtime directory above to see the commands.");
-        return;
-    };
-    let command = format!("{client} --runtime {runtime} sendspin");
-    ui.label("Create a player identity once. If Earph says it already exists, continue with the next command.");
-    ui.monospace(format!("{command} init"));
-    ui.label("Show the player’s permanent secret token in your private terminal.");
-    ui.monospace(format!("{command} token"));
-    ui.label("Replace SERVER-IP with your Music Assistant server’s numeric IP address. Use its own port and path if they differ.");
-    ui.monospace(format!(
-        "{command} pair --server 'ws://SERVER-IP:8927/sendspin'"
-    ));
-    ui.label("While pair waits, enter the permanent secret token only in Music Assistant’s player setup.");
-    ui.label("When the terminal reports paired, open Use a paired Music Assistant server. Choose Read paired servers and select that server.");
-}
-
 fn paired_server(ui: &mut egui::Ui, app: &mut GuiApp) {
-    ui.label("Read the paired identities from your desktop keyring. Enter the address of the matching server.");
+    ui.label("Enter your Music Assistant server address. Pair a new server or read the servers already in your keyring.");
+    field(
+        ui,
+        "Server address (ws://IP:PORT/PATH)",
+        "paired-server-address",
+        &mut app.paired_server,
+        2048,
+    );
+    let owner = app
+        .controller
+        .state()
+        .filter(|_| app.controller.connected())
+        .and_then(|state| state.owner_id.clone());
+    if app.pairing.as_ref().is_some_and(|p| {
+        p.runtime != app.runtime
+            || p.server != app.paired_server
+            || (p.read_id.is_none() && p.owner != owner)
+    }) {
+        app.pairing = None;
+        app.paired_key = None;
+        app.paired_read = None;
+    }
+    if app.pairing.is_none()
+        && ui
+            .add_enabled(
+                !app.paired_server.is_empty()
+                    && !app.runtime.is_empty()
+                    && !app.controller.reading_paired_servers(),
+                egui::Button::new("Pair with Music Assistant"),
+            )
+            .clicked()
+    {
+        app.paired_key = None;
+        app.paired_read = None;
+        app.pairing = Some(WindowPairing {
+            session: PairingSession::start(app.runtime.clone(), None, app.paired_server.clone()),
+            runtime: app.runtime.clone(),
+            server: app.paired_server.clone(),
+            owner,
+            read_id: None,
+        });
+    }
+    let mut required_key = None;
+    if let Some(pairing) = &mut app.pairing {
+        let mut dismiss = "Cancel pairing";
+        match pairing.session.poll() {
+            PairingDisplay::Waiting => {
+                ui.label("Open Earph’s player setup in Music Assistant to get your code.");
+            }
+            PairingDisplay::Code { formatted } => {
+                ui.label("Enter this one-time code in Music Assistant’s player setup.");
+                ui.monospace(formatted);
+            }
+            PairingDisplay::Finishing => {
+                ui.label("Saving the paired server…");
+            }
+            PairingDisplay::Paired { server_key } => {
+                if pairing.read_id.is_none()
+                    && let Ok(read_id) = super::request_id()
+                {
+                    app.paired_read = Some((app.runtime.clone(), read_id.clone()));
+                    pairing.read_id = Some(read_id.clone());
+                    app.controller.handle(UiIntent::ReadPaired {
+                        read_id,
+                        runtime: app.runtime.clone(),
+                        keychain: None,
+                    });
+                }
+                let matching = pairing.read_id.is_some()
+                    && pairing.read_id.as_ref() == app.controller.paired_read_id();
+                if matching && app.controller.paired_servers().contains(&server_key) {
+                    app.paired_key = Some(server_key.clone());
+                    ui.label("Music Assistant is paired. Start the Engine with this server.");
+                } else if app.controller.reading_paired_servers() {
+                    ui.label("Checking the saved server identity…");
+                } else {
+                    ui.label("Could not confirm the paired identity in this keyring. Read paired servers again.");
+                }
+                required_key = Some(server_key);
+                dismiss = "Dismiss pairing result";
+            }
+            PairingDisplay::Failed { message } => {
+                ui.label(message);
+                dismiss = "Dismiss pairing result";
+            }
+            PairingDisplay::Canceled => {}
+        }
+        if ui.button(dismiss).clicked() {
+            if required_key.is_some() && required_key != app.paired_key {
+                app.paired_read = None;
+                app.paired_key = None;
+            }
+            app.pairing = None;
+        }
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(100));
+    }
     if ui
         .add_enabled(
-            !app.controller.reading_paired_servers(),
+            app.pairing.is_none() && !app.controller.reading_paired_servers(),
             egui::Button::new("Read paired servers"),
         )
         .clicked()
@@ -166,27 +239,24 @@ fn paired_server(ui: &mut egui::Ui, app: &mut GuiApp) {
         .is_none_or(|key| !servers.contains(key))
     {
         app.paired_key = match servers {
-            [key] => Some(key.clone()),
+            [key] if required_key.as_ref().is_none_or(|expected| key == expected) => {
+                Some(key.clone())
+            }
             _ => None,
         };
     }
-    if let [key] = servers {
-        ui.label("One paired server found.");
-        ui.collapsing("Public server identity", |ui| {
-            ui.monospace(key);
-        });
-    } else {
-        for key in servers {
-            ui.radio_value(&mut app.paired_key, Some(key.clone()), key);
+    if required_key.is_none() {
+        if let [key] = servers {
+            ui.label("One paired server found.");
+            ui.collapsing("Public server identity", |ui| {
+                ui.monospace(key);
+            });
+        } else {
+            for key in servers {
+                ui.radio_value(&mut app.paired_key, Some(key.clone()), key);
+            }
         }
     }
-    field(
-        ui,
-        "Server address (ws://IP:PORT/PATH)",
-        "paired-server-address",
-        &mut app.paired_server,
-        2048,
-    );
     if let Some(state) = app
         .controller
         .state()

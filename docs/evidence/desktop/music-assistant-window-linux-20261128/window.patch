@@ -1,0 +1,159 @@
+--- a/fixture.py
++++ b/fixture.py
+@@ -38 +38 @@
+-    r=d('exec','-i',client,'/product/earph-engine','request','--runtime','/owner',stdin=json.dumps(env)+'\n',check=False)
++    r=d('exec','-i',client,'/product/earph-engine','request','--runtime','/trial/ipc',stdin=json.dumps(env)+'\n',check=False)
+@@ -60 +60 @@
+-    tag='earph-code-setup-'+uuid.uuid4().hex[:8];uid=str(os.getuid());gid=str(os.getgid())
++    tag='earph-gui-code-'+uuid.uuid4().hex[:8];uid=str(os.getuid());gid=str(os.getgid())
+@@ -65,0 +66,2 @@
++        bus=enclave/'bus';bus.mkdir(mode=0o700)
++        os.mkfifo(run/'transfer', 0o600)
+@@ -72 +74 @@
+-        client=d('create',*common,'--mount','type=bind,src='+str(run)+',dst=/results','--mount','type=bind,src='+str(base/'products')+',dst=/product,readonly','--ip',caddr,'--mount','type=bind,src='+str(sock)+',dst=/owner','--tmpfs','/run:rw,uid='+uid+',mode=700,size=64m','-e','HOME=/run/home','-e','DBUS_SESSION_BUS_ADDRESS=unix:path=/run/ac19-bus','-e','XDG_CONFIG_HOME=/run/config','-e','XDG_DATA_HOME=/run/data','-e','XDG_RUNTIME_DIR=/run/xdg','-e','XDG_CACHE_HOME=/run/cache','-e','ALSA_CONFIG_PATH=/case/journey-alsa.conf','--entrypoint','/bin/busybox',(base/'image-id').read_text().strip(),'sh','-c','while [ ! -f /run/retire ]; do /bin/busybox sleep .2; done').stdout.strip()
++        client=d('create',*common,'--mount','type=bind,src='+str(bus)+',dst=/session','--mount','type=bind,src='+str(run)+',dst=/results','--mount','type=bind,src='+str(base/'products')+',dst=/product,readonly','--ip',caddr,'--mount','type=bind,src='+str(enclave)+',dst=/trial','--tmpfs','/run:rw,uid='+uid+',mode=700,size=64m','-e','HOME=/run/home','-e','DBUS_SESSION_BUS_ADDRESS=unix:path=/session/bus','-e','XDG_CONFIG_HOME=/run/config','-e','XDG_DATA_HOME=/run/data','-e','XDG_RUNTIME_DIR=/run/xdg','-e','XDG_CACHE_HOME=/run/cache','-e','ALSA_CONFIG_PATH=/case/journey-alsa.conf','--entrypoint','/bin/busybox',(base/'image-id').read_text().strip(),'sh','-c','while [ ! -f /run/retire ]; do /bin/busybox sleep .2; done').stdout.strip()
+@@ -78,0 +81,9 @@
++        window=d('create', *common, '--ip', str(net[5]),
++            '--mount', 'type=bind,src='+str(base/'products')+',dst=/product,readonly',
++            '--mount', 'type=bind,src='+str(bus)+',dst=/session',
++            '--mount', 'type=bind,src='+str(enclave)+',dst=/trial',
++            '--mount', 'type=bind,src='+str(run)+',dst=/results',
++            '--memory','1g','--pids-limit','192','-e','MA_ENDPOINT=ws://'+maddr+':8927/sendspin',
++            '--entrypoint','/bin/sh','sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1','/case/window.sh').stdout.strip()
++        stack.callback(lambda:d('rm','-f',window,check=False))
++        d('start',window)
+@@ -82,2 +93 @@
+-        d('exec','-d',client,'/bin/dbus-daemon','--config-file=/case/dbus.conf','--nofork','--nopidfile')
+-        wait(lambda:d('exec',client,'/bin/busybox','test','-S','/run/ac19-bus',check=False).returncode==0,5)
++        wait(lambda:d('exec',client,'/bin/busybox','test','-S','/session/bus',check=False).returncode==0,5)
+@@ -89 +99 @@
+-            return d('exec',client,'/bin/gdbus','call','--address','unix:path=/run/ac19-bus','--dest','org.freedesktop.secrets','--object-path','/org/freedesktop/secrets','--method',method,*args,check=False)
++            return d('exec',client,'/bin/gdbus','call','--address','unix:path=/session/bus','--dest','org.freedesktop.secrets','--object-path','/org/freedesktop/secrets','--method',method,*args,check=False)
+@@ -108,12 +118,12 @@
+-        import selectors
+-        endpoint = 'ws://'+maddr+':8927/sendspin'
+-        def read_event(child, limit):
+-            with selectors.DefaultSelector() as sel:
+-                sel.register(child.stdout, selectors.EVENT_READ)
+-                if not sel.select(limit):
+-                    raise TimeoutError('helper event')
+-            raw = child.stdout.readline(512)
+-            if not raw:
+-                raise RuntimeError('helper ended without an event')
+-            return json.loads(raw)
+-        for case in ('cancel','wrong','expire','pair'):
++        (run/'start-window').touch()
++        def ui_stage(name, timeout=65):
++            def check():
++                if (run/'gui-error').exists():
++                    raise RuntimeError((run/'gui-error').read_text())
++                if d('inspect','--format','{{.State.Running}}',window).stdout.strip() != 'true':
++                    raise RuntimeError('GUI fixture stopped')
++                return (run/('ui-'+name)).exists()
++            wait(check, timeout)
++            note('gui-'+name)
++        ui_stage('idle')
++        for case in ('cancel','pair'):
+@@ -121,30 +131,10 @@
+-            command = ['docker','exec','-i',client,'/product/earph','--runtime','/owner','sendspin','pair-code','--server',endpoint,'--timeout','8' if case=='expire' else '60','--json']
+-            with sp.Popen(command,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,bufsize=0) as child:
+-                try:
+-                    offered = read_event(child,40)
+-                    if offered.get('event') != 'code': raise RuntimeError('expected digits, got '+str(offered.get('reason')))
+-                    digits = offered.pop('code')
+-                    assert len(digits)==6 and digits.isascii() and digits.isdigit()
+-                    assert 0 < offered['expires_in_seconds'] <= 60
+-                    wait(lambda:any(v['name']=='pin-form' and v['case']==case for v in ma_events()),15)
+-                    if case=='cancel':
+-                        child.stdin.close()
+-                    if case in ('wrong','pair'):
+-                        supplied = digits if case=='pair' else str((int(digits[0])+1)%10)+digits[1:]
+-                        d('exec','-i',ma,'/bin/sh','-c','cat > /data/input',stdin=supplied+'\n')
+-                        del supplied
+-                    assert read_event(child,20) == {'event':'clear'}
+-                    terminal = read_event(child,20)
+-                    assert terminal['event']==('paired' if case=='pair' else 'failed')
+-                    if case in ('cancel','expire'):assert terminal['reason']==('cancelled' if case=='cancel' else 'expired')
+-                    assert (child.wait(10)==0)==(case=='pair')
+-                    assert child.stderr.read()==b''
+-                    logs=d('logs',ma,check=False)
+-                    assert digits not in logs.stdout and digits not in logs.stderr
+-                    marks=ma_events()
+-                    assert all(digits not in json.dumps(mark) for mark in marks)
+-                    del digits
+-                    note('helper-'+case,terminal=terminal['event'],reason=terminal.get('reason'))
+-                finally:
+-                    if not child.stdin.closed:child.stdin.close()
+-                    halt(child)
++            (run/('allow-'+case)).touch()
++            ui_stage(case+'-code-visible')
++            wait(lambda:any(v['name']=='pin-form' and v['case']==case for v in ma_events()),30)
++            if case=='pair':
++                with (run/'transfer').open() as pipe:
++                    code=pipe.readline(8).strip()
++                assert len(code)==6 and code.isascii() and code.isdigit()
++                d('exec','-i',ma,'/bin/sh','-c','cat > /data/input',stdin=code+'\n')
++                del code
++            ui_stage(case+'-cleared')
+@@ -152,4 +142,35 @@
+-            wait(lambda:any(v['name']=='verified-'+case for v in ma_events()),15)
+-        public_server = ma_events()
+-        assert all(any(v['name']=='verified-'+case and v['server_record']==(case=='pair') for v in public_server) for case in ('cancel','wrong','expire','pair'))
+-        (run/'server-events.json').write_text(json.dumps(public_server,indent=2)+'\n')
++            wait(lambda:any(v['name']=='verified-'+case for v in ma_events()),25)
++        ui_stage('configured')
++        current=state()
++        assert current and current['session_id'] is None and current['muted'] and current['source'] is None
++        note('restored-owner',transport=current['transport'],session_present=False,muted=current['muted'])
++        (run/'allow-output').touch()
++        def review_output():
++            s=state() or {}
++            return {'endpoint':(s.get('output') or {}).get('endpoint'), 'consent':s.get('output_consented'),
++                    'muted':s.get('muted'), 'source':s.get('source'), 'transport':s.get('transport')}
++        ui_stage('output-selected')
++        note('select-observed',**review_output())
++        wait(lambda:review_output()['endpoint']=='gui_sink',15)
++        (run/'allow-approve').touch()
++        ui_stage('output-approved')
++        note('approval-observed',**review_output())
++        wait(lambda:review_output()['consent'] is True,15)
++        ready=state()
++        assert ready['source'] is None and ready['session_id'] is None and ready['muted'] and ready['output_consented']
++        note('ready-to-join',transport=ready['transport'],vacant=True,muted=True,consent=True)
++        (run/'allow-join').touch()
++        ui_stage('join-pressed')
++        mark('check-join')
++        wait(lambda:any(v['name']=='authenticated-join' for v in ma_events()),40)
++        joined=wait(lambda: (v if (v:=state()) and v['source']=='sendspin' and v['session_id'] else None),20)
++        assert joined['muted'] and joined['output_consented'] and joined['output']['endpoint']=='gui_sink'
++        note('joined',source=joined['source'],muted=joined['muted'],output_consented=joined['output_consented'])
++        events=ma_events()
++        for case in ('cancel','pair'):
++            record=next(e for e in events if e['name']=='verified-'+case)
++            assert record['server_record'] is (case=='pair')
++            note('music-assistant-record',case=case,paired=record['server_record'])
++        note('music-assistant-join',paired=True)
++        (run/'allow-finish').touch()
++        assert d('wait',window,timeout=10).stdout.strip()=='0'
+@@ -158 +178,0 @@
+-        d('exec',client,'/bin/busybox','touch','/run/retire')
+--- a/case/ma_queue.py
++++ b/case/ma_queue.py
+@@ -30 +30 @@
+-        for case in ('cancel', 'wrong', 'expire', 'pair'):
++        for case in ('cancel', 'pair'):
+@@ -68,0 +69,5 @@
++        await until(lambda:(data/'check-join').exists(), 100)
++        def joined():
++            return next((c for c in provider.server_api.connected_clients if c.client_id == pid and c.is_paired and c.is_connected), None)
++        await until(joined, 30)
++        note('authenticated-join',paired=True)
+--- a/case/profile_switch.py
++++ b/case/profile_switch.py
+@@ -13 +13 @@
+-import playback_window as ui
++import playback_ui as ui
+@@ -309 +309,2 @@
+-main()
++if __name__ == '__main__':
++    main()

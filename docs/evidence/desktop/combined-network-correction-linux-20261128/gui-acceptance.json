@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "scope": "One packaged Linux window from empty local state through first output selection, safe recovery, corrected local playback and corrected playback from a pre-enrolled Music Assistant server.",
+  "source_commit": "8147e859690a40c1e3a4c83ff24b3d5a45dfd674",
+  "manifest_sha256": "c3cc194a2f8548c1c660cfa15a07c05110ff5e87c63b6ea8b1534fefb0d272c8",
+  "package_files": {
+    "bin/earph": "47d6d60e636a5081c89fd313a4c6a1e00a89e1f51e4cf72708168195c0da6097",
+    "bin/earph-credential-helper": "7d443cd6a83ef40603938ba0709203a51326345603b64efc23eac370ccc53ff4",
+    "bin/earph-desktop": "2e75c0b6342d37a763597d969a628cbaa69db07bff14af4b17ad0a81ca112b0e",
+    "bin/earph-engine": "5ea41eb7a37c648e8ce3c04d1bc6f03e0d48338ea82829de96fc48b9a22422e2"
+  },
+  "fixture": {
+    "display_os": "Ubuntu 24.04.5 x86_64, Xvfb and AT-SPI",
+    "display_image": "sha256:b3731355be09f9a97fd8c0a6365090f9cd36a321df8d27a432ecaa1c6ce939d1",
+    "server_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "owner_image": "sha256:6ecc04a34d36a81cba3c1f657a3b90b6cdbf51f91a7230aff056c572872b7c4d",
+    "server": "Music Assistant 2.10.12",
+    "network": "isolated internal bridge; no published ports",
+    "physical_audio": false,
+    "shared_desktop": false
+  },
+  "first_run": {
+    "revision": 0,
+    "selected_output": null,
+    "muted": true,
+    "consent": false,
+    "local_entries": 0
+  },
+  "recovery": {
+    "error": "DEVICE_UNAVAILABLE",
+    "failed_muted": true,
+    "failed_consent": false,
+    "stopped": true,
+    "retained_selection": true,
+    "replacement": "ALSA software output"
+  },
+  "local": {
+    "track_frames": 384000,
+    "format": {
+      "channels": "stereo",
+      "representation": "signed24",
+      "sample_rate_hz": 48000
+    },
+    "profiles": [
+      {
+        "id": "listening-a",
+        "revision": 1,
+        "profile_sha256": "78bb65393e07c38fc50484fbf2ce58e87ce912b7f6eb62db1ba098cb92120873"
+      },
+      {
+        "id": "corrected-b",
+        "revision": 1,
+        "profile_sha256": "3575c71733db40d030700a376c0882f43ba5981119ae1065ddb1a32729f457c0"
+      }
+    ],
+    "correction_source_sha256": "b8a2b70ba7b2b2a65605dbe546d1312dab5388fd3cee4873991cc82e756799d2",
+    "active_transforms": "Preservation decision: ProcessFloat64; transformations [IntegerToFloat64, Kernel { transformation: Gain { node: NodeId(\"preamp\") } }, Kernel { transformation: Peq { node: NodeId(\"filter-0\") } }, Kernel { transformation: BoundedIirTruncation { node: NodeId(\"filter-0\"), frames: 310 } }, SoftwareVolume, Quantization { policy: RoundTiesAwaySaturateNoDither }]",
+    "observed_cap": "Requested caps: software -30 dB; hardware unavailable",
+    "active_graph": "3c51f1c17710dac1672cd9507b18449bf5d47d2fb3816432d3f6648497473d30",
+    "tail_frames": 310,
+    "captured_bytes": 2305860,
+    "capture_sha256": "701ce0e56a9cf1da64b3f9e3459c6754519ea19f3cdc7676cefa23a6a33a337a",
+    "completed": true
+  },
+  "network": {
+    "profile": {
+      "id": "network-b",
+      "revision": 1,
+      "profile_sha256": "9d77d602b47411109eadbef87ec9babb54acfbd3aa71ecd8e2e662073a2d7922"
+    },
+    "fixture_source_sha256": "acb918b2f6cdeb25edc0555c2fa18cfafe8b1bf270a672cd8797d25794cc3bae",
+    "received_format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "output_format": {
+      "channels": "stereo",
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "configured_cap_db": -30.0,
+    "activation_muted": true,
+    "activation_consented": false,
+    "unmuted_after_separate_approval": true,
+    "graph_epoch": 3,
+    "processing": {
+      "graph_epoch": 3,
+      "saturation_count": 0
+    },
+    "submitted_frames_at_observation": 1408835,
+    "capture_bytes": 5942540,
+    "nonzero_s16_samples": 161449,
+    "peak_absolute_sample": 37,
+    "capture_sha256": "82abf3403ab0d205b9ebaf2022d7d11ab748a2c016db18e129524cf1484e98b4",
+    "server_queue_entries": 3,
+    "leave_muted": true,
+    "leave_session": null,
+    "local_queue_entries_after_leave": 1
+  },
+  "related_records": {
+    "earlier_correction_journey": "docs/evidence/desktop/packaged-linux-journey-20261128/gui-acceptance.json",
+    "first_time_window_pairing": "docs/evidence/desktop/music-assistant-window-linux-20261128.json"
+  },
+  "limits": [
+    "First-time server enrollment used the terminal and disposable fixture credentials. Every listener action in this window used visible controls.",
+    "The run covers digital software output and real control traffic. It makes no physical DAC, acoustic, screen-reader usability or macOS claim."
+  ],
+  "retained_sha256": {
+    "events": "48cbf54901c00271e9e155c98c7f9411f1880e2722a34ab727bf1451b359020b",
+    "server-events.json": "9ced3f5c9a7c20101b8082ea78e84c3e6fb112b08969db1cb6f69e2ef126ca26",
+    "gui/logs/operator": "0c7142a4b6a0f66318d84b7500722d35f1f9708faf7c6282b9491db641aa9fa8",
+    "observed.json": "fcce9f6ae1e5f93907d9da0c2e6e1719b766725cbc9557edd9f7d4492d79e037",
+    "local-result.json": "1c08d6d359833ce076d1ec72ed2bb3cbf487698d1e509036ca354b44afffac1e"
+  }
+}

@@ -142,9 +142,21 @@ pub fn initial_from(client: ClientSession) -> (ClientSession, Peer) {
     initial_from_with_record_limit(client, 65519)
 }
 pub fn initial_from_with_record_limit(
-    mut client: ClientSession,
+    client: ClientSession,
     record_bytes: usize,
 ) -> (ClientSession, Peer) {
+    let (client, peer, hello) = initial_with_credential(client, record_bytes, [7; 32], "pr");
+    assert_eq!(
+        hello["payload"]["supported_pair_methods"],
+        json!({"pairing_psk":{}})
+    );
+    (client, peer)
+}
+pub fn begin_handshake(
+    client: &mut ClientSession,
+    secret: [u8; 32],
+    category: &str,
+) -> Result<snow::HandshakeState, SessionError> {
     let init = client.next_write(0).unwrap().unwrap();
     client
         .complete_write(init.id, WriteResult::Complete, 0)
@@ -160,14 +172,14 @@ pub fn initial_from_with_record_limit(
         .unwrap()
         .remote_public_key(&noise::static_public_key(&[9; 32]).unwrap())
         .unwrap()
-        .psk(2, &[7; 32])
+        .psk(2, &secret)
         .unwrap()
         .prologue(&[init.bytes.as_slice(), &server].concat())
         .unwrap()
         .build_initiator()
         .unwrap();
     let payload = serde_json::to_vec(
-        &json!({"psk_id":URL_SAFE_NO_PAD.encode(psk_id(&[7;32])),"psk_category":"pr"}),
+        &json!({"psk_id":URL_SAFE_NO_PAD.encode(psk_id(&secret)),"psk_category":category}),
     )
     .unwrap();
     let mut record = vec![0; payload.len() + 48];
@@ -176,9 +188,18 @@ pub fn initial_from_with_record_limit(
         &json!({"type":"noise/handshake","payload":{"data":URL_SAFE_NO_PAD.encode(&record[..n])}}),
     )
     .unwrap();
-    client
-        .receive(TransportKind::Text, &envelope, stamp_ms(2))
-        .unwrap();
+    client.receive(TransportKind::Text, &envelope, stamp_ms(2))?;
+    Ok(handshake)
+}
+pub fn initial_with_credential(
+    mut client: ClientSession,
+    record_bytes: usize,
+    secret: [u8; 32],
+    category: &str,
+) -> (ClientSession, Peer, Value) {
+    let mut handshake = begin_handshake(&mut client, secret, category).unwrap();
+    let private = [11; 32];
+    let public = noise::static_public_key(&private).unwrap();
     let reply = client.next_write(2).unwrap().unwrap();
     let value: Value = serde_json::from_slice(&reply.bytes).unwrap();
     let record = URL_SAFE_NO_PAD
@@ -215,14 +236,9 @@ pub fn initial_from_with_record_limit(
             .unwrap();
         if let Some(message) = message {
             let hello: Value = serde_json::from_slice(&message.body).unwrap();
-            assert_eq!(
-                hello["payload"]["supported_pair_methods"],
-                json!({"pairing_psk":{}})
-            );
-            break;
+            return (client, peer, hello);
         }
     }
-    (client, peer)
 }
 
 pub fn stamp_ms(ms: u64) -> earph_sendspin::message::ReceiveStamp {

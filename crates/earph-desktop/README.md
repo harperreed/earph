@@ -247,19 +247,25 @@ Use `Request::start` with one caller-chosen Session ID to capture a Start envelo
 A muted Start can remain Accepted after output preparation. Read fresh State for readiness instead of claiming Applied.
 Keep the same request bytes for reconciliation. A matching Stop can cancel that pending Start.
 
-## Use a paired Music Assistant server
+## Pair with Music Assistant
 
-Open the connection settings. Choose **Use a paired Music Assistant server**. On macOS, choose the existing unlocked keychain used for pairing. On Linux, Earph reads the desktop session’s Secret Service.
+Open **Music Assistant** in Earph. Enter your server’s Sendspin address.
+On macOS, choose the existing unlocked keychain where you want to keep the pairing.
+On Linux, Earph uses your desktop keyring.
 
-Choose **Read paired servers**, then select the stored public identity for the server address you enter. If this window started an idle Engine, choose **Stop this idle Engine for setup**. Wait for its exit. Choose **Start Engine with paired server**. The window keeps this selection until you close it.
+1. Choose **Pair with Music Assistant** in Earph.
+2. Open the Earph player's setup in Music Assistant. If offered a choice, choose pairing.
+3. Enter the six digits shown in Earph. Wait for Earph to confirm the server.
 
-After the Engine confirms its Sendspin capability, select and approve an output. Choose **Join configured Sendspin server** to connect. An active or externally started Engine keeps its existing configuration.
+The code works for one attempt and expires within two minutes.
+If you close setup, enter a wrong code, or run out of time, start pairing again.
 
-For a new server, open **First-time Music Assistant pairing** in Connect.
-On macOS, choose the existing unlocked keychain you want to use.
-The guide shows the packaged CLI commands for this window’s runtime and store.
-Run them in a private terminal. Enter the permanent secret token in Music Assistant’s player setup while `pair` waits.
-After the CLI confirms pairing, return to **Read paired servers** and select that server.
+For a previously paired server, choose **Read paired servers** and select its public identity.
+If this window started an idle Engine, choose **Stop this idle Engine for setup** and wait for its exit.
+Choose **Start Engine with paired server**. Earph keeps the selection until you close the window.
+
+Select an output and choose **Join configured Sendspin server** to start listening.
+Pairing leaves current playback alone.
 
 The private-store qualifier seeds two synthetic identities and exercises the same desktop bridge. Its three arguments are absolute paths to the Engine, credential helper and compiled `native_bridge` test executable. It creates a private keychain or a private Secret Service and keeps the output closed.
 
