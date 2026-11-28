@@ -51,7 +51,7 @@ pub(in crate::worker) enum Scenario {
     Drift { correct: bool },
     ClearAfterAnchor,
     RestartDuringValidation,
-    PrecisionChangeWithActiveGraph,
+    PrecisionChangeWithActiveGraph { stop_fails: bool },
 }
 
 pub(in crate::worker) fn play(
@@ -101,8 +101,8 @@ pub(in crate::worker) fn play(
     if matches!(scenario, Scenario::RestartDuringValidation) {
         graph_preview_across_restart(&mut source, &mut peer);
     }
-    if matches!(scenario, Scenario::PrecisionChangeWithActiveGraph) {
-        graph_refuses_changed_precision(&mut source, &mut peer);
+    if let Scenario::PrecisionChangeWithActiveGraph { stop_fails } = scenario {
+        graph_refuses_changed_precision(&mut source, &mut peer, stop_fails);
         network.retire().unwrap();
         OUTPUT_TIME.set(None);
         return source.published.timing;
@@ -266,6 +266,7 @@ fn graph_preview_across_restart(
 fn graph_refuses_changed_precision(
     source: &mut SendspinPlayback<FixtureClock>,
     peer: &mut PlayerPeer,
+    stop_fails: bool,
 ) {
     use earph_core::{graph_control::GraphPrepared, ids::PreparedGraphId};
     let (state, request) = graph_request(source, false);
@@ -310,7 +311,17 @@ fn graph_refuses_changed_precision(
     assert_eq!(error.unwrap().code, ErrorCode::FormatUnsupported);
     assert!(!input.current());
     assert!(source.pipeline.is_some());
-    source.close(error).unwrap();
+    let stopped = source.close(error);
+    if stop_fails {
+        assert_eq!(stopped.unwrap_err().code, ErrorCode::OutputFault);
+        assert_eq!(source.published.last_end, None);
+    } else {
+        stopped.unwrap();
+        assert_eq!(
+            source.published.last_end,
+            Some(SendspinConnectionEnd::FilterFormatChanged)
+        );
+    }
     assert_eq!(
         source.published.received_format,
         SourceFormatFact::known(native_format(StreamFormat::PCM24))

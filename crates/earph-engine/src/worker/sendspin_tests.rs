@@ -2441,7 +2441,14 @@ fn an_active_sendspin_graph_refuses_a_precision_change_before_writing() {
     let output = settings.snapshot.output.as_mut().unwrap();
     output.fidelity = FidelityPolicy::CompatibleConversion;
     output.volume_mode = VolumeMode::Software;
-    drift_fixture::play(settings, &[], Scenario::PrecisionChangeWithActiveGraph);
+    for stop_fails in [false, true] {
+        FAIL_CLOSE.store(stop_fails, Ordering::Release);
+        drift_fixture::play(
+            settings.clone(),
+            &[],
+            Scenario::PrecisionChangeWithActiveGraph { stop_fails },
+        );
+    }
 }
 
 #[test]

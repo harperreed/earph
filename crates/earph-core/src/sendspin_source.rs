@@ -208,6 +208,8 @@ impl SendspinTiming {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SendspinConnectionEnd {
+    /// A later stream selected PCM precision outside the installed filter's input contract.
+    FilterFormatChanged,
     /// The server sent a WebSocket Close. A server that stops and a server that drops this player both do that.
     PeerClosed,
     /// The socket failed or ended without a WebSocket Close.

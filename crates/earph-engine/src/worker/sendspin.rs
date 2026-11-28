@@ -173,15 +173,19 @@ pub(super) fn refuse_start(
         observation,
         error: Some(error.code),
     };
-    report_closed(shared, event, events);
+    report_closed(shared, event, events, None);
 }
 /// Records the closed source for readers of the shared observation and of worker events.
 fn report_closed(
     shared: &SendspinProgress,
     event: SendspinSourceEvent,
     events: &SyncSender<Event>,
+    cancel_after_report: Option<&SendspinHandle>,
 ) {
     shared.record_boundary(event.observation);
+    if let Some(handle) = cancel_after_report {
+        handle.cancel();
+    }
     // A departed event reader needs no report.
     let _ = events.send(Event::Sendspin(event));
 }
@@ -323,6 +327,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     /// A stream restart or replacement output invalidates every outstanding preview.
     graph_generation: Arc<AtomicU64>,
     pipeline: Option<PreparedPipeline>,
+    filter_format_changed: bool,
     processing: Option<SendspinProcessingObservation>,
     connection_epochs: Epochs,
     period: PcmBlock,
@@ -505,6 +510,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             backend: output.observation().map(Arc::new),
             graph_generation: Arc::new(AtomicU64::new(0)),
             pipeline: None,
+            filter_format_changed: false,
             processing: None,
             connection_epochs: epochs,
             output,
@@ -807,19 +813,31 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.invalidate_graph_input();
         // Network sends the goodbye on its own thread. The output stops here without a wait for it.
         // A source that failed gives no reason: none of the specification's reasons would be true.
+        let filter_close = self.filter_format_changed
+            && error.is_some_and(|failure| failure.code == ErrorCode::FormatUnsupported);
         match error {
             None if self.flags.shutting_down.load(Ordering::Acquire) => {
                 self.handle.leave(Farewell::Shutdown)
             }
             None => self.handle.leave(Farewell::UserRequest),
+            // Preserve the measured stop outcome before Network can report a local cancellation.
+            Some(_) if filter_close => {}
             Some(_) => self.handle.cancel(),
         }
         let stopped = self.output.stop();
         // A closed source holds no anchor. Its cumulative timing facts stay readable.
         self.scheduler.reset();
         self.published = self.observed(SendspinTransportPhase::Closed);
+        if filter_close && stopped.is_ok() {
+            self.published.last_end = Some(SendspinConnectionEnd::FilterFormatChanged);
+        }
         let event = self.event(stopped.err().or(error).map(|error| error.code));
-        report_closed(&self.shared, event, &self.events);
+        report_closed(
+            &self.shared,
+            event,
+            &self.events,
+            filter_close.then_some(&self.handle),
+        );
         stopped
     }
     /// Returns what the schedule does with the latency that the output device reports,
@@ -1049,6 +1067,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     fn change_format(&mut self, format: PcmFormat) -> Result<(), EngineError> {
         if self.pipeline.is_some() {
+            self.filter_format_changed = true;
             return Err(EngineError::new(
                 ErrorCode::FormatUnsupported,
                 "Sendspin stream precision differs from the active graph input",
