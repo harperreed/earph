@@ -2382,6 +2382,10 @@
       {
         "record": "docs/evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/ffi/packaged-consumers-20261128/sdk-consumers.json",
+        "scope": "complete"
       }
     ],
     "CTL-06": [

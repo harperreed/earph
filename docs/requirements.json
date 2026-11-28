@@ -1569,7 +1569,8 @@
         "evidence/control/ac02-linux-20261125/control-transcripts.json",
         "evidence/control/ac02-linux-20261125/ffi-test-results.json",
         "evidence/ffi/versioned-consumer-sdk-20261125.json",
-        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json"
+        "evidence/ffi/held-event-during-local-pcm-linux-20261126.json",
+        "evidence/ffi/packaged-consumers-20261128/sdk-consumers.json"
       ]
     },
     {

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "evidence_id": "generated-sdk-consumers-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "CTL-05"
+  ],
+  "acceptance_ids": [],
+  "requirements": {
+    "CTL-05": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "harness_version": "Earph SDK 0.1.0 packaged consumer runner",
+  "environment": {
+    "os": "Linux and macOS",
+    "os_version": "7.0.0-44-generic",
+    "macos_version": "27.2.1",
+    "architecture": "x86_64 and arm64",
+    "backend": "UniFFI local socket",
+    "device_identity": "No audio device opened",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "403e0c16e21b742035e7056ca0c733ec29c443c639b5561b4a8c238634dfcc08",
+    "507c917364bf7b7d3dd428dd059a39d0c7702627e3fa100ea970dd2bdce5c967"
+  ],
+  "graph_sha256": null,
+  "command": [
+    "Verify each compressed archive against its reported SHA-256, unpack, and verify SHA256SUMS.",
+    "Linux: node tools/check-consumers.mjs --engine ENGINE --output NEW_DIRECTORY --swiftc SWIFTC --kotlinc KOTLINC --jna JNA_JAR",
+    "macOS: export SDKROOT=$(xcrun --sdk macosx --show-sdk-path); node tools/check-consumers.mjs --engine ENGINE --output NEW_DIRECTORY --swiftc /usr/bin/swiftc"
+  ],
+  "started_at": "2026-11-28T02:09:48Z",
+  "finished_at": "2026-11-28T02:10:29Z",
+  "expected_result": "Both SDKs link their matching native library. Generated clients attach, exchange control replies and cancel their own wait. The engine outlives client handles.",
+  "observed_result": {
+    "status": "pass",
+    "swift": [
+      "Linux",
+      "macOS"
+    ],
+    "kotlin": [
+      "Linux"
+    ],
+    "matching_owner_replies_per_consumer": 2,
+    "cancelled_wait": "OPERATION_CANCELLED",
+    "all_owners_survived_client_release": true,
+    "physical_output_opened": false
+  },
+  "control_boundary": "Each generated LocalClient protocol accepts a control request or a cancellable control request. Both return owned bytes. RequestCancellation offers cancel. The Rust interface exports no audio callback.",
+  "related": [
+    "../versioned-consumer-sdk-20261125.json",
+    "../held-event-during-local-pcm-linux-20261126.json"
+  ],
+  "artifacts": [
+    {
+      "path": "linux.json",
+      "bytes": 1480,
+      "sha256": "a799b0ddc30864a835bd4ba4ea20536688ac92d531769b808ee03d51e9e0a8a0"
+    },
+    {
+      "path": "macos.json",
+      "bytes": 1297,
+      "sha256": "12181325d9cd5ba1500ae4bff8d3d20ad5c1663937bfd719049e88847ceb63ee"
+    }
+  ],
+  "limitations": [
+    "This replay used previously packaged SDK version 0.1.0 and the exact current owners named in the platform results. Mobile deployment and release signing are outside this requirement.",
+    "The Linux JNA runtime issued its existing Java native-access warning. The compiler and each consumer completed successfully."
+  ]
+}
