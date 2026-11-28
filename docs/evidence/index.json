@@ -746,6 +746,10 @@
       {
         "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/three-source-handoffs-20261128/handoff-events.json",
+        "scope": "complete"
       }
     ],
     "PLAY-06": [
@@ -4133,6 +4137,10 @@
       },
       {
         "record": "docs/evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json",
+        "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/local-playback/three-source-handoffs-20261128/handoff-events.json",
         "scope": "complete"
       }
     ],

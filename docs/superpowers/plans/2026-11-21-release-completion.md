@@ -49,6 +49,8 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 ## Current software qualification
 
+- Local files, UPnP and Sendspin switched in all six directions. Across 792,918 captured stereo frames, the previous source never appeared after the replacement started playing. Its delayed Stop was refused each time. [Source changes and captures](../../evidence/local-playback/three-source-handoffs-20261128/handoff-events.json)
+
 - The supported graph reproduced 128 samples exactly. Five unsupported or malformed graphs returned a typed error, produced no samples and preserved their inputs. Nine command, profile and package checks passed on the same build. [Schema checks](../../evidence/foundation/schema-replay-20261128/schema-tests.json)
 
 - The Mac played for two hours through a virtual output. Its independent recording matched 345,888,768 consecutive stereo frames with zero missing, repeated or changed frames. The engine reported one missed deadline. [Mac playback and recording](../../evidence/dsp/ac32-macos-20261128/endurance.json)

@@ -400,7 +400,8 @@
         "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
         "evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json",
         "evidence/local-playback/ac12-all-sources-linux-20261125/tagged-output-analysis.json",
-        "evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json"
+        "evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json",
+        "evidence/local-playback/three-source-handoffs-20261128/handoff-events.json"
       ]
     },
     {
@@ -2404,7 +2405,8 @@
         "evidence/local-playback/ac12-local-soap-linux-20261125/tagged-output-analysis.json",
         "evidence/local-playback/ac12-all-sources-linux-20261125/handoff-events.json",
         "evidence/local-playback/ac12-all-sources-linux-20261125/tagged-output-analysis.json",
-        "evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json"
+        "evidence/local-playback/ac12-all-sources-linux-20261125/integrated-verification.json",
+        "evidence/local-playback/three-source-handoffs-20261128/handoff-events.json"
       ],
       "requirement_ids": [
         "PLAY-05"

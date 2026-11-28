@@ -1,0 +1,74 @@
+[
+  {
+    "direction": "http-first",
+    "captured_frames": 84749,
+    "different_samples_in_compared_frames": 0,
+    "first_replacement_frame": 41549,
+    "http_frames": 25536,
+    "old_frames_after_fresh": 0,
+    "retired_tags": 0,
+    "sendspin_frames": 43200,
+    "silence_frames": 16013,
+    "capture_sha256": "14ff6add7eb93db246a73949898efb39c49d964f5f21dc8e073bccd367015053"
+  },
+  {
+    "direction": "http-to-local",
+    "captured_frames": 61504,
+    "different_samples_in_compared_frames": 0,
+    "first_replacement_frame": 18304,
+    "http_frames": 18304,
+    "local_frames": 43200,
+    "old_frames_after_fresh": 0,
+    "retired_tags": 0,
+    "silence_frames": 0,
+    "capture_sha256": "8b4a63e7423bbb94628fefa434e55e7bc4b670ef1f99ebc89293e8262bf16ec1"
+  },
+  {
+    "direction": "local-to-http",
+    "captured_frames": 212064,
+    "different_samples_in_compared_frames": 0,
+    "first_replacement_frame": 15456,
+    "http_frames": 196608,
+    "local_frames": 15456,
+    "old_frames_after_fresh": 0,
+    "retired_tags": 0,
+    "silence_frames": 0,
+    "capture_sha256": "a59a3aa5e4a0698dfb7529b5753161d4992d647604b4103b1d955d8ee9f736a7"
+  },
+  {
+    "direction": "local-to-sendspin",
+    "captured_frames": 75511,
+    "different_samples_in_compared_frames": 0,
+    "first_replacement_frame": 32311,
+    "local_frames": 15456,
+    "old_frames_after_fresh": 0,
+    "retired_tags": 0,
+    "sendspin_frames": 43200,
+    "silence_frames": 16855,
+    "capture_sha256": "27a386bf19cba2c13927bc724f4d1bc078c937288066a93a85f568bd00dd36ac"
+  },
+  {
+    "direction": "sendspin-first",
+    "captured_frames": 256250,
+    "different_samples_in_compared_frames": 0,
+    "first_replacement_frame": 59642,
+    "http_frames": 196608,
+    "old_frames_after_fresh": 0,
+    "retired_tags": 0,
+    "sendspin_frames": 43200,
+    "silence_frames": 16442,
+    "capture_sha256": "25491bbc2d70e593eb25f65da2dec85b603fd40f864224a281884ed34acf183e"
+  },
+  {
+    "direction": "sendspin-to-local",
+    "captured_frames": 102840,
+    "different_samples_in_compared_frames": 0,
+    "first_replacement_frame": 59640,
+    "local_frames": 43200,
+    "old_frames_after_fresh": 0,
+    "retired_tags": 0,
+    "sendspin_frames": 43200,
+    "silence_frames": 16440,
+    "capture_sha256": "9abe3a53ddde382a05227910c9e72f9486057d3eab90f6630816aedd3345b1f3"
+  }
+]

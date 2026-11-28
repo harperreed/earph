@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "evidence_id": "three-source-handoffs-20261128",
+  "status": "pass",
+  "requirement_ids": [
+    "PLAY-05"
+  ],
+  "acceptance_ids": [
+    "AC-12"
+  ],
+  "requirements": {
+    "PLAY-05": "pass"
+  },
+  "acceptance": {
+    "AC-12": "pass"
+  },
+  "commit": "f04f596930b58aff90378b9a41d68f8937895614",
+  "build_id": "7249d55df150d06bcc680e36452c6cf4cb123c3e942ec87680dd51d39fae5332",
+  "driver_sha256": "a403583d4653e2dfb03a93385b76d03c4cf7dc18869272edef5407c8e041b073",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "source_inputs_sha256": "a782668f34b494b439dd89f3c523e36378c0c5cfdc6c5c898155bec1ee142bc0",
+  "source_dirty": false,
+  "environment": {
+    "os": "Linux",
+    "os_version": "7.0.0-44-generic",
+    "architecture": "x86_64",
+    "backend": "ALSA file-over-null with a continuous FIFO capture",
+    "device_identity": "Private software output on an isolated internal Docker bridge",
+    "physical_output": false
+  },
+  "fixture_sha256": [
+    "3c40e36d1003047ef36e7b00d39a82bafd65f65ef73ed4a05c84993eb866c547",
+    "55353c1d37368a38cd282dc1e5c38a7f26aa2b062fe0c44471c1ac9bd1349e4e"
+  ],
+  "graph_sha256": null,
+  "graph_hash_scope": "The comparison verifies source identity through the output and does not require a specific processing graph.",
+  "harness_version": "Earph 0.1.0, authenticated Sendspin peer, UPnP SOAP, HTTP FLAC and local WAV",
+  "command": "scripts/qualify-network-handoff ENGINE_BINARY SENDSPIN_OWNER_TEST_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY",
+  "started_at": "2026-11-28T01:42:52Z",
+  "finished_at": "2026-11-28T01:43:21Z",
+  "expected_result": "Every source switch keeps one owner, advances the session, rejects the retired Stop and emits no retired samples after replacement playback starts. Staging metadata alone preserves ownership.",
+  "observed_result": {
+    "directions": [
+      {
+        "direction": "http-first",
+        "incoming": {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "source": "sendspin"
+        },
+        "late_delivery": {
+          "http_tail_bytes_attempted_after_takeover": 186863,
+          "retired_transport_accepted_write": true
+        },
+        "metadata_only_preserved_owner_and_epochs": true,
+        "outgoing": {
+          "epochs": {
+            "session": 1,
+            "stream": 1
+          },
+          "source": "http_flac"
+        },
+        "retired_stop": "STALE_SESSION",
+        "same_owner": true
+      },
+      {
+        "direction": "http-to-local",
+        "incoming": {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "source": "local_file"
+        },
+        "late_delivery": {
+          "http_tail_bytes_attempted_after_takeover": 186863,
+          "retired_soap_pause_fault": 701,
+          "retired_transport_accepted_write": true
+        },
+        "metadata_only_preserved_owner_and_epochs": true,
+        "outgoing": {
+          "epochs": {
+            "session": 1,
+            "stream": 1
+          },
+          "source": "http_flac"
+        },
+        "retired_stop": "STALE_SESSION",
+        "same_owner": true
+      },
+      {
+        "direction": "local-to-http",
+        "incoming": {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "source": "http_flac"
+        },
+        "late_delivery": {
+          "old_output_bytes_held_at_takeover": 52224,
+          "retired_file_frames_written_after_takeover": 7200,
+          "retired_file_tail_start_frame": 36000
+        },
+        "metadata_only_preserved_owner_and_epochs": true,
+        "outgoing": {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "source": "local_file"
+        },
+        "retired_stop": "STALE_SESSION",
+        "same_owner": true
+      },
+      {
+        "direction": "local-to-sendspin",
+        "incoming": {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "source": "sendspin"
+        },
+        "late_delivery": {
+          "old_output_bytes_held_at_takeover": 52224,
+          "retired_file_frames_written_after_takeover": 7200,
+          "retired_file_tail_start_frame": 36000
+        },
+        "metadata_only_preserved_owner_and_epochs": true,
+        "outgoing": {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "source": "local_file"
+        },
+        "retired_stop": "STALE_SESSION",
+        "same_owner": true
+      },
+      {
+        "direction": "sendspin-first",
+        "incoming": {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "source": "http_flac"
+        },
+        "late_delivery": {
+          "goodbye": {
+            "reason": "user_request"
+          },
+          "retired_frames_attempted_after_takeover": 1200,
+          "retired_frames_scheduled_before_takeover": 1200,
+          "retired_transport_accepted_write": true
+        },
+        "metadata_only_preserved_owner_and_epochs": true,
+        "outgoing": {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "source": "sendspin"
+        },
+        "retired_stop": "STALE_SESSION",
+        "same_owner": true
+      },
+      {
+        "direction": "sendspin-to-local",
+        "incoming": {
+          "epochs": {
+            "session": 2,
+            "stream": 0
+          },
+          "source": "local_file"
+        },
+        "late_delivery": {
+          "goodbye": {
+            "reason": "user_request"
+          },
+          "retired_frames_attempted_after_takeover": 1200,
+          "retired_frames_scheduled_before_takeover": 1200,
+          "retired_transport_accepted_write": true
+        },
+        "metadata_only_preserved_owner_and_epochs": true,
+        "outgoing": {
+          "epochs": {
+            "session": 1,
+            "stream": 0
+          },
+          "source": "sendspin"
+        },
+        "retired_stop": "STALE_SESSION",
+        "same_owner": true
+      }
+    ],
+    "total_captured_stereo_frames": 792918,
+    "sample_errors": 0,
+    "retired_frames_after_replacement_audio": 0
+  },
+  "artifacts": [
+    {
+      "path": "captured-pcm.zip",
+      "sha256": "e4ab3cf1247de24badf9a526f46c87a6fb11b7d62279a8cdbb1545892e083c3c",
+      "bytes": 2519699
+    },
+    {
+      "path": "tagged-output-analysis.json",
+      "sha256": "370f72f85fd66fcfafde30c6418563bcdb5c6eae069107def6e9da6cfbb7e066",
+      "bytes": 2330
+    }
+  ],
+  "limitations": [
+    "The measurement ends at the ALSA client. Silence is counted separately. This run verifies source isolation. Physical timing and gapless source switching are outside its scope."
+  ]
+}
