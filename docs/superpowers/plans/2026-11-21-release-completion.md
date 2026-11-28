@@ -63,7 +63,9 @@ Ordinary playback does not ask the listener to capture or certify their audio.
 
 - Both desktop players showed embedded cover art. A broken cover still let the whole track play. [Artwork and captured audio](../../evidence/desktop/track-covers-20261126/verification.json)
 
-- The inspector now identifies bypass, EQ, gain and delay inside a mixed-rate graph. Its Linux window matched the active owner and all 2,868 captured frames matched the earlier run. This completes signal-path accuracy (OBS-02 and AC-38). [Inspector comparisons](../../evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json)
+- The inspector now identifies bypass, EQ, gain and delay inside a mixed-rate graph. Its Linux window matched the active owner and all 2,868 captured frames matched the earlier run. This verified the local compiler and backend comparisons. [Inspector comparisons](../../evidence/diagnostics/ac38-complete-20261126/signal-path-comparison.json)
+
+- The native Signal window matched captured local formats and graph timing. During filtered Sendspin playback, the owner reported 1,200 clipped samples. The window showed the FIR filter and its delay but omitted the clipping. [Native window and owner comparisons](../../evidence/diagnostics/native-signal-replay-20261127/signal-path-comparison.json)
 
 - A track that Earph wrongly refused now plays through a mixed-rate profile at its exact memory limits. The private Linux output matched all 2,296 expected stereo frames. [Playback regression](../../evidence/dsp/ac32-linux-20261126/profile-memory-admission.json)
 

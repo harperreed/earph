@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "evidence_id": "native-signal-owner-replay-20261127",
+  "status": "partial",
+  "requirement_ids": [
+    "OBS-02"
+  ],
+  "acceptance_ids": [
+    "AC-38"
+  ],
+  "requirements": {
+    "OBS-02": "partial"
+  },
+  "acceptance": {
+    "AC-38": "partial"
+  },
+  "scope": "Linux owner and graph inspection, ALSA byte captures, virtual driver observations, and native Signal rendering. The filtered Sendspin window omits measured protective saturation.",
+  "commit": "3043ef610c21f3173262e54e5ed1829a03aae70e",
+  "build_id": "f93dd9ce973950f4dc6fd03f2d529aa3f29a997ee4b79b7ee4f03f5aaa1a75aa",
+  "dependency_lock_sha256": "047395491dc1bed3b91c662289feab5746142e0ce0350ce3f48f8b803fe52088",
+  "environment": {
+    "os": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64",
+    "backend": "Native SwiftUI test window rendering paired Linux owner reports",
+    "device_identity": "No audio output opened by the Mac window probe",
+    "physical_output": false
+  },
+  "source_match": {
+    "compared_to": "f3f3e43bce1df3eebac7eecdb6bca8489636790f",
+    "build_scope": "Standalone native test executable linked to the production Signal view. All three presentation sources have identical bytes at both commits.",
+    "files": {
+      "macos/Sources/EarphNative/ListenerSignal.swift": "31e77bc2c0c8db2d6ac4d499d7c731039eaae371c6f5713d4bf1e30951aa4c79",
+      "macos/Sources/Earph/Presentation.swift": "6f17abd44c9afb94445a5b8f6cad8a60e7077d48210ae48a5cfab969627e724e",
+      "macos/Sources/Earph/DiagnosticsView.swift": "d1486a8c7a1d8804c633220ab4fd63cddb2c6215d64b38bb0f9af8ac3822b67a"
+    }
+  },
+  "fixture_sha256": [
+    "a594908340a639b88ec7b1ff38f86577e612dbb9c17eb357b509b72d2627b80c"
+  ],
+  "graph_sha256": "e15b2cb02b7fd0059941578b44cb3e8ed04326fef00370af3b2669f158496661",
+  "harness_version": "Earph test-owned native window and verify.py (Python 3 standard library)",
+  "command": [
+    "Replay the stored pairs through the prebuilt native Signal test window. Crop each result to its visible text and recognize that text with Apple Vision.",
+    "From the extracted signal-measurements.zip directory, run python3 verify.py."
+  ],
+  "started_at": "2026-11-27T23:59:56Z",
+  "finished_at": "2026-11-28T00:07:35Z",
+  "expected_result": "The listener should distinguish requested gain, compiled transformations and backend or stream observations. It should disclose protective sample changes reported by the active owner.",
+  "observed_result": {
+    "linux_against_originals": "Verified both generated PCM outputs and all 18 original Linux record hashes for fixed, mixed and detailed mixed cases. Prepared preview equaled the active graph, and each Linux inspector\u2019s painted compiler object equaled its corresponding API reply.",
+    "recovered_sources": [
+      {
+        "commit": "b4e9c076dbe63a6674edcb51256326fcf993f765",
+        "executables": {
+          "earph-engine": "75d86ac74cc82ab1662c0dd641ff9250f460fef98da5002878efbd7d053995a5",
+          "earph-desktop": "2e7a872fe0a531e2a72867a6a1815a1f2703a4264f49645f473c56d2dc6bd933"
+        }
+      },
+      {
+        "commit": "46d27b9ff3d9fae7e4e4fe6b03faa37f43b56b21",
+        "executables": {
+          "earph-desktop": "a124f2b98a24dda31e8f7c73c2e3caa0373756ff766eaa564e8d1092fe375fd6",
+          "earph-engine": "8f58de22525395b3724d15f81c88b9544d4ad76b6854cd4129d68bf3b58c272d"
+        }
+      }
+    ],
+    "requested": "Muted fixed and mixed reads requested software gains of -18 dB and -72 dB. The virtual USB driver independently reported -50 centidB on each channel, switch enabled, after the signal report. Its window subsequently marked it stale.",
+    "resolved": "The fixed graph included explicit bypass, EQ, three frames of delay and gain. The mixed graph included two rate converters and the same EQ, delay and gain. The Linux detailed inspector included per-node versions, formats, bypass, gain and timing. Converter delays were 117 and 139 frames in their respective output clocks.",
+    "observed": "The isolated shared client reported signed16 stereo at 48000 Hz with unknown device format and unverified preservation. The generated input had 1319 frames. Fixed and mixed outputs matched all 1591 and 2868 captured frames. The backend estimated consumption.",
+    "native_local": "The actual compact native window reported source/client 48 kHz signed16 and unknown device format in all three local cases. It showed no graph in bypass, EQ and 3 calculated frames for the fixed graph, and two converters with unknown total delay for the mixed graph.",
+    "sendspin_lifecycle": "The original recording was undisclosed at all four checkpoints. Received/output rows counted 2, 1, 0, 0 across streaming, stream end with an open output, reconnect, and retirement. Both the original compact and desktop screenshots matched their recorded identities.",
+    "sendspin_original_renders": {
+      "events_sha256": "8a3a8d0d1df72524ab228fe00c5970d7fd215df23a587502d6f2924b63d0599f",
+      "canonical_lifecycle_events_sha256": "b6948f1d9825d0dc6f68fcd54ac0864acdb334cef1a74a9170c8a7180b8fe15c",
+      "comparison": "The screenshots used an earlier real Music Assistant run. Its paired source/stream epochs were checked against original events and path reads. The separately hashed canonical run agreed on all four phases and original/received/output format fields."
+    },
+    "clipping": {
+      "real_owner_test_sha256": "6cada62fac69fe694ce573e384c0e4198740975e6d3f03c9085b454e5886d177",
+      "test": "applies_a_same_rate_fir_to_scheduled_audio",
+      "boundary": "The prebuilt owner used its synthetic authenticated peer and private ALSA file output inside an isolated Linux network namespace. Separate read-only owner queries observed the same owner, session, epochs and revision.",
+      "count": 1200,
+      "api_protective_alteration": "saturated",
+      "api_modified": true,
+      "native_window": "The native window showed a FIR filter and 256 calculated frames. It gave no clipping indication. Its first format row and output row each showed 48000 Hz stereo signed16, with unknown original recording and device format."
+    },
+    "raw_native_window_sha256": {
+      "direct": "4f79cbe08ba826a4fa8bca3403af986917a10477ead076ec9a8e62d9f340e87c",
+      "fixed": "4f6306be812df0598c254eeffe6c1a6c73117098b18dc523646db5982a6a070d",
+      "mixed": "1afd84093d5c0d0777b21c912053bf05d2ee8dd91e5d41076a314eac885c9797",
+      "saturated": "21f31fa6d74404981758902aa6969f95a6b0d178b336660cebb85ef766ab1536"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "signal-measurements.zip",
+      "sha256": "fcd75bfb6efae82838559b6ab56503adaf4c1e3053c6718348802c6f9e89b4a3",
+      "bytes": 67956
+    }
+  ],
+  "linked_evidence": [
+    {
+      "path": "../ac38-complete-20261126/signal-path-comparison.json",
+      "sha256": "4056c9e952147545ed31fb366734d89c526012f43101629ccd9559c2ddbdb209"
+    },
+    {
+      "path": "../ac38-linux-20261126/signal-path-comparison.json",
+      "sha256": "45cacc28dd0ac8264b1ab76fc24f58731db55427b2b91ba756df617113b7d928"
+    },
+    {
+      "path": "../mixed-rate-stages-20261126/signal-path-comparison.json",
+      "sha256": "a51c7a137af774ad2365800ffd34a9204660b3df29166833468aa98c04e1c3cf"
+    },
+    {
+      "path": "../../desktop/inspector-stage-timing-20261126.json",
+      "sha256": "b1adf6d94aa5875505a8a56ba6f8bb38487b1881bfbe38209a36247d7f21b0a9"
+    },
+    {
+      "path": "../../desktop/inspector-driver-gain-20261126.json",
+      "sha256": "daf7400e61b881ab1e752ba30cf631f1a3ae7b8767e298b68c102f7e48b5e9cd"
+    },
+    {
+      "path": "../../desktop/macos-sendspin-signal-20261127/observations.json",
+      "sha256": "03108533c91c28ffefbdd3e9a531b1dd7300b981fca7788f8410ba7d7d647bfc"
+    },
+    {
+      "path": "../../network/ac16-linux-20261126/discovered-server-lifecycle.json",
+      "sha256": "e75f9f1fe5964b95ea8b0026cef5da70bedf57ce4c7b8f11eb9e3c805dd66dbc"
+    },
+    {
+      "path": "../../sendspin/fir-application-linux-20261127.json",
+      "sha256": "7f06d77957d96c360374bcf2b6799e368229c359fa20eda8d0f40b0b5e27560b"
+    }
+  ],
+  "limitations": [
+    "These are software and virtual-driver observations. Physical DACs, acoustic output, upstream processing and route internals were unmeasured. Whole-path mixed-rate latency and audible position remain unknown.",
+    "Mac screenshots used real Linux owner data. Streaming into Core Audio and VoiceOver stayed outside this check. The Linux window and driver capture represent separate instrumented sessions.",
+    "The original native window harness expected two PCM rows on a Sendspin test fixture. Apple Vision returned no text on the very tall local graph images, and that helper failed before checking them. A separate Vision pass on the saved visible pixel bounds read the fixed, mixed and saturated labels.",
+    "The first new filtered Linux test timed out before clipping. The next invocation passed the whole case and supplied the retained pair. The test used generated audio. The archive aliases runtime identities, retains projected owner fields and preserves the outputs and compact window pixels."
+  ]
+}
