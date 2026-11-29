@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T05:27:40.991Z",
+  "updated_at": "2026-11-29T06:04:27.639Z",
   "headline": "Earph shows the song Music Assistant is playing.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Linux passed the main branch check",
+      "detail": "Local main passed scripts/check --skip-installer-interruptions with Rust 1.98.1. The run excluded two installer interruption tests. Commit 0ddb54ad changed only a test to compare equal producer allocations."
+    },
     {
       "title": "Music Assistant track display",
       "detail": "Music Assistant played two tagged tracks. Earph read each title, artist, album, cover and clock. The Mac view showed both. Leaving cleared the display."
@@ -1019,67 +1023,67 @@
     },
     {
       "title": "Lossless decoding and exact continuity",
-      "detail": "Historical report before target loss: WAV, FLAC, and AIFF preserve integer PCM without a floating-point intermediate. Private acceptance covers 51 exact PCM cases and 288,000 exact split-track frames. Four DoP inputs reject; one RF64 case is unsupported; 34 cases remain outside the qualified subset."
+      "detail": "Before target loss: WAV, FLAC, and AIFF preserve integer PCM without a floating-point intermediate. Private acceptance covers 51 exact PCM cases and 288,000 exact split-track frames. Four DoP inputs reject; one RF64 case is unsupported; 34 cases remain outside the qualified subset."
     },
     {
       "title": "Saved owner foundation",
-      "detail": "Historical report before target loss: Commit 754086c includes local IPC, bounded queues, safe restart, and scoped independent review. Its Linux 150 and macOS 140 test results apply to that foundation."
+      "detail": "Before target loss: Commit 754086c includes local IPC, bounded queues, safe restart, and scoped independent review. Its Linux 150 and macOS 140 test results apply to that foundation."
     },
     {
       "title": "Playback integration saved",
-      "detail": "Historical report before target loss: PR #1 merged local playback and dashboard foundations as ced893b. PR #2 now merged bounded graph playback as 4f59be3. T08/T09/T10 are scoped done. Original source branches and artifacts remain preserved; M0/M1/M2 and release gates remain incomplete."
+      "detail": "Before target loss: PR #1 merged local playback and dashboard foundations as ced893b. PR #2 now merged bounded graph playback as 4f59be3. T08/T09/T10 are scoped done. Original source branches and artifacts remain preserved; M0/M1/M2 and release gates remain incomplete."
     },
     {
       "title": "Playback foundation CLI and worker boundaries",
-      "detail": "Historical report before target loss: Five independent CLI scenarios and six real-worker cases pass: exact capture, attenuation, per-item failure, pause/seek/resume, failing diagnostics, running stop, reservation protection, EOF seek, incompatible transition, and fault revocation. Controlled ALSA lifecycle tests and the separately gated native procedures retain their own evidence boundaries."
+      "detail": "Before target loss: Five independent CLI scenarios and six real-worker cases pass: exact capture, attenuation, per-item failure, pause/seek/resume, failing diagnostics, running stop, reservation protection, EOF seek, incompatible transition, and fault revocation. Controlled ALSA lifecycle tests and the separately gated native procedures retain their own evidence boundaries."
     },
     {
       "title": "Frozen platform canonical checks",
-      "detail": "Historical report before target loss: Combined Linux canonical passes 642 tests / four ignored. Clean Mac 29a50dd passes canonical 576 / four ignored and overlapping release checks 130 / one ignored, without current compiler warnings. The clean release receipt records source hash d4b96c9548fe. These results qualify this snapshot; forthcoming review fixes need their own verification."
+      "detail": "Before target loss: Combined Linux canonical passes 642 tests / four ignored. Clean Mac 29a50dd passes canonical 576 / four ignored and overlapping release checks 130 / one ignored, without current compiler warnings. The clean release receipt records source hash d4b96c9548fe. These results qualify this snapshot; forthcoming review fixes need their own verification."
     },
     {
       "title": "Scoped native graph activation acceptance",
-      "detail": "Historical report before target loss: Exact approved ba6eb8f received one quiet owned ramped −40 dB run per platform. Linux submitted 48,007 frames from 48,000 plus seven tail frames, with zero saturation, unchanged source/mixer, and closed endpoint. Mac recorded 24,003 producer-ring writes from 24,000 plus three tail frames, zero saturation, idle/muted/error-null state, zero resources, and owner exit 0. Recorded source/device state stayed unchanged; physical consumption and DAC/acoustic behavior remain unqualified."
+      "detail": "Before target loss: Exact approved ba6eb8f received one quiet owned ramped −40 dB run per platform. Linux submitted 48,007 frames from 48,000 plus seven tail frames, with zero saturation, unchanged source/mixer, and closed endpoint. Mac recorded 24,003 producer-ring writes from 24,000 plus three tail frames, zero saturation, idle/muted/error-null state, zero resources, and owner exit 0. Recorded source/device state stayed unchanged; physical consumption and DAC/acoustic behavior remain unqualified."
     },
     {
       "title": "Safety and diagnostic regressions fixed",
-      "detail": "Historical report before target loss: The stop/mute saturation failure was reproduced before reserved FIFO control capacity fixed normal-command pressure. Three actual-channel tests and ten core local-control cases pass. A real failing-stderr subprocess passes with best-effort diagnostic writes. Focused review and the final Linux canonical run pass."
+      "detail": "Before target loss: The stop/mute saturation failure was reproduced before reserved FIFO control capacity fixed normal-command pressure. Three actual-channel tests and ten core local-control cases pass. A real failing-stderr subprocess passes with best-effort diagnostic writes. Focused review and the final Linux canonical run pass."
     },
     {
       "title": "Linux physical and zero-PCM drain acceptance passed",
-      "detail": "Historical report before target loss: After the preserved failure, the final owned-tone run reached idle with no error: 48,000 submitted and client-estimated consumed frames, backend delay zero, source and mixer unchanged, and modified preservation. The zero-PCM regression passed 48,000 frames with 11 pending observations, one drain call, and zero drain-time parameter rewrites. No fallback occurred; DAC and acoustic preservation remain unverified."
+      "detail": "Before target loss: After the preserved failure, the final owned-tone run reached idle with no error: 48,000 submitted and client-estimated consumed frames, backend delay zero, source and mixer unchanged, and modified preservation. The zero-PCM regression passed 48,000 frames with 11 pending observations, one drain call, and zero drain-time parameter rewrites. No fallback occurred; DAC and acoustic preservation remain unverified."
     },
     {
       "title": "Approved R7 merged with qualification evidence",
-      "detail": "Historical report before target loss: CodeRabbit approved exact runtime ba6eb8f in review 5960734524 with zero threads. Docs-only qualification head 7071a0a kept source hash 3780f9f4d34e unchanged. Public PR #2 merged as 4f59be3 and primary main is clean/updated. The original source branch is preserved."
+      "detail": "Before target loss: CodeRabbit approved exact runtime ba6eb8f in review 5960734524 with zero threads. Docs-only qualification head 7071a0a kept source hash 3780f9f4d34e unchanged. Public PR #2 merged as 4f59be3 and primary main is clean/updated. The original source branch is preserved."
     },
     {
       "title": "Graph preparation and retirement lifecycle",
-      "detail": "Historical report before target loss: Linux release 7594910 retains owner exit 0, closed endpoint, settled retirement, and 240 root-verified sealed files. Clean Mac release 29a50dd also ended with actual owner exit 0, idle/muted, no fault or cleanup records, zero resident bytes and pending retirements. Root verified 480 final artifacts, 413 unchanged held artifacts, and 1,546 source files across 26 ordered phases. Historical debug-failure cleanup observations remain separate."
+      "detail": "Before target loss: Linux release 7594910 retains owner exit 0, closed endpoint, settled retirement, and 240 root-verified sealed files. Clean Mac release 29a50dd also ended with actual owner exit 0, idle/muted, no fault or cleanup records, zero resident bytes and pending retirements. Root verified 480 final artifacts, 413 unchanged held artifacts, and 1,546 source files across 26 ordered phases. Historical debug-failure cleanup observations remain separate."
     },
     {
       "title": "Integrated graph owner and CLI checkpoint",
-      "detail": "Historical report before target loss: A single selected Linux release SRC/FIR/PEQ signal passed with master −44 dB, independent cap −40 dB, and 960-frame ramp. It accepted 24,000 source frames and submitted 26,313 ALSA-client frames with zero saturation and settled retirement. This qualifies that client path only. The earlier zero-signal headroom rejection is preserved; no DAC/acoustic proof follows."
+      "detail": "Before target loss: A single selected Linux release SRC/FIR/PEQ signal passed with master −44 dB, independent cap −40 dB, and 960-frame ramp. It accepted 24,000 source frames and submitted 26,313 ALSA-client frames with zero saturation and settled retirement. This qualifies that client path only. The earlier zero-signal headroom rejection is preserved; no DAC/acoustic proof follows."
     },
     {
       "title": "Reviewed PEQ and convolution libraries",
-      "detail": "Historical report before target loss: PEQ/FIR libraries and forcing/history helpers retain their reviewed checkpoints. Product graph unit 1dfa941 is reviewed and integrated. Actual CLI captures cover imported assets and bounded tails. This product-path evidence does not complete native filter-graph, CPU-deadline, or broader DSP-player qualification."
+      "detail": "Before target loss: PEQ/FIR libraries and forcing/history helpers retain their reviewed checkpoints. Product graph unit 1dfa941 is reviewed and integrated. Actual CLI captures cover imported assets and bounded tails. This product-path evidence does not complete native filter-graph, CPU-deadline, or broader DSP-player qualification."
     },
     {
       "title": "Public SRC numerical checkpoint",
-      "detail": "Historical report before target loss: Public bounded-stream, source-audit, numerical, and offline Mac component checkpoints remain preserved. Shared SRC facts and compiler are now integrated with stream rendering and the real offline CLI in the passing offline checkpoint. This does not establish live native SRC, native replay, full-stack/whole-worker CPU, or hardware qualification."
+      "detail": "Before target loss: Public bounded-stream, source-audit, numerical, and offline Mac component checkpoints remain preserved. Shared SRC facts and compiler are now integrated with stream rendering and the real offline CLI in the passing offline checkpoint. This does not establish live native SRC, native replay, full-stack/whole-worker CPU, or hardware qualification."
     },
     {
       "title": "Bounded text imports and explicit-Q shelves",
-      "detail": "Historical report before target loss: Import unit 17b19e is integrated at ac5d85b with combined canonical 479/3; the initial YAML test-first gap is recorded. Reviewed shelf unit a14b187 is integrated at d8f64be with canonical 485/3. Explicit-Q AutoEq LSC/HSC and Camilla shelves work through actual CLI/DSP; slope controls reject and 48 fixed-S=1 coefficient rows remain unchanged. DSP-06 stays open for profiles and Session imports."
+      "detail": "Before target loss: Import unit 17b19e is integrated at ac5d85b with combined canonical 479/3; the initial YAML test-first gap is recorded. Reviewed shelf unit a14b187 is integrated at d8f64be with canonical 485/3. Explicit-Q AutoEq LSC/HSC and Camilla shelves work through actual CLI/DSP; slope controls reject and 48 fixed-S=1 coefficient rows remain unchanged. DSP-06 stays open for profiles and Session imports."
     },
     {
       "title": "Shared-render offline integration checkpoint",
-      "detail": "Historical report before target loss: Software/offline and real CLI integration checkpoints remain preserved. Runtime 2396efb is frozen at source 7594a1440a43. Canonical 603/3 and independent review pass. These results do not qualify the failed/blocked native procedures or whole-worker CPU behavior."
+      "detail": "Before target loss: Software/offline and real CLI integration checkpoints remain preserved. Runtime 2396efb is frozen at source 7594a1440a43. Canonical 603/3 and independent review pass. These results do not qualify the failed/blocked native procedures or whole-worker CPU behavior."
     },
     {
       "title": "Independently verified prepared-DSP CPU",
-      "detail": "Historical report before target loss: Reviewed harness 7594910 has independently verified Linux and Mac raw results. Each measured ten workloads and 1,000,000 periods with zero deadline misses. Worst p99.9 period usage is Linux 30.45795% and Mac 14.75625%, strictly below the fixed 70% gate. Scope includes prepared conversion/DSP/gain/quantization and replay-ledger work. Decoding, worker scheduling, native I/O, callbacks, driver queues, and physical output are excluded."
+      "detail": "Before target loss: Reviewed harness 7594910 has independently verified Linux and Mac raw results. Each measured ten workloads and 1,000,000 periods with zero deadline misses. Worst p99.9 period usage is Linux 30.45795% and Mac 14.75625%, strictly below the fixed 70% gate. Scope includes prepared conversion/DSP/gain/quantization and replay-ledger work. Decoding, worker scheduling, native I/O, callbacks, driver queues, and physical output are excluded."
     },
     {
       "title": "Current native SRC procedure outcomes",
