@@ -198,9 +198,36 @@ struct PairedServerSetup: View {
         .onDisappear { dismissPairing() }
         if setup["configured"].bool {
             Section("Running player") {
-                if actions.snapshot?.state["output"] == .null { Text("Choose an output before joining.") }
-                Button("Join the Engine’s current server") { actions.send("join_sendspin") }
-                    .disabled(!actions.flag("join_sendspin_available"))
+                let state = actions.snapshot?.state ?? .null
+                if !actions.flag("connected") {
+                    Text("Waiting for the player to connect…")
+                } else if state["source"].string == "sendspin" {
+                    switch state["sendspin_playback"]["phase"].string {
+                    case "streaming": Text("Receiving audio from Music Assistant")
+                    case "awaiting_stream": Text("Select Earph in Music Assistant and play a track.")
+                    case "reconnecting": Text("Reconnecting to Music Assistant…")
+                    case "closed": Text("The connection to Music Assistant has closed.")
+                    default: Text("Connecting to Music Assistant…")
+                    }
+                    EarphMuteButton(actions: actions)
+                } else if state["source"] != .null || state["session_id"] != .null {
+                    Text("Click Stop in the player to finish the current session before joining Music Assistant.")
+                } else if state["output"] == .null {
+                    Text("Open Output in the player and choose your speakers or headphones.")
+                } else if !state["output_consented"].bool {
+                    let output = state["output"]
+                    let name = actions.value("discovery")["observation"]["devices"].array
+                        .first { $0["endpoint"] == output["endpoint"] }?["display_name"].string
+                    Button("Use \(name ?? output["endpoint"].string ?? "selected output")") {
+                        actions.command("control_edit", method: "output.consent", fields: [
+                            "device_id": output["device_id"], "profile_id": output["profile_id"]
+                        ])
+                    }.disabled(!actions.flag("control_edit_available"))
+                } else {
+                    Button("Join Music Assistant") { actions.send("join_sendspin") }
+                        .disabled(!actions.flag("join_sendspin_available"))
+                    if let status = actions.snapshot?.serverJoinStatus { Text(status) }
+                }
             }
         }
     }

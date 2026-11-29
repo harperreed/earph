@@ -132,6 +132,43 @@ struct ListenerViewTests {
         for label in ["read this file", "Reconnect the headphones", "Stop"] {
             guard failedText.contains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(failedText)") }
         }
+        let sendspinFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
+        let streaming = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: sendspinFile))[0]["state"]
+        var serverState = streaming.object!
+        serverState["output_consented"] = .bool(true)
+        for muted in [true, false] {
+            serverState["muted"] = .bool(muted)
+            let current = try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "state": .object(serverState),
+                "flags": .object(["connected": .bool(true), "attached": .bool(true), "control_edit_available": .bool(true)])
+            ]).encoded())
+            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            let button = muted ? "Unmute" : "Mute"
+            guard labels.contains(button), !labels.contains("Pause on server") else {
+                throw ListenerViewCheck.missingLabel("Expected local \(button) for player-only session in \(labels)")
+            }
+        }
+        let savedOutput = JSONValue.object(["endpoint": .string("Fixture speakers"), "device_id": .string("fixture"),
+                                            "profile_id": .string("default")])
+        for (state, expected) in [
+            (JSONValue.object(["output": savedOutput, "output_consented": .bool(false)]), "Use Fixture speakers"),
+            (.object(serverState), "Receiving audio from Music Assistant")
+        ] {
+            let current = try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "state": state, "paired_setup": .object(["configured": .bool(true)]),
+                "flags": .object(["connected": .bool(true), "attached": .bool(true), "control_edit_available": .bool(true)])
+            ]).encoded())
+            let pane = NSHostingView(rootView: Form {
+                PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: current))
+            }.formStyle(.grouped))
+            window.contentView = pane
+            window.setContentSize(NSSize(width: 540, height: 650))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let words = try recognizedText(in: pane).map(\.string).joined(separator: " ")
+            guard words.contains(expected) else { throw ListenerViewCheck.missingLabel("\(expected) in \(words)") }
+        }
         let signalFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-path.json")
         let read = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: signalFixture))
         let stateFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")

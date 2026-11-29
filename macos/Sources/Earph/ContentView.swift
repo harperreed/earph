@@ -123,17 +123,32 @@ struct ContentView: View {
                     Button { store.send("stop") } label: {
                         Label(actions.snapshot?.hasServerQueue == true ? "Leave server session" : "Stop", systemImage: "stop.fill")
                     }.disabled(!store.flag("attached"))
-                    Button {
-                        if store.snapshot?.state["muted"].bool == true {
-                            actions.command("control_edit", method: "mute.set", fields: ["muted": .bool(false)])
-                        } else { store.send("mute") }
-                    } label: { Label(store.snapshot?.state["muted"].bool == true ? "Unmute" : "Mute", systemImage: store.snapshot?.state["muted"].bool == true ? "speaker.slash" : "speaker.wave.2") }
-                        .disabled(!store.flag("attached") || (store.snapshot?.state["muted"].bool == true &&
-                            (!store.flag("control_edit_available") || store.snapshot?.state["session_id"] == .null || store.snapshot?.state["output_consented"].bool != true)))
+                    EarphMuteButton(actions: actions)
                     PlaybackVolumeControl(store: store)
                 }
             }
         }
+    }
+}
+
+struct EarphMuteButton: View {
+    let actions: NativeActions
+
+    var body: some View {
+        let state = actions.snapshot?.state ?? .null
+        let muted = state["muted"].bool
+        Button {
+            if muted {
+                actions.command("control_edit", method: "mute.set", fields: ["muted": .bool(false)])
+            } else {
+                actions.send("mute")
+            }
+        } label: {
+            Label(muted ? "Unmute" : "Mute", systemImage: muted ? "speaker.slash" : "speaker.wave.2")
+        }
+        .disabled(!actions.flag("attached") || (muted && (!actions.flag("control_edit_available")
+                  || state["session_id"] == .null || !state["output_consented"].bool)))
+        .help(muted ? "Unmute Earph’s output" : "Mute Earph’s output")
     }
 }
 

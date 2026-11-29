@@ -131,11 +131,13 @@ struct ListenerPanel: View {
     private var transport: some View {
         HStack(spacing: 8) {
             if let snapshot, snapshot.hasServerQueue {
-                ServerPlaybackButton(snapshot: snapshot, pause: state["transport"].string == "playing",
-                                     submit: actions.sendServerCommand)
-                Button("Next", systemImage: "forward.end.fill") {
-                    if let command = snapshot.serverQueueCommand(.next) { actions.sendServerCommand(command) }
-                }.disabled(snapshot.serverQueueCommand(.next) == nil)
+                let pause = state["transport"].string == "playing"
+                if snapshot.serverQueueCommand(pause ? .pause : .play) != nil {
+                    ServerPlaybackButton(snapshot: snapshot, pause: pause, submit: actions.sendServerCommand)
+                }
+                if let next = snapshot.serverQueueCommand(.next) {
+                    Button("Next", systemImage: "forward.end.fill") { actions.sendServerCommand(next) }
+                }
             } else {
                 Button("Previous track", systemImage: "backward.end.fill") { skip(-1) }
                     .labelStyle(.iconOnly).help("Previous track").disabled(neighbor(-1) == nil)
@@ -165,6 +167,7 @@ struct ListenerPanel: View {
                 .accessibilityIdentifier("listener-stop")
             }
             Spacer()
+            if snapshot?.hasServerQueue == true { EarphMuteButton(actions: actions) }
             PlaybackVolumeControl(store: store)
         }
     }
@@ -174,6 +177,9 @@ struct ListenerPanel: View {
             HStack {
                 Text("Playlist").font(.headline)
                 Spacer()
+                Button("Remove track") { if let selection { remove(selection) } }
+                    .disabled(!actions.flag("queue_edit_available") || !rows.contains { $0.id == selection })
+                    .help("Remove the selected track from this playlist")
                 Button("Add files…", systemImage: "plus") { store.chooseFiles() }
                     .disabled(!actions.flag("queue_edit_available"))
                 Button("Add folder…", systemImage: "folder.badge.plus") { store.chooseFolder() }
