@@ -925,7 +925,13 @@ impl ClientSession {
             if self.phase != SessionPhase::Active {
                 return Err(SessionError::Protocol);
             }
-            if message.id == 4 {
+            if message.id == 4
+                || ((8..=11).contains(&message.id)
+                    && self
+                        .roles()
+                        .iter()
+                        .any(|role| role == crate::player::ARTWORK_ROLE))
+            {
                 events.push(SessionEvent::Message(message));
             }
             Ok(())

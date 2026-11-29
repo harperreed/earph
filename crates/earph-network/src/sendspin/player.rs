@@ -2,10 +2,10 @@
 // ABOUTME: Tracks ordered role activation without claiming source or output readiness.
 use super::DriverError;
 use earph_sendspin::{
-    controller,
     message::Complete,
     player::{
         MAX_CHUNK_WIRE_BYTES, PlayerCommand, PlayerEvent, PlayerState, PlayerSupport, StreamFormat,
+        supported_roles,
     },
     session::ApplicationMessage,
     timing::UsableMapping,
@@ -20,7 +20,7 @@ pub struct PlayerObservation {
     /// Engine's declaration, after its independent source, timing, and output checks.
     pub available: bool,
 }
-pub(super) const PLAYER_ROLE: &str = "player@v1";
+pub(super) use earph_sendspin::player::ROLE as PLAYER_ROLE;
 #[derive(Clone, Copy)]
 pub(super) enum Profile {
     Core,
@@ -41,12 +41,8 @@ impl Profile {
             return Err(DriverError::Admission);
         }
         if let Self::Player(support, controller) = self {
-            hello["supported_roles"] = json!([PLAYER_ROLE]);
+            hello["supported_roles"] = json!(supported_roles(controller));
             hello["player@v1_support"] = support.to_value();
-            if controller {
-                // The controller role carries transport commands upstream. It has no support object.
-                hello["supported_roles"] = json!([PLAYER_ROLE, controller::ROLE]);
-            }
         }
         Ok(())
     }
@@ -63,12 +59,13 @@ impl Profile {
         };
         roles
             .iter()
-            .all(|role| role == PLAYER_ROLE || (controller && role == controller::ROLE))
+            .all(|role| supported_roles(controller).contains(&role.as_str()))
             && (activities.is_empty() || activities == ["playback"])
     }
 }
 #[derive(Clone, Copy, Debug)]
 pub(super) struct StateUpdate {
+    pub artwork: bool,
     pub generation: u64,
     pub mapping: UsableMapping,
     pub state: PlayerState,
@@ -164,10 +161,11 @@ pub(super) fn metadata_capacity_bytes(queue_capacity: usize, leases: usize) -> O
 impl StateUpdate {
     pub fn message(self) -> ApplicationMessage {
         // The specification carries `available` beside the role objects, never inside one.
-        ApplicationMessage::json(
-            "client/state",
-            json!({"available":self.available,"player":self.state.to_value()}),
-        )
+        let mut payload = json!({"available":self.available,"player":self.state.to_value()});
+        if self.artwork {
+            payload["artwork"] = super::artwork::channel_state();
+        }
+        ApplicationMessage::json("client/state", payload)
     }
 }
 
@@ -181,13 +179,16 @@ mod tests {
     fn profile_constructs_only_the_fixed_typed_player_offer() {
         let mut hello = json!({"name":"fixture","supported_roles":[]});
         Profile::Player(support(), false).hello(&mut hello).unwrap();
-        // Without the controller option the hello is what it was before that option existed.
-        let plain = r#"{"name":"fixture","player@v1_support":{"buffer_capacity":1024,"supported_formats":[{"bit_depth":16,"channels":2,"codec":"pcm","sample_rate":48000}]},"supported_roles":["player@v1"]}"#;
+        // Display roles have no hello support object.
+        let plain = r#"{"name":"fixture","player@v1_support":{"buffer_capacity":1024,"supported_formats":[{"bit_depth":16,"channels":2,"codec":"pcm","sample_rate":48000}]},"supported_roles":["player@v1","metadata@v1","artwork@v1"]}"#;
         assert_eq!(hello.to_string(), plain);
         assert_eq!(Profile::Core.hello(&mut hello), Err(DriverError::Admission));
         let mut hello = json!({"name":"fixture","supported_roles":[]});
         Profile::Player(support(), true).hello(&mut hello).unwrap();
-        let both = plain.replace(r#"["player@v1"]"#, r#"["player@v1","controller@v1"]"#);
+        let both = plain.replace(
+            r#"["player@v1","metadata@v1","artwork@v1"]"#,
+            r#"["player@v1","controller@v1","metadata@v1","artwork@v1"]"#,
+        );
         assert_eq!(hello.to_string(), both);
     }
     #[test]
@@ -209,8 +210,8 @@ mod tests {
         assert!(controlled.permits(&both, &["playback".into()]));
         assert!(controlled.permits(&["controller@v1".into()], &["playback".into()]));
         assert!(controlled.permits(&["player@v1".into()], &["playback".into()]));
-        assert!(!controlled.permits(&["metadata@v1".into()], &["playback".into()]));
-        assert!(!controlled.permits(&["player@v1".into(), "metadata@v1".into()], &[]));
+        assert!(controlled.permits(&["metadata@v1".into()], &["playback".into()]));
+        assert!(controlled.permits(&["player@v1".into(), "metadata@v1".into()], &[]));
         assert!(!Profile::Core.permits(&["controller@v1".into()], &[]));
     }
 }

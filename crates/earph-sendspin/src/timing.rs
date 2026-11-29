@@ -142,6 +142,16 @@ pub struct Estimate {
     pub last_update_us: i64,
     pub count: u32,
 }
+impl Estimate {
+    /// Maps screen updates with the current filter estimate, including before playback clock convergence.
+    pub fn server_time_at(self, client_us: i64) -> Result<i64, TimingError> {
+        local_us(client_us)?;
+        let drift = if self.use_drift { self.drift } else { 0.0 };
+        let correction =
+            round_us(self.offset_us + drift * (client_us - self.last_update_us) as f64)?;
+        signed_us(i128::from(client_us) + i128::from(correction))
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Snapshot {
     pub binding: Binding,
@@ -227,15 +237,7 @@ impl UsableMapping {
     ) -> Result<MappedTime, TimingError> {
         local_us(client_us)?;
         self.check(now_us, expected)?;
-        let estimate = self.estimate;
-        let d = if estimate.use_drift {
-            estimate.drift
-        } else {
-            0.
-        };
-        let correction =
-            round_us(estimate.offset_us + d * (client_us - estimate.last_update_us) as f64)?;
-        Ok(self.mapped(signed_us(i128::from(client_us) + i128::from(correction))?))
+        Ok(self.mapped(self.estimate.server_time_at(client_us)?))
     }
     /// Subtract external output delay exactly once, after the canonical conversion.
     pub fn port_target(

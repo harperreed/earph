@@ -979,7 +979,7 @@ mod linux {
         let (player, mut peer, _) = bench.streaming_with(&["--controller"]);
         assert_eq!(
             *peer.declared_roles(),
-            json!(["player@v1", "controller@v1"])
+            json!(["player@v1", "controller@v1", "metadata@v1", "artwork@v1"])
         );
         let mute = bench.meanwhile(&mut peer, bench.earph(&["mute"]));
         assert_eq!(mute.status.code(), Some(0), "{}", text(&mute.stderr));

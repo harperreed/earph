@@ -1239,3 +1239,112 @@ fn a_changed_offer_raises_the_revision_and_frame_progress_does_not() {
     report(&mut session, SendspinTransportPhase::Streaming, 480, None);
     assert_eq!(marks(&session), (before.0 + 3, before.1 + 3));
 }
+
+#[test]
+fn a_cover_query_is_bound_to_the_displayed_connection_and_generation() {
+    use earph_core::queue::TrackCover;
+    use std::sync::Arc;
+
+    let (mut session, _) = started_by();
+    report(
+        &mut session,
+        SendspinTransportPhase::AwaitingStream,
+        0,
+        None,
+    );
+    let fence = session.sendspin_connection().unwrap();
+    let album = Arc::new(TrackCover::from_pixels(1, 1, &[33, 55, 77, 255]).unwrap());
+    session.observe_sendspin_display(fence, None, Some(album.clone()));
+    let id = session.snapshot().sendspin_cover_id.unwrap();
+    let request = json!({"method":"sources.sendspin.cover","cover_id":id});
+    let query = submit(
+        &mut session,
+        "read-album",
+        Some("player-1"),
+        request.clone(),
+    );
+    assert_eq!(query.status, ReceiptStatus::Applied);
+    assert_eq!(
+        serde_json::to_value(query.result).unwrap(),
+        json!({"kind":"sendspin_cover","value":album})
+    );
+    assert!(
+        !serde_json::to_string(&session.snapshot())
+            .unwrap()
+            .contains(&album.rgba)
+    );
+    session.observe_sendspin_display(fence, None, None);
+    rejected(
+        &mut session,
+        "old-album",
+        Some("player-1"),
+        request,
+        ErrorCode::StaleRevision,
+    );
+}
+
+#[test]
+fn read_replay_expires_only_the_retired_server_display_and_preserves_request_ids() {
+    use earph_core::{queue::TrackCover, sendspin_control::SendspinNowPlaying};
+    use std::sync::Arc;
+    let mut session = started();
+    report(&mut session, SendspinTransportPhase::Streaming, 960, None);
+    let plain = wire(&session, "plain-state", None, json!({"method":"state.get"}));
+    let plain_result = serde_json::to_value(session.submit(plain.clone())).unwrap();
+    let fence = session.sendspin_connection().unwrap();
+    let track = SendspinNowPlaying {
+        title: Some("Private track".into()),
+        artist: None,
+        album: None,
+        position_ms: Some(21),
+        duration_ms: None,
+    };
+    let image = |red| Arc::new(TrackCover::from_pixels(1, 1, &[red, 0, 0, 255]).unwrap());
+    session.observe_sendspin_display(fence, Some(track.clone()), Some(image(24)));
+    let first_state = wire(&session, "first-state", None, json!({"method":"state.get"}));
+    let cover = wire(
+        &session,
+        "first-cover",
+        Some("player-1"),
+        json!({"method":"sources.sendspin.cover","cover_id":1}),
+    );
+    for request in [&first_state, &cover] {
+        let first = session.submit(request.clone());
+        assert_eq!(first.status, ReceiptStatus::Applied);
+        assert_eq!(
+            serde_json::to_value(&first).unwrap(),
+            serde_json::to_value(session.submit(request.clone())).unwrap()
+        );
+    }
+    session.observe_sendspin_display(fence, Some(track), Some(image(44)));
+    for request in [&first_state, &cover] {
+        let old = session.submit(request.clone());
+        assert_eq!(old.error.map(|e| e.code), Some(ErrorCode::StaleRevision));
+        assert!(old.result.is_none());
+    }
+    let last = wire(&session, "last-state", None, json!({"method":"state.get"}));
+    assert!(
+        serde_json::to_string(&session.submit(last.clone()))
+            .unwrap()
+            .contains("Private track")
+    );
+    applied(
+        &mut session,
+        "leave",
+        Some("player-1"),
+        json!({"method":"sessions.stop"}),
+    );
+    assert_eq!(
+        session.submit(last).error.map(|e| e.code),
+        Some(ErrorCode::StaleRevision)
+    );
+    assert_eq!(
+        serde_json::to_value(session.submit(plain)).unwrap(),
+        plain_result
+    );
+    let collision = wire(&session, "first-cover", None, json!({"method":"state.get"}));
+    assert_eq!(
+        session.submit(collision).error.map(|e| e.code),
+        Some(ErrorCode::AssetInvalid)
+    );
+}

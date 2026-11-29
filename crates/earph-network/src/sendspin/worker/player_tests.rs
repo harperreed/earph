@@ -81,7 +81,8 @@ mod player_tests {
                 }
             }
         }
-        let mut shared = resource_tests::shared_with_limits(DriverLimits::default());
+        let mut shared =
+            resource_tests::shared_with_limits(State::player_limits(DriverLimits::default()));
         let inner = Arc::get_mut(&mut shared).unwrap();
         let state = inner.state.get_mut().unwrap();
         (state.commands, state.events) =
@@ -93,6 +94,8 @@ mod player_tests {
         });
         (
             Pump {
+                display: Default::default(),
+                artwork_state_pending: false,
                 session,
                 clock,
                 services: Box::new(Services),
@@ -513,7 +516,7 @@ mod player_flush_tests {
             let (mut p,mut peer)=pump();
             activate(&mut p,&mut peer);
             let mapping=mapping(&mut p,&mut peer);
-            let update=StateUpdate{generation:1,mapping,state:PlayerState::new(0,100,50).unwrap(),available:true};
+            let update=StateUpdate{artwork:false,generation:1,mapping,state:PlayerState::new(0,100,50).unwrap(),available:true};
             p.send_player_state(update).unwrap();
             assert!(p.session.application_pending());
             let mut fragments=0;
@@ -590,6 +593,7 @@ mod player_flush_tests {
                 activate(&mut p, &mut peer);
                 let mapping = mapping(&mut p, &mut peer);
                 let update = StateUpdate {
+                    artwork: false,
                     generation: 1,
                     mapping,
                     state: PlayerState::new(0, 100, 50).unwrap(),
@@ -703,6 +707,7 @@ mod player_flush_tests {
         activate(&mut pump, &mut peer);
         let mapping = mapping(&mut pump, &mut peer);
         let update = StateUpdate {
+            artwork: false,
             generation: 1,
             mapping,
             state: PlayerState::new(0, 100, 50).unwrap(),
@@ -747,6 +752,7 @@ mod player_flush_tests {
         let authority = Arc::new(std::sync::atomic::AtomicBool::new(true));
         p.services = Box::new(Revocable(authority.clone()));
         let update = StateUpdate {
+            artwork: false,
             generation: 1,
             mapping,
             state: PlayerState::new(0, 100, 50).unwrap(),
@@ -901,6 +907,7 @@ mod player_flush_tests {
     /// Declares a player state and completes its writes, as a flushed socket does.
     fn declare(p: &mut Pump, mapping: UsableMapping, state: PlayerState) {
         let update = StateUpdate {
+            artwork: false,
             generation: 1,
             mapping,
             state,
@@ -987,6 +994,7 @@ mod player_flush_tests {
         activate(&mut p, &mut peer);
         let mapping = mapping(&mut p, &mut peer);
         let update = |volume| StateUpdate {
+            artwork: false,
             generation: 1,
             mapping,
             state: PlayerState::new(0, 100, 50)

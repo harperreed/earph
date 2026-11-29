@@ -256,3 +256,41 @@ fn desktop_routes_only_offered_server_actions_and_rejects_a_replaced_owner() {
     )));
     current.stop();
 }
+
+#[test]
+fn remote_cover_pixels_travel_only_in_the_fenced_cover_query() {
+    use earph_core::queue::TrackCover;
+    use earph_desktop::ResultView;
+    use std::sync::Arc;
+
+    let mut owner = started(false);
+    observe(
+        &mut owner,
+        SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0),
+        "waiting-cover",
+    );
+    let fence = owner.sendspin_connection().unwrap();
+    let pixels = [11, 99, 233, 255].repeat(96 * 96);
+    let cover = Arc::new(TrackCover::from_pixels(96, 96, &pixels).unwrap());
+    owner.observe_sendspin_display(fence, None, Some(cover.clone()));
+    let snapshot = projected(&state(&mut owner, "state-cover"));
+    assert!(!snapshot.to_string().contains(&cover.rgba));
+    let mut request = network_fixture::command(
+        &owner,
+        "read-cover",
+        json!({
+            "method":"sources.sendspin.cover","cover_id":snapshot["sendspin_cover_id"]
+        }),
+    );
+    request.session_id = Some(SessionId::new("player-1").unwrap());
+    let receipt = owner.submit(request);
+    assert_eq!(receipt.status, ReceiptStatus::Applied);
+    let reply = decode_reply(serde_json::to_vec(&json!({"receipt":receipt})).unwrap()).unwrap();
+    let Reply::Receipt(reply) = reply else {
+        panic!("missing owner receipt")
+    };
+    let Some(ResultView::SendspinCover(image)) = reply.result else {
+        panic!("missing remote cover")
+    };
+    assert_eq!(image.pixels().unwrap(), pixels);
+}

@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 earph-sendspin = { path = "../earph-sendspin" }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 serde_json.workspace = true

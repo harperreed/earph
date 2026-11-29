@@ -131,9 +131,8 @@ impl AdmissionPolicy {
     }
     fn permits(&self, roles: &[String], activities: &[String]) -> bool {
         // The server may activate any part of what the session declared, and nothing else.
-        let offered = roles.iter().all(|role| {
-            role == "player@v1" || (self.controller && role == earph_sendspin::controller::ROLE)
-        });
+        let declared = earph_sendspin::player::supported_roles(self.controller);
+        let offered = roles.iter().all(|role| declared.contains(&role.as_str()));
         self.live()
             && match (roles, activities) {
                 ([], []) => self.idle,
@@ -1070,17 +1069,19 @@ mod tests {
     fn a_paired_policy_admits_exactly_the_roles_that_the_session_declared() {
         let expires = Instant::now() + Duration::from_secs(1);
         let roles = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-        let cases: [(Vec<String>, bool, bool); 6] = [
+        let cases: [(Vec<String>, bool, bool); 8] = [
             // Roles, admitted without the controller option, admitted with it.
             (roles(&["player@v1"]), true, true),
             (roles(&["player@v1", "controller@v1"]), false, true),
             (roles(&["controller@v1"]), false, true),
-            (roles(&["metadata@v1"]), false, false),
-            (roles(&["player@v1", "metadata@v1"]), false, false),
+            (roles(&["metadata@v1"]), true, true),
+            (roles(&["artwork@v1"]), true, true),
+            (roles(&["player@v1", "visualizer@v1"]), false, false),
+            (roles(&["player@v1", "metadata@v1"]), true, true),
             (
                 roles(&["player@v1", "controller@v1", "artwork@v1"]),
                 false,
-                false,
+                true,
             ),
         ];
         for (roles, plain, controlled) in cases {

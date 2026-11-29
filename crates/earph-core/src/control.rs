@@ -277,6 +277,8 @@ pub enum Command {
     },
     #[serde(rename = "sources.sendspin.get")]
     SendspinGet {},
+    #[serde(rename = "sources.sendspin.cover")]
+    SendspinCover { cover_id: u64 },
     /// Sends one transport command to the server that owns the queue of the Sendspin session.
     #[serde(rename = "sources.sendspin.command")]
     SendspinCommand {
@@ -544,6 +546,7 @@ impl Command {
                 | Self::QueueGet { .. }
                 | Self::QueueDisplay { .. }
                 | Self::QueueCover {}
+                | Self::SendspinCover { .. }
                 | Self::SourcesGet { .. }
                 | Self::RendererGet {}
                 | Self::NetworkGet {}
@@ -769,6 +772,7 @@ impl CommandEnvelope {
                 | Command::DiagnosticsCancel { .. }
                 | Command::SendspinStart { .. }
                 | Command::SendspinGet {}
+                | Command::SendspinCover { .. }
         ) && [
             self.request_id.capacity_bytes(),
             self.zone_id.capacity_bytes(),
@@ -929,6 +933,7 @@ pub enum QueryResult {
     Queue(crate::queue::QueuePage),
     QueueDisplay(crate::queue::QueueDisplayPage),
     QueueCover(crate::queue::QueueCoverRead),
+    SendspinCover(Arc<crate::queue::TrackCover>),
     GraphPreview(Arc<GraphPreview>),
     GraphPrepared(GraphPrepared),
     GraphInspection(GraphInspection),

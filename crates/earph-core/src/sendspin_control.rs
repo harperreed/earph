@@ -127,9 +127,22 @@ pub struct SendspinSnapshot {
     pub credential_recovery_required: bool,
 }
 
+/// Text and time currently displayed by the paired server. Never stored in the checkpoint.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SendspinNowPlaying {
+    pub title: Option<std::sync::Arc<str>>,
+    pub artist: Option<std::sync::Arc<str>>,
+    pub album: Option<std::sync::Arc<str>>,
+    pub position_ms: Option<u64>,
+    pub duration_ms: Option<u64>,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ActiveConnection {
     pub fence: SendspinConnection,
+    pub track: Option<SendspinNowPlaying>,
+    pub cover: Option<std::sync::Arc<crate::queue::TrackCover>>,
+    pub cover_generation: u64,
     pub session_id: SessionId,
     /// False after the session released this connection.
     pub open: bool,
