@@ -6,7 +6,10 @@ struct ListenerSignalSummary {
     let source: String
     let inputFormat: String?
     let original: String?
-    let processing: String
+    let processing: [String]
+    let processingDelay: String?
+    let clipped: Bool
+    let serverLevel: String?
     let output: String
     let outputFormat: String?
     let outputNote: String?
@@ -44,8 +47,16 @@ struct ListenerSignalSummary {
             source = kind == nil ? "No active source" : "Unknown source"
             inputFormat = nil
         }
-        let stepsDescription: String
-        if !active { stepsDescription = "No active processing reading" }
+        let server = state["sendspin_playback"]
+        if sendspin != nil, server["server_muted"].bool {
+            serverLevel = "Muted"
+        } else if sendspin != nil, let volume = server["server_volume"].uint, volume < 100 {
+            serverLevel = "\(volume)%"
+        } else { serverLevel = nil }
+        if !active {
+            processing = ["No active processing reading"]
+            processingDelay = nil
+        }
         else if resolved != .null {
             let names = ["peq": "Equalizer", "convolution": "FIR filter", "src": "Sample-rate conversion",
                          "delay": "Delay", "gain": "Gain", "matrix": "Channel mix", "sum": "Mix",
@@ -55,12 +66,12 @@ struct ListenerSignalSummary {
             let steps = resolved["transformations"].array.compactMap { $0.string }.map { names[$0] ?? "Other processing" }
             let timing = resolved["timing"]
             let delay = timing["kind"].string == "same_rate" ? timing["latency_frames"].uint : nil
-            let timingText = delay.map { "Calculated delay: \($0) frames" } ?? "Total graph delay unknown"
-            stepsDescription = [steps.isEmpty ? "No graph transformations listed" : steps.joined(separator: " → "), timingText].joined(separator: "\n")
+            processingDelay = delay.map { "Calculated delay: \($0) frames" } ?? "Total graph delay unknown"
+            processing = steps.isEmpty ? ["No graph transformations listed"] : steps
         } else {
-            stepsDescription = requested["graph_configured"] == .bool(false) ? "No DSP graph configured" : "Compiled processing unknown"
+            processing = [requested["graph_configured"] == .bool(false) ? "No DSP graph configured" : "Compiled processing unknown"]
+            processingDelay = nil
         }
-        let clipped: Bool
         if kind == "sendspin" {
             let stream = state["sendspin_playback"]
             let filter = stream["processing"]
@@ -72,7 +83,6 @@ struct ListenerSignalSummary {
             clipped = active && hasLiveObservation && (sample["processing"]["saturation_count"].uint.map { $0 > 0 }
                 ?? SignalPathFormats.reportsClipping(read))
         }
-        processing = clipped ? stepsDescription + "\nClipping detected" : stepsDescription
         outputNote = backend["measurement_boundary"].string == "audio_unit_client_and_observed_device_formats"
             ? "Delivery is counted at the output callback." : nil
         if !active {
@@ -192,14 +202,18 @@ struct ListenerSignalReadView: View {
     var body: some View {
         let path = ListenerSignalSummary(read: read, filename: filename, state: state)
         VStack(alignment: .leading, spacing: 0) {
-            section("INPUT", color: .cyan, first: true)
+            section("INPUT", color: path.inputFormat == nil || path.inputFormat == "Unknown" ? .secondary : .cyan, first: true)
             step(path.source, icon: state["source"].string == "sendspin" ? "antenna.radiowaves.left.and.right" : "music.note",
                  detail: path.inputFormat)
             if let original = path.original { step("Original recording", icon: "opticaldisc", detail: original) }
             section("PROCESSING", color: .secondary)
-            let lines = path.processing.components(separatedBy: "\n")
-            step(lines[0], icon: "slider.horizontal.3", detail: lines.dropFirst().joined(separator: "\n"))
-            section("OUTPUT", color: .green)
+            ForEach(path.processing.indices, id: \.self) { index in
+                step(path.processing[index], icon: "slider.horizontal.3",
+                     detail: index == path.processing.indices.last ? path.processingDelay : nil)
+            }
+            if let level = path.serverLevel { step("Server volume", icon: "speaker.wave.2", detail: level) }
+            if path.clipped { step("Clipping detected", icon: "exclamationmark.triangle", detail: nil) }
+            section("OUTPUT", color: path.outputFormat == nil || path.outputFormat == "Unknown" ? .secondary : .green)
             let endpoint = outputName ?? state["output"]["endpoint"].string
             step(path.output, icon: "waveform", detail: [path.outputFormat, path.outputNote].compactMap { $0 }.joined(separator: "\n"),
                  last: endpoint == nil && path.device == "Unknown")

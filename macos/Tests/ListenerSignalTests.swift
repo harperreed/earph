@@ -11,7 +11,7 @@ struct ListenerSignalTests {
         let state = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")))
         let summary = ListenerSignalSummary(read: read, filename: "Night Ferry.wav", state: state)
         precondition(summary.source.contains("Night Ferry.wav") && summary.inputFormat?.contains("48 kHz") == true)
-        precondition(summary.processing.contains("Equalizer") && summary.processing.split(separator: "\n").contains("Calculated delay: 3 frames"))
+        precondition(summary.processing.contains("Equalizer") && summary.processingDelay == "Calculated delay: 3 frames")
         precondition(summary.output.contains("ALSA") && summary.outputFormat?.contains("Signed 16-bit") == true)
         precondition(summary.device == "Unknown")
         var unitRead = read.object!
@@ -36,13 +36,13 @@ struct ListenerSignalTests {
         let clippedRead = clipping["read"]
         let clippedState = clipping["state"]
         func showsClipping(_ state: JSONValue) -> Bool {
-            ListenerSignalSummary(read: clippedRead, filename: nil, state: state).processing.contains("Clipping detected")
+            ListenerSignalSummary(read: clippedRead, filename: nil, state: state).clipped
         }
         precondition(SignalPathFormats.reportsClipping(clippedRead) && showsClipping(clippedState))
         var refreshed = clippedState.object!
         refreshed["graph_epoch"] = .uint((clippedState["graph_epoch"].uint ?? 0) + 1)
         precondition(!showsClipping(.object(refreshed)), "An earlier graph cannot own the new graph's warning")
-        precondition(!SignalPathFormats.reportsClipping(read) && !summary.processing.contains("Clipping detected"))
+        precondition(!SignalPathFormats.reportsClipping(read) && !summary.clipped)
         var nextState = clippedState.object!
         var stream = clippedState["sendspin_playback"].object!
         stream["processing"] = .object(["graph_epoch": clippedState["graph_epoch"], "saturation_count": .uint(0)])

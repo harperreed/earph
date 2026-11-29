@@ -176,10 +176,15 @@ struct ListenerViewTests {
         let signal = NSHostingView(rootView: ListenerSignalReadView(read: read, filename: "Night Ferry.wav", state: signalState))
         signal.sizingOptions = []
         window.contentView = signal
-        window.setContentSize(NSSize(width: 360, height: 390))
+        window.setContentSize(NSSize(width: 360, height: 590))
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         let signalLines = try recognizedText(in: signal).map(\.string)
         let signalText = signalLines.joined(separator: " ")
+        for name in ["Equalizer", "Software volume"] {
+            guard signalLines.contains(where: { $0.hasSuffix(name) && !$0.contains("→") }) else {
+                throw ListenerViewCheck.missingLabel("Separate processing step for \(name) in \(signalLines)")
+            }
+        }
         guard signalLines.contains(where: { $0.contains("Calculated") && $0.contains("3 frames") }) else {
             throw ListenerViewCheck.missingLabel("Calculated processing delay in \(signalText)")
         }
@@ -191,6 +196,7 @@ struct ListenerViewTests {
         }
         let streamFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
         let captures = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: streamFile))
+        window.setContentSize(NSSize(width: 360, height: 390))
         for (index, capture) in captures.enumerated() {
             signal.rootView = ListenerSignalReadView(read: capture["read"], filename: nil, state: capture["state"],
                                                      outputName: index == 0 ? "Studio DAC" : nil)
