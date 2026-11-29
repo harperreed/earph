@@ -27,7 +27,7 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 60.6 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-5dd0febd.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 60.6 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized. <a href="/p/earph-progress/@files/Earph-Native-playing-b2e9ccc7.png" target="_blank" rel="noopener">View the Earph Native screenshot</a></small></p>
       <p>Open <strong>Earph Native.app</strong>, add an album folder and press <strong>Play</strong>. To use another device, choose it in <strong>Output</strong>.</p>
       <p><small><strong>Mac playback</strong> · When a local track and the output use the same rate, this development preview can pause quietly and resume at the next frame. With a 44.1 kHz track on a 48 kHz output, resuming repeated at least 30 ms of audio. The pause itself was silent.</small></p>
@@ -35,6 +35,7 @@
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
         <summary>Earlier preview downloads</summary>
+        <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip" download>Previous Mac playback preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-dbd6648f.zip" download>Previous Mac callback preview</a> · Its dependency list omitted five enabled Apple library features.</small></p>
         <p><small>In the <a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-986ff309.zip" download>previous Mac pairing preview</a>, wait for <strong>Playing</strong> after a seek before pressing <strong>Pause</strong>.</small></p>
         <p><small>Previous builds for <a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-e9d82793.zip" download>Mac</a> and <a href="/p/earph-progress/@files/Earph-Linux-x86_64-91038afb.tar.gz" download>Linux</a>.</small></p>
@@ -42,7 +43,9 @@
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-5c13aed3.zip" download>Playback report preview</a> · <a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-43f61f9a.zip" download>Previous native preview</a> · <a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-9682e6c8.zip" download>Earlier diagnostic preview</a></small></p>
         <p><small>In the <a href="/p/earph-progress/@files/Earph-Linux-x86_64-41226850.tar.gz" download>older Linux preview with moving controls</a>, press Stop once the window shows <strong>Playing</strong> if it missed the first press.</small></p>
       </details>
-      <p>To pair, open <strong>File → Music Assistant…</strong> on Mac or <strong>Connect → Music Assistant</strong> on Linux. Enter your server’s Sendspin address and choose <strong>Pair with Music Assistant</strong>. Type the six digits in Earph’s player setup in Music Assistant. Once paired, start the Engine with that server and choose <strong>Join configured Sendspin server</strong>.</p>
+      <p><strong>Music Assistant on Mac</strong> · Open <strong>File → Music Assistant…</strong>. The first time, enter the server’s IP, choose <strong>Pair with Music Assistant</strong>, then enter Earph’s six digits in the server’s player setup. Earph remembers the address. If an older version saved only the pairing, enter the IP once and choose <strong>Save server address</strong>.</p>
+      <p><strong>Already paired?</strong> If you removed the player in Music Assistant, try connecting first. If a local player is idle or paused, choose <strong>Use paired server</strong> and confirm. Once an output is ready, choose <strong>Join the Engine’s current server</strong>. Use <strong>More options → Pair again with this server</strong> only if Music Assistant forgot the pairing.</p>
+      <p><strong>Music Assistant on Linux</strong> · Open <strong>Connect → Music Assistant</strong>, enter the Sendspin address and choose <strong>Pair with Music Assistant</strong>. Enter the code in Music Assistant. Start the Engine with the paired server and choose <strong>Join configured Sendspin server</strong>.</p>
       <p><strong><a href="/p/earph-progress/@files/Earph-Compact-macOS-arm64-91fa76b7.zip" download>Download the compact GPUI player</a></strong> · Apple silicon · 53 MB<br>
         <small>Requires macOS 26 or later. Tested on macOS 27.2.1. This preview is unnotarized.</small></p>
       <p>Unzip and open <strong>Earph.app</strong>. In <strong>Playlist</strong>, choose <strong>Open folder…</strong>. Click <strong>OUT</strong>, choose a device and press <strong>Play</strong>. Each launch starts with a fresh queue.</p>
