@@ -13,13 +13,12 @@ struct ListenerTimeline: View {
         HStack {
             Text(preview ?? timeline?.elapsedLabel ?? "–:––")
                 .help(timeline?.usesSourcePosition == true ? "Position read from the track. This output does not report audible time." : "Playback position")
-            Slider(value: Binding(get: { draft ?? timeline?.fraction ?? 0 }, set: { draft = $0 }),
-                   in: 0...1, onEditingChanged: edit) {
-                Text("Playback position")
-            }
-            .labelsHidden()
-            .accessibilityValue(preview ?? timeline?.elapsedLabel ?? "Position unavailable")
-            .disabled(store.snapshot?.localSeekUnit != .pcmFrames || timeline == nil || !store.flag("control_edit_available"))
+            TimelineSlider(position: draft ?? timeline?.fraction ?? 0,
+                           available: captured != nil || (store.snapshot?.localSeekUnit == .pcmFrames
+                               && timeline != nil && store.flag("control_edit_available")),
+                           description: preview ?? timeline?.elapsedLabel ?? "Position unavailable",
+                           setPosition: { draft = $0 }, edit: edit)
+                .equatable()
             Text(timeline?.duration ?? "–:––")
         }
         .font(.caption.monospacedDigit())
@@ -38,5 +37,29 @@ struct ListenerTimeline: View {
             return
         }
         store.send("control_edit", fields: ["command": command], captured: current)
+    }
+}
+
+
+// A window refresh during thumb tracking can replace the Slider's editing callback.
+// Update the native control only when its displayed value or availability changes.
+private struct TimelineSlider: View, Equatable {
+    let position: Double
+    let available: Bool
+    let description: String
+    let setPosition: (Double) -> Void
+    let edit: (Bool) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.position == rhs.position && lhs.available == rhs.available && lhs.description == rhs.description
+    }
+
+    var body: some View {
+        Slider(value: Binding(get: { position }, set: setPosition), in: 0...1, onEditingChanged: edit) {
+            Text("Playback position")
+        }
+        .labelsHidden()
+        .accessibilityValue(description)
+        .disabled(!available)
     }
 }
