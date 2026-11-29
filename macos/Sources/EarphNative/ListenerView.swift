@@ -45,8 +45,15 @@ struct ListenerPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             if snapshot?.hasServerQueue == true { Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 14) {
-                nowPlaying
-                ListenerTimeline(store: store)
+                if let snapshot, snapshot.hasServerQueue {
+                    ListenerServerNowPlaying(snapshot: snapshot)
+                    if !snapshot.flag("connected"), !snapshot.flag("busy") {
+                        Button("Reconnect") { store.reconnect() }
+                    }
+                } else {
+                    nowPlaying
+                    ListenerTimeline(store: store)
+                }
                 transport
             }.padding(20)
 
@@ -104,7 +111,6 @@ struct ListenerPanel: View {
 
     private var nowPlaying: some View {
         let remoteTitle: String? = switch state["source"].string {
-        case "sendspin": "Server playback"
         case "http_flac": "Network stream"
         default: nil
         }
@@ -264,8 +270,51 @@ struct ListenerPanel: View {
     private func skip(_ offset: Int) { if let target = neighbor(offset) { playTrack(target.id) } }
 }
 
+private struct ListenerServerNowPlaying: View {
+    let snapshot: NativeSnapshot
+
+    var body: some View {
+        let state = snapshot.state
+        let connected = snapshot.flag("connected")
+        let phase = state["sendspin_playback"]["phase"].string
+        let live = connected && state["session_id"].string != nil && ["awaiting_stream", "streaming"].contains(phase)
+        let track = live ? state["sendspin_now_playing"] : .null
+        let cover = live && state["sendspin_cover_id"] != .null ? snapshot.root["sendspin_cover"] : .null
+        let fallback = switch (connected, phase) {
+        case (false, _): "Player disconnected"
+        case (_, "awaiting_stream"): "Waiting for music"
+        case (_, "streaming"): "Server playback"
+        case (_, "reconnecting"): "Reconnecting to server…"
+        case (_, "closed"): "Server session ended"
+        default: "Connecting to server…"
+        }
+        VStack(spacing: 8) {
+            ListenerArtwork(thumbnail: cover, size: 126).equatable()
+            Text(track["title"].string ?? fallback)
+                .font(.title2.weight(.semibold)).lineLimit(2)
+            if let artist = track["artist"].string { Text(artist).lineLimit(1) }
+            if let album = track["album"].string { Text(album).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+            if live, state["muted"].bool {
+                Label("Muted in Earph", systemImage: "speaker.slash.fill").font(.caption).foregroundStyle(.secondary)
+            }
+            if let position = track["position_ms"].uint {
+                let duration = track["duration_ms"].uint
+                HStack {
+                    Text(playbackClock(position / 1000)).accessibilityLabel("Elapsed \(playbackClock(position / 1000))")
+                    if let duration, duration > 0 {
+                        ProgressView(value: Double(min(position, duration)), total: Double(duration))
+                            .progressViewStyle(.linear).accessibilityLabel("Track progress")
+                        Text(playbackClock(duration / 1000)).accessibilityLabel("Duration \(playbackClock(duration / 1000))")
+                    }
+                }.font(.caption.monospacedDigit()).foregroundStyle(.secondary).padding(.top, 6)
+            }
+        }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
+    }
+}
+
 private struct ListenerArtwork: View, Equatable {
     let thumbnail: JSONValue
+    var size: CGFloat = 82
 
     var body: some View {
         Group {
@@ -277,7 +326,7 @@ private struct ListenerArtwork: View, Equatable {
                     Image(systemName: "music.note").font(.system(size: 30, weight: .light)).foregroundStyle(.secondary)
                 }.accessibilityHidden(true)
             }
-        }.frame(width: 82, height: 82).clipShape(RoundedRectangle(cornerRadius: 8))
+        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
