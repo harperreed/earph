@@ -1,0 +1,169 @@
+diff -r -U0 original/case/ma_queue.py patched/case/ma_queue.py
+--- original/case/ma_queue.py
++++ patched/case/ma_queue.py
+@@ -30 +30,4 @@
+-        for case in ('cancel', 'wrong', 'expire', 'pair'):
++        mode = os.environ['EARPH_FIXTURE_TEST']
++        for case in ('pair', 'repair'):
++            if case == 'repair' and mode == 'remove':
++                break
+@@ -36,0 +40 @@
++            assert case == 'pair' or pid == original_pid
+@@ -50,8 +54,7 @@
+-            if case in ('wrong', 'pair'):
+-                def receive():
+-                    with (data/'input').open() as f:
+-                        return f.readline(8).strip()
+-                code = await asyncio.to_thread(receive)
+-                assert len(code) == 6 and code.isascii() and code.isdigit()
+-                step = await mass.config.submit_setup_flow(step.flow_id, {'pairing_pin':code})
+-                del code
++            def receive():
++                with (data/'input').open() as f:
++                    return f.readline(8).strip()
++            code = await asyncio.to_thread(receive)
++            assert len(code) == 6 and code.isascii() and code.isdigit()
++            step = await mass.config.submit_setup_flow(step.flow_id, {'pairing_pin':code})
++            del code
+@@ -60,7 +63,4 @@
+-            assert (stored is not None) == (case == 'pair')
+-            if case != 'pair':
+-                if step.type not in ('abort','finish'):
+-                    try:
+-                        await mass.config.abort_setup_flow(step.flow_id)
+-                    except KeyError:
+-                        pass
++            assert stored is not None
++            note('verified-' + case, server_record=True)
++            if case == 'pair':
++                original_pid = pid
+@@ -68 +68,24 @@
+-            note('verified-'+case, server_record=stored is not None)
++                await mass.stop()
++                await asyncio.sleep(1)
++                mass = MusicAssistant(str(data), str(data / 'cache'), True)
++                await mass.start()
++                await until(lambda: mass.get_provider('sendspin'), 45)
++                provider = mass.get_provider('sendspin')
++                assert mass.players.get_player(pid) is None
++                await mass.config.remove_player_config(pid)
++                # Removing the offline player config leaves the server's pairing record.
++                assert await provider.server_api.pairing_store.record_by_client_id(pid) is not None
++                note('removed-offline-config', server_record=True)
++                if mode == 'forget':
++                    # Model an independently lost server record without changing the client's keyring.
++                    await provider.server_api.pairing_store.remove_record(pid)
++                record = await provider.server_api.pairing_store.record_by_client_id(pid)
++                note('removed-player-entry', server_record=record is not None)
++
++        await until(lambda: (data / 'run-member').exists(), 55)
++        def member():
++            return next((c for c in provider.server_api.connected_clients
++                         if c.client_id == original_pid and c.is_paired and c.is_connected
++                         and mass.players.get_player(c.client_id)), None)
++        await until(member, 30)
++        note('authenticated-join-after-removal', paired=True, same_player=True)
+diff -r -U0 original/fixture.py patched/fixture.py
+--- original/fixture.py
++++ patched/fixture.py
+@@ -70 +70 @@
+-        ma=d('create',*common,'--ip',maddr,'--tmpfs','/data:rw,uid='+uid+',mode=700,size=512m','-e','HOME=/data','-e','MA_IP='+maddr,'-e','PYTHONDONTWRITEBYTECODE=1','-e','OPENBLAS_NUM_THREADS=1','--entrypoint','/app/venv/bin/python',mi,'/case/ma_queue.py').stdout.strip()
++        ma=d('create',*common,'--ip',maddr,'--tmpfs','/data:rw,uid='+uid+',mode=700,size=512m','-e','HOME=/data','-e','MA_IP='+maddr,'-e','EARPH_FIXTURE_TEST='+os.environ['EARPH_FIXTURE_TEST'],'-e','PYTHONDONTWRITEBYTECODE=1','-e','OPENBLAS_NUM_THREADS=1','--entrypoint','/app/venv/bin/python',mi,'/case/ma_queue.py').stdout.strip()
+@@ -119,4 +119,26 @@
+-        for case in ('cancel','wrong','expire','pair'):
+-            mark('begin-'+case)
+-            command = ['docker','exec','-i',client,'/product/earph','--runtime','/owner','sendspin','pair-code','--server',endpoint,'--timeout','8' if case=='expire' else '60','--json']
+-            with sp.Popen(command,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,bufsize=0) as child:
++        import re
++        mode = os.environ['EARPH_FIXTURE_TEST']
++        assert mode in ('remove', 'forget')
++
++        def keyring_items():
++            collection = re.search(r"(/org/freedesktop/secrets/collection/[^']+)", default).group(1)
++            answer = d('exec', client, '/bin/gdbus', 'call',
++                       '--address', 'unix:path=/run/ac19-bus', '--dest', 'org.freedesktop.secrets',
++                       '--object-path', collection, '--method', 'org.freedesktop.DBus.Properties.Get',
++                       'org.freedesktop.Secret.Collection', 'Items')
++            return set(re.findall(r"/org/freedesktop/secrets/collection/[a-z]+/[^']+", answer.stdout))
++
++        def marks(name, case=None):
++            return any(event['name'] == name and (case is None or event.get('case') == case)
++                       for event in ma_events())
++
++        for case in ('pair', 'repair'):
++            if case == 'repair':
++                wait(lambda: marks('removed-player-entry'), 75)
++                assert first_items and keyring_items() == first_items
++                note('kept-client-keyring-items', count=len(first_items))
++
++            mark('begin-' + case)
++            command = ['docker', 'exec', '-i', client, '/product/earph', '--runtime', '/owner',
++                       'sendspin', 'pair-code', '--server', endpoint, '--timeout', '30', '--json']
++            with sp.Popen(command, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE, bufsize=0) as child:
+@@ -124,22 +146,15 @@
+-                    offered = read_event(child,40)
+-                    if offered.get('event') != 'code': raise RuntimeError('expected digits, got '+str(offered.get('reason')))
+-                    digits = offered.pop('code')
+-                    assert len(digits)==6 and digits.isascii() and digits.isdigit()
+-                    assert 0 < offered['expires_in_seconds'] <= 60
+-                    wait(lambda:any(v['name']=='pin-form' and v['case']==case for v in ma_events()),15)
+-                    if case=='cancel':
+-                        child.stdin.close()
+-                    if case in ('wrong','pair'):
+-                        supplied = digits if case=='pair' else str((int(digits[0])+1)%10)+digits[1:]
+-                        d('exec','-i',ma,'/bin/sh','-c','cat > /data/input',stdin=supplied+'\n')
+-                        del supplied
+-                    assert read_event(child,20) == {'event':'clear'}
+-                    terminal = read_event(child,20)
+-                    assert terminal['event']==('paired' if case=='pair' else 'failed')
+-                    if case in ('cancel','expire'):assert terminal['reason']==('cancelled' if case=='cancel' else 'expired')
+-                    assert (child.wait(10)==0)==(case=='pair')
+-                    assert child.stderr.read()==b''
+-                    logs=d('logs',ma,check=False)
+-                    assert digits not in logs.stdout and digits not in logs.stderr
+-                    marks=ma_events()
+-                    assert all(digits not in json.dumps(mark) for mark in marks)
++                    event = read_event(child, 40)
++                    if case == 'repair' and mode == 'remove':
++                        # The important regression is whether ordinary authenticated Connect still works.
++                        assert event.get('event') in ('failed', 'paired')
++                        if event['event'] == 'failed':
++                            assert event['reason'] == 'pairing_failed' and child.wait(10) == 1
++                        else:
++                            assert child.wait(10) == 0
++                        note('second-pair-attempt', event=event['event'], reason=event.get('reason'))
++                        break
++                    assert event['event'] == 'code'
++                    digits = event.pop('code')
++                    assert len(digits) == 6 and digits.isdigit()
++                    wait(lambda: marks('pin-form', case), 18)
++                    d('exec', '-i', ma, '/bin/sh', '-c', 'cat >/data/input', stdin=digits + '\n')
+@@ -147 +162,4 @@
+-                    note('helper-'+case,terminal=terminal['event'],reason=terminal.get('reason'))
++                    assert read_event(child, 35) == {'event': 'clear'}
++                    assert read_event(child, 15)['event'] == 'paired' and child.wait(10) == 0
++                    assert not child.stderr.read()
++                    note('code-paired', case=case)
+@@ -149 +167 @@
+-                    if not child.stdin.closed:child.stdin.close()
++                    child.stdin.close()
+@@ -151,5 +169,14 @@
+-            mark('settled-'+case)
+-            wait(lambda:any(v['name']=='verified-'+case for v in ma_events()),15)
+-        public_server = ma_events()
+-        assert all(any(v['name']=='verified-'+case and v['server_record']==(case=='pair') for v in public_server) for case in ('cancel','wrong','expire','pair'))
+-        (run/'server-events.json').write_text(json.dumps(public_server,indent=2)+'\n')
++            if case == 'pair':
++                first_items = keyring_items()
++            mark('settled-' + case)
++            wait(lambda: marks('verified-' + case), 15)
++
++        mark('run-member')
++        d('exec', '-d', client, '/bin/busybox', 'sh', '-c',
++          'exec /product/earph --runtime /owner sendspin --server "$1" --output gui_sink --volume 0 >/run/rejoin-log 2>&1',
++          'sh', endpoint)
++        wait(lambda: marks('authenticated-join-after-removal'), 35)
++        public_events = ma_events()
++        assert next(e for e in public_events if e['name'] == 'removed-player-entry')['server_record'] == (mode == 'remove')
++        (run / 'server-events.json').write_text(json.dumps(public_events, indent=2) + '\n')
++        note('normal-connect-restored-player', confirmed=True)

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# ABOUTME: Repeats pairing after Music Assistant removes an offline player from a private server.
+# ABOUTME: Exercises remembered trust and server-side credential loss against a disposable keyring.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+    echo "Usage: qualify EARPH_BIN_DIRECTORY RETAINED_MUSIC_ASSISTANT_FIXTURE NEW_RESULTS_DIRECTORY" >&2
+    exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+products=$(realpath "$1")
+fixture=$(realpath "$2")
+results=$(realpath -m "$3")
+for exe in earph earph-engine earph-credential-helper; do
+    test -x "$products/$exe"
+done
+(cd "$fixture" && sha256sum --quiet --check "$here/fixture-inputs.sha256")
+mkdir -m700 "$results"
+mkdir -m700 "$results/case"
+cp "$fixture"/{fixture.py,image-id} "$results/"
+cp "$fixture"/case/{ma_queue.py,dbus.conf} "$results/case/"
+cp "$here/software-output.conf" "$results/case/journey-alsa.conf"
+patch -p1 --batch --forward --fuzz=0 -d "$results" <"$here/scenarios.patch"
+ln -s "$products" "$results/products"
+(cd "$products" && sha256sum earph earph-engine earph-credential-helper) >"$results/products.sha256"
+for mode in remove forget; do
+    EARPH_FIXTURE_TEST=$mode uv run --offline --no-project python -B "$results/fixture.py" >"$results/$mode.log" 2>&1
+    rg -qx complete "$results/$mode.log"
+    echo "Passed $mode"
+done
