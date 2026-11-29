@@ -1144,6 +1144,31 @@ fn paired_server_launch_preserves_the_attached_owner_and_local_queue() {
     assert!(owner.state().output.is_none());
 }
 
+#[test]
+#[ignore = "requires an empty isolated native store and adjacent packaged helper"]
+fn first_launch_reads_an_empty_paired_catalog_without_an_error() {
+    let root = std::path::PathBuf::from(std::env::var_os("EARPH_PAIRED_SETUP_FIXTURE").unwrap());
+    assert_eq!(
+        std::fs::read(root.join("fixture-kind")).unwrap(),
+        b"paired-desktop-synthetic-v1"
+    );
+    let controller = NativeController::new();
+    let keychain = cfg!(target_os = "macos").then(|| root.join("earph-fixture.keychain-db"));
+    send(
+        &controller,
+        json!({"version":1,"kind":"read_paired","read_id":"first-catalog",
+        "runtime": root.join("empty-rt"), "keychain": keychain}),
+    );
+    let read = wait(&controller, |s| s["paired_setup"]["reading"] == false);
+    assert_eq!(read["paired_setup"]["servers"], json!([]));
+    assert_eq!(read["paired_setup"]["read_id"], "first-catalog");
+    assert!(
+        read["error"].is_null(),
+        "empty catalog reported {}",
+        read["error"]
+    );
+}
+
 /// Run beside the packaged Engine and credential helper. The operator creates and
 /// seeds a private native store and supplies its new private directory.
 #[test]
@@ -1297,7 +1322,30 @@ fn use_a_stored_server_from_the_local_engine_window() {
             .unwrap()
             .contains("select a stored identity")
     );
-    launch(&keys[1]);
+    // A normal app launch restores the previous playlist and a paused transport.
+    send(
+        controller,
+        json!({"version":1,"kind":"launch","runtime":runtime,"executable":executable}),
+    );
+    let paused = wait(controller, |s| {
+        s["flags"]["queue_edit_available"] == true
+            && s["state"]["transport"] == "paused"
+            && s["capabilities"].is_object()
+    });
+    let saved_queue = paused["queue"]["entries"].clone();
+    assert_eq!(saved_queue.as_array().unwrap().len(), 1);
+    assert_eq!(paused["paired_setup"]["can_restart"], true);
+    let restart = |key: &Value, runtime: &std::path::Path| {
+        send(
+            controller,
+            json!({"version":1,"kind":"restart_paired","basis_token":paused["basis_token"],"runtime":runtime,
+            "server":server,"server_key":key,"keychain":keychain}),
+        )
+    };
+    assert!(restart(&json!("never-stored"), &runtime)["error"].is_string());
+    assert!(restart(&keys[1], &root.join("other"))["error"].is_string());
+    assert_eq!(value(controller)["state"]["shutdown_requested"], false);
+    assert!(restart(&keys[1], &runtime)["error"].is_null());
     let configured = wait(controller, |s| {
         s["flags"]["connected"] == true
             && s["state"]["owner_id"] != original
@@ -1307,6 +1355,17 @@ fn use_a_stored_server_from_the_local_engine_window() {
     });
     assert_eq!(configured["host"]["kind"], "owned_running");
     assert_eq!(configured["paired_setup"]["configured"], true);
+    let restored = wait(controller, |s| s["flags"]["queue_edit_available"] == true);
+    assert_eq!(restored["queue"]["entries"], saved_queue);
+    let attached = NativeController::new();
+    send(
+        &attached,
+        json!({"version":1,"kind":"attach","runtime":runtime}),
+    );
+    let external = wait(&attached, |s| s["capabilities"].is_object());
+    assert_eq!(external["paired_setup"]["configured"], true);
+    assert_eq!(external["paired_setup"]["can_restart"], false);
+    send(&attached, json!({"version":1,"kind":"close_controller"}));
     assert!(
         configured["state"]["session_id"].is_null()
             && configured["state"]["source"].is_null()
@@ -1315,7 +1374,7 @@ fn use_a_stored_server_from_the_local_engine_window() {
     assert_eq!(configured["flags"]["join_sendspin_available"], false);
     send(
         controller,
-        json!({"version":1,"kind":"shutdown_and_quit","basis_token":configured["basis_token"]}),
+        json!({"version":1,"kind":"shutdown_and_quit","basis_token":restored["basis_token"]}),
     );
     wait(controller, |s| s["flags"]["ready_to_close"] == true);
 }

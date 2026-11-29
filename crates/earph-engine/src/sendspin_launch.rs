@@ -124,9 +124,12 @@ pub fn paired_servers(
         configuration.operation_timeout,
     )
     .map_err(store_read_error)?;
-    Ok(store
-        .paired_servers(cancelled)
-        .map_err(store_read_error)?
+    let keys = match store.paired_servers(cancelled) {
+        Ok(keys) => keys,
+        Err(earph_credentials::StoreError::Missing) => return Ok(Vec::new()),
+        Err(error) => return Err(store_read_error(error)),
+    };
+    Ok(keys
         .into_iter()
         .map(|key| URL_SAFE_NO_PAD.encode(key))
         .collect())

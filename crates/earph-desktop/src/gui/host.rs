@@ -48,7 +48,6 @@ impl HostStatus {
     }
 }
 struct LaunchReport {
-    paired: bool,
     runtime: String,
     child: Option<Child>,
     status: HostStatus,
@@ -56,7 +55,6 @@ struct LaunchReport {
 #[derive(Default)]
 pub(super) struct OwnerHost {
     pub status: HostStatus,
-    pub paired_owner: Option<OwnerId>,
     child: Option<Child>,
     launch: Option<JoinHandle<LaunchReport>>,
 }
@@ -102,12 +100,6 @@ impl OwnerHost {
                     ) {
                         connected = Some(report.runtime);
                     }
-                    self.paired_owner = match &report.status {
-                        HostStatus::OwnedRunning { owner_id, .. } if report.paired => {
-                            Some(owner_id.clone())
-                        }
-                        _ => None,
-                    };
                     self.child = report.child;
                     self.status = report.status;
                 }
@@ -286,7 +278,6 @@ fn launch(
         }
     })();
     LaunchReport {
-        paired: paired.is_some(),
         runtime,
         child,
         status: result.unwrap_or_else(|detail| HostStatus::Failed { detail }),

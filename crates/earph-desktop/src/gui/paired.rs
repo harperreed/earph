@@ -82,14 +82,7 @@ impl Paired {
                 .join()
                 .map_err(|_| String::from("Paired server read failed"))
                 .and_then(|result| result)
-                .and_then(|servers| {
-                    self.servers = servers;
-                    if self.servers.is_empty() {
-                        Err("This store has no paired servers".into())
-                    } else {
-                        Ok(())
-                    }
-                }),
+                .map(|servers| self.servers = servers),
         )
     }
     pub fn cancel(&self) {

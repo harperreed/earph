@@ -34,6 +34,13 @@ pub(super) enum NativeAction {
         server: String,
         server_key: String,
     },
+    RestartPaired {
+        basis_token: String,
+        runtime: String,
+        keychain: Option<String>,
+        server: String,
+        server_key: String,
+    },
     StopIdleForSetup {
         basis_token: String,
     },
@@ -210,6 +217,19 @@ impl NativeState {
                 server,
                 server_key,
             } => UiIntent::LaunchPaired {
+                runtime,
+                keychain,
+                server,
+                server_key,
+            },
+            NativeAction::RestartPaired {
+                basis_token,
+                runtime,
+                keychain,
+                server,
+                server_key,
+            } => UiIntent::RestartPaired {
+                basis: self.basis(&basis_token, false)?.state,
                 runtime,
                 keychain,
                 server,

@@ -105,6 +105,7 @@ impl NativeState {
         let paired_setup = json!({
             "servers":controller.paired_servers(),"read_id":controller.paired_read_id(),
             "configured":controller.paired_setup_configured(),"reading":controller.reading_paired_servers(),
+            "can_restart":controller.state().is_some_and(|s| controller.can_restart_paired(s)),
             "can_stop":controller.state().is_some_and(|s| controller.can_stop_for_setup(s)),
         });
         let mut view = json!({

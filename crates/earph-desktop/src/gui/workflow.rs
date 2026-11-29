@@ -51,6 +51,13 @@ pub enum UiIntent {
         server: String,
         server_key: String,
     },
+    RestartPaired {
+        basis: Arc<StateView>,
+        runtime: String,
+        keychain: Option<String>,
+        server: String,
+        server_key: String,
+    },
     StopIdleForSetup {
         basis: Arc<StateView>,
     },
@@ -380,6 +387,7 @@ pub struct GuiController {
     host: OwnerHost,
     paired: super::paired::Paired,
     setup_stop: Option<RequestId>,
+    paired_restart: Option<(String, super::paired::Selection, Instant)>,
     host_error_reported: bool,
     runtime: Option<String>,
     pub(super) profiles: ProfileViews,
@@ -442,6 +450,7 @@ impl GuiController {
             host: OwnerHost::default(),
             paired: Default::default(),
             setup_stop: None,
+            paired_restart: None,
             host_error_reported: false,
             runtime: None,
             profiles: ProfileViews::default(),
@@ -1416,6 +1425,7 @@ impl GuiController {
             || self.waiting_edit.is_some()
             || self.cleanup.is_some()
             || self.host.launching()
+            || self.paired_restart.is_some()
             || self.shutdown.is_some()
             || self.quit.is_some()
     }
@@ -1441,9 +1451,6 @@ impl GuiController {
     }
     pub fn paired_setup_configured(&self) -> bool {
         self.connected
-            && self.host.paired_owner.as_ref().is_some_and(|owner| {
-                self.state().and_then(|state| state.owner_id.as_ref()) == Some(owner)
-            })
             && self
                 .capabilities()
                 .is_some_and(|caps| caps.sources.contains(&SourceKind::Sendspin))
@@ -1452,6 +1459,22 @@ impl GuiController {
         self.paired.reading()
     }
     pub fn can_stop_for_setup(&self, state: &StateView) -> bool {
+        self.setup_owner_available(state)
+            && state.source.is_none()
+            && state.session_id.is_none()
+            && state.transport == crate::TransportView::Idle
+    }
+    pub fn can_restart_paired(&self, state: &StateView) -> bool {
+        let paused = state.transport == crate::TransportView::Paused
+            && matches!(
+                (state.source, state.session_id.is_some()),
+                (None, false) | (Some(SourceKind::LocalFile), true)
+            );
+        self.capabilities().is_some()
+            && !self.paired_setup_configured()
+            && (self.can_stop_for_setup(state) || (paused && self.setup_owner_available(state)))
+    }
+    fn setup_owner_available(&self, state: &StateView) -> bool {
         self.control_edit_available()
             && self.waiting_edit.is_none()
             && self.local_play.is_none()
@@ -1465,9 +1488,6 @@ impl GuiController {
                         ))
             })
             && !state.shutdown_requested
-            && state.source.is_none()
-            && state.session_id.is_none()
-            && state.transport == crate::TransportView::Idle
             && state.operation.is_none()
             && !state.profile_worker_busy
             && matches!(&self.host.status, HostStatus::OwnedRunning {owner_id,..} if state.owner_id.as_ref()==Some(owner_id))
@@ -1515,6 +1535,7 @@ impl GuiController {
             UiIntent::PlayLocal { .. }
                 | UiIntent::ReadPaired { .. }
                 | UiIntent::LaunchPaired { .. }
+                | UiIntent::RestartPaired { .. }
                 | UiIntent::StopIdleForSetup { .. }
                 | UiIntent::ReadDriverGain { .. }
                 | UiIntent::JoinSendspin { .. }
@@ -1573,11 +1594,35 @@ impl GuiController {
                 let choice = self
                     .paired
                     .selected(&runtime, keychain, server, server_key)?;
-                let executable = std::env::current_exe()
-                    .map_err(|_| "Cannot locate packaged Engine")?
-                    .with_file_name("earph-engine");
-                self.host_error_reported = false;
-                self.host.launch(executable, runtime, Some(choice))
+                self.launch_paired(runtime, choice)
+            }
+            UiIntent::RestartPaired {
+                basis,
+                runtime,
+                keychain,
+                server,
+                server_key,
+            } => {
+                let state = self
+                    .state()
+                    .ok_or("Wait for the player before connecting")?;
+                if !self.can_restart_paired(state)
+                    || self.runtime() != Some(&runtime)
+                    || state.revision != basis.revision
+                    || state.owner_id != basis.owner_id
+                    || state.session_id != basis.session_id
+                {
+                    return Err(
+                        "Playback changed. Pause local playback and try connecting again.".into(),
+                    );
+                }
+                let choice = self
+                    .paired
+                    .selected(&runtime, keychain, server, server_key)?;
+                self.stop_setup_owner(&basis)?;
+                self.paired_restart =
+                    Some((runtime, choice, Instant::now() + Duration::from_secs(12)));
+                Ok(())
             }
             UiIntent::StopIdleForSetup { basis } => {
                 let state = self.state().ok_or("Observe the current idle Engine")?;
@@ -1587,14 +1632,10 @@ impl GuiController {
                 {
                     return Err("Only this window’s idle Engine can stop for setup. Refresh and check its current state.".into());
                 }
-                let request = Request::mutation(request_id()?, &basis, Command::OwnerShutdown)
-                    .map_err(|e| format!("{e:?}"))?;
-                let id = self.submit(request)?;
-                self.setup_stop = Some(id.clone());
-                self.shutdown = Some(id);
-                Ok(())
+                self.stop_setup_owner(&basis)
             }
             UiIntent::Disconnect => {
+                self.paired_restart = None;
                 self.disconnect(false);
                 Ok(())
             }
@@ -1605,6 +1646,7 @@ impl GuiController {
                 Ok(())
             }
             UiIntent::Quit => {
+                self.paired_restart = None;
                 self.cancel_unsent();
                 self.pending = None;
                 self.refresh = false;
@@ -2262,6 +2304,49 @@ impl GuiController {
             *task = Task::Before;
         }
     }
+    fn stop_setup_owner(&mut self, basis: &StateView) -> Result<(), String> {
+        let request = Request::mutation(request_id()?, basis, Command::OwnerShutdown)
+            .map_err(|e| format!("{e:?}"))?;
+        let id = self.submit(request)?;
+        self.setup_stop = Some(id.clone());
+        self.shutdown = Some(id);
+        Ok(())
+    }
+    fn launch_paired(
+        &mut self,
+        runtime: String,
+        choice: super::paired::Selection,
+    ) -> Result<(), String> {
+        let executable = std::env::current_exe()
+            .map_err(|_| "Cannot locate packaged Engine")?
+            .with_file_name("earph-engine");
+        self.host_error_reported = false;
+        self.host.launch(executable, runtime, Some(choice))
+    }
+    fn finish_paired_restart(&mut self, now: Instant) {
+        let Some((_, _, deadline)) = self.paired_restart.as_ref() else {
+            return;
+        };
+        if now >= *deadline {
+            self.paired_restart = None;
+            self.error = Some(
+                "The player did not finish restarting. Check its status before trying again."
+                    .into(),
+            );
+            return;
+        }
+        if self.client.is_some() || self.cleanup.is_some() || self.host.has_child() {
+            return;
+        }
+        let (runtime, choice, _) = self.paired_restart.take().unwrap();
+        if !matches!(self.host.status, HostStatus::Exited { success: true, .. }) {
+            self.error = Some(
+                "The player did not exit cleanly. Check its status before trying again.".into(),
+            );
+        } else if let Err(error) = self.launch_paired(runtime, choice) {
+            self.error = Some(error);
+        }
+    }
     fn attach(&mut self, runtime: String) -> Result<(), String> {
         validate_runtime(&runtime)?;
         if self.cleanup.is_some() {
@@ -2587,6 +2672,7 @@ impl GuiController {
         self.diagnostics.clear_owner();
         self.closing |= close;
         if close {
+            self.paired_restart = None;
             self.paired.cancel();
         }
         self.setup_stop = None;
@@ -2640,6 +2726,7 @@ impl GuiController {
                 Err(_) => self.error = Some("Cleanup worker panicked".into()),
             }
         }
+        self.finish_paired_restart(now);
         let previous_owner = self.state().and_then(|state| state.owner_id.clone());
         if let Some(client) = self.client.as_mut() {
             client.poll();
@@ -2713,6 +2800,7 @@ impl GuiController {
                         Some(detail) => format!("Couldn’t quit. {detail}"),
                         None => format!("Shutdown {p:?}; inspect its receipt before closing"),
                     };
+                    self.paired_restart = None;
                     self.shutdown = None;
                     self.wait_for_child = false;
                     self.refresh = true;

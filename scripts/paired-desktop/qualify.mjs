@@ -76,6 +76,8 @@ try {
     config = {SecretService:{address}};
   }
   if (helper('Read',1,config).Err !== 'Missing') throw Error('Refusing to seed an existing identity');
+  writeFileSync(join(root,'fixture-kind'),'paired-desktop-synthetic-v1',{flag:'wx'});
+  checked(join(bin,'workflow-test'),['--exact','first_launch_reads_an_empty_paired_catalog_without_an_error','--ignored','--nocapture'],{stdio:'inherit'});
   const bytes = () => [...randomBytes(32)];
   const document = {schema_version:1,static_private:bytes(),pairing_psk:bytes(),catalog:{capacity:5,records:[1,2].map(i=>({
     server_public:Array(32).fill(i),psk:bytes(),last_used_order:i})),superseded_ids:[]},last_playback_server:null};
@@ -85,7 +87,6 @@ try {
   const expected = JSON.stringify({Ok:publicBytes});
   if (JSON.stringify(helper('PairedServers',3,config)) !== expected) throw Error('Helper must return exactly the two public selectors');
   console.log('Native helper response contained exactly 64 public selector bytes.');
-  writeFileSync(join(root,'fixture-kind'),'paired-desktop-synthetic-v1',{flag:'wx'});
   checked(join(bin,'workflow-test'),['--exact','use_a_stored_server_from_the_local_engine_window','--ignored','--nocapture'],{stdio:'inherit'});
 } finally {
   for (const {child,done} of children.reverse()) {
