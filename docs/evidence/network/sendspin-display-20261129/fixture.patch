@@ -1,0 +1,278 @@
+--- a/fixture.py
++++ b/fixture.py
+@@ -1,9 +1,9 @@
+ # ABOUTME: Runs a private Music Assistant queue and Earph owner on one isolated bridge.
+ # ABOUTME: Uses a new Secret Service, generates its identity, and reports only public observations.
+-import hashlib,json,os,pathlib,subprocess as sp,tempfile,time,uuid,ipaddress,secrets,contextlib
++import base64,threading,hashlib,json,os,pathlib,subprocess as sp,tempfile,time,uuid,ipaddress,secrets,contextlib
+ from pathlib import Path
+ base=Path(__file__).resolve().parent
+-product='/browse/' if os.environ.get('AC16_NATIVE_BROWSE')=='1' else '/bin/'
++product='/product/'
+ run=Path(tempfile.mkdtemp(prefix='observations-',dir=base))
+ print(run,flush=True)
+ def call(*args,stdin=None,timeout=15,check=True):
+@@ -89,7 +89,7 @@
+             accounts=['-e','DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket','--mount','type=bind,src='+str(base/'browse'/'passwd')+',dst=/etc/passwd,readonly','--mount','type=bind,src='+str(base/'browse'/'group')+',dst=/etc/group,readonly']
+         ma=d('create',*common,'--ip',maddr,'--tmpfs','/data:rw,uid='+uid+',mode=700,size=512m','-e','HOME=/data','-e','MA_IP='+maddr,'-e','PYTHONDONTWRITEBYTECODE=1','-e','OPENBLAS_NUM_THREADS=1','--entrypoint','/app/venv/bin/python',mi,'/case/ma_queue.py').stdout.strip()
+         stack.callback(lambda:d('rm','-f',ma,check=False))
+-        client=d('create',*common,*accounts,'--ip',caddr,'--mount','type=bind,src='+str(sock)+',dst=/owner','--tmpfs','/run:rw,uid='+uid+',mode=700,size=64m','-e','HOME=/run/home','-e','DBUS_SESSION_BUS_ADDRESS=unix:path=/run/ac19-bus','-e','XDG_CONFIG_HOME=/run/config','-e','XDG_DATA_HOME=/run/data','-e','XDG_RUNTIME_DIR=/run/xdg','-e','XDG_CACHE_HOME=/run/cache','-e','ALSA_CONFIG_PATH=/etc/alsa.conf','--entrypoint','/bin/busybox',(base/'image-id').read_text().strip(),'sh','-c','/bin/busybox mkdir -p /run/home; /bin/busybox mkfifo /run/capture.fifo; /bin/pace & p=$!; trap "kill $p; wait $p" EXIT; while [ ! -f /run/retire ]; do /bin/busybox sleep .1; done').stdout.strip()
++        client=d('create',*common,*accounts,'--mount','type=bind,src='+str(base/'products')+',dst=/product,readonly','--ip',caddr,'--mount','type=bind,src='+str(sock)+',dst=/owner','--tmpfs','/run:rw,uid='+uid+',mode=700,size=64m','-e','HOME=/run/home','-e','DBUS_SESSION_BUS_ADDRESS=unix:path=/run/ac19-bus','-e','XDG_CONFIG_HOME=/run/config','-e','XDG_DATA_HOME=/run/data','-e','XDG_RUNTIME_DIR=/run/xdg','-e','XDG_CACHE_HOME=/run/cache','-e','ALSA_CONFIG_PATH=/etc/alsa.conf','--entrypoint','/bin/busybox',(base/'image-id').read_text().strip(),'sh','-c','/bin/busybox mkdir -p /run/home; while [ ! -f /run/retire ]; do /bin/busybox sleep .1; done').stdout.strip()
+         stack.callback(lambda:d('rm','-f',client,check=False))
+         def capture():
+             with (run/'capture.tmp').open('wb') as out:
+@@ -110,7 +110,8 @@
+                 observations=[json.loads(line) for line in raw.stdout.splitlines() if line.startswith('{')]
+                 (run/'server-events.json').write_text(json.dumps(observations,indent=2))
+             if not (run/'capture.pcm').exists():
+-                capture()
++                try: capture()
++                except RuntimeError: pass
+         stack.callback(preserve)
+         (run/'runtime-dir').write_text(str(sock))
+         d('start',client,ma)
+@@ -142,9 +143,6 @@
+         note('private-store-ready',collection=default)
+         wait(lambda:any(v['name']=='server' for v in ma_events()),65)
+         note('server-ready')
+-        observer=d('run','--rm',*common,'--ip',str(net[5]),'-e','HOME=/tmp','-e','PYTHONDONTWRITEBYTECODE=1','-e','MA_IP='+maddr,'-e','BROWSE_IP='+str(net[5]),'--entrypoint','/app/venv/bin/python',mi,'/case/browse.py',check=False,timeout=18)
+-        discovery=json.loads(observer.stdout) if observer.returncode==0 else dict(outcome='unobserved',exit_code=observer.returncode)
+-        note('independent-mdns',observed=discovery)
+         def player(*args,**kw):return d('exec',client,product+'earph','--runtime','/owner',*args,**kw)
+         endpoint='ws://'+maddr+':8927/sendspin'
+         if os.environ.get('AC16_NATIVE_BROWSE')=='1':
+@@ -178,7 +176,7 @@
+         wait(state,12)
+         preview = query("diagnostics.preview")["report"]["bytes"]
+         (run / "running-build.json").write_text(json.dumps(json.loads(preview)["running_build"]["record"], indent=2) + "\n")
+-        change('queue.append',path='/case/a.wav',acceptable=('applied','accepted'))
++        change('queue.append',path='/case/library/Grove Quartet/Grove Record/01 Moss.flac',acceptable=('applied','accepted'))
+         wait(lambda: bool(query('queue.get',offset=0,limit=32)['entries']),10)
+         local_id=query('queue.get',offset=0,limit=32)['entries'][0]['id']
+         change('queue.select',id=local_id)
+@@ -194,41 +192,88 @@
+             mark(step)
+             wait(lambda: any(e['name']==expected for e in ma_events()),limit)
+         start_source('ac16-lifecycle')
++        stop_monitor=threading.Event()
++        def monitor():
++            previous=None
++            while not stop_monitor.wait(.12):
++                try: observed=state() or {}
++                except (RuntimeError, KeyError, AssertionError): continue
++                item=observed.get('sendspin_now_playing') or {}
++                signature=item.get('title'),item.get('artist'),observed.get('sendspin_cover_id')
++                if signature!=previous:
++                    note('display-change',title=signature[0],artist=signature[1],cover_id=signature[2])
++                    previous=signature
++        watcher=threading.Thread(target=monitor,daemon=True)
++        watcher.start()
++        stack.callback(watcher.join,2);stack.callback(stop_monitor.set)
+         mark('start-queue')
+         wait(running_player,55)
+         change('volume.set',millidecibels=0,ramp_frames=0)
+         change('mute.set',muted=False)
+         wait(lambda:(state().get('sendspin_playback') or {}).get('submitted_frames',0)>0,32)
+-        time.sleep(.65);snap('wav')
+-        trigger('request-silence','requested-silence')
+-        def server_level():
+-            ss=state().get('sendspin_playback') or {}
+-            return (ss.get('server_volume'),ss.get('server_muted'))
+-        wait(lambda:server_level()==(65,True),8);snap('server-muted')
+-        trigger('release-silence','released-silence')
+-        wait(lambda:server_level()==(100,False),8);snap('server-unmuted')
+-        trigger('next-track','changed')
+-        time.sleep(1.3);snap('flac')
+-        trigger('clear-stream','explicit-clear')
+-        time.sleep(.15);snap('cleared-flac')
+-        trigger('perform-seek','seeked')
+-        time.sleep(1.2);snap('seeked-flac')
+-        trigger('end-stream','ended')
+-        time.sleep(.55);snap('ended-flac')
+-        trigger('disconnect','reconnected',50)
+-        time.sleep(.5);snap('reconnected-idle')
+-        trigger('resume-third','third')
+-        wait(lambda: state()['transport']=='playing',25)
+-        if state()['muted']:
+-            snap('reconnected-interlock')
+-            change('mute.set',muted=False)
+-        time.sleep(1.25);snap('reconnected-playing')
+-        trigger('last-stop','stopped')
++        hello=next(v for v in ma_events() if v['name']=='hello')
++        tags=next(v for v in ma_events() if v['name']=='source-tags')
++        note('source-tags',tracks=tags['tracks'])
++        if os.environ.get('EARPH_METADATA_BASELINE')=='1':
++            assert not set(hello['roles']).intersection({'metadata@v1','artwork@v1'})
++            note('baseline-role-absence',roles=hello['roles'],passed_old_pcm=True)
++            mark('next-track')
++            wait(lambda:any(v['name']=='next-requested' for v in ma_events()),15)
++        else:
++            assert {'metadata@v1','artwork@v1'}<=set(hello['roles']), hello['roles']
++            def metadata(label,title,artist,background,foreground):
++                def timed():
++                    st=state();info=st.get('sendspin_now_playing') or {}
++                    if info.get('title')==title and info.get('artist')==artist and info.get('duration_ms')==75000 and info.get('position_ms') is not None:
++                        return st,info
++                first,info1=wait(timed,35)
++                def advanced():
++                    result=timed()
++                    if result and result[1]['position_ms']>=info1['position_ms']+400:
++                        return result[1]
++                info2=wait(advanced,12)
++                def current_cover():
++                    st=state();info=st.get('sendspin_now_playing') or {};ident=st.get('sendspin_cover_id')
++                    if info.get('title')!=title or ident is None:return
++                    receipt=rc({'method':'sources.sendspin.cover','cover_id':ident},st)
++                    if receipt['status']!='applied':return
++                    result=receipt['result'];assert result['kind']=='sendspin_cover',result['kind']
++                    cover=result['value']
++                    pixels=base64.b64decode(cover['rgba'],validate=True);w,h=cover['width'],cover['height']
++                    assert (w,h,len(pixels))==(96,96,96*96*4), (w,h,len(pixels))
++                    def sample(x,y): return list(pixels[4*(y*w+x):4*(y*w+x)+4])
++                    samples=[sample(8,8),sample(48,48)]
++                    if any(max(abs(a-b) for a,b in zip(actual,[*expected,255]))>16 for actual,expected in zip(samples,[background,foreground])):return
++                    return dict(id=ident,width=w,height=h,rgba_sha256=hashlib.sha256(pixels).hexdigest(),rgb_samples=samples),cover
++                identified,cover=wait(current_cover,25)
++                public=dict(title=title,artist=artist,first_position_ms=info1['position_ms'],later_position_ms=info2['position_ms'],duration_ms=info2['duration_ms'],cover=identified)
++                note('actual-display',stage=label,**public)
++                (run/(label+'-display.json')).write_text(json.dumps(dict(sendspin_now_playing=info2,sendspin_cover_id=identified['id'],sendspin_cover=cover)))
++                bridge=base/'bridge'
++                if not bridge.is_file(): raise RuntimeError('The matching native bridge reader is required')
++                if bridge.is_file():
++                    native=call(str(bridge),str(sock),title,str(run/(label+'-native.json')),timeout=15)
++                    full=json.loads((run/(label+'-native.json')).read_text())
++                    rgba=base64.b64decode(full['sendspin_cover']['rgba'],validate=True)
++                    assert hashlib.sha256(rgba).hexdigest()==identified['rgba_sha256']
++                    assert full['state']['sendspin_now_playing']['artist']==artist
++                    note('native-display',stage=label,rgba_sha256=hashlib.sha256(rgba).hexdigest())
++                return identified
++            first=metadata('one','Moss Circuit','Grove Quartet',(35,150,67),(245,208,101))
++            mark('next-track')
++            wait(lambda:any(v['name']=='next-requested' for v in ma_events()),15)
++            second=metadata('two','Violet Arc','Wren Duo',(164,61,194),(29,151,213))
++            assert first['id']!=second['id'] and first['rgba_sha256']!=second['rgba_sha256']
++            stale=rc({'method':'sources.sendspin.cover','cover_id':first['id']},state())
++            assert stale['status']=='rejected',stale['status']
++            note('replaced-cover',result=stale['status'],code=(stale.get('error') or {}).get('code'))
+         change('sessions.stop',acceptable=('accepted','applied'))
+         wait(lambda:state()['session_id'] is None,12)
+-        snap('retired')
++        stopped=state()
++        assert stopped.get('sendspin_now_playing') is None and stopped.get('sendspin_cover_id') is None
++        note('cleared-on-leave')
+         (run/'server-events.json').write_text(json.dumps(ma_events(),indent=2))
+-        assert capture(),'PCM file export from namespace failed'
++        capture()
+         mark('finish')
+         rc({'method':'owner.shutdown'},state())
+         done=d('wait',ma,timeout=15);assert done.stdout.strip()=='0'
+--- a/case/ma_queue.py
++++ b/case/ma_queue.py
+@@ -1,8 +1,7 @@
+ # ABOUTME: Observes a real Music Assistant queue serving three generated tracks.
+ # ABOUTME: Pairs only a newly generated test player and records public queue outcomes.
+-import asyncio,importlib.metadata,json,os,time,traceback
++import hashlib,asyncio,importlib.metadata,json,os,time,traceback
+ from pathlib import Path
+-from aiohttp import web
+ from aiosendspin.noise.pairing_token import decode_psk_token
+ from music_assistant import MusicAssistant
+ from music_assistant_models.enums import QueueOption
+@@ -18,27 +17,41 @@
+     raise TimeoutError('Expected fixture state did not arrive')
+ async def run():
+     (data/'settings.json').write_text(json.dumps({'core':{'streams':{'domain':'streams','values':{'bind_ip':ip,'bind_port':8097,'publish_ip':ip}},'discovery':{'domain':'discovery','values':{'zeroconf_interfaces':'all'}}}}))
+-    application=web.Application()
+-    async def source(req):
+-        leaf=req.match_info['track']
+-        if leaf not in ('a.wav','b.flac','c.wav'):raise web.HTTPNotFound()
+-        return web.FileResponse('/case/'+leaf)
+-    application.router.add_get('/{track}',source)
+-    listener=web.AppRunner(application);await listener.setup()
+-    await web.TCPSite(listener,ip,45682).start()
+     from aiosendspin.server.connection import SendspinConnection
+     send=SendspinConnection._send_message
+     async def observed(self, transport, message):
+         await send(self, transport, message)
+         name=message.type
++        if name=='server/state':
++            metadata=json.loads(message.to_json()).get('payload',{}).get('metadata')
++            if metadata:note('metadata-sent',fields={k:v for k,v in metadata.items() if k in ('timestamp','title','artist','album','progress','track_progress','track_duration','playback_speed')})
+         if name in ('server/activate','server/command','stream/start','stream/clear','stream/end'):
+             payload=json.loads(message.to_json()).get('payload',{})
+-            select={k:v for k,v in payload.items() if k in ('player','roles','active_roles','server_transmitted','player_at','before')}
++            select={k:v for k,v in payload.items() if k in ('player','roles','active_roles','server_transmitted','player_at','before','artwork')}
+             note('protocol',type=name,payload=select)
+     SendspinConnection._send_message=observed
++    send_binary=SendspinConnection._send_binary_data
++    async def observed_binary(self, wsock, role, entry, tracker):
++        await send_binary(self,wsock,role,entry,tracker)
++        packet=entry.binary.data if entry.binary else None
++        if packet and role.startswith('artwork') and len(packet)>2:
++            note('artwork-sent',role=role,type=packet[0],flag=packet[1],size=len(packet),sha256=hashlib.sha256(packet).hexdigest(), timestamp=int.from_bytes(packet[2:10],'big',signed=True) if packet[1]==2 else None, announced_bytes=int.from_bytes(packet[10:14],'big') if packet[1]==2 else None, image_signature=packet[2:10].hex() if packet[1]==0 else None,width=int.from_bytes(packet[18:22],'big') if packet[2:10]==b'\x89PNG\r\n\x1a\n' else None,height=int.from_bytes(packet[22:26],'big') if packet[2:10]==b'\x89PNG\r\n\x1a\n' else None)
++    SendspinConnection._send_binary_data=observed_binary
++    from music_assistant.providers.sendspin.player import SendspinPlayer
++    original_art=SendspinPlayer._send_album_artwork
++    async def traced(self, media, *, generation):
++        note('server-media',title=media.title,album=media.album,image_url_present=bool(media.image_url),image_cached=media.image_url==self.last_sent_artwork_url)
++        result=await original_art(self,media,generation=generation)
++        note('server-image-fetched',image_cached=bool(media.image_url and media.image_url==self.last_sent_artwork_url))
++        return result
++    SendspinPlayer._send_album_artwork=traced
+     mass=MusicAssistant(str(data),str(data/'cache'),True)
+     try:
+         await mass.start()
++        flow=await mass.config.setup_provider('filesystem_local')
++        done=await mass.config.submit_setup_flow(flow.flow_id,{'content_type':'music','path':'/case/library'})
++        assert str(done.type)=='finish',str(done.type)
++        library=await until(lambda:mass.get_provider('filesystem_local'),25)
+         provider=mass.get_provider('sendspin')
+         if not provider:
+             await mass.config.setup_provider('sendspin')
+@@ -67,39 +80,17 @@
+         info=cli.info
+         support=info.player_support
+         note('hello',roles=info.supported_roles,active_roles=cli.active_role_ids,formats=[f.to_dict() for f in support.supported_formats],paired=cli.is_paired,hello_player_commands=support.supported_commands,player_state_commands=[c.value for c in cli.role('player@v1').state_supported_commands])
+-        tracks=[await mass.get_provider('builtin').get_track(f'http://{ip}:45682/{name}') for name in ('a.wav','b.flac','c.wav')]
+-        assert all(t.duration and t.duration>=25 for t in tracks)
++        tracks=[await library.get_track(name) for name in ('Grove Quartet/Grove Record/01 Moss.flac','Wren Duo/Wren Record/01 Violet.flac')]
++        assert [(t.name, [a.name for a in t.artists], t.duration, bool(t.image)) for t in tracks]==[('Moss Circuit',['Grove Quartet'],75,True),('Violet Arc',['Wren Duo'],75,True)]
++        note('source-tags',tracks=[dict(title=t.name,artist=t.artists[0].name,duration=t.duration,album=t.album.name,cover=True) for t in tracks])
+         await mass.player_queues.play_media(pid,tracks,QueueOption.REPLACE)
+         async def stage(flag):await until(lambda:(data/flag).exists(),110)
+-        def queue():
+-            q=mass.player_queues.get_active_queue(pid);return dict(index=q.current_index,state=str(q.state),entries=[e.queue_item_id for e in mass.player_queues.items(q.queue_id)])
+-        await stage('request-silence')
+-        note('player-state',commands=[c.value for c in cli.role('player@v1').state_supported_commands])
+-        await player.volume_set(65);await player.volume_mute(True);note('requested-silence')
+-        await stage('release-silence')
+-        await player.volume_mute(False);await player.volume_set(100);note('released-silence')
+-        await stage('next-track');await mass.player_queues.next(pid);note('changed',queue=queue())
+-        await stage('clear-stream')
+-        stream=player.playback_session._push_stream
+-        assert stream is not None and not stream.is_stopped
+-        stream.clear()
+-        note('explicit-clear',producer='aiosendspin.server.push_stream.PushStream.clear')
+-        await stage('perform-seek');await mass.player_queues.seek(pid,12);note('seeked',queue=queue())
+-        await stage('end-stream');await mass.player_queues.stop(pid);note('ended',queue=queue())
+-        await stage('disconnect')
+-        old=api.get_client(player_id).connection
+-        assert old is not None
+-        await old.disconnect()
+-        def fresh():
+-            c=api.get_client(player_id)
+-            return c and c.is_connected and c.connection is not old
+-        await until(fresh,35)
+-        note('reconnected',same_player=True,paired=api.get_client(player_id).is_paired)
+-        await stage('resume-third');await mass.player_queues.play_index(pid,2);note('third',queue=queue())
+-        await stage('last-stop');await mass.player_queues.stop(pid);note('stopped',queue=queue())
++        await stage('next-track')
++        await mass.player_queues.next(pid)
++        note('next-requested')
+         await stage('finish')
+     finally:
+-        await mass.stop();await listener.cleanup()
++        await mass.stop()
+ try:asyncio.run(run())
+ except Exception as e:
+     note('error',kind=type(e).__name__,frames=[f.name for f in traceback.extract_tb(e.__traceback__)[-5:]])

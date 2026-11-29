@@ -1,0 +1,108 @@
+{
+  "source_commit": "1e46dd02b724dd08769121089a27bd12e6b02142",
+  "source_dirty": false,
+  "linux_library_provider": "Music Assistant filesystem_local",
+  "music_assistant": "2.10.12",
+  "aiosendspin": "10.2.1",
+  "software_output": "Private ALSA file output. No sound devices mounted.",
+  "old_source": "5042893cb688f560b5ef963150e26791a2d31128",
+  "old_active_roles": [
+    "player@v1",
+    "controller@v1"
+  ],
+  "activated_roles": [
+    "player@v1",
+    "controller@v1",
+    "metadata@v1",
+    "artwork@v1"
+  ],
+  "secret_storage": "Temporary private Secret Service",
+  "tracks": [
+    {
+      "source_tags": {
+        "title": "Moss Circuit",
+        "artist": "Grove Quartet",
+        "duration": 75,
+        "album": "Grove Record",
+        "cover": true
+      },
+      "owner_clock_ms": [
+        741,
+        1253
+      ],
+      "native_clock_ms": 1391,
+      "artwork_id": 1,
+      "artwork_dimensions": [
+        96,
+        96
+      ],
+      "rgba_sha256": "bf0a6877cce1506e2cd21ba645852736c040b9f8c45d80006247f9e29cec2357",
+      "samples_at_8_8_and_48_48": [
+        [
+          34,
+          150,
+          67,
+          255
+        ],
+        [
+          245,
+          208,
+          101,
+          255
+        ]
+      ],
+      "upstream_png_bytes": 1651,
+      "artwork_announce_us": 745615162108,
+      "labeled_metadata_us": 745615165826,
+      "screenshot_path": "moss-circuit.png",
+      "screenshot_sha256": "71779e4eda38080da26148fc82145a7dea7429feb888cc48351c8b1b7235817b",
+      "captured_mac_input_clock_ms": 1932
+    },
+    {
+      "source_tags": {
+        "title": "Violet Arc",
+        "artist": "Wren Duo",
+        "duration": 75,
+        "album": "Wren Record",
+        "cover": true
+      },
+      "owner_clock_ms": [
+        89,
+        573
+      ],
+      "native_clock_ms": 699,
+      "artwork_id": 2,
+      "artwork_dimensions": [
+        96,
+        96
+      ],
+      "rgba_sha256": "772ca1c3ff3fba1b05aa3f5f5ec13c8cae23a46f0378dca82a0a206943f02dfd",
+      "samples_at_8_8_and_48_48": [
+        [
+          164,
+          61,
+          194,
+          255
+        ],
+        [
+          29,
+          151,
+          214,
+          255
+        ]
+      ],
+      "upstream_png_bytes": 1241,
+      "artwork_announce_us": 745617681221,
+      "labeled_metadata_us": 745617683644,
+      "screenshot_path": "violet-arc.png",
+      "screenshot_sha256": "0db3dc92e7c7539b0619a764cbeb68196f04b15a4eac1b77c9043c556b336c0a",
+      "captured_mac_input_clock_ms": 1002
+    }
+  ],
+  "protocol_wire_sha256": "b01053a81c3f3d36931ef66874050d5485184b08938436eb09a9384c4884fdcc",
+  "owner_event_log_sha256": "660db6107e9aaba54b1e6c4b2076b076cc86df7dd5b0ce5d5c31f694b386e0c6",
+  "private_capture_sha256": "850933fe333fe983e916f2e3f4575bc77548a1651bf281cba01aced6c2af186f",
+  "diagnostic_build_sha256": "74f1818016cea603408180fa7cfdbf61a844b1852005a77bddc248b2bae0051b",
+  "outcome": "The paired owner and actual native client showed both albums. After Next, a new request for the old cover was refused. Leaving cleared track details and artwork.",
+  "mac_scope": "The production SwiftUI view rendered the two live native snapshots from the preceding development run on macOS. Each screenshot shows the correct title, artist, album, cover and duration. No physical output or live Mac server route was used."
+}

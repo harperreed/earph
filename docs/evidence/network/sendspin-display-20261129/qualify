@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs a real Music Assistant server against tagged simulated media and an isolated Earph.
+# ABOUTME: Accepts the pinned AC16 operator and a matching compiled desktop bridge for repeatability.
+set -euo pipefail
+umask 077
+if [[ $# != 4 ]]; then
+    echo "Usage: qualify BIN_DIRECTORY AC16_FIXTURE NATIVE_BRIDGE_BINARY NEW_RESULTS_DIRECTORY" >&2
+    exit 2
+fi
+here=$(realpath "$(dirname "$0")")
+products=$(realpath "$1")
+fixture=$(realpath "$2")
+bridge=$(realpath "$3")
+results=$(realpath -m "$4")
+for name in earph earph-engine earph-credential-helper; do test -x "$products/$name"; done
+test -x "$bridge"
+(cd "$fixture" && sha256sum --quiet --check "$here/fixture-inputs.sha256")
+mkdir -m700 "$results"
+mkdir -m700 "$results/case"
+cp "$fixture/fixture.py" "$results/"
+cp "$fixture/case/ma_queue.py" "$fixture/case/dbus.conf" "$results/case/"
+ln -s "$products" "$results/products"
+ln -s "$bridge" "$results/bridge"
+patch --batch --forward --fuzz=0 -p1 -d "$results" <"$here/fixture.patch"
+uv run --offline --no-project python -B "$here/prepare.py" "$results"
+tar -C "$results/rootfs" -cf - . | docker import - >"$results/image-id"
+image=$(cat "$results/image-id")
+[[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+trap 'docker image rm "$image" >/dev/null' EXIT
+(cd "$products" && sha256sum earph earph-engine earph-credential-helper) >"$results/products.sha256"
+uv run --offline --no-project python -B "$results/fixture.py" >"$results/execution.log" 2>&1
+rg -qx complete "$results/execution.log"
+echo "The paired owner and native bridge reported both synthetic tracks and covers."
