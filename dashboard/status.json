@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T04:35:20.593Z",
-  "headline": "The Mac preview remembers your Music Assistant server.",
+  "updated_at": "2026-11-29T04:52:56.170Z",
+  "headline": "Music Assistant played through a Schiit DAC.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -49,11 +49,11 @@
   "checks": [
     {
       "title": "Saved Music Assistant setup passed on Mac and Linux",
-      "detail": "The signed Mac app restored the address and played on a virtual output. Linux passed 2,481 Rust tests, 46 Sendspin cases and both installer interruption checks. Rust skipped 32 cases. Two of those passed with a private keyring."
+      "detail": "The signed Mac app restored its address and played on a virtual output. Linux 5042893c passed 2,481 Rust tests, 46 Sendspin cases and both installer checks. Rust skipped 32 cases. Two passed separately with a private keyring."
     },
     {
-      "title": "Music Assistant reconnected after player removal",
-      "detail": "On Linux, Connect restored the player. Raising Earph’s volume kept a muted stream silent. After a server Pause, the same change left the queue idle."
+      "title": "Music Assistant playback reached a Schiit DAC",
+      "detail": "Doctor Biz confirmed clear playback after unmuting Earph. Separately, Linux reconnected a removed player. Raising volume kept a muted stream silent. After Pause, the queue stayed idle."
     },
     {
       "title": "The prior Mac preview passed Linux playback tests but failed the inventory check",
