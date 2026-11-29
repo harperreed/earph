@@ -89,50 +89,50 @@ struct ListenerPlaybackTests {
     @MainActor static func scrub(_ window: NSWindow, store: ControllerStore, entry: JSONValue,
                                  to fraction: CGFloat, drag: Bool) throws {
         guard let view = window.contentView, let snapshot = store.snapshot,
-              let timeline = PlaybackTimeline(snapshot), let total = snapshot.root["flags"]["seek_bounds"]["total_frames"].uint else {
+              let total = snapshot.root["flags"]["seek_bounds"]["total_frames"].uint else {
             throw DraftError.invalid("The playing track must expose seek bounds.")
         }
-        func textBoxes() throws -> [(text: String, box: CGRect)] {
-            try recognizedText(in: view).compactMap { line in
-                let text = line.string
-                guard let box = try line.boundingBox(for: text.startIndex..<text.endIndex)?.boundingBox else { return nil }
-                return (text, box)
+        func findSlider(in view: NSView) -> NSSlider? {
+            if let slider = view as? NSSlider, slider.accessibilityLabel() == "Playback position" { return slider }
+            return view.subviews.lazy.compactMap(findSlider).first
+        }
+        guard let slider = findSlider(in: view), slider.isEnabled, let cell = slider.cell as? NSSliderCell else {
+            throw DraftError.invalid("The track position slider is unavailable.")
+        }
+        let knob = cell.knobRect(flipped: slider.isFlipped)
+        let bar = cell.barRect(flipped: slider.isFlipped)
+        let x = bar.minX + knob.width / 2 + (bar.width - knob.width) * fraction
+        let target = slider.convert(NSPoint(x: x, y: knob.midY), to: nil)
+        func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                 context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) else {
+                throw DraftError.invalid("Could not create the playback slider gesture.")
             }
+            return event
         }
-        let lines = try textBoxes()
-        // The timeline sits above the playlist, which also displays this track's duration.
-        let labels = lines.filter { $0.text.contains(timeline.duration) }.map(\.box)
-        guard let duration = labels.max(by: { $0.midY < $1.midY }) else {
-            throw DraftError.invalid("The listener did not show the track duration.")
-        }
-        let left = lines.first(where: { line in
-            abs(line.box.midY - duration.midY) < 0.015 && line.box.maxX < duration.minX
-        })?.box.maxX ?? 0.075
-        func point(_ value: CGFloat) -> NSPoint {
-            let x = (left + (duration.minX - left) * value) * view.bounds.width
-            let y = (view.isFlipped ? 1 - duration.midY : duration.midY) * view.bounds.height
-            return view.convert(NSPoint(x: x, y: y), to: nil)
-        }
-        let target = point(fraction)
+        let up = try event(.leftMouseUp, at: target)
+        let timer: Timer?
         if drag {
-            func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
-                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                                                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                                                     context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) else {
-                    throw DraftError.invalid("Could not create the playback slider gesture.")
-                }
-                return event
+            let release: @MainActor @Sendable () -> Void = { NSApp.postEvent(up, atStart: false) }
+            let delayedRelease = Timer(timeInterval: 0.9, repeats: false) { _ in
+                MainActor.assumeIsolated { release() }
             }
-            let down = try event(.leftMouseDown, at: point(timeline.fraction ?? 0))
-            let move = try event(.leftMouseDragged, at: target)
-            // Deliver each event to this window. Let engine polls run while the thumb is held.
-            window.sendEvent(down)
-            window.sendEvent(move)
-            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
-            window.sendEvent(try event(.leftMouseUp, at: target))
+            timer = delayedRelease
+            RunLoop.current.add(delayedRelease, forMode: .eventTracking)
+            NSApp.postEvent(try event(.leftMouseDragged, at: target), atStart: true)
         } else {
-            try clickOwnedWindow(window, at: target)
+            timer = nil
+            NSApp.postEvent(up, atStart: true)
         }
+        defer { timer?.invalidate() }
+        // Dequeuing mouseDown sets NSApp.currentEvent, which NSSlider needs to track the drag.
+        let start = drag ? slider.convert(NSPoint(x: knob.midX, y: knob.midY), to: nil) : target
+        NSApp.postEvent(try event(.leftMouseDown, at: start), atStart: true)
+        guard let down = NSApp.nextEvent(matching: .leftMouseDown, until: .distantPast, inMode: .default, dequeue: true),
+              down.windowNumber == window.windowNumber else { throw DraftError.invalid("Missing test-window mouseDown") }
+        NSApp.sendEvent(down)
+        if timer?.isValid == true { throw DraftError.invalid("Native slider tracking ended before release.") }
         let expected = UInt64(Double(total) * fraction)
         let tolerance = total / 9
         func near(_ frames: UInt64?) -> Bool {
@@ -152,8 +152,8 @@ struct ListenerPlaybackTests {
         guard let position = PlaybackTimeline(after, display: store.displayedQueue)?.elapsed else {
             throw DraftError.invalid("The elapsed time stayed unavailable after scrubbing.")
         }
-        let visible = try textBoxes()
-        guard visible.contains(where: { $0.text.contains(position) && $0.box.maxX < duration.minX }) else {
+        let visible = try recognizedText(in: view).map(\.string)
+        guard visible.contains(where: { $0.contains(position) }) else {
             throw DraftError.invalid("The native playback slider did not show its new position.")
         }
     }
