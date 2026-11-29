@@ -6,7 +6,8 @@ import Foundation
 struct ListenerTimelineTests {
     static func main() throws {
         func observation(source: String = "local_file", boundsID: String = "track",
-                         audibleID: String = "track", total: UInt64 = 960_000,
+                         audibleID: String? = "track", sourceFrame: UInt64 = 288_000,
+                         transport: String = "playing", total: UInt64 = 960_000,
                          token: String = "first", stream: UInt64 = 2) throws -> NativeSnapshot {
             let status: JSONValue = .object(["format": .object(["sample_rate_hz": .uint(48_000)])])
             return try NativeSnapshot(json: JSONValue.object([
@@ -15,10 +16,12 @@ struct ListenerTimelineTests {
                                   "seek_bounds": .object(["entry_id": .string(boundsID), "total_frames": .uint(total)])]),
                 "state": .object(["owner_id": .string("owner"), "zone_id": .string("zone"), "session_id": .string("session"),
                                   "epochs": .object(["session": .uint(1), "stream": .uint(stream)]),
-                                  "revision": .uint(27), "device_epoch": .uint(4), "graph_epoch": .uint(1), "source": .string(source), "active_entry_id": .string("track"),
+                                  "revision": .uint(27), "device_epoch": .uint(4), "graph_epoch": .uint(1), "source": .string(source),
+                                  "transport": .string(transport), "active_entry_id": .string("track"),
                                   "playback": .object(["source_entry_id": .string("track"),
-                                                       "audible_entry_id": .string(audibleID),
-                                                       "audible_source_position_frames": .uint(240_000)])]),
+                                                       "source_position_frames": .uint(sourceFrame),
+                                                       "audible_entry_id": audibleID.map(JSONValue.string) ?? .null,
+                                                       "audible_source_position_frames": audibleID == nil ? .null : .uint(240_000)])]),
                 "queue": .object(["entries": .array([.object(["id": .string("track"), "status": status])])])
             ]).encoded())
         }
@@ -31,10 +34,17 @@ struct ListenerTimelineTests {
         precondition(PlaybackTimeline.seekCommand(at: 0.25, began: initial, current: replaced) == nil)
         let timeline = PlaybackTimeline(initial)!
         precondition(timeline.elapsed == "0:05" && timeline.duration == "0:20")
-        precondition(timeline.fraction == 0.25)
+        precondition(timeline.fraction == 0.25 && timeline.elapsedLabel == "0:05")
         precondition(timeline.seekCommand(at: 0.25) == LocalSeekUnit.pcmFrames.command(240_000))
         precondition(timeline.seekCommand(at: 1) == LocalSeekUnit.pcmFrames.command(959_999))
         precondition(timeline.seekCommand(at: .nan) == nil)
+        let playing = try PlaybackTimeline(observation(audibleID: nil))!
+        precondition(playing.elapsed == "0:06" && playing.fraction == 0.3 && playing.elapsedLabel == "Source 0:06",
+                     "A playing track with a source clock must advance when the output omits its clock.")
+        let paused = try PlaybackTimeline(observation(audibleID: nil, sourceFrame: 0, transport: "paused"))!
+        precondition(paused.elapsed == "0:00")
+        let preparing = try PlaybackTimeline(observation(audibleID: nil, transport: "preparing"))!
+        precondition(preparing.elapsed == nil)
         let boundary = try PlaybackTimeline(observation(audibleID: "previous"))!
         precondition(boundary.fraction == nil && boundary.elapsed == nil)
         let longMix = try PlaybackTimeline(observation(total: 3_723 * 48_000))!

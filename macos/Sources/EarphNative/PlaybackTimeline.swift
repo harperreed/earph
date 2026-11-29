@@ -1,4 +1,4 @@
-// ABOUTME: Maps the audible source clock to the current local track.
+// ABOUTME: Shows the audible clock or the current track’s reported source position.
 // ABOUTME: Keeps the final seek inside the frame bounds published by the engine.
 import Foundation
 
@@ -6,6 +6,7 @@ struct PlaybackTimeline {
     private let total: UInt64
     private let rate: UInt64
     private let position: UInt64?
+    let usesSourcePosition: Bool
 
     init?(_ snapshot: NativeSnapshot?, display: QueuePresentation? = nil) {
         guard let snapshot, snapshot.state["source"].string == "local_file",
@@ -27,12 +28,27 @@ struct PlaybackTimeline {
         }
         self.total = total
         self.rate = rate
-        position = playback["audible_entry_id"].string == id
-            ? playback["audible_source_position_frames"].uint.map { min($0, total) } : nil
+        let audibleEntry = playback["audible_entry_id"].string
+        if audibleEntry == id, let audible = playback["audible_source_position_frames"].uint {
+            position = min(audible, total)
+            usesSourcePosition = false
+        } else if (audibleEntry == nil || audibleEntry == id),
+                  ["playing", "paused"].contains(snapshot.state["transport"].string ?? ""),
+                  let source = playback["source_position_frames"].uint {
+            position = min(source, total)
+            usesSourcePosition = true
+        } else {
+            position = nil
+            usesSourcePosition = false
+        }
     }
 
     var fraction: Double? { position.map { Double($0) / Double(total) } }
     var elapsed: String? { position.map(time) }
+    var elapsedLabel: String? {
+        guard let elapsed else { return nil }
+        return usesSourcePosition ? "Source " + elapsed : elapsed
+    }
     var duration: String { time(total) }
 
     func time(at fraction: Double) -> String? { frame(at: fraction).map(time) }
