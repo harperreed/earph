@@ -139,14 +139,14 @@ struct ListenerViewTests {
         for muted in [true, false] {
             serverState["muted"] = .bool(muted)
             let current = try NativeSnapshot(json: JSONValue.object([
-                "version": .uint(1), "state": .object(serverState),
+                "version": .uint(1), "state": .object(serverState), "queue": display["queue"],
                 "flags": .object(["connected": .bool(true), "attached": .bool(true), "control_edit_available": .bool(true)])
             ]).encoded())
             hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
             let button = muted ? "Unmute" : "Mute"
-            guard labels.contains(button), !labels.contains("Pause on server") else {
+            guard labels.contains(button), !labels.contains("Pause on server"), !labels.contains("Playlist"), !labels.contains("Add files"), !labels.contains("Night Ferry") else {
                 throw ListenerViewCheck.missingLabel("Expected local \(button) for player-only session in \(labels)")
             }
         }
@@ -183,7 +183,7 @@ struct ListenerViewTests {
         guard signalLines.contains(where: { $0.contains("Calculated") && $0.contains("3 frames") }) else {
             throw ListenerViewCheck.missingLabel("Calculated processing delay in \(signalText)")
         }
-        for label in ["Night Ferry.wav", "Equalizer", "ALSA client", "Unknown", "Technical details"] {
+        for label in ["INPUT", "PROCESSING", "OUTPUT", "Night Ferry.wav", "Equalizer", "ALSA client", "Technical details"] {
             guard signalText.localizedCaseInsensitiveContains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(signalText)") }
         }
         guard !signalText.localizedCaseInsensitiveContains("Compiled nodes") else {
@@ -192,10 +192,18 @@ struct ListenerViewTests {
         let streamFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
         let captures = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: streamFile))
         for (index, capture) in captures.enumerated() {
-            signal.rootView = ListenerSignalReadView(read: capture["read"], filename: nil, state: capture["state"])
+            signal.rootView = ListenerSignalReadView(read: capture["read"], filename: nil, state: capture["state"],
+                                                     outputName: index == 0 ? "Studio DAC" : nil)
+            if index == 0 { window.appearance = NSAppearance(named: .darkAqua) }
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let rows = try recognizedText(in: signal).map(\.string)
-            let formats = rows.filter { $0.contains("48000") }
+            let formats = rows.filter { $0.contains("48 kHz") }
+            if index == 0 {
+                guard rows.contains(where: { $0.contains("Studio DAC") }) else { throw ListenerViewCheck.missingLabel("Selected output name") }
+                let pixels = try ownedWindowPixels(in: signal)
+                let bitmap = NSBitmapImageRep(cgImage: pixels)
+                try bitmap.representation(using: .png, properties: [:])?.write(to: directory.appendingPathComponent("sendspin-signal.png"))
+            }
             let expected = [2, 1, 0, 0][index]
             guard rows.contains(where: { $0.contains("Technical details") }), formats.count == expected else {
                 throw ListenerViewCheck.missingLabel("Expected \(expected) stream format rows, found \(rows)")

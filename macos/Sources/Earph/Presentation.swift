@@ -75,7 +75,7 @@ struct SignalPathFormats {
         read["report"]["observed"]["protective_alteration"].string == "saturated"
     }
 
-    static func describe(_ format: JSONValue) -> String {
+    static func describe(_ format: JSONValue, compact: Bool = false) -> String {
         guard format["sample_rate_hz"] != .null, let representation = format["representation"].string else { return "Unknown" }
         let layout: String
         switch format["channels"] {
@@ -93,6 +93,10 @@ struct SignalPathFormats {
         case "float64": sample = "Float64"
         default: sample = "Unknown representation"
         }
+        if compact, let hz = Double(format["sample_rate_hz"].text), hz.isFinite, hz > 0 {
+            let rate = (hz / 1000).formatted(.number.precision(.fractionLength(0...3)))
+            return "\(rate) kHz · \(sample) · \(layout)"
+        }
         return "\(format["sample_rate_hz"].text) Hz · \(layout) · \(sample)"
     }
 }
@@ -102,7 +106,7 @@ struct SendspinSignalFormats {
     let received: String
     let output: String
 
-    init?(state: JSONValue, read: JSONValue) {
+    init?(state: JSONValue, read: JSONValue, compact: Bool = false) {
         let binding = read["binding"]
         let observation = state["sendspin_playback"]
         guard read["report"]["requested"]["source"].string == "sendspin", state["source"].string == "sendspin",
@@ -117,8 +121,8 @@ struct SendspinSignalFormats {
            let bits = declared["bits_per_sample"].uint {
             original = "\(rate) Hz · \(channels) channels · \(bits)-bit"
         } else { original = "Unknown" }
-        received = phase == "streaming" ? SignalPathFormats.describe(observation["received_format"]["format"]) : "Unknown"
-        output = SignalPathFormats.describe(observation["output_format"]["format"])
+        received = phase == "streaming" ? SignalPathFormats.describe(observation["received_format"]["format"], compact: compact) : "Unknown"
+        output = SignalPathFormats.describe(observation["output_format"]["format"], compact: compact)
     }
 }
 

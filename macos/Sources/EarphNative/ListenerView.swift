@@ -43,22 +43,26 @@ struct ListenerPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if snapshot?.hasServerQueue == true { Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 14) {
                 nowPlaying
                 ListenerTimeline(store: store)
                 transport
             }.padding(20)
 
-            Divider()
-            playlist
+            if snapshot?.hasServerQueue == true {
+                Spacer(minLength: 0)
+            } else {
+                Divider()
+                playlist
+            }
             Divider()
             HStack(spacing: 12) {
                 Button { showOutput.toggle() } label: { Label("Output", systemImage: "hifispeaker") }
                     .accessibilityIdentifier("listener-output")
                     .popover(isPresented: $showOutput) { ListenerOutputPicker(actions: actions) }
                 if actions.flag("connected") {
-                    let endpoint = state["output"]["endpoint"].string
-                    Text(snapshot?.listenerOutputs.first { $0.matches(endpoint: endpoint) }?.name ?? endpoint ?? "No output selected")
+                    Text(snapshot?.listenerOutputName ?? "No output selected")
                         .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
@@ -93,7 +97,7 @@ struct ListenerPanel: View {
             }
         }
         .frame(minWidth: 420, minHeight: 380)
-        .dropDestination(for: URL.self, isEnabled: actions.flag("queue_edit_available")) { urls, _ in
+        .dropDestination(for: URL.self, isEnabled: snapshot?.hasServerQueue != true && actions.flag("queue_edit_available")) { urls, _ in
             store.appendFiles(urls)
         }
     }

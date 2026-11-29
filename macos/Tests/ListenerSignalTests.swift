@@ -10,9 +10,9 @@ struct ListenerSignalTests {
         let read = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
         let state = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")))
         let summary = ListenerSignalSummary(read: read, filename: "Night Ferry.wav", state: state)
-        precondition(summary.source.contains("Night Ferry.wav") && summary.source.contains("48000 Hz"))
+        precondition(summary.source.contains("Night Ferry.wav") && summary.inputFormat?.contains("48 kHz") == true)
         precondition(summary.processing.contains("Equalizer") && summary.processing.split(separator: "\n").contains("Calculated delay: 3 frames"))
-        precondition(summary.output.contains("ALSA") && summary.output.contains("Signed 16-bit"))
+        precondition(summary.output.contains("ALSA") && summary.outputFormat?.contains("Signed 16-bit") == true)
         precondition(summary.device == "Unknown")
         var unitRead = read.object!
         var unitReport = read["report"].object!
@@ -24,13 +24,13 @@ struct ListenerSignalTests {
         unitReport["observed"] = .object(unitObserved)
         unitRead["report"] = .object(unitReport)
         let unit = ListenerSignalSummary(read: .object(unitRead), filename: nil, state: state)
-        precondition(unit.output.contains("Core Audio client") && unit.output.contains("output callback"))
+        precondition(unit.output.contains("Core Audio client") && unit.outputNote?.contains("output callback") == true)
         let streamFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
         let captures = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: streamFile))
         let streams = captures.map { ListenerSignalSummary(read: $0["read"], filename: nil, state: $0["state"]) }
-        precondition(streams[0].source.contains("48000 Hz") && streams[0].source.contains("Signed 16-bit"), "Show received Sendspin PCM")
-        precondition(streams[0].source.contains("Original recording: Unknown"))
-        precondition(streams[0].output.contains("48000 Hz") && streams[0].device == "Unknown")
+        precondition(streams[0].inputFormat?.contains("48 kHz") == true && streams[0].inputFormat?.contains("Signed 16-bit") == true, "Show received Sendspin PCM")
+        precondition(streams[0].original == nil)
+        precondition(streams[0].outputFormat?.contains("48 kHz") == true && streams[0].device == "Unknown")
         let clippingFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-clipping.json")
         let clipping = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: clippingFile))
         let clippedRead = clipping["read"]
@@ -56,14 +56,14 @@ struct ListenerSignalTests {
         nextState["session_id"] = .string("replacement")
         precondition(!showsClipping(.object(nextState)), "Another session cannot own a clipping warning")
         // The server ended the stream while Earph still held its open output.
-        precondition(!streams[1].source.contains("48000 Hz") && streams[1].output.contains("48000 Hz"))
+        precondition(streams[1].inputFormat == nil && streams[1].outputFormat?.contains("48 kHz") == true)
         for stopped in streams.suffix(2) {
-            precondition(!stopped.source.contains("48000 Hz") && !stopped.output.contains("48000 Hz"))
+            precondition(stopped.inputFormat == nil && stopped.outputFormat == nil)
         }
         var replacement = captures[0]["state"].object!
         replacement["session_id"] = .string("replacement")
         let superseded = ListenerSignalSummary(read: captures[0]["read"], filename: nil, state: .object(replacement))
-        precondition(!superseded.source.contains("48000 Hz") && !superseded.output.contains("48000 Hz"))
+        precondition(superseded.inputFormat == nil && superseded.outputFormat == nil)
         for transport in ["failed", "suspended", "reconfiguring"] {
             var failed = state.object!
             failed["transport"] = .string(transport)
