@@ -136,19 +136,56 @@ struct ListenerViewTests {
         let streaming = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: sendspinFile))[0]["state"]
         var serverState = streaming.object!
         serverState["output_consented"] = .bool(true)
+        serverState["sendspin_now_playing"] = .object(["title": .string("Midnight Tide"), "artist": .string("Luna Quartet"),
+                                                      "album": .string("After Hours"), "position_ms": .uint(83_500),
+                                                      "duration_ms": .uint(241_000)])
+        serverState["sendspin_cover_id"] = .uint(9)
+        let red = Data([240, 12, 12, 255]).base64EncodedString()
+        let cover = JSONValue.object(["width": .uint(1), "height": .uint(1), "rgba": .string(red)])
         for muted in [true, false] {
             serverState["muted"] = .bool(muted)
             let current = try NativeSnapshot(json: JSONValue.object([
-                "version": .uint(1), "state": .object(serverState), "queue": display["queue"],
+                "version": .uint(1), "state": .object(serverState), "queue": display["queue"], "sendspin_cover": cover,
                 "flags": .object(["connected": .bool(true), "attached": .bool(true), "control_edit_available": .bool(true)])
             ]).encoded())
             hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            for item in ["Midnight Tide", "Luna Quartet", "After Hours", "1:23", "4:01"] {
+                guard labels.contains(item) else { throw ListenerViewCheck.missingLabel("Server track field \(item) in \(labels)") }
+            }
+            let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
+            let hasCover = stride(from: 0, to: pixels.pixelsHigh, by: 8).contains { y in
+                stride(from: 0, to: pixels.pixelsWide, by: 8).contains { x in
+                    guard let rgb = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                    return rgb.redComponent > 0.85 && rgb.greenComponent < 0.1 && rgb.blueComponent < 0.1
+                }
+            }
+            guard hasCover else { throw ListenerViewCheck.missingLabel("The server artwork did not render") }
             let button = muted ? "Unmute" : "Mute"
             guard labels.contains(button), !labels.contains("Pause on server"), !labels.contains("Playlist"), !labels.contains("Add files"), !labels.contains("Night Ferry") else {
                 throw ListenerViewCheck.missingLabel("Expected local \(button) for player-only session in \(labels)")
             }
+        }
+        for (connected, phase) in [(false, "streaming"), (true, "reconnecting")] {
+            var previous = serverState
+            previous["sendspin_playback"] = .object(["phase": .string(phase)])
+            let current = try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "state": .object(previous), "queue": display["queue"], "sendspin_cover": cover,
+                "flags": .object(["connected": .bool(connected), "attached": .bool(true)])
+            ]).encoded())
+            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            guard !labels.contains("Midnight Tide"), !labels.contains("1:23"), !labels.contains("Playlist") else {
+                throw ListenerViewCheck.missingLabel("Stale server media in \(labels)")
+            }
+        }
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        let restored = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard restored.contains("Playlist"), restored.contains("Night Ferry"), !restored.contains("Midnight Tide") else {
+            throw ListenerViewCheck.missingLabel("Local playlist after leaving the server in \(restored)")
         }
         let savedOutput = JSONValue.object(["endpoint": .string("Fixture speakers"), "device_id": .string("fixture"),
                                             "profile_id": .string("default")])
