@@ -28,7 +28,7 @@ pub struct ArtworkError;
 struct Transfer {
     at: i64,
     remaining: usize,
-    // Keep counting an oversized or stale transfer to preserve the stream framing.
+    // Keep counting an oversized transfer to preserve the stream framing.
     data: Option<Vec<u8>>,
 }
 
@@ -42,8 +42,7 @@ pub struct ArtworkReceiver {
     active: bool,
     transfer: Option<Transfer>,
     pending: Option<Display>,
-    displayed: Option<Display>,
-    track_start: Option<i64>,
+    displayed: Option<Arc<TrackCover>>,
 }
 
 impl ArtworkReceiver {
@@ -71,19 +70,6 @@ impl ArtworkReceiver {
         Ok(())
     }
 
-    pub fn track_changed(&mut self, at: i64) {
-        self.track_start = Some(at);
-        if self.displayed.as_ref().is_some_and(|image| image.at < at) {
-            self.displayed = None;
-        }
-        if self.pending.as_ref().is_some_and(|image| image.at < at) {
-            self.pending = None;
-        }
-        if let Some(transfer) = self.transfer.as_mut().filter(|transfer| transfer.at < at) {
-            transfer.data = None;
-        }
-    }
-
     pub fn receive(&mut self, id: u8, body: &[u8]) -> Result<(), ArtworkError> {
         if !self.active || id != CHANNEL || body.len() >= MAX_MESSAGE {
             return Err(ArtworkError);
@@ -98,14 +84,12 @@ impl ArtworkReceiver {
                 let size = u32::from_be_bytes(header[8..].try_into().unwrap()) as usize;
                 self.pending = None;
                 if size == 0 {
-                    self.schedule(at, None);
+                    self.pending = Some(Display { at, cover: None });
                 } else {
-                    let keep =
-                        size <= MAX_IMAGE && self.track_start.is_none_or(|start| at >= start);
                     self.transfer = Some(Transfer {
                         at,
                         remaining: size,
-                        data: keep.then(|| Vec::with_capacity(size)),
+                        data: (size <= MAX_IMAGE).then(|| Vec::with_capacity(size)),
                     });
                 }
             }
@@ -121,18 +105,15 @@ impl ArtworkReceiver {
                 if transfer.remaining == 0 {
                     let transfer = self.transfer.take().unwrap();
                     let cover = transfer.data.as_deref().and_then(decode).map(Arc::new);
-                    self.schedule(transfer.at, cover);
+                    self.pending = Some(Display {
+                        at: transfer.at,
+                        cover,
+                    });
                 }
             }
             _ => return Err(ArtworkError),
         }
         Ok(())
-    }
-
-    fn schedule(&mut self, at: i64, cover: Option<Arc<TrackCover>>) {
-        if self.track_start.is_none_or(|start| at >= start) {
-            self.pending = Some(Display { at, cover });
-        }
     }
 
     pub fn advance(&mut self, server_now_us: i64) {
@@ -141,12 +122,12 @@ impl ArtworkReceiver {
             .as_ref()
             .is_some_and(|image| image.at <= server_now_us)
         {
-            self.displayed = self.pending.take();
+            self.displayed = self.pending.take().and_then(|image| image.cover);
         }
     }
 
     pub fn current(&self) -> Option<&Arc<TrackCover>> {
-        self.displayed.as_ref()?.cover.as_ref()
+        self.displayed.as_ref()
     }
 }
 

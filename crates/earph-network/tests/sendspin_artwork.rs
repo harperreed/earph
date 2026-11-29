@@ -26,7 +26,7 @@ fn part(data: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn complete_scheduled_album_art_survives_the_matching_metadata_transition() {
+fn only_complete_album_art_and_scheduled_clears_change_the_display() {
     let data = include_bytes!("fixtures/sendspin-album-96.png");
     let mut rx = ArtworkReceiver::default();
     assert!(rx.receive(8, &announce(1000, data.len())).is_err());
@@ -35,7 +35,6 @@ fn complete_scheduled_album_art_survives_the_matching_metadata_transition() {
     rx.receive(8, &part(&data[..11])).unwrap();
     rx.advance(1200);
     assert!(rx.current().is_none());
-    rx.track_changed(1000);
     rx.receive(8, &part(&data[11..])).unwrap();
     rx.advance(999);
     assert!(rx.current().is_none());
@@ -81,16 +80,10 @@ fn malformed_records_fail_and_unusable_images_leave_the_player_without_a_cover()
         rx.advance(20);
         assert!(rx.current().is_none());
     }
-    rx.receive(8, &announce(30, data.len())).unwrap();
-    rx.track_changed(40);
-    rx.receive(8, &part(&data)).unwrap();
-    rx.advance(50);
-    assert!(rx.current().is_none());
     rx.receive(8, &announce(60, data.len())).unwrap();
     rx.receive(8, &part(&data)).unwrap();
     rx.advance(60);
     assert!(rx.current().is_some());
-    rx.track_changed(61);
-    assert!(rx.current().is_none());
     rx.end().unwrap();
+    assert!(rx.current().is_none());
 }
