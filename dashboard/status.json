@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T04:58:21.245Z",
-  "headline": "The Mac preview adds Unmute and Remove track.",
+  "updated_at": "2026-11-29T05:27:40.991Z",
+  "headline": "Earph shows the song Music Assistant is playing.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -48,12 +48,12 @@
   },
   "checks": [
     {
-      "title": "Mac playback controls",
-      "detail": "Earph remembers its server and shows track position. Click or drag to seek. Choose Unmute for Music Assistant. Select a local track to remove it."
+      "title": "Music Assistant track display",
+      "detail": "Music Assistant played two tagged tracks. Earph read each title, artist, album, cover and clock. The Mac view showed both. Leaving cleared the display."
     },
     {
       "title": "Listening and Linux checks",
-      "detail": "Doctor Biz heard clear music through a Schiit DAC after unmuting. Linux reconnected a removed player. Raising gain kept muted audio silent. After Pause, the queue stayed idle. Linux 5042893c passed 2,481 Rust tests, 46 Sendspin cases and both installer checks. Rust skipped 32 cases. Two passed with a private keyring."
+      "detail": "Doctor Biz heard clear playback through a Schiit DAC after unmuting. Linux reconnected a removed player. Raising gain preserved mute and the paused queue stayed idle. On 5042893c, 2,481 Rust tests, 46 Sendspin cases and both installer checks passed. Rust skipped 32 tests. Two passed with a private keyring."
     },
     {
       "title": "The prior Mac preview passed Linux playback tests but failed the inventory check",
