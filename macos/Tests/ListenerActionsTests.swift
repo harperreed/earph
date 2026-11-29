@@ -35,6 +35,7 @@ struct ListenerActionsTests {
         store.connectAutomatically()
         do {
             try checkOutput(store, uid: uid)
+            try checkRemoveTrack(store)
             try checkDiagnosticExport(store)
             try checkProfileWindow(store)
             try checkOwnerRecovery(store)
@@ -81,6 +82,45 @@ struct ListenerActionsTests {
         }
         let saved = try Data(contentsOf: destination.appendingPathComponent("diagnostics.json"))
         try require(saved == bytes && !fresh.flag("diagnostic_preview_reviewed"), "Export must save the exact reviewed bytes and consume the attachment.")
+    }
+
+    @MainActor
+    static func checkRemoveTrack(_ store: ControllerStore) throws {
+        _ = try wait(store) { $0.flag("queue_edit_available") }
+        let file = URL(fileURLWithPath: store.runtime).appendingPathComponent("Remove Me.wav")
+        let original = Data([0x52, 0x49, 0x46, 0x46])
+        try original.write(to: file, options: .withoutOverwriting)
+        let other = URL(fileURLWithPath: store.runtime).appendingPathComponent("Keep Me.wav")
+        try original.write(to: other, options: .withoutOverwriting)
+        store.appendFiles([other, file])
+        _ = try wait(store) { $0.flag("queue_edit_available") && $0.root["queue"]["entries"].array.contains { $0["path"].string == file.path } }
+        let hosting = NSHostingView(rootView: ListenerView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        func playlist(in view: NSView) -> NSTableView? {
+            if let table = view as? NSTableView { return table }
+            return view.subviews.lazy.compactMap(playlist).first
+        }
+        guard let table = playlist(in: hosting), table.numberOfRows == 2 else {
+            throw DraftError.invalid("Expected both tracks in the playlist.")
+        }
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        _ = try wait(store) { snapshot in
+            let id = snapshot.root["queue"]["entries"].array.last?["id"].string
+            return id != nil && store.trackSelection?.entryID == id
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        try pressVisibleControl("Remove track", in: hosting, window: window)
+        _ = try wait(store) { !$0.flag("queue_stale") && !$0.root["queue"]["entries"].array.contains { $0["path"].string == file.path } }
+        try require(store.trackSelection?.entryID == nil, "Clear the selection after removing its entry.")
+        try require(store.value("queue")["entries"].array.contains { $0["path"].string == other.path }, "Keep the other row.")
+        let remaining = try Data(contentsOf: file)
+        try require(remaining == original, "Removing the playlist row must leave its file intact.")
+        print("PASS selected a visible playlist row and removed it without deleting the file")
     }
 
     @MainActor
@@ -294,13 +334,13 @@ struct ListenerActionsTests {
     }
 
     @MainActor
-    static func wait(_ store: ControllerStore, until predicate: (NativeSnapshot) -> Bool) throws -> NativeSnapshot {
+    static func wait(_ store: ControllerStore, line: Int = #line, until predicate: (NativeSnapshot) -> Bool) throws -> NativeSnapshot {
         let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
             if let snapshot = store.snapshot, predicate(snapshot) { return snapshot }
             RunLoop.current.run(until: Date().addingTimeInterval(0.01))
         }
-        throw DraftError.invalid("Timed out waiting for the listener. \(store.error ?? store.value("error").text)")
+        throw DraftError.invalid("Timed out waiting for the listener at test line \(line). \(store.error ?? store.value("error").text)")
     }
 
     @MainActor

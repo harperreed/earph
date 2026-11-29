@@ -345,6 +345,12 @@ struct PlaybackSelection: Equatable {
 
     func observing(_ snapshot: NativeSnapshot, completionID: UUID? = nil) -> PlaybackSelection? {
         guard snapshot.state["owner_id"] == owner else { return completionID == nil ? nil : self }
+        let page = snapshot.root["queue"]
+        if phase == .selected, let entryID, case .array(let entries) = page["entries"],
+           page["offset"].uint == 0, page["total"].uint == UInt64(entries.count),
+           snapshot.flag("connected"), !snapshot.flag("queue_stale"), !entries.contains(where: { $0["id"].string == entryID }) {
+            return nil
+        }
         var next = self
         if let completionID {
             guard case .queued(let expected) = phase, completionID == expected else { return self }
