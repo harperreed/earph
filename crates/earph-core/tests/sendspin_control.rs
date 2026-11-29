@@ -1239,3 +1239,46 @@ fn a_changed_offer_raises_the_revision_and_frame_progress_does_not() {
     report(&mut session, SendspinTransportPhase::Streaming, 480, None);
     assert_eq!(marks(&session), (before.0 + 3, before.1 + 3));
 }
+
+#[test]
+fn a_cover_query_is_bound_to_the_displayed_connection_and_generation() {
+    use earph_core::queue::TrackCover;
+    use std::sync::Arc;
+
+    let (mut session, _) = started_by();
+    report(
+        &mut session,
+        SendspinTransportPhase::AwaitingStream,
+        0,
+        None,
+    );
+    let fence = session.sendspin_connection().unwrap();
+    let album = Arc::new(TrackCover::from_pixels(1, 1, &[33, 55, 77, 255]).unwrap());
+    session.observe_sendspin_display(fence, None, Some(album.clone()));
+    let id = session.snapshot().sendspin_cover_id.unwrap();
+    let request = json!({"method":"sources.sendspin.cover","cover_id":id});
+    let query = submit(
+        &mut session,
+        "read-album",
+        Some("player-1"),
+        request.clone(),
+    );
+    assert_eq!(query.status, ReceiptStatus::Applied);
+    assert_eq!(
+        serde_json::to_value(query.result).unwrap(),
+        json!({"kind":"sendspin_cover","value":album})
+    );
+    assert!(
+        !serde_json::to_string(&session.snapshot())
+            .unwrap()
+            .contains(&album.rgba)
+    );
+    session.observe_sendspin_display(fence, None, None);
+    rejected(
+        &mut session,
+        "old-album",
+        Some("player-1"),
+        request,
+        ErrorCode::StaleRevision,
+    );
+}

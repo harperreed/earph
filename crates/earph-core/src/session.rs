@@ -1033,6 +1033,9 @@ impl Session {
                     Command::DiagnosticsCancel { .. } => {
                         self.diagnostic_cancel_reply(&c.request_id)
                     }
+                    Command::SendspinCover { .. } => {
+                        self.sendspin_cover().map(QueryResult::SendspinCover)
+                    }
                     Command::QueueCover {} => {
                         let cover = self
                             .state
@@ -1541,7 +1544,27 @@ impl Session {
                 "owner shutdown has stopped job admission",
             ));
         }
-        if matches!(command.payload, Command::QueueCover {}) {
+        if let Command::SendspinCover { cover_id } = command.payload {
+            if command.owner_id.is_none()
+                || command.session_id.is_none()
+                || command.expected_revision.is_none()
+            {
+                return Err(STALE);
+            }
+            if !self
+                .displaying_sendspin()
+                .is_some_and(|c| c.cover.is_some() && c.cover_generation == cover_id)
+            {
+                return Err(EngineError::new(
+                    ErrorCode::StaleRevision,
+                    "refresh the displayed cover",
+                ));
+            }
+        }
+        if matches!(
+            command.payload,
+            Command::QueueCover {} | Command::SendspinCover { .. }
+        ) {
             if command.owner_id.is_some() && command.owner_id != self.state.owner_id
                 || command.session_id.is_some() && command.session_id != self.state.session_id
             {
@@ -1621,6 +1644,7 @@ impl Session {
                 | Command::QueueGet { .. }
                 | Command::QueueDisplay { .. }
                 | Command::QueueCover {}
+                | Command::SendspinCover { .. }
                 | Command::SourcesGet { .. }
                 | Command::RendererGet {}
                 | Command::RendererGrantsReplace { .. }

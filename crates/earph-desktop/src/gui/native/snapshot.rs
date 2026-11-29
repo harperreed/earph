@@ -164,6 +164,7 @@ impl NativeState {
             "receipts":receipts,"local_draft":local_draft
         });
         view["queue_cover"] = json!(controller.queue_cover());
+        view["sendspin_cover"] = json!(controller.sendspin_cover());
         serde_json::to_string(&view).map_err(|error| NativeError::Internal {
             detail: error.to_string(),
         })

@@ -356,6 +356,7 @@ pub struct GuiController {
     queue: Option<QueueDisplayView>,
     cover: Option<Arc<earph_core::queue::QueueCover>>,
     candidate_cover: Option<Arc<earph_core::queue::QueueCover>>,
+    sendspin_cover: Option<(Arc<StateView>, Arc<earph_core::queue::TrackCover>)>,
     owner_without_covers: Option<OwnerId>,
     queue_basis: Option<Arc<StateView>>,
     queue_stale: bool,
@@ -419,6 +420,7 @@ impl GuiController {
             queue: None,
             cover: None,
             candidate_cover: None,
+            sendspin_cover: None,
             owner_without_covers: None,
             queue_basis: None,
             queue_stale: true,
@@ -966,6 +968,24 @@ impl GuiController {
             && state.active_entry_id.as_ref() == Some(&cover.entry_id)
             && same_context(basis, state))
         .then_some(cover)
+    }
+
+    fn disconnected(&mut self) {
+        self.connected = false;
+        self.sendspin_cover = None;
+    }
+
+    pub fn sendspin_cover(&self) -> Option<&Arc<earph_core::queue::TrackCover>> {
+        let (basis, image) = self.sendspin_cover.as_ref()?;
+        let state = self.state()?;
+        (self.connected
+            && state.source == Some(SourceKind::Sendspin)
+            && state.owner_id == basis.owner_id
+            && state.session_id == basis.session_id
+            && state.epochs.session == basis.epochs.session
+            && state.sendspin_cover_id.is_some()
+            && state.sendspin_cover_id == basis.sendspin_cover_id)
+            .then_some(image)
     }
 
     pub fn current_queue_display(&self) -> Option<&QueueDisplayView> {
@@ -2371,7 +2391,7 @@ impl GuiController {
             }
         }
         self.runtime = Some(runtime);
-        self.connected = false;
+        self.disconnected();
         self.capabilities = None;
         self.queue_stale = true;
         self.retried_queue_fence = false;
@@ -2406,9 +2426,10 @@ impl GuiController {
     }
     fn start_query(&mut self, command: Command, task: Task) -> Result<(), String> {
         let request = if matches!(task, Task::Cover) {
-            Request::queue_cover(
+            Request::cover(
                 request_id()?,
                 self.basis.as_deref().ok_or("Missing cover read context")?,
+                command,
             )
         } else if let Task::Diagnostic { basis, .. } = &task {
             if self.state().is_none_or(|state| {
@@ -2683,7 +2704,7 @@ impl GuiController {
         self.pending = None;
         self.waiting_edit = None;
         self.refresh = false;
-        self.connected = false;
+        self.disconnected();
         self.queue_stale = true;
         self.safety.clear();
         self.stop_preflights.clear();
@@ -2806,7 +2827,7 @@ impl GuiController {
                     self.refresh = true;
                     self.queue_stale = true;
                     if p == Presentation::Uncertain {
-                        self.connected = false;
+                        self.disconnected();
                     }
                     self.error = Some(message);
                 }
@@ -2968,7 +2989,7 @@ impl GuiController {
                     _ => format!("Request {presentation:?}; inspect its retained receipt"),
                 });
                 if presentation == Presentation::Uncertain {
-                    self.connected = false;
+                    self.disconnected();
                 }
                 self.next_poll = now + Duration::from_millis(500);
             }
@@ -3241,6 +3262,9 @@ impl GuiController {
                     self.next_poll = now + STATE_POLL_INTERVAL;
                     return Ok(());
                 }
+                if self.sendspin_cover().is_none() {
+                    self.sendspin_cover = None;
+                }
                 self.basis = Some(state);
                 self.candidate = None;
                 self.candidate_cover = None;
@@ -3294,6 +3318,7 @@ impl GuiController {
                     self.retry_changed_queue_fence();
                     return Err("Queue changed during page read; previous queue stays stale".into());
                 }
+                let has_sendspin_cover = self.sendspin_cover().is_some();
                 let display = self.candidate.get_or_insert_with(|| QueueDisplayView {
                     queue: QueueView {
                         entries: Vec::new(),
@@ -3321,6 +3346,12 @@ impl GuiController {
                 candidate.entries.extend(page.entries);
                 let next = candidate.entries.len();
                 if next == candidate.total {
+                    if let Some(cover_id) = basis.sendspin_cover_id
+                        && basis.source == Some(SourceKind::Sendspin)
+                        && !has_sendspin_cover
+                    {
+                        return self.start_query(Command::SendspinCover { cover_id }, Task::Cover);
+                    }
                     // Request pixels only for an admitted PCM entry. An unchanged active cover
                     // remains valid through repeated reads of the same observation context.
                     let active_ready = basis.source == Some(SourceKind::LocalFile)
@@ -3359,19 +3390,27 @@ impl GuiController {
             }
             Task::Cover => {
                 let basis = self.basis.as_ref().ok_or("Missing cover read context")?;
-                let Some(ResultView::QueueCover(read)) = receipt.result else {
-                    return Err("Queue cover unavailable".into());
-                };
-                if receipt.revision != basis.revision
-                    || receipt.epochs != basis.epochs
-                    || read.cover.as_ref().is_some_and(|cover| {
-                        Some(&cover.entry_id) != basis.active_entry_id.as_ref()
-                    })
-                {
+
+                if receipt.revision != basis.revision || receipt.epochs != basis.epochs {
                     self.retry_changed_queue_fence();
                     return Err("Playback changed during cover read".into());
                 }
-                self.candidate_cover = read.cover;
+                match receipt.result {
+                    Some(ResultView::QueueCover(read))
+                        if read.cover.as_ref().is_none_or(|cover| {
+                            Some(&cover.entry_id) == basis.active_entry_id.as_ref()
+                        }) =>
+                    {
+                        self.candidate_cover = read.cover;
+                    }
+                    Some(ResultView::SendspinCover(image)) if basis.sendspin_cover_id.is_some() => {
+                        self.sendspin_cover = Some((basis.clone(), image));
+                    }
+                    _ => {
+                        self.retry_changed_queue_fence();
+                        return Err("The current cover changed during the read".into());
+                    }
+                }
                 self.start_query(Command::State, Task::After)
             }
             Task::After => {
@@ -3380,6 +3419,7 @@ impl GuiController {
                 };
                 let basis = self.basis.as_ref().ok_or("Missing queue read context")?;
                 if !same_context(basis, &state)
+                    || basis.sendspin_cover_id != state.sendspin_cover_id
                     || (state.source.is_none() && basis.event_sequence != state.event_sequence)
                 {
                     self.retry_changed_queue_fence();
