@@ -130,6 +130,10 @@ pub struct StateView {
         skip_serializing_if = "Option::is_none"
     )]
     pub sendspin_playback: Option<SendspinPlaybackObservationView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sendspin_now_playing: Option<earph_core::sendspin_control::SendspinNowPlaying>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sendspin_cover_id: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]

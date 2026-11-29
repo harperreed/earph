@@ -84,7 +84,11 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 20] = [
+                let cases: [(&str, fn()); 21] = [
+                    (
+                        "authenticated_track_display_follows_the_server_clock",
+                        authenticated_track_display_follows_the_server_clock,
+                    ),
                     (
                         "late_filter_renegotiates_its_approved_precision",
                         late_filter_renegotiates_its_approved_precision,
@@ -675,7 +679,7 @@ mod linux {
             let peer = self.attach();
             assert_eq!(
                 *peer.declared_roles(),
-                json!(["player@v1", "controller@v1"])
+                json!(["player@v1", "controller@v1", "metadata@v1", "artwork@v1"])
             );
             peer
         }
@@ -2010,6 +2014,127 @@ mod linux {
                 .all(|byte| *byte == 0)
         );
     }
+    fn authenticated_track_display_follows_the_server_clock() {
+        let mut bench = Bench::launch(server_public());
+        let mut peer = bench.connect("player-1");
+        let song = |timestamp: i64, title: &str, speed: u64| {
+            json!({"metadata":{
+            "timestamp":timestamp,"title":title,"artist":"Loopback artist","album":"Loopback record",
+            "progress":{"track_progress":1530,"track_duration":9000,"playback_speed":speed}}})
+        };
+        let title = "Loopback <private title>";
+        peer.send_json("server/state", song(peer.server_now_us(), title, 0));
+        assert!(bench.state()["sendspin_now_playing"].is_null());
+        let declared = peer.activate_roles(json!(["player@v1", "metadata@v1", "artwork@v1"]));
+        let channel =
+            json!({"channels":[{"source":"album","format":"png","width":96,"height":96}]});
+        assert_eq!(declared["artwork"], channel);
+        let now = peer.server_now_us();
+        peer.send_json(
+            "stream/start",
+            json!({"server_transmitted":now, "artwork":channel}),
+        );
+        let png = include_bytes!("../../earph-network/tests/fixtures/sendspin-album-96.png");
+        let mut announce = vec![2];
+        announce.extend(now.to_be_bytes());
+        announce.extend((png.len() as u32).to_be_bytes());
+        peer.send(8, announce);
+        let mut part = vec![0];
+        part.extend_from_slice(png);
+        peer.send(8, part);
+        bench.serve(
+            &mut peer,
+            "Music Assistant can send the cover before the title",
+            |b| b.state()["sendspin_cover_id"].is_u64(),
+        );
+        peer.send_json("server/state", song(peer.server_now_us(), title, 1000));
+        bench.serve(
+            &mut peer,
+            "the paired song, running clock, and artwork reach the owner",
+            |b| {
+                let state = b.state();
+                let song = &state["sendspin_now_playing"];
+                song["title"] == title
+                    && song["artist"] == "Loopback artist"
+                    && song["album"] == "Loopback record"
+                    && song["duration_ms"] == 9000
+                    && song["position_ms"].as_u64().is_some_and(|ms| ms > 1530)
+                    && state["sendspin_cover_id"].is_u64()
+            },
+        );
+        let cover_id = bench.state()["sendspin_cover_id"].clone();
+        let cover = bench.command(
+            json!({"method":"sources.sendspin.cover","cover_id":cover_id}),
+            None,
+        );
+        assert_eq!(cover["status"], "applied", "{cover}");
+        let pixels = &cover["result"]["value"];
+        assert_eq!(pixels["width"], 96);
+        let cover: earph_core::queue::TrackCover = serde_json::from_value(pixels.clone()).unwrap();
+        assert_eq!(cover.pixels().unwrap().len(), 96 * 96 * 4);
+        let preview = bench.command(json!({"method":"diagnostics.preview"}), None);
+        assert_eq!(preview["status"], "applied", "{preview}");
+        assert!(!preview.to_string().contains(title));
+        assert!(!preview.to_string().contains(&cover.rgba));
+        let checkpoint = fs::read_to_string(bench.directory.join("rt/queue.json")).unwrap();
+        assert!(!checkpoint.contains(title) && !checkpoint.contains(&cover.rgba));
+        for method in ["sources.sendspin.get", "metrics.get"] {
+            assert!(!bench.query(method).to_string().contains(title));
+        }
+        peer.send_json(
+            "server/state",
+            song(peer.server_now_us(), "Another song on the album", 0),
+        );
+        bench.serve(&mut peer, "the next track retains its album artwork", |b| {
+            let state = b.state();
+            state["sendspin_now_playing"]["title"] == "Another song on the album"
+                && state["sendspin_cover_id"] == cover_id
+        });
+        let change = peer.server_now_us() + 350_000;
+        let mut clear = vec![2];
+        clear.extend(change.to_be_bytes());
+        clear.extend(0u32.to_be_bytes());
+        peer.send(8, clear);
+        peer.send_json("server/state", song(change, "Following track", 0));
+        assert_eq!(
+            bench.state()["sendspin_now_playing"]["title"],
+            "Another song on the album"
+        );
+        bench.serve(
+            &mut peer,
+            "the scheduled transition clears the previous cover",
+            |b| {
+                let state = b.state();
+                state["sendspin_now_playing"]["title"] == "Following track"
+                    && state["sendspin_cover_id"].is_null()
+            },
+        );
+        assert_eq!(bench.state()["sendspin_now_playing"]["position_ms"], 1530);
+        peer.activate_player();
+        bench.serve(
+            &mut peer,
+            "withdrawing the role clears track details",
+            |b| b.state()["sendspin_now_playing"].is_null(),
+        );
+        peer.activate_roles(json!(["player@v1", "artwork@v1"]));
+        let now = peer.server_now_us();
+        peer.send_json(
+            "stream/start",
+            json!({"server_transmitted":now, "artwork":channel}),
+        );
+        // A part without an announced transfer breaks the authenticated artwork stream.
+        peer.send(8, vec![0, 1]);
+        bench.wait("a malformed artwork sequence ends the connection", |b| {
+            b.state()["transport"] == "failed"
+        });
+        assert_eq!(bench.state()["error"], "ASSET_INVALID");
+        assert!(bench.state()["sendspin_cover_id"].is_null());
+        bench.wait("the closed display connection retires", |b| {
+            b.phase() == "disconnected"
+        });
+        bench.shutdown();
+    }
+
     /// The server owns its queue. Earph sends it the transport commands that it offers and keeps its own queue apart.
     fn upstream_commands_reach_the_server_and_leave_the_local_queue_alone() {
         let mut bench = Bench::gated(true);
@@ -2025,9 +2150,12 @@ mod linux {
                 "{receipt}"
             );
         };
-        // A start that does not ask declares the player role alone, and its session sends nothing upstream.
+        // A start without the controller role sends nothing upstream.
         let plain = bench.connect("player-0");
-        assert_eq!(*plain.declared_roles(), json!(["player@v1"]));
+        assert_eq!(
+            *plain.declared_roles(),
+            json!(["player@v1", "metadata@v1", "artwork@v1"])
+        );
         assert_eq!(offered(&bench)["controller"], false);
         refused(json!({"command":"next"}));
         bench.end("sessions.stop");
@@ -2175,7 +2303,10 @@ mod linux {
         // A reconnect keeps the choice of the session: the next hello declares both roles again.
         peer.abandon();
         let again = peer::PlayerPeer::accept(&bench.listener);
-        assert_eq!(*again.declared_roles(), both);
+        assert_eq!(
+            *again.declared_roles(),
+            json!(["player@v1", "controller@v1", "metadata@v1", "artwork@v1"])
+        );
         bench.shutdown();
     }
     /// A stop right after a takeover cancels both sources. A shutdown in a handover exits in time.

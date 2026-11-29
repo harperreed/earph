@@ -11,6 +11,23 @@ use std::fmt;
 pub mod timeline;
 pub use timeline::*;
 
+pub const ROLE: &str = "player@v1";
+pub const ARTWORK_ROLE: &str = "artwork@v1";
+
+/// Paired playback roles, in hello preference order. Upstream controls require an explicit request.
+pub fn supported_roles(controller: bool) -> &'static [&'static str] {
+    if controller {
+        &[
+            ROLE,
+            crate::controller::ROLE,
+            crate::metadata::ROLE,
+            ARTWORK_ROLE,
+        ]
+    } else {
+        &[ROLE, crate::metadata::ROLE, ARTWORK_ROLE]
+    }
+}
+
 pub const MAX_CHUNK_FRAMES: usize = 7200;
 pub const MAX_CHUNK_WIRE_BYTES: usize = 13 + MAX_CHUNK_FRAMES * 6;
 pub const MAX_OUTSTANDING_WIRE_BYTES: usize = 1048576;

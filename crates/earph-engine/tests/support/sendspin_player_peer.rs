@@ -330,13 +330,13 @@ impl PlayerPeer {
             }
         }
     }
-    fn send_json(&mut self, kind: &str, payload: Value) {
+    pub(super) fn send_json(&mut self, kind: &str, payload: Value) {
         self.send(
             0,
             serde_json::to_vec(&json!({"type":kind,"payload":payload})).unwrap(),
         );
     }
-    fn send(&mut self, id: u8, body: Vec<u8>) {
+    pub(super) fn send(&mut self, id: u8, body: Vec<u8>) {
         self.try_send(id, body).unwrap();
     }
     fn try_send(&mut self, id: u8, body: Vec<u8>) -> Result<(), Error> {

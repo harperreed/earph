@@ -86,6 +86,86 @@ impl Session {
             .filter(|connection| connection.open)
             .map(|connection| connection.fence)
     }
+    pub(super) fn displaying_sendspin(&self) -> Option<&crate::sendspin_control::ActiveConnection> {
+        self.sendspin.connection.as_ref().filter(|c| {
+            c.open
+                && self.state.source == Some(SourceKind::Sendspin)
+                && c.observation.is_some_and(|o| {
+                    matches!(
+                        o.phase,
+                        SendspinTransportPhase::Streaming | SendspinTransportPhase::AwaitingStream
+                    )
+                })
+        })
+    }
+    pub fn sendspin_cover(&self) -> Option<std::sync::Arc<crate::queue::TrackCover>> {
+        self.displaying_sendspin()?.cover.clone()
+    }
+    /// Publishes the current screen only for the connection that supplied it.
+    pub fn observe_sendspin_display(
+        &mut self,
+        fence: SendspinConnection,
+        track: Option<crate::sendspin_control::SendspinNowPlaying>,
+        cover: Option<std::sync::Arc<crate::queue::TrackCover>>,
+    ) {
+        let Some(c) = self
+            .sendspin
+            .connection
+            .as_mut()
+            .filter(|c| c.open && c.fence == fence)
+        else {
+            return;
+        };
+        let track_retired = c.track.as_ref().is_some_and(|old| {
+            track.as_ref().is_none_or(|next| {
+                old.title != next.title || old.artist != next.artist || old.album != next.album
+            })
+        });
+        let same_cover = match (&c.cover, &cover) {
+            (Some(old), Some(next)) => Arc::ptr_eq(old, next),
+            (None, None) => true,
+            _ => false,
+        };
+        let cover_retired = c.cover.is_some() && !same_cover;
+        c.track = track;
+        if !same_cover {
+            c.cover = cover.and_then(|image| {
+                c.cover_generation = c.cover_generation.checked_add(1)?;
+                Some(image)
+            });
+        }
+        if track_retired || cover_retired {
+            self.retire_display_reads(track_retired, cover_retired);
+        }
+    }
+
+    /// Keep each request ID for collision checks and drop only reads carrying retired media.
+    fn retire_display_reads(&mut self, track: bool, cover: bool) {
+        for record in &mut self.receipts {
+            let retired = match &record.1.result {
+                Some(QueryResult::State(state)) => {
+                    track && state.sendspin_now_playing.is_some()
+                        || cover && state.sendspin_cover_id.is_some()
+                }
+                Some(QueryResult::SendspinCover(_)) => cover,
+                _ => false,
+            };
+            if retired {
+                let receipt = &mut Arc::make_mut(record).1;
+                receipt.result = None;
+                receipt.status = ReceiptStatus::Rejected;
+                receipt.error = Some(EngineError::new(
+                    ErrorCode::StaleRevision,
+                    "refresh the current track display",
+                ));
+            }
+        }
+    }
+    fn clear_sendspin_display(&mut self) {
+        if let Some(fence) = self.sendspin_connection() {
+            self.observe_sendspin_display(fence, None, None);
+        }
+    }
     /// Returns the generation of a released connection that the Host must still retire.
     pub fn retiring_sendspin_connection(&self) -> Option<u64> {
         self.sendspin
@@ -236,6 +316,9 @@ impl Session {
         self.sendspin.generation = generation;
         self.sendspin.error = None;
         self.sendspin.connection = Some(ActiveConnection {
+            track: None,
+            cover: None,
+            cover_generation: 0,
             fence: SendspinConnection {
                 generation,
                 epochs: self.state.epochs,
@@ -348,6 +431,7 @@ impl Session {
     /// Ends session ownership after a stop, a pause, or an owner shutdown.
     /// The Host retires the workers.
     pub(super) fn release_sendspin(&mut self) {
+        self.clear_sendspin_display();
         let Some(connection) = self
             .sendspin
             .connection
@@ -495,6 +579,12 @@ impl Session {
         open: bool,
         prepared: bool,
     ) {
+        if !matches!(
+            observation.phase,
+            SendspinTransportPhase::AwaitingStream | SendspinTransportPhase::Streaming
+        ) {
+            self.clear_sendspin_display();
+        }
         if let Some(connection) = &mut self.sendspin.connection {
             // A connection that takes nothing sends nothing. A lost one reports no offer,
             // so a waiting command never reaches a later connection.

@@ -160,6 +160,7 @@ Session metadata allows 64 pending messages and 4096 fragments.
 Exchange and assembly deadlines each allow 30000 ms.
 Ordinary commands allow 16 entries; events allow 32 outstanding entries, including leases.
 Producer and event bytes each share a 1048576-byte aggregate ceiling.
+A paired player limits its generic goodbye producer to 65,536 bytes to reserve space for its track display.
 The conservative outer payload allowance is 8388608 bytes.
 This bound describes owned payload capacity, rather than allocator RSS or kernel buffers.
 Ping, Pong, close, and retirement ceilings are 30000, 10000, 1000, and 1000 ms.
@@ -405,6 +406,26 @@ The tests cover the curve and the ramp, the capture at the worker seam, a real o
 Music Assistant 2.10.12 set the paired player's volume to 65, muted and unmuted it, and restored volume to 100. Group volume remains unqualified. [Pinned player transcript](evidence/network/ac16-linux-20261126/sendspin-transcript.json)
 The pinned server's own check of a player state did not run, because `aiosendspin.server` cannot import in the pinned environment.
 
+## Track display
+
+Doctor Biz approved receiving track information and album artwork from the paired server during playback.
+The server activates the metadata and artwork roles independently. A player-only server still plays audio.
+
+Earph reads title, artist, album and progress from the authenticated `server/state` metadata object.
+Earph keeps up to 255 UTF-8 bytes per field, ending at a full character. An update replaces the previous fields.
+The time filter schedules one pending track change on the server clock.
+The player advances the reported position at the supplied speed. Zero speed holds it, and zero duration means unknown.
+
+The player requests one 96 × 96 PNG album image through `client/state`. Only in-band transfers supply artwork.
+Earph ignores artwork URLs. The playback roles grant no access to local files.
+The local controller reads the current track from `state.get`.
+It reads the current cover with `sources.sendspin.cover`, the cover ID, and the observed owner, session and revision.
+Artwork follows its own server clock. A title change alone leaves the current album cover in place.
+Role withdrawal removes the withdrawn display. Leaving the session or losing the connection clears it.
+A repeated read returns its original receipt while that media remains current.
+Retiring the media clears its cached results. A retired read returns `STALE_REVISION`. Use a fresh request ID to read the current track.
+Diagnostic reports and checkpoints omit track labels and pixels.
+
 ## Upstream transport commands
 
 A Sendspin server owns its queue. Earph keeps no copy of that queue and sends the server transport commands only.
@@ -412,10 +433,10 @@ The local queue stays apart. No upstream command reads or changes it, and no loc
 
 The controller role is off by default. Music Assistant 2.10.12 accepted upstream Next and Seek from Earph. [Queue authority record](evidence/network/ac19-linux-20261126/queue-authority-events.json)
 `sources.sendspin.start { ..., controller: true }` declares it, and `earph sendspin --controller` sends that.
-An absent field declares the player role alone. A reconnect keeps the choice of the session.
+An absent field leaves upstream commands off. A reconnect keeps this choice.
 Without the option:
 
-- The hello is byte for byte what it was before the option existed: `supported_roles` is `["player@v1"]`.
+- The paired playback hello offers `player@v1`, `metadata@v1`, and `artwork@v1`.
 - Network and the Host's admission policy refuse an activation that names the controller role. That ends the connection with `Admission`.
 - Core refuses `sources.sendspin.command` with `CAPABILITY_UNSUPPORTED`.
 - `earph pause` stops the stream, and `earph resume` and `earph seek` are refused, as before.
@@ -476,7 +497,7 @@ Earph's own controls stay local and immediate:
 The `earph` command sends `pause`, `resume` as `play`, `next`, `previous`, and `seek` upstream while a stream of `earph sendspin --controller` plays.
 It prints `queued NAME for the Sendspin server`: Core admitted the command, and the command can still end as `unsent`.
 With an idle owner, select and approve the output. Choose **Join configured Sendspin server** in Transport.
-The owner uses its previously configured server and pairing. The action requests only the player role.
+The owner uses its saved server and pairing. The listener requests the supported playback and display roles.
 The session starts muted and retains the selected gain. Use **Stop** to leave before joining again.
 If the owner has no server configuration, the receipt reports `CAPABILITY_UNSUPPORTED`.
 

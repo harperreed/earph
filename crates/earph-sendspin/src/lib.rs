@@ -6,6 +6,7 @@ pub mod controller;
 pub mod credentials;
 pub mod dynamic_code;
 pub mod message;
+pub mod metadata;
 pub mod noise;
 pub mod pairing;
 pub mod pairing_token;

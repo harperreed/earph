@@ -327,6 +327,10 @@ pub enum ServiceKind {
     Candidate,
     Commit,
 }
+#[path = "display.rs"]
+mod display;
+pub use display::Display;
+
 #[derive(Debug, Clone)]
 pub struct Observation {
     pub connection_generation: u64,
@@ -362,6 +366,8 @@ pub struct Observation {
     /// What the server takes upstream now. `None` while the controller role is not active.
     /// An active role without a state yet offers nothing.
     pub controller: Option<ControllerState>,
+    pub display: Display,
+    artwork_active: bool,
     /// Admitted controller commands that never left: the offer changed, the role left, or the session refused them.
     pub controller_dropped: u64,
     /// Controller states that this client could not read. Each one left the empty offer.
@@ -401,6 +407,13 @@ struct State {
     farewell: Option<Farewell>,
 }
 impl State {
+    // Only goodbye uses the generic producer. Display storage shares the same eight-MiB budget.
+    fn player_limits(mut limits: DriverLimits) -> DriverLimits {
+        limits.producer_bytes = limits.producer_bytes.min(64 * 1024);
+        limits
+    }
+    // Reserve the current, scheduled and last published track text with their allocation overhead.
+    const DISPLAY_BYTES: usize = super::artwork::MEMORY_BYTES + 4096;
     // The live player publishes state and consumes events during a render period.
     fn player_queues(
         limits: DriverLimits,
@@ -412,12 +425,15 @@ impl State {
         // A consumer can also hold one metadata copy per outstanding lease.
         let storage = commands.capacity() * size_of::<Command>()
             + events.capacity() * size_of::<QueuedEvent>()
-            + limits.events * size_of::<Option<PlayerMetadata>>();
+            + limits.events * size_of::<Option<PlayerMetadata>>()
+            + Self::DISPLAY_BYTES;
         limits.validate_with_player_storage(session, storage)?;
         Ok((commands, events))
     }
     fn revoke_player(&mut self) {
         self.observation.controller = None;
+        self.observation.display = Display::default();
+        self.observation.artwork_active = false;
         if let Some(player) = &mut self.observation.player {
             player.participating = false;
             player.state_sent = false;
@@ -779,7 +795,7 @@ impl SendspinWorker {
         )
     }
     /// Makes the next player connection declare the controller role beside the player role.
-    /// Without this call the hello lists the player role alone, and no activation may name another role.
+    /// Without this call the paired playback session receives no upstream transport controls.
     pub fn with_controller(mut self, declared: bool) -> Self {
         self.controller = declared;
         self
@@ -830,6 +846,11 @@ impl SendspinWorker {
             return Err(DriverError::Expired);
         }
         limits.validate(config.limits)?;
+        let limits = if matches!(profile, Profile::Player(..)) {
+            State::player_limits(limits)
+        } else {
+            limits
+        };
         let (commands, events) = if matches!(profile, Profile::Player(..)) {
             State::player_queues(limits, config.limits)?
         } else {
@@ -904,6 +925,8 @@ impl SendspinWorker {
                     clock: None,
                     player: matches!(profile, Profile::Player(..)).then(PlayerObservation::default),
                     controller: None,
+                    display: Display::default(),
+                    artwork_active: false,
                     controller_dropped: 0,
                     controller_malformed: 0,
                 },
@@ -1046,7 +1069,9 @@ impl SendspinHandle {
         if s.observation.command_entries >= self.shared.limits.commands {
             return Err(DriverError::Budget);
         }
+        let artwork = s.observation.artwork_active;
         s.commands.push_back(Command::PlayerState(StateUpdate {
+            artwork,
             generation: activation_generation,
             mapping,
             state,
@@ -1354,6 +1379,8 @@ struct Service<T, I> {
     deadline: Instant,
 }
 struct Pump {
+    display: display::Receiver,
+    artwork_state_pending: bool,
     clock: ClockDriver,
     session: ClientSession,
     services: Box<dyn SendspinServices>,
@@ -1483,6 +1510,28 @@ impl Pump {
                     // Only authenticated playback activations carry the controller's offered commands.
                     let controller =
                         playback && notice.roles.iter().any(|role| role == controller::ROLE);
+                    let metadata = playback
+                        && self.paired
+                        && notice
+                            .roles
+                            .iter()
+                            .any(|role| role == earph_sendspin::metadata::ROLE);
+                    let artwork = playback
+                        && self.paired
+                        && notice
+                            .roles
+                            .iter()
+                            .any(|role| role == earph_sendspin::player::ARTWORK_ROLE);
+                    self.display.activate(metadata, artwork);
+                    self.artwork_state_pending = artwork && !participating;
+                    state.observation.artwork_active = artwork;
+                    let now = self.clock.domain.sample()?;
+                    let server_now = state
+                        .observation
+                        .clock
+                        .and_then(|c| c.snapshot.estimate)
+                        .and_then(|e| e.server_time_at(now.microseconds()).ok());
+                    state.observation.display = self.display.advance(server_now);
                     self.shared.enqueue(
                         &mut state,
                         QueuedEvent {
@@ -1512,6 +1561,22 @@ impl Pump {
                         self.unpair();
                         continue;
                     }
+                    let display_message = if matches!(self.profile, Profile::Player(..))
+                        && matches!(message.id, 0 | 8..=11)
+                    {
+                        let now = self
+                            .shared
+                            .lock()
+                            .observation
+                            .clock
+                            .and_then(|clock| clock.snapshot.estimate)
+                            .and_then(|estimate| {
+                                estimate.server_time_at(message.arrival.microseconds()).ok()
+                            });
+                        self.display.receive(&message, now)?
+                    } else {
+                        false
+                    };
                     // Network keeps the controller state. The Host reads it from the observation.
                     if self.shared.lock().observation.controller.is_some()
                         && let Some(state) = ControllerState::decode(&message)
@@ -1524,6 +1589,9 @@ impl Pump {
                                 observation.controller_malformed.saturating_add(1);
                         }
                         observation.controller = Some(state.unwrap_or_default());
+                        continue;
+                    }
+                    if display_message {
                         continue;
                     }
                     if let Profile::Player(support, _) = self.profile {
@@ -1614,7 +1682,36 @@ impl Pump {
     fn sync_clock(&mut self) -> Result<(), DriverError> {
         let now = self.clock.domain.sample()?;
         let observation = self.clock.advance(self.session.clock_context(), now)?;
-        self.shared.lock().observation.clock = observation;
+        if matches!(
+            self.session.phase(),
+            SessionPhase::Quiet | SessionPhase::AwaitNewActivation
+        ) {
+            self.display.activate(false, false);
+            self.artwork_state_pending = false;
+            self.shared.lock().observation.artwork_active = false;
+        }
+        if self.artwork_state_pending && self.session.probe_write_ready() {
+            let config =
+                serde_json::json!({"available":false,"artwork":super::artwork::channel_state()});
+            self.session
+                .send(
+                    ApplicationMessage::json("client/state", config),
+                    self.clock.domain.milliseconds(),
+                )
+                .map_err(|rejected| session_error(rejected.error))?;
+            self.artwork_state_pending = false;
+        }
+        let server_now = observation
+            .and_then(|c| c.snapshot.estimate)
+            .and_then(|e| e.server_time_at(now.microseconds()).ok());
+        let display = self.display.advance(server_now);
+        {
+            let mut state = self.shared.lock();
+            state.observation.clock = observation;
+            if !state.cancelled && state.observation.terminal.is_none() {
+                state.observation.display = display;
+            }
+        }
         let player = self.shared.lock().observation.player;
         if let Some(player) = player {
             if !self.services.playback_authorized() {
@@ -1765,6 +1862,8 @@ async fn run(
     let mut socket = socket;
     shared.lock().observation.retirement = RetirementState::Connected;
     let mut p = Pump {
+        display: Default::default(),
+        artwork_state_pending: false,
         clock,
         session,
         services,
@@ -2194,6 +2293,8 @@ mod resource_tests {
                     clock: None,
                     player: None,
                     controller: None,
+                    display: Display::default(),
+                    artwork_active: false,
                     controller_dropped: 0,
                     controller_malformed: 0,
                 },
@@ -2378,7 +2479,7 @@ mod resource_tests {
     }
     #[test]
     fn player_queue_admission_charges_each_reserved_slot() {
-        let limits = DriverLimits::default();
+        let limits = State::player_limits(DriverLimits::default());
         let session = crate::sendspin::roleless_session_limits();
         let (mut low, mut high) = (1, limits.total_payload_bytes);
         while low < high {
@@ -2399,7 +2500,8 @@ mod resource_tests {
         let required = low
             + commands.capacity() * size_of::<Command>()
             + events.capacity() * size_of::<QueuedEvent>()
-            + limits.events * size_of::<Option<PlayerMetadata>>();
+            + limits.events * size_of::<Option<PlayerMetadata>>()
+            + State::DISPLAY_BYTES;
         for (allowance, admitted) in [(required - 1, false), (required, true)] {
             let limits = DriverLimits {
                 total_payload_bytes: allowance,

@@ -288,6 +288,9 @@ impl Reassembler {
         if bytes > self.limits.body_bytes || count > self.limits.fragment_count {
             return Err(MessageError::Budget);
         }
+        if (8..=11).contains(&a.id) && bytes >= 65_519 {
+            return Err(MessageError::Malformed);
+        }
         if implemented(a.id) {
             a.body.extend_from_slice(data);
         }
@@ -306,7 +309,7 @@ impl Reassembler {
     }
 }
 fn implemented(id: u8) -> bool {
-    matches!(id, 0 | 4 | 12)
+    matches!(id, 0 | 4 | 8..=12)
 }
 
 pub struct Outgoing {

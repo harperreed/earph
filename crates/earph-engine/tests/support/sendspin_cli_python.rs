@@ -139,7 +139,10 @@ fn serve(bench: &Bench, options: &[&str]) -> (Server, Player, Value) {
 pub fn the_pinned_python_server_reads_the_controller_role_and_each_command() {
     let bench = Bench::new();
     let (mut server, player, hello) = serve(&bench, &["--controller"]);
-    assert_eq!(hello["roles"], json!(["player@v1", "controller@v1"]));
+    assert_eq!(
+        hello["roles"],
+        json!(["player@v1", "controller@v1", "metadata@v1", "artwork@v1"])
+    );
     assert_eq!(server.stage("state")["available"], true);
     bench.wait("the command unmutes", |state| state["muted"] == false);
     // The pinned controller model builds the server's offer, and the pinned command model reads each command.
@@ -194,8 +197,11 @@ pub fn the_pinned_python_server_reads_the_controller_role_and_each_command() {
 pub fn the_player_plays_streams_from_the_pinned_python_server() {
     let bench = Bench::new();
     let (mut server, player, hello) = serve(&bench, &[]);
-    // Without the controller option the player declares the player role alone, as it always did.
-    assert_eq!(hello["roles"], json!(["player@v1"]));
+    // The independent peer uses only the audio role from the default display-capable hello.
+    assert_eq!(
+        hello["roles"],
+        json!(["player@v1", "metadata@v1", "artwork@v1"])
+    );
     // The player declares its state once its clock is synchronized. The pinned model applies the server's rules.
     let state = server.stage("state");
     assert_eq!(state["available"], true, "client/state carries `available`");

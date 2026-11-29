@@ -509,6 +509,13 @@ impl SendspinRuntime {
             return;
         };
         let fence = connection.fence;
+        let display = match &connection.stage {
+            Stage::Running { observer, .. } if wanted == Some(fence) && !connection.lost => {
+                observer.observation().display
+            }
+            _ => Default::default(),
+        };
+        session.observe_sendspin_display(fence, display.track, display.cover);
         if wanted == Some(fence) && !connection.lost {
             connection.forward(session);
             let upstream = connection.upstream();

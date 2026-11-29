@@ -138,6 +138,10 @@ pub struct SessionSnapshot {
     pub gain_ramp_frames: u32,
     pub active_entry_id: Option<QueueEntryId>,
     pub reserved_next_entry_id: Option<QueueEntryId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sendspin_now_playing: Option<crate::sendspin_control::SendspinNowPlaying>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sendspin_cover_id: Option<u64>,
     #[serde(flatten)]
     pub observation: PlaybackState,
 }
@@ -727,6 +731,8 @@ impl Session {
                 gain_ramp_frames: 0,
                 active_entry_id: None,
                 reserved_next_entry_id: None,
+                sendspin_now_playing: None,
+                sendspin_cover_id: None,
                 observation: PlaybackState::default(),
             },
             receipts: VecDeque::with_capacity(limits.receipts),
@@ -945,6 +951,13 @@ impl Session {
     }
     pub fn snapshot(&self) -> SessionSnapshot {
         let mut state = self.state.clone();
+        if let Some(connection) = self.displaying_sendspin() {
+            state.sendspin_now_playing = connection.track.clone();
+            state.sendspin_cover_id = connection
+                .cover
+                .as_ref()
+                .map(|_| connection.cover_generation);
+        }
         state.profile_storage_bytes = self.profile_storage_bytes();
         state.profile_worker_busy = self.profile_worker_busy();
         state
