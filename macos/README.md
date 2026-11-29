@@ -12,16 +12,22 @@ On first launch, Earph selects the Mac’s default sound output before you load 
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
 Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
-Open **Signal** during playback to see the formats the engine observes and any processing it applies.
-The panel labels calculated values and shows when the output format is unknown.
-For Music Assistant, it shows the received stream and the open output separately. [Signal window](../docs/evidence/desktop/macos-sendspin-signal-20261127/sendspin-playing.png)
+Open **Signal** to follow **Input → Processing → Output**. Each processing step appears in order.
+For Music Assistant, Input shows the format Earph receives. Output names the selected device.
+Expand **Technical details** for the original recording and device formats when available.
 
 Choose **File → Music Assistant…** in Earph Native, or open **Connect → Music Assistant** in the full operator. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
 
 Enter the Music Assistant server’s IP. For a custom Sendspin port use `IP:port`, or `[IPv6]:port`. Earph supplies the default port (8927) and path. For a first pairing, choose **Pair with Music Assistant** and enter Earph’s one-time code in Music Assistant’s player setup. Earph remembers the address when pairing succeeds. If an earlier build saved only the identity, enter the IP once and choose **Save server address**. If you removed Earph from the Music Assistant player list, reconnect with the saved pairing first. Music Assistant can recreate the player. If Music Assistant also forgot the pairing, open **More options → Pair again with this server** for a fresh code.
 
-To switch from an idle or paused local player, choose **Use paired server** and confirm. Once the Engine is ready and you have chosen an output, choose **Join the Engine’s current server**.
-Double-click a playlist row to play it, or press Space to play or pause.
+To switch from an idle or paused local player, choose **Use paired server** and confirm.
+If Earph asks to use your saved speaker, click its name. Choose **Join Music Assistant**.
+Select Earph in Music Assistant and play a track. If Earph shows **Muted in Earph**, click **Unmute** beside Volume.
+
+While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
+Click **Leave** to return to your local playlist.
+Double-click a local row to play it, or press Space to play or pause.
+To remove an entry, select its row and click **Remove track**. Its audio file stays on disk.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.
 Set `EARPH_RUNTIME` to use a different private directory.
