@@ -28,6 +28,11 @@ extension NativeSnapshot {
         return discovery["observation"]
     }
 
+    var listenerOutputName: String? {
+        let endpoint = state["output"]["endpoint"].string
+        return listenerOutputs.first { $0.matches(endpoint: endpoint) }?.name ?? endpoint
+    }
+
     var listenerOutputs: [ListenerOutput] {
         let inventory = listenerInventory
         guard inventory["kind"].string == "list", let owner = state["owner_id"].string else { return [] }

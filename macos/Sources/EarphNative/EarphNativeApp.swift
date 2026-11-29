@@ -60,10 +60,10 @@ private struct ListenerCommands: Commands {
         CommandGroup(after: .newItem) {
             Button("Open Audio Files…") { store.chooseFiles() }
                 .keyboardShortcut("o", modifiers: .command)
-                .disabled(!store.flag("queue_edit_available"))
+                .disabled(!store.flag("queue_edit_available") || store.snapshot?.hasServerQueue == true)
             Button("Open Folder…") { store.chooseFolder() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
-                .disabled(!store.flag("queue_edit_available"))
+                .disabled(!store.flag("queue_edit_available") || store.snapshot?.hasServerQueue == true)
             Divider()
             Button("Music Assistant…") { openWindow(id: "music-assistant") }
             Button("Export Diagnostic Report…") { openWindow(id: "diagnostics") }
