@@ -28,6 +28,10 @@ pub(super) enum Reason {
     Cancelled,
     Expired,
     CredentialStore,
+    StoreBusy,
+    StoreLocked,
+    StoreAmbiguous,
+    StoreInvalid,
     StoreUncertain,
     ConnectionFailed,
     PairingFailed,
@@ -46,7 +50,11 @@ impl PairError {
         let reason = match error {
             StoreError::Uncertain => Reason::StoreUncertain,
             StoreError::Cancelled => Reason::Cancelled,
-            _ => Reason::CredentialStore,
+            StoreError::Busy => Reason::StoreBusy,
+            StoreError::Locked => Reason::StoreLocked,
+            StoreError::Ambiguous => Reason::StoreAmbiguous,
+            StoreError::InvalidDocument => Reason::StoreInvalid,
+            StoreError::Missing | StoreError::Unavailable => Reason::CredentialStore,
         };
         Self::new(reason, refusal(error))
     }

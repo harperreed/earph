@@ -16,7 +16,11 @@ Open **Signal** during playback to see the formats the engine observes and any p
 The panel labels calculated values and shows when the output format is unknown.
 For Music Assistant, it shows the received stream and the open output separately. [Signal window](../docs/evidence/desktop/macos-sendspin-signal-20261127/sendspin-playing.png)
 
-Choose **File → Music Assistant…** in Earph Native to pair a server. In the full operator, open **Connect → Music Assistant**. Choose an unlocked keychain, enter the server address, and press **Pair with Music Assistant**. Open Earph’s player setup in Music Assistant and enter the six digits shown in Earph. The code works once and expires within two minutes. If it expires, choose **Pair with Music Assistant** again. Once Earph confirms the saved identity, start the Engine with that server and choose **Join configured Sendspin server**.
+Choose **File → Music Assistant…** in Earph Native, or open **Connect → Music Assistant** in the full operator. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
+
+Enter the Music Assistant server’s IP. For a custom Sendspin port use `IP:port`, or `[IPv6]:port`. Earph supplies the default port (8927) and path. For a first pairing, choose **Pair with Music Assistant** and enter Earph’s one-time code in Music Assistant’s player setup. Earph remembers the address when pairing succeeds. If an earlier build saved only the identity, enter the IP once and choose **Save server address**. If you removed Earph in Music Assistant, open **More options → Pair again with this server** to request a fresh code.
+
+To switch from an idle or paused local player, choose **Use paired server** and confirm. Once the Engine is ready and you have chosen an output, choose **Join the Engine’s current server**.
 Double-click a playlist row to play it, or press Space to play or pause.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.

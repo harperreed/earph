@@ -58,11 +58,11 @@ struct ViewPresentationTests {
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for word in ["Pair with Music Assistant", "Choose existing keychain", "Read paired servers"]
+        for word in ["Pair with Music Assistant", "Server IP"]
             where !text.localizedCaseInsensitiveContains(word) {
             throw ViewCheckFailure.message("Missing idle pairing control: \(word)")
         }
-        precondition(!text.contains("Cancel pairing"))
+        precondition(!text.contains("Cancel pairing") && !text.contains("Choose existing keychain") && !text.contains("ws://"))
         print("PASS first-time Music Assistant setup stays idle until the operator chooses Pair")
     }
 

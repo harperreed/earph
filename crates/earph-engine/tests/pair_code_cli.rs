@@ -81,3 +81,51 @@ fn setup_refuses_a_shared_runtime_before_initializing_credentials() {
         json!({"event":"failed","reason":"invalid_request"})
     );
 }
+
+#[test]
+fn desktop_can_distinguish_a_busy_store_from_a_locked_keychain() {
+    use rustix::fs::{FlockOperation, flock};
+    use std::{
+        fs,
+        os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    };
+
+    let root = std::env::temp_dir().join(format!("earph-busy-pair-{}", std::process::id()));
+    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    let lock = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(root.join("sendspin-credentials.lock"))
+        .unwrap();
+    flock(&lock, FlockOperation::NonBlockingLockExclusive).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_earph"))
+        .arg("--runtime")
+        .arg(&root)
+        .arg("--credential-store")
+        .arg(root.join("synthetic-store"))
+        .args([
+            "--credential-helper",
+            env!("CARGO_BIN_EXE_earph"),
+            "sendspin",
+            "pair-code",
+            "--json",
+            "--server",
+            "ws://192.168.1.2:8927/sendspin",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let keep_input = child.stdin.take().unwrap();
+    let result = child.wait_with_output().unwrap();
+    drop(keep_input);
+    drop(lock);
+    fs::remove_dir_all(root).unwrap();
+    assert!(!result.status.success() && result.stderr.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&result.stdout).unwrap(),
+        json!({"event":"failed","reason":"store_busy"})
+    );
+}

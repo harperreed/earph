@@ -6,6 +6,7 @@ import SwiftUI
 struct ConnectView: View {
     @ObservedObject var store: ControllerStore
     let actions: NativeActions
+    @State private var showMusicAssistant = false
     @State private var confirmShutdown = false
     @State private var shutdownBasis: NativeSnapshot?
     var body: some View {
@@ -29,7 +30,9 @@ struct ConnectView: View {
                     ExactObservation("Host observation", value: actions.value("host"))
                 }
             }
-            PairedServerSetup(store: store, actions: actions)
+            DisclosureGroup("Music Assistant setup", isExpanded: $showMusicAssistant) {
+                if showMusicAssistant { PairedServerSetup(store: store, actions: actions) }
+            }
             Section("Shared Engine") {
                 Button("Stop Engine and Quit…") { shutdownBasis = actions.snapshot; confirmShutdown = true }.disabled(!actions.flag("connected"))
             }

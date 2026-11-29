@@ -162,12 +162,26 @@ impl Attempt {
                     "expired" => EXPIRED,
                     "cancelled" => "Pairing was canceled.",
                     "invalid_request" => "Check the runtime directory, keyring and server address.",
-                    "credential_store" => "Unlock the selected credential store and try again.",
+                    "store_busy" => {
+                        "Another Earph operation is using the credential store. Stop any active Sendspin session or pairing attempt, then try again."
+                    }
+                    "store_locked" => {
+                        "Earph could not access the saved identity. Check that the credential store is unlocked and allows Earph to read it."
+                    }
+                    "store_ambiguous" => {
+                        "The credential store contains multiple Earph identities. Choose the store used for the original pairing."
+                    }
+                    "store_invalid" => {
+                        "Earph could not read the saved identity. Pairing stopped before replacing it."
+                    }
+                    "credential_store" => {
+                        "Earph could not open the credential store. Check that it is available, then try again."
+                    }
                     "store_uncertain" => {
                         "Earph could not confirm the saved identity. Read paired servers before trying again."
                     }
                     "pairing_failed" => {
-                        "Music Assistant could not verify the code. Pair again to get a new code."
+                        "Pairing ended before Music Assistant confirmed the code. Open player setup in Music Assistant and try again."
                     }
                     "connection_failed" => {
                         "Could not reach Music Assistant. Check the server address and its Sendspin settings."

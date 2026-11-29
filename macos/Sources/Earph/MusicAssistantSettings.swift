@@ -1,0 +1,72 @@
+// ABOUTME: Builds a Sendspin endpoint from a numeric address and an optional port.
+// ABOUTME: Remembers public routes separately from the credentials held by macOS.
+import Foundation
+import Network
+
+struct ServerAddress {
+    let input: String
+    let endpoint: String
+
+    init?(_ text: String) {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.contains("%") else { return nil }
+        var host = input
+        var portText: Substring?
+        if input.hasPrefix("[") {
+            guard let end = input.firstIndex(of: "]") else { return nil }
+            host = String(input[input.index(after: input.startIndex)..<end])
+            guard IPv6Address(host) != nil else { return nil }
+            let suffix = input[input.index(after: end)...]
+            if !suffix.isEmpty {
+                guard suffix.first == ":" else { return nil }
+                portText = suffix.dropFirst()
+            }
+        } else if input.filter({ $0 == ":" }).count == 1, let colon = input.firstIndex(of: ":") {
+            host = String(input[..<colon])
+            portText = input[input.index(after: colon)...]
+        }
+        let port: UInt16
+        if let portText {
+            guard !portText.isEmpty, portText.utf8.allSatisfy({ (48...57).contains($0) }),
+                  let number = UInt16(portText), number > 0 else { return nil }
+            port = number
+        } else {
+            port = 8927
+        }
+        let authority: String
+        if IPv4Address(host) != nil { authority = host }
+        else if IPv6Address(host) != nil { authority = "[\(host)]" }
+        else { return nil }
+        self.input = input
+        endpoint = "ws://\(authority):\(port)/sendspin"
+    }
+}
+
+struct MusicAssistantSettings {
+    var defaults = UserDefaults.standard
+
+    func keychain(for runtime: String) -> String {
+        let paths = defaults.dictionary(forKey: "MusicAssistantKeychains") as? [String: String]
+        return paths?[runtime] ?? FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Keychains/login.keychain-db").path
+    }
+
+    func useKeychain(_ path: String, runtime: String) {
+        var paths = defaults.dictionary(forKey: "MusicAssistantKeychains") as? [String: String] ?? [:]
+        paths[runtime] = path
+        defaults.set(paths, forKey: "MusicAssistantKeychains")
+    }
+
+    private typealias Routes = [String: [String: [String: String]]]
+    private var routes: Routes { defaults.dictionary(forKey: "MusicAssistantRoutes") as? Routes ?? [:] }
+
+    func address(runtime: String, keychain: String, identity: String) -> String? {
+        routes[runtime]?[keychain]?[identity]
+    }
+
+    func save(_ address: ServerAddress, runtime: String, keychain: String, identity: String) {
+        var updated = routes
+        updated[runtime, default: [:]][keychain, default: [:]][identity] = address.input
+        defaults.set(updated, forKey: "MusicAssistantRoutes")
+    }
+}

@@ -134,6 +134,11 @@ run architecture file "$output/products/$product" "$output/products/earph-engine
 shasum -a 256 "$output"/products/* "$output"/generated/* "$output"/bridge/* > "$output/product.hashes"
 shasum -a 256 Cargo.toml Cargo.lock "${view_sources[@]}" "$entry" scripts/build-macos-desktop scripts/macos-deployment-target.sh > "$output/source.hashes"
 printf '%s\n' "$CARGO_TARGET_DIR" > "$output/cargo-target.txt"
+if $check; then
+  run music-assistant-settings-build compile_swift -parse-as-library -warnings-as-errors \
+    macos/Sources/Earph/MusicAssistantSettings.swift macos/Tests/MusicAssistantSettingsTests.swift -o "$output/music-assistant-settings-test"
+  run music-assistant-settings "$output/music-assistant-settings-test"
+fi
 if $check && $listener; then
   mkdir "$output/tests"
   test_parent=$(mktemp -d /private/tmp/earph-listener.XXXXXX)
@@ -141,11 +146,13 @@ if $check && $listener; then
   run ListenerTimeline-build compile_swift -parse-as-library -warnings-as-errors \
     macos/Sources/Earph/Presentation.swift macos/Sources/EarphNative/PlaybackTimeline.swift \
     macos/Tests/ListenerTimelineTests.swift -o "$output/tests/ListenerTimeline"
-  for scenario in ListenerActions ListenerView ListenerPlayback ListenerSignal; do
+  for scenario in ListenerActions ListenerView ListenerPlayback ListenerSignal PairedAddressForm; do
     run "$scenario-build" compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
       "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift "macos/Tests/${scenario}Tests.swift" \
       -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/$scenario"
   done
+  run paired-address-form node scripts/paired-desktop/qualify.mjs --macos-window \
+    "$output/products/earph-engine" "$output/products/earph-credential-helper" "$output/tests/PairedAddressForm"
   run listener-timeline "$output/tests/ListenerTimeline"
   run listener-actions "$output/tests/ListenerActions" "$test_parent/actions" "$output/products/earph-engine"
   run listener-view "$output/tests/ListenerView" "$output/tests"
