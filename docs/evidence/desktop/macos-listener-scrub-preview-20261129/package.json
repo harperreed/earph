@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-11-29T04:59:54.291620+00:00",
+  "product_commit": "a5e31edee44352b75e4c98c7dcb05724569ccec9",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60638957,
+    "sha256": "ac8669fe56bec287fbdb37c40b1b57c9dc37a2883dcce0baf680f786ebc66255",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-ac8669fe.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "8cd4c940553f07b31436d1e06834453b46833544a304e783593bfe42211186d6",
+      "earph-credential-helper": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943",
+      "earph-engine": "4ce0f369b8c72a4ddff0957453c1e5fba46c1b79345eb043895b1697fba175d5",
+      "earph-native": "238f6f1e553a7220f7d06629b34c11ce5e25c3a99fda698d7b9c2bf3c027f7f9"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS first-time Music Assistant setup stays idle until the operator chooses Pair",
+    "paired_form": [
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS reopened the Music Assistant form and restored the matching paired address without typing"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "a5e31edee44352b75e4c98c7dcb05724569ccec9",
+      "inventory_sha256": "2568dccbd33ceb23f3f21588b1b6fe104f9c63e0aaca31981618cc12cca297e0",
+      "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    }
+  }
+}
