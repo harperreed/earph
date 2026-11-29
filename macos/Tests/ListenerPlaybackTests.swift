@@ -86,6 +86,78 @@ struct ListenerPlaybackTests {
         throw DraftError.invalid("Missing visible control \(label) in \(lines.map(\.string)).")
     }
 
+    @MainActor static func scrub(_ window: NSWindow, store: ControllerStore, entry: JSONValue,
+                                 to fraction: CGFloat, drag: Bool) throws {
+        guard let view = window.contentView, let snapshot = store.snapshot,
+              let timeline = PlaybackTimeline(snapshot), let total = snapshot.root["flags"]["seek_bounds"]["total_frames"].uint else {
+            throw DraftError.invalid("The playing track must expose seek bounds.")
+        }
+        func textBoxes() throws -> [(text: String, box: CGRect)] {
+            try recognizedText(in: view).compactMap { line in
+                let text = line.string
+                guard let box = try line.boundingBox(for: text.startIndex..<text.endIndex)?.boundingBox else { return nil }
+                return (text, box)
+            }
+        }
+        let lines = try textBoxes()
+        // The timeline sits above the playlist, which also displays this track's duration.
+        let labels = lines.filter { $0.text.contains(timeline.duration) }.map(\.box)
+        guard let duration = labels.max(by: { $0.midY < $1.midY }) else {
+            throw DraftError.invalid("The listener did not show the track duration.")
+        }
+        let left = lines.first(where: { line in
+            abs(line.box.midY - duration.midY) < 0.015 && line.box.maxX < duration.minX
+        })?.box.maxX ?? 0.075
+        func point(_ value: CGFloat) -> NSPoint {
+            let x = (left + (duration.minX - left) * value) * view.bounds.width
+            let y = (view.isFlipped ? 1 - duration.midY : duration.midY) * view.bounds.height
+            return view.convert(NSPoint(x: x, y: y), to: nil)
+        }
+        let target = point(fraction)
+        if drag {
+            func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                     context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) else {
+                    throw DraftError.invalid("Could not create the playback slider gesture.")
+                }
+                return event
+            }
+            let down = try event(.leftMouseDown, at: point(timeline.fraction ?? 0))
+            let move = try event(.leftMouseDragged, at: target)
+            // Deliver each event to this window. Let engine polls run while the thumb is held.
+            window.sendEvent(down)
+            window.sendEvent(move)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            window.sendEvent(try event(.leftMouseUp, at: target))
+        } else {
+            try clickOwnedWindow(window, at: target)
+        }
+        let expected = UInt64(Double(total) * fraction)
+        let tolerance = total / 9
+        func near(_ frames: UInt64?) -> Bool {
+            guard let frames else { return false }
+            return frames >= expected - tolerance && frames <= expected + tolerance
+        }
+        let after = try wait(store, "scrub to the selected part of the track") { current in
+            !current.flag("queue_stale") && current.flag("control_edit_available")
+                && current.state["session_id"] == snapshot.state["session_id"]
+                && current.state["transport"] == snapshot.state["transport"]
+                && near(current.state["playback"]["source_position_frames"].uint)
+                && current.root["receipts"].array.contains {
+                    $0["method"].string == "transport.seek_entry" && $0["presentation"].string == "applied"
+                        && $0["command"]["entry_id"] == entry && near($0["command"]["position"]["pcm_frames"].uint)
+                }
+        }
+        guard let position = PlaybackTimeline(after, display: store.displayedQueue)?.elapsed else {
+            throw DraftError.invalid("The elapsed time stayed unavailable after scrubbing.")
+        }
+        let visible = try textBoxes()
+        guard visible.contains(where: { $0.text.contains(position) && $0.box.maxX < duration.minX }) else {
+            throw DraftError.invalid("The native playback slider did not show its new position.")
+        }
+    }
+
     @MainActor static func saveImage(of view: NSView, to url: URL) throws {
         let pixels = try ownedWindowPixels(in: view)
         guard let png = NSBitmapImageRep(cgImage: pixels).representation(using: .png, properties: [:]) else {
@@ -195,21 +267,12 @@ struct ListenerPlaybackTests {
                                                               "ramp_frames": .uint(ramp)]) else {
                 throw DraftError.invalid("Could not adjust the virtual output volume.")
             }
-            let afterVolume = try wait(store, "volume") { snapshot in
+            _ = try wait(store, "volume") { snapshot in
                 PlaybackVolume(snapshot: snapshot).decibels == -42.5 && !snapshot.flag("queue_stale")
                     && snapshot.flag("control_edit_available") && PlaybackTimeline(snapshot) != nil
             }
-            guard let seek = PlaybackTimeline(afterVolume)?.seekCommand(at: 0.25),
-                  seek["position_frames"].uint == 384_000,
-                  store.send("control_edit", fields: ["command": seek], captured: afterVolume) else { throw DraftError.invalid("The listener could not submit the seek.") }
-            _ = try wait(store, "seek receipt") { state in
-                state.root["receipts"].array.contains {
-                    $0["method"].string == "transport.seek_entry" && $0["presentation"].string == "applied"
-                        && $0["command"]["entry_id"] == entries[0]
-                        && $0["command"]["position"]["pcm_frames"] == seek["position_frames"]
-                }
-                    && state.flag("control_edit_available")
-            }
+            try scrub(window, store: store, entry: entries[0], to: 0.26, drag: false)
+            try scrub(window, store: store, entry: entries[0], to: 0.46, drag: true)
             _ = try wait(store, "refreshed playing playlist") {
                 !$0.flag("queue_stale") && $0.root["queue"]["entries"].array.count == 2
                     && $0.flag("play_local_available") && PlaybackTimeline($0) != nil
@@ -228,6 +291,7 @@ struct ListenerPlaybackTests {
                     $0.unconfirmedPause == nil && $0.state["transport"].string == "paused" && $0.flag("play_local_available")
                 }
             }
+            try scrub(window, store: store, entry: entries[0], to: 0.70, drag: true)
             try press("Play", in: window)
             _ = try wait(store, "resume") { $0.state["transport"].string == "playing" && !$0.state["muted"].bool && $0.flag("play_local_available") && !$0.flag("queue_stale") }
             try press("Pause", in: window, nextToLabel: true)
