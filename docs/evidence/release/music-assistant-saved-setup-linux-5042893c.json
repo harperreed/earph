@@ -1,0 +1,76 @@
+{
+  "source_commit": "5042893cb688f560b5ef963150e26791a2d31128",
+  "source_dirty": false,
+  "scope": "Linux workspace and isolated installer checks for the native Music Assistant setup update. Linux validates the engine, network pairing and cross-platform client. Separate macOS recipient tests cover SwiftUI setup.",
+  "command": "scripts/check --skip-installer-interruptions",
+  "command_exit": 0,
+  "started_utc": "2026-11-29T04:12:19Z",
+  "finished_utc": "2026-11-29T04:34:10Z",
+  "original_log_sha256": "660c1843b519369d0b424cc750410251caf8ac4c39174fa215adad3a5280760f",
+  "cargo_lock_sha256": "0ee7f5a0e327d4f57a93264b758091677be3369f4cfba9a0c8fc6acb0024378a",
+  "workspace": {
+    "format": "pass",
+    "clippy": "pass",
+    "engine_and_cli_build": "pass",
+    "failed_targets": [],
+    "libtest_summaries": 216,
+    "libtest_summarized_passed": 2481,
+    "libtest_summarized_failed": 0,
+    "libtest_summarized_ignored": 32,
+    "custom_cases_entered": {
+      "sendspin_cli": 26,
+      "sendspin_owner": 20
+    }
+  },
+  "repository_checks": {
+    "catalog": {
+      "deferred": 10,
+      "requirements": 69,
+      "scenarios": 50
+    },
+    "index": {
+      "links": 1200,
+      "records": 468,
+      "status": "pass"
+    },
+    "dependency": {
+      "status": "pass"
+    },
+    "sbom": {
+      "status": "pass"
+    }
+  },
+  "installer_interruptions": {
+    "environment": "Each test ran in a fresh diskless Linux KVM guest without network or sound devices.",
+    "executable_sha256": "baeca429b1ac3762443c5336cec7991fd90658ff99dc0b76d82051b63b6a2aaf",
+    "tests": {
+      "killed_changes_recover_across_every_phase": {
+        "status": "pass",
+        "elapsed_seconds": 14.27,
+        "serial_sha256": "c39af896731abbcac3daaea1df0da2a1fa44b85e3ac3231ccfe96bf54fd708f4"
+      },
+      "recovery_killed_at_every_step_finishes_on_the_next_run": {
+        "status": "pass",
+        "elapsed_seconds": 32.61,
+        "serial_sha256": "20a2b142eb1465dc5da9a5d299ab3cf2a5c6a1fa0e7fd2743407ff7109343910"
+      }
+    }
+  },
+  "network_setup_cases": {
+    "first_launch_reads_an_empty_paired_catalog_without_an_error": "ignored",
+    "desktop_can_distinguish_a_busy_store_from_a_locked_keychain": "pass",
+    "pairing_code_reports_input_errors_and_cancellation_without_opening_the_store": "pass",
+    "opening_pairing_setup_keeps_the_code_off_until_explicit_pairing": "pass",
+    "admitted_replacement_pairing_can_write_only_the_current_candidate": "pass"
+  },
+  "private_native_store": {
+    "fixture": "scripts/paired-desktop/qualify.mjs",
+    "cases": [
+      "first_launch_reads_an_empty_paired_catalog_without_an_error",
+      "use_a_stored_server_from_the_local_engine_window"
+    ],
+    "status": "pass",
+    "same_test_binary": true,
+    "log_sha256": "0f4028ad93a10fd06e1a8340ca0d2a7f15b01c740586a498281e3ffc3c1477c4"
+  }
+}
