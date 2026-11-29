@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-29",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "source_commit": "5042893cb688f560b5ef963150e26791a2d31128",
+  "requirement_ids": [
+    "CTL-03"
+  ],
+  "acceptance_ids": [
+    "AC-37"
+  ],
+  "server": "Music Assistant 2.10.12",
+  "client": "Linux CLI and engine with the native Linux credential helper, private Secret Service and virtual ALSA output.",
+  "product_sha256": {
+    "earph": "9dea15d83c69ef10d6833f78e89ace8e41ca3994466fe451050629fcad28584e",
+    "earph-engine": "f1c6c8912aa260a0eab4c27ef5d0f43e0b54af7dc60125405a043d9268acba1e",
+    "earph-credential-helper": "4ee8106b2dd0e378d1fd4e32bef2ee5c74853c1e8c8057c6aca8eb44f5f57b59"
+  },
+  "cases": {
+    "remove": {
+      "normal_remove_left_server_record": true,
+      "server_record_before_retry": true,
+      "client_retained_same_item": true,
+      "successful_code_pairings": 1,
+      "normal_connect_restored_same_authenticated_player": true,
+      "client_events_sha256": "750c5a93cd766beb78e69a6ac238bd5779082d3733aa9d840a74083e52b9734d",
+      "server_events_sha256": "3f2ee3551527446f15755bb77bce8e4486fa6de60f92939dc5b121fc6b0e8569",
+      "repeated_pair_attempt": {
+        "event": "failed",
+        "reason": "pairing_failed",
+        "displayed_code": false
+      }
+    },
+    "forget": {
+      "normal_remove_left_server_record": true,
+      "server_record_before_retry": false,
+      "client_retained_same_item": true,
+      "successful_code_pairings": 2,
+      "normal_connect_restored_same_authenticated_player": true,
+      "client_events_sha256": "47dc513edfd805fa903e6fa31437c3a1aa96dad494edb99300e8ef0f1fe85e07",
+      "server_events_sha256": "198a2a5b99a91576eebbc564078728cac7cfd9dea93b79ae67f62c9043306704"
+    }
+  },
+  "limits": [
+    "The second case deliberately removes only the server pairing record after the ordinary remove operation.",
+    "No listener address, macOS login keychain or real server was used."
+  ]
+}
