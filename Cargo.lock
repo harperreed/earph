@@ -1299,6 +1299,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "image",
  "libc",
  "nix",
  "quick-xml",
