@@ -107,7 +107,11 @@ fn player_support_cannot_exceed_retained_event_capacity() {
 }
 #[test]
 fn player_metadata_fits_the_existing_total_payload_ceiling() {
-    let defaults = DriverLimits::default();
+    // Give both profiles the same small producer allowance so only player storage differs.
+    let defaults = DriverLimits {
+        producer_bytes: 1024,
+        ..DriverLimits::default()
+    };
     let mut low = 1;
     let mut high = defaults.total_payload_bytes;
     while low < high {
