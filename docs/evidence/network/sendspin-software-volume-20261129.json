@@ -1,0 +1,66 @@
+{
+  "source_commit": "5042893cb688f560b5ef963150e26791a2d31128",
+  "product": "Linux Earph Sendspin player, ALSA software output",
+  "server": "Music Assistant 2.10.12, aiosendspin 10.2.1",
+  "method": [
+    "Pair a fresh isolated client. Play a generated track through the real Music Assistant queue.",
+    "Set local software gain to −36 dB. Mute locally. Raise gain to −12 dB while the queue plays.",
+    "Unmute locally. Call Music Assistant player_queues.pause. Wait for the queue to settle.",
+    "Set local software gain to −36 dB, then raise it to −12 dB. Read the owner and the server after each change."
+  ],
+  "control": "Earph owner volume.set, zero ramp frames. Every gain change returned applied.",
+  "playing_with_explicit_mute": {
+    "before": {
+      "earph_gain_db": -36.0,
+      "earph_muted": true,
+      "earph_transport": "playing",
+      "ma_queue": "playing",
+      "ma_player": "playing",
+      "earph_submitted_frames": 101543,
+      "capture_bytes": 417692
+    },
+    "after": {
+      "earph_gain_db": -12.0,
+      "earph_muted": true,
+      "earph_transport": "playing",
+      "ma_queue": "playing",
+      "ma_player": "playing",
+      "earph_submitted_frames": 153143,
+      "capture_bytes": 628412
+    },
+    "intervening_bytes": 210720,
+    "nonzero_bytes": 0
+  },
+  "after_server_pause": {
+    "before": {
+      "earph_gain_db": -36.0,
+      "earph_muted": false,
+      "earph_transport": "buffering",
+      "ma_queue": "idle",
+      "ma_player": "idle",
+      "earph_submitted_frames": 167543,
+      "capture_bytes": 670172
+    },
+    "after": {
+      "earph_gain_db": -12.0,
+      "earph_muted": false,
+      "earph_transport": "buffering",
+      "ma_queue": "idle",
+      "ma_player": "idle",
+      "earph_submitted_frames": 167543,
+      "capture_bytes": 670172
+    },
+    "server_sent_stream_end": true
+  },
+  "scope": "The server reports Idle after Pause on this player. The captured bytes measure the private software output. No Mac, physical device, system mixer or GUI volume control took part.",
+  "fixture": {
+    "source": "docs/evidence/network/queue-authority-replay-20261128",
+    "operator_sha256": "60f08506262903caa43e481b3b24f728a2dee2903be2bc5748670d4ec6829167",
+    "server_driver_sha256": "6f3d2e2e6620c084a90acf85c21d2c40b27f183e21dae476df36061863f5a7f2"
+  },
+  "verified_log_sha256": {
+    "owner_events": "2264bd403ff276df16a5c2dd337744871e482e38151b1af09d14bb4411a3985c",
+    "server_events": "fb39109c1a7480b97e720423369c9012fa58fb2dbd707ec019dfbfa4272f1863",
+    "pcm_capture": "25e039904893cf3906734ad39a5709a8374f1b5acf1a16beb3ae173e4a1b060e"
+  }
+}
