@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T06:04:27.639Z",
-  "headline": "Earph shows the song Music Assistant is playing.",
+  "updated_at": "2026-11-30T03:48:54.602Z",
+  "headline": "Earph helps you reconnect when Keychain blocks a saved pairing.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Recover a saved Mac pairing",
+      "detail": "On a private Mac Keychain, Retry restored the saved server address after unlocking. A changed helper showed the access button. An empty Keychain offered first-time pairing."
+    },
     {
       "title": "Linux passed the main branch check",
       "detail": "Local main passed scripts/check --skip-installer-interruptions with Rust 1.98.1. The run excluded two installer interruption tests. Commit 0ddb54ad changed only a test to compare equal producer allocations."
@@ -1087,59 +1091,59 @@
     },
     {
       "title": "Current native SRC procedure outcomes",
-      "detail": "Historical report before target loss: Linux release 7594910 retains its selected-client pass, and historical Mac release 29a50dd retains its distinct receipt. Root now independently verified the sole PR-source 98244f0d Mac signal: 24,000 accepted source frames, 26,313 generated/producer-ring frames, one unmute, zero resources/faults/cleanup, owner exit 0/fresh absence, and unchanged source/settings/FIR. The old debug 2396efb failure remains failed with unknown cause. These source-bound results do not qualify the new backend correction or callback/DAC/audibility/CPU behavior."
+      "detail": "Before target loss: Linux release 7594910 retains its selected-client pass, and historical Mac release 29a50dd retains its distinct receipt. Root now independently verified the sole PR-source 98244f0d Mac signal: 24,000 accepted source frames, 26,313 generated/producer-ring frames, one unmute, zero resources/faults/cleanup, owner exit 0/fresh absence, and unchanged source/settings/FIR. The old debug 2396efb failure remains failed with unknown cause. These source-bound results do not qualify the new backend correction or callback/DAC/audibility/CPU behavior."
     },
     {
       "title": "Profiles Task 1 pure model and resolver",
-      "detail": "Historical report before target loss: Pinned source 798 retains verified muted software association/resolution/application/checkpoint/restart proof with zero SDK writes/starts/accepted frames. Source-fecf separately qualifies current device properties only. Both sanitized proofs are now committed after source/privacy/hash review. Neither qualifies the newer Profiles/DSP WIP, fixed/full T12, positive-count profile playback, or full Mac desktop behavior."
+      "detail": "Before target loss: Pinned source 798 retains verified muted software association/resolution/application/checkpoint/restart proof with zero SDK writes/starts/accepted frames. Source-fecf separately qualifies current device properties only. Both sanitized proofs are now committed after source/privacy/hash review. Neither qualifies the newer Profiles/DSP WIP, fixed/full T12, positive-count profile playback, or full Mac desktop behavior."
     },
     {
       "title": "Mac first-cause diagnostics integrated",
-      "detail": "Historical report before target loss: First-cause diagnostics are integrated, preserving the reviewed dirty-precommit SDK receipt and its zero-signal boundary. Clean release 29a50dd adds 26 release first-fault tests and a separate successful selected signal with zero fault records. Neither result establishes the cause of the historical debug failure."
+      "detail": "Before target loss: First-cause diagnostics are integrated, preserving the reviewed dirty-precommit SDK receipt and its zero-signal boundary. Clean release 29a50dd adds 26 release first-fault tests and a separate successful selected signal with zero fault records. Neither result establishes the cause of the historical debug failure."
     },
     {
       "title": "Clean Mac release SRC/FIR/PEQ acceptance",
-      "detail": "Historical report before target loss: Root verified clean 29a50dd with one quiet half-second owned signal, master −44 dB, independent cap −40 dB, and 960-frame ramp. Accepted source 24,000, generated output 26,313, producer-ring writes 26,313; zero saturation, fault, or cleanup records. Terminal idle/muted, actual owner exit 0, graph resident/pending zero, and pinned endpoint/source/FIR unchanged. The signal guard was consumed with no retry. Callback consumption, physical acceptance, DAC/acoustics, running hold, and whole-worker deadlines remain unqualified."
+      "detail": "Before target loss: Root verified clean 29a50dd with one quiet half-second owned signal, master −44 dB, independent cap −40 dB, and 960-frame ramp. Accepted source 24,000, generated output 26,313, producer-ring writes 26,313; zero saturation, fault, or cleanup records. Terminal idle/muted, actual owner exit 0, graph resident/pending zero, and pinned endpoint/source/FIR unchanged. The signal guard was consumed with no retry. Callback consumption, physical acceptance, DAC/acoustics, running hold, and whole-worker deadlines remain unqualified."
     },
     {
       "title": "Correction imports frozen-v2 qualification",
-      "detail": "Historical report before target loss: Correction imports 296b4c5 retain their separate Linux 675/4, independent review, scoped Mac owner/filesystem cases, and 331 raw-artifact verification. Earlier merge conflicts and duplicate-test corrections remain preserved. Later package integration d449f93 now passes canonical 783 locally; its complete platform and workflow qualification remains open."
+      "detail": "Before target loss: Correction imports 296b4c5 retain their separate Linux 675/4, independent review, scoped Mac owner/filesystem cases, and 331 raw-artifact verification. Earlier merge conflicts and duplicate-test corrections remain preserved. Later package integration d449f93 now passes canonical 783 locally; its complete platform and workflow qualification remains open."
     },
     {
       "title": "FFI foundation with real Kotlin and Swift consumers",
-      "detail": "Historical report before target loss: The historical FFI foundation retains Rust 651/4 and actual Kotlin/Swift each ten exact CLI comparisons plus four typed local failures. The owner survives handle release and exits 0; initial default-JNA cleanup uncertainty remains disclosed. Historical integration a4bb42a retains Linux 710/4 in its source scope. Later Kotlin/Swift gates have their own immutable-source proof; complete desktop workflows remain unfinished."
+      "detail": "Before target loss: The historical FFI foundation retains Rust 651/4 and actual Kotlin/Swift each ten exact CLI comparisons plus four typed local failures. The owner survives handle release and exits 0; initial default-JNA cleanup uncertainty remains disclosed. Historical integration a4bb42a retains Linux 710/4 in its source scope. Later Kotlin/Swift gates have their own immutable-source proof; complete desktop workflows remain unfinished."
     },
     {
       "title": "Focused PR #3 correction checkpoints",
-      "detail": "Historical report before target loss: PR #3 merged remotely as a859fd6b after root independently verified current 7aebf6aa candidate c8adaf8698f7. Fresh API reads verify merge commit and remote main. The source branch remains 7aebf6aa and was not deleted. Linux 737/0/5, selected Mac 153/0/0, offline rendering, and muted backend two activations/six boundaries pass in scope. Local main fast-forward succeeded; fresh clean verification follows. No new signal occurred."
+      "detail": "Before target loss: PR #3 merged remotely as a859fd6b after root independently verified current 7aebf6aa candidate c8adaf8698f7. Fresh API reads verify merge commit and remote main. The source branch remains 7aebf6aa and was not deleted. Linux 737/0/5, selected Mac 153/0/0, offline rendering, and muted backend two activations/six boundaries pass in scope. Local main fast-forward succeeded; fresh clean verification follows. No new signal occurred."
     },
     {
       "title": "Mac owner-lock gate without output",
-      "detail": "Historical report before target loss: Independent source review, actual Mac owner-lock gate, and root verification pass: 12 owner plus ten profile tests, none ignored, with strict Engine Clippy. No device, output, or signal was used. A separate older frozen native-startup gate passes 13 tests; its denied start recorded zero callbacks and unchanged settings. These remain separate evidence scopes."
+      "detail": "Before target loss: Independent source review, actual Mac owner-lock gate, and root verification pass: 12 owner plus ten profile tests, none ignored, with strict Engine Clippy. No device, output, or signal was used. A separate older frozen native-startup gate passes 13 tests; its denied start recorded zero callbacks and unchanged settings. These remain separate evidence scopes."
     },
     {
       "title": "Manual application reviewed software checkpoint",
-      "detail": "Historical report before target loss: Local commit dea1e08 passes Linux 722 tests / four ignored. Root verified 503 Mac artifacts covering three muted owner lifecycles, zero writes, and unchanged settings. Reviewed consent/checkpoint/restart behavior remains preserved. Integration with later PR #3 corrections is pending; the muted gate does not qualify native signal output."
+      "detail": "Before target loss: Local commit dea1e08 passes Linux 722 tests / four ignored. Root verified 503 Mac artifacts covering three muted owner lifecycles, zero writes, and unchanged settings. Reviewed consent/checkpoint/restart behavior remains preserved. Integration with later PR #3 corrections is pending; the muted gate does not qualify native signal output."
     },
     {
       "title": "Desktop accessibility probes and client model start",
-      "detail": "Historical report before target loss: Earlier GUI checkpoint b58549bb retains canonical 768, package 54, and its scoped native pass. The later GUI merge was committed and has its own native009 evidence. All six earlier failed native attempts remain retained. GUI/consumer exits and fresh engine absence are source-scoped; the engine numeric exit remains unknown. Later Start API and Signal Path work require their own qualification."
+      "detail": "Before target loss: Earlier GUI checkpoint b58549bb retains canonical 768, package 54, and its scoped native pass. The later GUI merge was committed and has its own native009 evidence. All six earlier failed native attempts remain retained. GUI/consumer exits and fresh engine absence are source-scoped; the engine numeric exit remains unknown. Later Start API and Signal Path work require their own qualification."
     },
     {
       "title": "Pure package contract saved locally",
-      "detail": "Historical report before target loss: The reviewed contract and saved owner unit retain their source verification and scoped tests. Package integration d449f93 is now clean and local with canonical 783 passed. It is an integration checkpoint, not full Task 4/T12, Mac, associations, or release completion."
+      "detail": "Before target loss: The reviewed contract and saved owner unit retain their source verification and scoped tests. Package integration d449f93 is now clean and local with canonical 783 passed. It is an integration checkpoint, not full Task 4/T12, Mac, associations, or release completion."
     },
     {
       "title": "License-provider integration checkpoint",
-      "detail": "Historical report before target loss: The saved GUI dependency checkpoint retains canonical 753/0/4, 55 strict providers, and earlier isolated binding checks. Root preserved verbatim upstream license whitespace, with handwritten check exit 0 and canonical dependency check exit 0. The new merge retains existing provenance/features and adds only signal-hook 0.4.6. The original dispatch notice and Apple SDK release audit remain open; no complete release audit is claimed."
+      "detail": "Before target loss: The saved GUI dependency checkpoint retains canonical 753/0/4, 55 strict providers, and earlier isolated binding checks. Root preserved verbatim upstream license whitespace, with handwritten check exit 0 and canonical dependency check exit 0. The new merge retains existing provenance/features and adds only signal-hook 0.4.6. The original dispatch notice and Apple SDK release audit remain open; no complete release audit is claimed."
     },
     {
       "title": "Approved archived worktree cleanup completed",
-      "detail": "Historical report before target loss: Doctor Biz approved exactly two archived worktree removals. Both normal removals exited 0. Root independently verified their absence and retained refs: 42 registrations remain, all 53 branches and both full private archives are retained, and every other registration is unchanged. No broader deletion is implied."
+      "detail": "Before target loss: Doctor Biz approved exactly two archived worktree removals. Both normal removals exited 0. Root independently verified their absence and retained refs: 42 registrations remain, all 53 branches and both full private archives are retained, and every other registration is unchanged. No broader deletion is implied."
     },
     {
       "title": "Frozen Mac clean-release capsule tooling checkpoint",
-      "detail": "Historical report before target loss: Root final verifier exits 0 for the final packet: 623 logical members, 49 metadata companions, and the manifest total 673 members. All 545 held logical members and 49 companions remain unchanged. Source 98244f0d, 1,568 source files, 19 binaries, and recorded settings match. The packet includes the targeted 20-row/153-test release checks, offline/muted results, and the separately authorized sole signal. Callback/DAC/audibility/CPU remain outside that proof."
+      "detail": "Before target loss: Root final verifier exits 0 for the final packet: 623 logical members, 49 metadata companions, and the manifest total 673 members. All 545 held logical members and 49 companions remain unchanged. Source 98244f0d, 1,568 source files, 19 binaries, and recorded settings match. The packet includes the targeted 20-row/153-test release checks, offline/muted results, and the separately authorized sole signal. Callback/DAC/audibility/CPU remain outside that proof."
     },
     {
       "title": "Fresh targeted Mac release-driver checkpoint",
