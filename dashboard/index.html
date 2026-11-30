@@ -33,7 +33,7 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-63b185b8.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-ddb6ca51.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized. <a href="/p/earph-progress/@files/Earph-Mac-volume-dark-85b13a96.png" target="_blank" rel="noopener">View the compact Mac player</a></small></p>
       <section id="listening-comparison" aria-labelledby="listening-title">
         <h2 id="listening-title">Compare the two recordings</h2>
@@ -51,7 +51,7 @@
             <a href="@files/Earph-listen-B-85813176.wav" download>Download WAV B</a>
           </div>
         </div>
-        <details><summary>How the recordings were made</summary><p>Earph’s current player and a proposed converter each played the same 44.1 kHz excerpt through one virtual Mac output at 48 kHz. The stereo 32-bit float WAVs were time-aligned at unity gain. Their measured levels differed by less than 0.001 dB. Neither was normalized. We randomized the labels. Both recordings play straight through. Pause and resume were tested separately.</p></details>
+        <details><summary>How the recordings were made</summary><p>The previous player and the new converter each played the same 44.1 kHz excerpt through one virtual Mac output at 48 kHz. The stereo 32-bit float WAVs were time-aligned at unity gain. Their measured levels differed by less than 0.001 dB. Neither was normalized. We randomized the labels. Both recordings play straight through. Pause and resume were tested separately.</p></details>
       </section>
       <p>Open <strong>Earph Native.app</strong>, add an album folder and press <strong>Play</strong>. To use another device, choose it in <strong>Output</strong>.</p>
       <details id="mac-screenshots">
@@ -64,16 +64,17 @@
         <p>Diagnostic report · <a href="/p/earph-progress/@files/Earph-Mac-diagnostics-light-b381070c.png" target="_blank" rel="noopener">Light</a> / <a href="/p/earph-progress/@files/Earph-Mac-diagnostics-dark-1c3157bb.png" target="_blank" rel="noopener">Dark</a></p>
       </details>
       <p><strong>Try the playback slider</strong> · Click the slider or hold and drag it while a local track plays. You can also seek while paused. To remove a track, select it in the local playlist and click <strong>Remove track</strong>.</p>
-      <p><small><strong>Mac playback</strong> · When a local track and the output use the same rate, this development preview can pause quietly and resume at the next frame. With a 44.1 kHz track on a 48 kHz output, resuming repeated at least 30 ms of audio. The pause itself was silent.</small></p>
+      <p><small><strong>Mac playback</strong> · Standard playback can now pause quietly and resume at the next frame when a 44.1 kHz track plays on a 48 kHz output. This passed on one virtual Mac output, both during playback and immediately after seeking.</small></p>
       <details><summary>Pause and volume tests on virtual outputs</summary>
-        <p>In one Mac music recording, the current player repeated about 41 ms on resume. In the prototype recording, all 816,000 stereo frames matched after removing the silent hold.</p>
-        <p>The candidate Mac engine now runs the converter in standard playback. A separate 44.1→48 kHz capture counted 33,520 silent output frames between the acknowledged Pause and Resume. After removing the hold, all 769,921 stereo frames from first to last sound matched uninterrupted playback. Checks after a seek, at the end of a track, and after a volume change are in progress.</p>
+        <p>In one Mac music recording, the previous player repeated about 41 ms on resume. In the prototype recording, all 816,000 stereo frames matched after removing the silent hold.</p>
+        <p>Standard Mac playback now runs the converter. A separate 44.1→48 kHz capture counted 33,520 silent output frames between the acknowledged Pause and Resume. After removing the hold, all 769,921 stereo frames from first to last sound matched uninterrupted playback. The signed download matched all 769,921 stereo frames in the settled Pause test and all 407,518 after a seek, once the silent holds were removed. Sound returned about 93 ms and 88 ms after Resume, respectively. The end of the track matched an independent conversion. Setting volume to zero during Pause kept the remaining playback silent through the end of the track.</p>
         <p>On Linux, two profiles kept their −30 dB and −12 dB limits through export, import, and switching back to the first profile. Each rejected a setting 1 dB above its limit. Physical outputs still need testing.</p>
       </details>
       <p><strong><a href="/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz" download>Download Earph for Linux</a></strong> · x86_64 · 51 MB<br>
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
         <summary>Earlier preview downloads</summary>
+        <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-63b185b8.zip" download>Previous Mac output recovery preview</a> · On a 44.1 kHz track with a 48 kHz output, this build repeated at least 30 ms after resuming.</small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-56f47813.zip" download>Previous Mac Keychain recovery preview</a> · <a href="/p/earph-progress/@files/Earph-Native-playing-b2e9ccc7.png" target="_blank" rel="noopener">Earlier player screenshot</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-4b9996ee.zip" download>Previous Mac song display preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-ac8669fe.zip" download>Previous Mac playback controls preview</a></small></p>
