@@ -70,6 +70,7 @@
         <p>Standard Mac playback now runs the converter. A separate 44.1→48 kHz capture counted 33,520 silent output frames between the acknowledged Pause and Resume. After removing the hold, all 769,921 stereo frames from first to last sound matched uninterrupted playback. The signed download matched all 769,921 stereo frames in the settled Pause test and all 407,518 after a seek, once the silent holds were removed. Sound returned about 93 ms and 88 ms after Resume, respectively. The end of the track matched an independent conversion. Setting volume to zero during Pause kept the remaining playback silent through the end of the track.</p>
         <p>On Linux, two profiles kept their −30 dB and −12 dB limits through export, import, and switching back to the first profile. Each rejected a setting 1 dB above its limit. Physical outputs still need testing.</p>
       </details>
+      <p><small><strong>Linux verification</strong> · The frozen playback code and corrected inventory passed <code>scripts/check --skip-installer-interruptions</code>. This run omitted the two installer interruption tests on the shared machine. The code and package verification record merged into local <code>main</code> at <code>8ec9d367</code>.</small></p>
       <p><strong><a href="/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz" download>Download Earph for Linux</a></strong> · x86_64 · 51 MB<br>
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
