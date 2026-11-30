@@ -12,6 +12,7 @@ import shlex
 import subprocess
 import sys
 import time
+import uuid
 import wave
 
 JOB = Path(__file__).resolve().parents[1] / "sendspin-loopback" / "rec-job.sh"
@@ -86,7 +87,7 @@ def record(options):
         trace[name + "_return_ns"] = now()
     def save(name, state):
         playback = state.get("playback") or {}
-        trace[name] = {k: state.get(k) for k in ("transport", "muted", "output_consented", "error")}
+        trace[name] = {k: state.get(k) for k in ("transport", "muted", "software_gain_zero", "output_consented", "error")}
         trace[name].update({k: playback.get(k) for k in ("source_position_frames", "submitted_frames", "consumed_frames", "consumption_basis")})
     def finished():
         log = directory / "run.txt"
@@ -114,18 +115,39 @@ def record(options):
             save("playing", live)
             if options.case.startswith("seek"):
                 command("seek", "8")
-            if options.case in ("settled", "seek-pause"):
-                if options.case == "settled":
+            if options.case in ("settled", "seek-pause", "settled-zero"):
+                if options.case.startswith("settled"):
                     ready = until("music at seven seconds", lambda s: s["transport"] == "playing" and s["playback"]["source_position_frames"] >= 7 * 44100, 11)
                     save("before_pause", ready)
                 command("pause")
                 save("paused", until("confirmed pause", lambda s: s["transport"] == "paused"))
+                if options.case == "settled-zero":
+                    basis = status()
+                    request = {"schema_version": 1, "owner_id": basis["owner_id"], "zone_id": basis["zone_id"],
+                               "expected_revision": basis["revision"], "session_id": basis["session_id"],
+                               "request_id": str(uuid.uuid4()), "payload": {"method": "volume.silence"}}
+                    reply = subprocess.run([engine, "request", "--runtime", runtime], input=json.dumps(request),
+                                           env=env, text=True, capture_output=True, check=True, timeout=5)
+                    if json.loads(reply.stdout)["receipt"]["status"] != "applied":
+                        raise RuntimeError("The owner refused software volume zero.")
                 time.sleep(.65)
                 save("held", status())
                 command("resume")
+                if options.case == "settled-zero":
+                    position = trace["held"]["source_position_frames"]
+                    resumed = until("silent playback advancing", lambda s: s["transport"] == "playing" and s["software_gain_zero"]
+                                    and s["playback"]["source_position_frames"] > position + 22050)
+                    save("resumed", resumed)
             save("end", until("natural EOF", lambda s: s["transport"] == "idle", duration + 3))
             if trace["end"]["source_position_frames"] != total or player.wait(timeout=5):
                 raise RuntimeError("The normal player did not finish at the source EOF.")
+        except Exception:
+            # This private snapshot keeps native failure details even when preparation or drain ends early.
+            failed = status()
+            if failed:
+                (directory / "failed-state.json").write_text(json.dumps(failed, indent=2) + "\n")
+                save("failure", failed)
+            raise
         finally:
             if status():
                 command("quit")
@@ -153,5 +175,5 @@ if __name__ == "__main__":
         args.add_argument("--" + name, type=Path, required=True, help=help_text)
     args.add_argument("--socket", default="phoaudio", help="Authorized recorder's tmux socket")
     args.add_argument("--session", default="rec", help="Authorized recorder's idle tmux session")
-    args.add_argument("case", choices=("straight", "settled", "seek", "seek-pause"))
+    args.add_argument("case", choices=("straight", "settled", "seek", "seek-pause", "settled-zero"))
     record(args.parse_args())

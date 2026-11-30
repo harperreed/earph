@@ -37,10 +37,9 @@ def span(samples):
     return samples[2 * first:2 * end].tobytes()
 
 
-def acknowledged_hold(directory, trace, samples):
-    """Match recorded input time, in mach ticks, to the accepted transport interval."""
+def silent_interval(directory, trace, samples, begin, end):
+    """Match complete recorded frames to a host-clock interval."""
     numer, denom = trace["timebase"]
-    begin, end = trace["pause_return_ns"], trace["resume_send_ns"]
     checked = 0
     cursor = 0
     with (directory / "times.csv").open() as stream:
@@ -54,7 +53,7 @@ def acknowledged_hold(directory, trace, samples):
             high = min(size, (end - nanos) * 48000 // 1_000_000_000)
             if low < high:
                 if any(samples[2 * (cursor + low):2 * (cursor + high)]):
-                    raise ValueError("The recorder heard audio during acknowledged Pause.")
+                    raise ValueError("The recorder heard audio during the required silent interval.")
                 checked += high - low
             cursor += size
     if cursor * 2 != len(samples) or checked < 48000 // 2:
@@ -73,9 +72,28 @@ def inserted_silence(expected, actual):
     return extra
 
 
+def compare_zero(directory, trace):
+    if not (trace["held"]["software_gain_zero"] and trace["held"]["transport"] == "paused"
+            and trace["resumed"]["transport"] == "playing" and not trace["resumed"]["muted"]
+            and trace["resumed"]["software_gain_zero"]
+            and trace["end"]["source_position_frames"] == trace["source_frames"]):
+        raise ValueError("The owner did not play through EOF at software zero.")
+    samples = capture(directory)
+    if max(samples) < .01:
+        raise ValueError("The recorder did not capture music before Pause.")
+    quiet = silent_interval(directory, trace, samples, trace["pause_return_ns"], 2 ** 63)
+    return {"case": trace["case"], "verified_silent_frames_from_confirmed_pause_to_capture_end": quiet,
+            "source_frames_advanced_after_resume": trace["resumed"]["source_position_frames"] - trace["held"]["source_position_frames"],
+            "source_frames_at_eof": trace["end"]["source_position_frames"]}
+
+
 def compare(straight, paused):
     control = json.loads((straight / "trace.json").read_text())
     trace = json.loads((paused / "trace.json").read_text())
+    if (control["case"], trace["case"]) == ("straight", "settled-zero"):
+        if control["source_sha256"] != trace["source_sha256"] or control["formats"] != trace["formats"]:
+            raise ValueError("The runs used different inputs or playback formats.")
+        return compare_zero(paused, trace)
     if (control["case"], trace["case"]) not in (("straight", "settled"), ("seek", "seek-pause")):
         raise ValueError("Compare matching playback or seek trials.")
     if trace["source_sha256"] != control["source_sha256"] or trace["formats"] != control["formats"]:
@@ -92,7 +110,7 @@ def compare(straight, paused):
             raise ValueError("The owner did not reach the source EOF.")
     expected = span(capture(straight))
     samples = capture(paused)
-    checked = acknowledged_hold(paused, trace, samples)
+    checked = silent_interval(paused, trace, samples, trace["pause_return_ns"], trace["resume_send_ns"])
     actual = span(samples)
     extra = inserted_silence(expected, actual)
     if formats["boundary"] != "audio_unit_client_and_observed_device_formats" or formats["client_hz"] != 48000:
