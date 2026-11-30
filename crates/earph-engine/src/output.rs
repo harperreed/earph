@@ -33,6 +33,13 @@ pub(crate) struct DeviceLatency {
     /// The measurement boundary of a delay that includes these frames.
     pub basis: &'static str,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LocalOutputPolicy {
+    SystemDefault,
+    SameRate,
+    AllowConversion,
+}
+
 pub(crate) trait Output {
     #[cfg(target_os = "linux")]
     fn driver_gain_lease(&mut self) -> Option<earph_alsa::DriverGainLease> {
@@ -43,11 +50,21 @@ pub(crate) trait Output {
     fn reservation_for(&self, _config: &OutputConfiguration) -> Option<Arc<OwnerLock>> {
         None
     }
-    /// Actual Rust-owned adapter audio capacity; excludes metadata and opaque native storage.
     /// Policy used when this output opened. A newly applied profile can precede the next settings snapshot.
-    fn requested_local_pull(&self) -> bool {
-        false
+    fn local_output_policy(&self) -> LocalOutputPolicy {
+        LocalOutputPolicy::SystemDefault
     }
+    /// Retains the converter and queued audio across a transport-only pause when supported.
+    fn hold_local_output(&mut self) -> Result<bool, EngineError> {
+        Ok(false)
+    }
+    fn resume_held_output(&mut self) -> Result<(), EngineError> {
+        Err(EngineError::new(
+            ErrorCode::InternalFault,
+            "output has no retained pause",
+        ))
+    }
+    /// Actual adapter audio capacity, excluding metadata and opaque native storage.
     fn audio_storage_bytes(&self) -> Result<u64, EngineError>;
     fn is_running(&self) -> bool;
     fn observation(&self) -> Result<BackendObservation, EngineError>;
@@ -265,7 +282,13 @@ pub(crate) fn open_replacing(
     epochs: Epochs,
     previous: Option<&dyn Output>,
 ) -> Result<Box<dyn Output>, EngineError> {
-    open_with_local_policy(config, format, epochs, previous, false)
+    open_with_local_policy(
+        config,
+        format,
+        epochs,
+        previous,
+        LocalOutputPolicy::SystemDefault,
+    )
 }
 
 pub(crate) fn open_with_local_policy(
@@ -273,10 +296,10 @@ pub(crate) fn open_with_local_policy(
     format: PcmFormat,
     epochs: Epochs,
     previous: Option<&dyn Output>,
-    allow_local_pull: bool,
+    policy: LocalOutputPolicy,
 ) -> Result<Box<dyn Output>, EngineError> {
     #[cfg(not(target_os = "macos"))]
-    let _ = allow_local_pull;
+    let _ = policy;
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     let reserve = || match previous.and_then(|output| output.reservation_for(config)) {
         Some(reservation) => Ok(reservation),
@@ -325,7 +348,7 @@ pub(crate) fn open_with_local_policy(
             format,
             epochs,
             reserve()?,
-            allow_local_pull,
+            policy,
         )?)
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]

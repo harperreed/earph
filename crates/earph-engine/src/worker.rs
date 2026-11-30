@@ -3,7 +3,7 @@
 use crate::{
     graph::PreparedPipeline,
     local_decode_budget::{POSITION_HISTORY_BYTES, PositionSpan},
-    output::{self, Counters, Output},
+    output::{self, Counters, LocalOutputPolicy, Output},
     plan::PlanView,
     stream_render::SourceSpan,
 };
@@ -93,6 +93,18 @@ impl Settings {
     ) -> bool {
         self.snapshot.configured_profile.as_ref() == profile.map(|binding| &binding.profile)
             && self.allows_validated_local_output(profile)
+    }
+    fn local_output_policy(
+        &self,
+        profile: Option<&earph_core::profile_control::ProfileApplicationBinding>,
+    ) -> LocalOutputPolicy {
+        if !self.allows_validated_local_output(profile) {
+            LocalOutputPolicy::SystemDefault
+        } else if profile.is_some_and(|binding| binding.exact_pcm_target.is_some()) {
+            LocalOutputPolicy::SameRate
+        } else {
+            LocalOutputPolicy::AllowConversion
+        }
     }
     /// The owner publishes a newly applied profile only after the muted worker acknowledges it.
     fn allows_validated_local_output(
@@ -684,7 +696,7 @@ struct GraphAfterSeek {
     pipeline: PreparedPipeline,
     installed_epoch: u64,
     change_native: bool,
-    allow_local_pull: bool,
+    output_policy: LocalOutputPolicy,
 }
 
 struct Playback {
@@ -705,6 +717,8 @@ struct Playback {
     source_stream_position: u64,
     source_epochs: Epochs,
     native_epochs: Epochs,
+    /// An explicit Pause retained the converter, its queued frames and the decoder position.
+    retained_pause: bool,
     replacement_boundary: Option<Arc<StreamingReplacementBoundary>>,
     network_replacement_boundary:
         Option<Arc<earph_core::network_source::NetworkReplacementBoundary>>,
@@ -835,7 +849,13 @@ impl Playback {
             format,
             epochs,
             previous,
-            settings.allows_silent_start(profile),
+            if settings.snapshot.configured_profile.as_ref()
+                == profile.map(|binding| &binding.profile)
+            {
+                settings.local_output_policy(profile)
+            } else {
+                LocalOutputPolicy::SystemDefault
+            },
         )?;
         let backend = output.observation()?;
         let retained = base
@@ -914,6 +934,7 @@ impl Playback {
             source_stream_position: 0,
             source_epochs: epochs,
             native_epochs: epochs,
+            retained_pause: false,
             replacement_boundary: None,
             network_replacement_boundary: None,
             saturation_count: 0,
@@ -1042,10 +1063,10 @@ impl Playback {
     ) -> Result<(), EngineError> {
         let incoming_stream = pipeline.stream_render().is_some();
         let requested_native = pipeline.preview().native_output_format;
-        let allow_local_pull = settings
-            .allows_validated_local_output(pipeline.preview().profile_application.as_deref());
+        let output_policy =
+            settings.local_output_policy(pipeline.preview().profile_application.as_deref());
         let change_native = requested_native != self.native_period().header().format
-            || self.output.requested_local_pull() != allow_local_pull;
+            || self.output.local_output_policy() != output_policy;
         let cancellable = incoming_stream || change_native;
         if self.cancelled_stream_source() || (cancellable && self.cancel.load(Ordering::Acquire)) {
             // Stop supersedes queued activation. Preserve the old source until native close.
@@ -1130,7 +1151,7 @@ impl Playback {
             pipeline,
             installed_epoch: installed_graph_epoch,
             change_native,
-            allow_local_pull,
+            output_policy,
         };
         if let Some(seek) = self.seeking.as_mut() {
             seek.graph = Some(graph);
@@ -1149,7 +1170,7 @@ impl Playback {
             pipeline,
             installed_epoch: installed_graph_epoch,
             change_native,
-            allow_local_pull,
+            output_policy,
         } = graph;
         let requested_native = pipeline.preview().native_output_format;
         if pipeline.preview().backend.as_ref() != Some(&self.backend) {
@@ -1173,7 +1194,7 @@ impl Playback {
                 requested_native,
                 activation.epochs,
                 Some(self.output.as_ref()),
-                allow_local_pull,
+                output_policy,
             )?;
             if self.cancel.load(Ordering::Acquire) {
                 replacement.stop()?;
@@ -1245,6 +1266,29 @@ impl Playback {
         origin.graph_epoch = self.installed_graph_epoch;
         origin
     }
+    fn pause_local_or_reposition(
+        &mut self,
+        settings: Settings,
+        events: &SyncSender<Event>,
+    ) -> Result<(), EngineError> {
+        if self.is_network()
+            || self.phase == RenderPhase::Reconfiguring
+            || !self.output.hold_local_output()?
+        {
+            return self.begin_reposition(settings, None, events, true);
+        }
+        self.settings = settings;
+        self.retained_pause = true;
+        self.started = false;
+        let observation = self.observe()?;
+        emit(
+            events,
+            Event::Paused {
+                epochs: self.epochs(),
+                observation: observation.into(),
+            },
+        )
+    }
     fn begin_settings(
         &mut self,
         settings: Settings,
@@ -1262,6 +1306,33 @@ impl Playback {
             return Ok(());
         }
         if self.epochs() == settings.snapshot.epochs {
+            if self.retained_pause {
+                let prior = &self.settings.snapshot;
+                let next = &settings.snapshot;
+                if prior.muted != next.muted
+                    || prior.software_gain_db != next.software_gain_db
+                    || prior.software_gain_zero != next.software_gain_zero
+                    || prior.output_consented != next.output_consented
+                    || prior.volume_policy != next.volume_policy
+                {
+                    return self.begin_reposition(settings, None, events, true);
+                }
+                self.settings = settings;
+                if self.settings.playing && !self.settings.snapshot.muted {
+                    self.output.resume_held_output()?;
+                    self.retained_pause = false;
+                    if self.output.is_running() {
+                        self.started = true;
+                        emit(
+                            events,
+                            Event::Started {
+                                epochs: self.epochs(),
+                            },
+                        )?;
+                    }
+                }
+                return Ok(());
+            }
             let was_muted = self.settings.snapshot.muted;
             if !was_muted && settings.snapshot.muted {
                 self.begin_reposition(settings, None, events, true)
@@ -1402,6 +1473,7 @@ impl Playback {
         if self.cancel.load(Ordering::Acquire) {
             return Ok(());
         }
+        self.retained_pause = false;
         let changing_route = self.settings.snapshot.output != settings.snapshot.output;
         self.settings = settings;
         let epochs = self.epochs();
@@ -1720,6 +1792,7 @@ impl Playback {
         if self.cancelled_stream_source() {
             return Ok(());
         }
+        self.retained_pause = false;
         if self.phase == RenderPhase::Reconfiguring {
             return self.reopen(settings, position, events, notify);
         }
@@ -1822,7 +1895,7 @@ impl Playback {
                 span.source_start + consumed.min(span.end).saturating_sub(span.start),
             )
         };
-        let reset_graph = settings.snapshot.epochs != self.epochs();
+        let reset_graph = settings.snapshot.epochs != self.source_epochs;
         self.settings = settings;
         if self.current.local_entry()?.id != requested.0.id {
             self.next = None;
@@ -2032,7 +2105,7 @@ impl Playback {
                     )?;
                 }
                 self.period.set_span(
-                    self.epochs(),
+                    self.native_epochs,
                     self.sequence,
                     self.stream_position,
                     count as u64,
@@ -3759,7 +3832,7 @@ fn run(
                         current.reposition(settings, None, &events)
                     } else if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut)
                     {
-                        current.begin_reposition(settings, None, &events, true)
+                        current.pause_local_or_reposition(settings, &events)
                     } else if let Some(preparing) = &mut network_preparation {
                         preparing.settings = settings;
                         Ok(())
@@ -6383,6 +6456,16 @@ pub(crate) mod tests {
             },
         };
         assert!(current.settings.allows_silent_start(Some(&active)));
+        assert_eq!(
+            current.settings.local_output_policy(Some(&active)),
+            output::LocalOutputPolicy::AllowConversion
+        );
+        active.exact_pcm_target = Some(current.format());
+        assert_eq!(
+            current.settings.local_output_policy(Some(&active)),
+            output::LocalOutputPolicy::SameRate
+        );
+        active.exact_pcm_target = None;
         for limit in [0, 127, 4096] {
             active.latency.max_latency_frames = Some(limit);
             assert!(!current.settings.allows_silent_start(Some(&active)));
