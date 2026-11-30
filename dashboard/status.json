@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-30T05:15:51.014Z",
-  "headline": "The compact Mac player passed its light and dark window checks.",
+  "updated_at": "2026-11-30T05:29:15.485Z",
+  "headline": "The Mac preview has a compact player and lets you retry Music Assistant after losing an output.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -48,8 +48,8 @@
   },
   "checks": [
     {
-      "title": "Mac player update in testing",
-      "detail": "The new listener passed light and dark checks at 420 × 380, including long track titles. The next preview includes a retry after a failed Music Assistant join. The linked download is the Keychain recovery build."
+      "title": "Compact Mac player and connection recovery",
+      "detail": "Light and dark player windows fit at 420 × 380. Selecting a virtual output and clicking Retry cleared the previous error and started a fresh connection attempt."
     },
     {
       "title": "Recover a saved Mac pairing",
