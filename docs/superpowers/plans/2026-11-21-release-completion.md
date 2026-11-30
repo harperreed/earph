@@ -428,6 +428,8 @@ On November 28, Doctor Biz chose a quiet, exact Pause and Resume after a Mac see
 
 The standard same-rate player now uses the tested output callback. To extend exact Pause to mixed rates, retain the macOS converter and pause its device-rate output. Three independent virtual recordings preserved all 48,000 converted frames in the standalone trial. Its uninterrupted output differed from AudioQueue on aligned test markers. Approval is pending for using this converter in standard playback without an exact-format target or explicit latency ceiling. PLAY-02 and AC-09 stay partial pending verification in the mixed-rate player. [Mac callback recordings](../../evidence/coreaudio/startup-pause-20261128/callback-pause.json)
 
+On November 30 the shipped Mac player repeated about 41 ms on a fresh mixed-rate music capture. The standalone converter preserved every recorded frame across Pause. A blind comparison of uninterrupted music is ready for Doctor Biz’s listening decision. [Mixed-rate comparison](../../evidence/coreaudio/mixed-rate-listening-20261130/README.md)
+
 Doctor Biz approved these boundaries on November 26, 2026.
 
 - Accept local control only when the kernel confirms the peer's effective user matches the owner's. Close other connections before reading commands, including privileged clients from another user.
