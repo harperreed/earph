@@ -26,6 +26,7 @@ pub enum OutputFaultReason {
     NativeDestruction = 17,
     NativePresentation = 18,
     NativeClose = 19,
+    NativeConversion = 20,
 }
 impl OutputFaultReason {
     fn decode(code: u8) -> Self {
@@ -48,6 +49,7 @@ impl OutputFaultReason {
             17 => Self::NativeDestruction,
             18 => Self::NativePresentation,
             19 => Self::NativeClose,
+            20 => Self::NativeConversion,
             _ => Self::Unknown,
         }
     }

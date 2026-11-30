@@ -1,7 +1,7 @@
 # Core Audio playback
 
 `CoreAudioOutput` opens one explicit device UID.
-DirectHardware owns one HAL IOProc; System owns one AudioQueue.
+DirectHardware owns one HAL IOProc. System owns either a local output unit or an AudioQueue.
 Opening never starts the device.
 `start(SignalPermission::Granted)` and `resume(SignalPermission::Granted)` can emit audio.
 `Denied` fails before either native start call.
@@ -11,7 +11,7 @@ The application must apply its shared volume and admission policy before grantin
 The adapter never changes device properties, gain, hog ownership, or the system route.
 The ring holds at most 65536 frames.
 Each HAL callback handles at most 8192 mono or stereo frames.
-System uses fixed SDK slots partitioned by the application period, including a final fractional slot.
+AudioQueue uses fixed SDK slots partitioned by the application period, including a final fractional slot.
 Controlled audio storage includes both the Rust staging ring and those SDK slot capacities.
 It excludes metadata, allocator overhead, and opaque OS converter memory.
 Writes accept complete frames and may return a partial count or `WouldBlock`.
@@ -24,7 +24,19 @@ The adapter packs integer bytes without floating-point conversion.
 Matching settings and callback delivery do not prove DAC preservation.
 The report keeps payload preservation unverified.
 
-`Float32Compatibility` uses AudioQueue with interleaved Float32 at the source rate.
+For standard local PCM playback, an eligible System output uses a device-bound AUHAL.
+The callback pulls interleaved Float32 directly when source and device rates agree.
+At different rates, it runs one continuous Apple AudioConverter at the device rate.
+The converter reads gain- and DSP-processed source frames from the bounded ring.
+The adapter counts its preallocated Float32 input buffer as controlled audio storage.
+It checks the converter's filter lookahead against the ring before selecting this path.
+An explicit Pause waits for a silent hardware slice and preserves converter history and queued source frames.
+Resume rechecks the selected device and continues from that same converter state.
+EOF drains the converter tail before the first fully silent slice confirms the SDK handoff.
+The delivered count maps device frames back to the source rate and excludes converter read-ahead.
+A capped latency profile or an exact format target retains its existing output policy.
+
+For other System routes, AudioQueue uses interleaved Float32 at the source rate.
 The producer converts integer samples to normalized Float32 before publishing complete frames.
 AudioQueue performs any further OS conversion to the selected device.
 Its client ASBD is freshly read and verified before use.
@@ -39,10 +51,10 @@ No DSD route exists here.
 
 `progress()` counts producer submissions and route-specific acquisition separately.
 HAL keeps its existing IOProc delivery counter.
-System keeps that counter zero and publishes AudioQueue acquisition in `queue_acquired_frames`.
+AudioQueue keeps that counter zero and publishes SDK acquisition in `queue_acquired_frames`.
 Buffer release permits slot reuse; it does not prove playback.
 `restart_cursor_frames()` returns HAL delivery or a conservative System payload prefix.
-System maps queue time through each buffer’s actual scheduled interval.
+AudioQueue maps queue time through each buffer’s actual scheduled interval.
 It retires whole buffers, with no promise of sub-buffer precision.
 Fractional schedules retire at `ceil(actual_start) + frames`, without rounding an endpoint down.
 Queue time and payload frames have separate origins.

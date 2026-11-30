@@ -4,12 +4,14 @@ use super::*;
 use objc2_core_audio as ca;
 use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 use std::{ffi::c_void, marker::PhantomData, ptr::NonNull, rc::Rc};
+mod conversion;
 mod timing;
 mod unit;
 use timing::Timing;
 mod presentation;
 
 struct Context {
+    conversion: Option<conversion::LocalConversion>,
     ring: Arc<Ring>,
     channels: u32,
     timing: Timing,
@@ -106,14 +108,24 @@ unsafe fn render(
         return 0;
     }
     let before = context.ring.consumed.load(Ordering::Acquire);
-    context.ring.render(bytes);
+    let hardware_frames = if let Some(converter) = &context.conversion {
+        // SAFETY: entered grants one render invocation exclusive access to converter state.
+        unsafe { converter.render(&context.ring, bytes) }
+    } else {
+        context.ring.render(bytes);
+        context
+            .ring
+            .consumed
+            .load(Ordering::Acquire)
+            .saturating_sub(before)
+    };
     let total = context.ring.consumed.load(Ordering::Acquire);
     let enabled = context.ring.enabled.load(Ordering::Acquire);
     if !context.ring.fault.is_set() && (enabled || total != before) {
         // SAFETY: The SDK owns this output timestamp for the callback's duration.
         context.timing.record_buffer(
             unsafe { output_time.as_ref() },
-            total.saturating_sub(before),
+            hardware_frames,
             total,
             bytes.len() / context.ring.frame_bytes,
         );
@@ -124,7 +136,7 @@ unsafe fn render(
         // The first entirely silent output slice after the final payload bounds its device handoff.
         // SAFETY: The SDK owns this timestamp for the entire callback.
         let stamp = unsafe { output_time.as_ref() };
-        if total != before {
+        if hardware_frames != 0 {
             context.silent_host.store(0, Ordering::Release);
         } else if (!enabled || context.ring.finished.load(Ordering::Acquire))
             && stamp
@@ -166,6 +178,7 @@ impl Registration {
         channels: u32,
     ) -> Result<Self, CoreAudioError> {
         let context = Box::new(Context {
+            conversion: None,
             ring,
             channels,
             timing: Timing::new(),
@@ -204,15 +217,30 @@ impl Registration {
         device: &DeviceSnapshot,
         ring: Arc<Ring>,
     ) -> Result<Option<Self>, CoreAudioError> {
+        let conversion = if device.nominal_rate_hz != f64::from(request.format.sample_rate_hz()) {
+            let Some(converter) = conversion::LocalConversion::new(
+                ring.clone(),
+                request.format.sample_rate_hz(),
+                device.nominal_rate_hz as u32,
+            ) else {
+                return Ok(None);
+            };
+            if converter.maximum_slice < device.buffer_frames {
+                return Ok(None);
+            }
+            Some(converter)
+        } else {
+            None
+        };
         let context = Box::new(Context {
+            conversion,
             ring,
             channels: request.format.channels().count() as u32,
             timing: Timing::new(),
             entered: AtomicBool::new(false),
             silent_host: AtomicU64::new(0),
         });
-        let Some((unit, context)) = unit::OutputUnit::prepare(request, device.object_id, context)?
-        else {
+        let Some((unit, context)) = unit::OutputUnit::prepare(request, device, context)? else {
             return Ok(None);
         };
         Self::register(
@@ -222,6 +250,12 @@ impl Registration {
             Handle::Unit(unit),
         )
         .map(Some)
+    }
+    pub(super) fn audio_storage_bytes(&self) -> u64 {
+        self.context
+            .as_ref()
+            .and_then(|ctx| ctx.conversion.as_ref())
+            .map_or(0, |converter| converter.storage_bytes)
     }
     pub(super) fn unit_format(&self) -> Option<&crate::StreamFormat> {
         match &self.handle {
@@ -348,6 +382,10 @@ impl Registration {
                 .silent_host
                 .store(0, Ordering::Release);
         }
+        if self.started {
+            // A converted AUHAL continues handing off silence while the source is held.
+            return Ok(());
+        }
         // SAFETY: This guard owns the live registration and context. The caller checks explicit permission first.
         let status = unsafe {
             match &self.handle {
@@ -387,6 +425,9 @@ impl Registration {
                     ));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            if self.context.as_ref().unwrap().conversion.is_some() {
+                return Ok(());
             }
         }
         self.stop()

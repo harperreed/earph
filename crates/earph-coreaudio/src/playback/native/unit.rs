@@ -1,4 +1,4 @@
-// ABOUTME: Binds a same-rate Float32 output unit to the listener's selected device.
+// ABOUTME: Binds a device-rate Float32 output unit to the listener's selected device.
 // ABOUTME: Reads back the actual client format before registering the bounded render callback.
 use super::*;
 use objc2_audio_toolbox as au;
@@ -29,7 +29,7 @@ unsafe extern "C-unwind" fn callback(
 impl OutputUnit {
     pub(super) fn prepare(
         request: &OutputRequest,
-        device: u32,
+        device: &DeviceSnapshot,
         context: Box<Context>,
     ) -> Result<Option<(Self, Box<Context>)>, CoreAudioError> {
         let mut description = au::AudioComponentDescription {
@@ -93,12 +93,12 @@ fn dispose_unstarted(unit: au::AudioUnit, context: Box<Context>) -> Result<(), C
 fn configure(
     unit: au::AudioUnit,
     request: &OutputRequest,
-    device: u32,
+    device: &DeviceSnapshot,
     context: &Context,
 ) -> Result<Option<crate::StreamFormat>, CoreAudioError> {
     let channels = request.format.channels().count() as u32;
     let expected = AudioStreamBasicDescription {
-        mSampleRate: f64::from(request.format.sample_rate_hz()),
+        mSampleRate: device.nominal_rate_hz,
         mFormatID: u32::from_be_bytes(*b"lpcm"),
         mFormatFlags: 9,
         mBytesPerPacket: channels * 4,
@@ -114,13 +114,18 @@ fn configure(
         unit,
         au::kAudioOutputUnitProperty_CurrentDevice,
         GLOBAL,
-        &device,
+        &device.object_id,
     ) != 0
         || set(unit, au::kAudioUnitProperty_StreamFormat, INPUT, &expected) != 0
     {
         return Ok(None);
     }
-    let maximum = request.ring_frames.min(8192);
+    let maximum = context
+        .conversion
+        .as_ref()
+        .map_or(request.ring_frames.min(8192), |converter| {
+            converter.maximum_slice
+        });
     let mut slice = 0_u32;
     if !get(
         unit,
@@ -154,7 +159,7 @@ fn configure(
         au::kAudioOutputUnitProperty_CurrentDevice,
         GLOBAL,
         &mut bound,
-    ) || bound != device
+    ) || bound != device.object_id
     {
         return Err(error(
             ErrorCode::DeviceUnavailable,
@@ -236,6 +241,7 @@ mod tests {
             .write(&block(0, &[1000, -1000, 2000, -2000]), 0, 2)
             .unwrap();
         let context = Context {
+            conversion: None,
             ring: producer.ring.clone(),
             channels: 2,
             timing: Timing::new(),

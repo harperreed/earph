@@ -234,13 +234,25 @@ fn permission(permission: SignalPermission) -> Result<(), CoreAudioError> {
 }
 #[cfg(any(target_os = "macos", test))]
 fn supports_local_pull(request: &OutputRequest, device: &DeviceSnapshot) -> bool {
-    let rate = f64::from(request.format.sample_rate_hz());
+    device.nominal_rate_hz == f64::from(request.format.sample_rate_hz())
+        && supports_standard_local_pull(request, device)
+}
+#[cfg(any(target_os = "macos", test))]
+fn supports_standard_local_pull(request: &OutputRequest, device: &DeviceSnapshot) -> bool {
+    let device_rate = device.nominal_rate_hz;
+    let source_rate = request.format.sample_rate_hz();
+    if !(1..=8192).contains(&device.buffer_frames)
+        || !(1.0..=f64::from(u32::MAX)).contains(&device_rate)
+        || device_rate.fract() != 0.0
+    {
+        return false;
+    }
+    let source_cycle =
+        (u64::from(device.buffer_frames) * u64::from(source_rate)).div_ceil(device_rate as u64);
     request.route == PlaybackRoute::Float32Compatibility
-        && device.nominal_rate_hz == rate
-        && (1..=8192).contains(&device.buffer_frames)
-        && device.buffer_frames * 2 <= request.ring_frames
+        && source_cycle * 2 <= u64::from(request.ring_frames)
         && matches!(device.output_streams.as_slice(), [stream]
-            if stream.virtual_format.sample_rate_hz == rate
+            if stream.virtual_format.sample_rate_hz == device_rate
                 && stream.virtual_format.channels_per_frame == request.format.channels().count() as u32)
 }
 #[cfg(any(target_os = "macos", test))]
@@ -458,6 +470,11 @@ impl Ring {
             return;
         }
         let frames = available.min(requested);
+        self.copy_input(destination, read, frames);
+        self.consumed.fetch_add(frames, Ordering::Release);
+    }
+    #[cfg(any(target_os = "macos", test))]
+    fn copy_input(&self, destination: &mut [u8], read: u64, frames: u64) {
         for frame in 0..frames as usize {
             let start = ((read + frame as u64) % self.capacity) as usize * self.frame_bytes;
             for byte in 0..self.frame_bytes {
@@ -466,7 +483,6 @@ impl Ring {
             }
         }
         self.read.store(read + frames, Ordering::Release);
-        self.consumed.fetch_add(frames, Ordering::Release);
     }
     // Call only after successful SDK stop, or before the first start.
     fn cancel(&self) {
@@ -624,9 +640,15 @@ pub struct CoreAudioOutput {
     #[cfg(target_os = "macos")]
     native: Driver,
 }
+#[derive(Clone, Copy)]
+enum LocalCallback {
+    Disabled,
+    SameRate,
+    Standard,
+}
 impl CoreAudioOutput {
     pub fn open(request: OutputRequest, epochs: Epochs) -> Result<Self, CoreAudioError> {
-        Self::open_inner(request, epochs, None, false)
+        Self::open_inner(request, epochs, None, LocalCallback::Disabled)
     }
 
     /// Keeps the caller's endpoint reservation alive while native callbacks can still use it.
@@ -635,7 +657,7 @@ impl CoreAudioOutput {
         epochs: Epochs,
         reservation: Arc<dyn Send + Sync>,
     ) -> Result<Self, CoreAudioError> {
-        Self::open_inner(request, epochs, Some(reservation), false)
+        Self::open_inner(request, epochs, Some(reservation), LocalCallback::Disabled)
     }
 
     /// Opens uncapped local System playback with an exact callback cursor where available.
@@ -644,14 +666,22 @@ impl CoreAudioOutput {
         epochs: Epochs,
         reservation: Arc<dyn Send + Sync>,
     ) -> Result<Self, CoreAudioError> {
-        Self::open_inner(request, epochs, Some(reservation), true)
+        Self::open_inner(request, epochs, Some(reservation), LocalCallback::SameRate)
     }
 
+    /// Allows callback-owned rate conversion on a standard local System route.
+    pub fn open_standard_local_reserved(
+        request: OutputRequest,
+        epochs: Epochs,
+        reservation: Arc<dyn Send + Sync>,
+    ) -> Result<Self, CoreAudioError> {
+        Self::open_inner(request, epochs, Some(reservation), LocalCallback::Standard)
+    }
     fn open_inner(
         request: OutputRequest,
         epochs: Epochs,
         reservation: Option<Arc<dyn Send + Sync>>,
-        local: bool,
+        local: LocalCallback,
     ) -> Result<Self, CoreAudioError> {
         request.validate()?;
         #[cfg(not(target_os = "macos"))]
@@ -667,7 +697,12 @@ impl CoreAudioOutput {
             let observed = crate::inspect(&request.device_uid)?;
             negotiate(&request, &observed)?;
             let producer = Producer::new(request.clone(), epochs, reservation)?;
-            let unit = if local && supports_local_pull(&request, &observed) {
+            let callback = match local {
+                LocalCallback::Disabled => false,
+                LocalCallback::SameRate => supports_local_pull(&request, &observed),
+                LocalCallback::Standard => supports_standard_local_pull(&request, &observed),
+            };
+            let unit = if callback {
                 native::Registration::local(&request, &observed, producer.ring.clone())?
             } else {
                 None
@@ -716,6 +751,10 @@ impl CoreAudioOutput {
                     evidence_level: "registered_not_started",
                     payload_preservation: if request.route == PlaybackRoute::StrictInteger {
                         "unverified"
+                    } else if unit_client_format.as_ref().is_some_and(|client| {
+                        client.sample_rate_hz != f64::from(request.format.sample_rate_hz())
+                    }) {
+                        "modified_integer_to_float32_and_sample_rate_conversion"
                     } else {
                         "modified_integer_to_float32"
                     },
@@ -725,6 +764,15 @@ impl CoreAudioOutput {
                 },
             })
         }
+    }
+    /// Reports a local AUHAL whose converter owns the continuous device-rate timeline.
+    pub fn uses_converted_local_callback(&self) -> bool {
+        self.report
+            .unit_client_format
+            .as_ref()
+            .is_some_and(|client| {
+                client.sample_rate_hz != f64::from(self.producer.request.format.sample_rate_hz())
+            })
     }
     pub fn report(&self) -> &OutputReport {
         &self.report
@@ -932,7 +980,13 @@ impl CoreAudioOutput {
             queue_schedule: None,
             queue_retired_frames: None,
             queue_starved_frames: None,
-            queued_frames: ring.queued_frames() + sdk_queued,
+            queued_frames: if self.uses_converted_local_callback() {
+                self.producer
+                    .submitted
+                    .saturating_sub(ring.consumed.load(Ordering::Acquire))
+            } else {
+                ring.queued_frames() + sdk_queued
+            },
             callbacks_observed: queue.map_or_else(
                 || ring.callbacks.load(Ordering::Acquire),
                 |(_, callbacks)| callbacks,
@@ -1106,7 +1160,7 @@ impl Driver {
     }
     fn audio_storage_bytes(&self) -> u64 {
         match self {
-            Self::Hal(_) => 0,
+            Self::Hal(hal) => hal.audio_storage_bytes(),
             Self::System(queue) => queue.audio_storage_bytes(),
         }
     }
