@@ -59,8 +59,9 @@ struct DiagnosticExportView: View {
     @State private var digest = ""
     private var diagnostic: JSONValue { actions.value("diagnostics") }
     var body: some View {
-        GroupBox("Redacted Diagnostic Artifact") {
-            VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Report preview", systemImage: "doc.text.magnifyingglass").font(.headline)
                 Toggle("Include a playback test result", isOn: Binding(
                     get: { diagnostic["include_playback_test"].bool },
                     set: { selectPlaybackTest(enabled: $0) }
@@ -86,24 +87,33 @@ struct DiagnosticExportView: View {
                     let result = diagnostic["playback_test"]
                     read("diagnostics.preview", fields: result == .null ? [:] : ["playback_test": result])
                 }.disabled(!actions.flag("diagnostic_read_available") || !diagnostic["preview_available"].bool)
+                if let bytes = diagnostic["preview"]["report"]["bytes"].string {
+                    NativeTextEditor(text: .constant(bytes), editable: false, label: "Exact redacted diagnostic preview").frame(minHeight: 220)
+                    ExactObservation("Preview Binding and Digest", value: diagnostic["preview"])
+                }
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Export", systemImage: "square.and.arrow.up").font(.headline)
                 HStack {
                     TextField("Destination Directory", text: $directory)
                     Button("Choose Parent…") { store.choosePath(directory: true) { directory = $0 + "/Earph Diagnostics" } }
                 }
-                if let bytes = diagnostic["preview"]["report"]["bytes"].string {
-                    NativeTextEditor(text: .constant(bytes), editable: false, label: "Exact redacted diagnostic preview").frame(minHeight: 220)
-                }
-                ExactObservation("Preview Binding and Digest", value: diagnostic["preview"])
                 HStack {
                     Button("Mark Preview Reviewed") { actions.send("review_diagnostic_preview") }
                     Button("Export Reviewed Preview") {
                         read("diagnostics.export", fields: ["directory": .string(directory), "expected_sha256": diagnostic["preview"]["report"]["sha256"]])
                     }.disabled(!actions.flag("diagnostic_preview_reviewed"))
                 }.disabled(!actions.flag("control_edit_available") || diagnostic["preview"] == .null)
-                TextField("Inspection SHA-256", text: $digest)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Inspect a saved report", systemImage: "doc.viewfinder").font(.headline)
+                TextField("Inspection SHA-256", text: $digest).font(.body.monospaced())
                 Button("Inspect Diagnostic Artifact") { read("diagnostics.inspect", fields: ["directory": .string(directory), "expected_sha256": .string(digest)]) }
                     .disabled(!actions.flag("diagnostic_read_available"))
                 Text("Inspection does not repair files. Cancellation does not prove worker retirement or absence of filesystem effects.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear {

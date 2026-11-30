@@ -14,8 +14,8 @@ use earph_core::{
         SendspinConnection, SendspinUpstream, SendspinUpstreamCommand, SendspinUpstreamRequest,
     },
     sendspin_source::{
-        SendspinConnectionEnd, SendspinSourceEvent, SendspinSourceObservation,
-        SendspinTransportPhase,
+        SendspinConnectionEnd, SendspinFailureStage, SendspinSourceEvent,
+        SendspinSourceObservation, SendspinTransportPhase,
     },
     session::Session,
 };
@@ -496,7 +496,11 @@ impl SendspinRuntime {
                 // No attempt began, so the reconnect facts still hold the latest end.
                 Err(code) => {
                     let facts = self.reconnect.as_ref();
-                    close(session, fence, facts, 0, None, Some(code), now_ns);
+                    let mut observation = closed_observation(facts, 0, None);
+                    if !self.recovery_required {
+                        observation.failure_stage = Some(SendspinFailureStage::CredentialLoad);
+                    }
+                    close(session, fence, observation, Some(code), now_ns);
                     let _ = session.complete_sendspin_retirement(fence.generation, now_ns);
                 }
             }
@@ -521,12 +525,19 @@ impl SendspinRuntime {
             let upstream = connection.upstream();
             let mut orphan_heals = false;
             let mut orphan_ended = None;
+            let mut failure_stage = None;
             let failure = match &mut connection.stage {
                 Stage::Loading { load, since } => {
                     match load.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
                         Poll::Pending if since.elapsed() < LOAD_DEADLINE => None,
-                        Poll::Pending => Some(Some(ErrorCode::DeviceUnavailable)),
-                        Poll::Ready(Err(error)) => Some(Some(bridge_code(error))),
+                        Poll::Pending => {
+                            failure_stage = Some(SendspinFailureStage::CredentialLoadTimeout);
+                            Some(Some(ErrorCode::DeviceUnavailable))
+                        }
+                        Poll::Ready(Err(error)) => {
+                            failure_stage = Some(SendspinFailureStage::CredentialLoad);
+                            Some(Some(bridge_code(error)))
+                        }
                         Poll::Ready(Ok(handoff)) => connection
                             .start(&self.configuration, &self.owner, handoff, session, worker)
                             .err()
@@ -590,7 +601,9 @@ impl SendspinRuntime {
                 // This connection or attempt ended now. A failed load has no name.
                 let latest = Some(orphan_ended);
                 let facts = self.reconnect.as_ref();
-                close(session, fence, facts, frames, latest, error, now_ns);
+                let mut observation = closed_observation(facts, frames, latest);
+                observation.failure_stage = failure_stage;
+                close(session, fence, observation, error, now_ns);
             }
             if orphan_heals && let Some(reconnect) = self.reconnect.as_mut() {
                 // The worker reported no close, so the runtime reports the lost server itself.
@@ -626,7 +639,13 @@ impl SendspinRuntime {
                     // The reconnect facts already hold the end of this lost connection.
                     let denied = Some(ErrorCode::AuthDenied);
                     let facts = self.reconnect.as_ref();
-                    close(session, fence, facts, 0, None, denied, now_ns);
+                    close(
+                        session,
+                        fence,
+                        closed_observation(facts, 0, None),
+                        denied,
+                        now_ns,
+                    );
                 }
             }
             if session.sendspin_connection() == Some(fence) {
@@ -713,9 +732,7 @@ fn closed_observation(
 fn close(
     session: &mut Session,
     fence: SendspinConnection,
-    reconnect: Option<&Reconnect>,
-    submitted_frames: u64,
-    latest: Option<Option<Ended>>,
+    observation: SendspinSourceObservation,
     error: Option<ErrorCode>,
     now_ns: u64,
 ) {
@@ -723,7 +740,7 @@ fn close(
         fence.generation,
         SendspinSourceEvent {
             epochs: fence.epochs,
-            observation: closed_observation(reconnect, submitted_frames, latest),
+            observation,
             error,
         },
         now_ns,
@@ -1355,6 +1372,23 @@ pub(crate) mod tests {
     }
     /// A helper that cannot run fails the load. No Network connection and no worker action exist.
     #[test]
+    fn expired_credential_load_reports_its_stage_without_naming_a_device() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player");
+        loading(&session, &mut runtime);
+        runtime.connection.as_mut().unwrap().stage = Stage::Loading {
+            load: Box::pin(std::future::pending()),
+            since: Instant::now() - LOAD_DEADLINE,
+        };
+        let mut worker = Worker::spawn();
+        settle(&mut session, &mut runtime, &mut worker);
+        assert_eq!(session.snapshot().error, Some(ErrorCode::DeviceUnavailable));
+        let closed = closed_playback(&session);
+        assert_eq!(closed["failure_stage"], "credential_load_timeout");
+        assert!(closed["last_end"].is_null());
+    }
+
+    #[test]
     fn unavailable_credentials_fail_the_session_and_retire_without_a_connection() {
         let (mut session, mut runtime) = fixture();
         start(&mut session, "player");
@@ -1364,6 +1398,10 @@ pub(crate) mod tests {
         assert_eq!(state.transport, TransportState::Failed);
         assert_eq!(state.error, Some(ErrorCode::AuthDenied));
         assert_eq!(state.session_id, None);
+        assert_eq!(
+            closed_playback(&session)["failure_stage"],
+            "credential_load"
+        );
         assert!(!session.sendspin_snapshot().credential_recovery_required);
     }
     #[test]

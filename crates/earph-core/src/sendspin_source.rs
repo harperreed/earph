@@ -204,8 +204,17 @@ impl SendspinTiming {
     };
 }
 
+/// The local operation that failed before the player became available.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SendspinFailureStage {
+    CredentialLoad,
+    CredentialLoadTimeout,
+    OutputPrepare,
+}
+
 /// Why a server connection, or an attempt to open one, ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SendspinConnectionEnd {
     /// A later stream selected PCM precision outside the installed filter's input contract.
@@ -252,6 +261,8 @@ pub struct SendspinSourceObservation {
     pub last_end: Option<SendspinConnectionEnd>,
     /// The WebSocket close code or the HTTP status that came with that end.
     pub last_end_code: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure_stage: Option<SendspinFailureStage>,
     /// The volume that the server set for this source, from 0 to 100.
     /// It only attenuates behind Earph's own volume: 100 changes nothing, and 0 is silence.
     /// Each session starts at 100, and a reconnect keeps the value.
@@ -286,6 +297,7 @@ impl SendspinSourceObservation {
             reconnect_attempts: 0,
             last_end: None,
             last_end_code: None,
+            failure_stage: None,
             server_volume: 100,
             server_muted: false,
             upstream: Default::default(),

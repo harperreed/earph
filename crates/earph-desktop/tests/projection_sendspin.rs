@@ -65,6 +65,73 @@ fn observe(owner: &mut Session, observation: SendspinSourceObservation, id: &str
     state(owner, id)
 }
 
+#[test]
+fn failed_connection_end_reaches_native_state_and_retry_waits_for_retirement() {
+    use earph_core::sendspin_source::SendspinConnectionEnd;
+    let mut owner = started(false);
+    let fence = owner.sendspin_connection().unwrap();
+    let mut observation = SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0);
+    observation.last_end = Some(SendspinConnectionEnd::UpgradeRefused);
+    observation.last_end_code = Some(403);
+    owner
+        .advance_sendspin(
+            fence.generation,
+            SendspinSourceEvent {
+                epochs: fence.epochs,
+                observation,
+                error: Some(earph_core::ErrorCode::AuthDenied),
+            },
+            owner.snapshot().monotonic_ns + 1,
+        )
+        .unwrap();
+    let closing = projected(&state(&mut owner, "closing"));
+    let seen = &closing["sendspin_playback"];
+    assert_eq!(seen["last_end"], "upgrade_refused");
+    assert_eq!(seen["last_end_code"], 403);
+    assert_ne!(closing["sendspin_retry_ready"], true);
+    owner
+        .complete_sendspin_retirement(fence.generation, owner.snapshot().monotonic_ns + 1)
+        .unwrap();
+    assert_eq!(
+        projected(&state(&mut owner, "retired"))["sendspin_retry_ready"],
+        true
+    );
+    let mut local = owner.clone();
+    let append = network_fixture::command(
+        &local,
+        "append-local",
+        json!({"method":"queue.append","path":"next.flac"}),
+    );
+    assert_eq!(local.submit(append).status, ReceiptStatus::Applied);
+    let mut start = network_fixture::command(
+        &local,
+        "start-local",
+        json!({"method":"sessions.start","source":"local_file","device_id":"dac","takeover":false,"seekable":true}),
+    );
+    start.session_id = Some(SessionId::new("local-session").unwrap());
+    assert_eq!(local.submit(start).status, ReceiptStatus::Accepted);
+    let basis = local.snapshot();
+    local
+        .fail_local_playback(
+            basis.epochs,
+            basis.monotonic_ns + 1,
+            earph_core::EngineError::new(
+                earph_core::ErrorCode::DeviceUnavailable,
+                "local output unavailable",
+            ),
+        )
+        .unwrap();
+    let unrelated = projected(&state(&mut local, "local-failure"));
+    assert_eq!(unrelated["transport"], "failed");
+    assert_ne!(unrelated["sendspin_retry_ready"], true);
+
+    owner.require_sendspin_credential_recovery();
+    assert_ne!(
+        projected(&state(&mut owner, "uncertain"))["sendspin_retry_ready"],
+        true
+    );
+}
+
 fn projected(reply: &Value) -> Value {
     let bytes = serde_json::to_vec(reply).unwrap();
     let projected = decode_reply(bytes.clone()).unwrap_or_else(|error| {

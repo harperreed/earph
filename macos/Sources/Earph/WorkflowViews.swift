@@ -177,7 +177,7 @@ struct ServerJoinButton: View {
     let submit: (String) -> Void
 
     var body: some View {
-        Button("Join configured Sendspin server") { submit("join_sendspin") }
+        Button(snapshot.serverPlaybackFailed ? "Retry Connection" : "Join configured Sendspin server") { submit("join_sendspin") }
             .disabled(!snapshot.flag("join_sendspin_available"))
     }
 }

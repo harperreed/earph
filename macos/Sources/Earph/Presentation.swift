@@ -293,7 +293,40 @@ struct NativeSnapshot: Sendable {
         return nil
     }
     var hasServerQueue: Bool { state["source"].string == "sendspin" }
+    var serverPlaybackFailed: Bool {
+        flag("connected") && state["transport"].string == "failed" && state["source"] == .null
+            && state["session_id"] == .null
+            && (state["sendspin_playback"]["phase"].string == "closed" || state["sendspin_retry_ready"].bool)
+    }
     var serverJoinStatus: String? {
+        if serverPlaybackFailed {
+            let playback = state["sendspin_playback"]
+            if playback == .null { return "Ready to retry with the selected output." }
+            let code = state["error"].string
+            let message: String
+            switch playback["failure_stage"].string {
+            case "output_prepare":
+                message = "The selected audio output is unavailable. Reconnect it or choose a different output."
+            case "credential_load_timeout":
+                message = "Reading the saved pairing timed out. Refresh paired servers and try again."
+            case "credential_load":
+                message = "Earph couldn’t load the saved pairing. Refresh paired servers to check access."
+            default:
+                switch playback["last_end"].string {
+                case "unpaired": message = "Music Assistant removed this pairing. Open More options and pair again with this server."
+                case "upgrade_refused", "upgrade_failed":
+                    let http = playback["last_end_code"].uint.map { " (HTTP \($0))" } ?? ""
+                    message = "Couldn’t open the server connection\(http). Check the server address and port."
+                case "connect_failed", "lost", "deadline", "peer_closed":
+                    message = "The connection to Music Assistant ended. Check that the server is reachable and try again."
+                default:
+                    message = code == "DEVICE_UNAVAILABLE"
+                        ? "Earph couldn’t start playback. Check the selected device in Output, then try again."
+                        : "Earph couldn’t start Music Assistant playback."
+                }
+            }
+            return message + (code.map { " (\($0))" } ?? "")
+        }
         guard flag("connected"),
               let receipt = root["receipts"].array.last(where: { $0["method"].string == "sources.sendspin.start" }),
               !receipt["owner_changed"].bool, let status = receipt["presentation"].string else { return nil }

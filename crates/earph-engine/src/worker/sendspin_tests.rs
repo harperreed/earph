@@ -1710,6 +1710,12 @@ fn a_failed_start_reports_one_closed_event_that_carries_its_error() {
         );
         let closed = bench.observed();
         assert_eq!(closed.phase, SendspinTransportPhase::Closed);
+        let failure = serde_json::to_value(closed).unwrap();
+        if code == ErrorCode::DeviceUnavailable {
+            assert_eq!(failure["failure_stage"], "output_prepare");
+        } else {
+            assert!(failure["failure_stage"].is_null());
+        }
         // A reconnect handed this stage. The refusal must not report full volume in its place.
         assert_eq!((closed.server_volume, closed.server_muted), (40, true));
         settle(&mut bench);

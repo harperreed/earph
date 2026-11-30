@@ -142,6 +142,9 @@ pub struct SessionSnapshot {
     pub sendspin_now_playing: Option<crate::sendspin_control::SendspinNowPlaying>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sendspin_cover_id: Option<u64>,
+    /// The last failed Sendspin session in this epoch released its workers and can start again.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sendspin_retry_ready: bool,
     #[serde(flatten)]
     pub observation: PlaybackState,
 }
@@ -733,6 +736,7 @@ impl Session {
                 reserved_next_entry_id: None,
                 sendspin_now_playing: None,
                 sendspin_cover_id: None,
+                sendspin_retry_ready: false,
                 observation: PlaybackState::default(),
             },
             receipts: VecDeque::with_capacity(limits.receipts),
@@ -951,6 +955,13 @@ impl Session {
     }
     pub fn snapshot(&self) -> SessionSnapshot {
         let mut state = self.state.clone();
+        state.sendspin_retry_ready = state.transport == TransportState::Failed
+            && self
+                .sendspin
+                .error
+                .is_some_and(|(epoch, _)| epoch == state.epochs.session)
+            && self.sendspin.connection.is_none()
+            && !self.sendspin.credential_recovery_required;
         if let Some(connection) = self.displaying_sendspin() {
             state.sendspin_now_playing = connection.track.clone();
             state.sendspin_cover_id = connection

@@ -14,7 +14,7 @@ struct EarphNativeApp: App {
         .defaultSize(width: 520, height: 560)
         .commands { ListenerCommands(store: delegate.store) }
         Window("Music Assistant", id: "music-assistant") {
-            ListenerMusicAssistant(store: delegate.store)
+            ListenerMusicAssistant(store: delegate.store).frame(minWidth: 410, minHeight: 340)
         }
         .defaultLaunchBehavior(.suppressed)
         .defaultSize(width: 540, height: 420)
@@ -29,12 +29,22 @@ struct EarphNativeApp: App {
 
 private struct ListenerMusicAssistant: View {
     @ObservedObject var store: ControllerStore
+    @State private var choosingOutput = false
     var body: some View {
+        let actions = NativeActions(store: store, snapshot: store.snapshot)
         Form {
-            PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+            PairedServerSetup(store: store, actions: actions, outputSelection: AnyView(
+                LabeledContent("Output") {
+                    if let name = store.snapshot?.listenerOutputName {
+                        Text(name).lineLimit(1).truncationMode(.middle).help(name)
+                    }
+                    Button("Choose Output…") { choosingOutput = true }
+                        .popover(isPresented: $choosingOutput) { ListenerOutputPicker(actions: actions) }
+                }
+            ))
             if let error = store.error ?? store.value("action_error").string,
                error != store.value("paired_setup")["read_error"].string {
-                Text(error).foregroundStyle(.red)
+                Label(error, systemImage: "exclamationmark.triangle").textSelection(.enabled)
             }
         }.formStyle(.grouped)
     }
@@ -45,7 +55,8 @@ private struct ListenerDiagnostics: View {
     var body: some View {
         VStack(alignment: .leading) {
             if let message = store.error ?? store.value("action_error").string {
-                Text(message).foregroundStyle(.red).textSelection(.enabled).padding(.horizontal)
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .textSelection(.enabled).padding(.horizontal).padding(.top, 8)
             }
             ScrollView {
                 DiagnosticExportView(store: store, actions: NativeActions(store: store, snapshot: store.snapshot)).padding()

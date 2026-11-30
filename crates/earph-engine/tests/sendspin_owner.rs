@@ -84,7 +84,7 @@ mod linux {
             Some("dual-handoff") => dual_handoff::run(&arguments[1..]),
             // A name runs the cases that contain it. No argument runs every case.
             filter => {
-                let cases: [(&str, fn()); 21] = [
+                let cases: [(&str, fn()); 22] = [
                     (
                         "authenticated_track_display_follows_the_server_clock",
                         authenticated_track_display_follows_the_server_clock,
@@ -136,6 +136,10 @@ mod linux {
                     (
                         "pause_stops_the_stream_and_leaves_the_owner_reusable",
                         pause_stops_the_stream_and_leaves_the_owner_reusable,
+                    ),
+                    (
+                        "manual_retry_joins_the_same_server_after_an_unavailable_output",
+                        manual_retry_joins_the_same_server_after_an_unavailable_output,
                     ),
                     (
                         "a_wrong_server_key_is_denied_without_audio",
@@ -1695,6 +1699,42 @@ mod linux {
         );
         bench.assert_capture_is_exact(pad);
     }
+    fn manual_retry_joins_the_same_server_after_an_unavailable_output() {
+        let mut bench = Bench::launch(server_public());
+        let mut missing = bench.state()["output"].clone();
+        missing["endpoint"] = json!("unplugged-dac");
+        missing["device_id"] = json!("unplugged");
+        bench.apply(json!({"method":"output.select","output":missing}));
+        bench.apply(
+            json!({"method":"output.consent","device_id":"unplugged","profile_id":"profile"}),
+        );
+        let first = bench.command(
+            json!({"method":"sources.sendspin.start","device_id":"unplugged"}),
+            Some("first-attempt"),
+        );
+        assert_eq!(first["status"], "accepted", "{first}");
+        bench.wait("the unavailable output retires", |b| {
+            b.phase() == "disconnected"
+        });
+        let failed = bench.state();
+        assert_eq!(failed["error"], "DEVICE_UNAVAILABLE", "{failed}");
+        assert_eq!(
+            failed["sendspin_playback"]["failure_stage"],
+            "output_prepare"
+        );
+        assert_eq!(failed["sendspin_retry_ready"], true);
+        bench.assert_no_reconnect();
+        bench.select_output();
+        let changed = bench.state();
+        assert!(changed["sendspin_playback"].is_null());
+        assert_eq!(changed["sendspin_retry_ready"], true);
+        assert_eq!(changed["output_consented"], true);
+        let mut peer = bench.connect("second-attempt");
+        bench.stream(&mut peer);
+        assert_eq!(bench.state()["transport"], "playing");
+        bench.shutdown();
+    }
+
     fn a_wrong_server_key_is_denied_without_audio() {
         let mut bench = Bench::launch([22; 32]);
         assert_eq!(bench.start("player-1")["status"], "accepted");

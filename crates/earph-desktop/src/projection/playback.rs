@@ -4,7 +4,7 @@ use super::{graph::*, nullable, present};
 use earph_core::{audio::PcmFormat, control::OutputBackend, ids::*, profiles::ProfileObjectHash};
 use earph_core::{
     network_source::{DeclaredSourceFormat, SourceFormatFact},
-    sendspin_source::SendspinTransportPhase,
+    sendspin_source::{SendspinConnectionEnd, SendspinFailureStage, SendspinTransportPhase},
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -239,6 +239,10 @@ impl SendspinUpstreamView {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct SendspinPlaybackObservationView {
     pub phase: SendspinTransportPhase,
+    pub last_end: Option<SendspinConnectionEnd>,
+    pub last_end_code: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure_stage: Option<SendspinFailureStage>,
     #[serde(
         default,
         deserialize_with = "present",

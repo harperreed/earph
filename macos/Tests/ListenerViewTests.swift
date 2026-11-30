@@ -35,7 +35,7 @@ struct ListenerViewTests {
     }
 
     @MainActor static func main() throws {
-        guard CommandLine.arguments.count == 2 else { throw ListenerViewCheck.usage }
+        guard (2...3).contains(CommandLine.arguments.count) else { throw ListenerViewCheck.usage }
         _ = NSApplication.shared
         try checkCaptureBackground()
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
@@ -80,6 +80,36 @@ struct ListenerViewTests {
         let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
         guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
         try png.write(to: directory.appendingPathComponent("listener.png"), options: .atomic)
+        func capture(_ view: NSView, name: String) throws {
+            let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: view))
+            guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
+            try png.write(to: directory.appendingPathComponent(name + ".png"))
+        }
+        hosting.sizingOptions = []
+        let empty = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "state": .object(["transport": .string("idle")]),
+            "flags": .object(["connected": .bool(true), "queue_edit_available": .bool(true)]),
+            "queue": .object(["entries": .array([])])
+        ]).encoded())
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            window.appearance = NSAppearance(named: appearance)
+            window.setContentSize(NSSize(width: 420, height: 380))
+            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: empty))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            try capture(hosting, name: appearance == .aqua ? "empty-light" : "empty-dark")
+            for label in ["Add music", "Add files", "Add folder", "Output", "Profiles", "Signal"] {
+                guard text.contains(label) else { throw ListenerViewCheck.missingLabel("Empty compact window: \(label) in \(text)") }
+            }
+            guard !text.contains("Nothing playing"), !text.contains("Remove track") else {
+                throw ListenerViewCheck.missingLabel("Empty window presented redundant track controls")
+            }
+        }
+        window.setContentSize(NSSize(width: 520, height: 560))
+        window.appearance = NSAppearance(named: .aqua)
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        try capture(hosting, name: "playlist-light")
         for (status, changedOwner, shouldOfferCheck) in [
             ("uncertain", false, true), ("applied", false, false), ("uncertain", true, false)
         ] {
@@ -132,6 +162,26 @@ struct ListenerViewTests {
         for label in ["read this file", "Reconnect the headphones", "Stop"] {
             guard failedText.contains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(failedText)") }
         }
+        if CommandLine.arguments.count == 3 {
+            let recorded = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
+            let server = try NativeSnapshot(json: JSONDecoder().decode(JSONValue.self, from: recorded).encoded())
+            guard server.hasServerQueue, let title = server.state["sendspin_now_playing"]["title"].string else {
+                throw ListenerViewCheck.missingLabel("A captured Music Assistant track is required")
+            }
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                window.appearance = NSAppearance(named: appearance)
+                window.setContentSize(NSSize(width: 420, height: 380))
+                hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: server))
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+                let shown = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+                try capture(hosting, name: appearance == .aqua ? "server-light" : "server-dark")
+                guard shown.contains(title), shown.contains("Leave"), shown.contains("Signal") else {
+                    throw ListenerViewCheck.missingLabel("Compact recorded server track: \(shown)")
+                }
+            }
+        }
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.setContentSize(NSSize(width: 520, height: 560))
         let sendspinFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
         let streaming = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: sendspinFile))[0]["state"]
         var serverState = streaming.object!
@@ -167,6 +217,19 @@ struct ListenerViewTests {
                 throw ListenerViewCheck.missingLabel("Expected local \(button) for player-only session in \(labels)")
             }
         }
+        window.setContentSize(NSSize(width: 420, height: 380))
+        var longState = serverState
+        longState["sendspin_now_playing"] = .object(["title": .string(String(repeating: "Midnight Variations ", count: 8)),
+            "artist": .string("Luna Quartet"), "position_ms": .uint(83_500), "duration_ms": .uint(241_000)])
+        let longTrack = try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(longState),
+            "flags": .object(["connected": .bool(true), "attached": .bool(true)])]).encoded())
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: longTrack))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let longText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        for field in ["Midnight Variations", "Luna Quartet", "1:23", "Leave", "Signal"] {
+            guard longText.contains(field) else { throw ListenerViewCheck.missingLabel("Compact long title: \(field) in \(longText)") }
+        }
+        window.setContentSize(NSSize(width: 520, height: 560))
         for (connected, phase) in [(false, "streaming"), (true, "reconnecting")] {
             var previous = serverState
             previous["sendspin_playback"] = .object(["phase": .string(phase)])
@@ -206,6 +269,27 @@ struct ListenerViewTests {
             let words = try recognizedText(in: pane).map(\.string).joined(separator: " ")
             guard words.contains(expected) else { throw ListenerViewCheck.missingLabel("\(expected) in \(words)") }
         }
+        let devices: [JSONValue] = ["Studio headphones", "Built-in speakers"].map { name in
+            .object(["display_name": .string(name), "endpoint": .string(name),
+                     "selection": .object(["backend": .string("core_audio"), "endpoint": .string(name)])])
+        }
+        let outputs = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "flags": .object(["connected": .bool(true), "control_edit_available": .bool(true)]),
+            "state": .object(["owner_id": .string("outputs"), "output_consented": .bool(true), "output": .object([
+                "backend": .string("core_audio"), "route": .string("system"),
+                "volume_mode": .string("software"), "endpoint": .string("Studio headphones")])]),
+            "discovery": .object(["owner_id": .string("outputs"), "backend": .string("core_audio"),
+                                  "observation": .object(["kind": .string("list"), "complete": .bool(true), "devices": .array(devices)])])
+        ]).encoded())
+        let picker = NSHostingView(rootView: ListenerOutputPicker(actions: NativeActions(store: store, snapshot: outputs)))
+        window.contentView = picker
+        window.setContentSize(picker.fittingSize)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        let deviceLabels = try recognizedText(in: picker).map(\.string).joined(separator: " ")
+        for label in ["Audio Output", "Studio headphones", "Built-in speakers"] {
+            guard deviceLabels.contains(label) else { throw ListenerViewCheck.missingLabel("Output picker: \(label)") }
+        }
+        try capture(picker, name: "outputs")
         let signalFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-path.json")
         let read = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: signalFixture))
         let stateFixture = fixture.deletingLastPathComponent().appendingPathComponent("listener-signal-state.json")
@@ -266,6 +350,7 @@ struct ListenerViewTests {
             throw ListenerViewCheck.missingLabel("Clipping detected in the signal report")
         }
         try verifyPlaybackTestControls(store: store, window: window)
+        try capture(window.contentView!, name: "diagnostics")
         var closed = false
         store.close { closed = true }
         let deadline = Date().addingTimeInterval(5)
@@ -276,16 +361,20 @@ struct ListenerViewTests {
 
     @MainActor
     private static func verifyPlaybackTestControls(store: ControllerStore, window: NSWindow) throws {
-        func view(result: JSONValue?) throws -> DiagnosticExportView {
+        func view(result: JSONValue?) throws -> some View {
             let snapshot = try NativeSnapshot(json: JSONValue.object([
                 "version": .uint(1), "state": .object(["owner_id": .string("view-owner")]),
                 "flags": .object(["connected": .bool(true), "diagnostic_read_available": .bool(true)]),
                 "diagnostics": .object(["include_playback_test": .bool(result != nil),
                                         "playback_test": result ?? .null, "preview_available": .bool(true)])
             ]).encoded())
-            return DiagnosticExportView(store: store, actions: NativeActions(store: store, snapshot: snapshot))
+            return ScrollView {
+                DiagnosticExportView(store: store, actions: NativeActions(store: store, snapshot: snapshot)).padding()
+            }
         }
         let hosting = NSHostingView(rootView: try view(result: nil))
+        hosting.sizingOptions = []
+        window.contentMinSize = .zero
         window.contentView = hosting
         window.setContentSize(NSSize(width: 680, height: 540))
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))

@@ -134,6 +134,8 @@ pub struct StateView {
     pub sendspin_now_playing: Option<earph_core::sendspin_control::SendspinNowPlaying>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sendspin_cover_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sendspin_retry_ready: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
