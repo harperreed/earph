@@ -11,6 +11,12 @@
   <link rel="stylesheet" href="style.css">
   <script src="/p/_host.js" defer></script>
   <script type="module" src="app.mjs"></script>
+  <style>
+    #listening-comparison { padding-block: 1.25rem; }
+    #listening-comparison h2 { margin-bottom: .35rem; }
+    .listening-samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; max-width: 48rem; margin-top: .75rem; }
+    .listening-samples audio { display: block; width: 100%; margin-block: .35rem; }
+  </style>
 </head>
 <body>
   <a class="skip" href="#current">Skip to overview</a>
@@ -29,6 +35,24 @@
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
       <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-63b185b8.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized. <a href="/p/earph-progress/@files/Earph-Mac-volume-dark-85b13a96.png" target="_blank" rel="noopener">View the compact Mac player</a></small></p>
+      <section id="listening-comparison" aria-labelledby="listening-title">
+        <h2 id="listening-title">Compare the two recordings</h2>
+        <p>Two recordings of the same 15 seconds of music, converted from 44.1 to 48 kHz.</p>
+        <p>At the same volume, do you prefer A or B, or do they sound the same? If a moment stands out, include its timestamp in your comment.</p>
+        <div class="listening-samples">
+          <div>
+            <h3>Sample A</h3>
+            <audio aria-label="Play sample A" controls preload="none" src="@files/Earph-listen-A-5f357c89.wav"></audio>
+            <a href="@files/Earph-listen-A-5f357c89.wav" download>Download WAV A</a>
+          </div>
+          <div>
+            <h3>Sample B</h3>
+            <audio aria-label="Play sample B" controls preload="none" src="@files/Earph-listen-B-85813176.wav"></audio>
+            <a href="@files/Earph-listen-B-85813176.wav" download>Download WAV B</a>
+          </div>
+        </div>
+        <details><summary>How the recordings were made</summary><p>Earph’s current player and a proposed converter each played the same 44.1 kHz excerpt through one virtual Mac output at 48 kHz. The stereo 32-bit float WAVs were time-aligned at unity gain. Their measured levels differed by less than 0.001 dB. Neither was normalized. We randomized the labels. Both recordings play straight through. Pause and resume were tested separately.</p></details>
+      </section>
       <p>Open <strong>Earph Native.app</strong>, add an album folder and press <strong>Play</strong>. To use another device, choose it in <strong>Output</strong>.</p>
       <details id="mac-screenshots">
         <summary>Mac screenshots</summary>
@@ -41,6 +65,10 @@
       </details>
       <p><strong>Try the playback slider</strong> · Click the slider or hold and drag it while a local track plays. You can also seek while paused. To remove a track, select it in the local playlist and click <strong>Remove track</strong>.</p>
       <p><small><strong>Mac playback</strong> · When a local track and the output use the same rate, this development preview can pause quietly and resume at the next frame. With a 44.1 kHz track on a 48 kHz output, resuming repeated at least 30 ms of audio. The pause itself was silent.</small></p>
+      <details><summary>Pause and volume tests on virtual outputs</summary>
+        <p>In one Mac music recording, the current player repeated about 41 ms on resume. In the prototype recording, all 816,000 stereo frames matched after removing the silent hold.</p>
+        <p>On Linux, two profiles kept their −30 dB and −12 dB limits through export, import, and switching back to the first profile. Each rejected a setting 1 dB above its limit. Physical outputs still need testing.</p>
+      </details>
       <p><strong><a href="/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz" download>Download Earph for Linux</a></strong> · x86_64 · 51 MB<br>
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
@@ -106,5 +134,31 @@
     </section>
   </main>
   <footer><div class="wrap"><span id="provenance"></span><a href="https://github.com/harperreed/earph" rel="noopener noreferrer">Project repository ↗</a></div></footer>
+  <script>
+    const samples = document.querySelectorAll(".listening-samples audio");
+    for (const sample of samples) {
+      sample.addEventListener("play", () => {
+        for (const other of samples) if (other !== sample) other.pause();
+      });
+    }
+    for (const link of document.querySelectorAll(".listening-samples a[download]")) {
+      link.addEventListener("click", async event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        try {
+          const response = await fetch(link.href);
+          if (!response.ok) throw new Error("WAV unavailable");
+          const file = URL.createObjectURL(await response.blob());
+          const save = document.createElement("a");
+          save.href = file;
+          save.download = link.href.split("/").pop();
+          save.click();
+          setTimeout(() => URL.revokeObjectURL(file), 30_000);
+        } catch {
+          location.assign(link.href);
+        }
+      });
+    }
+  </script>
 </body>
 </html>
