@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-30T14:31:14.326Z",
-  "headline": "Compare two recordings of the same music at 48 kHz.",
+  "updated_at": "2026-11-30T14:32:44.161Z",
+  "headline": "Testing the converter on Mac. Exact-format and Low Latency policies still apply.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -1907,6 +1907,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Blind listening result",
+      "detail": "Doctor Biz heard no difference between the two recordings."
+    },
     {
       "title": "Reconnect to a saved Music Assistant player",
       "detail": "In Music Assistant 2.10.12, removing an offline player left its pairing in place. Connecting restored the same authenticated player using the saved credential. After the server also lost the pairing, a fresh code worked with the same private keyring."
