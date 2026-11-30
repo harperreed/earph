@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-11-30",
+  "result": "partial",
+  "qualification_source_commit": "9f39368bc245aec1a1f8f67188292d9bd5eeab1b",
+  "requirement_ids": [
+    "PROF-03"
+  ],
+  "acceptance_ids": [
+    "AC-35"
+  ],
+  "software_case": "Passed. A fresh Engine imported two profiles and enforced each profile’s gain limit on its selected output.",
+  "fixture": {
+    "platform": "Linux",
+    "outputs": "Two private ALSA file-to-null PCM endpoints",
+    "source": "Synthetic 48 kHz stereo signed 24-bit PCM",
+    "source_frames": 512,
+    "input_wav_sha256": "04050177b0150a3933e94fe46d58feaec91cb8471a52ade74ccb836d0594fb8f",
+    "graph": "Float64 processing with zero delay and unity gain",
+    "independent_local_cap_db": -6
+  },
+  "reproduction": [
+    "Run two earph-engine owner processes in separate private runtimes. Set ALSA_CONFIG_PATH to a private configuration with two file-to-null endpoints.",
+    "In the source owner, create revision 1 of each profile using headphones_draft and delay_gain_graph(0, 1.0) from service_playback.rs. Set its name, manual setup and device ID to the output ID below. Set its software limit to the corresponding cap.",
+    "Preview and export each package. Inspect and import it into the destination owner using the reviewed manifest digest. Compare the imported profile and hash with the source receipt.",
+    "In the destination owner, set the independent local cap and queue the WAV returned by wave(path, 0, 512) from service_playback.rs.",
+    "For each output in switch_order, select and consent to its route. Start the muted local track. Prepare and apply the imported profile with its saved revision, profile hash, token and graph hash.",
+    "Check the selected endpoint, active profile and effective cap. Read gain before output selection and after profile application. Request the refused gain, then set the exact cap. Consent to the profile, unmute and read the output capture."
+  ],
+  "fixture_sources": [
+    "crates/earph-engine/tests/service_playback.rs",
+    "crates/earph-engine/tests/profile_packages.rs"
+  ],
+  "switch_order": [
+    "phones",
+    "speakers",
+    "phones"
+  ],
+  "observations": [
+    "Both imports matched the original saved profile receipts. Import left the destination owner without an active profile.",
+    "Every switch selected the requested profile and endpoint. Applying the profile kept the player muted, required fresh output consent and did not raise gain.",
+    "Every request 1 dB above the effective cap returned SAFETY_POLICY_BLOCKED. Setting the exact cap succeeded. The independent local cap remained at −6 dB.",
+    "Each pass produced 512 stereo frames. Each channel sample matched the input scaled by the active cap within one signed 24-bit count."
+  ],
+  "outputs": [
+    {
+      "id": "phones",
+      "revision": 1,
+      "authored_and_effective_software_cap_db": -30,
+      "refused_gain_db": -29,
+      "manifest_sha256": "51fcf11d04f3de5ec9b171f7e8f2e55c2a8e64cd45b5199365cc3bc0c34bc635",
+      "profile_sha256": "944438517e1db63f89c21b40eec295e518186a8ccfee5085c93084cd9ac6fcfe",
+      "captured_pcm_sha256": "f81bb3899e21c777594b44d09074aeb9f61ec28e255ecaf4130540999b58e429",
+      "largest_sample_error": 0
+    },
+    {
+      "id": "speakers",
+      "revision": 1,
+      "authored_and_effective_software_cap_db": -12,
+      "refused_gain_db": -11,
+      "manifest_sha256": "97a2d3bdd5151f0e56a3a1c4b8baab63f02c7eda7a59ad2595ad0c82becac29a",
+      "profile_sha256": "2cfb48d9be7cdf1c3b2a63f8dc70bd387c16e049efaa29751a9caace7c046703",
+      "captured_pcm_sha256": "02b21c390c272f9fb92642b31d42e81ca419ad17fc44b4c4842c2a21a8862e9a",
+      "largest_sample_error": 0
+    }
+  ],
+  "limitations": [
+    "The phones capture digest records the final phones pass. The runner checked both phones passes independently.",
+    "Physical DAC identity, automatic device association, AirPods reconnect, hardware gain and acoustic output levels require separate checks.",
+    "These profiles contained no correction assets. The earlier AC-35 round-trip record covers correction packages."
+  ],
+  "related_record": "docs/evidence/profiles/ac35-linux-20261126/profile-roundtrip.json"
+}
