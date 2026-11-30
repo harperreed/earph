@@ -67,6 +67,7 @@
       <p><small><strong>Mac playback</strong> · When a local track and the output use the same rate, this development preview can pause quietly and resume at the next frame. With a 44.1 kHz track on a 48 kHz output, resuming repeated at least 30 ms of audio. The pause itself was silent.</small></p>
       <details><summary>Pause and volume tests on virtual outputs</summary>
         <p>In one Mac music recording, the current player repeated about 41 ms on resume. In the prototype recording, all 816,000 stereo frames matched after removing the silent hold.</p>
+        <p>The candidate Mac engine now runs the converter in standard playback. A separate 44.1→48 kHz capture counted 33,520 silent output frames between the acknowledged Pause and Resume. After removing the hold, all 769,921 stereo frames from first to last sound matched uninterrupted playback. Checks after a seek, at the end of a track, and after a volume change are in progress.</p>
         <p>On Linux, two profiles kept their −30 dB and −12 dB limits through export, import, and switching back to the first profile. Each rejected a setting 1 dB above its limit. Physical outputs still need testing.</p>
       </details>
       <p><strong><a href="/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz" download>Download Earph for Linux</a></strong> · x86_64 · 51 MB<br>
