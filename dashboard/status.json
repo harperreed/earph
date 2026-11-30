@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-30T03:48:54.602Z",
-  "headline": "Earph helps you reconnect when Keychain blocks a saved pairing.",
+  "updated_at": "2026-11-30T05:29:15.485Z",
+  "headline": "The Mac preview has a compact player and lets you retry Music Assistant after losing an output.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -47,6 +47,10 @@
     }
   },
   "checks": [
+    {
+      "title": "Compact Mac player and connection recovery",
+      "detail": "Light and dark player windows fit at 420 × 380. Selecting a virtual output and clicking Retry cleared the previous error and started a fresh connection attempt."
+    },
     {
       "title": "Recover a saved Mac pairing",
       "detail": "On a private Mac Keychain, Retry restored the saved server address after unlocking. A changed helper showed the access button. An empty Keychain offered first-time pairing."
@@ -1147,75 +1151,75 @@
     },
     {
       "title": "Fresh targeted Mac release-driver checkpoint",
-      "detail": "Historical report before target loss: The first recovery build stopped on actual Rust objcopy/LLVM loader warnings, with zero tests and unobserved products/settings; that failure is preserved. After a verified compiler-child-only LLVM-path repair, the actual fresh release driver passes 20 rows and 153/0/0, with zero strict warning-filter matches. Archived selection and saved-selector comparisons match without exposing their values. This is not full Mac canonical, CPU, DAC, audibility, or physical-output proof."
+      "detail": "Before target loss: The first recovery build stopped on actual Rust objcopy/LLVM loader warnings, with zero tests and unobserved products/settings; that failure is preserved. After a verified compiler-child-only LLVM-path repair, the actual fresh release driver passes 20 rows and 153/0/0, with zero strict warning-filter matches. Archived selection and saved-selector comparisons match without exposing their values. This is not full Mac canonical, CPU, DAC, audibility, or physical-output proof."
     },
     {
       "title": "Observed profile associations saved locally",
-      "detail": "Historical report before target loss: Local 01f39957 retains canonical 796/0/5, overlapping scoped 357/0/1, and independent review. Fixed-profile unit e2c2f5d is now saved locally after canonical 807/0/5, overlapping scoped 373/0/1, and one independent review with no findings. Actual ALSA file-to-null unity and processed captures are exact. Physical fixed/unity, Mac, and remaining T12 gates stay open."
+      "detail": "Before target loss: Local 01f39957 retains canonical 796/0/5, overlapping scoped 357/0/1, and independent review. Fixed-profile unit e2c2f5d is now saved locally after canonical 807/0/5, overlapping scoped 373/0/1, and one independent review with no findings. Actual ALSA file-to-null unity and processed captures are exact. Physical fixed/unity, Mac, and remaining T12 gates stay open."
     },
     {
       "title": "Mac archive membership gate preserved the original packet",
-      "detail": "Historical report before target loss: Both original held evidence and final evidence remain preserved. Root verified the final 673-member packet: 623 logical plus 49 metadata companions plus the manifest. All 545 held logical members and their 49 companions are unchanged. The earlier membership stop remains recorded; final exact-member verification now passes in its scope."
+      "detail": "Before target loss: Both original held evidence and final evidence remain preserved. Root verified the final 673-member packet: 623 logical plus 49 metadata companions plus the manifest. All 545 held logical members and their 49 companions are unchanged. The earlier membership stop remains recorded; final exact-member verification now passes in its scope."
     },
     {
       "title": "Sixth native GUI failure preserved",
-      "detail": "Historical report before target loss: Attempt six failed after queue/Mute/theme actions passed: its pre-shutdown snapshot exhausted 20 seconds with 69 identical Text-interface invalidations. Source/binaries/fixtures stayed unchanged and owned processes were absent. The exact-cache-target correction then passed 36 tests and independent review before the separate seventh native run passed. The sixth attempt remains a failure."
+      "detail": "Before target loss: Attempt six failed after queue/Mute/theme actions passed: its pre-shutdown snapshot exhausted 20 seconds with 69 identical Text-interface invalidations. Source/binaries/fixtures stayed unchanged and owned processes were absent. The exact-cache-target correction then passed 36 tests and independent review before the separate seventh native run passed. The sixth attempt remains a failure."
     },
     {
       "title": "Seventh native GUI gate passed with explicit exit limits",
-      "detail": "Historical report before target loss: The reviewed reader correction and seventh native pass remain saved in the earlier GUI checkpoint. Confirmed shutdown was invoked; GUI/consumer exit 0, fresh engine absence, and no remaining owned processes were verified. Engine numeric exit remains unknown because the GUI parent owns the child. All six earlier failures are retained. This receipt remains historical and does not qualify later GUI, Start, or Signal Path sources."
+      "detail": "Before target loss: The reviewed reader correction and seventh native pass remain saved in the earlier GUI checkpoint. Confirmed shutdown was invoked; GUI/consumer exit 0, fresh engine absence, and no remaining owned processes were verified. Engine numeric exit remains unknown because the GUI parent owns the child. All six earlier failures are retained. This receipt remains historical and does not qualify later GUI, Start, or Signal Path sources."
     },
     {
       "title": "Fixed-profile software and capture unit saved locally",
-      "detail": "Historical report before target loss: Historical fixed-profile/capture receipts retain their source scopes. Producer-counter 47118d56 separately passes canonical 821/0/5 and review. Pinned GUI source 798 now has verified muted software association/resolution/application/checkpoint/restart proof with zero SDK writes/starts/accepted frames. This does not complete fixed mode, positive-count paths, full T12, or physical/Mac fixed-profile qualification. Discovery and active GUI changes require their own later proof."
+      "detail": "Before target loss: Historical fixed-profile/capture receipts retain their source scopes. Producer-counter 47118d56 separately passes canonical 821/0/5 and review. Pinned GUI source 798 now has verified muted software association/resolution/application/checkpoint/restart proof with zero SDK writes/starts/accepted frames. This does not complete fixed mode, positive-count paths, full T12, or physical/Mac fixed-profile qualification. Discovery and active GUI changes require their own later proof."
     },
     {
       "title": "Final PR-source Mac signal proof verified",
-      "detail": "Historical report before target loss: Historical source 98244f0d remains independently verified by candidate 80a90e02 and archive 235c518d: one half-second source, 26,313 producer-ring frames, owner exit 0/fresh absence, and zero resources/faults/cleanup. The guard is consumed and nonreusable. Callback consumption, DAC, audibility, CPU, and full qualification remain unknown. This is not hardware proof for latest head 7aebf6aa."
+      "detail": "Before target loss: Historical source 98244f0d remains independently verified by candidate 80a90e02 and archive 235c518d: one half-second source, 26,313 producer-ring frames, owner exit 0/fresh absence, and zero resources/faults/cleanup. The guard is consumed and nonreusable. Callback consumption, DAC, audibility, CPU, and full qualification remain unknown. This is not hardware proof for latest head 7aebf6aa."
     },
     {
       "title": "Conditional backend-observation gap found in source review",
-      "detail": "Historical report before target loss: Backend refresh and stale-activation refusal from 7aebf6aa are now merged through PR #3 as a859fd6b. Independent review, exact-head remote approval, Linux 737/0/5, and root-verified selected Mac/offline/muted checks pass in their scopes. The muted backend exercise covers two activations and six boundaries. No new signal occurred, and both historical guards remain consumed."
+      "detail": "Before target loss: Backend refresh and stale-activation refusal from 7aebf6aa are now merged through PR #3 as a859fd6b. Independent review, exact-head remote approval, Linux 737/0/5, and root-verified selected Mac/offline/muted checks pass in their scopes. The muted backend exercise covers two activations and six boundaries. No new signal occurred, and both historical guards remain consumed."
     },
     {
       "title": "Frozen Unit 1 integration passes scoped checks",
-      "detail": "Historical report before target loss: Earlier b77 package canonical 1045 and plain native002 retain their source scope. D1 ff1cb536 separately passes diagnostic canonical 1071. The new FIR native002 report passes its released package gate without audio. None of these receipts proves current Mac diagnostic GUI or full T12/T17 qualification."
+      "detail": "Before target loss: Earlier b77 package canonical 1045 and plain native002 retain their source scope. D1 ff1cb536 separately passes diagnostic canonical 1071. The new FIR native002 report passes its released package gate without audio. None of these receipts proves current Mac diagnostic GUI or full T12/T17 qualification."
     },
     {
       "title": "Current-source GUI Unit 1 native gate passed",
-      "detail": "Historical report before target loss: Fresh native gate 009 exits 0 against 1,762 source files and 278 bound files, retaining 197 run files. Queue actions, Mute, both themes, and confirmed shutdown pass. Root independently verified fresh absence of all 44 original process identities; GUI/consumer exits are 0 and owner numeric exit remains null. No output selection, source Start, or Unmute occurred. This source-bound proof belongs to committed GUI 79810bc; earlier native receipts and six failures remain under their original scopes."
+      "detail": "Before target loss: Fresh native gate 009 exits 0 against 1,762 source files and 278 bound files, retaining 197 run files. Queue actions, Mute, both themes, and confirmed shutdown pass. Root independently verified fresh absence of all 44 original process identities; GUI/consumer exits are 0 and owner numeric exit remains null. No output selection, source Start, or Unmute occurred. This source-bound proof belongs to committed GUI 79810bc; earlier native receipts and six failures remain under their original scopes."
     },
     {
       "title": "PR #3 merged after current Mac candidate verification",
-      "detail": "Historical report before target loss: Fresh API readback verifies merge commit and remote main a859fd6b. Root independently verified current 7aebf6aa Mac candidate c8adaf8698f7, including selected 153/0/0, offline rendering, and muted backend two activations/six boundaries; Linux remains 737/0/5. Source branch 7aebf6aa is retained. No new signal occurred. The independently verified 98244 physical result remains historical, with its original callback/DAC/audibility/CPU limits."
+      "detail": "Before target loss: Fresh API readback verifies merge commit and remote main a859fd6b. Root independently verified current 7aebf6aa Mac candidate c8adaf8698f7, including selected 153/0/0, offline rendering, and muted backend two activations/six boundaries; Linux remains 737/0/5. Source branch 7aebf6aa is retained. No new signal occurred. The independently verified 98244 physical result remains historical, with its original callback/DAC/audibility/CPU limits."
     },
     {
       "title": "Actual Kotlin profile extension gate passed in scope",
-      "detail": "Historical report before target loss: The immutable GUI source retains its Kotlin gate: 48 foreign frames/nine terminal replays, exact CLI comparisons, Accepted receipts, generated objects, and typed rejection paths. Its Swift counterpart is now independently verified against the same GUI source. Owner exit/safety/native-output facts remain source-scoped. Successful foreign import remains false, and neither old-source gate qualifies the later strict-client port."
+      "detail": "Before target loss: The immutable GUI source retains its Kotlin gate: 48 foreign frames/nine terminal replays, exact CLI comparisons, Accepted receipts, generated objects, and typed rejection paths. Its Swift counterpart is now independently verified against the same GUI source. Owner exit/safety/native-output facts remain source-scoped. Successful foreign import remains false, and neither old-source gate qualifies the later strict-client port."
     },
     {
       "title": "Committed GUI integration 79810bc qualified in scope",
-      "detail": "Historical report before target loss: The committed GUI source retains canonical 906/0/5, desktop/FFI 80/0/0, Kotlin replay proof, client review, and native009 within its original scope. Native009 did not perform output selection/source Start/Unmute and leaves owner numeric exit null. Later Start API and Signal Path have separate canonical proofs; none of these qualify the newer frozen client WIP or full native Start behavior."
+      "detail": "Before target loss: The committed GUI source retains canonical 906/0/5, desktop/FFI 80/0/0, Kotlin replay proof, client review, and native009 within its original scope. Native009 did not perform output selection/source Start/Unmute and leaves owner numeric exit null. Later Start API and Signal Path have separate canonical proofs; none of these qualify the newer frozen client WIP or full native Start behavior."
     },
     {
       "title": "Swift gate independently verified after local compiler repair",
-      "detail": "Historical report before target loss: The first failed Clippy gate remains fully preserved. Compiler selection is now repaired only through child-process PATH/Cargo-home ordering, with no global configuration changes. The actual Swift gate for immutable GUI source 79810bc passes and root independently verified exit 0. All 1,762 source inputs remain unchanged; the verified archive has 236 members. Native output stayed unopened and there was no signal. This does not qualify full Mac GUI/T12 or successful foreign package import."
+      "detail": "Before target loss: The first failed Clippy gate remains fully preserved. Compiler selection is now repaired only through child-process PATH/Cargo-home ordering, with no global configuration changes. The actual Swift gate for immutable GUI source 79810bc passes and root independently verified exit 0. All 1,762 source inputs remain unchanged; the verified archive has 236 members. Native output stayed unopened and there was no signal. This does not qualify full Mac GUI/T12 or successful foreign package import."
     },
     {
       "title": "Start API committed with its own canonical pass",
-      "detail": "Historical report before target loss: Start API commit 415377e9 retains its canonical 907/0/5 checkpoint. The later Signal Path source is now published in draft PR #4 with its own canonical 909/0/5 result. These source-scoped API/software checks do not qualify native Start/Unmute behavior or the later frozen client WIP."
+      "detail": "Before target loss: Start API commit 415377e9 retains its canonical 907/0/5 checkpoint. The later Signal Path source is now published in draft PR #4 with its own canonical 909/0/5 result. These source-scoped API/software checks do not qualify native Start/Unmute behavior or the later frozen client WIP."
     },
     {
       "title": "Signal Path committed and pushed in draft PR #4",
-      "detail": "Historical report before target loss: Pushed 71678617 is the current open/draft PR #4 head. Root retains fresh remote publication readback. Integrated Linux canonical 1157/0/5 and review pass, while native diagnostics acceptance and new Mac qualification remain pending. Earlier Signal Path/package/platform receipts keep their source scopes."
+      "detail": "Before target loss: Pushed 71678617 is the current open/draft PR #4 head. Root retains fresh remote publication readback. Integrated Linux canonical 1157/0/5 and review pass, while native diagnostics acceptance and new Mac qualification remain pending. Earlier Signal Path/package/platform receipts keep their source scopes."
     },
     {
       "title": "Strict discovery client committed; later restart fix reviewed",
-      "detail": "Historical report before target loss: Committed strict discovery and owner-fence checkpoints retain their own reviews and source results. The later published Output/Transport source now passes canonical959/native008. Earlier native006 and fixture failures remain preserved. The new Profiles/DSP WIP does not inherit these passes and still needs full canonical/native qualification."
+      "detail": "Before target loss: Committed strict discovery and owner-fence checkpoints retain their own reviews and source results. The later published Output/Transport source now passes canonical959/native008. Earlier native006 and fixture failures remain preserved. The new Profiles/DSP WIP does not inherit these passes and still needs full canonical/native qualification."
     },
     {
       "title": "Muted Mac software-profile gate verified for source 798",
-      "detail": "Historical report before target loss: The actual muted Mac software-profile gate for source 798 and its frozen final verifier now pass. Root independently inspected final hashes, 172 materialized regular files, 63 CLI exits, two owner exits, and the profile/scope links. Exact association/resolution, muted application, checkpoint/restart, Stop/close, and resource retirement pass. Nine builds and five samples record four native opens, zero SDK writes/starts/accepted frames, and zero signal. No fixed-mode/full T12/positive-count/DAC/CPU qualification follows."
+      "detail": "Before target loss: The actual muted Mac software-profile gate for source 798 and its frozen final verifier now pass. Root independently inspected final hashes, 172 materialized regular files, 63 CLI exits, two owner exits, and the profile/scope links. Exact association/resolution, muted application, checkpoint/restart, Stop/close, and resource retirement pass. Nine builds and five samples record four native opens, zero SDK writes/starts/accepted frames, and zero signal. No fixed-mode/full T12/positive-count/DAC/CPU qualification follows."
     },
     {
       "title": "Actual Swift foreign gate passed for the immutable GUI source",
