@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-11-30T03:51:26.413582+00:00",
+  "product_commit": "811143bef9acf60f0490fce114e3b2afead275a3",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 60926170,
+    "sha256": "56f478130f9957cf767ef2cff8629a4fd0824ad1732856385f844edcb2508672",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-56f47813.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "1445e5bf27f4e2d050e81ab3189ce10e5b11704d976375aa36f260bc5fd7db1d",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "f12f4d629a157e025ee39444a73b551c1b640d87c08adf4025a554fae015e54e",
+      "earph-native": "3bf70ed918c194c1e557cc1059ab3a8abe8ad4fa0a1ca58e48c3bd9d45490e98"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "811143bef9acf60f0490fce114e3b2afead275a3",
+      "inventory_sha256": "2568dccbd33ceb23f3f21588b1b6fe104f9c63e0aaca31981618cc12cca297e0",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "cross_build_keychain": {
+      "prior_release_pair": {
+        "mode": "baseline",
+        "writer_sha256": "a13c38f6fdc2c57bd60118e96eecb50d8cda4e9d494439ed2204c968549b8943",
+        "reader_sha256": "39e58bd3b5a30b2dcfd402fcdaab50a142bff3ef76cdc1c4f677ddf032d551a1",
+        "old_helper_saw_synthetic_pairing": true,
+        "unlocked_cross_build_quiet_read": "Locked"
+      },
+      "signed_recipient": {
+        "mode": "final",
+        "writer_sha256": "39e58bd3b5a30b2dcfd402fcdaab50a142bff3ef76cdc1c4f677ddf032d551a1",
+        "reader_sha256": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+        "old_helper_saw_synthetic_pairing": true,
+        "unlocked_cross_build_quiet_read": "PermissionRequired"
+      },
+      "prior_helper_readback": {
+        "original_helper_reads_same_pairing_after_retry": true
+      },
+      "explicit_authorization": {
+        "mode": "authorized-final",
+        "writer_sha256": "39e58bd3b5a30b2dcfd402fcdaab50a142bff3ef76cdc1c4f677ddf032d551a1",
+        "reader_sha256": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+        "prior_and_current_helper_both_read_the_same_public_selector": true,
+        "explicit_authorization_and_followup_silent_helper_returned_exact_public_selector": true
+      },
+      "scope": "Two differently ad hoc signed helpers ran at one temporary app path. The second helper read a deliberately trusted separate item to exercise authorization and its silent confirmation. The OS dialog itself needs a manual check."
+    }
+  }
+}
