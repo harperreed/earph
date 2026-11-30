@@ -83,7 +83,7 @@ pub(in crate::output) struct NativeOutput {
     reservation: std::sync::Arc<crate::runtime::OwnerLock>,
     /// Read when the native output opened, and again after each reopen.
     latency: Option<DeviceLatency>,
-    allow_local_pull: bool,
+    policy: LocalOutputPolicy,
     started_with_silence: bool,
     drain_deadline: Option<Instant>,
     complete: Option<Counters>,
@@ -97,7 +97,7 @@ impl NativeOutput {
         format: PcmFormat,
         epochs: Epochs,
         reservation: std::sync::Arc<crate::runtime::OwnerLock>,
-        allow_local_pull: bool,
+        policy: LocalOutputPolicy,
     ) -> Result<Self, EngineError> {
         if RESTART_REQUIRED.load(Ordering::Acquire) {
             return Err(EngineError::new(
@@ -115,19 +115,14 @@ impl NativeOutput {
             ));
         }
         let request = request(config, format)?;
-        let open = if allow_local_pull {
-            CoreAudioOutput::open_local_reserved
-        } else {
-            CoreAudioOutput::open_reserved
-        };
-        let native = open(request.clone(), epochs, reservation.clone())
+        let native = Self::prepare(&request, epochs, &reservation, policy)
             .map_err(|failure| open_error("open", failure))?;
         Ok(Self {
             latency: reported_latency(&native, &request),
             native,
             request,
             reservation,
-            allow_local_pull,
+            policy,
             started_with_silence: false,
             drain_deadline: None,
             complete: None,
@@ -135,6 +130,19 @@ impl NativeOutput {
             #[cfg(test)]
             start_permission: None,
         })
+    }
+    fn prepare(
+        request: &OutputRequest,
+        epochs: Epochs,
+        reservation: &Arc<OwnerLock>,
+        policy: LocalOutputPolicy,
+    ) -> Result<CoreAudioOutput, earph_coreaudio::CoreAudioError> {
+        let open = match policy {
+            LocalOutputPolicy::SystemDefault => CoreAudioOutput::open_reserved,
+            LocalOutputPolicy::SameRate => CoreAudioOutput::open_local_reserved,
+            LocalOutputPolicy::AllowConversion => CoreAudioOutput::open_standard_local_reserved,
+        };
+        open(request.clone(), epochs, reservation.clone())
     }
     /// Closes the native output and opens a fresh one for the same request.
     fn reopen(
@@ -147,12 +155,7 @@ impl NativeOutput {
             .close()
             .map_err(|failure| self.native_error(close, failure))?;
         self.activity.closed();
-        let prepare = if self.allow_local_pull {
-            CoreAudioOutput::open_local_reserved
-        } else {
-            CoreAudioOutput::open_reserved
-        };
-        self.native = prepare(self.request.clone(), epochs, self.reservation.clone())
+        self.native = Self::prepare(&self.request, epochs, &self.reservation, self.policy)
             .map_err(|failure| open_error(open, failure))?;
         self.activity.reopened();
         self.latency = reported_latency(&self.native, &self.request);
@@ -211,8 +214,8 @@ impl Output for NativeOutput {
     fn activity(&self) -> Option<earph_core::session::OutputActivity> {
         Some(self.activity.snapshot())
     }
-    fn requested_local_pull(&self) -> bool {
-        self.allow_local_pull
+    fn local_output_policy(&self) -> LocalOutputPolicy {
+        self.policy
     }
     fn audio_storage_bytes(&self) -> Result<u64, EngineError> {
         self.native.audio_storage_bytes().map_err(error)
@@ -291,6 +294,31 @@ impl Output for NativeOutput {
     }
     fn device_latency(&self) -> Option<DeviceLatency> {
         self.latency
+    }
+    fn hold_local_output(&mut self) -> Result<bool, EngineError> {
+        if !self.native.uses_converted_local_callback() || self.complete.is_some() {
+            return Ok(false);
+        }
+        match self.native.state() {
+            OutputState::Running => self
+                .native
+                .pause()
+                .map_err(|e| self.native_error("pause", e))?,
+            OutputState::Prepared | OutputState::Paused => {}
+            _ => return Ok(false),
+        }
+        self.drain_deadline = None;
+        Ok(true)
+    }
+    fn resume_held_output(&mut self) -> Result<(), EngineError> {
+        if self.native.state() == OutputState::Prepared {
+            // The worker starts this output after it finishes prebuffering.
+            return Ok(());
+        }
+        let permission = self.signal_permission();
+        self.activity
+            .start(|| self.native.resume(permission))
+            .map_err(|e| self.native_error("resume", e))
     }
     fn suspend(&mut self, epochs: Epochs) -> Result<Counters, EngineError> {
         if self.started_with_silence && self.native.submitted_frames() == 0 {
@@ -402,7 +430,14 @@ mod tests {
         let epochs = Epochs::default();
         let block = PcmBlock::prepare(format, 1, epochs, MemoryBudget::default()).unwrap();
         let reservation = crate::output::reservation::acquire(&config).unwrap();
-        let mut output = NativeOutput::open(&config, format, epochs, reservation, false).unwrap();
+        let mut output = NativeOutput::open(
+            &config,
+            format,
+            epochs,
+            reservation,
+            LocalOutputPolicy::SystemDefault,
+        )
+        .unwrap();
 
         output.start_permission = Some(SignalPermission::Denied);
         assert_eq!(
@@ -492,8 +527,14 @@ mod tests {
             fidelity: FidelityPolicy::CompatibleConversion,
         };
         let reservation = crate::output::reservation::acquire(&config).unwrap();
-        let mut output =
-            NativeOutput::open(&config, format, Epochs::default(), reservation, false).unwrap();
+        let mut output = NativeOutput::open(
+            &config,
+            format,
+            Epochs::default(),
+            reservation,
+            LocalOutputPolicy::SystemDefault,
+        )
+        .unwrap();
         output.start_permission = Some(SignalPermission::Denied);
         let frames = device.buffer_frames as usize;
         let mut block =

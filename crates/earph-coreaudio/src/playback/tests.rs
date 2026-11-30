@@ -653,3 +653,20 @@ fn local_pull_needs_matching_device_clock_channels_and_room_for_device_cycles() 
     request.ring_frames = 256;
     assert!(!supports_local_pull(&request, &device));
 }
+
+#[test]
+fn only_standard_local_pull_accepts_a_bounded_rate_conversion() {
+    let mut request = request(PlaybackRoute::Float32Compatibility);
+    request.format =
+        PcmFormat::new(44_100, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
+    request.ring_frames = 4096;
+    let mut device = device();
+    device.buffer_frames = 512;
+    assert!(!supports_local_pull(&request, &device));
+    assert!(supports_standard_local_pull(&request, &device));
+    device.output_streams[0].virtual_format.sample_rate_hz = 44_100.0;
+    assert!(!supports_standard_local_pull(&request, &device));
+    device.output_streams[0].virtual_format.sample_rate_hz = 48_000.0;
+    request.ring_frames = 512;
+    assert!(!supports_standard_local_pull(&request, &device));
+}

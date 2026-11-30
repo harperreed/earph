@@ -62,6 +62,7 @@ fn sdk_output_timestamps_require_valid_flags_and_are_invalidated_between_starts(
     producer.ring.enabled.store(true, Ordering::Release);
     producer.ring.finished.store(true, Ordering::Release);
     let mut context = Context {
+        conversion: None,
         ring: producer.ring.clone(),
         channels: 2,
         timing: Timing::new(),
@@ -148,6 +149,7 @@ fn overlapping_sdk_callbacks_fault_without_publishing_delivery_or_timestamps() {
         .unwrap();
     producer.ring.enabled.store(true, Ordering::Release);
     let mut context = Context {
+        conversion: None,
         ring: producer.ring.clone(),
         channels: 2,
         timing: Timing::new(),
@@ -179,6 +181,7 @@ fn sdk_callback_delivers_owned_frames_and_silences_after_underflow() {
         .write(&super::super::tests::block(0, &[1, -1, 2, -2]), 0, 2)
         .unwrap();
     let mut context = Context {
+        conversion: None,
         ring: producer.ring.clone(),
         channels: 2,
         timing: Timing::new(),
@@ -247,6 +250,7 @@ fn sdk_callback_shape_errors_retain_their_actual_first_reason() {
         let producer = super::super::tests::producer(PlaybackRoute::StrictInteger);
         producer.ring.enabled.store(true, Ordering::Release);
         let mut context = Context {
+            conversion: None,
             ring: producer.ring.clone(),
             channels: 2,
             timing: Timing::new(),
@@ -275,6 +279,7 @@ fn sdk_callback_shape_errors_retain_their_actual_first_reason() {
 fn sdk_callback_rejects_planar_or_changed_channels_with_silence() {
     let producer = super::super::tests::producer(PlaybackRoute::StrictInteger);
     let mut context = Context {
+        conversion: None,
         ring: producer.ring.clone(),
         channels: 2,
         timing: Timing::new(),
@@ -303,6 +308,7 @@ fn sdk_callback_rejects_planar_or_changed_channels_with_silence() {
 fn observed_device_changes_disable_callbacks_and_reject_future_submission() {
     let mut producer = super::super::tests::producer(PlaybackRoute::StrictInteger);
     let context = Context {
+        conversion: None,
         ring: producer.ring.clone(),
         channels: 2,
         timing: Timing::new(),
@@ -380,6 +386,7 @@ fn hal_reservation_survives_uncertain_teardown_and_releases_after_confirmed_tear
             device: 0,
             handle: Handle::IoProc(None),
             context: Some(Box::new(Context {
+                conversion: None,
                 ring: producer.ring.clone(),
                 channels: 2,
                 timing: Timing::new(),

@@ -18,4 +18,4 @@ objc2-core-audio = { version = "=0.3.2", default-features = false, features = ["
 objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFString"] }
 
-objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AudioQueue", "AudioComponent", "AUComponent", "AudioOutputUnit", "AudioUnitProperties", "objc2-core-audio-types", "objc2-core-foundation"] }
+objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AudioQueue", "AudioConverter", "AudioComponent", "AUComponent", "AudioOutputUnit", "AudioUnitProperties", "objc2-core-audio-types", "objc2-core-foundation"] }
