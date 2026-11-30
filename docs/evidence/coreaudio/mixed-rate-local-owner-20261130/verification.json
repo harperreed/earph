@@ -4,11 +4,11 @@
   "product_commit": "127bfdb2f65ccbab8effb1ac968b22651b7d7df6",
   "package": {
     "file": "Earph-Native-macOS-arm64.zip",
-    "bytes": 61053294,
-    "sha256": "ddb6ca5133e4333fd48936e62c62ae850073e76994ce4ebc76e025f8dc718250",
+    "bytes": 61053297,
+    "sha256": "3bed4231a38a4a963971c26dcd5bd1b3816f1d753e714f364045ca2837f8e3de",
     "bundle_id": "com.harperreed.earph.native",
     "minimum_macos": "26.0",
-    "archive": "Earph-Native-macOS-arm64-ddb6ca51.zip",
+    "archive": "Earph-Native-macOS-arm64-3bed4231.zip",
     "architecture": "arm64",
     "signing": "ad hoc",
     "notarized": false,
@@ -16,7 +16,7 @@
       "earph": "62a4763edee5b4d8a3fef14789fea555776621bcb96841057c6bbeba9ac13cd2",
       "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
       "earph-engine": "8413a96611630e37d59d05e7d870ac59f8c8d32a9d101fdf3a8781e6b566dc76",
-      "earph-native": "5d7da53baeac6d6708729cf79aea345029c3346be442708f1807b3a884893b50"
+      "earph-native": "749865d3119909b688f1159acad67ea65fdb88416ebccd1c15415a3dfb965f07"
     }
   },
   "verification": {
@@ -71,8 +71,8 @@
     },
     "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
     "dependencies": {
-      "commit": "127bfdb2f65ccbab8effb1ac968b22651b7d7df6",
-      "inventory_sha256": "2568dccbd33ceb23f3f21588b1b6fe104f9c63e0aaca31981618cc12cca297e0",
+      "commit": "713c59bf3ce836a78aad2ae5e871ad3bc5a3bf4d",
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
       "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
       "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
       "verified_source_archives": {
@@ -223,6 +223,19 @@
         "scope": "Standalone Apple converter agreement and the new normal-owner runs were measured separately. The old queue can vary in fractional phase between runs."
       },
       "limitations": "These observations do not establish analog presentation time or behavior on another DAC, channel layout or rate pair. Resume timing starts when the private CLI sent the resume command."
+    },
+    "inventory_correction": {
+      "prior_capture_archive_sha256": "ddb6ca5133e4333fd48936e62c62ae850073e76994ce4ebc76e025f8dc718250",
+      "changed_bundle_files": [
+        "MacOS/earph-native",
+        "Resources/dependency-lock.json",
+        "_CodeSignature/CodeResources"
+      ],
+      "inventory": "The ZIP contains the pinned inventory with the objc2-audio-toolbox AudioConverter feature. Cargo.lock and all packaged source archives match the inventory commit.",
+      "executables": "The signed Engine, CLI and credential helper match the original package byte for byte. The listener's signed hash changed when the bundle signature sealed the new inventory. Removing the signatures from disposable copies produced identical complete listener executables.",
+      "listener_without_signature_sha256": "a41c8a321878f08dfb858986f395ea5ce7ccad6235e160e1dbad3bfe0c736f9d",
+      "launch": "The corrected archive was extracted on the Mac. Launch Services started the extracted app in a private runtime and restored its queue after relaunch. A second launch exercised playback and seeking on the virtual route."
     }
-  }
+  },
+  "inventory_commit": "713c59bf3ce836a78aad2ae5e871ad3bc5a3bf4d"
 }
