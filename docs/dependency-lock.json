@@ -6141,6 +6141,7 @@
       "features": [
         "AUComponent",
         "AudioComponent",
+        "AudioConverter",
         "AudioOutputUnit",
         "AudioQueue",
         "AudioUnitProperties",
