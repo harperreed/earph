@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-11-30T05:27:58.441745+00:00",
+  "product_commit": "876302246558c91057a02cd1f3df5abcd8c8011d",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61037450,
+    "sha256": "63b185b8fcbe4334fb4f8a815f9f8c1c9ae728e13bb7da1fb33b93c66cbb7573",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-63b185b8.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "8f729fb525899f936fbd07c7c90f323df8d0ceacf73682adb8130dc0aa8e1311",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "c99d22c03b89f40df20483fba39d28c0b5686856440137244d114c235ef71550",
+      "earph-native": "effbb852c22fa3e9997ead5d02bac28f10cce18181da83f05806d238383e12ce"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "876302246558c91057a02cd1f3df5abcd8c8011d",
+      "inventory_sha256": "2568dccbd33ceb23f3f21588b1b6fe104f9c63e0aaca31981618cc12cca297e0",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "unavailable_output_recovery": {
+      "prior_release": {
+        "commit": "811143bef9acf60f0490fce114e3b2afead275a3",
+        "finding": "After the missing Core Audio output failed, the old setup window showed Join Music Assistant and offered no Retry Connection."
+      },
+      "signed_recipient": {
+        "first_status": "accepted",
+        "first_end": {
+          "phase": "disconnected",
+          "connection_generation": 1,
+          "error": "DEVICE_UNAVAILABLE",
+          "last_end": null,
+          "last_end_code": null,
+          "failure_stage": "output_prepare"
+        },
+        "after_first": {
+          "transport": "failed",
+          "source": null,
+          "session_id": null,
+          "muted": true
+        },
+        "failed_device_stage": "output_prepare",
+        "clicked_picker_and_retry": true,
+        "overlapping_join": {
+          "status": "rejected",
+          "code": "SOURCE_BUSY"
+        },
+        "retry_generation_advanced": true,
+        "retry_cleared_old_error": true,
+        "same_owner": true
+      },
+      "window_images_sha256": {
+        "unavailable-output-light.png": "32035d84e3c2a485747fcf9ab91f15ddceae9eee197a7dfca7cdd0e9d06ec797",
+        "unavailable-output-dark.png": "2e57e9e13878e9501922e904f605cc84f77666e079251ecda27b34e5ee0db30a",
+        "replacement-output-light.png": "28ce01811d51b4f7217d79db6519d6ce4ce3c1ffed3a3a2238a06c4a327d1931",
+        "replacement-output-dark.png": "5c235047ca49774dc7c45a42b4b1b2e535180eff2d906c0cced5221cdba977bb"
+      },
+      "scope": "The production SwiftUI form ran with the extracted Engine and credential helper against a generated pairing. The test selected a missing Core Audio device, then clicked Choose Output, a real virtual output and Retry Connection. It verified a fresh same-owner connection attempt. The local fixture received no streamed music."
+    },
+    "track_position_regression": {
+      "prior_source": "efef3fc8ab5eeebfad4741a1bfb0b312dcb7f18c",
+      "prior_window": "On a 32-second local track, the left clock lost its Source prefix while dragging. The slider moved from x=88 to x=51 points and grew from 381 to 418 points. Releasing at 46% submitted 869091 of 1536000 frames (56.58%).",
+      "signed_recipient": "The elapsed and duration clocks occupy a separate row. The production window applied a click at 26%, a held playing drag at 46% and a held paused drag at 70%. Each receipt was within two slider points of the gesture. The window showed the new source time after each seek."
+    }
+  }
+}
