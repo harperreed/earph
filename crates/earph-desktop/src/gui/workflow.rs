@@ -45,6 +45,12 @@ pub enum UiIntent {
         runtime: String,
         keychain: Option<String>,
     },
+    AuthorizePaired {
+        read_id: RequestId,
+        previous_read_id: RequestId,
+        runtime: String,
+        keychain: String,
+    },
     LaunchPaired {
         runtime: String,
         keychain: Option<String>,
@@ -1469,6 +1475,9 @@ impl GuiController {
     pub fn paired_read_id(&self) -> Option<&RequestId> {
         self.paired.read_id.as_ref()
     }
+    pub(super) fn paired_catalog(&self) -> &super::paired::Paired {
+        &self.paired
+    }
     pub fn paired_setup_configured(&self) -> bool {
         self.connected
             && self
@@ -1554,6 +1563,7 @@ impl GuiController {
             &intent,
             UiIntent::PlayLocal { .. }
                 | UiIntent::ReadPaired { .. }
+                | UiIntent::AuthorizePaired { .. }
                 | UiIntent::LaunchPaired { .. }
                 | UiIntent::RestartPaired { .. }
                 | UiIntent::StopIdleForSetup { .. }
@@ -1595,7 +1605,17 @@ impl GuiController {
                 keychain,
             } => {
                 validate_runtime(&runtime)?;
-                self.paired.read(read_id, runtime, keychain)
+                self.paired.read(read_id, runtime, keychain, None)
+            }
+            UiIntent::AuthorizePaired {
+                read_id,
+                previous_read_id,
+                runtime,
+                keychain,
+            } => {
+                validate_runtime(&runtime)?;
+                self.paired
+                    .read(read_id, runtime, Some(keychain), Some(previous_read_id))
             }
             UiIntent::LaunchPaired {
                 runtime,

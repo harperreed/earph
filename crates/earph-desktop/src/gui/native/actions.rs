@@ -28,6 +28,12 @@ pub(super) enum NativeAction {
         runtime: String,
         keychain: Option<String>,
     },
+    AuthorizePaired {
+        read_id: RequestId,
+        previous_read_id: RequestId,
+        runtime: String,
+        keychain: String,
+    },
     LaunchPaired {
         runtime: String,
         keychain: Option<String>,
@@ -208,6 +214,17 @@ impl NativeState {
                 keychain,
             } => UiIntent::ReadPaired {
                 read_id,
+                runtime,
+                keychain,
+            },
+            NativeAction::AuthorizePaired {
+                read_id,
+                previous_read_id,
+                runtime,
+                keychain,
+            } => UiIntent::AuthorizePaired {
+                read_id,
+                previous_read_id,
                 runtime,
                 keychain,
             },

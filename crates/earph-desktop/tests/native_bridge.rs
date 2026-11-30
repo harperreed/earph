@@ -1145,6 +1145,34 @@ fn paired_server_launch_preserves_the_attached_owner_and_local_queue() {
 }
 
 #[test]
+fn failed_catalog_read_cannot_offer_pairing_or_authorization_for_an_unavailable_store() {
+    let runtime = std::path::Path::new("/tmp").join(unique());
+    // A regular file prevents the owner from opening a runtime or a credential store.
+    std::fs::File::create_new(&runtime).unwrap();
+    let controller = NativeController::new();
+    assert_eq!(value(&controller)["paired_setup"]["read_status"], "idle");
+    send(
+        &controller,
+        json!({"version":1,"kind":"read_paired","read_id":"unavailable",
+        "runtime":runtime,"keychain":"/no-keychain"}),
+    );
+    let read = wait(&controller, |s| s["paired_setup"]["reading"] == false);
+    let setup = &read["paired_setup"];
+    assert_eq!(setup["read_status"], "failed");
+    assert_eq!(setup["read_id"], "unavailable");
+    assert!(setup["read_error"].as_str().is_some_and(|e| !e.is_empty()));
+    assert_eq!(setup["can_authorize"], false);
+    let denied = send(
+        &controller,
+        json!({"version":1,"kind":"authorize_paired",
+        "read_id":"explicit","previous_read_id":"unavailable","runtime":runtime,"keychain":"/no-keychain"}),
+    );
+    assert_eq!(denied["paired_setup"], *setup);
+    assert!(denied["error"].as_str().is_some());
+    std::fs::remove_file(runtime).unwrap();
+}
+
+#[test]
 #[ignore = "requires an empty isolated native store and adjacent packaged helper"]
 fn first_launch_reads_an_empty_paired_catalog_without_an_error() {
     let root = std::path::PathBuf::from(std::env::var_os("EARPH_PAIRED_SETUP_FIXTURE").unwrap());
@@ -1161,6 +1189,7 @@ fn first_launch_reads_an_empty_paired_catalog_without_an_error() {
     );
     let read = wait(&controller, |s| s["paired_setup"]["reading"] == false);
     assert_eq!(read["paired_setup"]["servers"], json!([]));
+    assert_eq!(read["paired_setup"]["read_status"], "ready");
     assert_eq!(read["paired_setup"]["read_id"], "first-catalog");
     assert!(
         read["error"].is_null(),

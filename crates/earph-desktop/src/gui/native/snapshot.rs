@@ -102,8 +102,12 @@ impl NativeState {
                 })
                 .collect::<BTreeMap<_, _>>()
         });
+        let catalog = controller.paired_catalog();
         let paired_setup = json!({
             "servers":controller.paired_servers(),"read_id":controller.paired_read_id(),
+            "read_status":catalog.read_status(),
+            "read_error":catalog.read_error().map(|e| &e.message),
+            "can_authorize":catalog.read_error().is_some_and(|e| e.can_authorize),
             "configured":controller.paired_setup_configured(),"reading":controller.reading_paired_servers(),
             "can_restart":controller.state().is_some_and(|s| controller.can_restart_paired(s)),
             "can_stop":controller.state().is_some_and(|s| controller.can_stop_for_setup(s)),
