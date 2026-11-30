@@ -10,16 +10,20 @@ struct ListenerTimeline: View {
     var body: some View {
         let timeline = PlaybackTimeline(store.snapshot, display: store.displayedQueue)
         let preview = draft.flatMap { timeline?.time(at: $0) }
-        HStack {
-            Text(preview ?? timeline?.elapsedLabel ?? "–:––")
-                .help(timeline?.usesSourcePosition == true ? "Position read from the track. This output does not report audible time." : "Playback position")
+        VStack(spacing: 2) {
             TimelineSlider(store: store, position: draft ?? timeline?.fraction ?? 0,
                            available: store.snapshot?.localSeekUnit == .pcmFrames
                                && timeline != nil && store.flag("control_edit_available"),
                            valueDescription: preview ?? timeline?.elapsedLabel ?? "Position unavailable",
                            preview: { draft = $0 })
                 .frame(maxWidth: .infinity)
-            Text(timeline?.duration ?? "–:––")
+            // Clock text can change width during a drag. Keep it off the slider's horizontal axis.
+            HStack {
+                Text(preview ?? timeline?.elapsedLabel ?? "–:––")
+                    .help(timeline?.usesSourcePosition == true ? "Position read from the track. This output does not report audible time." : "Playback position")
+                Spacer()
+                Text(timeline?.duration ?? "–:––")
+            }
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)

@@ -134,19 +134,20 @@ struct ListenerPlaybackTests {
         NSApp.sendEvent(down)
         if timer?.isValid == true { throw DraftError.invalid("Native slider tracking ended before release.") }
         let expected = UInt64(Double(total) * fraction)
-        let tolerance = total / 9
-        func near(_ frames: UInt64?) -> Bool {
+        // The submitted seek should land within two slider points. A playing track keeps advancing afterward.
+        let seekTolerance = UInt64(ceil(Double(total) * 2 / max(1, bar.width - knob.width)))
+        func near(_ frames: UInt64?, tolerance: UInt64) -> Bool {
             guard let frames else { return false }
-            return frames >= expected - tolerance && frames <= expected + tolerance
+            return (frames > expected ? frames - expected : expected - frames) <= tolerance
         }
-        let after = try wait(store, "scrub to the selected part of the track") { current in
+        let after = try wait(store, "seek to \(Int(fraction * 100))% by \(drag ? "drag" : "click")") { current in
             !current.flag("queue_stale") && current.flag("control_edit_available")
                 && current.state["session_id"] == snapshot.state["session_id"]
                 && current.state["transport"] == snapshot.state["transport"]
-                && near(current.state["playback"]["source_position_frames"].uint)
+                && near(current.state["playback"]["source_position_frames"].uint, tolerance: total / 9)
                 && current.root["receipts"].array.contains {
                     $0["method"].string == "transport.seek_entry" && $0["presentation"].string == "applied"
-                        && $0["command"]["entry_id"] == entry && near($0["command"]["position"]["pcm_frames"].uint)
+                        && $0["command"]["entry_id"] == entry && near($0["command"]["position"]["pcm_frames"].uint, tolerance: seekTolerance)
                 }
         }
         guard let position = PlaybackTimeline(after, display: store.displayedQueue)?.elapsed else {
