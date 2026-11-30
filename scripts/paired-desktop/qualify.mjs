@@ -2,7 +2,7 @@
 // ABOUTME: Copies the three tested products together and stops only this fixture's children.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,7 @@ for (const [i, name] of ['earph-engine','earph-credential-helper','workflow-test
 }
 let env = { ...process.env, EARPH_PAIRED_SETUP_FIXTURE: root };
 const children = [];
+const fixturePassword = randomBytes(32);
 function checked(path, args, options = {}) {
   const result = spawnSync(path, args, {env, timeout: 60000, ...options});
   if (result.status !== 0) throw Error(`${path} failed (${result.error?.code ?? result.status})`);
@@ -62,7 +63,9 @@ try {
     const input = fileURLToPath(new URL('./keychain.swift',import.meta.url));
     const search = () => checked('/usr/bin/security',['list-keychains','-d','user']);
     const before = search();
-    checked('/usr/bin/xcrun',['swift',input,root]);
+    const keychainTool = join(root,'fixture-keychain');
+    checked('/usr/bin/xcrun',['swiftc',input,'-o',keychainTool]);
+    checked(keychainTool,[root],{input:fixturePassword});
     if (!before.equals(search())) throw Error('The user keychain search list changed');
     config = {Keychain:{path:join(root,'earph-fixture.keychain-db')}};
   } else {
@@ -87,7 +90,8 @@ try {
   }
   if (helper('Read',1,config).Err !== 'Missing') throw Error('Refusing to seed an existing identity');
   writeFileSync(join(root,'fixture-kind'),'paired-desktop-synthetic-v1',{flag:'wx'});
-  if (!windowTest) checked(join(bin,'workflow-test'),['--exact','first_launch_reads_an_empty_paired_catalog_without_an_error','--ignored','--nocapture'],{stdio:'inherit'});
+  if (windowTest) checked(join(bin,'workflow-test'),[root,'empty'],{stdio:'inherit'});
+  else checked(join(bin,'workflow-test'),['--exact','first_launch_reads_an_empty_paired_catalog_without_an_error','--ignored','--nocapture'],{stdio:'inherit'});
   const bytes = () => [...randomBytes(32)];
   const selectors = windowTest ? [1] : [1,2];
   const document = {schema_version:1,static_private:bytes(),pairing_psk:bytes(),catalog:{capacity:5,records:selectors.map(i=>({
@@ -99,6 +103,16 @@ try {
   if (JSON.stringify(helper('PairedServers',3,config)) !== expected) throw Error('Helper must return exactly the synthetic public selectors');
   if (windowTest) {
     for (const action of ['save', 'restore']) checked(join(bin,'workflow-test'),[root,action],{stdio:'inherit'});
+    checked('/usr/bin/security',['lock-keychain',config.Keychain.path]);
+    checked(join(bin,'workflow-test'),[root,'locked-retry'],{input:fixturePassword,stdio:['pipe','inherit','inherit']});
+    // Give the fixture reader a distinct signature while keeping the selected Keychain and path.
+    const reader = join(bin,'earph-credential-helper');
+    const next = join(bin,'different-reader');
+    copyFileSync(reader,next);
+    checked('/usr/bin/codesign',['--force','--sign','-','--identifier','org.earph.test.keychain-reader',next]);
+    checked('/usr/bin/codesign',['--verify','--strict',next]);
+    renameSync(next,reader);
+    checked(join(bin,'workflow-test'),[root,'access-required'],{stdio:'inherit'});
   } else {
     console.log('Native helper response contained exactly 64 public selector bytes.');
     checked(join(bin,'workflow-test'),['--exact','use_a_stored_server_from_the_local_engine_window','--ignored','--nocapture'],{stdio:'inherit'});

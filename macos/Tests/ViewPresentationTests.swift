@@ -14,7 +14,6 @@ struct ViewPresentationTests {
         try readCompiledPaths(at: URL(fileURLWithPath: CommandLine.arguments[2]))
         try changeProfileSelection()
         try pressPreparedProfile()
-        try readFirstPairingGuide()
         try pressServerJoin()
         try pressServerQueueControls()
         try pressServerPlaybackControls()
@@ -45,27 +44,6 @@ struct ViewPresentationTests {
         window.orderOut(nil)
         print("PASS owned ContentView construction and controller cleanup; diagnostic PNG: \(path)")
     }
-    @MainActor
-    static func readFirstPairingGuide() throws {
-        let store = ControllerStore()
-        let view = Form { PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: nil)) }
-        defer { store.close {} }
-        let hosting = NSHostingView(rootView: view.padding())
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
-        defer { window.orderOut(nil) }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for word in ["Pair with Music Assistant", "Server IP"]
-            where !text.localizedCaseInsensitiveContains(word) {
-            throw ViewCheckFailure.message("Missing idle pairing control: \(word)")
-        }
-        precondition(!text.contains("Cancel pairing") && !text.contains("Choose existing keychain") && !text.contains("ws://"))
-        print("PASS first-time Music Assistant setup stays idle until the operator chooses Pair")
-    }
-
     @MainActor
     static func readCompiledPaths(at url: URL) throws {
         let evidence = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))

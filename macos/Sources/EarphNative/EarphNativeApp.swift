@@ -32,7 +32,8 @@ private struct ListenerMusicAssistant: View {
     var body: some View {
         Form {
             PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
-            if let error = store.error ?? store.value("action_error").string {
+            if let error = store.error ?? store.value("action_error").string,
+               error != store.value("paired_setup")["read_error"].string {
                 Text(error).foregroundStyle(.red)
             }
         }.formStyle(.grouped)
