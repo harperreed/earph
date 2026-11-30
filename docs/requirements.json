@@ -294,6 +294,7 @@
       "implementation_status": "in_progress",
       "verification_status": "partial",
       "evidence": [
+        "evidence/coreaudio/mixed-rate-local-owner-20261130/verification.json",
         "evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
         "evidence/desktop/macos-sdk-inventory-preview-20261128/package.json",
         "evidence/coreaudio/startup-pause-20261128/same-rate-owner.json",
@@ -2379,6 +2380,7 @@
       ],
       "status": "partial",
       "evidence": [
+        "evidence/coreaudio/mixed-rate-local-owner-20261130/verification.json",
         "evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
         "evidence/desktop/macos-sdk-inventory-preview-20261128/package.json",
         "evidence/coreaudio/startup-pause-20261128/same-rate-owner.json",

@@ -426,7 +426,11 @@ Do not create another output owner, credential store, transport, requirement cat
 
 On November 28, Doctor Biz chose a quiet, exact Pause and Resume after a Mac seek. The standard player may start with silence. Preserve explicit Low Latency limits. [Actual player experiment](../../evidence/coreaudio/startup-pause-20261128/owner-silent-prime.json)
 
-The standard same-rate player now uses the tested output callback. To extend exact Pause to mixed rates, retain the macOS converter and pause its device-rate output. Three independent virtual recordings preserved all 48,000 converted frames in the standalone trial. Its uninterrupted output differed from AudioQueue on aligned test markers. Approval is pending for using this converter in standard playback without an exact-format target or explicit latency ceiling. PLAY-02 and AC-09 stay partial pending verification in the mixed-rate player. [Mac callback recordings](../../evidence/coreaudio/startup-pause-20261128/callback-pause.json)
+The standard same-rate player uses the tested output callback. Three virtual recordings of the standalone mixed-rate converter preserved all 48,000 frames across Pause. Its uninterrupted output differed from AudioQueue on aligned test markers. [Mac callback recordings](../../evidence/coreaudio/startup-pause-20261128/callback-pause.json)
+
+On November 30 the shipped Mac player repeated about 41 ms on a fresh mixed-rate music capture. The standalone converter preserved every recorded frame across Pause. Doctor Biz heard no difference between the two 15-second recordings of uninterrupted music. Use the continuous converter for standard local System playback on supported Mac outputs. Preserve the current paths for exact-format targets and explicit latency ceilings. [Mixed-rate comparison](../../evidence/coreaudio/mixed-rate-listening-20261130/README.md)
+
+The signed Mac preview matched uninterrupted playback across both a settled Pause and a Pause immediately after seeking. The independent 48 kHz stereo capture also stayed silent through EOF after setting volume to zero while paused. Mac outputs that fall back to AudioQueue still need their own Pause qualification. [Packaged player recordings](../../evidence/coreaudio/mixed-rate-local-owner-20261130/verification.json)
 
 Doctor Biz approved these boundaries on November 26, 2026.
 

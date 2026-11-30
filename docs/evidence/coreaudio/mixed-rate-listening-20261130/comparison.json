@@ -1,0 +1,119 @@
+{
+  "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+  "owner_commit": "876302246558c91057a02cd1f3df5abcd8c8011d",
+  "owner_signing": "verified extracted ad hoc signed Apple silicon macOS release",
+  "capture_format": "stereo 48 kHz IEEE Float32 LE",
+  "gain": "Earph CLI 0.0 dB, alternative multiplies signed 16-bit samples by 1/32768 and applies no gain",
+  "converter_source": {
+    "prior_study_sha256": "106ff9fda162a38054a17efe15909cb1880829869e98e23288db9bf62bff8b3e",
+    "adapted_for_music_sha256": "51bb68a9c4c55fe078933d2cd87206a2aeffbb47fe3e3d2b0881e3f40ffb6436",
+    "render_path": "AudioConverterFillComplexBufferRealtimeSafe in the 48 kHz virtual HAL output callback. Same converter instance persists through device-rate Pause."
+  },
+  "recordings": {
+    "queue-straight": {
+      "raw_wav_sha256": "cc67e75fe77f1e4b533c0e53a15f9679f856a97de5765e7871d9411e36c1ef82",
+      "input": "input: callbacks 1970 frames 1008640 gaps 0 overlaps 0 implied_rate 48000.000",
+      "output": "output: callbacks 1970 frames 1008640 gaps 0 overlaps 0 implied_rate 48000.000"
+    },
+    "converter-straight": {
+      "raw_wav_sha256": "8ef186d524e10fbf4ba4dd4d803a1e940fa14b1444c0bbfbd648b89216e998a4",
+      "input": "input: callbacks 1969 frames 1008128 gaps 0 overlaps 0 implied_rate 48000.000",
+      "output": "output: callbacks 1969 frames 1008128 gaps 0 overlaps 0 implied_rate 48000.000"
+    },
+    "converter-steady": {
+      "raw_wav_sha256": "fe532f9cbfcadd829ea01f151d586a31cd9d2f6e7cc20b9998f72ce30fe41543",
+      "input": "input: callbacks 1969 frames 1008128 gaps 0 overlaps 0 implied_rate 48000.000",
+      "output": "output: callbacks 1969 frames 1008128 gaps 0 overlaps 0 implied_rate 48000.000"
+    },
+    "queue-held": {
+      "raw_wav_sha256": "d9cc758c56c4b25f5ed3528358e22313ad1e2f9c07dbcaed24890e017eccea73",
+      "input": "input: callbacks 1969 frames 1008128 gaps 0 overlaps 0 implied_rate 48000.000",
+      "output": "output: callbacks 1969 frames 1008128 gaps 0 overlaps 0 implied_rate 48000.000"
+    }
+  },
+  "alignment": {
+    "queue-straight": [
+      {
+        "signal": 0.45,
+        "delay_frames": 45720,
+        "match": 0.9976831170998898
+      },
+      {
+        "signal": 16.45,
+        "delay_frames": 45720,
+        "match": 0.9976831170998894
+      }
+    ],
+    "converter-straight": [
+      {
+        "signal": 0.45,
+        "delay_frames": 26112,
+        "match": 0.9999998453937745
+      },
+      {
+        "signal": 16.45,
+        "delay_frames": 26112,
+        "match": 0.9999998453937747
+      }
+    ]
+  },
+  "continuous_converter_pause": {
+    "cut_device_frames": 336384,
+    "hold_device_frames": 19968,
+    "hold_zero": true,
+    "exact_after_removing_hold": true,
+    "compared_device_frames": 816000
+  },
+  "queue_pause_estimate": {
+    "silence_device_frame_range": [
+      376530,
+      420448
+    ],
+    "silence_frames": 43918,
+    "pre_lags": [
+      [
+        1540,
+        0.999834664029823
+      ],
+      [
+        1540,
+        0.9998060565820412
+      ],
+      [
+        1539,
+        0.9994492250246142
+      ]
+    ],
+    "post_lags": [
+      [
+        47412,
+        0.999995376307774
+      ],
+      [
+        47413,
+        0.9987293471630296
+      ],
+      [
+        47412,
+        0.9999972756477478
+      ]
+    ],
+    "replayed_device_frame_estimate": 1954
+  },
+  "listening": {
+    "format": "48 kHz stereo Float32, 720000 frames. Whole-frame chirp alignment. No gain changes, dither, or normalization.",
+    "level_difference_db_per_channel": [
+      -9.230280704749687e-9,
+      -1.3462991692821063e-8
+    ],
+    "routes": {
+      "converter-straight": {
+        "listening_wav_sha256": "5f357c8943aac10027fbc95f31e88f4fd8d53030446df9bd1758854fa1f2ac1c"
+      },
+      "queue-straight": {
+        "listening_wav_sha256": "85813176cd6b27cdb91c4db4e40df128b85aad62e3e2ac8779070ac2a7a8a2d3"
+      }
+    },
+    "scope": "One virtual Core Audio output. The comparison covers uninterrupted converter sound. Physical timing, listener preference and integration of the proposed converter in the player require separate checks."
+  }
+}
