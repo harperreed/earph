@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-11-30T14:51:15.483821+00:00",
+  "product_commit": "127bfdb2f65ccbab8effb1ac968b22651b7d7df6",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61053294,
+    "sha256": "ddb6ca5133e4333fd48936e62c62ae850073e76994ce4ebc76e025f8dc718250",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-ddb6ca51.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "62a4763edee5b4d8a3fef14789fea555776621bcb96841057c6bbeba9ac13cd2",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "8413a96611630e37d59d05e7d870ac59f8c8d32a9d101fdf3a8781e6b566dc76",
+      "earph-native": "5d7da53baeac6d6708729cf79aea345029c3346be442708f1807b3a884893b50"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "127bfdb2f65ccbab8effb1ac968b22651b7d7df6",
+      "inventory_sha256": "2568dccbd33ceb23f3f21588b1b6fe104f9c63e0aaca31981618cc12cca297e0",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "mixed_rate_normal_player": {
+      "scope": "The signed CLI opened the signed Engine from the extracted ZIP. Each run used a fresh runtime and the same idle virtual stereo route. A separate input process captured 48 kHz Float32 output. This measures the digital return on one Mac.",
+      "control": "The stock 44.1 kHz stereo input played at 0 dB into the 48 kHz route. The settled case issued Pause around seven seconds. The seek cases issued Seek to eight seconds and the held case immediately issued Pause. The volume-zero case changed gain while paused and resumed through EOF.",
+      "source": "Original music from the mixed-rate listening study. The tail trial uses only its first 726327 frames and ends at source sample (-1980, -1980). No recordings or route identifiers are included.",
+      "analyzer_revision": "34bb42df",
+      "capture_sources": [
+        "scripts/macos-mixed-rate/record.py",
+        "scripts/macos-mixed-rate/compare.py"
+      ],
+      "extracted_products_sha256": {
+        "earph": "62a4763edee5b4d8a3fef14789fea555776621bcb96841057c6bbeba9ac13cd2",
+        "earph-engine": "8413a96611630e37d59d05e7d870ac59f8c8d32a9d101fdf3a8781e6b566dc76"
+      },
+      "playback": {
+        "settled": {
+          "case": "settled",
+          "first_recorded_sound_after_resume_ms": 93.35,
+          "formats": {
+            "source_hz": 44100,
+            "boundary": "audio_unit_client_and_observed_device_formats",
+            "client_hz": 48000.0,
+            "device_hz": 48000.0
+          },
+          "source_frames_at_eof": 749700,
+          "paused_source_frame": 309888,
+          "verified_silent_frames": 34562,
+          "identical_device_frames_from_first_to_last_sample": 769921,
+          "inserted_silence_within_music_frames": 41472,
+          "audio_sha256": "d8ef791a0ffc3a04e91f349df378a4001a0f80d162dd3d45f88225cf4c86531f"
+        },
+        "seek-pause": {
+          "case": "seek-pause",
+          "first_recorded_sound_after_resume_ms": 88.285,
+          "formats": {
+            "source_hz": 44100,
+            "boundary": "audio_unit_client_and_observed_device_formats",
+            "client_hz": 48000.0,
+            "device_hz": 48000.0
+          },
+          "source_frames_at_eof": 749700,
+          "paused_source_frame": 358272,
+          "verified_silent_frames": 32606,
+          "identical_device_frames_from_first_to_last_sample": 407518,
+          "inserted_silence_within_music_frames": 38912,
+          "audio_sha256": "10c2e6ac31a0885628c9af857681e502faf3f1383471c3f31924d12eeeba4ec7"
+        },
+        "zero": {
+          "case": "settled-zero",
+          "verified_silent_frames_from_confirmed_pause_to_capture_end": 679551,
+          "source_frames_advanced_after_resume": 23031,
+          "source_frames_at_eof": 749700
+        }
+      },
+      "independent_converter_reference": {
+        "straight": {
+          "source_frames": 749700,
+          "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+          "device_frames_from_first_to_last_nonzero_sample": 769921,
+          "audible_span_sha256": "d8ef791a0ffc3a04e91f349df378a4001a0f80d162dd3d45f88225cf4c86531f",
+          "same_stereo_frames_as_independent_digital_return": true,
+          "independent_wav_sha256": "8ef186d524e10fbf4ba4dd4d803a1e940fa14b1444c0bbfbd648b89216e998a4",
+          "last_stereo_frame_float32": [
+            1.8114093558452282e-09,
+            1.8114093558452282e-09
+          ]
+        },
+        "tail": {
+          "source_frames": 726327,
+          "source_sha256": "8777c700ced374ff8175786f6feee8587e42c36ebf41b85d8bf7a6f3a459fe6b",
+          "device_frames_from_first_to_last_nonzero_sample": 768963,
+          "audible_span_sha256": "dfb5da7bce84de71e047fafe85953d8e1bf41783cfcb9140f6ce213ff69b8f36",
+          "same_stereo_frames_as_independent_digital_return": true,
+          "independent_wav_sha256": "61eb3d0ba28ea1d524b4ed52f7536a244dc6ca9e7dce5c65497dc55b16f5503a",
+          "last_stereo_frame_float32": [
+            -0.05332502722740173,
+            -0.05332502722740173
+          ]
+        }
+      },
+      "independent_input_recordings": {
+        "straight": {
+          "wav_sha256": "f3c0969f62726ba4318f23dc835705ef24d20c6f620551c58a45f374746df3e3",
+          "timestamp_log_sha256": "2a78bb0358c9d3fb577d514a9c7f3cd5fc0e5d054e8b29d43d4102acda47a403",
+          "natural_source_eof": 749700,
+          "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+          "normal_player_client_hz": 48000.0
+        },
+        "settled": {
+          "wav_sha256": "6e65040dfdcd9578e10e86bd0b8d8c302b163827b7561a49b624981277520966",
+          "timestamp_log_sha256": "ffee19c6edd84fabfa977a910d4976a6df1ab86fce0718ebc3bde4601047b283",
+          "natural_source_eof": 749700,
+          "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+          "normal_player_client_hz": 48000.0
+        },
+        "seek": {
+          "wav_sha256": "55be1ab689a355208b9c65ef921390be1d3f75a6ca4b657c96fba3e8d960ea39",
+          "timestamp_log_sha256": "02f8769729df071196e4623daf24ef66d3e4e485b67d6d26ed293b0d0e7ee99c",
+          "natural_source_eof": 749700,
+          "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+          "normal_player_client_hz": 48000.0
+        },
+        "seek-pause": {
+          "wav_sha256": "9e3050c5e67eb3e33d5b3cebde695c96fdb6557c99c0921e68043a0baf1e2a18",
+          "timestamp_log_sha256": "c5da759390b68c00400f98fbc068317aeb15c103e06327b69012b57e8bd56a81",
+          "natural_source_eof": 749700,
+          "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+          "normal_player_client_hz": 48000.0
+        },
+        "tail": {
+          "wav_sha256": "db2c8d4cf829848fe75f011cd737eab30f268c5bcf004bbacbd9d31622fed9fb",
+          "timestamp_log_sha256": "cb951f93c42b16a4d69960d1e1a3d5308a47349646211e98e0b02c066ea8c1b0",
+          "natural_source_eof": 726327,
+          "source_sha256": "8777c700ced374ff8175786f6feee8587e42c36ebf41b85d8bf7a6f3a459fe6b",
+          "normal_player_client_hz": 48000.0
+        },
+        "zero": {
+          "wav_sha256": "35540142ecf600eed75775d844cdff8887b89814746e40b590d3fe2197c97f43",
+          "timestamp_log_sha256": "71729782fbf79004f6060f88aa9d4d4e0903be3b60c47e8d9d376a902b690de4",
+          "natural_source_eof": 749700,
+          "source_sha256": "4363494c6c0ee6cc8265bde5ed679ebaddd34070285643b88db964b6eccf0652",
+          "normal_player_client_hz": 48000.0
+        }
+      },
+      "baseline": {
+        "product_commit": "876302246558c91057a02cd1f3df5abcd8c8011d",
+        "settled_pause": "Waveform alignment of one AudioQueue recording estimated 1954 repeated device frames (about 41 ms).",
+        "early_pause": "After an eight-second seek, the AudioQueue control reached source EOF but its first audible sample differed from the paused run.",
+        "scope": "Standalone Apple converter agreement and the new normal-owner runs were measured separately. The old queue can vary in fractional phase between runs."
+      },
+      "limitations": "These observations do not establish analog presentation time or behavior on another DAC, channel layout or rate pair. Resume timing starts when the private CLI sent the resume command."
+    }
+  }
+}
