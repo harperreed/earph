@@ -4,6 +4,8 @@ The shipping Mac player replayed about 41 ms after a settled Pause at 44.1 → 4
 
 The blind comparison contains 15 seconds of uninterrupted music from each path. It lets a listener judge the sound of the proposed converter independently of the pause fix. [Listen to A and B](https://artifacts.folk-fujita.ts.net/a/earph-progress/view#listening-comparison)
 
+Doctor Biz heard no difference in the blind comparison. A used the continuous converter. B used the shipped AudioQueue player.
+
 ## Reproduce the excerpt
 
 Run `node make-excerpt.mjs source.wav` from this directory. The file contains original plucked notes, bass and percussion. Timing pulses at 0.45 s and 16.45 s bracket the music.
