@@ -169,7 +169,8 @@ pub(crate) struct SendspinControl {
     pub configured: bool,
     pub generation: u64,
     pub connection: Option<ActiveConnection>,
-    pub error: Option<ErrorCode>,
+    /// Session epoch and reason of the last failed Sendspin start or stream.
+    pub error: Option<(u64, ErrorCode)>,
     pub credential_recovery_required: bool,
 }
 impl SendspinControl {
@@ -203,7 +204,7 @@ impl SendspinControl {
                 .connection
                 .as_ref()
                 .and_then(|connection| connection.observation),
-            error: self.error,
+            error: self.error.map(|(_, code)| code),
             credential_recovery_required: self.credential_recovery_required,
         }
     }

@@ -3749,8 +3749,12 @@ fn validate_queue(command: &Command) -> Result<(), String> {
     }
 }
 fn can_join_sendspin(state: &StateView) -> bool {
-    let transport_ready = state.transport == crate::TransportView::Idle
-        || (state.transport == crate::TransportView::Paused && state.muted);
+    let transport_ready = match state.transport {
+        crate::TransportView::Idle => true,
+        crate::TransportView::Paused => state.muted,
+        crate::TransportView::Failed => state.muted && state.sendspin_retry_ready,
+        _ => false,
+    };
     transport_ready
         && state.source.is_none()
         && state.session_id.is_none()
@@ -4269,6 +4273,35 @@ mod tests {
         assert!(closing.network_playback.is_some());
         assert!(!closing.graph_source_available());
     }
+    #[test]
+    fn failed_sendspin_join_requires_a_retired_closed_connection() {
+        let session = network_fixture::ready(None);
+        let mut raw = serde_json::to_value(session.snapshot()).unwrap();
+        raw.as_object_mut().unwrap().remove("network_playback");
+        raw["source"] = serde_json::Value::Null;
+        raw["session_id"] = serde_json::Value::Null;
+        raw["transport"] = serde_json::json!("failed");
+        raw["muted"] = serde_json::json!(true);
+        raw["sendspin_retry_ready"] = serde_json::json!(true);
+        let can_join = |raw: &serde_json::Value| {
+            can_join_sendspin(&serde_json::from_value(raw.clone()).unwrap())
+        };
+        assert!(can_join(&raw));
+        for (field, value) in [
+            ("muted", serde_json::json!(false)),
+            ("source", serde_json::json!("local_file")),
+            ("session_id", serde_json::json!("still-owned")),
+            ("output_consented", serde_json::json!(false)),
+            ("shutdown_requested", serde_json::json!(true)),
+        ] {
+            let mut changed = raw.clone();
+            changed[field] = value;
+            assert!(!can_join(&changed), "{field}");
+        }
+        raw.as_object_mut().unwrap().remove("sendspin_retry_ready");
+        assert!(!can_join(&raw));
+    }
+
     #[test]
     fn restored_muted_owner_can_join_only_with_a_vacant_session_and_approved_output() {
         let prior = network_fixture::ready(None);

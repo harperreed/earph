@@ -3275,6 +3275,7 @@ fn run(
                             settings.snapshot.epochs,
                             observation,
                             event_delivery::EXHAUSTED,
+                            None,
                             &events,
                         );
                         continue;
@@ -3393,6 +3394,7 @@ fn run(
                             settings.snapshot.epochs,
                             &observation,
                             error,
+                            None,
                             &events,
                         );
                         continue;

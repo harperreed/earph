@@ -863,6 +863,18 @@ An end without a name there shows `last_end: null`: a protocol violation, a fail
 The session error then tells the reason. No earlier end stays in its place.
 A session that closes before its next attempt begins keeps the end of the last one.
 
+#### Manual retry after a failed Join
+
+After a failed Sendspin session releases its workers, `state.get` can report `sendspin_retry_ready`.
+Choosing another output clears observations about the previous output but keeps retry available for that failed session.
+A later session or a credential recovery requirement invalidates that readiness.
+Join still needs an approved output, a muted player, an empty session, and an explicit listener action.
+
+The closed observation can report `failure_stage` separately from the server connection end.
+`credential_load` identifies a failed pairing lookup or handoff.
+`credential_load_timeout` identifies the deadline while waiting for that handoff.
+`output_prepare` identifies an unavailable output while the playback worker prepares it.
+
 #### Refused or gone
 
 The pinned specification and the pinned aiosendspin 10.2.1 server give one refusal that the player can tell from a restart:

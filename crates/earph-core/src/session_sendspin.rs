@@ -567,7 +567,7 @@ impl Session {
         self.state = next;
         self.graph.active = None;
         self.invalidate_graph_work(error);
-        self.sendspin.error = event.error;
+        self.sendspin.error = event.error.map(|code| (fence.epochs.session, code));
         self.adopt_sendspin(observation, false, was_prepared);
         self.finish_pending(status, Some(error), None);
         self.log(None);

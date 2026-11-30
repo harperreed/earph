@@ -161,9 +161,11 @@ pub(super) fn refuse_start(
     epochs: Epochs,
     shared: &SendspinProgress,
     error: EngineError,
+    failure_stage: Option<earph_core::sendspin_source::SendspinFailureStage>,
     events: &SyncSender<Event>,
 ) {
     let mut observation = SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0);
+    observation.failure_stage = failure_stage;
     if let Some(handed) = shared.last() {
         (observation.server_volume, observation.server_muted) =
             (handed.server_volume, handed.server_muted);
@@ -412,7 +414,9 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         match prepared {
             Ok(source) => Some(source),
             Err(error) => {
-                refuse_start(epochs, &shared, error, events);
+                let stage = (error.code == ErrorCode::DeviceUnavailable)
+                    .then_some(earph_core::sendspin_source::SendspinFailureStage::OutputPrepare);
+                refuse_start(epochs, &shared, error, stage, events);
                 None
             }
         }
@@ -862,6 +866,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             reconnect_attempts: 0,
             last_end: None,
             last_end_code: None,
+            failure_stage: None,
             server_volume: self.stage.volume().get(),
             server_muted: self.stage.muted(),
             upstream: Default::default(),
