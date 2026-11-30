@@ -37,10 +37,8 @@ def span(samples):
     return samples[2 * first:2 * end].tobytes()
 
 
-def silent_interval(directory, trace, samples, begin, end):
-    """Match complete recorded frames to a host-clock interval."""
+def recorder_blocks(directory, trace):
     numer, denom = trace["timebase"]
-    checked = 0
     cursor = 0
     with (directory / "times.csv").open() as stream:
         for row in csv.DictReader(stream):
@@ -48,17 +46,37 @@ def silent_interval(directory, trace, samples, begin, end):
                 continue
             nanos = int(row["host_time"]) * numer // denom
             size = int(row["frames"])
-            # Keep complete frames whose start and finish both fall inside the observed hold.
-            low = max(0, -(-(begin - nanos) * 48000 // 1_000_000_000))
-            high = min(size, (end - nanos) * 48000 // 1_000_000_000)
-            if low < high:
-                if any(samples[2 * (cursor + low):2 * (cursor + high)]):
-                    raise ValueError("The recorder heard audio during the required silent interval.")
-                checked += high - low
+            yield cursor, size, nanos
             cursor += size
-    if cursor * 2 != len(samples) or checked < 48000 // 2:
+
+
+def silent_interval(directory, trace, samples, begin, end):
+    """Match complete recorded frames to a host-clock interval."""
+    checked = 0
+    count = 0
+    for cursor, size, nanos in recorder_blocks(directory, trace):
+        # Keep complete frames whose start and finish both fall inside the observed hold.
+        low = max(0, -(-(begin - nanos) * 48000 // 1_000_000_000))
+        high = min(size, (end - nanos) * 48000 // 1_000_000_000)
+        if low < high:
+            if any(samples[2 * (cursor + low):2 * (cursor + high)]):
+                raise ValueError("The recorder heard audio during the required silent interval.")
+            checked += high - low
+        count += size
+    if count * 2 != len(samples) or checked < 48000 // 2:
         raise ValueError("The recorder did not cover the full test hold.")
     return checked
+
+
+def resumed_sound(directory, trace, samples):
+    sent = trace["resume_send_ns"]
+    for cursor, size, nanos in recorder_blocks(directory, trace):
+        low = max(0, -(-(sent - nanos) * 48000 // 1_000_000_000))
+        for index in range(low, size):
+            offset = 2 * (cursor + index)
+            if samples[offset] != 0 or samples[offset + 1] != 0:
+                return round((nanos + index * 1_000_000_000 / 48000 - sent) / 1_000_000, 3)
+    raise ValueError("The recorder heard no music after Resume.")
 
 
 def inserted_silence(expected, actual):
@@ -117,7 +135,7 @@ def compare(straight, paused):
         raise ValueError("The player did not use its 48 kHz Audio Unit client.")
     if trace["case"] == "seek-pause" and trace["paused"]["source_position_frames"] < 8 * 44100:
         raise ValueError("Pause reported a source frame before the eight-second seek.")
-    return {"case": trace["case"], "formats": formats, "source_frames_at_eof": trace["source_frames"],
+    return {"case": trace["case"], "first_recorded_sound_after_resume_ms": resumed_sound(paused, trace, samples), "formats": formats, "source_frames_at_eof": trace["source_frames"],
             "paused_source_frame": trace["paused"]["source_position_frames"], "verified_silent_frames": checked,
             "identical_device_frames_from_first_to_last_sample": len(expected) // 8,
             "inserted_silence_within_music_frames": extra // 8, "audio_sha256": hashlib.sha256(expected).hexdigest()}
