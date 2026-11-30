@@ -24,6 +24,8 @@ For first-time setup, enter the Music Assistant server’s IP. For a custom Send
 
 To switch from an idle or paused local player, choose **Use paired server** and confirm.
 If Earph asks to use your saved speaker, click its name. Choose **Join Music Assistant**.
+If you unplugged the saved DAC, click **Choose Output…** in the Music Assistant window.
+Select a connected device, then click **Retry Connection**. Earph keeps the saved server and starts muted.
 Select Earph in Music Assistant and play a track. If Earph shows **Muted in Earph**, click **Unmute** beside Volume.
 
 While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.

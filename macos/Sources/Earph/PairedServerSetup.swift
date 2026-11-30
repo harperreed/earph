@@ -7,6 +7,7 @@ struct PairedServerSetup: View {
     @ObservedObject var store: ControllerStore
     let actions: NativeActions
     var settings = MusicAssistantSettings()
+    var outputSelection: AnyView?
     @State private var keychain = ""
     @State private var address = ""
     @State private var storedAddress: String?
@@ -95,7 +96,7 @@ struct PairedServerSetup: View {
                 ForEach(keys, id: \.self) { Text(savedAddress($0) ?? $0).tag(Optional($0)) }
             }.disabled(session != nil)
         }
-        if choice != nil { Text("Paired on this Mac") }
+        if choice != nil { Label("Paired on this Mac", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
         TextField("Server IP", text: $address, prompt: Text("IP or IP:port"))
             .disabled(session != nil)
             .onSubmit { saveAddress() }
@@ -143,15 +144,22 @@ struct PairedServerSetup: View {
     }
 
     var body: some View {
-        Section("Music Assistant") {
+        playbackSection
+        Section("Server") {
             switch readStatus {
             case "ready":
                 serverFields
             case "failed":
-                Text(setup["read_error"].string ?? "Earph couldn’t read the paired servers from this Keychain.")
-                Button("Retry") { readStoredServers() }
-                if setup["can_authorize"].bool {
-                    Button("Allow Keychain Access…") { readStoredServers(authorizing: true) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(setup["read_error"].string ?? "Earph couldn’t read the paired servers from this Keychain.",
+                          systemImage: "key").textSelection(.enabled)
+                    HStack {
+                        if setup["can_authorize"].bool {
+                            Button("Allow Keychain Access…") { readStoredServers(authorizing: true) }
+                                .buttonStyle(.borderedProminent)
+                        }
+                        Button("Retry") { readStoredServers() }
+                    }
                 }
             default:
                 if setup["reading"].bool || keychain.isEmpty {
@@ -161,7 +169,7 @@ struct PairedServerSetup: View {
                     Button("Retry") { readStoredServers() }
                 }
             }
-            DisclosureGroup("More options") {
+            Menu("More options") {
                 if choice != nil && session == nil {
                     Button("Pair again with this server") { pair() }.disabled(endpoint == nil)
                 }
@@ -169,6 +177,7 @@ struct PairedServerSetup: View {
                     Button("Pair another server") { dismissPairing(); addingServer = true; address = "" }
                 }
                 if readStatus == "ready" {
+                    Divider()
                     Button("Refresh paired servers") { dismissPairing(); readStoredServers() }.disabled(session != nil)
                 }
                 Button("Use another keychain…") {
@@ -179,7 +188,7 @@ struct PairedServerSetup: View {
                         loadKeychain(path)
                     }
                 }.disabled(session != nil || setup["reading"].bool)
-            }
+            }.menuStyle(.borderlessButton).fixedSize()
         }
         .confirmationDialog("Switch to Music Assistant?", isPresented: $confirmRestart) {
             Button("Switch to Music Assistant") {
@@ -226,9 +235,19 @@ struct PairedServerSetup: View {
         .onChange(of: actions.snapshot?.state["owner_id"]) { _, _ in if session != nil { dismissPairing() } }
         .onChange(of: actions.flag("connected")) { _, _ in if session != nil { dismissPairing() } }
         .onDisappear { dismissPairing() }
+    }
+
+    @ViewBuilder private var playbackSection: some View {
         if setup["configured"].bool {
-            Section("Running player") {
+            Section("Playback") {
                 let state = actions.snapshot?.state ?? .null
+                let failed = actions.snapshot?.serverPlaybackFailed == true
+                if failed, let status = actions.snapshot?.serverJoinStatus {
+                    Label(status, systemImage: "info.circle").textSelection(.enabled)
+                }
+                if actions.flag("connected"), state["source"] == .null, state["session_id"] == .null {
+                    outputSelection
+                }
                 if !actions.flag("connected") {
                     Text("Waiting for the player to connect…")
                 } else if state["source"].string == "sendspin" {
@@ -243,7 +262,7 @@ struct PairedServerSetup: View {
                 } else if state["source"] != .null || state["session_id"] != .null {
                     Text("Click Stop in the player to finish the current session before joining Music Assistant.")
                 } else if state["output"] == .null {
-                    Text("Open Output in the player and choose your speakers or headphones.")
+                    if outputSelection == nil { Text("Open Output in the player and choose your speakers or headphones.") }
                 } else if !state["output_consented"].bool {
                     let output = state["output"]
                     let name = actions.value("discovery")["observation"]["devices"].array
@@ -254,9 +273,10 @@ struct PairedServerSetup: View {
                         ])
                     }.disabled(!actions.flag("control_edit_available"))
                 } else {
-                    Button("Join Music Assistant") { actions.send("join_sendspin") }
+                    Button(failed ? "Retry Connection" : "Join Music Assistant") { actions.send("join_sendspin") }
+                        .buttonStyle(.borderedProminent)
                         .disabled(!actions.flag("join_sendspin_available"))
-                    if let status = actions.snapshot?.serverJoinStatus { Text(status) }
+                    if !failed, let status = actions.snapshot?.serverJoinStatus { Text(status) }
                 }
             }
         }
