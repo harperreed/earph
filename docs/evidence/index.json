@@ -542,6 +542,10 @@
     ],
     "PLAY-02": [
       {
+        "record": "docs/evidence/coreaudio/mixed-rate-local-owner-20261130/verification.json",
+        "scope": "scoped"
+      },
+      {
         "record": "docs/evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
         "scope": "scoped"
       },
@@ -4341,6 +4345,10 @@
       }
     ],
     "AC-09": [
+      {
+        "record": "docs/evidence/coreaudio/mixed-rate-local-owner-20261130/verification.json",
+        "scope": "scoped"
+      },
       {
         "record": "docs/evidence/local-playback/macos-decoder-seek-20261128/qualification.json",
         "scope": "scoped"
