@@ -879,6 +879,7 @@ fn commit_outcome(
         Err(
             StoreError::Missing
             | StoreError::Locked
+            | StoreError::PermissionRequired
             | StoreError::Unavailable
             | StoreError::Ambiguous
             | StoreError::InvalidDocument
@@ -1125,6 +1126,7 @@ mod tests {
             Ok(7),
             Err(StoreError::Missing),
             Err(StoreError::Locked),
+            Err(StoreError::PermissionRequired),
             Err(StoreError::Unavailable),
             Err(StoreError::Ambiguous),
             Err(StoreError::InvalidDocument),

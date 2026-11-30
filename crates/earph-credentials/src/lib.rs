@@ -57,6 +57,7 @@ impl NativeConfig {
 pub enum StoreError {
     Missing,
     Locked,
+    PermissionRequired,
     Unavailable,
     Ambiguous,
     InvalidDocument,
@@ -181,6 +182,30 @@ impl CredentialStore {
     }
     /// The helper returns only current public selectors, each encoded as 32 bytes.
     pub fn paired_servers(&mut self, cancel: &AtomicBool) -> Result<Vec<[u8; 32]>, StoreError> {
+        self.read_selectors(wire::Action::PairedServers, cancel)
+    }
+    /// Run only after the user asks macOS to allow this helper to read the saved pairing.
+    /// A fresh helper must then read the same public selectors with interaction disabled.
+    pub fn authorize_paired_servers(
+        &mut self,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<[u8; 32]>, StoreError> {
+        if !cfg!(target_os = "macos") || !matches!(self.config, NativeConfig::Keychain { .. }) {
+            return Err(StoreError::Unavailable);
+        }
+        let expected = self.read_selectors(wire::Action::AuthorizePairedServers, cancel)?;
+        match self.paired_servers(cancel) {
+            Ok(observed) if observed == expected => Ok(observed),
+            // The saved pairing changed between reads. Setup must refresh its catalog.
+            Ok(_) | Err(StoreError::Missing) => Err(StoreError::Unavailable),
+            Err(error) => Err(error),
+        }
+    }
+    fn read_selectors(
+        &mut self,
+        action: wire::Action,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<[u8; 32]>, StoreError> {
         if self.uncertain.is_some() {
             return Err(StoreError::Uncertain);
         }
@@ -188,7 +213,7 @@ impl CredentialStore {
             return Err(StoreError::Cancelled);
         }
         let operation = self.operation()?;
-        let bytes = self.call(operation, wire::Action::PairedServers, cancel)?;
+        let bytes = self.call(operation, action, cancel)?;
         let (keys, rest) = bytes.as_chunks::<32>();
         if !rest.is_empty()
             || keys.len() > earph_sendspin::credentials::CATALOG_CAPACITY
@@ -274,6 +299,7 @@ impl CredentialStore {
             Err(
                 e @ (StoreError::Missing
                 | StoreError::Locked
+                | StoreError::PermissionRequired
                 | StoreError::Unavailable
                 | StoreError::Ambiguous
                 | StoreError::InvalidDocument
@@ -318,6 +344,11 @@ impl CredentialStore {
         cancel: &AtomicBool,
     ) -> Result<Vec<u8>, StoreError> {
         let write = matches!(action, wire::Action::Commit(_));
+        let timeout = if matches!(action, wire::Action::AuthorizePairedServers) {
+            Duration::from_secs(120)
+        } else {
+            self.timeout
+        };
         let request = wire::Request {
             version: 1,
             operation,
@@ -329,7 +360,7 @@ impl CredentialStore {
             &self.executable_hash,
             &request,
             cancel,
-            self.timeout,
+            timeout,
         )
         .map_err(|e| if write { StoreError::Uncertain } else { e })?
         .result

@@ -171,11 +171,12 @@ impl Store {
     }
 }
 pub(crate) fn execute(address: &str, action: &Action) -> Result<Vec<u8>, StoreError> {
-    let store = Store::open(address)?;
+    let open = || Store::open(address);
     match action {
-        Action::Read => store.read(),
-        Action::PairedServers => crate::public_server_bytes(&store.read()?),
-        Action::Commit(bytes) => store.commit(bytes),
+        Action::AuthorizePairedServers => Err(StoreError::Unavailable),
+        Action::Read => open()?.read(),
+        Action::PairedServers => crate::public_server_bytes(&open()?.read()?),
+        Action::Commit(bytes) => open()?.commit(bytes),
     }
     // Connection teardown closes the session and invalidates any uninvoked prompt.
 }

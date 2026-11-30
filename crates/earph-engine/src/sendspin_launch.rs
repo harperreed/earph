@@ -8,6 +8,7 @@ use earph_network::sendspin::SendspinConnectPermit;
 use std::{
     net::IpAddr,
     path::{Path, PathBuf},
+    sync::atomic::AtomicBool,
     time::{Duration, Instant},
 };
 
@@ -110,13 +111,59 @@ pub fn paired_servers(
     keychain: Option<&str>,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<Vec<String>, String> {
+    read_paired_servers(runtime, keychain, cancelled).map_err(|e| e.message)
+}
+
+#[derive(Debug)]
+pub struct PairedReadError {
+    pub message: String,
+    pub can_authorize: bool,
+}
+impl PairedReadError {
+    fn new(message: &str) -> Self {
+        Self {
+            message: message.to_owned(),
+            can_authorize: false,
+        }
+    }
+}
+
+pub fn read_paired_servers(
+    runtime: &Path,
+    keychain: Option<&str>,
+    cancelled: &AtomicBool,
+) -> Result<Vec<String>, PairedReadError> {
+    catalog(runtime, keychain, cancelled, false)
+}
+
+/// The desktop calls this only when the user requests Keychain access.
+pub fn authorize_paired_servers(
+    runtime: &Path,
+    keychain: Option<&str>,
+    cancelled: &AtomicBool,
+) -> Result<Vec<String>, PairedReadError> {
+    if !cfg!(target_os = "macos") {
+        return Err(PairedReadError::new("Keychain access requires macOS."));
+    }
+    catalog(runtime, keychain, cancelled, true)
+}
+
+fn catalog(
+    runtime: &Path,
+    keychain: Option<&str>,
+    cancelled: &AtomicBool,
+    authorize: bool,
+) -> Result<Vec<String>, PairedReadError> {
     use earph_credentials::CredentialStore;
 
     if !cfg!(target_os = "macos") && keychain.is_some() {
-        return Err("Use the current desktop Secret Service session".into());
+        return Err(PairedReadError::new(
+            "Use the current desktop Secret Service session",
+        ));
     }
-    let runtime = setup_runtime(runtime).map_err(|error| error.message.to_owned())?;
-    let configuration = store(&runtime, None, keychain, None).map_err(|e| e.message.to_owned())?;
+    let runtime = setup_runtime(runtime).map_err(|error| PairedReadError::new(error.message))?;
+    let configuration =
+        store(&runtime, None, keychain, None).map_err(|e| PairedReadError::new(e.message))?;
     let mut store = CredentialStore::open(
         configuration.helper,
         configuration.native,
@@ -124,7 +171,12 @@ pub fn paired_servers(
         configuration.operation_timeout,
     )
     .map_err(store_read_error)?;
-    let keys = match store.paired_servers(cancelled) {
+    let result = if authorize {
+        store.authorize_paired_servers(cancelled)
+    } else {
+        store.paired_servers(cancelled)
+    };
+    let keys = match result {
         Ok(keys) => keys,
         Err(earph_credentials::StoreError::Missing) => return Ok(Vec::new()),
         Err(error) => return Err(store_read_error(error)),
@@ -135,17 +187,55 @@ pub fn paired_servers(
         .collect())
 }
 
-fn store_read_error(error: earph_credentials::StoreError) -> String {
+fn store_read_error(error: earph_credentials::StoreError) -> PairedReadError {
     use earph_credentials::StoreError::*;
-    match error {
+    let message = match error {
         Missing => "This store has no Earph identity. Choose the store used for pairing.",
         Locked => "Unlock the selected credential store and read paired servers again.",
+        PermissionRequired => {
+            "Earph needs permission to read its saved pairing. In the macOS prompt, choose Always Allow to use it for playback."
+        }
         Unavailable => "The selected credential store is unavailable.",
         Ambiguous => "The store holds multiple Earph identities. Resolve them before continuing.",
         InvalidDocument => "The stored Earph identity cannot be read.",
         Uncertain => "An earlier credential change is unconfirmed. Reconcile it before setup.",
         Busy => "The credential store is busy. Wait for its current operation to finish.",
         Cancelled => "The paired server read was cancelled.",
+    };
+    PairedReadError {
+        message: message.into(),
+        can_authorize: error == PermissionRequired,
     }
-    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use earph_credentials::StoreError;
+
+    #[test]
+    fn offers_keychain_approval_only_for_an_item_access_failure() {
+        assert!(store_read_error(StoreError::PermissionRequired).can_authorize);
+        for other in [
+            StoreError::Locked,
+            StoreError::Ambiguous,
+            StoreError::InvalidDocument,
+            StoreError::Uncertain,
+            StoreError::Unavailable,
+        ] {
+            assert!(!store_read_error(other).can_authorize);
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_os = "macos"))]
+    fn explicit_approval_refuses_before_runtime_creation() {
+        let missing =
+            std::env::temp_dir().join(format!("earph-no-keychain-{}", std::process::id()));
+        let error =
+            authorize_paired_servers(&missing, None, &std::sync::atomic::AtomicBool::new(false))
+                .unwrap_err();
+        assert!(!error.can_authorize);
+        assert!(!missing.exists());
+    }
 }

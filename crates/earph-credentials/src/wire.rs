@@ -15,6 +15,7 @@ pub(crate) struct Request {
 pub(crate) enum Action {
     Read,
     PairedServers,
+    AuthorizePairedServers,
     Commit(Vec<u8>),
 }
 #[derive(Serialize, Deserialize)]

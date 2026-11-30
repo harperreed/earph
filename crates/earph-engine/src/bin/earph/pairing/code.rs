@@ -54,7 +54,9 @@ impl PairError {
             StoreError::Locked => Reason::StoreLocked,
             StoreError::Ambiguous => Reason::StoreAmbiguous,
             StoreError::InvalidDocument => Reason::StoreInvalid,
-            StoreError::Missing | StoreError::Unavailable => Reason::CredentialStore,
+            StoreError::Missing | StoreError::Unavailable | StoreError::PermissionRequired => {
+                Reason::CredentialStore
+            }
         };
         Self::new(reason, refusal(error))
     }

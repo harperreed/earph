@@ -56,6 +56,9 @@ fn refusal(error: StoreError) -> Failure {
         StoreError::Locked => {
             "the credential store is locked. Unlock the keyring or keychain, then run this command again"
         }
+        StoreError::PermissionRequired => {
+            "macOS requires permission to read the saved pairing. Open Music Assistant setup in Earph."
+        }
         StoreError::Unavailable => {
             "the credential store is unavailable. Check --credential-store, --credential-helper, and --credential-lock"
         }

@@ -50,12 +50,58 @@ fn open(name: &str) -> CredentialStore {
     )
     .unwrap()
 }
+#[cfg(target_os = "macos")]
+fn check_authorization_readback() {
+    let cancel = AtomicBool::new(false);
+    for (name, expected) in [
+        ("approved", Ok(vec![[42; 32]])),
+        ("once", Err(StoreError::PermissionRequired)),
+        ("changed", Err(StoreError::Unavailable)),
+        ("removed", Err(StoreError::Unavailable)),
+        ("missing", Err(StoreError::Missing)),
+    ] {
+        let mut store = CredentialStore::open(
+            std::env::current_exe().unwrap(),
+            NativeConfig::Keychain {
+                path: root().join(name),
+            },
+            &root().join(format!("authorization-{name}.lock")),
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(store.authorize_paired_servers(&cancel), expected, "{name}");
+        assert_eq!(store.uncertain_operation(), None);
+    }
+}
+
 fn fixture() {
     let mut head = [0; 4];
     std::io::stdin().read_exact(&mut head).unwrap();
     let mut body = vec![0; u32::from_be_bytes(head) as usize];
     std::io::stdin().read_exact(&mut body).unwrap();
     let req: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    if let Some(path) = req["config"]["Keychain"]["path"].as_str() {
+        let name = std::path::Path::new(path)
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let result = match (req["operation"].as_u64(), req["action"].as_str(), name) {
+            (Some(1), Some("AuthorizePairedServers"), "missing") => {
+                serde_json::json!({"Err":"Missing"})
+            }
+            (Some(1), Some("AuthorizePairedServers"), _)
+            | (Some(2), Some("PairedServers"), "approved") => serde_json::json!({"Ok":vec![42;32]}),
+            (Some(2), Some("PairedServers"), "once") => {
+                serde_json::json!({"Err":"PermissionRequired"})
+            }
+            (Some(2), Some("PairedServers"), "removed") => serde_json::json!({"Err":"Missing"}),
+            (Some(2), Some("PairedServers"), "changed") => serde_json::json!({"Ok":vec![43;32]}),
+            _ => panic!("unexpected authorization helper action"),
+        };
+        respond(&req, result, false);
+        return;
+    }
     let case = req["config"]["SecretService"]["address"]
         .as_str()
         .unwrap()
@@ -99,8 +145,11 @@ fn fixture() {
         _ if write => serde_json::json!({"Ok":req["action"]["Commit"]}),
         _ => serde_json::json!({"Ok":document().encode_secret().unwrap().as_secret_bytes()}),
     };
+    respond(&req, result, case == "wrong-operation");
+}
+fn respond(req: &serde_json::Value, result: serde_json::Value, wrong_operation: bool) {
     let mut reply = serde_json::json!({"version":1,"operation":req["operation"],"result":result});
-    if case == "wrong-operation" {
+    if wrong_operation {
         reply["operation"] = serde_json::json!(999);
     }
     let bytes = serde_json::to_vec(&reply).unwrap();
@@ -110,6 +159,8 @@ fn fixture() {
     std::io::stdout().write_all(&bytes).unwrap();
 }
 fn checks() {
+    #[cfg(target_os = "macos")]
+    check_authorization_readback();
     let no = AtomicBool::new(false);
     let foreign_path = root().join("foreign.lock");
     std::fs::write(&foreign_path, b"foreign-operation-data").unwrap();

@@ -25,14 +25,21 @@ It never creates collections, unlocks items, displays prompts, or retries writes
 A returned prompt causes uncertainty and connection teardown, without calling `Prompt`.
 
 macOS requires an explicit existing keychain path.
-The helper disables user interaction in its own process before native access.
+All automatic reads, pairing writes, and playback reads disable interaction in the credential helper.
+Doctor Biz approved a macOS permission prompt when someone explicitly requests access from Music Assistant setup.
+This action finds the existing Earph item with interaction disabled.
+Only reading that exact item's data may present a system prompt.
+The user can grant ongoing access with **Always Allow**.
+A fresh helper must silently read the same public server identities before setup reports success.
+Cancelling or reaching the two-minute prompt deadline terminates the owned helper.
+Linux does not offer this action.
 It checks the selected keychain's unlocked status before searching.
 It never changes the default keychain, unlocks a keychain, or sets broader access rules.
 The adapter uses legacy Keychain APIs because they support an explicit isolated keychain.
 Apple marks these APIs deprecated; hosted Mac compilation and runtime qualification remain release gates.
 
 `Missing` means definitive native document absence in the accessible selected store.
-`Locked`, `Unavailable`, `Ambiguous`, and `InvalidDocument` never authorize identity generation.
+`Locked`, `PermissionRequired`, `Unavailable`, `Ambiguous`, and `InvalidDocument` never authorize identity generation.
 The adapter refuses to overwrite a corrupt or ambiguous native document.
 There is no file fallback, deletion API, or repair path.
 
