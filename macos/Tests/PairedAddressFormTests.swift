@@ -177,6 +177,7 @@ private struct Failure: LocalizedError {
             let inline = ListenerJoinPresentation()
             hosting.rootView = PairForm(store: store, observedRead: observedRead, inline: inline)
             for _ in 0..<4 { drain() }
+            let existingWindows = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
             try pressVisibleControl("Join", in: hosting, window: window)
             let until = Date().addingTimeInterval(18)
             while Date() < until {
@@ -204,7 +205,23 @@ private struct Failure: LocalizedError {
                     guard inline.step == .output else { throw Failure("Expected output choice after a saved Join, found " + (inline.status ?? "idle")) }
                 }
                 guard !store.musicAssistantPresented else { throw Failure("Routine Join opened the settings sheet") }
-                try pressVisibleControl(mode == "access-required" ? "Not Now" : "Cancel", in: hosting, window: window)
+                if mode == "access-required" {
+                    try pressVisibleControl("Not Now", in: hosting, window: window)
+                } else {
+                    let deadline = Date().addingTimeInterval(3)
+                    var picker: NSWindow?
+                    repeat {
+                        drain()
+                        for candidate in NSApp.windows where candidate.isVisible && !existingWindows.contains(ObjectIdentifier(candidate)) {
+                            if let view = candidate.contentView, try recognizedText(in: view).contains(where: { $0.string.contains("Use and Join") }) {
+                                picker = candidate
+                                break
+                            }
+                        }
+                    } while picker == nil && Date() < deadline
+                    guard let picker, let content = picker.contentView else { throw Failure("The output chooser must present Use and Join.") }
+                    try pressVisibleControl("Cancel", in: content, window: picker)
+                }
             }
             for _ in 0..<5 { drain() }
             guard store.listenerJoinRequest == nil, window.attachedSheet == nil,

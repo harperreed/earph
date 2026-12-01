@@ -116,6 +116,9 @@ private struct ListenerJoinOutputPicker: View {
                 Button("Refresh") { actions.discoverListenerOutputs() }
                     .disabled(actions.snapshot?.canDiscoverListenerOutputs != true)
                 Spacer()
+                Button("Cancel", role: .cancel) {
+                    actions.store.finishListenerJoin(request)
+                }.keyboardShortcut(.cancelAction)
                 Button("Use and Join") {
                     guard actions.store.listenerJoinRequest == request, let choice, let captured = actions.snapshot,
                           let output = actions.verifiedListenerOutput(choice) else { return }
