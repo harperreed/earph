@@ -1,6 +1,6 @@
 # Earph for macOS
 
-Earph Native is the compact SwiftUI music player. The desktop controller also uses SwiftUI and provides the full setup and diagnostic screens.
+Earph Native is the SwiftUI music player. The desktop controller also uses SwiftUI and provides the full setup and diagnostic screens.
 Both use the same Rust engine for the queue, output, volume, and playback.
 
 ## Listen with Earph Native
@@ -11,12 +11,13 @@ This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
 Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
+At the default window size, the current track and cover sit beside the playlist. Narrow the window to move the playlist below the controls.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
 Open **Signal** to follow **Input → Processing → Output**. Each processing step appears in order.
 For Music Assistant, Input shows the format Earph receives. Output names the selected device.
 Expand **Technical details** for the original recording and device formats when available.
 
-Choose **File → Music Assistant…** in Earph Native, or open **Connect → Music Assistant** in the full operator. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
+Choose **Music Assistant** in the player’s bottom bar or **File → Music Assistant…** in the menu, or open **Connect → Music Assistant** in the full operator. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
 
 After an app update, macOS may ask you to approve the new credential helper. If Earph shows **Allow Keychain Access…**, click it. In the macOS dialog for the Earph item, choose **Always Allow** to let playback reconnect in the background. Earph then loads your saved server and address. If Earph reports that the keychain itself is locked, unlock it in Keychain Access and click **Retry**.
 
