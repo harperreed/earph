@@ -12,6 +12,7 @@ On first launch, Earph selects the Mac’s default sound output before you load 
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
 Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
 At the default window size, the current track and cover sit beside the playlist. Narrow the window to move the playlist below the controls.
+The Volume slider shows Earph’s gain in decibels. Drag it to preview the level and release to apply it.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
 Open **Signal** to follow **Input → Processing → Output**. Each processing step appears in order.
 For Music Assistant, Input shows the format Earph receives. Output names the selected device.
@@ -30,9 +31,10 @@ Select a connected device, then click **Retry Connection**. Earph keeps the save
 Select Earph in Music Assistant and play a track. If Earph shows **Muted in Earph**, click **Unmute** beside Volume.
 
 While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
+Between tracks, **Waiting for music** means Earph is still connected. If playback fails, the player shows the available reason and a shortcut to Music Assistant settings.
 Click **Leave** to return to your local playlist.
 Double-click a local row to play it, or press Space to play or pause.
-To remove an entry, select its row and click **Remove track**. Its audio file stays on disk.
+To remove an entry, select its row and click **Remove track** at the foot of the playlist. Its audio file stays on disk.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.
 Set `EARPH_RUNTIME` to use a different private directory.

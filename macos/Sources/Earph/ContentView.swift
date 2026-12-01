@@ -154,6 +154,7 @@ struct EarphMuteButton: View {
 
 struct PlaybackVolumeControl: View {
     @ObservedObject var store: ControllerStore
+    var showsLevel = false
     @State private var draft: Double?
     private struct Gesture {
         let id: String
@@ -163,14 +164,37 @@ struct PlaybackVolumeControl: View {
     var body: some View {
         let volume = PlaybackVolume(snapshot: store.snapshot)
         if let level = volume.decibels, let maximum = volume.maximumDecibels, maximum > -120, level <= maximum {
-            Slider(value: Binding(get: { draft ?? level }, set: { draft = $0 }),
-                   in: -120...maximum, step: 0.5, label: { Text("Volume") },
-                   onEditingChanged: volumeEditingChanged)
-                .frame(width: 160)
+            let binding = Binding(get: { draft ?? level }, set: { draft = $0 })
+            let silent = draft == nil && store.snapshot?.state["software_gain_zero"].bool == true
+            let levelText = silent ? "Silent" : "\((draft ?? level).formatted()) dB"
+            let spokenLevel = silent ? "Silent" : "\((draft ?? level).formatted()) decibels"
+            Group {
+                if showsLevel {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text("Volume")
+                            Spacer(minLength: 2)
+                            Text(levelText).monospacedDigit()
+                        }.font(.callout).foregroundStyle(.secondary).accessibilityHidden(true)
+                        // A stepped macOS slider draws hundreds of tick marks under this short rail.
+                        Slider(value: Binding(get: { draft ?? level }, set: { proposed in
+                            draft = min(maximum, (proposed * 2).rounded() / 2)
+                        }), in: -120...maximum, label: { Text("Volume") },
+                               onEditingChanged: volumeEditingChanged)
+                            .labelsHidden()
+                            .accessibilityLabel("Volume")
+                            .accessibilityValue(spokenLevel)
+                    }.frame(width: 112)
+                } else {
+                    Slider(value: binding, in: -120...maximum, step: 0.5,
+                           label: { Text("Volume") }, onEditingChanged: volumeEditingChanged)
+                        .frame(width: 160)
+                        .accessibilityValue(spokenLevel)
+                }
+            }
                 .disabled(!store.flag("volume_edit_available"))
                 .onDisappear { cancelGesture() }
-                .help(store.snapshot?.state["software_gain_zero"].bool == true ? "Silent" : "\(level.formatted()) dB")
-                .accessibilityValue(store.snapshot?.state["software_gain_zero"].bool == true ? "Silent" : "\(level.formatted()) decibels")
+                .help(levelText)
         }
     }
     private func volumeEditingChanged(_ editing: Bool) {
