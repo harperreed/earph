@@ -6,12 +6,13 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 ## Listen with Earph Native
 
 On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac** on the [Earph downloads page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view). Unzip the download and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Music Assistant playback](../docs/evidence/desktop/macos-opaque-album-backdrop-20261201/server-volume-530-dark.png) · [Preview checks](../docs/evidence/desktop/macos-one-join-20261201/verification.json)
+This preview is ad-hoc signed and unnotarized. [Local playlist](../docs/evidence/desktop/macos-listener-design-20261201/local-1280-light.png) · [Music Assistant](../docs/evidence/desktop/macos-listener-design-20261201/server-1280-dark.png) · [Compact window](../docs/evidence/desktop/macos-listener-design-20261201/local-420-dark.png) · [Preview checks](../docs/evidence/desktop/macos-listener-design-20261201/verification.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Choose a device under **Output** in the sidebar. In a narrow window, use the output picker at the top. You can also use **File → Choose Output…**. Selecting the device approves it for playback.
 Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
 The default window shows the playlist between the sidebar and the artwork and signal inspector. Use the inspector button to give the playlist more room. Filter the list to find a track. A narrow window shows titles and artists below the transport.
+The local track catalog currently supplies title and artist. Local Album cells stay empty until the catalog supplies an album tag.
 The Volume slider shows Earph’s gain in decibels. Drag it to preview the level and release to apply it.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
 In the inspector, follow **Input → Processing → Output**. In a narrow window, click **Signal**. Each processing step appears in order.
