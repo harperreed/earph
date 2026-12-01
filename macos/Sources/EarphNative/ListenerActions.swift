@@ -119,13 +119,18 @@ extension NativeActions {
         return send("discover", fields: ["backend": .string("core_audio"), "endpoint": .null])
     }
 
-    @discardableResult
-    func chooseListenerOutput(_ device: ListenerOutput) -> Bool {
+    func verifiedListenerOutput(_ device: ListenerOutput) -> JSONValue? {
         guard let output = snapshot?.listenerOutputConfiguration(for: device),
               store.snapshot?.listenerOutputConfiguration(for: device) == output else {
             store.error = "The audio output changed. Refresh the output list and choose the device again."
-            return false
+            return nil
         }
+        return output
+    }
+
+    @discardableResult
+    func chooseListenerOutput(_ device: ListenerOutput) -> Bool {
+        guard let output = verifiedListenerOutput(device) else { return false }
         return command("control_edit", method: "output.choose", fields: ["output": output])
     }
 }

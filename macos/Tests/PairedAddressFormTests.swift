@@ -11,11 +11,15 @@ private struct PairForm: View {
     @ObservedObject var store: ControllerStore
     @ObservedObject var observedRead: ObservedRead
     var listenerJoin = false
+    var inline: ListenerJoinPresentation?
     var body: some View {
-        Form {
+        if let inline {
+            ListenerJoinSourceRow(actions: NativeActions(store: store, snapshot: store.snapshot), presentation: inline, leave: {})
+                .padding(24).background { ListenerMusicAssistant(store: store, presentation: inline) }
+        } else { Form {
             PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: observedRead.snapshot ?? store.snapshot),
                               listenerJoin: listenerJoin)
-        }.formStyle(.grouped)
+        }.formStyle(.grouped) }
     }
 }
 
@@ -29,11 +33,11 @@ private struct Failure: LocalizedError {
         do {
             try run()
         } catch {
-            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            FileHandle.standardError.write(Data("\(error.localizedDescription) (\(error))\n".utf8))
             exit(1)
         }
     }
-    @MainActor private static func switchWhilePolling(store: ControllerStore, hosting: NSHostingView<PairForm>, observedRead: ObservedRead, window: NSWindow) throws {
+    @MainActor private static func switchWhilePolling(store: ControllerStore, hosting: NSHostingView<PairForm>, observedRead: ObservedRead, window: NSWindow, checkConfiguredJoin: () throws -> Void) throws {
         func wait(_ explanation: String, seconds: Double = 12, until condition: () -> Bool) throws {
             let end = Date().addingTimeInterval(seconds)
             while !condition() && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
@@ -113,6 +117,7 @@ private struct Failure: LocalizedError {
         guard store.snapshot?.state["source"] == .null, store.snapshot?.state["muted"].bool == true else {
             throw Failure("Switching the private owner must keep the output silent.")
         }
+        try checkConfiguredJoin()
         var closed = false
         store.close { closed = true }
         try wait("The switched test owner must quit cleanly.") { closed }
@@ -168,6 +173,44 @@ private struct Failure: LocalizedError {
             }
             throw Failure("The private Keychain read did not finish")
         }
+        func checkInlineJoin(_ mode: String) throws {
+            let inline = ListenerJoinPresentation()
+            hosting.rootView = PairForm(store: store, observedRead: observedRead, inline: inline)
+            for _ in 0..<4 { drain() }
+            try pressVisibleControl("Join", in: hosting, window: window)
+            let until = Date().addingTimeInterval(18)
+            while Date() < until {
+                let present: Bool
+                switch mode {
+                case "empty": present = inline.step == .setup && window.attachedSheet != nil
+                case "access-required": if case .access = inline.step { present = true } else { present = false }
+                default: present = inline.step == .output
+                }
+                if present { break }
+                if mode == "restore", window.attachedSheet != nil { throw Failure("A saved pairing unnecessarily opened settings") }
+                drain()
+            }
+            guard store.listenerJoinRequest != nil else { throw Failure("The source row lost the Join request: " + (inline.status ?? store.error ?? store.value("action_error").text)) }
+            if mode == "empty" {
+                guard let sheet = window.attachedSheet, let content = sheet.contentView,
+                      inline.step == .setup else { throw Failure("First use must open a pairing sheet") }
+                try pressVisibleControl("Close", in: content, window: sheet)
+            } else {
+                if mode == "access-required" {
+                    guard case .access = inline.step, try words().localizedCaseInsensitiveContains("Allow Access") else {
+                        throw Failure("Unreadable pairing showed " + (inline.status ?? "idle") + " in the source row: " + (try words()))
+                    }
+                } else {
+                    guard inline.step == .output else { throw Failure("Expected output choice after a saved Join, found " + (inline.status ?? "idle")) }
+                }
+                guard !store.musicAssistantPresented else { throw Failure("Routine Join opened the settings sheet") }
+                try pressVisibleControl(mode == "access-required" ? "Not Now" : "Cancel", in: hosting, window: window)
+            }
+            for _ in 0..<5 { drain() }
+            guard store.listenerJoinRequest == nil, window.attachedSheet == nil,
+                  store.snapshot?.state["source"].string == nil else { throw Failure("Cancel left the source row Join active") }
+            print("PASS native Join row handled " + mode + " and canceled without starting playback")
+        }
         try waitForRead()
         if mode == "empty" {
             let text = try words()
@@ -189,6 +232,7 @@ private struct Failure: LocalizedError {
             guard store.listenerJoinRequest == nil, !store.flag("attached") else {
                 throw Failure("Cancel must finish the first-time Join without launching a player")
             }
+            try checkInlineJoin(mode)
             print("PASS empty private Keychain offered pairing and canceling first-time Join kept the player idle")
             return
         }
@@ -199,6 +243,7 @@ private struct Failure: LocalizedError {
                   !text.contains("Pair with Music Assistant"), !text.contains("Server IP") else {
                 throw Failure("Unreadable pairing did not offer access to the existing Keychain item: " + text)
             }
+            try checkInlineJoin(mode)
             print("PASS a changed helper showed permission guidance and an explicit access button")
             return
         }
@@ -305,6 +350,8 @@ private struct Failure: LocalizedError {
             }
             print("PASS one Join resumed after Keychain unlock, waited for output selection and canceled cleanly")
         }
-        if mode == "restore" { try switchWhilePolling(store: store, hosting: hosting, observedRead: observedRead, window: window) }
+        if mode == "restore" {
+            try switchWhilePolling(store: store, hosting: hosting, observedRead: observedRead, window: window) { try checkInlineJoin(mode) }
+        }
     }
 }
