@@ -6,7 +6,7 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 ## Listen with Earph Native
 
 On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac** on the [Earph downloads page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view). Unzip the download and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/packaging/macos-listener-controls-20261127/listener-playing.png) · [Pairing preview checks](../docs/evidence/desktop/macos-receipt-replay-preview-20261128/package.json)
+This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/desktop/macos-listening-room-preview-20261201/live-900-light.png) · [Preview checks](../docs/evidence/desktop/macos-listening-room-preview-20261201/verification.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
