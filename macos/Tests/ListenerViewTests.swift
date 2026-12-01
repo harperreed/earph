@@ -49,7 +49,7 @@ struct ListenerViewTests {
             }
         }
         let titles = ["Night Ferry", "Low Water", "Soft Signal", "After the Crossing", "Daybreak"]
-        let labels = Dictionary(uniqueKeysWithValues: titles.enumerated().map { index, title in
+        let labels = Dictionary(uniqueKeysWithValues: titles.prefix(3).enumerated().map { index, title in
             (String(index), JSONValue.object(["title": .string(title), "artist": .string("Harbor Trio")]))
         })
         let entries = titles.indices.map { index in
@@ -79,6 +79,17 @@ struct ListenerViewTests {
                         guard let range = line.string.range(of: label, options: .caseInsensitive) else { return nil }
                         return try? line.boundingBox(for: range)?.boundingBox
                     }
+                }
+                func playlist(in view: NSView) -> NSTableView? {
+                    if let table = view as? NSTableView { return table }
+                    return view.subviews.lazy.compactMap(playlist).first
+                }
+                guard let table = playlist(in: hosting), table.numberOfRows == titles.count else {
+                    throw ListenerViewCheck.missingLabel("Missing native playlist rows")
+                }
+                let heights = (0..<table.numberOfRows).map { table.rect(ofRow: $0).height }
+                guard let shortest = heights.min(), let tallest = heights.max(), tallest - shortest <= 1 else {
+                    throw ListenerViewCheck.missingLabel("Tagged and filename-only tracks have inconsistent row heights: \(heights)")
                 }
                 let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
                 guard let png = pixels.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
@@ -320,7 +331,10 @@ struct ListenerViewTests {
             guard longText.contains(field) else { throw ListenerViewCheck.missingLabel("Compact long title: \(field) in \(longText)") }
         }
         window.setContentSize(NSSize(width: 520, height: 560))
-        for (connected, phase) in [(false, "streaming"), (true, "reconnecting")] {
+        for (connected, phase, message) in [
+            (false, "streaming", "Player disconnected"), (true, "reconnecting", "Reconnecting to Music Assistant"),
+            (true, "preparing", "Connecting to Music Assistant"), (true, "awaiting_stream", "Waiting for music")
+        ] {
             var previous = serverState
             previous["sendspin_playback"] = .object(["phase": .string(phase)])
             let current = try NativeSnapshot(json: JSONValue.object([
@@ -330,10 +344,58 @@ struct ListenerViewTests {
             hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-            guard !labels.contains("Midnight Tide"), !labels.contains("1:23"), !labels.contains("Playlist") else {
-                throw ListenerViewCheck.missingLabel("Stale server media in \(labels)")
+            try capture(hosting, name: "connection-" + (connected ? phase : "disconnected"))
+            guard labels.contains(message), !labels.contains("Midnight Tide"), !labels.contains("1:23"),
+                  !labels.contains("Playlist"), labels.contains("Output"), labels.contains("Signal") else {
+                throw ListenerViewCheck.missingLabel("Server \(phase) should show \(message) without the previous track: \(labels)")
             }
         }
+        window.setContentSize(NSSize(width: 420, height: 420))
+        var inactive = snapshot.root.object!
+        inactive["flags"] = .object(["connected": .bool(true), "queue_edit_available": .bool(true)])
+        var inactiveState = snapshot.state.object!
+        inactiveState["source"] = .null
+        inactiveState["active_entry_id"] = .null
+        inactiveState["transport"] = .string("failed")
+        inactiveState["error"] = .string("AUTH_DENIED")
+        inactiveState["sendspin_playback"] = .object(["phase": .string("closed"), "last_end": .string("unpaired")])
+        inactive["state"] = .object(inactiveState)
+        let ended = try NativeSnapshot(json: JSONValue.object(inactive).encoded())
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: ended))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        let endedText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        try capture(hosting, name: "connection-ended")
+        for field in ["playback unavailable", "removed this pairing", "Review Connection", "Playlist", "Add files", "Output", "Signal"] {
+            guard endedText.contains(field) else { throw ListenerViewCheck.missingLabel("Ended server session needs \(field): \(endedText)") }
+        }
+        inactiveState["transport"] = .string("idle")
+        inactiveState["revision"] = .uint(7)
+        inactiveState["error"] = .null
+        inactiveState["sendspin_playback"] = .null
+        inactive["state"] = .object(inactiveState)
+        inactive["receipts"] = .array([.object(["method": .string("sources.sendspin.start"), "presentation": .string("accepted"),
+                                                 "outcome": .object(["revision": .uint(8)])])])
+        let joining = try NativeSnapshot(json: JSONValue.object(inactive).encoded())
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: joining))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        let pending = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard pending.contains("Joining Music Assistant"), pending.contains("Playlist"), !pending.contains("Review Connection") else {
+            throw ListenerViewCheck.missingLabel("Pending server request: \(pending)")
+        }
+        inactiveState["revision"] = .uint(12)
+        for source in [JSONValue.null, .string("local_file")] {
+            inactiveState["source"] = source
+            inactiveState["transport"] = source == .null ? .string("idle") : .string("playing")
+            inactive["state"] = .object(inactiveState)
+            let left = try NativeSnapshot(json: JSONValue.object(inactive).encoded())
+            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: left))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            let visible = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            guard visible.contains("Playlist"), !visible.contains("Joining Music Assistant"), !visible.contains("Review Connection") else {
+                throw ListenerViewCheck.missingLabel("An older Join should retire after Leave: \(visible)")
+            }
+        }
+        window.setContentSize(NSSize(width: 520, height: 560))
         hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         let restored = try recognizedText(in: hosting).map(\.string).joined(separator: " ")

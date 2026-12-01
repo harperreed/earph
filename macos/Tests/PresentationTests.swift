@@ -238,6 +238,13 @@ struct PresentationTests {
     }
 
     static func serverJoinFeedback() throws {
+        for (inFlight, changedOwner, pending) in [(true, false, true), (false, false, false), (true, true, false)] {
+            let queued = try NativeSnapshot(json: """
+            {"version":1,"flags":{"connected":true},"state":{"revision":4},"receipts":[
+             {"method":"sources.sendspin.start","presentation":"queued","owner_changed":\(changedOwner),"in_flight":\(inFlight)}]}
+            """)
+            precondition(queued.serverJoinPending == pending)
+        }
         for (status, changedOwner, connected, expected): (String, Bool, Bool, String?) in [
             ("accepted", false, true, "Join request pending"),
             ("failed", false, true, "Join failed: Server unavailable"),

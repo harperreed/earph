@@ -132,7 +132,26 @@ struct ListenerPanel: View {
                     .fixedSize()
                     .popover(isPresented: $showSignal) { ListenerSignal(actions: actions) }
             }.padding(.horizontal, 16).padding(.vertical, 10)
-            if actions.flag("connected"), let guidance = actions.value("output_recovery").string {
+            if snapshot?.serverJoinPending == true {
+                Divider()
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Joining Music Assistant…")
+                }.font(.callout).padding(.horizontal, 16).padding(.vertical, 8)
+            } else if let snapshot, snapshot.serverPlaybackFailed, let reason = snapshot.serverJoinStatus {
+                Divider()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Label("Server playback unavailable", systemImage: "exclamationmark.triangle")
+                            .fontWeight(.semibold)
+                        Spacer(minLength: 6)
+                        Button("Review Connection") { openWindow(id: "music-assistant") }
+                            .help("Open Music Assistant connection settings")
+                    }
+                    Text(actions.value("output_recovery").string ?? reason)
+                        .foregroundStyle(.secondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }.font(.callout).padding(.horizontal, 16).padding(.vertical, 8)
+            } else if actions.flag("connected"), let guidance = actions.value("output_recovery").string {
                 Divider()
                 Label(guidance, systemImage: "speaker.badge.exclamationmark")
                     .font(.callout).textSelection(.enabled).padding(.horizontal, 16).padding(.vertical, 8)
@@ -219,7 +238,7 @@ struct ListenerPanel: View {
     private var volumeButtons: some View {
         HStack(spacing: 8) {
             if snapshot?.hasServerQueue == true { EarphMuteButton(actions: actions) }
-            PlaybackVolumeControl(store: store)
+            PlaybackVolumeControl(store: store, showsLevel: true)
         }
     }
 
@@ -229,6 +248,7 @@ struct ListenerPanel: View {
                 let pause = state["transport"].string == "playing"
                 if snapshot.serverQueueCommand(pause ? .pause : .play) != nil {
                     ServerPlaybackButton(snapshot: snapshot, pause: pause, submit: actions.sendServerCommand)
+                        .buttonStyle(.borderedProminent)
                 }
                 if let next = snapshot.serverQueueCommand(.next) {
                     Button("Next track", systemImage: "forward.end.fill") { actions.sendServerCommand(next) }
@@ -239,9 +259,11 @@ struct ListenerPanel: View {
                     .labelStyle(.iconOnly).help("Previous track").disabled(neighbor(-1) == nil)
                 Button { playOrPause() } label: {
                     Label(pausedByButton ? "Pause" : "Play", systemImage: pausedByButton ? "pause.fill" : "play.fill")
-                        .frame(minWidth: 52)
+                        .fontWeight(.semibold)
+                        .frame(minWidth: 56)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .keyboardShortcut(.space, modifiers: []).disabled(!canPlay)
                 .accessibilityIdentifier("listener-play")
                 Button("Next track", systemImage: "forward.end.fill") { skip(1) }
@@ -284,9 +306,6 @@ struct ListenerPanel: View {
                         .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
-                Button("Remove track") { if let selection { remove(selection) } }
-                    .disabled(!actions.flag("queue_edit_available") || !rows.contains { $0.id == selection })
-                    .help("Remove the selected track from this playlist")
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             Divider()
@@ -298,13 +317,14 @@ struct ListenerPanel: View {
                 }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(rows, selection: Binding(get: { selection }, set: { select($0) })) { row in
+                    let current = activeID == row.id && state["source"].string == "local_file"
                     HStack(spacing: 10) {
                         Image(systemName: "waveform")
                             .foregroundStyle(.tint)
-                            .opacity(activeID == row.id && state["source"].string == "local_file" ? 1 : 0)
+                            .opacity(current ? 1 : 0)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.name).lineLimit(1).help(row.name)
+                            Text(row.name).fontWeight(current ? .semibold : .regular).lineLimit(1).help(row.name)
                             if row.failed {
                                 Label(row.status, systemImage: "exclamationmark.circle")
                                     .font(.callout).foregroundStyle(.secondary)
@@ -313,12 +333,12 @@ struct ListenerPanel: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityValue(activeID == row.id && state["source"].string == "local_file" ? "Current track" : "")
+                        .accessibilityValue(current ? "Current track" : "")
                         if let duration = row.duration {
                             Text(duration).monospacedDigit().foregroundStyle(.secondary)
                                 .accessibilityLabel("Duration \(duration)")
                         }
-                    }.padding(.vertical, 3).tag(row.id)
+                    }.frame(minHeight: 32).padding(.vertical, 3).tag(row.id)
                 }
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)
@@ -336,14 +356,28 @@ struct ListenerPanel: View {
                 .accessibilityLabel("Playlist")
             }
             Divider()
-            HStack(spacing: 8) {
-                addFilesButton
-                addFolderButton
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                playlistActions.fixedSize(horizontal: true, vertical: false)
+                playlistActions.labelStyle(.titleOnly).fixedSize(horizontal: true, vertical: false)
+                playlistActions.labelStyle(.iconOnly)
             }.padding(.horizontal, 16).padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private var playlistActions: some View {
+        HStack(spacing: 8) {
+            addFilesButton.help("Add files to the playlist")
+            addFolderButton.help("Add a folder to the playlist")
+            Divider().frame(height: 16)
+            Button { if let selection { remove(selection) } } label: {
+                Label("Remove track", systemImage: "minus").frame(minHeight: 16)
+            }
+            .disabled(!actions.flag("queue_edit_available") || !rows.contains { $0.id == selection })
+            .help("Remove the selected track from this playlist")
+        }
     }
 
     private var canStartTrack: Bool { queueReady && (actions.flag("play_local_available") || needsOutput) }
@@ -385,27 +419,45 @@ private struct ListenerServerNowPlaying: View {
         let state = snapshot.state
         let connected = snapshot.flag("connected")
         let phase = state["sendspin_playback"]["phase"].string
-        let live = connected && state["session_id"].string != nil && ["awaiting_stream", "streaming"].contains(phase)
-        let track = live ? state["sendspin_now_playing"] : .null
-        let cover = live && state["sendspin_cover_id"] != .null ? snapshot.root["sendspin_cover"] : .null
-        let fallback = switch (connected, phase) {
-        case (false, _): "Player disconnected"
-        case (_, "awaiting_stream"): "Waiting for music"
-        case (_, "streaming"): "Server playback"
-        case (_, "reconnecting"): "Reconnecting to server…"
-        case (_, "closed"): "Server session ended"
-        default: "Connecting to server…"
+        if connected, state["session_id"].string != nil, phase == "streaming" {
+            playingRecord
+        } else {
+            let status = switch (connected, phase) {
+            case (false, _): "Player disconnected"
+            case (_, "awaiting_stream"): "Waiting for music"
+            case (_, "reconnecting"): "Reconnecting to Music Assistant…"
+            case (_, "closed"): "Server session ended"
+            default: "Connecting to Music Assistant…"
+            }
+            VStack(spacing: 8) {
+                if connected && phase != "awaiting_stream" && phase != "closed" {
+                    ProgressView().controlSize(.small)
+                }
+                Text(status).font(.title2.weight(.semibold))
+                if connected && phase == "awaiting_stream" {
+                    Text("Connected to Music Assistant").foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
         }
-        VStack(spacing: 16) {
+    }
+
+    private var playingRecord: some View {
+        let state = snapshot.state
+        let track = state["sendspin_now_playing"]
+        let cover = state["sendspin_cover_id"] != .null ? snapshot.root["sendspin_cover"] : .null
+        let title = track["title"].string ?? "Server playback"
+        return VStack(spacing: 16) {
             ListenerRecordHeader(cover: cover, featured: featured, size: artworkSize) {
-                Text(track["title"].string ?? fallback)
+                Text(title)
                     .font(featured ? .largeTitle.weight(.semibold) : .title2.weight(.semibold)).lineLimit(2)
-                    .help(track["title"].string ?? fallback)
+                    .help(title)
                 if let artist = track["artist"].string { Text(artist).lineLimit(1).help(artist) }
                 if let album = track["album"].string {
                     Text(album).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(album)
                 }
-                if live, state["muted"].bool {
+                if state["muted"].bool {
                     Label("Muted in Earph", systemImage: "speaker.slash.fill").font(.callout).foregroundStyle(.secondary)
                 } else if track["title"].string != nil {
                     Text("Music Assistant").font(.caption).foregroundStyle(.secondary)

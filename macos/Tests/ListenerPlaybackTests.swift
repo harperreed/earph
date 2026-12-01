@@ -86,6 +86,25 @@ struct ListenerPlaybackTests {
         throw DraftError.invalid("Missing visible control \(label) in \(lines.map(\.string)).")
     }
 
+    @MainActor static func adjustCompactVolume(in window: NSWindow, store: ControllerStore) throws -> NativeSnapshot {
+        guard let view = window.contentView, let original = PlaybackVolume(snapshot: store.snapshot).decibels else {
+            throw DraftError.invalid("The live volume must be available.")
+        }
+        let labels = try recognizedText(in: view)
+        guard let pause = labels.first(where: { $0.string.contains("Pause") }),
+              let range = pause.string.range(of: "Pause"), let box = try pause.boundingBox(for: range)?.boundingBox else {
+            throw DraftError.invalid("Missing Pause in the compact transport")
+        }
+        // Test the live gain slider at the trailing end of the same row as Pause.
+        let y = (view.isFlipped ? 1 - box.midY : box.midY) * view.bounds.height
+        let point = view.convert(NSPoint(x: view.bounds.maxX - 46, y: y), to: nil)
+        try clickOwnedWindow(window, at: point)
+        return try wait(store, "compact volume next to Pause") {
+            guard let level = PlaybackVolume(snapshot: $0).decibels else { return false }
+            return $0.state["transport"].string == "playing" && level != original
+        }
+    }
+
     @MainActor static func scrub(_ window: NSWindow, store: ControllerStore, entry: JSONValue,
                                  to fraction: CGFloat, drag: Bool) throws {
         guard let view = window.contentView, let snapshot = store.snapshot,
@@ -230,7 +249,7 @@ struct ListenerPlaybackTests {
         let store = ControllerStore()
         store.runtime = runtime
         store.executable = engine
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 560),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = NSHostingView(rootView: ListenerView(store: store))
         window.makeKeyAndOrderFront(nil)
@@ -271,9 +290,10 @@ struct ListenerPlaybackTests {
                 }
             }
             defer { visibleQueue.cancel() }
+            let adjusted = try adjustCompactVolume(in: window, store: store)
             let gesture = UUID().uuidString
-            guard let ramp = playing.state["gain_ramp_frames"].uint,
-                  store.send("begin_volume_gesture", fields: ["gesture_id": .string(gesture)], captured: playing),
+            guard let ramp = adjusted.state["gain_ramp_frames"].uint,
+                  store.send("begin_volume_gesture", fields: ["gesture_id": .string(gesture)], captured: adjusted),
                   store.send("finish_volume_gesture", fields: ["gesture_id": .string(gesture), "millidecibels": .int(-42500),
                                                               "ramp_frames": .uint(ramp)]) else {
                 throw DraftError.invalid("Could not adjust the virtual output volume.")
@@ -281,6 +301,12 @@ struct ListenerPlaybackTests {
             _ = try wait(store, "volume") { snapshot in
                 PlaybackVolume(snapshot: snapshot).decibels == -42.5 && !snapshot.flag("queue_stale")
                     && snapshot.flag("control_edit_available") && PlaybackTimeline(snapshot) != nil
+            }
+            let volumeLabels = try recognizedText(in: window.contentView!).map {
+                $0.string.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "−", with: "-")
+            }
+            guard volumeLabels.contains(where: { $0.contains("-42.5dB") }) else {
+                throw DraftError.invalid("The compact listener did not show the applied -42.5 dB gain: \(volumeLabels)")
             }
             try scrub(window, store: store, entry: entries[0], to: 0.26, drag: false)
             try scrub(window, store: store, entry: entries[0], to: 0.46, drag: true)

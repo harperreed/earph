@@ -298,6 +298,24 @@ struct NativeSnapshot: Sendable {
             && state["session_id"] == .null
             && (state["sendspin_playback"]["phase"].string == "closed" || state["sendspin_retry_ready"].bool)
     }
+    private var serverJoinReceipt: JSONValue? {
+        guard flag("connected"),
+              let receipt = root["receipts"].array.last(where: { $0["method"].string == "sources.sendspin.start" }),
+              !receipt["owner_changed"].bool else { return nil }
+        return receipt
+    }
+    var serverJoinPending: Bool {
+        guard state["source"] == .null, state["session_id"] == .null,
+              let receipt = serverJoinReceipt else { return false }
+        switch receipt["presentation"].string {
+        case "queued": return receipt["in_flight"].bool
+        case "accepted":
+            // An accepted Join sets the source in its revision. Later idle reads have already left it.
+            guard let accepted = receipt["outcome"]["revision"].uint, let observed = state["revision"].uint else { return false }
+            return observed < accepted
+        default: return false
+        }
+    }
     var serverJoinStatus: String? {
         if serverPlaybackFailed {
             let playback = state["sendspin_playback"]
@@ -327,9 +345,7 @@ struct NativeSnapshot: Sendable {
             }
             return message + (code.map { " (\($0))" } ?? "")
         }
-        guard flag("connected"),
-              let receipt = root["receipts"].array.last(where: { $0["method"].string == "sources.sendspin.start" }),
-              !receipt["owner_changed"].bool, let status = receipt["presentation"].string else { return nil }
+        guard let receipt = serverJoinReceipt, let status = receipt["presentation"].string else { return nil }
         switch status {
         case "queued", "accepted": return "Join request pending"
         case "uncertain": return "Join outcome unknown. Check Requests."
