@@ -1484,6 +1484,19 @@ impl GuiController {
                 .capabilities()
                 .is_some_and(|caps| caps.sources.contains(&SourceKind::Sendspin))
     }
+    pub(super) fn owned_paired_target(&self) -> Option<(&str, &str)> {
+        if !self.paired_setup_configured() {
+            return None;
+        }
+        let selection = self.host.paired_for(self.state()?.owner_id.as_ref()?)?;
+        self.paired
+            .has_server(
+                self.runtime()?,
+                selection.keychain.as_deref(),
+                &selection.key,
+            )
+            .then_some((selection.key.as_str(), selection.server.as_str()))
+    }
     pub fn reading_paired_servers(&self) -> bool {
         self.paired.reading()
     }

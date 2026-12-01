@@ -129,6 +129,12 @@ impl Paired {
             None => "idle",
         }
     }
+    pub fn has_server(&self, runtime: &str, keychain: Option<&str>, key: &str) -> bool {
+        self.source
+            .as_ref()
+            .is_some_and(|(r, k)| r == runtime && k.as_deref() == keychain)
+            && self.servers().iter().any(|server_key| server_key == key)
+    }
     pub fn selected(
         &self,
         runtime: &str,
@@ -136,12 +142,7 @@ impl Paired {
         server: String,
         key: String,
     ) -> Result<Selection, String> {
-        if !self
-            .source
-            .as_ref()
-            .is_some_and(|(r, k)| r == runtime && *k == keychain)
-            || !self.servers().contains(&key)
-        {
+        if !self.has_server(runtime, keychain.as_deref(), &key) {
             return Err("Read paired servers from this store and select a stored identity".into());
         }
         sendspin_launch::address(&server).map_err(|e| e.message.to_owned())?;

@@ -106,6 +106,7 @@ impl NativeState {
         let paired_setup = json!({
             "servers":controller.paired_servers(),"read_id":controller.paired_read_id(),
             "read_status":catalog.read_status(),
+            "owned_target":controller.owned_paired_target().map(|(key, server)| json!({"server_key":key, "server":server})),
             "read_error":catalog.read_error().map(|e| &e.message),
             "can_authorize":catalog.read_error().is_some_and(|e| e.can_authorize),
             "configured":controller.paired_setup_configured(),"reading":controller.reading_paired_servers(),

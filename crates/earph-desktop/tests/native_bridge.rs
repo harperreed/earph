@@ -1382,6 +1382,10 @@ fn use_a_stored_server_from_the_local_engine_window() {
                 .as_array()
                 .is_some_and(|sources| sources.contains(&json!("sendspin")))
     });
+    assert_eq!(
+        configured["paired_setup"]["owned_target"],
+        json!({"server_key":keys[1], "server":server})
+    );
     assert_eq!(configured["host"]["kind"], "owned_running");
     assert_eq!(configured["paired_setup"]["configured"], true);
     let restored = wait(controller, |s| s["flags"]["queue_edit_available"] == true);
@@ -1393,6 +1397,7 @@ fn use_a_stored_server_from_the_local_engine_window() {
     );
     let external = wait(&attached, |s| s["capabilities"].is_object());
     assert_eq!(external["paired_setup"]["configured"], true);
+    assert!(external["paired_setup"]["owned_target"].is_null());
     assert_eq!(external["paired_setup"]["can_restart"], false);
     send(&attached, json!({"version":1,"kind":"close_controller"}));
     assert!(

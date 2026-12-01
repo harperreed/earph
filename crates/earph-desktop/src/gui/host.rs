@@ -48,17 +48,28 @@ impl HostStatus {
     }
 }
 struct LaunchReport {
+    paired: Option<super::paired::Selection>,
     runtime: String,
     child: Option<Child>,
     status: HostStatus,
 }
 #[derive(Default)]
 pub(super) struct OwnerHost {
+    paired: Option<super::paired::Selection>,
     pub status: HostStatus,
     child: Option<Child>,
     launch: Option<JoinHandle<LaunchReport>>,
 }
 impl OwnerHost {
+    pub fn paired_for(&self, owner: &OwnerId) -> Option<&super::paired::Selection> {
+        if self.has_child()
+            && matches!(&self.status, HostStatus::OwnedRunning { owner_id, .. } if owner_id == owner)
+        {
+            self.paired.as_ref()
+        } else {
+            None
+        }
+    }
     pub fn launching(&self) -> bool {
         self.launch.is_some()
     }
@@ -100,6 +111,7 @@ impl OwnerHost {
                     ) {
                         connected = Some(report.runtime);
                     }
+                    self.paired = report.paired;
                     self.child = report.child;
                     self.status = report.status;
                 }
@@ -278,6 +290,7 @@ fn launch(
         }
     })();
     LaunchReport {
+        paired,
         runtime,
         child,
         status: result.unwrap_or_else(|detail| HostStatus::Failed { detail }),
