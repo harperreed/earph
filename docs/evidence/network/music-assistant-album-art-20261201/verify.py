@@ -85,9 +85,9 @@ async def probe(interrupt, patched):
     player.mass = scheduler
     task_id = f'sendspin_metadata_{player.player_id}'
     url = 'generated-cover-A'
-    def track(uri, title):
-        return PlayerMedia(uri=uri, title=title, artist="Fixture Artist", album="Fixture Album",
-                           image_url=url, elapsed_time=1.0, duration=60)
+    def track(uri, title, cover_url=url, album='Fixture Album'):
+        return PlayerMedia(uri=uri, title=title, artist="Fixture Artist", album=album,
+                           image_url=cover_url, elapsed_time=1.0, duration=60)
     tasks = []
     def change(media):
         player.fixture_state = N(current_media=media,playback_state=PlaybackState.PLAYING if media else PlaybackState.IDLE)
@@ -129,6 +129,16 @@ async def probe(interrupt, patched):
     await member._transfer_task
     assert sink.wire[-1] == (273 if has_cover else 0)
     print('  same group explicit channel replay size', sink.wire[-1])
+
+    if not has_cover:
+        change(track('fixture:three', 'Track Three', 'generated-cover-B', 'Other Album'))
+        await tasks[-1]
+        await member._transfer_task
+        change_two()
+        await tasks[-1]
+        await member._transfer_task
+        assert sink.wire[-2:] == [273, 273] and group.metadata.metadata.title == 'Track Two'
+        print('  switched to a different cover and back: both images sent')
 
 def install_in_memory_candidate():
     clear = SendspinPlayer._clear_current_media_metadata

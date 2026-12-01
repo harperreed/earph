@@ -17,6 +17,8 @@ The isolated regression uses the pinned server’s task scheduler, provider and 
 
 The stock provider clears the group’s image before it forgets the last URL. If the next update cancels the clear between those operations, it skips sending the same URL. The [candidate patch](reset-artwork-before-clear.patch) moves the two URL resets before the first awaited artwork clear. The regression exercises this change in memory. It makes no changes to an installed server.
 
+In the stock failure case, switching to a track with different cover art and then returning to the original track made the server send both images.
+
 Run from this directory with the pinned image cached locally.
 
 ```sh
