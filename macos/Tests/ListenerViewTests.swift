@@ -34,6 +34,90 @@ struct ListenerViewTests {
         }
     }
 
+    @MainActor private static func checkListeningLayout(_ hosting: NSHostingView<ListenerPanel>, window: NSWindow,
+                                                       store: ControllerStore, fixture: URL, directory: URL) throws {
+        let root = fixture.deletingLastPathComponent().appendingPathComponent("../../..")
+        let asset = root.appendingPathComponent("crates/earph-media/tests/fixtures/front-cover-800.jpg")
+        guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: asset)) else { throw ListenerViewCheck.missingPixels }
+        var rgba = Data()
+        for y in 0..<96 {
+            for x in 0..<96 {
+                guard let color = bitmap.colorAt(x: x * bitmap.pixelsWide / 96, y: y * bitmap.pixelsHigh / 96)?.usingColorSpace(.sRGB) else {
+                    throw ListenerViewCheck.missingPixels
+                }
+                rgba.append(contentsOf: [color.redComponent, color.greenComponent, color.blueComponent, 1].map { UInt8(($0 * 255).rounded()) })
+            }
+        }
+        let titles = ["Night Ferry", "Low Water", "Soft Signal", "After the Crossing", "Daybreak"]
+        let labels = Dictionary(uniqueKeysWithValues: titles.enumerated().map { index, title in
+            (String(index), JSONValue.object(["title": .string(title), "artist": .string("Harbor Trio")]))
+        })
+        let entries = titles.indices.map { index in
+            JSONValue.object(["id": .string(String(index)), "path": .string("/fixture/" + titles[index] + ".wav"),
+                              "status": .object(["state": .string("ready"), "total_frames": .uint(UInt64(10_080_000 + 144_000 * index)),
+                                                 "format": .object(["sample_rate_hz": .uint(48000)])])])
+        }
+        let thumbnail: JSONValue = .object(["entry_id": .string("0"), "width": .uint(96), "height": .uint(96), "rgba": .string(rgba.base64EncodedString())])
+        let snapshot = try NativeSnapshot(json: JSONValue.object([
+            "version": .uint(1), "queue": .object(["entries": .array(entries), "selected": .string("0"), "total": .uint(UInt64(entries.count))]),
+            "queue_track_labels": .object(labels), "queue_cover": thumbnail,
+            "state": .object(["owner_id": .string("fixture"), "zone_id": .string("main"), "transport": .string("paused"),
+                              "source": .string("local_file"), "active_entry_id": .string("0"), "output_consented": .bool(true),
+                              "output": .object(["endpoint": .string("Studio Speakers")])]),
+            "flags": .object(["connected": .bool(true), "queue_edit_available": .bool(true), "play_local_available": .bool(true),
+                              "control_edit_available": .bool(true)])]).encoded())
+        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+        for size in [NSSize(width: 900, height: 580), NSSize(width: 520, height: 560), NSSize(width: 420, height: 560)] {
+            for (name, mode) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                window.appearance = NSAppearance(named: mode)
+                window.setContentSize(size)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.20))
+                let lines = try recognizedText(in: hosting)
+                let words = lines.map(\.string).joined(separator: " | ")
+                func boxes(_ label: String) -> [CGRect] {
+                    lines.compactMap { line in
+                        guard let range = line.string.range(of: label, options: .caseInsensitive) else { return nil }
+                        return try? line.boundingBox(for: range)?.boundingBox
+                    }
+                }
+                let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
+                guard let png = pixels.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
+                try png.write(to: directory.appendingPathComponent("local-\(Int(size.width))-\(name).png"))
+                guard let queue = boxes("Low Water").first, let active = boxes("Night Ferry").max(by: { $0.height < $1.height }) else {
+                    throw ListenerViewCheck.missingLabel("Local layout at \(size.width): \(words)")
+                }
+                if size.width >= 900 {
+                    guard active.midX < 0.57, queue.midX > 0.53, active.maxX < queue.minX else {
+                        throw ListenerViewCheck.missingLabel("Wide album and queue must sit side by side: \(active), \(queue)")
+                    }
+                } else if active.minY <= queue.maxY {
+                    throw ListenerViewCheck.missingLabel("The compact queue must sit below the active track: \(active), \(queue)")
+                }
+                for control in ["Output", "Signal"] where boxes(control).isEmpty {
+                    throw ListenerViewCheck.missingLabel("Local player lost \(control): \(words)")
+                }
+                guard lines.contains(where: { $0.string.range(of: #"\bPlay\b"#, options: .regularExpression) != nil }) else {
+                    throw ListenerViewCheck.missingLabel("Missing Play control in \(words)")
+                }
+                // Count a known quadrant of the supplied album image, excluding untinted window chrome.
+                var painted = 0
+                for y in stride(from: 0, to: pixels.pixelsHigh, by: 4) {
+                    for x in stride(from: 0, to: pixels.pixelsWide, by: 4) {
+                        if let color = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                           (0.28...0.47).contains(color.redComponent), (0.64...0.81).contains(color.greenComponent),
+                           (0.60...0.79).contains(color.blueComponent) { painted += 1 }
+                    }
+                }
+                let scale = CGFloat(pixels.pixelsWide) / size.width
+                let quadrantArea = CGFloat(painted * 16) / (scale * scale)
+                let minimum: CGFloat = size.width >= 900 ? 150 : 48
+                guard quadrantArea > minimum * minimum / 4 else {
+                    throw ListenerViewCheck.missingLabel("Artwork is too small at \(size.width) points: \(quadrantArea)")
+                }
+            }
+        }
+    }
+
     @MainActor static func main() throws {
         guard (2...3).contains(CommandLine.arguments.count) else { throw ListenerViewCheck.usage }
         _ = NSApplication.shared
@@ -86,6 +170,7 @@ struct ListenerViewTests {
             try png.write(to: directory.appendingPathComponent(name + ".png"))
         }
         hosting.sizingOptions = []
+        try checkListeningLayout(hosting, window: window, store: store, fixture: fixture, directory: directory)
         let empty = try NativeSnapshot(json: JSONValue.object([
             "version": .uint(1), "state": .object(["transport": .string("idle")]),
             "flags": .object(["connected": .bool(true), "queue_edit_available": .bool(true)]),
@@ -168,15 +253,19 @@ struct ListenerViewTests {
             guard server.hasServerQueue, let title = server.state["sendspin_now_playing"]["title"].string else {
                 throw ListenerViewCheck.missingLabel("A captured Music Assistant track is required")
             }
-            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-                window.appearance = NSAppearance(named: appearance)
-                window.setContentSize(NSSize(width: 420, height: 380))
-                hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: server))
-                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-                let shown = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-                try capture(hosting, name: appearance == .aqua ? "server-light" : "server-dark")
-                guard shown.contains(title), shown.contains("Leave"), shown.contains("Signal") else {
-                    throw ListenerViewCheck.missingLabel("Compact recorded server track: \(shown)")
+            for width in [900, 420] {
+                for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    window.appearance = NSAppearance(named: appearance)
+                    window.setContentSize(NSSize(width: width, height: width == 900 ? 580 : 380))
+                    hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: server))
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+                    let shown = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+                    try capture(hosting, name: "server-\(width)-\(name)")
+                    guard shown.contains(title), shown.contains("Leave"), shown.contains("Signal"),
+                          !shown.contains("Playlist"), !shown.contains("Add files") else {
+                        throw ListenerViewCheck.missingLabel("Recorded server track at \(width) points: \(shown)")
+                    }
+                    if width == 420 { try capture(hosting, name: "server-" + name) }
                 }
             }
         }
@@ -192,7 +281,8 @@ struct ListenerViewTests {
         serverState["sendspin_cover_id"] = .uint(9)
         let red = Data([240, 12, 12, 255]).base64EncodedString()
         let cover = JSONValue.object(["width": .uint(1), "height": .uint(1), "rgba": .string(red)])
-        for muted in [true, false] {
+        for (width, muted) in [(900, true), (520, false)] {
+            window.setContentSize(NSSize(width: width, height: width == 900 ? 580 : 560))
             serverState["muted"] = .bool(muted)
             let current = try NativeSnapshot(json: JSONValue.object([
                 "version": .uint(1), "state": .object(serverState), "queue": display["queue"], "sendspin_cover": cover,
