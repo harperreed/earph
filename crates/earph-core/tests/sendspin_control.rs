@@ -344,6 +344,141 @@ fn an_accepted_start_owns_a_muted_preparing_session_and_refuses_a_second_start()
 }
 
 #[test]
+fn audible_join_releases_only_startup_mute_when_the_first_connection_prepares() {
+    let mut join = start();
+    join["listener_keep_muted"] = json!(false);
+    let (mut session, _) = started_with(join.clone());
+    let gain = session.snapshot().software_gain_db;
+    report(&mut session, SendspinTransportPhase::Preparing, 0, None);
+    assert!(session.snapshot().muted);
+    report(
+        &mut session,
+        SendspinTransportPhase::AwaitingStream,
+        0,
+        None,
+    );
+    assert!(!session.snapshot().muted);
+    assert_eq!(session.snapshot().software_gain_db, gain);
+
+    for (id, action) in [
+        ("listener", json!({"method":"mute.set","muted":true})),
+        ("zero", json!({"method":"volume.silence"})),
+        (
+            "caps",
+            json!({"method":"volume.caps.set","software_millidecibels":-55000,"hardware_millidecibels":null}),
+        ),
+    ] {
+        let (mut session, _) = started_with(join.clone());
+        applied(&mut session, id, Some("player-1"), action);
+        report(
+            &mut session,
+            SendspinTransportPhase::AwaitingStream,
+            0,
+            None,
+        );
+        report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+        assert!(session.snapshot().muted, "{id}");
+    }
+
+    let (mut session, _) = started_with(join.clone());
+    report(&mut session, SendspinTransportPhase::Reconnecting, 0, None);
+    report(
+        &mut session,
+        SendspinTransportPhase::AwaitingStream,
+        0,
+        None,
+    );
+    assert!(session.snapshot().muted);
+
+    join["listener_keep_muted"] = json!(true);
+    let (mut session, _) = started_with(join);
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    assert!(session.snapshot().muted);
+    assert_eq!(
+        serde_json::to_value(session.snapshot()).unwrap()["listener_muted"],
+        true
+    );
+}
+
+#[test]
+fn audible_join_obeys_an_existing_mute_and_fixed_output_policy() {
+    for (mode, muted) in [("software", true), ("fixed", false)] {
+        let mut session = configured();
+        let mut route = output();
+        route["output"]["volume_mode"] = json!(mode);
+        applied(&mut session, "output", None, route);
+        applied(&mut session, "consent", None, consent());
+        if muted {
+            applied(
+                &mut session,
+                "listener-mute",
+                None,
+                json!({"method":"mute.set","muted":true}),
+            );
+        }
+        let mut join = start();
+        join["listener_keep_muted"] = json!(false);
+        assert_eq!(
+            submit(&mut session, "join", Some("player-1"), join).status,
+            ReceiptStatus::Accepted
+        );
+        report(
+            &mut session,
+            SendspinTransportPhase::AwaitingStream,
+            0,
+            None,
+        );
+        assert!(session.snapshot().muted, "{mode}");
+        assert_eq!(session.snapshot().listener_muted, muted);
+    }
+}
+
+#[test]
+fn stopped_or_failed_audible_join_cannot_unmute_its_replacement() {
+    for stop in [true, false] {
+        let mut join = start();
+        join["listener_keep_muted"] = json!(false);
+        let (mut session, _) = started_with(join);
+        let retired = session.sendspin_connection().unwrap();
+        if stop {
+            applied(
+                &mut session,
+                "stop",
+                Some("player-1"),
+                json!({"method":"sessions.stop"}),
+            );
+        } else {
+            report(
+                &mut session,
+                SendspinTransportPhase::Closed,
+                0,
+                Some(ErrorCode::AuthDenied),
+            );
+        }
+        let now = session.snapshot().monotonic_ns + 1;
+        session
+            .complete_sendspin_retirement(retired.generation, now)
+            .unwrap();
+        assert_eq!(
+            submit(&mut session, "new-start", Some("player-2"), start()).status,
+            ReceiptStatus::Accepted
+        );
+        let stale = SendspinSourceEvent {
+            epochs: retired.epochs,
+            observation: SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0),
+            error: None,
+        };
+        assert!(
+            session
+                .advance_sendspin(retired.generation, stale, now + 1)
+                .is_err()
+        );
+        report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+        assert!(session.snapshot().muted);
+    }
+}
+
+#[test]
 fn unmute_waits_for_the_prepared_source_and_respects_the_volume_cap() {
     let mut session = started();
     let unmute = json!({"method":"mute.set","muted":false});

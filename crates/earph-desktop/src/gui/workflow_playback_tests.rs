@@ -183,6 +183,7 @@ fn an_expired_play_cannot_dispatch_start_when_its_fresh_preflight_reply_is_alrea
     });
     // A second source may not interrupt the local preparation already in progress.
     gui.handle(UiIntent::JoinSendspin {
+        listener_keep_muted: None,
         basis: Arc::new(gui.state().unwrap().clone()),
     });
     assert!(

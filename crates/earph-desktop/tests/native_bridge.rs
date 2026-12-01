@@ -948,6 +948,13 @@ fn native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal() {
         s["flags"]["join_sendspin_available"] == true
     });
 
+    let stop_external = send(
+        &controller,
+        json!({"version":1,"kind":"stop_local_for_join","basis_token":approved["basis_token"]}),
+    );
+    assert!(stop_external["error"].is_string());
+    assert!(owner.state().session_id.is_none());
+
     let edit = earph_desktop::Request::mutation(
         earph_core::ids::RequestId::new(unique()).unwrap(),
         &owner.state(),
@@ -979,7 +986,10 @@ fn native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal() {
         s["flags"]["join_sendspin_available"] == true
             && s["state"]["revision"].as_u64() == Some(owner.state().revision)
     });
-    join(&fresh);
+    send(
+        &controller,
+        json!({"version":1,"kind":"join_music_assistant","basis_token":fresh["basis_token"],"keep_muted":false}),
+    );
     let result = wait(&controller, |s| {
         s["receipts"].as_array().unwrap().iter().any(|r| {
             r["method"] == "sources.sendspin.start"
@@ -996,6 +1006,7 @@ fn native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal() {
     assert!(envelope["session_id"].is_string());
     assert_eq!(envelope["expected_revision"], fresh["state"]["revision"]);
     let payload = &envelope["payload"];
+    assert_eq!(payload["listener_keep_muted"], false);
     assert_eq!(payload["device_id"], "test-device");
     for flag in ["takeover", "drift_correction", "controller"] {
         assert_eq!(payload[flag], false);

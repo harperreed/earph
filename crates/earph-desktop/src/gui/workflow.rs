@@ -77,8 +77,12 @@ pub enum UiIntent {
         basis: Arc<StateView>,
         command: Command,
     },
+    StopLocalForJoin {
+        basis: Arc<StateView>,
+    },
     JoinSendspin {
         basis: Arc<StateView>,
+        listener_keep_muted: Option<bool>,
     },
     StartLocal {
         basis: Arc<StateView>,
@@ -1580,6 +1584,7 @@ impl GuiController {
                 | UiIntent::LaunchPaired { .. }
                 | UiIntent::RestartPaired { .. }
                 | UiIntent::StopIdleForSetup { .. }
+                | UiIntent::StopLocalForJoin { .. }
                 | UiIntent::ReadDriverGain { .. }
                 | UiIntent::JoinSendspin { .. }
                 | UiIntent::Refresh
@@ -2043,6 +2048,7 @@ impl GuiController {
                         | Command::OutputConsent { .. }
                         | Command::VolumeCaps { .. }
                         | Command::VolumeSet { .. }
+                        | Command::VolumeSilence
                         | Command::FixedArm { .. }
                         | Command::Pause
                         | Command::Resume
@@ -2120,7 +2126,23 @@ impl GuiController {
                 };
                 self.capture(basis, command)
             }
-            UiIntent::JoinSendspin { basis } => {
+            UiIntent::StopLocalForJoin { basis } => {
+                let state = self.state().ok_or("Observe the current local session")?;
+                if !self.setup_owner_available(state)
+                    || !same_context(&basis, state)
+                    || basis.source != Some(SourceKind::LocalFile)
+                    || basis.session_id.is_none()
+                {
+                    return Err(
+                        "Local playback changed. Review the current session before joining.".into(),
+                    );
+                }
+                self.capture(basis, Command::Stop)
+            }
+            UiIntent::JoinSendspin {
+                basis,
+                listener_keep_muted,
+            } => {
                 if !self.join_sendspin_available() || !can_join_sendspin(&basis) {
                     return Err(
                         "Join needs an approved output, no active source, and no pending change."
@@ -2140,6 +2162,7 @@ impl GuiController {
                         takeover: false,
                         drift_correction: false,
                         controller: false,
+                        listener_keep_muted,
                     },
                 )
             }

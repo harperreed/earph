@@ -218,6 +218,7 @@ impl Session {
         takeover: bool,
         drift_correction: bool,
         controller: bool,
+        listener_keep_muted: Option<bool>,
     ) -> Result<ReceiptStatus, EngineError> {
         if !self.sendspin.configured
             || !self.local_playback_enabled
@@ -306,6 +307,7 @@ impl Session {
         next.seekable = false;
         next.transport = TransportState::Preparing;
         next.muted = true;
+        next.listener_muted |= listener_keep_muted == Some(true);
         next.audible_position_frames = None;
         next.decoded_position_frames = 0;
         next.error = None;
@@ -328,6 +330,9 @@ impl Session {
             session_id,
             open: true,
             prepared: false,
+            unmute_on_prepare: listener_keep_muted == Some(false)
+                && !self.state.listener_muted
+                && !self.state.software_gain_zero,
             observation: None,
             upstream: Default::default(),
         });
@@ -473,12 +478,28 @@ impl Session {
         event: SendspinSourceEvent,
         now_ns: u64,
     ) -> Result<(), EngineError> {
-        let (fence, was_prepared) = self
+        self.advance_sendspin_for_output(generation, event, now_ns)
+            .map(drop)
+    }
+    /// Returns true when first preparation authorizes audible worker settings.
+    pub fn advance_sendspin_for_output(
+        &mut self,
+        generation: u64,
+        event: SendspinSourceEvent,
+        now_ns: u64,
+    ) -> Result<bool, EngineError> {
+        let (fence, was_prepared, unmute_on_prepare) = self
             .sendspin
             .connection
             .as_ref()
             .filter(|connection| connection.open)
-            .map(|connection| (connection.fence, connection.prepared))
+            .map(|connection| {
+                (
+                    connection.fence,
+                    connection.prepared,
+                    connection.unmute_on_prepare,
+                )
+            })
             .ok_or(STALE)?;
         if fence.generation != generation
             || fence.epochs != event.epochs
@@ -496,13 +517,24 @@ impl Session {
         if observation.phase != SendspinTransportPhase::Closed {
             // The source refused a control and still runs.
             if event.error.is_some() {
-                return Ok(());
+                return Ok(false);
             }
             let available = matches!(
                 observation.phase,
                 SendspinTransportPhase::AwaitingStream | SendspinTransportPhase::Streaming
             );
             let prepared = was_prepared || available;
+            let unmute = available
+                && !was_prepared
+                && unmute_on_prepare
+                && observation.reconnects == 0
+                && !next.listener_muted
+                && !next.software_gain_zero
+                && self.validate_graph_unmute(&next).is_ok()
+                && Self::validate_local_unmute(&next).is_ok();
+            if unmute {
+                next.muted = false;
+            }
             if observation.phase == SendspinTransportPhase::Reconnecting
                 && self.graph.active.is_some()
             {
@@ -524,13 +556,18 @@ impl Session {
             }
             self.state = next;
             self.adopt_sendspin(observation, true, prepared);
+            if (prepared || observation.phase == SendspinTransportPhase::Reconnecting)
+                && let Some(connection) = self.sendspin.connection.as_mut()
+            {
+                connection.unmute_on_prepare = false;
+            }
             if prepared && !was_prepared {
                 self.finish_pending(ReceiptStatus::Applied, None, None);
             }
             if changed {
                 self.log(None);
             }
-            return Ok(());
+            return Ok(unmute);
         }
         // A terminal event must settle even when a counter is exhausted.
         next.revision = next.revision.saturating_add(1);
@@ -571,7 +608,7 @@ impl Session {
         self.adopt_sendspin(observation, false, was_prepared);
         self.finish_pending(status, Some(error), None);
         self.log(None);
-        Ok(())
+        Ok(false)
     }
     fn adopt_sendspin(
         &mut self,

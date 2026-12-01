@@ -274,6 +274,10 @@ pub enum Command {
         /// An absent field declares the player role alone.
         #[serde(default)]
         controller: bool,
+        /// An explicit listener Join may release startup mute when its first connection prepares.
+        /// True carries a listener's mute across owner replacement. Absent preserves startup mute.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        listener_keep_muted: Option<bool>,
     },
     #[serde(rename = "sources.sendspin.get")]
     SendspinGet {},

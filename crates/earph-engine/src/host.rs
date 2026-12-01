@@ -92,8 +92,21 @@ pub(crate) fn serve(
                     let _ = session.advance_network(event);
                 }
                 Ok(Event::Sendspin(event)) => {
-                    if let Some(sendspin) = sendspin.as_mut() {
-                        sendspin.route(&mut session, event, monotonic(&clock));
+                    if let Some(sendspin) = sendspin.as_mut()
+                        && sendspin.route(&mut session, event, monotonic(&clock))
+                        && let Err(error) = worker.send(Action::Settings(Settings {
+                            pcm_processing: false,
+                            snapshot: session.snapshot(),
+                            playing: true,
+                        }))
+                    {
+                        worker.cancel_active();
+                        advance(
+                            &mut session,
+                            EngineEventKind::LocalFailed { code: error.code },
+                            None,
+                            &clock,
+                        );
                     }
                 }
                 Ok(Event::NetworkRetired(ack)) => {
@@ -2113,6 +2126,7 @@ pub(crate) mod tests {
                 takeover: false,
                 drift_correction: false,
                 controller: false,
+                listener_keep_muted: None,
             },
         );
         start.session_id = Some(SessionId::new("player").unwrap());

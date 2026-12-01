@@ -60,6 +60,13 @@ pub(super) enum NativeAction {
         basis_token: String,
         command: Command,
     },
+    JoinMusicAssistant {
+        basis_token: String,
+        keep_muted: bool,
+    },
+    StopLocalForJoin {
+        basis_token: String,
+    },
     JoinSendspin {
         basis_token: String,
     },
@@ -271,8 +278,19 @@ impl NativeState {
                 basis: self.basis(&basis_token, false)?.state,
                 command,
             },
+            NativeAction::JoinMusicAssistant {
+                basis_token,
+                keep_muted,
+            } => UiIntent::JoinSendspin {
+                basis: self.basis(&basis_token, false)?.state,
+                listener_keep_muted: Some(keep_muted),
+            },
+            NativeAction::StopLocalForJoin { basis_token } => UiIntent::StopLocalForJoin {
+                basis: self.basis(&basis_token, false)?.state,
+            },
             NativeAction::JoinSendspin { basis_token } => UiIntent::JoinSendspin {
                 basis: self.basis(&basis_token, false)?.state,
+                listener_keep_muted: None,
             },
             NativeAction::StartLocal {
                 basis_token,

@@ -32,6 +32,7 @@ pub(super) fn show(ui: &mut egui::Ui, app: &mut GuiApp) {
         && let Some(state) = &state
     {
         app.controller.handle(UiIntent::JoinSendspin {
+            listener_keep_muted: None,
             basis: Arc::new(state.clone()),
         });
     }

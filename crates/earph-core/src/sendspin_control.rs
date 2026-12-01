@@ -148,6 +148,8 @@ pub(crate) struct ActiveConnection {
     pub open: bool,
     /// True after the server learned that this player is available.
     pub prepared: bool,
+    /// Only the first preparation of an explicit listener Join may release startup mute.
+    pub unmute_on_prepare: bool,
     pub observation: Option<SendspinSourceObservation>,
     /// Admitted upstream commands that the Host runtime has not taken yet.
     pub upstream: VecDeque<SendspinUpstreamRequest>,

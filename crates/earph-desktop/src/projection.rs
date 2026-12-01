@@ -88,6 +88,8 @@ pub struct StateView {
     pub output_id: Option<DeviceId>,
     pub transport: TransportView,
     pub muted: bool,
+    #[serde(default)]
+    pub listener_muted: bool,
     pub software_gain_db: f64,
     pub software_gain_zero: bool,
     pub epochs: Epochs,

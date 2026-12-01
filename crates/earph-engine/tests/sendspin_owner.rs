@@ -705,6 +705,9 @@ mod linux {
         }
         /// Connects the peer to an accepted session, and unmutes once the source is prepared.
         fn attach(&self) -> peer::PlayerPeer {
+            self.attach_with_mute(true)
+        }
+        fn attach_with_mute(&self, expect_startup_mute: bool) -> peer::PlayerPeer {
             let unmute = json!({"method":"mute.set","muted":false});
             // No peer has accepted yet, so the source cannot be prepared.
             let early = self.command(unmute.clone(), None);
@@ -728,7 +731,10 @@ mod linux {
                 bench.phase() == "awaiting_stream"
             });
             assert_eq!(self.state()["transport"], "buffering");
-            self.apply(unmute);
+            assert_eq!(self.state()["muted"], expect_startup_mute);
+            if expect_startup_mute {
+                self.apply(unmute);
+            }
             peer
         }
         /// Sends a zero preamble and the pattern as 25 ms chunks, 200 ms ahead of the server clock.
@@ -1623,7 +1629,12 @@ mod linux {
                 .unwrap()
                 .contains(&json!("sendspin"))
         );
-        let mut peer = bench.connect("player-1");
+        let joined = bench.command(
+            json!({"method":"sources.sendspin.start","device_id":"capture","listener_keep_muted":false}),
+            Some("player-1"),
+        );
+        assert_eq!(joined["status"], "accepted", "{joined}");
+        let mut peer = bench.attach_with_mute(false);
         let (_, pad) = bench.stream(&mut peer);
         let state = bench.state();
         assert_eq!(state["source"], "sendspin");

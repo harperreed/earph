@@ -375,14 +375,19 @@ impl SendspinRuntime {
     }
     /// Passes one worker event to Core under the fences of the connection that produced it.
     /// A source that closed on a healable transport end reaches Core as `reconnecting`.
-    pub fn route(&mut self, session: &mut Session, mut event: SendspinSourceEvent, now_ns: u64) {
+    pub fn route(
+        &mut self,
+        session: &mut Session,
+        mut event: SendspinSourceEvent,
+        now_ns: u64,
+    ) -> bool {
         let Some(connection) = self.connection.as_mut() else {
-            return;
+            return false;
         };
         let fence = connection.fence;
         // A lost connection already reached Core as `reconnecting`. Its source has nothing more to say.
         if fence.epochs != event.epochs || connection.lost {
-            return;
+            return false;
         }
         let now = Instant::now();
         // The latest end of a session that closes. A healed end goes into the reconnect facts.
@@ -405,7 +410,7 @@ impl SendspinRuntime {
                         && !current
                             .is_some_and(|shared| shared.last_end == event.observation.last_end))
                 {
-                    return;
+                    return false;
                 }
                 let (terminal, mut ended) = match &connection.stage {
                     Stage::Running { observer, .. } => observed_end(observer),
@@ -419,7 +424,7 @@ impl SendspinRuntime {
                     && !session.shutdown_requested()
                 {
                     match filter_close(terminal, now >= connection.expires) {
-                        FilterClose::AwaitDriver => return,
+                        FilterClose::AwaitDriver => return false,
                         FilterClose::Failed(error) => event.error = Some(driver_code(error)),
                         FilterClose::Rejoin => {
                             rejoin_filter = true;
@@ -463,7 +468,9 @@ impl SendspinRuntime {
             event.observation.last_end_code = ended.and_then(|(_, code)| code);
         }
         // Core refuses an event that the current session no longer owns.
-        let _ = session.advance_sendspin(fence.generation, event, now_ns);
+        session
+            .advance_sendspin_for_output(fence.generation, event, now_ns)
+            .unwrap_or(false)
     }
     /// Runs one step that never blocks. The owner loop calls it on every iteration.
     pub fn poll(&mut self, session: &mut Session, worker: &mut Worker, now_ns: u64) {

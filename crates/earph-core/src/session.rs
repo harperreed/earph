@@ -116,6 +116,8 @@ pub struct SessionSnapshot {
     pub output_id: Option<DeviceId>,
     pub transport: TransportState,
     pub muted: bool,
+    /// The last explicit listener mute choice, independent of startup and safety mutes.
+    pub listener_muted: bool,
     pub software_gain_db: f64,
     pub software_gain_zero: bool,
     pub epochs: Epochs,
@@ -712,6 +714,7 @@ impl Session {
                 output_id: None,
                 transport: TransportState::Idle,
                 muted: true,
+                listener_muted: false,
                 software_gain_db: -40.0,
                 software_gain_zero: false,
                 epochs: Epochs::default(),
@@ -1847,6 +1850,7 @@ impl Session {
             takeover,
             drift_correction,
             controller,
+            listener_keep_muted,
         } = &command.payload
         {
             return self.apply_sendspin_start(
@@ -1855,6 +1859,7 @@ impl Session {
                 *takeover,
                 *drift_correction,
                 *controller,
+                *listener_keep_muted,
             );
         }
         if let Command::SendspinCommand {
@@ -2413,6 +2418,7 @@ impl Session {
                     Self::validate_local_unmute(&next)?;
                 }
                 next.muted = *muted;
+                next.listener_muted = *muted;
                 ReceiptStatus::Applied
             }
             _ => return Err(STATE),
@@ -2498,6 +2504,16 @@ impl Session {
             self.release_sendspin();
         }
         self.state = next;
+        if matches!(
+            command.payload,
+            Command::Mute { .. }
+                | Command::VolumeSilence
+                | Command::VolumeCaps { .. }
+                | Command::VolumeFactoryDefaults
+        ) && let Some(connection) = self.sendspin.connection.as_mut()
+        {
+            connection.unmute_on_prepare = false;
+        }
         // Only a Sendspin session holds an open connection, so other pauses release nothing.
         if matches!(
             command.payload,
