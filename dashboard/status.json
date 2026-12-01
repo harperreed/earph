@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-01T05:27:45.761Z",
-  "headline": "Join Music Assistant in one click from the Mac player.",
+  "updated_at": "2026-12-01T13:34:14.535Z",
+  "headline": "Wide and compact Mac listener checks passed, including filtered removal and signal refresh. ZIP in review.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
