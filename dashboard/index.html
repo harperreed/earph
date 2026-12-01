@@ -43,9 +43,10 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3f16adbf.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.1 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3d8db018.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.3 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized.</small></p>
-      <p><small><strong>Mac test status</strong> · The extracted, signed app passed launch, playback and held seek gestures. A separate test starting a fresh engine repeatedly reported “local control queue is full.” The full Mac test run remains open.</small></p>
+      <p><small><strong>Mac test status</strong> · The signed Mac build joined a paired test server with one click and played at −48 dB through a virtual Mac output. Tests captured 436,753 non-silent stereo frames. With a saved Mute, both a warm launch and a fresh launch on the named output stayed silent for all 527,360 captured frames each. The Mac suite passed. The Linux suite passed with the two installer interruption tests excluded.</small></p>
+      <p id="mac-join-status">Choose <strong>Join Music Assistant</strong> in the listening window. If Earph shows <strong>Join on</strong> followed by your DAC’s name, that click also approves that output. Earph uses your saved pairing and listening level. If a local track is playing, Earph asks before switching.</p>
       <section id="mac-player-preview" aria-labelledby="mac-preview-title">
         <h2 id="mac-preview-title">Playing from Music Assistant</h2>
         <p id="mac-transparency-note">With Reduce Transparency enabled, the Mac player now draws an opaque, softened version of the album cover behind the track. The six captures show this setting in light and dark windows. A paired test server supplied Moss Circuit and its generated cover to the player on a virtual Mac output.</p>
@@ -122,6 +123,7 @@
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-56f47813.zip" download>Previous Mac Keychain recovery preview</a> · <a href="/p/earph-progress/@files/Earph-Native-playing-b2e9ccc7.png" target="_blank" rel="noopener">Earlier player screenshot</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-4b9996ee.zip" download>Previous Mac song display preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-ac8669fe.zip" download>Previous Mac playback controls preview</a></small></p>
+        <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3f16adbf.zip" download>Previous Mac album backdrop preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-5dd0febd.zip" download>Previous Mac server setup preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip" download>Previous Mac playback preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-dbd6648f.zip" download>Previous Mac callback preview</a> · Its dependency list omitted five enabled Apple library features.</small></p>
