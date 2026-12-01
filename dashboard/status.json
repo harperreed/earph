@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-01T03:55:25.583Z",
-  "headline": "Live test playback on Mac showed server transport and Earph’s own volume together.",
+  "updated_at": "2026-12-01T04:09:03.609Z",
+  "headline": "The Mac preview keeps Use paired server available during routine status reads.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
