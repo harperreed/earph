@@ -14,10 +14,12 @@
   <style>
     #mac-player-preview, #listening-comparison { padding-block: 1.25rem; }
     #mac-player-preview h2 { margin-bottom: .35rem; }
-    .mac-player-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-block: 1rem .5rem; }
+    .mac-player-views { display: grid; grid-template-columns: minmax(0, 21fr) minmax(0, 35fr); gap: 1rem; margin-block: 1rem .5rem; align-items: start; }
+    @media (max-width: 42rem) { .mac-player-views { grid-template-columns: 1fr; } }
     .mac-player-views figure { margin: 0; }
     .mac-player-views img { display: block; width: 100%; height: auto; }
     .mac-player-views figcaption { color: var(--muted); font-size: .9rem; padding-block: .35rem; }
+    .connection-state-photo { display: block; max-width: 100%; height: auto; margin-block: .5rem; }
     #listening-comparison h2 { margin-bottom: .35rem; }
     .listening-samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; max-width: 48rem; margin-top: .75rem; }
     .listening-samples audio { display: block; width: 100%; margin-block: .35rem; }
@@ -38,16 +40,21 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-c19d5a56.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.1 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-889f9088.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.1 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized.</small></p>
       <section id="mac-player-preview" aria-labelledby="mac-preview-title">
         <h2 id="mac-preview-title">Now playing and the local playlist</h2>
-        <p>The wide window keeps the album cover and playback controls beside the local playlist. In a narrow window, the playlist moves below the track. These Mac windows show the same test album playing through a virtual output.</p>
+        <p>The compact window shows volume in decibels beside the playback controls. Add and remove tracks below the playlist. Both windows show the signed player playing the same test album through a virtual output.</p>
         <div class="mac-player-views">
-          <figure><a href="/p/earph-progress/@files/Earph-Mac-artwork-light-f4bc4a43.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-artwork-light-f4bc4a43.png" alt="Light Earph window playing Night Ferry, with its four-color album cover and five-track playlist."></a><figcaption>Light appearance</figcaption></figure>
-          <figure><a href="/p/earph-progress/@files/Earph-Mac-artwork-dark-23700a33.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-artwork-dark-23700a33.png" alt="Dark Earph window playing Night Ferry, with its four-color album cover and five-track playlist."></a><figcaption>Dark appearance</figcaption></figure>
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-listener-light-c7ef317a.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-listener-light-c7ef317a.png" alt="Compact light window playing Night Ferry at −18 dB, with playback controls above the playlist and editing controls below."></a><figcaption>Compact playback · Light appearance</figcaption></figure>
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-listener-dark-a4faa28f.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-listener-dark-a4faa28f.png" alt="Wide dark window playing Night Ferry, with its album cover and playback controls beside the five-track playlist."></a><figcaption>Wide playback · Dark appearance</figcaption></figure>
         </div>
-        <p><a href="/p/earph-progress/@files/Earph-Mac-artwork-compact-light-328adc31.png" target="_blank" rel="noopener">Compact window in light appearance</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-compact-dark-f22662b4.png" target="_blank" rel="noopener">Compact window in dark appearance</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-server-fde28b73.png" target="_blank" rel="noopener">Music Assistant track from a recorded session</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-local-968f814c.png" target="_blank" rel="noopener">Signal for a captured local route</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-server-0ef1bd3c.png" target="_blank" rel="noopener">Signal for a captured Music Assistant route</a></p>
+        <p><a href="/p/earph-progress/@files/Earph-Mac-listener-compact-dark-be94c885.png" target="_blank" rel="noopener">Compact dark</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-wide-light-3dd16131.png" target="_blank" rel="noopener">Wide light</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-selected-fb6d8f86.png" target="_blank" rel="noopener">Selecting a different track</a></p>
+        <details id="mac-connection-preview"><summary>Music Assistant playback and connection recovery</summary>
+          <p>A recorded session shows the current server track. Test sessions show the waiting, reconnecting, and ended states. In the ended state, Review Connection opens the connection settings.</p>
+          <a href="/p/earph-progress/@files/Earph-Mac-listener-ended-48718bfb.png" target="_blank" rel="noopener"><img class="connection-state-photo" src="@files/Earph-Mac-listener-ended-48718bfb.png" alt="Mac player showing Server playback unavailable and a Review Connection button."></a>
+          <p><a href="/p/earph-progress/@files/Earph-Mac-artwork-server-fde28b73.png" target="_blank" rel="noopener">Current server track</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-awaiting-11b423b7.png" target="_blank" rel="noopener">Waiting for music</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-reconnecting-1cc20e91.png" target="_blank" rel="noopener">Reconnecting</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-server-0ef1bd3c.png" target="_blank" rel="noopener">Server signal path</a></p>
+        </details>
       </section>
       <section id="listening-comparison" aria-labelledby="listening-title">
         <h2 id="listening-title">Compare the two recordings</h2>
@@ -70,6 +77,7 @@
       <p>Open <strong>Earph Native.app</strong>, add an album folder and press <strong>Play</strong>. To use another device, choose it in <strong>Output</strong>.</p>
       <details id="mac-screenshots">
         <summary>Earlier Mac screenshots</summary>
+        <p>Previous artwork and playlist build · <a href="/p/earph-progress/@files/Earph-Mac-artwork-light-f4bc4a43.png" target="_blank" rel="noopener">Wide light</a> / <a href="/p/earph-progress/@files/Earph-Mac-artwork-dark-23700a33.png" target="_blank" rel="noopener">Wide dark</a> / <a href="/p/earph-progress/@files/Earph-Mac-artwork-compact-light-328adc31.png" target="_blank" rel="noopener">Compact light</a> / <a href="/p/earph-progress/@files/Earph-Mac-artwork-compact-dark-f22662b4.png" target="_blank" rel="noopener">Compact dark</a> / <a href="/p/earph-progress/@files/Earph-Mac-artwork-server-fde28b73.png" target="_blank" rel="noopener">Music Assistant track</a> / <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-local-968f814c.png" target="_blank" rel="noopener">Local signal</a> / <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-server-0ef1bd3c.png" target="_blank" rel="noopener">Music Assistant signal</a></p>
         <p>Add music · <a href="/p/earph-progress/@files/Earph-Mac-empty-light-ee19279e.png" target="_blank" rel="noopener">Light</a> / <a href="/p/earph-progress/@files/Earph-Mac-empty-dark-ff7161a9.png" target="_blank" rel="noopener">Dark</a></p>
         <p>Music Assistant playback · <a href="/p/earph-progress/@files/Earph-Mac-volume-light-5de2ef51.png" target="_blank" rel="noopener">Light</a> / <a href="/p/earph-progress/@files/Earph-Mac-volume-dark-85b13a96.png" target="_blank" rel="noopener">Dark</a></p>
         <p>Player windows · <a href="/p/earph-progress/@files/Earph-Mac-playlist-light-104d8948.png" target="_blank" rel="noopener">Playlist</a> / <a href="/p/earph-progress/@files/Earph-Mac-outputs-018c6eab.png" target="_blank" rel="noopener">Choose an output</a> / <a href="/p/earph-progress/@files/Earph-Mac-sendspin-signal-060fdf54.png" target="_blank" rel="noopener">Signal path</a></p>
@@ -89,6 +97,7 @@
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
         <summary>Earlier preview downloads</summary>
+        <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-c19d5a56.zip" download>Previous Mac artwork and playlist preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3bed4231.zip" download>Previous Mac mixed-rate preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-ddb6ca51.zip" download>Superseded Mac mixed-rate preview</a> · Its dependency inventory omitted the Apple audio converter feature. The current ZIP corrects that entry and passed launch and seek checks.</small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-63b185b8.zip" download>Previous Mac output recovery preview</a> · On a 44.1 kHz track with a 48 kHz output, this build repeated at least 30 ms after resuming.</small></p>
