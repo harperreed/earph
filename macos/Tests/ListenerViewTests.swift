@@ -104,7 +104,7 @@ struct ListenerViewTests {
                 } else if active.minY <= queue.maxY {
                     throw ListenerViewCheck.missingLabel("The compact queue must sit below the active track: \(active), \(queue)")
                 }
-                for control in ["Output", "Signal"] where boxes(control).isEmpty {
+                for control in ["Output", "Signal", size.width >= 900 ? "Join Music Assistant" : "Join"] where boxes(control).isEmpty {
                     throw ListenerViewCheck.missingLabel("Local player lost \(control): \(words)")
                 }
                 guard lines.contains(where: { $0.string.range(of: #"\bPlay\b"#, options: .regularExpression) != nil }) else {
