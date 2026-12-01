@@ -628,6 +628,19 @@ struct ListenerViewTests {
                   abs(try colorDifference(reduced, x: 0.48)) < left * 0.65 else {
                 throw ListenerViewCheck.missingLabel("Reduce Transparency should keep the blurred album colors")
             }
+            let previousBackground = window.backgroundColor
+            for background in [NSColor.magenta, .green] {
+                window.backgroundColor = background
+                let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
+                for x in [0.02, 0.48, 0.98] {
+                    guard let before = reduced.colorAt(x: Int(Double(reduced.pixelsWide) * x), y: reduced.pixelsHigh / 2),
+                          let after = pixels.colorAt(x: Int(Double(pixels.pixelsWide) * x), y: pixels.pixelsHigh / 2),
+                          before == after else {
+                        throw ListenerViewCheck.missingLabel("The reduced-transparency artwork must hide the window behind it")
+                    }
+                }
+            }
+            window.backgroundColor = previousBackground
             for reducedTransparency in [true, false] {
                 backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: reducedTransparency, contrast: .increased)
                 RunLoop.current.run(until: Date().addingTimeInterval(0.1))

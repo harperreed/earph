@@ -447,16 +447,20 @@ struct ListenerArtworkBackdrop: View, Equatable {
     }
 
     var body: some View {
-        Color(nsColor: .windowBackgroundColor).overlay {
-            if !reduceTransparency, contrast == .standard, let image = blurredCover {
-                GeometryReader { space in
-                    Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
-                        .frame(width: space.size.width, height: space.size.height)
-                        .clipped()
-                        .opacity(0.27)
+        Color(nsColor: .windowBackgroundColor)
+            .background {
+                if reduceTransparency { Color.black }
+            }
+            .overlay {
+                if contrast == .standard, let image = blurredCover {
+                    GeometryReader { space in
+                        Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
+                            .frame(width: space.size.width, height: space.size.height)
+                            .clipped()
+                            .opacity(0.27)
+                    }
                 }
             }
-        }
     }
 }
 

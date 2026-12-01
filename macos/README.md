@@ -31,7 +31,7 @@ Select a connected device, then click **Retry Connection**. Earph keeps the save
 Select Earph in Music Assistant and play a track. If Earph shows **Muted in Earph**, click **Unmute** beside Volume.
 
 While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
-The artwork colors the background while a track plays. Reduce Transparency or Increase Contrast switches the pane to a solid background.
+The blurred cover colors the background while a track plays. Reduce Transparency uses an opaque backing. Increase Contrast uses the plain window background.
 Between tracks, **Waiting for music** means Earph is still connected. If playback fails, the player shows the available reason and a shortcut to Music Assistant settings.
 Click **Leave** to return to your local playlist.
 Double-click a local row to play it, or press Space to play or pause.
