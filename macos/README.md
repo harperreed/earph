@@ -6,7 +6,7 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 ## Listen with Earph Native
 
 On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac** on the [Earph downloads page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view). Unzip the download and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/desktop/macos-listener-controls-20261201/live-900-light.png) · [Preview checks](../docs/evidence/desktop/macos-listener-controls-20261201/verification.json)
+This preview is ad-hoc signed and unnotarized. [Music Assistant playback](../docs/evidence/desktop/macos-paired-switch-backdrop-20261201/server-volume-530-dark.png) · [Preview checks](../docs/evidence/desktop/macos-paired-switch-backdrop-20261201/verification.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
@@ -31,6 +31,7 @@ Select a connected device, then click **Retry Connection**. Earph keeps the save
 Select Earph in Music Assistant and play a track. If Earph shows **Muted in Earph**, click **Unmute** beside Volume.
 
 While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
+The artwork colors the background while a track plays. Reduce Transparency or Increase Contrast switches the pane to a solid background.
 Between tracks, **Waiting for music** means Earph is still connected. If playback fails, the player shows the available reason and a shortcut to Music Assistant settings.
 Click **Leave** to return to your local playlist.
 Double-click a local row to play it, or press Space to play or pause.

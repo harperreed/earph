@@ -19,25 +19,47 @@ struct PairedServerSetup: View {
     @State private var display: PairingDisplay?
     @State private var expectedKey: String?
     @State private var confirmRestart = false
-    @State private var restartBasis: NativeSnapshot?
+    @State private var requestedSwitch: ServerSwitch?
+
+    private struct ServerSwitch: Equatable {
+        let owner: String
+        let sessionID: JSONValue
+        let revision: UInt64
+        let runtime: String
+        let keychain: String
+        let server: String
+        let identity: String
+    }
 
     private var setup: JSONValue { actions.value("paired_setup") }
-    private var readStatus: String? {
-        guard let requestedRead, requestedRead.id == setup["read_id"].string,
+    private func readStatus(in catalog: JSONValue) -> String? {
+        guard let requestedRead, requestedRead.id == catalog["read_id"].string,
               requestedRead.runtime == store.runtime, requestedRead.keychain == keychain else { return nil }
-        return setup["read_status"].string
+        return catalog["read_status"].string
     }
-    private var keys: [String] {
-        guard readStatus == "ready" else { return [] }
-        return setup["servers"].array.compactMap(\.string)
+    private var readStatus: String? { readStatus(in: setup) }
+    private func pairedKeys(in catalog: JSONValue) -> [String] {
+        guard readStatus(in: catalog) == "ready" else { return [] }
+        return catalog["servers"].array.compactMap(\.string)
     }
-    private var choice: String? {
+    private var keys: [String] { pairedKeys(in: setup) }
+    private func choice(from keys: [String]) -> String? {
         guard !addingServer else { return nil }
         if let expectedKey { return keys.contains(expectedKey) ? expectedKey : nil }
         if keys.count == 1 { return keys.first }
         return selected.flatMap { keys.contains($0) ? $0 : nil }
     }
+    private var choice: String? { choice(from: keys) }
     private var endpoint: ServerAddress? { ServerAddress(address) }
+
+    private func serverSwitch(in snapshot: NativeSnapshot?) -> ServerSwitch? {
+        guard let snapshot, snapshot.root["paired_setup"]["can_restart"].bool,
+              session == nil, let choice = choice(from: pairedKeys(in: snapshot.root["paired_setup"])), let endpoint,
+              let owner = snapshot.state["owner_id"].string,
+              let revision = snapshot.state["revision"].uint else { return nil }
+        return ServerSwitch(owner: owner, sessionID: snapshot.state["session_id"], revision: revision,
+                            runtime: store.runtime, keychain: keychain, server: endpoint.endpoint, identity: choice)
+    }
 
     private func dismissPairing() {
         session?.cancel()
@@ -81,12 +103,12 @@ struct PairedServerSetup: View {
         display = .waiting
         attemptID = UUID()
     }
-    private func launch(_ kind: String, captured: NativeSnapshot? = nil) {
-        guard let choice, let endpoint else { return }
-        saveAddress()
+    private func launch(_ kind: String, identity: String, endpoint: ServerAddress, captured: NativeSnapshot?) {
+        settings.save(endpoint, runtime: store.runtime, keychain: keychain, identity: identity)
+        storedAddress = endpoint.input
         store.send(kind, fields: ["runtime": .string(store.runtime), "keychain": .string(keychain),
-                                  "server": .string(endpoint.endpoint), "server_key": .string(choice)],
-                   captured: captured ?? actions.snapshot)
+                                  "server": .string(endpoint.endpoint), "server_key": .string(identity)],
+                   captured: captured)
     }
 
     @ViewBuilder private var serverFields: some View {
@@ -130,14 +152,20 @@ struct PairedServerSetup: View {
 
         if !setup["configured"].bool && choice != nil {
             if setup["can_restart"].bool {
-                Button("Use paired server") { restartBasis = actions.snapshot; confirmRestart = true }
-                    .disabled(endpoint == nil || session != nil || actions.flag("busy"))
+                let target = serverSwitch(in: actions.snapshot)
+                Button("Use paired server") {
+                    requestedSwitch = target
+                    confirmRestart = true
+                }
+                .disabled(target == nil)
             } else if actions.value("host")["kind"].string == "attached_existing" {
                 Text("Another app started this Engine. Stop it from that app before switching servers.")
             } else if actions.flag("attached") {
                 Text("Pause local playback to switch to Music Assistant.")
             } else {
-                Button("Start Engine with paired server") { launch("launch_paired") }
+                Button("Start Engine with paired server") {
+                    if let choice, let endpoint { launch("launch_paired", identity: choice, endpoint: endpoint, captured: actions.snapshot) }
+                }
                     .disabled(endpoint == nil || session != nil || actions.flag("busy"))
             }
         }
@@ -190,12 +218,17 @@ struct PairedServerSetup: View {
                 }.disabled(session != nil || setup["reading"].bool)
             }.menuStyle(.borderlessButton).fixedSize()
         }
-        .confirmationDialog("Switch to Music Assistant?", isPresented: $confirmRestart) {
+        .confirmationDialog("Switch to Music Assistant?", isPresented: $confirmRestart, presenting: requestedSwitch) { target in
             Button("Switch to Music Assistant") {
-                if let restartBasis { launch("restart_paired", captured: restartBasis) }
+                // Reading status rotates render tokens, even while the approved player and server stay the same.
+                guard let latest = store.snapshot, let endpoint, serverSwitch(in: latest) == target else {
+                    store.error = "The player or server selection changed. Check the current selection and try again."
+                    return
+                }
+                launch("restart_paired", identity: target.identity, endpoint: endpoint, captured: latest)
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("Earph will stop local playback and restart its Engine to use this server.")
         }
         .task(id: store.runtime) {

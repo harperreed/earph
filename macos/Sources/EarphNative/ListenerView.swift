@@ -1,5 +1,6 @@
 // ABOUTME: Presents local music, transport controls and an output picker in one native window.
 // ABOUTME: Sends listener actions against the owner snapshot that supplied the visible controls.
+import CoreImage
 import SwiftUI
 
 struct ListenerView: View {
@@ -14,6 +15,8 @@ struct ListenerPanel: View {
     let actions: NativeActions
     var retainedQueue: QueuePresentation?
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var showOutput = false
     @State private var showSignal = false
     @State private var showProfiles = false
@@ -46,20 +49,29 @@ struct ListenerPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             if let snapshot, snapshot.hasServerQueue {
                 GeometryReader { space in
-                    let featured = space.size.height >= 360
                     VStack(spacing: 16) {
-                        Spacer(minLength: 0)
-                        ListenerServerNowPlaying(snapshot: snapshot, featured: featured,
-                                                 artworkSize: featured ? min(280, space.size.height - 215) : 76)
+                        ViewThatFits(in: .vertical) {
+                            if space.size.height >= 360 {
+                                ListenerServerNowPlaying(snapshot: snapshot, featured: true,
+                                                         artworkSize: min(270, space.size.height - 242))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            ListenerServerNowPlaying(snapshot: snapshot, featured: false, artworkSize: 76)
+                        }
                         if !snapshot.flag("connected"), !snapshot.flag("busy") {
                             Button("Reconnect") { store.reconnect() }
                         }
-                        transport
-                        Spacer(minLength: 0)
+                        transport.fixedSize(horizontal: false, vertical: true)
+                            .layoutPriority(1)
                     }
-                    .padding(.horizontal, 22).padding(.vertical, 12)
-                    .frame(maxWidth: 510)
+                    .padding(.horizontal, 22).padding(.vertical, 24)
+                    .frame(maxWidth: 570)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background {
+                        ListenerArtworkBackdrop(cover: snapshot.listenerServerCover, reduceTransparency: reduceTransparency,
+                                                contrast: contrast)
+                            .equatable().accessibilityHidden(true).allowsHitTesting(false)
+                    }
                 }
             } else if !actions.flag("connected") && rows.isEmpty {
                 ContentUnavailableView {
@@ -410,6 +422,44 @@ struct ListenerPanel: View {
     private func skip(_ offset: Int) { if let target = neighbor(offset) { playTrack(target.id) } }
 }
 
+private extension NativeSnapshot {
+    var listenerServerStreaming: Bool {
+        flag("connected") && hasServerQueue && state["session_id"].string != nil
+            && state["sendspin_playback"]["phase"].string == "streaming"
+    }
+    var listenerServerCover: JSONValue {
+        listenerServerStreaming && state["sendspin_cover_id"] != .null ? root["sendspin_cover"] : .null
+    }
+}
+
+struct ListenerArtworkBackdrop: View, Equatable {
+    let cover: JSONValue
+    let reduceTransparency: Bool
+    let contrast: ColorSchemeContrast
+    private static let renderer = CIContext(options: [.useSoftwareRenderer: true])
+
+    private var blurredCover: CGImage? {
+        guard let cover = localCoverImage(cover) else { return nil }
+        let source = CIImage(cgImage: cover)
+        let sigma = Double(min(cover.width, cover.height)) * 0.20
+        let blurred = source.clampedToExtent().applyingGaussianBlur(sigma: sigma)
+        return Self.renderer.createCGImage(blurred, from: source.extent)
+    }
+
+    var body: some View {
+        Color(nsColor: .windowBackgroundColor).overlay {
+            if !reduceTransparency, contrast == .standard, let image = blurredCover {
+                GeometryReader { space in
+                    Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
+                        .frame(width: space.size.width, height: space.size.height)
+                        .clipped()
+                        .opacity(0.27)
+                }
+            }
+        }
+    }
+}
+
 private struct ListenerServerNowPlaying: View {
     let snapshot: NativeSnapshot
     let featured: Bool
@@ -419,7 +469,7 @@ private struct ListenerServerNowPlaying: View {
         let state = snapshot.state
         let connected = snapshot.flag("connected")
         let phase = state["sendspin_playback"]["phase"].string
-        if connected, state["session_id"].string != nil, phase == "streaming" {
+        if snapshot.listenerServerStreaming {
             playingRecord
         } else {
             let status = switch (connected, phase) {
@@ -446,10 +496,9 @@ private struct ListenerServerNowPlaying: View {
     private var playingRecord: some View {
         let state = snapshot.state
         let track = state["sendspin_now_playing"]
-        let cover = state["sendspin_cover_id"] != .null ? snapshot.root["sendspin_cover"] : .null
         let title = track["title"].string ?? "Server playback"
         return VStack(spacing: 16) {
-            ListenerRecordHeader(cover: cover, featured: featured, size: artworkSize) {
+            ListenerRecordHeader(cover: snapshot.listenerServerCover, featured: featured, size: artworkSize) {
                 Text(title)
                     .font(featured ? .largeTitle.weight(.semibold) : .title2.weight(.semibold)).lineLimit(2)
                     .help(title)

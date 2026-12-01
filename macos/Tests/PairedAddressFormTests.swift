@@ -3,11 +3,16 @@
 import AppKit
 import SwiftUI
 
+@MainActor private final class ObservedRead: ObservableObject {
+    @Published var snapshot: NativeSnapshot?
+}
+
 private struct PairForm: View {
     @ObservedObject var store: ControllerStore
+    @ObservedObject var observedRead: ObservedRead
     var body: some View {
         Form {
-            PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: store.snapshot))
+            PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: observedRead.snapshot ?? store.snapshot))
         }.formStyle(.grouped)
     }
 }
@@ -26,6 +31,92 @@ private struct Failure: LocalizedError {
             exit(1)
         }
     }
+    @MainActor private static func switchWhilePolling(store: ControllerStore, hosting: NSHostingView<PairForm>, observedRead: ObservedRead, window: NSWindow) throws {
+        func wait(_ explanation: String, seconds: Double = 12, until condition: () -> Bool) throws {
+            let end = Date().addingTimeInterval(seconds)
+            while !condition() && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+            guard condition() else { throw Failure(explanation + " " + (store.error ?? store.value("action_error").text)) }
+        }
+        store.connectAutomatically()
+        try wait("An idle private owner must allow the switch.") {
+            store.value("paired_setup")["can_restart"].bool && store.value("host")["kind"].string == "owned_running"
+        }
+        guard let initial = store.snapshot, let owner = initial.state["owner_id"].string,
+              initial.state["source"] == .null, initial.state["session_id"] == .null,
+              initial.state["muted"].bool else { throw Failure("The test owner must be idle and muted.") }
+        func clickDuringRead() throws {
+            let end = Date().addingTimeInterval(3)
+            var busy: NativeSnapshot?
+            var quiet: NativeSnapshot?
+            while Date() < end && (busy == nil || quiet == nil) {
+                if let live = store.snapshot, live.root["paired_setup"]["can_restart"].bool {
+                    if live.flag("busy") { busy = live } else { quiet = live }
+                }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.005))
+            }
+            guard let quiet else { throw Failure("No quiet eligible owner observation arrived.") }
+            // Hold a real eligible background-read observation so OCR latency cannot miss the busy phase.
+            guard let busy else { throw Failure("No busy eligible owner observation arrived during ordinary polling.") }
+            observedRead.snapshot = quiet
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            observedRead.snapshot = busy
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            try pressVisibleControl("Use paired server", in: hosting, window: window)
+        }
+        func confirmationButton(_ view: NSView) -> NSButton? {
+            if let button = view as? NSButton, button.title == "Switch to Music Assistant" { return button }
+            return view.subviews.lazy.compactMap(confirmationButton).first
+        }
+        func confirm() -> NSButton? {
+            if let sheet = window.attachedSheet?.contentView, let button = confirmationButton(sheet) { return button }
+            return NSApp.windows.filter(\.isVisible).compactMap(\.contentView).lazy.compactMap(confirmationButton).first
+        }
+        try clickDuringRead()
+        try wait("One click during a background read must open the switch confirmation.", seconds: 3) { confirm() != nil }
+        observedRead.snapshot = nil
+        let file = URL(fileURLWithPath: store.runtime).appendingPathComponent("private-edit.wav")
+        // A one-frame silent WAV adds one real playlist item without starting a source.
+        let wave = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAgLsAAAB3AQACABAAZGF0YQIAAAAAAA=="
+        guard let silence = Data(base64Encoded: wave) else { throw Failure("Invalid silent test track.") }
+        try silence.write(to: file, options: .withoutOverwriting)
+        store.appendFiles([file])
+        try wait("An independent edit must advance the owner's revision.") {
+            store.snapshot?.state["revision"] != initial.state["revision"] && store.value("paired_setup")["can_restart"].bool
+        }
+        // A stale approval can be dismissed by the system or declined when the operator confirms it.
+        if let outdated = confirm() {
+            outdated.performClick(nil)
+            try wait("A confirmation for a different revision must be declined.") { store.error?.contains("changed") == true }
+        }
+        guard store.snapshot?.state["owner_id"].string == owner, !store.value("paired_setup")["configured"].bool else {
+            throw Failure("A stale confirmation switched to a different Engine.")
+        }
+        store.dismissError()
+        try wait("The stale dialog must close.") { confirm() == nil }
+        try clickDuringRead()
+        try wait("The current revision must open the switch confirmation on the first click.", seconds: 3) { confirm() != nil }
+        // Let the native controller rotate its 64 retained render tokens before accepting the open confirmation.
+        observedRead.snapshot = nil
+        var tokens = Set<String>()
+        try wait("The owner must keep polling while the switch confirmation is open.", seconds: 27) {
+            if let token = store.snapshot?.root["basis_token"].string { tokens.insert(token) }
+            return tokens.count >= 65
+        }
+        guard let button = confirm() else { throw Failure("Background reads dismissed the switch confirmation.") }
+        button.performClick(nil)
+        try wait("Confirming the saved pairing must start the configured owner.") {
+            store.value("paired_setup")["configured"].bool && store.value("host")["kind"].string == "owned_running"
+                && store.snapshot?.state["owner_id"].string != owner
+        }
+        guard store.snapshot?.state["source"] == .null, store.snapshot?.state["muted"].bool == true else {
+            throw Failure("Switching the private owner must keep the output silent.")
+        }
+        var closed = false
+        store.close { closed = true }
+        try wait("The switched test owner must quit cleanly.") { closed }
+        print("PASS one click during a background read opened the switch, a changed revision did not switch the owner, and confirming after 65 more observations used the saved pairing")
+    }
+
     @MainActor static func run() throws {
         guard CommandLine.arguments.count == 3,
               ["empty", "save", "restore", "locked-retry", "access-required"].contains(CommandLine.arguments[2]) else {
@@ -45,14 +136,18 @@ private struct Failure: LocalizedError {
         guard settings.keychain(for: runtime) == keychain else { throw Failure("Keychain selection did not persist") }
         _ = NSApplication.shared
         let store = ControllerStore()
-        let hosting = NSHostingView(rootView: PairForm(store: store))
+        let observedRead = ObservedRead()
+        let hosting = NSHostingView(rootView: PairForm(store: store, observedRead: observedRead))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 590),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
         defer {
             window.orderOut(nil)
-            store.close {}
+            var closed = false
+            store.close { closed = true }
+            let end = Date().addingTimeInterval(6)
+            while !closed && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
         }
         func drain() { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
         func words() throws -> String {
@@ -138,5 +233,6 @@ private struct Failure: LocalizedError {
             print("PASS \(mode) restored the matching paired address without typing")
         }
         guard !store.flag("attached") else { throw Failure("Unexpected owner for the address test") }
+        if mode == "restore" { try switchWhilePolling(store: store, hosting: hosting, observedRead: observedRead, window: window) }
     }
 }
