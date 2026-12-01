@@ -290,6 +290,7 @@ struct ListenerViewTests {
                                                       "album": .string("After Hours"), "position_ms": .uint(83_500),
                                                       "duration_ms": .uint(241_000)])
         serverState["sendspin_cover_id"] = .uint(9)
+        try checkServerBackdrop(hosting, window: window, store: store, state: serverState)
         let red = Data([240, 12, 12, 255]).base64EncodedString()
         let cover = JSONValue.object(["width": .uint(1), "height": .uint(1), "rgba": .string(red)])
         for (width, muted) in [(900, true), (520, false)] {
@@ -549,5 +550,84 @@ struct ListenerViewTests {
             throw ListenerViewCheck.missingLabel("Public graph input and output: \(graph)")
         }
 
+    }
+
+    @MainActor private static func checkServerBackdrop(_ hosting: NSHostingView<ListenerPanel>, window: NSWindow,
+                                                      store: ControllerStore, state: [String: JSONValue]) throws {
+        func render(_ cover: JSONValue, phase: String = "streaming") throws -> NSBitmapImageRep {
+            var fields = state
+            fields["muted"] = .bool(false)
+            fields["sendspin_playback"] = .object(["phase": .string(phase)])
+            let snapshot = try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "state": .object(fields), "sendspin_cover": cover,
+                "flags": .object(["connected": .bool(true), "attached": .bool(true)])
+            ]).encoded())
+            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.18))
+            return NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
+        }
+        // The two ends of the same image carry different colors. A single average cannot pass.
+        for (size, art, appearance) in [
+            (NSSize(width: 530, height: 465), NSSize(width: 96, height: 32), NSAppearance.Name.darkAqua),
+            (NSSize(width: 420, height: 380), NSSize(width: 32, height: 96), .aqua),
+            (NSSize(width: 900, height: 580), NSSize(width: 96, height: 96), .aqua)
+        ] {
+            window.setContentSize(size)
+            window.appearance = NSAppearance(named: appearance)
+            var rgba = Data()
+            for _ in 0..<Int(art.height) {
+                for x in 0..<Int(art.width) {
+                    rgba.append(contentsOf: x < Int(art.width) / 2 ? [255, 0, 0, 255] : [0, 0, 255, 255])
+                }
+            }
+            let cover = JSONValue.object(["width": .uint(UInt64(art.width)), "height": .uint(UInt64(art.height)),
+                                          "rgba": .string(rgba.base64EncodedString())])
+            func colorDifference(_ pixels: NSBitmapImageRep, x: Double, y: Double = 0.5) throws -> CGFloat {
+                guard let color = pixels.colorAt(x: Int(Double(pixels.pixelsWide) * x),
+                                                 y: Int(Double(pixels.pixelsHigh) * y))?.usingColorSpace(.sRGB)
+                    else { throw ListenerViewCheck.missingPixels }
+                return color.redComponent - color.blueComponent
+            }
+            let image = try render(cover)
+            let controls = try recognizedText(in: hosting)
+            func box(_ name: String) -> CGRect? {
+                controls.lazy.compactMap { line in
+                    guard let range = line.string.range(of: name, options: .caseInsensitive) else { return nil }
+                    return try? line.boundingBox(for: range)?.boundingBox
+                }.first
+            }
+            guard let mute = box("Mute"), let output = box("Output"), (mute.minY - output.maxY) * size.height >= 42 else {
+                throw ListenerViewCheck.missingLabel("The transport must clear the footer controls at \(size)")
+            }
+            let left = try colorDifference(image, x: 0.02)
+            let right = try colorDifference(image, x: 0.98)
+            guard left > 0.075, right < -0.075 else {
+                throw ListenerViewCheck.missingLabel("Album colors should reach both pane edges at \(size): \(left), \(right)")
+            }
+            let waiting = try render(cover, phase: "awaiting_stream")
+            let missing = try render(.null)
+            for plain in [waiting, missing] {
+                guard abs(try colorDifference(plain, x: 0.02)) < 0.05, abs(try colorDifference(plain, x: 0.98)) < 0.05 else {
+                    throw ListenerViewCheck.missingLabel("Waiting and missing-art panes should show the window surface")
+                }
+            }
+            let backdrop = NSHostingView(rootView: ListenerArtworkBackdrop(cover: cover, reduceTransparency: false, contrast: .standard))
+            backdrop.sizingOptions = []
+            window.contentView = backdrop
+            defer { window.contentView = hosting }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let blurred = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
+            guard abs(try colorDifference(blurred, x: 0.48)) < left * 0.65 else {
+                throw ListenerViewCheck.missingLabel("The sharp center seam of the cover should be diffuse")
+            }
+            for (reduced, mode) in [(true, ColorSchemeContrast.standard), (false, .increased)] {
+                backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: reduced, contrast: mode)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                let plain = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
+                guard abs(try colorDifference(plain, x: 0.02)) < 0.05, abs(try colorDifference(plain, x: 0.98)) < 0.05 else {
+                    throw ListenerViewCheck.missingLabel("Accessible appearances should retain a solid surface")
+                }
+            }
+        }
     }
 }
