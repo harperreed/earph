@@ -58,7 +58,7 @@ struct ListenerPanel: View {
                 if space.size.width >= 740 {
                     NavigationSplitView(columnVisibility: $sidebarVisibility) {
                         sidebar
-                            .navigationSplitViewColumnWidth(min: 162, ideal: space.size.width >= 1100 ? 222 : 175, max: 232)
+                            .navigationSplitViewColumnWidth(min: 198, ideal: space.size.width >= 1100 ? 232 : 198, max: 248)
                     } detail: {
                         VStack(spacing: 0) {
                             header(wide: space.size.width >= 1100)
