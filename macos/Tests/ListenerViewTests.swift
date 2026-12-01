@@ -5,6 +5,15 @@ import SwiftUI
 
 private enum ListenerViewCheck: Error { case usage, missingPixels, closeTimeout, missingLabel(String), wrongBackground(String) }
 
+private struct AccessibleListener: View {
+    let actions: NativeActions
+    var retainedQueue: QueuePresentation?
+
+    var body: some View {
+        ListenerPanel(actions: actions, retainedQueue: retainedQueue).environment(\.accessibilityEnabled, true)
+    }
+}
+
 @main
 struct ListenerViewTests {
     @MainActor private static func checkCaptureBackground() throws {
@@ -34,7 +43,7 @@ struct ListenerViewTests {
         }
     }
 
-    @MainActor private static func checkListeningLayout(_ hosting: NSHostingView<ListenerPanel>, window: NSWindow,
+    @MainActor private static func checkListeningLayout(_ hosting: NSHostingView<AccessibleListener>, window: NSWindow,
                                                        store: ControllerStore, fixture: URL, directory: URL) throws {
         let root = fixture.deletingLastPathComponent().appendingPathComponent("../../..")
         let asset = root.appendingPathComponent("crates/earph-media/tests/fixtures/front-cover-800.jpg")
@@ -50,7 +59,7 @@ struct ListenerViewTests {
         }
         let titles = ["Night Ferry", "Low Water", "Soft Signal", "After the Crossing", "Daybreak"]
         let labels = Dictionary(uniqueKeysWithValues: titles.prefix(3).enumerated().map { index, title in
-            (String(index), JSONValue.object(["title": .string(title), "artist": .string("Harbor Trio")]))
+            (String(index), JSONValue.object(["title": .string(title), "artist": .string("Harbor Trio"), "album": .string("Harbor Lights")]))
         })
         let entries = titles.indices.map { index in
             JSONValue.object(["id": .string(String(index)), "path": .string("/fixture/" + titles[index] + ".wav"),
@@ -66,12 +75,18 @@ struct ListenerViewTests {
                               "output": .object(["endpoint": .string("Studio Speakers")])]),
             "flags": .object(["connected": .bool(true), "queue_edit_available": .bool(true), "play_local_available": .bool(true),
                               "control_edit_available": .bool(true)])]).encoded())
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
-        for size in [NSSize(width: 900, height: 580), NSSize(width: 520, height: 560), NSSize(width: 420, height: 560)] {
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot))
+        for size in [NSSize(width: 1280, height: 800), NSSize(width: 900, height: 580), NSSize(width: 520, height: 560), NSSize(width: 420, height: 560)] {
             for (name, mode) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                 window.appearance = NSAppearance(named: mode)
                 window.setContentSize(size)
                 RunLoop.current.run(until: Date().addingTimeInterval(0.20))
+                // NavigationSplitView installs its title-bar items during the first layout pass.
+                if hosting.bounds.size != size {
+                    window.setContentSize(size)
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.10))
+                }
+                guard hosting.bounds.size == size else { throw ListenerViewCheck.missingLabel("Wrong window size: \(hosting.bounds.size), expected \(size)") }
                 let lines = try recognizedText(in: hosting)
                 let words = lines.map(\.string).joined(separator: " | ")
                 func boxes(_ label: String) -> [CGRect] {
@@ -81,11 +96,11 @@ struct ListenerViewTests {
                     }
                 }
                 func playlist(in view: NSView) -> NSTableView? {
-                    if let table = view as? NSTableView { return table }
+                    if let table = view as? NSTableView, table.numberOfRows == titles.count { return table }
                     return view.subviews.lazy.compactMap(playlist).first
                 }
                 guard let table = playlist(in: hosting), table.numberOfRows == titles.count else {
-                    throw ListenerViewCheck.missingLabel("Missing native playlist rows")
+                    throw ListenerViewCheck.missingLabel("Missing native playlist rows at \(size): \(words)")
                 }
                 let heights = (0..<table.numberOfRows).map { table.rect(ofRow: $0).height }
                 guard let shortest = heights.min(), let tallest = heights.max(), tallest - shortest <= 1 else {
@@ -94,21 +109,55 @@ struct ListenerViewTests {
                 let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
                 guard let png = pixels.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
                 try png.write(to: directory.appendingPathComponent("local-\(Int(size.width))-\(name).png"))
-                guard let queue = boxes("Low Water").first, let active = boxes("Night Ferry").max(by: { $0.height < $1.height }) else {
-                    throw ListenerViewCheck.missingLabel("Local layout at \(size.width): \(words)")
+                guard let row = boxes("Low Water").first else {
+                    throw ListenerViewCheck.missingLabel("Missing playlist track at \(size.width): \(words)")
                 }
                 if size.width >= 900 {
-                    guard active.midX < 0.57, queue.midX > 0.53, active.maxX < queue.minX else {
-                        throw ListenerViewCheck.missingLabel("Wide album and queue must sit side by side: \(active), \(queue)")
+                    guard let source = boxes("This Mac").first, source.maxX < row.minX,
+                          let inspector = boxes("Signal").last, row.maxX < inspector.minX else {
+                        throw ListenerViewCheck.missingLabel("Wide playlist needs a source sidebar and a signal inspector: \(words)")
                     }
-                } else if active.minY <= queue.maxY {
-                    throw ListenerViewCheck.missingLabel("The compact queue must sit below the active track: \(active), \(queue)")
+                    let headers = table.tableColumns.filter { !$0.isHidden }.map { $0.headerCell.stringValue }
+                    for column in (size.width == 1280 ? ["Title", "Artist", "Album", "Kind", "Time"] : ["Title", "Time"])
+                        where !headers.contains(column) {
+                        throw ListenerViewCheck.missingLabel("Missing native playlist column \(column): \(headers)")
+                    }
+                    guard boxes("Night Ferry").contains(where: { $0.midY > row.maxY && $0.minX > source.maxX }),
+                          boxes("Join").contains(where: { $0.midX < row.midX }) else {
+                        throw ListenerViewCheck.missingLabel("Wide window needs the current track above the playlist and Join in the sidebar: \(words)")
+                    }
+                } else {
+                    guard boxes("This Mac").isEmpty, boxes("Night Ferry").contains(where: { $0.minY > row.maxY }),
+                          let join = boxes("Join").last, join.maxY < row.minY else {
+                        throw ListenerViewCheck.missingLabel("Compact window needs the track above the playlist and Join below it: \(words)")
+                    }
                 }
-                for control in ["Output", "Signal", size.width >= 900 ? "Join Music Assistant" : "Join"] where boxes(control).isEmpty {
-                    throw ListenerViewCheck.missingLabel("Local player lost \(control): \(words)")
-                }
-                guard lines.contains(where: { $0.string.range(of: #"\bPlay\b"#, options: .regularExpression) != nil }) else {
-                    throw ListenerViewCheck.missingLabel("Missing Play control in \(words)")
+                if size.width == 1280 && name == "light" {
+                    try clickOwnedControl("listener-inspector-toggle", in: window)
+                    guard !((try recognizedText(in: hosting)).contains { $0.string.contains("Signal path") }) else {
+                        throw ListenerViewCheck.missingLabel("The inspector remained visible after closing it")
+                    }
+                    try clickOwnedControl("listener-inspector-toggle", in: window)
+                    guard (try recognizedText(in: hosting)).contains(where: { $0.string.contains("Signal path") }) else {
+                        throw ListenerViewCheck.missingLabel("The inspector did not return")
+                    }
+                    try pressVisibleControl("Filter", in: hosting, window: window)
+                    guard let editor = window.firstResponder as? NSTextView else {
+                        throw ListenerViewCheck.missingLabel("The playlist filter did not receive text focus")
+                    }
+                    editor.insertText("Low Water", replacementRange: editor.selectedRange())
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+                    let filtered = try recognizedText(in: hosting).map(\.string)
+                    guard filtered.contains(where: { $0.contains("Low Water") }),
+                          !filtered.contains(where: { $0.contains("Soft Signal") }) else {
+                        throw ListenerViewCheck.missingLabel("The visible playlist did not filter: \(filtered)")
+                    }
+                    editor.selectAll(nil)
+                    editor.deleteBackward(nil)
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+                    guard (try recognizedText(in: hosting)).contains(where: { $0.string.contains("Soft Signal") }) else {
+                        throw ListenerViewCheck.missingLabel("Clearing the filter did not restore the playlist")
+                    }
                 }
                 // Count a known quadrant of the supplied album image, excluding untinted window chrome.
                 var painted = 0
@@ -161,7 +210,7 @@ struct ListenerViewTests {
         store.selectTrack("third", owner: advanced.state["owner_id"])
         precondition(navigation.neighbor(-1)?.id == "first" && navigation.neighbor(1)?.id == "third",
                      "Selecting a different playlist row must not change the playing track’s neighbors")
-        let hosting = NSHostingView(rootView: ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot)))
+        let hosting = NSHostingView(rootView: AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
@@ -169,7 +218,7 @@ struct ListenerViewTests {
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for label in ["Night Ferry", "Harbor Trio", "Playlist", "Output", "Profiles", "Signal"] {
+        for label in ["Night Ferry", "Harbor Trio", "Playlist", "Signal"] {
             guard text.localizedCaseInsensitiveContains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(text)") }
         }
         let bitmap = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
@@ -190,11 +239,11 @@ struct ListenerViewTests {
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             window.appearance = NSAppearance(named: appearance)
             window.setContentSize(NSSize(width: 420, height: 380))
-            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: empty))
+            hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: empty))
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
             try capture(hosting, name: appearance == .aqua ? "empty-light" : "empty-dark")
-            for label in ["Add music", "Add files", "Add folder", "Output", "Profiles", "Signal"] {
+            for label in ["Add music", "Add files", "Add folder", "Signal"] {
                 guard text.contains(label) else { throw ListenerViewCheck.missingLabel("Empty compact window: \(label) in \(text)") }
             }
             guard !text.contains("Nothing playing"), !text.contains("Remove track") else {
@@ -203,7 +252,7 @@ struct ListenerViewTests {
         }
         window.setContentSize(NSSize(width: 520, height: 560))
         window.appearance = NSAppearance(named: .aqua)
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot))
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         try capture(hosting, name: "playlist-light")
         for (status, changedOwner, shouldOfferCheck) in [
@@ -222,7 +271,7 @@ struct ListenerViewTests {
             let cached = snapshot.queueForDisplay(previous: nil)
             let kept = checking.queueForDisplay(previous: cached)?.queue == display["queue"]
             guard kept == shouldOfferCheck else { throw ListenerViewCheck.missingLabel("Playlist during uncertain Pause") }
-            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
+            hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let labels = try recognizedText(in: hosting).map(\.string)
             guard labels.contains(where: { $0.contains("Output is busy") }), labels.contains(where: { $0.contains("Dismiss") }) else {
@@ -235,7 +284,7 @@ struct ListenerViewTests {
             "version": .uint(1), "state": snapshot.state, "queue": display["queue"],
             "flags": .object(["connected": .bool(true), "queue_stale": .bool(true)])
         ]).encoded())
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: reading),
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: reading),
                                          retainedQueue: snapshot.queueForDisplay(previous: nil))
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         let refreshing = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
@@ -252,29 +301,41 @@ struct ListenerViewTests {
             "queue": .object(["entries": .array([failedEntry])]),
             "queue_status_labels": .object(["missing": .string("Couldn’t read this file")])
         ]).encoded())
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: failed))
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: failed))
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         let failedText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for label in ["read this file", "Reconnect the headphones", "Stop"] {
+        _ = try ownedControlRect("listener-stop", in: window)
+        for label in ["read this file", "Reconnect the headphones"] {
             guard failedText.contains(label) else { throw ListenerViewCheck.missingLabel("\(label) in \(failedText)") }
         }
         if CommandLine.arguments.count == 3 {
             let recorded = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
-            let server = try NativeSnapshot(json: JSONDecoder().decode(JSONValue.self, from: recorded).encoded())
+            var recordedRoot = try JSONDecoder().decode(JSONValue.self, from: recorded).object!
+            // A saved snapshot has no live owner to answer the inspector’s automatic signal read.
+            var flags = recordedRoot["flags"]?.object ?? [:]
+            flags["diagnostic_read_available"] = .bool(false)
+            recordedRoot["flags"] = .object(flags)
+            let server = try NativeSnapshot(json: JSONValue.object(recordedRoot).encoded())
             guard server.hasServerQueue, let title = server.state["sendspin_now_playing"]["title"].string else {
                 throw ListenerViewCheck.missingLabel("A captured Music Assistant track is required")
             }
-            for width in [900, 420] {
+            for width in [1280, 900, 420] {
                 for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                     window.appearance = NSAppearance(named: appearance)
-                    window.setContentSize(NSSize(width: width, height: width == 900 ? 580 : 380))
-                    hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: server))
+                    window.setContentSize(NSSize(width: width, height: width == 1280 ? 800 : (width == 900 ? 580 : 380)))
+                    hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: server))
                     RunLoop.current.run(until: Date().addingTimeInterval(0.2))
                     let shown = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
                     try capture(hosting, name: "server-\(width)-\(name)")
-                    guard shown.contains(title), shown.contains("Leave"), shown.contains("Signal"),
-                          !shown.contains("Playlist"), !shown.contains("Add files") else {
+                    if width == 420 { _ = try ownedControlRect("listener-signal", in: window) }
+                    guard shown.contains(title), shown.contains("Leave"), width == 420 || shown.contains("Signal"),
+                          !shown.contains("Night Ferry"), !shown.contains("Add files") else {
                         throw ListenerViewCheck.missingLabel("Recorded server track at \(width) points: \(shown)")
+                    }
+                    if width == 1280 {
+                        for fact in ["Session", "Protocol", "Sendspin", "Signal path"] where !shown.localizedCaseInsensitiveContains(fact) {
+                            throw ListenerViewCheck.missingLabel("Missing server inspector field \(fact): \(shown)")
+                        }
                     }
                     if width == 420 { try capture(hosting, name: "server-" + name) }
                 }
@@ -300,7 +361,7 @@ struct ListenerViewTests {
                 "version": .uint(1), "state": .object(serverState), "queue": display["queue"], "sendspin_cover": cover,
                 "flags": .object(["connected": .bool(true), "attached": .bool(true), "control_edit_available": .bool(true)])
             ]).encoded())
-            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
+            hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
             for item in ["Midnight Tide", "Luna Quartet", "After Hours", "1:23", "4:01"] {
@@ -315,7 +376,8 @@ struct ListenerViewTests {
             }
             guard hasCover else { throw ListenerViewCheck.missingLabel("The server artwork did not render") }
             let button = muted ? "Unmute" : "Mute"
-            guard labels.contains(button), !labels.contains("Pause on server"), !labels.contains("Playlist"), !labels.contains("Add files"), !labels.contains("Night Ferry") else {
+            _ = try ownedControlRect("listener-mute", in: window, label: button)
+            guard !labels.contains("Pause on server"), !labels.contains("Add files"), !labels.contains("Night Ferry") else {
                 throw ListenerViewCheck.missingLabel("Expected local \(button) for player-only session in \(labels)")
             }
         }
@@ -325,7 +387,7 @@ struct ListenerViewTests {
             "artist": .string("Luna Quartet"), "position_ms": .uint(83_500), "duration_ms": .uint(241_000)])
         let longTrack = try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(longState),
             "flags": .object(["connected": .bool(true), "attached": .bool(true)])]).encoded())
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: longTrack))
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: longTrack))
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         let longText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
         for field in ["Midnight Variations", "Luna Quartet", "1:23", "Leave", "Signal"] {
@@ -342,13 +404,16 @@ struct ListenerViewTests {
                 "version": .uint(1), "state": .object(previous), "queue": display["queue"], "sendspin_cover": cover,
                 "flags": .object(["connected": .bool(connected), "attached": .bool(true)])
             ]).encoded())
-            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: current))
-            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
-            let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-            try capture(hosting, name: "connection-" + (connected ? phase : "disconnected"))
-            guard labels.contains(message), !labels.contains("Midnight Tide"), !labels.contains("1:23"),
-                  !labels.contains("Playlist"), labels.contains("Output"), labels.contains("Signal") else {
-                throw ListenerViewCheck.missingLabel("Server \(phase) should show \(message) without the previous track: \(labels)")
+            hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: current))
+            for size in [NSSize(width: 520, height: 560), NSSize(width: 1280, height: 800)] {
+                window.setContentSize(size)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.20))
+                let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+                if size.width == 520 { try capture(hosting, name: "connection-" + (connected ? phase : "disconnected")) }
+                guard labels.contains(message), !labels.contains("Midnight Tide"), !labels.contains("1:23"),
+                      !labels.contains("Playlist"), labels.contains("Signal") else {
+                    throw ListenerViewCheck.missingLabel("Server \(phase) at \(size.width) points should show \(message) without the previous track: \(labels)")
+                }
             }
         }
         window.setContentSize(NSSize(width: 420, height: 420))
@@ -362,11 +427,11 @@ struct ListenerViewTests {
         inactiveState["sendspin_playback"] = .object(["phase": .string("closed"), "last_end": .string("unpaired")])
         inactive["state"] = .object(inactiveState)
         let ended = try NativeSnapshot(json: JSONValue.object(inactive).encoded())
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: ended))
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: ended))
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         let endedText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
         try capture(hosting, name: "connection-ended")
-        for field in ["playback unavailable", "removed this pairing", "Review Connection", "Playlist", "Add files", "Output", "Signal"] {
+        for field in ["playback unavailable", "removed this pairing", "Review Connection", "Playlist", "Signal"] {
             guard endedText.contains(field) else { throw ListenerViewCheck.missingLabel("Ended server session needs \(field): \(endedText)") }
         }
         inactiveState["transport"] = .string("idle")
@@ -377,7 +442,7 @@ struct ListenerViewTests {
         inactive["receipts"] = .array([.object(["method": .string("sources.sendspin.start"), "presentation": .string("accepted"),
                                                  "outcome": .object(["revision": .uint(8)])])])
         let joining = try NativeSnapshot(json: JSONValue.object(inactive).encoded())
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: joining))
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: joining))
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         let pending = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
         guard pending.contains("Joining Music Assistant"), pending.contains("Playlist"), !pending.contains("Review Connection") else {
@@ -389,7 +454,7 @@ struct ListenerViewTests {
             inactiveState["transport"] = source == .null ? .string("idle") : .string("playing")
             inactive["state"] = .object(inactiveState)
             let left = try NativeSnapshot(json: JSONValue.object(inactive).encoded())
-            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: left))
+            hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: left))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let visible = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
             guard visible.contains("Playlist"), !visible.contains("Joining Music Assistant"), !visible.contains("Review Connection") else {
@@ -397,7 +462,7 @@ struct ListenerViewTests {
             }
         }
         window.setContentSize(NSSize(width: 520, height: 560))
-        hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot))
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         let restored = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
         guard restored.contains("Playlist"), restored.contains("Night Ferry"), !restored.contains("Midnight Tide") else {
@@ -552,7 +617,7 @@ struct ListenerViewTests {
 
     }
 
-    @MainActor private static func checkServerBackdrop(_ hosting: NSHostingView<ListenerPanel>, window: NSWindow,
+    @MainActor private static func checkServerBackdrop(_ hosting: NSHostingView<AccessibleListener>, window: NSWindow,
                                                       store: ControllerStore, state: [String: JSONValue]) throws {
         func render(_ cover: JSONValue, phase: String = "streaming") throws -> NSBitmapImageRep {
             var fields = state
@@ -562,7 +627,7 @@ struct ListenerViewTests {
                 "version": .uint(1), "state": .object(fields), "sendspin_cover": cover,
                 "flags": .object(["connected": .bool(true), "attached": .bool(true)])
             ]).encoded())
-            hosting.rootView = ListenerPanel(actions: NativeActions(store: store, snapshot: snapshot))
+            hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot))
             RunLoop.current.run(until: Date().addingTimeInterval(0.18))
             return NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
         }
@@ -589,25 +654,24 @@ struct ListenerViewTests {
                 return color.redComponent - color.blueComponent
             }
             let image = try render(cover)
-            let controls = try recognizedText(in: hosting)
-            func box(_ name: String) -> CGRect? {
-                controls.lazy.compactMap { line in
-                    guard let range = line.string.range(of: name, options: .caseInsensitive) else { return nil }
-                    return try? line.boundingBox(for: range)?.boundingBox
-                }.first
-            }
-            guard let mute = box("Mute"), let output = box("Output"), (mute.minY - output.maxY) * size.height >= 42 else {
-                throw ListenerViewCheck.missingLabel("The transport must clear the footer controls at \(size)")
-            }
-            let left = try colorDifference(image, x: 0.02)
-            let right = try colorDifference(image, x: 0.98)
+            let centerY = 0.5
+            // The album backdrop occupies only the center pane whenever the sidebar and inspector are visible.
+            let leftX = size.width >= 740 ? 0.30 : 0.02
+            let rightX = size.width >= 740 ? 0.72 : 0.98
+            let left = try colorDifference(image, x: leftX, y: centerY)
+            let right = try colorDifference(image, x: rightX, y: centerY)
             guard left > 0.075, right < -0.075 else {
-                throw ListenerViewCheck.missingLabel("Album colors should reach both pane edges at \(size): \(left), \(right)")
+                throw ListenerViewCheck.missingLabel("Album colors should reach both sides of the listening pane at \(size): \(left), \(right)")
+            }
+            let mute = try ownedControlRect("listener-mute", in: window)
+            if size.width < 740 {
+                let leave = try ownedControlRect("listener-stop", in: window)
+                guard mute.minY > leave.maxY else { throw ListenerViewCheck.missingLabel("The compact transport must clear the source bar") }
             }
             let waiting = try render(cover, phase: "awaiting_stream")
             let missing = try render(.null)
             for plain in [waiting, missing] {
-                guard abs(try colorDifference(plain, x: 0.02)) < 0.05, abs(try colorDifference(plain, x: 0.98)) < 0.05 else {
+                guard abs(try colorDifference(plain, x: leftX)) < 0.05, abs(try colorDifference(plain, x: rightX)) < 0.05 else {
                     throw ListenerViewCheck.missingLabel("Waiting and missing-art panes should show the window surface")
                 }
             }
