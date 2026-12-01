@@ -30,6 +30,13 @@ struct ListenerSignalTests {
         let streams = captures.map { ListenerSignalSummary(read: $0["read"], filename: nil, state: $0["state"]) }
         precondition(streams[0].inputFormat?.contains("48 kHz") == true && streams[0].inputFormat?.contains("Signed 16-bit") == true, "Show received Sendspin PCM")
         precondition(streams[0].original == nil)
+        var noOutput = captures[0]["state"].object!
+        var awaitingOutput = noOutput["sendspin_playback"]!.object!
+        awaitingOutput["output_format"] = .object(["format": .null])
+        noOutput["sendspin_playback"] = .object(awaitingOutput)
+        let unopened = ListenerSignalSummary(read: captures[0]["read"], filename: nil, state: .object(noOutput))
+        precondition(unopened.output == "Output format unknown" && unopened.outputFormat == nil,
+                     "The output stage must not claim PCM before the owner reports an output format.")
         precondition(streams[0].outputFormat?.contains("48 kHz") == true && streams[0].device == "Unknown")
         let clippingFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-clipping.json")
         let clipping = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: clippingFile))

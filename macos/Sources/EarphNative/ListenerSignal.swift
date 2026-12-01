@@ -89,8 +89,8 @@ struct ListenerSignalSummary {
             output = "No active output reading"
             outputFormat = nil
         } else if let sendspin {
-            output = "PCM"
             outputFormat = sendspin.output == "Unknown" ? nil : sendspin.output
+            output = outputFormat == nil ? "Output format unknown" : "PCM"
         } else if let name = backend["backend"].string {
             let api = ["alsa": "ALSA", "core_audio": "Core Audio"][name] ?? "Audio backend"
             output = "\(api) client"
@@ -141,25 +141,30 @@ struct ListenerSignal: View {
     @State private var context: ListenerSignalContext?
     @State private var firstEvent: UInt64?
     @State private var requested = false
+    @State private var readingHeight: CGFloat = 310
 
     var body: some View {
         let current = ListenerSignalContext(actions.snapshot)
         let available = actions.flag("diagnostic_read_available") && current != nil
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Signal").font(.headline)
+                Text("Signal path").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Refresh", systemImage: "arrow.clockwise") { read() }.disabled(!available)
+                Button("Refresh", systemImage: "arrow.clockwise") { read() }
+                    .controlSize(.small).disabled(!available)
             }
             if let firstEvent, let path = context?.currentRead(in: actions.snapshot, since: firstEvent) {
                 ScrollView {
                     ListenerSignalReadView(read: path, filename: filename, state: actions.snapshot?.state ?? .null,
                                            outputName: actions.snapshot?.listenerOutputName)
-                }.frame(minHeight: 310, idealHeight: 390, maxHeight: 480)
+                        .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { readingHeight = $0 }
+                }
+                .frame(height: min(readingHeight, 460))
+                .scrollBounceBehavior(.basedOnSize)
             } else {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
             }
-        }.padding(16).frame(width: 360)
+        }.padding(18).frame(width: 384)
         .onChange(of: current, initial: true) {
             context = current
             firstEvent = actions.snapshot?.state["event_sequence"].uint
@@ -201,71 +206,82 @@ struct ListenerSignalReadView: View {
 
     var body: some View {
         let path = ListenerSignalSummary(read: read, filename: filename, state: state)
+        let endpoint = outputName ?? state["output"]["endpoint"].string
         VStack(alignment: .leading, spacing: 0) {
-            section("INPUT", color: path.inputFormat == nil || path.inputFormat == "Unknown" ? .secondary : .cyan, first: true)
-            step(path.source, icon: state["source"].string == "sendspin" ? "antenna.radiowaves.left.and.right" : "music.note",
-                 detail: path.inputFormat)
-            if let original = path.original { step("Original recording", icon: "opticaldisc", detail: original) }
-            section("PROCESSING", color: .secondary)
-            ForEach(path.processing.indices, id: \.self) { index in
-                step(path.processing[index], icon: "slider.horizontal.3",
-                     detail: index == path.processing.indices.last ? path.processingDelay : nil)
+            stage("Input", icon: state["source"].string == "sendspin" ? "antenna.radiowaves.left.and.right" : "music.note") {
+                reading(path.source, detail: path.inputFormat)
+                if let original = path.original { reading("Original recording", detail: original) }
             }
-            if let level = path.serverLevel { step("Server volume", icon: "speaker.wave.2", detail: level) }
-            if path.clipped { step("Clipping detected", icon: "exclamationmark.triangle", detail: nil) }
-            section("OUTPUT", color: path.outputFormat == nil || path.outputFormat == "Unknown" ? .secondary : .green)
-            let endpoint = outputName ?? state["output"]["endpoint"].string
-            step(path.output, icon: "waveform", detail: [path.outputFormat, path.outputNote].compactMap { $0 }.joined(separator: "\n"),
-                 last: endpoint == nil && path.device == "Unknown")
-            if let endpoint {
-                step(endpoint, icon: "hifispeaker", detail: path.device == "Unknown" ? "Selected output" : path.device, last: true)
-            } else if path.device != "Unknown" {
-                step("Device format", icon: "hifispeaker", detail: path.device, last: true)
-            }
-            Divider().padding(.vertical, 8)
-            DisclosureGroup("Technical details") {
-                Text("The full report can retain the last observed formats after playback stops.")
-                    .font(.caption).foregroundStyle(.secondary)
-                SignalPathView(read: read, state: state)
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-    }
-
-    private func section(_ title: String, color: Color, first: Bool = false) -> some View {
-        HStack(spacing: 10) {
-            Text(title).font(.caption.weight(.bold)).tracking(0.8)
-            Rectangle().fill(.quaternary).frame(height: 1)
-        }
-        .padding(.leading, 23).padding(.top, first ? 0 : 12).padding(.bottom, 5)
-        .background { rail(color: color, diameter: 8, center: first ? 7 : 19, first: first) }
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    private func step(_ title: String, icon: String, detail: String?, last: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: icon).frame(width: 18).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).fontWeight(.medium)
-                if let detail, !detail.isEmpty {
-                    Text(detail).font(.callout).foregroundStyle(.secondary)
+            stage("Processing", icon: "slider.horizontal.3") {
+                ForEach(path.processing.indices, id: \.self) { index in
+                    Text(path.processing[index])
                 }
-            }.fixedSize(horizontal: false, vertical: true)
+                if let delay = path.processingDelay { detail(delay) }
+                if let level = path.serverLevel { Text("Server volume · \(level)") }
+                if path.clipped {
+                    Label("Clipping detected", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+            }
+            stage("Output", icon: "hifispeaker", last: true) {
+                reading(path.output, detail: path.outputFormat)
+                if let endpoint {
+                    reading(endpoint, detail: path.device == "Unknown" ? "Selected output" : path.device)
+                } else if path.device != "Unknown" {
+                    reading("Device format", detail: path.device)
+                }
+                if let note = path.outputNote { detail(note) }
+            }
+            Divider().padding(.vertical, 10)
+            DisclosureGroup("Technical details") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("This report can include the last formats observed before playback stopped.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    SignalPathView(read: read, state: state)
+                }.padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 23).padding(.vertical, 5)
-        .background { rail(color: .secondary, diameter: 5, center: 13, last: last) }
-        .accessibilityElement(children: .combine)
+        .textSelection(.enabled)
     }
 
-    private func rail(color: Color, diameter: CGFloat, center: CGFloat, first: Bool = false, last: Bool = false) -> some View {
-        Canvas { context, size in
-            var line = Path()
-            line.move(to: CGPoint(x: 7, y: first ? center : 0))
-            line.addLine(to: CGPoint(x: 7, y: last ? center : size.height))
-            context.stroke(line, with: .color(.secondary.opacity(0.45)), lineWidth: 1)
-            context.fill(Path(ellipseIn: CGRect(x: 7 - diameter / 2, y: center - diameter / 2,
-                                                width: diameter, height: diameter)), with: .color(color))
-        }.accessibilityHidden(true)
+    private func stage<Content: View>(_ title: String, icon: String, last: Bool = false,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 26, height: 26)
+                .background(Color.accentColor.opacity(0.1), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 4, content: content)
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 3)
+            .padding(.bottom, last ? 0 : 17)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topLeading) {
+            if !last {
+                Rectangle().fill(.quaternary)
+                    .frame(width: 1)
+                    .padding(.leading, 12.5).padding(.top, 28).padding(.bottom, 2)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func reading(_ title: String, detail value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            if let value { detail(value) }
+        }.accessibilityElement(children: .combine)
+    }
+
+    private func detail(_ value: String) -> some View {
+        Text(value).font(.callout).foregroundStyle(.secondary).monospacedDigit()
     }
 }
 #endif
