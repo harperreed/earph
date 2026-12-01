@@ -49,7 +49,7 @@ struct ListenerViewTests {
             }
         }
         let titles = ["Night Ferry", "Low Water", "Soft Signal", "After the Crossing", "Daybreak"]
-        let labels = Dictionary(uniqueKeysWithValues: titles.enumerated().map { index, title in
+        let labels = Dictionary(uniqueKeysWithValues: titles.prefix(3).enumerated().map { index, title in
             (String(index), JSONValue.object(["title": .string(title), "artist": .string("Harbor Trio")]))
         })
         let entries = titles.indices.map { index in
@@ -79,6 +79,17 @@ struct ListenerViewTests {
                         guard let range = line.string.range(of: label, options: .caseInsensitive) else { return nil }
                         return try? line.boundingBox(for: range)?.boundingBox
                     }
+                }
+                func playlist(in view: NSView) -> NSTableView? {
+                    if let table = view as? NSTableView { return table }
+                    return view.subviews.lazy.compactMap(playlist).first
+                }
+                guard let table = playlist(in: hosting), table.numberOfRows == titles.count else {
+                    throw ListenerViewCheck.missingLabel("Missing native playlist rows")
+                }
+                let heights = (0..<table.numberOfRows).map { table.rect(ofRow: $0).height }
+                guard let shortest = heights.min(), let tallest = heights.max(), tallest - shortest <= 1 else {
+                    throw ListenerViewCheck.missingLabel("Tagged and filename-only tracks have inconsistent row heights: \(heights)")
                 }
                 let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
                 guard let png = pixels.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
