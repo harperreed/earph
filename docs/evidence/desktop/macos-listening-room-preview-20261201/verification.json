@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-01T02:43:40.894645+00:00",
+  "product_commit": "45f9bc76d4df9300e159dcd621aba5da0855eeb0",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61074852,
+    "sha256": "c19d5a5639208bec588cedcd651ce71fc8366d8609f515be0edd0d3c5a9e9c71",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-c19d5a56.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "97c6ac8b34d4ce4ca3ff0d76ce09dd51bd9e8a6eb361f75de5e153dd1c0ce73d",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "9ae0ae572d5ae7822c0f96370f74ef751e3580567b64df97c377e6f83c20169a",
+      "earph-native": "9a7a20cb915ce45ab2c0da0b2d10a22c1c8772035efe31b27ffb4c30e746fc54"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": {
+      "observation": "The initial test aimed the pointer at 46% of a 32-second track. The native knob released at 46.4914% and the Engine applied frame 714107. Both the control bounds and the source identity held steady. The original test compared the receipt to the pointer, missing its two-point threshold by 0.28 points.",
+      "check": "The revised test accounts for the pointer’s grab position inside the moving knob. It independently requires a landing within two points and a seek receipt within one frame of the released native value. Checks cover a click, a held playing drag, and a held paused drag.",
+      "method": "This test-only change postdates the signed ZIP. The complete native suite used the revised test. The same gestures also passed against the extracted app’s private Engine."
+    },
+    "dependencies": {
+      "commit": "45f9bc76d4df9300e159dcd621aba5da0855eeb0",
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "canonical_test_commit": "7890dd2e55c401ff8089d5d2716ae1981590cae8",
+    "listener_layout": {
+      "baseline": "At 900 points, the previous window placed the active title and the second queue entry in the same column. The new regression test failed.",
+      "local": "The native listener displayed a separate album and queue at 900 × 580. At 520 × 560 and 420 × 560, the queue moved below the album and controls. Tests checked title and track positions, album pixels and control labels in light and dark appearances.",
+      "live_gallery": {
+        "verified_private_runtime": true,
+        "signed_bundle_owner": true,
+        "virtual_output_only": true,
+        "local_front_cover": "embedded FLAC",
+        "volume_dB": -18,
+        "clock": "source or observed audible frame",
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sizes": [
+          [
+            900,
+            580
+          ],
+          [
+            520,
+            560
+          ],
+          [
+            420,
+            560
+          ]
+        ]
+      },
+      "live_gallery_scope": "A source-matched SwiftUI window attached to the extracted app’s private Engine. Five silent FLACs supplied titles, artist tags and embedded cover art. Tests played the first track, changed gain, sought and read the visible labels in both appearances.",
+      "server": "The same UI displayed a recorded authenticated Music Assistant snapshot, including album art. Tests checked the title, Leave and Signal at 900 and 420 points and confirmed that local playlist controls were absent.",
+      "signal": "Fixture capture of the native Signal popover showing observed input, processing, and output. The signed-recipient playback test also opened Signal on its current session.",
+      "images": [
+        {
+          "file": "live-420-dark.png",
+          "width": 420,
+          "height": 560,
+          "sha256": "f22662b41ddcebd7278d466770b7b99998062925219ecc15f697862f3fd4b107"
+        },
+        {
+          "file": "live-420-light.png",
+          "width": 420,
+          "height": 560,
+          "sha256": "328adc3103b3ae8730daa560b8d1c6c21e808dc4a652c96a62e8a2afd7d9c93b"
+        },
+        {
+          "file": "live-900-dark.png",
+          "width": 900,
+          "height": 580,
+          "sha256": "23700a33cd35559b1c9552b46888563c5ddf597d9187c4fc3ca914c7ec01b46f"
+        },
+        {
+          "file": "live-900-light.png",
+          "width": 900,
+          "height": 580,
+          "sha256": "f4bc4a430d7cf2e3dc4f165d8ef98b0587d05c6a88d00f676c35e6e1468dd7d9"
+        },
+        {
+          "file": "sendspin-signal.png",
+          "width": 360,
+          "height": 390,
+          "sha256": "0ef1bd3c1332f7e4892d313994667add54b11385219a015fdf279f3e0f6a1ac1"
+        },
+        {
+          "file": "server-900-dark.png",
+          "width": 900,
+          "height": 580,
+          "sha256": "fde28b73e179b3e0801de0a036840a188c25ea4e8674ddb043e3442d9deed113"
+        }
+      ]
+    }
+  }
+}

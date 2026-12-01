@@ -11,7 +11,7 @@ struct EarphNativeApp: App {
         Window("Earph Native", id: "listener") {
             ListenerView(store: delegate.store).frame(minWidth: 420, minHeight: 380)
         }
-        .defaultSize(width: 520, height: 560)
+        .defaultSize(width: 900, height: 580)
         .commands { ListenerCommands(store: delegate.store) }
         Window("Music Assistant", id: "music-assistant") {
             ListenerMusicAssistant(store: delegate.store).frame(minWidth: 410, minHeight: 340)
