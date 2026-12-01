@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "product_commit": "746cd92a75fec80a85a806a84e45725a7d9e3fb2",
+  "package": {
+    "archive": "Earph-Native-macOS-arm64-461a0d69.zip",
+    "bytes": 61521779,
+    "sha256": "461a0d69df4d51bf984009df1288b9380277fdfb75041359378dd05a021a1006",
+    "architecture": "arm64",
+    "minimum_macos": "26.0",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "18ca32eeeeeff21a0f4fb9d7b91c26988d0f4d353ffe2a92b99f07e915b2bdae",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "c2b8923c4b55a066b12a01e54bd89c1de91c602b36a0f9fd9bf82e90b127d56d",
+      "earph-native": "a6a9669ae8632cda3afa3937d9e49a4669e15293fb4817f12d0ac3e3f98bd7cf"
+    }
+  },
+  "verification": {
+    "test_commit": "746cd92a75fec80a85a806a84e45725a7d9e3fb2",
+    "canonical_command": "scripts/build-macos-desktop --listener --check",
+    "canonical": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "package_inventory": {
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870"
+    },
+    "baseline": "At 1280 × 800 points the previous local window showed a right-side queue and a bottom Join control. Its Mac layout check failed because the sidebar and inspector were absent.",
+    "coverage": "Rendered 1280, 900, 520 and 420-point local layouts. Verified native table headings and equal row heights, clicked the inspector toggle, typed a filter and cleared it. Rendered a recorded authenticated stream in both appearances at 1280, 900 and 420 points. Checked retained track fields during reconnect and after disconnection.",
+    "host_test": "An earlier build exposed that the test helper bypassed application dispatch in inactive sheets. The corrected helper dispatched native input through NSApplication. The paired form test canceled from inside its visible output popover. The build Mac used its supported Vision OCR revision and CPU.",
+    "signed_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "signed_pairing": [
+      "PASS native Join row handled empty and canceled without starting playback",
+      "PASS empty private Keychain offered pairing and canceling first-time Join kept the player idle",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS native Join row handled restore and canceled without starting playback",
+      "PASS one click during a background read opened the switch, a changed revision did not switch the owner, and confirming after 65 more observations used the saved pairing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS one Join resumed after Keychain unlock, waited for output selection and canceled cleanly",
+      "PASS native Join row handled access-required and canceled without starting playback",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "signed_stream": {
+      "local_interruption": "The native alert offered Switch and Join and Keep Playing Locally. Choosing Keep Playing Locally preserved the local owner, session and track while the source clock advanced. The test then stopped that session.",
+      "authenticated_join": "One click on the listener joined the saved private sender and opened its virtual output. The sender provided generated artwork, track metadata and stereo PCM.",
+      "sample_rate_hz": 48000,
+      "gain_db": -48.0,
+      "frames": 527872,
+      "active_frames": 495847,
+      "peak": 0.00396728515625,
+      "callback_gaps": 0,
+      "callback_overlaps": 0,
+      "recorder_overruns": 0
+    },
+    "signed_launch": "LaunchServices opened the extracted app and its packaged Engine. Source-matched native windows drove the same signed Engine, CLI and credential helper for the scoped scenarios.",
+    "images": {
+      "local-1280-light.png": {
+        "sha256": "58fd2c6f28ccaeaf35ee616896a090b6c220eff973775f7b43d1418294469d2f",
+        "width_px": 1280,
+        "height_px": 800
+      },
+      "local-420-dark.png": {
+        "sha256": "387c5b22857f6a7f9369adc2a97803571a309c5bb5935060ebb0502db278788b",
+        "width_px": 420,
+        "height_px": 560
+      },
+      "server-1280-dark.png": {
+        "sha256": "b60340feb31a313f1356317ce1b5557d94aef389df4c42d02fde3b1ccb8c0cfd",
+        "width_px": 1280,
+        "height_px": 800
+      }
+    },
+    "image_scope": "Captured only each test-owned native window with ScreenCaptureKit. The local FLAC files contain generated silence and embedded art. The private sender supplied the stream art. The capture view retains only the selected virtual output and omits the private server address. The locked Mac rendered inactive window chrome.",
+    "sidebar": "The resizable sidebar shortened Music Assistant to Music Assist… in the 900- and 1280-point local captures. The adjacent Join button remained visible.",
+    "local_columns": "The table renders Album when the snapshot supplies it. This release’s local Engine projects embedded title and artist, so real local album cells are empty."
+  }
+}
