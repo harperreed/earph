@@ -10,9 +10,11 @@ import SwiftUI
 private struct PairForm: View {
     @ObservedObject var store: ControllerStore
     @ObservedObject var observedRead: ObservedRead
+    var listenerJoin = false
     var body: some View {
         Form {
-            PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: observedRead.snapshot ?? store.snapshot))
+            PairedServerSetup(store: store, actions: NativeActions(store: store, snapshot: observedRead.snapshot ?? store.snapshot),
+                              listenerJoin: listenerJoin)
         }.formStyle(.grouped)
     }
 }
@@ -137,7 +139,7 @@ private struct Failure: LocalizedError {
         _ = NSApplication.shared
         let store = ControllerStore()
         let observedRead = ObservedRead()
-        let hosting = NSHostingView(rootView: PairForm(store: store, observedRead: observedRead))
+        let hosting = NSHostingView(rootView: PairForm(store: store, observedRead: observedRead, listenerJoin: mode == "locked-retry"))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 590),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
@@ -174,7 +176,20 @@ private struct Failure: LocalizedError {
                   !text.contains("Choose existing keychain"), !text.contains("ws://") else {
                 throw Failure("Empty private Keychain did not offer first-time pairing: " + text)
             }
-            print("PASS empty private Keychain offered first-time pairing")
+            hosting.rootView = PairForm(store: store, observedRead: observedRead, listenerJoin: true)
+            for _ in 0..<6 { drain() }
+            try pressVisibleControl("Join Music Assistant", in: hosting, window: window)
+            for _ in 0..<4 { drain() }
+            guard store.listenerJoinRequest != nil, try words().contains("Pair and Join"),
+                  store.value("host")["kind"].string == "idle" else {
+                throw Failure("First-time Join must ask for a server while the player stays idle")
+            }
+            try pressVisibleControl("Cancel", in: hosting, window: window)
+            for _ in 0..<4 { drain() }
+            guard store.listenerJoinRequest == nil, !store.flag("attached") else {
+                throw Failure("Cancel must finish the first-time Join without launching a player")
+            }
+            print("PASS empty private Keychain offered pairing and canceling first-time Join kept the player idle")
             return
         }
         if mode == "access-required" {
@@ -194,6 +209,8 @@ private struct Failure: LocalizedError {
                   !text.contains("Allow Keychain Access") else {
                 throw Failure("Locked private Keychain displayed incorrect setup controls: " + text)
             }
+            // Join must survive this private Keychain being locked, then resume after Retry.
+            try pressVisibleControl("Join Music Assistant", in: hosting, window: window)
             let unlock = Process()
             unlock.executableURL = fixture.appendingPathComponent("fixture-keychain")
             unlock.arguments = [fixture.path, "unlock"]
@@ -232,7 +249,62 @@ private struct Failure: LocalizedError {
             guard field.stringValue == address else { throw Failure("Relaunch did not fill the saved IP and custom port") }
             print("PASS \(mode) restored the matching paired address without typing")
         }
-        guard !store.flag("attached") else { throw Failure("Unexpected owner for the address test") }
+        guard mode == "locked-retry" || !store.flag("attached") else { throw Failure("Unexpected owner for the address test") }
+        if mode == "locked-retry" {
+            let end = Date().addingTimeInterval(15)
+            while Date() < end {
+                if store.value("paired_setup")["configured"].bool,
+                   try words().contains("Choose connected speakers or headphones") { break }
+                drain()
+            }
+            guard store.value("paired_setup")["configured"].bool,
+                  store.value("host")["kind"].string == "owned_running", store.listenerJoinRequest != nil,
+                  try words().contains("Choose connected speakers or headphones"), store.snapshot?.state["source"] == .null else {
+                throw Failure("One Join must use the saved server after unlock and wait for an output.")
+            }
+            // A second controller can turn the replacement down while Join is waiting for an output.
+            guard let first = store.snapshot, store.command("control_edit", method: "volume.set", fields: [
+                "millidecibels": .int(-73_000), "ramp_frames": .uint(0)
+            ]) else { throw Failure("Could not change the private replacement owner's volume.") }
+            let changedBy = Date().addingTimeInterval(8)
+            while PlaybackVolume(snapshot: store.snapshot).decibels != -73 && Date() < changedBy { drain() }
+            guard let quieter = store.snapshot, PlaybackVolume(snapshot: quieter).decibels == -73,
+                  !ListenerJoin.canRestorePriorMixer(starting: first, current: quieter),
+                  !ListenerJoin.canRestorePriorMixer(starting: quieter, current: quieter) else {
+                throw Failure("A newer volume choice must win over a previous owner's gain.")
+            }
+            // Select a nonexistent device without granting output consent or opening a stream.
+            let unopened: JSONValue = .object(["backend": .string("core_audio"), "route": .string("system"),
+                "endpoint": .string("earph-private-unopened"), "device_id": .string("private-output"),
+                "profile_id": .string("listening"), "period_frames": .uint(64), "buffer_frames": .uint(4096),
+                "volume_mode": .string("software"), "fidelity": .string("compatible_conversion")])
+            guard store.command("control_edit", method: "output.select", fields: ["output": unopened]) else {
+                throw Failure("Could not stage the unopened private output.")
+            }
+            func awaitState(_ reason: String, _ predicate: (NativeSnapshot) -> Bool) throws -> NativeSnapshot {
+                let end = Date().addingTimeInterval(8)
+                while Date() < end {
+                    if let current = store.snapshot, predicate(current), current.flag("control_edit_available") { return current }
+                    drain()
+                }
+                throw Failure(reason)
+            }
+            let selected = try awaitState("Could not observe the unconsented output.") {
+                $0.state["output"] == unopened && !$0.state["output_consented"].bool
+            }
+            guard store.command("control_edit", method: "volume.silence") else { throw Failure("Could not set exact zero.") }
+            let silent = try awaitState("The private Engine did not apply exact zero.") { $0.state["software_gain_zero"].bool }
+            guard !ListenerJoin.canRestorePriorMixer(starting: selected, current: silent),
+                  !silent.state["output_consented"].bool else {
+                throw Failure("Join must preserve exact zero on an unconsented route.")
+            }
+            try pressVisibleControl("Cancel", in: hosting, window: window)
+            for _ in 0..<4 { drain() }
+            guard store.listenerJoinRequest == nil, store.snapshot?.state["source"] == .null else {
+                throw Failure("Cancel at the output picker must leave the player idle")
+            }
+            print("PASS one Join resumed after Keychain unlock, waited for output selection and canceled cleanly")
+        }
         if mode == "restore" { try switchWhilePolling(store: store, hosting: hosting, observedRead: observedRead, window: window) }
     }
 }

@@ -8,6 +8,11 @@ struct PairedServerSetup: View {
     let actions: NativeActions
     var settings = MusicAssistantSettings()
     var outputSelection: AnyView?
+    var listenerJoin = false
+    var onJoined: () -> Void = {}
+    @State private var joinPrompt: ListenerJoinPrompt = .setup
+    @State private var joinError: String?
+    @State private var localConfirmed = false
     @State private var keychain = ""
     @State private var address = ""
     @State private var storedAddress: String?
@@ -121,7 +126,11 @@ struct PairedServerSetup: View {
         if choice != nil { Label("Paired on this Mac", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
         TextField("Server IP", text: $address, prompt: Text("IP or IP:port"))
             .disabled(session != nil)
-            .onSubmit { saveAddress() }
+            .onSubmit {
+                if listenerJoin, choice == nil, endpoint != nil, keys.isEmpty || addingServer {
+                    startListenerPairing()
+                } else { saveAddress() }
+            }
         if !address.isEmpty && endpoint == nil {
             Text("Enter an IP such as 192.168.1.20, optionally followed by a port.")
         }
@@ -141,16 +150,18 @@ struct PairedServerSetup: View {
             }
         }
         if session != nil {
-            Button("Cancel pairing") { dismissPairing() }
+            Button("Cancel pairing") { cancelJoin(); dismissPairing() }
         } else if choice == nil && (keys.isEmpty || addingServer) {
-            Button("Pair with Music Assistant") { pair() }
+            Button(listenerJoin ? "Pair and Join" : "Pair with Music Assistant") {
+                if listenerJoin { startListenerPairing() } else { pair() }
+            }
                 .disabled(endpoint == nil || expectedKey != nil)
         }
         if addingServer {
             Button("Back to paired servers") { dismissPairing(); addingServer = false; address = "" }
         }
 
-        if !setup["configured"].bool && choice != nil {
+        if !listenerJoin && !setup["configured"].bool && choice != nil {
             if setup["can_restart"].bool {
                 let target = serverSwitch(in: actions.snapshot)
                 Button("Use paired server") {
@@ -172,7 +183,11 @@ struct PairedServerSetup: View {
     }
 
     var body: some View {
-        playbackSection
+        if listenerJoin && !((actions.snapshot?.hasServerQueue ?? false) && store.listenerJoinRequest == nil) {
+            listenerPlaybackSection
+        } else {
+            playbackSection
+        }
         Section("Server") {
             switch readStatus {
             case "ready":
@@ -242,6 +257,10 @@ struct PairedServerSetup: View {
             if let storedAddress { address = storedAddress }
             else if previous != nil { address = "" }
         }
+        .task(id: listenerJoin ? store.listenerJoinRequest : nil) {
+            guard listenerJoin, let request = store.listenerJoinRequest else { return }
+            await join(request)
+        }
         .task(id: attemptID) {
             guard let id = attemptID, let session else { return }
             while !Task.isCancelled && id == attemptID {
@@ -257,6 +276,7 @@ struct PairedServerSetup: View {
                     self.session = nil
                     return
                 case .failed, .canceled:
+                    cancelJoin()
                     self.session = nil
                     return
                 default:
@@ -265,9 +285,127 @@ struct PairedServerSetup: View {
             }
         }
         .onChange(of: store.runtime) { _, _ in dismissPairing(); requestedRead = nil }
-        .onChange(of: actions.snapshot?.state["owner_id"]) { _, _ in if session != nil { dismissPairing() } }
-        .onChange(of: actions.flag("connected")) { _, _ in if session != nil { dismissPairing() } }
-        .onDisappear { dismissPairing() }
+        .onChange(of: actions.snapshot?.state["owner_id"]) { _, _ in if session != nil { cancelJoin(); dismissPairing() } }
+        .onChange(of: actions.flag("connected")) { _, _ in if session != nil { cancelJoin(); dismissPairing() } }
+        .onDisappear { cancelJoin(); dismissPairing() }
+    }
+
+    private func startListenerPairing() {
+        guard session == nil, endpoint != nil else { return }
+        store.requestListenerJoin()
+        pair()
+    }
+
+    private func cancelJoin() {
+        guard listenerJoin, let request = store.listenerJoinRequest else { return }
+        store.finishListenerJoin(request)
+    }
+
+    private func target(in snapshot: NativeSnapshot?) -> ListenerJoinTarget? {
+        guard let snapshot, let read = requestedRead,
+              let identity = choice(from: pairedKeys(in: snapshot.root["paired_setup"])),
+              let endpoint, let saved = savedAddress(identity), ServerAddress(saved)?.endpoint == endpoint.endpoint else { return nil }
+        return ListenerJoinTarget(runtime: read.runtime, keychain: read.keychain, catalog: read.id,
+                                  server: endpoint.endpoint, identity: identity)
+    }
+
+    @MainActor private func join(_ request: UUID) async {
+        joinPrompt = .setup
+        joinError = nil
+        localConfirmed = false
+        let runtime = store.runtime
+        let initialOwner = store.snapshot?.state["owner_id"].string
+        let initialKeychain = keychain.isEmpty ? settings.keychain(for: runtime) : keychain
+        defer { store.finishListenerJoin(request) }
+        do {
+            var checkingSince: ContinuousClock.Instant?
+            var startingSince: ContinuousClock.Instant?
+            // Pairing and Keychain authorization pause here until the listener finishes or cancels.
+            while !Task.isCancelled, store.listenerJoinRequest == request {
+                guard store.runtime == runtime, keychain.isEmpty || keychain == initialKeychain,
+                      initialOwner == nil || store.snapshot?.state["owner_id"].string == initialOwner else {
+                    throw ListenerJoinError("The player or Keychain changed. Choose Join again.")
+                }
+                let current = store.snapshot
+                let catalog = current?.root["paired_setup"] ?? .null
+                // The credential helper bounds its own macOS permission dialog.
+                let reading = catalog["reading"].bool && requestedRead?.id == catalog["read_id"].string
+                if readStatus(in: catalog) == nil && !reading {
+                    if checkingSince == nil { checkingSince = .now }
+                    if let checkingSince, ContinuousClock.now - checkingSince > .seconds(16) {
+                        throw ListenerJoinError("The Keychain check hasn’t finished. Refresh the paired servers and try again.")
+                    }
+                } else { checkingSince = nil }
+                if let current, let target = target(in: current) {
+                    if !current.flag("connected"), current.flag("busy") || current.flag("attached") ||
+                        ["starting", "owned_running", "attached_existing"].contains(current.root["host"]["kind"].string ?? "") {
+                        if startingSince == nil { startingSince = .now }
+                        if let startingSince, ContinuousClock.now - startingSince > .seconds(16) {
+                            throw ListenerJoinError("Earph couldn’t connect to the starting player. Check its status and try again.")
+                        }
+                        joinPrompt = .working("Waiting for the player to start…")
+                        try await Task.sleep(for: .milliseconds(100))
+                        continue
+                    }
+                    let connection = ListenerJoin(store: store, request: request, target: target,
+                                                  currentTarget: { self.target(in: store.snapshot) },
+                                                  present: { joinPrompt = $0 }, localConfirmed: { localConfirmed })
+                    try await connection.run(from: current)
+                    if store.listenerJoinRequest == request, !Task.isCancelled { onJoined() }
+                    return
+                }
+                if let expectedKey, readStatus(in: catalog) == "ready", !pairedKeys(in: catalog).contains(expectedKey) {
+                    throw ListenerJoinError("The Keychain didn’t confirm this server. Refresh the paired servers and try again.")
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            if store.listenerJoinRequest == request { joinError = error.localizedDescription }
+        }
+    }
+
+    @ViewBuilder private var listenerPlaybackSection: some View {
+        Section("Playback") {
+            if store.listenerJoinRequest != nil {
+                switch joinPrompt {
+                case .setup:
+                    if readStatus == "ready" && choice == nil {
+                        Text(keys.count > 1 && !addingServer ? "Choose a paired server to continue." : "Pair your server below to join.")
+                    } else if readStatus == "ready" && target(in: actions.snapshot) == nil {
+                        Text("Enter and save the IP for this paired server to continue.")
+                    } else if readStatus == "failed" {
+                        Text("Join will continue when Earph can read your paired server.")
+                    } else { Text("Checking your paired server…") }
+                case .working(let message): Text(message)
+                case .confirmLocal:
+                    Text("Switching will stop the current track. Your local playlist will stay here.")
+                    Button("Switch to Music Assistant") { localConfirmed = true }
+                        .buttonStyle(.borderedProminent).disabled(localConfirmed)
+                case .output:
+                    Text("Choose connected speakers or headphones to finish joining.")
+                    outputSelection
+                case .submitted: Text("Joining Music Assistant…")
+                }
+                if joinPrompt != .submitted {
+                    Button("Cancel", role: .cancel) { cancelJoin(); dismissPairing() }
+                }
+            } else {
+                if let message = joinError ?? (actions.snapshot?.serverPlaybackFailed == true ? actions.snapshot?.serverJoinStatus : nil) {
+                    Label(message, systemImage: "info.circle").textSelection(.enabled)
+                }
+                Button("Join Music Assistant") {
+                    if readStatus == "ready", choice == nil, endpoint != nil, keys.isEmpty || addingServer {
+                        startListenerPairing()
+                    } else {
+                        store.requestListenerJoin()
+                        saveAddress()
+                    }
+                }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
     }
 
     @ViewBuilder private var playbackSection: some View {
