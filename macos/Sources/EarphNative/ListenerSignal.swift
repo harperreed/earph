@@ -214,7 +214,12 @@ struct ListenerSignal: View {
         return "Waiting for a signal path reading."
     }
 
-    private func read() { requested = actions.command("diagnostic_action", method: "signal_path.get") }
+    private func read() {
+        // A view can outlive its render token. Only renew this read for the very same signal path.
+        guard let shown = ListenerSignalContext(actions.snapshot), let latest = actions.store.snapshot,
+              latest.flag("diagnostic_read_available"), ListenerSignalContext(latest) == shown else { return }
+        requested = NativeActions(store: actions.store, snapshot: latest).command("diagnostic_action", method: "signal_path.get")
+    }
 }
 
 struct ListenerSignalReadView: View {

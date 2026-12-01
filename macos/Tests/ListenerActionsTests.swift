@@ -63,6 +63,7 @@ struct ListenerActionsTests {
         store.executable = executable
         store.connectAutomatically()
         do {
+            try checkDelayedSignalRead(store)
             try checkOutput(store, uid: uid)
             try checkRemoveTrack(store)
             try checkDiagnosticExport(store)
@@ -111,6 +112,30 @@ struct ListenerActionsTests {
         }
         let saved = try Data(contentsOf: destination.appendingPathComponent("diagnostics.json"))
         try require(saved == bytes && !fresh.flag("diagnostic_preview_reviewed"), "Export must save the exact reviewed bytes and consume the attachment.")
+    }
+
+    @MainActor
+    static func checkDelayedSignalRead(_ store: ControllerStore) throws {
+        let captured = try wait(store) { $0.flag("diagnostic_read_available") }
+        guard let generation = captured.root["generation"].uint else { throw DraftError.invalid("Missing render generation.") }
+        try require(captured.root["diagnostics"]["signal_path"] == .null, "Start before any Signal read.")
+        let deadline = Date().addingTimeInterval(30)
+        while (store.value("generation").uint ?? 0) <= generation + 64 && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        try require((store.value("generation").uint ?? 0) > generation + 64, "The retained render must expire before opening Signal.")
+        // A SwiftUI callback can still hold its original render when its diagnostic context never changed.
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 280),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        panel.contentView = NSHostingView(rootView: ListenerSignal(actions: NativeActions(store: store, snapshot: captured)))
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil) }
+        let result = try wait(store) { current in
+            store.error != nil || current.root["diagnostics"]["signal_path"]["binding"]["owner_id"] == captured.state["owner_id"]
+        }
+        try require(store.error == nil, "The delayed Signal read failed: " + (store.error ?? ""))
+        try require(result.state["session_id"] == captured.state["session_id"] && result.state["muted"] == captured.state["muted"],
+                    "Reading Signal must preserve the playback session and mute state.")
     }
 
     @MainActor
