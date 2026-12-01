@@ -1,0 +1,12 @@
+--- a/music_assistant/providers/sendspin/player.py
++++ b/music_assistant/providers/sendspin/player.py
+@@ -2523,2 +2523,4 @@
+             visualizer_role.set_beat_availability(BeatAvailability.PENDING)
++        self.last_sent_artwork_url = None
++        self.last_sent_artist_artwork_url = None
+         if (artwork_role := self._artwork_role) is not None:
+@@ -2530,4 +2532,2 @@
+             controller_role.set_seek_max_ms(None)
+-        self.last_sent_artwork_url = None
+-        self.last_sent_artist_artwork_url = None
+         self._published_item = None
