@@ -43,17 +43,25 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-889f9088.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.1 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-a4f3ed25.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.1 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized.</small></p>
       <section id="mac-player-preview" aria-labelledby="mac-preview-title">
-        <h2 id="mac-preview-title">Now playing and the local playlist</h2>
+        <h2 id="mac-preview-title">Playing from Music Assistant</h2>
+        <p>The Mac player now uses a softened version of the current album cover behind the Music Assistant track. At 530 points wide, the volume thumb sits 24–25 points above the footer. These native windows show generated artwork from a private test stream.</p>
+        <div class="mac-player-views">
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-album-dark-e4ed42fb.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-album-dark-e4ed42fb.png" alt="Dark Mac window playing Moss Circuit, with green and yellow album art softly blurred behind the track and the volume control above the footer."></a><figcaption>530 × 465 · Dark appearance</figcaption></figure>
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-album-light-87c59ce8.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-album-light-87c59ce8.png" alt="Wide light Mac window playing Moss Circuit, with its generated album cover, softened backdrop and playback controls."></a><figcaption>Wide playback · Light appearance</figcaption></figure>
+        </div>
+        <p><a href="/p/earph-progress/@files/Earph-Mac-album-mid-light-8d073071.png" target="_blank" rel="noopener">530-point light</a> · <a href="/p/earph-progress/@files/Earph-Mac-album-compact-dark-c580cf2d.png" target="_blank" rel="noopener">420-point dark</a> · <a href="/p/earph-progress/@files/Earph-Mac-album-compact-light-9551ee9e.png" target="_blank" rel="noopener">420-point light</a> · <a href="/p/earph-progress/@files/Earph-Mac-album-wide-dark-a94c763e.png" target="_blank" rel="noopener">900-point dark</a></p>
+        <details id="mac-local-playback"><summary>Local playback and playlist controls in the previous preview</summary>
         <p>The compact window shows volume in decibels beside the playback controls. Add and remove tracks below the playlist. Both windows show the signed player playing the same test album through a virtual output.</p>
         <div class="mac-player-views">
           <figure><a href="/p/earph-progress/@files/Earph-Mac-listener-light-c7ef317a.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-listener-light-c7ef317a.png" alt="Compact light window playing Night Ferry at −18 dB, with playback controls above the playlist and editing controls below."></a><figcaption>Compact playback · Light appearance</figcaption></figure>
           <figure><a href="/p/earph-progress/@files/Earph-Mac-listener-dark-a4faa28f.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-listener-dark-a4faa28f.png" alt="Wide dark window playing Night Ferry, with its album cover and playback controls beside the five-track playlist."></a><figcaption>Wide playback · Dark appearance</figcaption></figure>
         </div>
         <p><a href="/p/earph-progress/@files/Earph-Mac-listener-compact-dark-be94c885.png" target="_blank" rel="noopener">Compact dark</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-wide-light-3dd16131.png" target="_blank" rel="noopener">Wide light</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-selected-fb6d8f86.png" target="_blank" rel="noopener">Selecting a different track</a></p>
-        <details id="mac-connection-preview"><summary>Music Assistant playback and connection recovery</summary>
+        </details>
+        <details id="mac-connection-preview"><summary>Earlier server playback and recovery checks</summary>
           <p>A paired test server streamed Moss Circuit to a virtual Mac output. Earph shows its own −48 dB volume setting. Pause and Next control playback on the server. Mute silences this player.</p>
           <div class="connection-states">
             <figure><a href="/p/earph-progress/@files/Earph-Mac-server-compact-volume-3ac50a76.png" target="_blank" rel="noopener"><img class="connection-state-photo" src="@files/Earph-Mac-server-compact-volume-3ac50a76.png" alt="Compact native window playing Moss Circuit with the server transport and Earph volume at −48 dB."></a><figcaption>Playing from the test server</figcaption></figure>
@@ -103,6 +111,7 @@
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
         <summary>Earlier preview downloads</summary>
+        <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-889f9088.zip" download>Previous Mac playback controls preview</a> · Use paired server could temporarily dim during a status check.</small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-c19d5a56.zip" download>Previous Mac artwork and playlist preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3bed4231.zip" download>Previous Mac mixed-rate preview</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-ddb6ca51.zip" download>Superseded Mac mixed-rate preview</a> · Its dependency inventory omitted the Apple audio converter feature. The current ZIP corrects that entry and passed launch and seek checks.</small></p>
@@ -119,6 +128,7 @@
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-5c13aed3.zip" download>Playback report preview</a> · <a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-43f61f9a.zip" download>Previous native preview</a> · <a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-9682e6c8.zip" download>Earlier diagnostic preview</a></small></p>
         <p><small>In the <a href="/p/earph-progress/@files/Earph-Linux-x86_64-41226850.tar.gz" download>older Linux preview with moving controls</a>, press Stop once the window shows <strong>Playing</strong> if it missed the first press.</small></p>
       </details>
+      <p><strong>Switching to a paired server</strong> · In File → Music Assistant, Use paired server now stays available during routine status checks when the player is ready to switch. One click opens the confirmation. Confirm to switch to the saved server.</p>
       <p><strong>Music Assistant on Mac</strong> · Open <strong>File → Music Assistant…</strong>. The first time, enter the server’s IP, choose <strong>Pair with Music Assistant</strong>, then enter Earph’s six digits in the server’s player setup. Earph remembers the address. If an older version saved only the pairing, enter the IP once and choose <strong>Save server address</strong>.</p>
       <p><strong>If your output disappears</strong> · In the Music Assistant window, click <strong>Choose Output…</strong>, select an available device, then click <strong>Retry Connection</strong>.</p>
       <p><strong>If Keychain blocks a saved pairing</strong> · If the Keychain is locked, unlock it and choose <strong>Retry</strong>. If Earph asks for permission, choose <strong>Allow Keychain Access…</strong>, then <strong>Always Allow</strong> in the macOS prompt. Earph can then read the pairing and restore its saved server address.</p>
