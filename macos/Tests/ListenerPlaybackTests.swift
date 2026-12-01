@@ -131,11 +131,21 @@ struct ListenerPlaybackTests {
         NSApp.postEvent(try event(.leftMouseDown, at: start), atStart: true)
         guard let down = NSApp.nextEvent(matching: .leftMouseDown, until: .distantPast, inMode: .default, dequeue: true),
               down.windowNumber == window.windowNumber else { throw DraftError.invalid("Missing test-window mouseDown") }
+        // AppKit keeps the pointer's offset in the knob. The playing knob may move before mouseDown arrives.
+        let downX = slider.convert(down.locationInWindow, from: nil).x
+        let travel = max(1, bar.width - knob.width)
+        let knobCenter = bar.minX + knob.width / 2 + travel * slider.doubleValue
+        let grabOffset = drag ? knobCenter - downX : 0
+        guard abs(grabOffset) <= knob.width / 2 + 1 else { throw DraftError.invalid("The test missed the moving track thumb.") }
         NSApp.sendEvent(down)
         if timer?.isValid == true { throw DraftError.invalid("Native slider tracking ended before release.") }
-        let expected = UInt64(Double(total) * fraction)
-        // The submitted seek should land within two slider points. A playing track keeps advancing afterward.
-        let seekTolerance = UInt64(ceil(Double(total) * 2 / max(1, bar.width - knob.width)))
+        let released = slider.doubleValue
+        let landingError = abs((released - fraction) * travel - grabOffset)
+        guard landingError <= 2 else {
+            throw DraftError.invalid("Released track thumb missed its target by \(landingError) points (grab offset \(grabOffset)).")
+        }
+        // The receipt must match the position the native control actually submitted, to frame precision.
+        let expected = UInt64(Double(total) * released)
         func near(_ frames: UInt64?, tolerance: UInt64) -> Bool {
             guard let frames else { return false }
             return (frames > expected ? frames - expected : expected - frames) <= tolerance
@@ -147,7 +157,7 @@ struct ListenerPlaybackTests {
                 && near(current.state["playback"]["source_position_frames"].uint, tolerance: total / 9)
                 && current.root["receipts"].array.contains {
                     $0["method"].string == "transport.seek_entry" && $0["presentation"].string == "applied"
-                        && $0["command"]["entry_id"] == entry && near($0["command"]["position"]["pcm_frames"].uint, tolerance: seekTolerance)
+                        && $0["command"]["entry_id"] == entry && near($0["command"]["position"]["pcm_frames"].uint, tolerance: 1)
                 }
         }
         guard let position = PlaybackTimeline(after, display: store.displayedQueue)?.elapsed else {
