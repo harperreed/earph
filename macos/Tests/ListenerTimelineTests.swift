@@ -33,7 +33,7 @@ struct ListenerTimelineTests {
         precondition(PlaybackTimeline.seekCommand(at: 0.25, began: initial, current: refreshed) == LocalSeekUnit.pcmFrames.command(240_000))
         precondition(PlaybackTimeline.seekCommand(at: 0.25, began: initial, current: replaced) == nil)
         let timeline = PlaybackTimeline(initial)!
-        precondition(timeline.elapsed == "0:05" && timeline.duration == "0:20")
+        precondition(timeline.elapsed == "0:05" && timeline.remaining == "0:15" && timeline.duration == "0:20")
         precondition(timeline.fraction == 0.25 && timeline.elapsedLabel == "0:05")
         precondition(timeline.seekCommand(at: 0.25) == LocalSeekUnit.pcmFrames.command(240_000))
         precondition(timeline.seekCommand(at: 1) == LocalSeekUnit.pcmFrames.command(959_999))
@@ -44,7 +44,7 @@ struct ListenerTimelineTests {
         let paused = try PlaybackTimeline(observation(audibleID: nil, sourceFrame: 0, transport: "paused"))!
         precondition(paused.elapsed == "0:00")
         let preparing = try PlaybackTimeline(observation(audibleID: nil, transport: "preparing"))!
-        precondition(preparing.elapsed == nil)
+        precondition(preparing.elapsed == nil && preparing.remaining == nil)
         let boundary = try PlaybackTimeline(observation(audibleID: "previous"))!
         precondition(boundary.fraction == nil && boundary.elapsed == nil)
         let longMix = try PlaybackTimeline(observation(total: 3_723 * 48_000))!

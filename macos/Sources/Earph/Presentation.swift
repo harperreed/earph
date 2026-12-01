@@ -229,7 +229,7 @@ enum LocalSeekUnit {
 }
 
 enum ServerQueueCommand {
-    case play, pause, next, seek(UInt64)
+    case play, pause, previous, next, stop, seek(UInt64)
 }
 
 struct QueuePresentation: Sendable {
@@ -389,6 +389,8 @@ struct NativeSnapshot: Sendable {
         switch command {
         case .play: payload["command"] = .string("play")
         case .pause: payload["command"] = .string("pause")
+        case .previous: payload["command"] = .string("previous")
+        case .stop: payload["command"] = .string("stop")
         case .next: payload["command"] = .string("next")
         case .seek(let position):
             guard let maximum = offer["seek_max_ms"].uint, position <= maximum else { return nil }

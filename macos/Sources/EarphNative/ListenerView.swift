@@ -14,10 +14,17 @@ struct ListenerView: View {
 struct ListenerPanel: View {
     let actions: NativeActions
     var retainedQueue: QueuePresentation?
-    @Environment(\.openWindow) private var openWindow
+    @StateObject private var joinPresentation = ListenerJoinPresentation()
+    @State private var page: ListeningPage = .playlist
+    @State private var inspectorVisible = true
+    @State private var sidebarVisibility: NavigationSplitViewVisibility = .all
+    @State private var filter = ""
+    @State private var filterVisible = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    @State private var showOutput = false
+    private var outputPresentation: Binding<Bool> {
+        Binding(get: { store.listenerOutputPresented }, set: { store.listenerOutputPresented = $0 })
+    }
     @State private var showSignal = false
     @State private var showProfiles = false
 
@@ -46,119 +53,62 @@ struct ListenerPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let snapshot, snapshot.hasServerQueue {
-                GeometryReader { space in
-                    VStack(spacing: 16) {
-                        ViewThatFits(in: .vertical) {
-                            if space.size.height >= 360 {
-                                ListenerServerNowPlaying(snapshot: snapshot, featured: true,
-                                                         artworkSize: min(270, space.size.height - 242))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            ListenerServerNowPlaying(snapshot: snapshot, featured: false, artworkSize: 76)
-                        }
-                        if !snapshot.flag("connected"), !snapshot.flag("busy") {
-                            Button("Reconnect") { store.reconnect() }
-                        }
-                        transport.fixedSize(horizontal: false, vertical: true)
-                            .layoutPriority(1)
-                    }
-                    .padding(.horizontal, 22).padding(.vertical, 24)
-                    .frame(maxWidth: 570)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background {
-                        ListenerArtworkBackdrop(cover: snapshot.listenerServerCover, reduceTransparency: reduceTransparency,
-                                                contrast: contrast)
-                            .equatable().accessibilityHidden(true).allowsHitTesting(false)
-                    }
-                }
-            } else if !actions.flag("connected") && rows.isEmpty {
-                ContentUnavailableView {
-                    Label(snapshot == nil || actions.flag("busy") ? "Connecting to Earph…" : "Player disconnected",
-                          systemImage: "hifispeaker")
-                } actions: {
-                    if snapshot != nil && !actions.flag("busy") {
-                        Button("Reconnect") { store.reconnect() }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if queueReady && rows.isEmpty && state["source"] == .null && state["session_id"] == .null
-                        && state["error"] == .null && actions.value("output_recovery") == .null {
-                ContentUnavailableView {
-                    Label("Add music", systemImage: "music.note.list")
-                } description: {
-                    Text("Drop audio files or a folder here.")
-                } actions: {
-                    HStack(spacing: 8) {
-                        addFilesButton.buttonStyle(.borderedProminent)
-                        addFolderButton
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                GeometryReader { space in
-                    if space.size.width >= 740 {
-                        HSplitView {
-                            localPlayer(featured: space.size.height >= 360, height: space.size.height)
-                                .frame(minWidth: space.size.width * 0.52, maxWidth: .infinity, maxHeight: .infinity)
-                            playlist.frame(minWidth: 250, idealWidth: space.size.width * 0.36, maxWidth: space.size.width * 0.45)
-                        }
-                    } else {
+        GeometryReader { space in
+            VStack(alignment: .leading, spacing: 0) {
+                if space.size.width >= 740 {
+                    NavigationSplitView(columnVisibility: $sidebarVisibility) {
+                        sidebar
+                            .navigationSplitViewColumnWidth(min: 162, ideal: space.size.width >= 1100 ? 222 : 175, max: 232)
+                    } detail: {
                         VStack(spacing: 0) {
-                            localPlayer(featured: false, height: space.size.height)
+                            header(wide: space.size.width >= 1100)
+                                .popover(isPresented: outputPresentation, attachmentAnchor: .point(.leading)) {
+                                    ListenerOutputPicker(actions: actions)
+                                }
                             Divider()
-                            playlist
+                            HStack(spacing: 0) {
+                                listeningContent(compact: false, height: space.size.height)
+                                if inspectorVisible {
+                                    Divider()
+                                    ListenerInspector(actions: actions) {
+                                        if !rows.isEmpty && page == .playlist { nowPlaying(featured: true, artworkSize: space.size.width >= 1100 ? 232 : 174, inInspector: true) }
+                                    }
+                                    .frame(width: space.size.width >= 1100 ? 264 : 204)
+                                }
+                            }
                         }
-                    }
+                        // Let the controls share the title bar while the sidebar holds the window buttons.
+                        .ignoresSafeArea(.container, edges: sidebarVisibility == .detailOnly ? [] : .top)
+                    }.navigationSplitViewStyle(.balanced)
+                } else {
+                    VStack(spacing: 0) {
+                        compactHeader.padding(.leading, space.safeAreaInsets.top > 0 ? 74 : 0)
+                        if filterVisible && !joined { filterField.padding(.horizontal, 14).padding(.bottom, 6) }
+                        Divider()
+                        listeningContent(compact: true, height: space.size.height)
+                        Divider()
+                        musicAssistantRow.padding(.horizontal, 12).padding(.vertical, 6)
+                    }.ignoresSafeArea(.container, edges: .top)
                 }
+                notices
             }
-            Divider()
-            HStack(spacing: 12) {
-                Button { showOutput.toggle() } label: { Label("Output", systemImage: "hifispeaker") }
-                    .fixedSize()
-                    .accessibilityIdentifier("listener-output")
-                    .help(snapshot?.listenerOutputName ?? "Choose audio output")
-                    .popover(isPresented: $showOutput) { ListenerOutputPicker(actions: actions) }
-                if actions.flag("connected"), let output = snapshot?.listenerOutputName {
-                    ViewThatFits(in: .horizontal) {
-                        Text(output).font(.callout).foregroundStyle(.secondary)
-                            .lineLimit(1).fixedSize()
-                        Color.clear.frame(width: 0, height: 0)
-                    }
-                }
-                Spacer(minLength: 4)
-                let joined = snapshot?.hasServerQueue == true
-                ViewThatFits(in: .horizontal) {
-                    if !joined, let route = snapshot?.namedJoinOutput {
-                        Button("Join on \(route.name)") {
-                            store.requestListenerJoin(output: route)
-                            openWindow(id: "music-assistant")
-                        }.fixedSize().help("Join Music Assistant using \(route.name)")
-                    }
-                    Button {
-                        if !joined { store.requestListenerJoin() }
-                        openWindow(id: "music-assistant")
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            Text(joined ? "Music Assistant" : "Join Music Assistant").fixedSize()
-                            if joined { Image(systemName: "dot.radiowaves.left.and.right") }
-                            else { Text("Join").fixedSize() }
-                        }
-                    }
-                    .accessibilityLabel(joined ? "Music Assistant settings" : "Join Music Assistant")
-                    .help(joined ? "Music Assistant settings" : "Join Music Assistant")
-                }
-                .accessibilityIdentifier("listener-music-assistant")
-                Button("Profiles", systemImage: "slider.horizontal.3") { showProfiles = true }
-                    .fixedSize()
-                    .disabled(!actions.flag("control_edit_available"))
-                    .help("Listening profiles and correction filters")
-                    .sheet(isPresented: $showProfiles) { ListenerProfiles(store: store) }
-                Button { showSignal.toggle() } label: { Label("Signal", systemImage: "waveform.path") }
-                    .fixedSize()
-                    .popover(isPresented: $showSignal) { ListenerSignal(actions: actions) }
-            }.padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .frame(minWidth: 400, minHeight: 380)
+        .sheet(isPresented: $showProfiles) { ListenerProfiles(store: store) }
+        .background { ListenerMusicAssistant(store: store, presentation: joinPresentation) }
+        .onChange(of: store.listenerJoinRequest) { _, request in
+            if request != nil { sidebarVisibility = .all }
+        }
+        .onChange(of: snapshot?.hasServerQueue) { _, joined in
+            if joined == true { filterVisible = false; filter = "" }
+        }
+        .dropDestination(for: URL.self, isEnabled: snapshot?.hasServerQueue != true && actions.flag("queue_edit_available")) { urls, _ in
+            store.appendFiles(urls)
+        }
+    }
+
+    private var notices: some View {
+        VStack(alignment: .leading, spacing: 0) {
             if snapshot?.serverJoinPending == true {
                 Divider()
                 HStack(spacing: 8) {
@@ -172,7 +122,7 @@ struct ListenerPanel: View {
                         Label("Server playback unavailable", systemImage: "exclamationmark.triangle")
                             .fontWeight(.semibold)
                         Spacer(minLength: 6)
-                        Button("Review Connection") { openWindow(id: "music-assistant") }
+                        Button("Review Connection") { store.musicAssistantPresented = true }
                             .help("Open Music Assistant connection settings")
                     }
                     Text(actions.value("output_recovery").string ?? reason)
@@ -190,7 +140,7 @@ struct ListenerPanel: View {
                     Spacer()
                     Button("Check Pause") {
                         actions.send("reconcile", fields: ["request_id": pause["request_id"]])
-                    }.disabled(pause["in_flight"].bool)
+                    }.disabled(pause["in_flight"].bool).accessibilityIdentifier("listener-check-pause")
                 }.padding(.horizontal, 16).padding(.vertical, 8)
             }
             if let error = store.error ?? actions.value("action_error").string ?? actions.value("observation_error").string {
@@ -201,24 +151,56 @@ struct ListenerPanel: View {
                 }.padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
-        .frame(minWidth: 420, minHeight: 380)
-        .dropDestination(for: URL.self, isEnabled: snapshot?.hasServerQueue != true && actions.flag("queue_edit_available")) { urls, _ in
-            store.appendFiles(urls)
+    }
+
+    @ViewBuilder private func listeningContent(compact: Bool, height: CGFloat) -> some View {
+        if let snapshot, snapshot.hasServerQueue {
+            VStack(spacing: 14) {
+                GeometryReader { area in
+                    let featured = area.size.height >= 285
+                    let coverSize = min(340, area.size.width - 12, area.size.height - 140)
+                    ListenerServerNowPlaying(snapshot: snapshot, featured: featured, artworkSize: featured ? max(80, coverSize) : 62)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if !snapshot.flag("connected"), !snapshot.flag("busy") { Button("Reconnect") { store.reconnect() } }
+                if compact { compactTransport }
+            }
+            .padding(compact ? 14 : 28)
+            .frame(maxWidth: 600).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { ListenerArtworkBackdrop(cover: snapshot.listenerServerCover,
+                reduceTransparency: reduceTransparency, contrast: contrast).equatable().allowsHitTesting(false).accessibilityHidden(true) }
+        } else if !actions.flag("connected") && rows.isEmpty {
+            ContentUnavailableView {
+                Label(snapshot == nil || actions.flag("busy") ? "Connecting to Earph…" : "Player disconnected", systemImage: "hifispeaker")
+            } actions: {
+                if snapshot != nil && !actions.flag("busy") { Button("Reconnect") { store.reconnect() } }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if queueReady && rows.isEmpty && state["source"] == .null && state["session_id"] == .null
+                    && state["error"] == .null && actions.value("output_recovery") == .null {
+            ContentUnavailableView {
+                Label("Add music", systemImage: "music.note.list")
+            } description: { Text("Drop audio files or a folder here.") } actions: {
+                HStack { addFilesButton.buttonStyle(.borderedProminent); addFolderButton }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if compact {
+            VStack(spacing: 0) {
+                VStack(spacing: 7) {
+                    nowPlaying(featured: false, artworkSize: height < 460 ? 44 : 64)
+                    ListenerTimeline(store: store)
+                    compactTransport
+                }.padding(.horizontal, 16).padding(.vertical, 8)
+                Divider()
+                playlistContent(compact: true, filter: filter)
+            }
+        } else if page == .nowPlaying {
+            nowPlaying(featured: true, artworkSize: min(300, max(100, height - 275)))
+                .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            playlistContent(compact: false, filter: filter)
         }
     }
 
-    private func localPlayer(featured: Bool, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: featured ? 18 : 10) {
-            nowPlaying(featured: featured, artworkSize: featured ? min(300, height - 225) : 72)
-            ListenerTimeline(store: store)
-            transport
-        }
-        .frame(maxWidth: featured ? 450 : .infinity)
-        .padding(.horizontal, featured ? 28 : 18)
-        .padding(.vertical, featured ? 18 : 12)
-    }
-
-    private func nowPlaying(featured: Bool, artworkSize: CGFloat) -> some View {
+    private func nowPlaying(featured: Bool, artworkSize: CGFloat, inInspector: Bool = false) -> some View {
         let remoteTitle: String? = switch state["source"].string {
         case "http_flac": "Network stream"
         default: nil
@@ -230,11 +212,14 @@ struct ListenerPanel: View {
         let showArtwork = state["source"].string == "local_file" && activeID != nil
             && thumbnail["entry_id"].string == activeID
         let title = remoteTitle ?? track?.name ?? fallback
-        return ListenerRecordHeader(cover: showArtwork ? thumbnail : .null, featured: featured, size: artworkSize) {
-            Text(title).font(featured ? .largeTitle.weight(.semibold) : .title2.weight(.semibold))
+        return ListenerRecordHeader(cover: showArtwork ? thumbnail : .null, featured: featured, size: artworkSize, inInspector: inInspector) {
+            Text(title).font(featured && !inInspector ? .title3.weight(.semibold) : .headline)
                 .lineLimit(2).help(title)
             if let artist = track?.artist, !artist.isEmpty {
-                Text(artist).font(.title3).foregroundStyle(.secondary).lineLimit(1).help(artist)
+                Text(artist).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(artist)
+            }
+            if let album = track?.album, !album.isEmpty {
+                Text(album).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             if !actions.flag("connected") {
                 Text(snapshot == nil || actions.flag("busy") ? "Connecting…" : "Not connected")
@@ -248,70 +233,65 @@ struct ListenerPanel: View {
         }
     }
 
-    private var transport: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                playbackButtons.fixedSize()
-                Spacer(minLength: 8)
-                volumeButtons.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                playbackButtons
-                HStack { Spacer(minLength: 0); volumeButtons }
-            }
+    private var compactTransport: some View {
+        HStack(spacing: 8) {
+            playbackButtons
+            Spacer(minLength: 4)
+            volumeButtons
         }
     }
 
     private var volumeButtons: some View {
-        HStack(spacing: 8) {
-            if snapshot?.hasServerQueue == true { EarphMuteButton(actions: actions) }
-            PlaybackVolumeControl(store: store, showsLevel: true)
+        HStack(spacing: 3) {
+            EarphMuteButton(actions: actions).labelStyle(.iconOnly).buttonStyle(.borderless).accessibilityIdentifier("listener-mute")
+            PlaybackVolumeControl(store: store, showsLevel: true, inlineLevel: true)
         }
     }
 
     private var playbackButtons: some View {
-        HStack(spacing: 6) {
-            if let snapshot, snapshot.hasServerQueue {
-                let pause = state["transport"].string == "playing"
-                if snapshot.serverQueueCommand(pause ? .pause : .play) != nil {
-                    ServerPlaybackButton(snapshot: snapshot, pause: pause, submit: actions.sendServerCommand)
-                        .buttonStyle(.borderedProminent)
-                }
-                if let next = snapshot.serverQueueCommand(.next) {
-                    Button("Next track", systemImage: "forward.end.fill") { actions.sendServerCommand(next) }
-                        .labelStyle(.iconOnly).help("Next track on Music Assistant")
-                }
+        let joined = snapshot?.hasServerQueue == true
+        let paused = joined ? state["transport"].string == "playing" : pausedByButton
+        return ControlGroup {
+            Button("Previous track", systemImage: "backward.end.fill") {
+                if joined, let command = snapshot?.serverQueueCommand(.previous) { actions.sendServerCommand(command) }
+                else if !joined { skip(-1) }
+            }.disabled(joined ? snapshot?.serverQueueCommand(.previous) == nil : neighbor(-1) == nil)
+                .accessibilityIdentifier("listener-previous")
+            Button(paused ? "Pause" : "Play", systemImage: paused ? "pause.fill" : "play.fill") {
+                if joined, let command = snapshot?.serverQueueCommand(paused ? .pause : .play) { actions.sendServerCommand(command) }
+                else if !joined { playOrPause() }
+            }
+            .disabled(joined ? snapshot?.serverQueueCommand(paused ? .pause : .play) == nil : !canPlay)
+            .keyboardShortcut(.space, modifiers: []).accessibilityIdentifier("listener-play")
+            Button("Next track", systemImage: "forward.end.fill") {
+                if joined, let command = snapshot?.serverQueueCommand(.next) { actions.sendServerCommand(command) }
+                else if !joined { skip(1) }
+            }.disabled(joined ? snapshot?.serverQueueCommand(.next) == nil : neighbor(1) == nil)
+                .accessibilityIdentifier("listener-next")
+            if joined {
+                Button("Stop on server", systemImage: "stop.fill") {
+                    if let command = snapshot?.serverQueueCommand(.stop) { actions.sendServerCommand(command) }
+                }.disabled(snapshot?.serverQueueCommand(.stop) == nil)
+                    .accessibilityIdentifier("listener-server-stop")
             } else {
-                Button("Previous track", systemImage: "backward.end.fill") { skip(-1) }
-                    .labelStyle(.iconOnly).help("Previous track").disabled(neighbor(-1) == nil)
-                Button { playOrPause() } label: {
-                    Label(pausedByButton ? "Pause" : "Play", systemImage: pausedByButton ? "pause.fill" : "play.fill")
-                        .fontWeight(.semibold)
-                        .frame(minWidth: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .keyboardShortcut(.space, modifiers: []).disabled(!canPlay)
-                .accessibilityIdentifier("listener-play")
-                Button("Next track", systemImage: "forward.end.fill") { skip(1) }
-                    .labelStyle(.iconOnly).help("Next track").disabled(neighbor(1) == nil)
-                    .accessibilityIdentifier("listener-next")
+                Button("Stop", systemImage: "stop.fill") { stopSession() }
+                    .disabled(!canStopSession).accessibilityIdentifier("listener-stop")
             }
-            if actions.flag("attached"), state["session_id"] != .null || state["source"] != .null || actions.value("output_recovery") != .null {
-                Button(snapshot?.hasServerQueue == true ? "Leave" : "Stop") {
-                    guard actions.flag("connected"), state["owner_id"] != .null, let latest = store.snapshot,
-                          latest.flag("connected"), latest.state["owner_id"] == state["owner_id"],
-                          latest.state["session_id"] == state["session_id"], latest.state["source"] == state["source"] else {
-                        store.error = "The playing session changed. Check the current track and try again."
-                        return
-                    }
-                    actions.send("stop")
-                }
-                .disabled(!actions.flag("connected"))
-                .help(snapshot?.hasServerQueue == true ? "Leave the server session" : "Stop playback")
-                .accessibilityIdentifier("listener-stop")
-            }
+        }.labelStyle(.iconOnly).controlSize(.regular).fixedSize()
+    }
+
+    private var canStopSession: Bool {
+        actions.flag("connected") && (state["session_id"] != .null || state["source"] != .null || actions.value("output_recovery") != .null)
+    }
+
+    private func stopSession() {
+        guard canStopSession, state["owner_id"] != .null, let latest = store.snapshot,
+              latest.flag("connected"), latest.state["owner_id"] == state["owner_id"],
+              latest.state["session_id"] == state["session_id"], latest.state["source"] == state["source"] else {
+            store.error = "The playing session changed. Check the current track and try again."
+            return
         }
+        actions.send("stop")
     }
 
     private var addFilesButton: some View {
@@ -503,13 +483,13 @@ struct ListenerPanel: View {
     }
     private func playOrPause() {
         if pausedByButton { actions.command("control_edit", method: "sessions.pause") }
-        else if needsOutput { showOutput = true }
+        else if needsOutput { store.listenerOutputPresented = true }
         else { store.play(captured: snapshot) }
     }
     private func playTrack(_ id: String) {
         guard canStartTrack, rows.contains(where: { $0.id == id }) else { return }
         select(id)
-        if needsOutput { showOutput = true } else { store.play(captured: snapshot) }
+        if needsOutput { store.listenerOutputPresented = true } else { store.play(captured: snapshot) }
     }
     func neighbor(_ offset: Int) -> QueueRow? {
         let queue = rows
@@ -557,7 +537,7 @@ struct ListenerArtworkBackdrop: View, Equatable {
                         Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
                             .frame(width: space.size.width, height: space.size.height)
                             .clipped()
-                            .opacity(0.27)
+                            .opacity(0.44)
                     }
                 }
             }
@@ -589,7 +569,7 @@ private struct ListenerServerNowPlaying: View {
                 }
                 Text(status).font(.title2.weight(.semibold))
                 if connected && phase == "awaiting_stream" {
-                    Text("Connected to Music Assistant").foregroundStyle(.secondary)
+                    Text("Select Earph in Music Assistant and play a track.").foregroundStyle(.secondary)
                 }
             }
             .multilineTextAlignment(.center)
@@ -604,7 +584,7 @@ private struct ListenerServerNowPlaying: View {
         return VStack(spacing: 16) {
             ListenerRecordHeader(cover: snapshot.listenerServerCover, featured: featured, size: artworkSize) {
                 Text(title)
-                    .font(featured ? .largeTitle.weight(.semibold) : .title2.weight(.semibold)).lineLimit(2)
+                    .font(.title2.weight(.semibold)).lineLimit(2)
                     .help(title)
                 if let artist = track["artist"].string { Text(artist).lineLimit(1).help(artist) }
                 if let album = track["album"].string {
@@ -635,16 +615,18 @@ private struct ListenerRecordHeader<Details: View>: View {
     let cover: JSONValue
     let featured: Bool
     let size: CGFloat
+    var inInspector = false
     @ViewBuilder let details: () -> Details
 
     var body: some View {
-        let layout = featured ? AnyLayout(VStackLayout(alignment: .center, spacing: 16))
+        let centered = featured && !inInspector
+        let layout = featured ? AnyLayout(VStackLayout(alignment: centered ? .center : .leading, spacing: inInspector ? 10 : 16))
                               : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
         layout {
             ListenerArtwork(thumbnail: cover, size: size).equatable()
-            VStack(alignment: featured ? .center : .leading, spacing: 4, content: details)
-                .multilineTextAlignment(featured ? .center : .leading)
-                .frame(maxWidth: .infinity, alignment: featured ? .center : .leading)
+            VStack(alignment: centered ? .center : .leading, spacing: 4, content: details)
+                .multilineTextAlignment(centered ? .center : .leading)
+                .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
         }
     }
 }
@@ -711,10 +693,7 @@ struct ListenerOutputPicker: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(outputs, id: \.identity) { device in
-                            let output = snapshot?.state["output"]
-                            let current = output?["backend"].string == "core_audio" && output?["route"].string == "system"
-                                && output?["volume_mode"].string == "software" && device.matches(endpoint: output?["endpoint"].string)
-                                && snapshot?.state["output_consented"].bool == true
+                            let current = snapshot?.isSelectedListenerOutput(device) == true
                             let row = HStack {
                                 Text(device.name).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 8)
@@ -741,5 +720,244 @@ struct ListenerOutputPicker: View {
             scannedOwner = owner
         }
         .onDisappear { scannedOwner = nil }
+    }
+}
+
+private enum ListeningPage: String, CaseIterable {
+    case nowPlaying = "Now Playing"
+    case playlist = "Playlist"
+}
+
+extension NativeSnapshot {
+    var listenerConnectionLabel: String {
+        guard flag("connected") else { return "Disconnected" }
+        switch state["sendspin_playback"]["phase"].string {
+        case "awaiting_stream": return "Waiting for music"
+        case "streaming": return state["muted"].bool ? "Muted in Earph" : "Streaming"
+        case "reconnecting": return "Reconnecting…"
+        case "closed": return "Connection closed"
+        default: return hasServerQueue || serverJoinPending ? "Joining…" : "Ready"
+        }
+    }
+}
+
+private extension ListenerPanel {
+    var joined: Bool { snapshot?.hasServerQueue == true }
+
+    var sidebar: some View {
+        VStack(spacing: 0) {
+            List(selection: Binding<ListeningPage?>(
+                get: { joined ? .nowPlaying : page }, set: { if let choice = $0 { page = choice } }
+            )) {
+                Section("Listen") {
+                    Label("Now Playing", systemImage: "play.circle").tag(ListeningPage.nowPlaying)
+                    if !joined {
+                        Label("Playlist", systemImage: "music.note.list").badge(rows.count).tag(ListeningPage.playlist)
+                    }
+                }
+                Section("Sources") {
+                    HStack {
+                        Label("This Mac", systemImage: "laptopcomputer")
+                        Spacer(minLength: 4)
+                        if state["source"].string == "local_file", state["transport"].string == "playing" {
+                            Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel("Playing")
+                        }
+                    }
+                    musicAssistantRow
+                }
+                Section {
+                    ForEach(snapshot?.listenerOutputs ?? [], id: \.identity) { device in
+                        let selected = snapshot?.isSelectedListenerOutput(device) == true
+                        let row = HStack {
+                            Label(device.name, systemImage: "hifispeaker").lineLimit(1)
+                            Spacer(minLength: 4)
+                            if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                        }.contentShape(Rectangle())
+                        if selected {
+                            row.accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
+                        } else {
+                            Button { actions.chooseListenerOutput(device) } label: { row }
+                                .buttonStyle(.plain).disabled(!actions.flag("control_edit_available"))
+                                .help(device.name).accessibilityIdentifier("listener-device-" + device.id)
+                        }
+                    }
+                    if snapshot?.listenerOutputs.isEmpty != false { Text(snapshot?.listenerOutputName ?? "No outputs listed").font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                } header: {
+                    HStack {
+                        Button("Output") { store.listenerOutputPresented.toggle() }
+                            .buttonStyle(.plain).accessibilityIdentifier("listener-output")
+                            .help("Choose audio output")
+                        Spacer()
+                        Button("Refresh outputs", systemImage: "arrow.clockwise") { actions.discoverListenerOutputs() }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                            .disabled(snapshot?.canDiscoverListenerOutputs != true)
+                    }
+                }
+                Section("Processing") {
+                    Button { showProfiles = true } label: {
+                        HStack {
+                            Label("Profiles", systemImage: "slider.horizontal.3")
+                            Spacer(minLength: 2)
+                            Text(state["configured_profile"]["id"].string ?? "None")
+                                .foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }.buttonStyle(.plain).disabled(!actions.flag("control_edit_available"))
+                        .accessibilityIdentifier("listener-profiles")
+                }
+            }
+            .listStyle(.sidebar)
+            HStack(spacing: 6) {
+                Image(systemName: actions.flag("connected") ? "circle.fill" : "circle")
+                    .font(.system(size: 7)).foregroundStyle(actions.flag("connected") ? Color.green : Color.secondary)
+                Text(actions.flag("connected") ? "Engine running" : "Engine disconnected").font(.caption)
+                Spacer()
+            }.foregroundStyle(.secondary).padding(12)
+        }
+    }
+
+    var outputButton: some View {
+        Button { store.listenerOutputPresented.toggle() } label: {
+            Label(snapshot?.listenerOutputName ?? "Choose Output…", systemImage: "hifispeaker")
+                .lineLimit(1).truncationMode(.middle)
+        }.accessibilityLabel("Output").accessibilityIdentifier("listener-output")
+            .help(snapshot?.listenerOutputName ?? "Choose audio output")
+            .popover(isPresented: outputPresentation) { ListenerOutputPicker(actions: actions) }
+    }
+
+    var musicAssistantRow: some View {
+        ListenerJoinSourceRow(actions: actions, presentation: joinPresentation, leave: stopSession)
+    }
+
+    var compactHeader: some View {
+        HStack(spacing: 10) {
+            outputButton
+            Spacer(minLength: 4)
+            if !joined && !rows.isEmpty {
+                Button("Filter playlist", systemImage: "line.3.horizontal.decrease.circle") {
+                    filterVisible.toggle()
+                    if !filterVisible { filter = "" }
+                }.labelStyle(.iconOnly)
+            }
+            Button("Profiles", systemImage: "slider.horizontal.3") { showProfiles = true }
+                .labelStyle(.iconOnly).disabled(!actions.flag("control_edit_available"))
+                .accessibilityIdentifier("listener-profiles")
+            Button("Signal", systemImage: "waveform.path") { showSignal.toggle() }
+                .accessibilityIdentifier("listener-signal")
+                .popover(isPresented: $showSignal) { ListenerSignal(actions: actions) }
+        }.buttonStyle(.borderless).padding(.horizontal, 14).frame(height: 32)
+    }
+
+    func header(wide: Bool) -> some View {
+        HStack(spacing: wide ? 14 : 8) {
+            if wide {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(joined ? "Now Playing" : page.rawValue).font(.headline)
+                    Text(joined ? "Music Assistant" : "\(rows.count) tracks")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.fixedSize()
+            }
+            playbackButtons
+            if filterVisible && !joined && !wide {
+                filterField
+            } else {
+                trackWell(wide: wide)
+            }
+            volumeButtons.fixedSize()
+            if !joined && page == .playlist {
+                if wide { filterField.frame(width: 110) }
+                else {
+                    Button("Filter playlist", systemImage: "line.3.horizontal.decrease.circle") {
+                        filterVisible.toggle()
+                        if !filterVisible { filter = "" }
+                    }.labelStyle(.iconOnly)
+                }
+            }
+            Button("Show or hide inspector", systemImage: "sidebar.right") { inspectorVisible.toggle() }
+                .labelStyle(.iconOnly).accessibilityValue(inspectorVisible ? "Shown" : "Hidden")
+                .accessibilityIdentifier("listener-inspector-toggle")
+        }
+        .buttonStyle(.borderless).padding(.horizontal, wide ? 15 : 10).frame(height: 53)
+    }
+
+    var filterField: some View {
+        TextField("Filter", text: $filter).textFieldStyle(.roundedBorder).accessibilityLabel("Filter playlist")
+            .accessibilityIdentifier("listener-filter")
+    }
+
+    var currentFormat: String? {
+        let format: JSONValue
+        let kind: String
+        if joined {
+            guard snapshot?.listenerServerStreaming == true else { return nil }
+            format = state["sendspin_playback"]["received_format"]["format"]
+            kind = "Server"
+        } else {
+            guard let activeID, let entry = display?.queue["entries"].array.first(where: { $0["id"].string == activeID }),
+                  let path = entry["path"].string else { return nil }
+            format = entry["status"]["format"]
+            kind = URL(fileURLWithPath: path).pathExtension.uppercased()
+        }
+        guard let rate = format["sample_rate_hz"].uint, rate > 0 else { return nil }
+        let bits: String
+        switch format["representation"].string {
+        case "signed16": bits = "16"
+        case "signed24": bits = "24"
+        case "signed32": bits = "32"
+        case "float32": bits = "F32"
+        case "float64": bits = "F64"
+        default: return nil
+        }
+        return "\(kind) \(bits)/\((Double(rate) / 1000).formatted())"
+    }
+
+    func trackWell(wide: Bool) -> some View {
+        let row = rows.first { $0.id == (activeID ?? selection) }
+        let remote = snapshot?.listenerServerStreaming == true ? state["sendspin_now_playing"] : JSONValue.null
+        let trackTitle = joined ? remote["title"].string : row?.name
+        let title = store.listenerJoinRequest != nil ? (joinPresentation.status ?? "Joining Music Assistant…") :
+            (joined && snapshot?.listenerServerStreaming != true ? snapshot?.listenerConnectionLabel : trackTitle) ?? "Not playing"
+        let cover = joined ? snapshot?.listenerServerCover ?? .null :
+            (activeID != nil && display?.cover["entry_id"].string == activeID ? display?.cover ?? .null : .null)
+        let artist = joined ? remote["artist"].string : row?.artist
+        let album = joined ? remote["album"].string : row?.album
+        let subtitle = [artist, album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
+        let timeline = joined ? nil : PlaybackTimeline(snapshot, display: display)
+        let elapsed = joined ? remote["position_ms"].uint.map { playbackClock($0 / 1000) } : timeline?.elapsed
+        let remaining: String?
+        if joined, let duration = remote["duration_ms"].uint, let position = remote["position_ms"].uint {
+            remaining = playbackClock((duration - min(duration, position)) / 1000)
+        } else {
+            remaining = timeline?.remaining
+        }
+        return HStack(spacing: 7) {
+            ListenerArtwork(thumbnail: cover, size: 30).equatable()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.callout.weight(.semibold)).lineLimit(1)
+                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if joined {
+                    if let ms = remote["position_ms"].uint, let duration = remote["duration_ms"].uint, duration > 0 {
+                        ProgressView(value: Double(min(duration,ms)), total: Double(duration)).controlSize(.mini)
+                    }
+                } else {
+                    ListenerTimeline(store: store, inToolbar: true)
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    if let elapsed { Text(elapsed).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                    if let format = currentFormat {
+                        Text(format).font(.caption2.weight(.medium)).monospacedDigit()
+                            .padding(.horizontal, 4).padding(.vertical, 2)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 3))
+                    }
+                    if wide, let remaining {
+                        Text("−" + remaining).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }.fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+        }.padding(.horizontal, 6).padding(.vertical, 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
     }
 }

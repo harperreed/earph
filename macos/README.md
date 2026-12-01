@@ -9,12 +9,12 @@ On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac*
 This preview is ad-hoc signed and unnotarized. [Music Assistant playback](../docs/evidence/desktop/macos-opaque-album-backdrop-20261201/server-volume-530-dark.png) · [Preview checks](../docs/evidence/desktop/macos-one-join-20261201/verification.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
-Open **Output** to choose another device. Choosing it gives Earph permission to play there.
+Choose a device under **Output** in the sidebar. In a narrow window, use the output picker at the top. You can also use **File → Choose Output…**. Selecting the device approves it for playback.
 Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
-At the default window size, the current track and cover sit beside the playlist. Narrow the window to move the playlist below the controls.
+The default window shows the playlist between the sidebar and the artwork and signal inspector. Use the inspector button to give the playlist more room. Filter the list to find a track. A narrow window shows titles and artists below the transport.
 The Volume slider shows Earph’s gain in decibels. Drag it to preview the level and release to apply it.
 If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
-Open **Signal** to follow **Input → Processing → Output**. Each processing step appears in order.
+In the inspector, follow **Input → Processing → Output**. In a narrow window, click **Signal**. Each processing step appears in order.
 For Music Assistant, Input shows the format Earph receives. Output names the selected device.
 Expand **Technical details** for the original recording and device formats when available.
 

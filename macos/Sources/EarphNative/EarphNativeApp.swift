@@ -9,45 +9,17 @@ struct EarphNativeApp: App {
     @NSApplicationDelegateAdaptor(ListenerApplicationDelegate.self) private var delegate
     var body: some Scene {
         Window("Earph Native", id: "listener") {
-            ListenerView(store: delegate.store).frame(minWidth: 420, minHeight: 380)
+            ListenerView(store: delegate.store).frame(minWidth: 400, minHeight: 380)
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 900, height: 580)
         .commands { ListenerCommands(store: delegate.store) }
-        Window("Music Assistant", id: "music-assistant") {
-            ListenerMusicAssistant(store: delegate.store).frame(minWidth: 410, minHeight: 340)
-        }
-        .defaultLaunchBehavior(.suppressed)
-        .defaultSize(width: 540, height: 420)
         Window("Diagnostic Report", id: "diagnostics") {
             ListenerDiagnostics(store: delegate.store)
                 .frame(minWidth: 580, minHeight: 440)
         }
         .defaultLaunchBehavior(.suppressed)
         .defaultSize(width: 760, height: 640)
-    }
-}
-
-private struct ListenerMusicAssistant: View {
-    @ObservedObject var store: ControllerStore
-    @Environment(\.dismissWindow) private var dismissWindow
-    @State private var choosingOutput = false
-    var body: some View {
-        let actions = NativeActions(store: store, snapshot: store.snapshot)
-        Form {
-            PairedServerSetup(store: store, actions: actions, outputSelection: AnyView(
-                LabeledContent("Output") {
-                    if let name = store.snapshot?.listenerOutputName {
-                        Text(name).lineLimit(1).truncationMode(.middle).help(name)
-                    }
-                    Button("Choose Output…") { choosingOutput = true }
-                        .popover(isPresented: $choosingOutput) { ListenerOutputPicker(actions: actions) }
-                }
-            ), listenerJoin: true, onJoined: { dismissWindow(id: "music-assistant") })
-            if let error = store.error ?? store.value("action_error").string,
-               error != store.value("paired_setup")["read_error"].string {
-                Label(error, systemImage: "exclamationmark.triangle").textSelection(.enabled)
-            }
-        }.formStyle(.grouped)
     }
 }
 
@@ -78,14 +50,21 @@ private struct ListenerCommands: Commands {
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(!store.flag("queue_edit_available") || store.snapshot?.hasServerQueue == true)
             Divider()
+            Button("Choose Output…") {
+                openWindow(id: "listener")
+                store.listenerOutputPresented = true
+            }
             if store.snapshot?.hasServerQueue != true {
                 let route = store.snapshot?.namedJoinOutput
                 Button(route.map { "Join Music Assistant on " + $0.name } ?? "Join Music Assistant") {
                     store.requestListenerJoin(output: route)
-                    openWindow(id: "music-assistant")
+                    openWindow(id: "listener")
                 }
             }
-            Button("Music Assistant Settings…") { openWindow(id: "music-assistant") }
+            Button("Music Assistant Settings…") {
+                store.musicAssistantPresented = true
+                openWindow(id: "listener")
+            }
             Button("Export Diagnostic Report…") { openWindow(id: "diagnostics") }
         }
     }

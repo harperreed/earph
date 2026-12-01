@@ -10,6 +10,8 @@ final class ControllerStore: ObservableObject {
     @Published private(set) var snapshot: NativeSnapshot?
     @Published var error: String?
     private(set) var listenerJoinOutput: ListenerJoinOutputApproval?
+    @Published var musicAssistantPresented = false
+    @Published var listenerOutputPresented = false
     @Published private(set) var listenerJoinRequest: UUID? {
         didSet { if listenerJoinRequest == nil { listenerJoinOutput = nil } }
     }

@@ -50,6 +50,7 @@ struct PlaybackTimeline {
         return usesSourcePosition ? "Source " + elapsed : elapsed
     }
     var duration: String { time(total) }
+    var remaining: String? { position.map { time(total - $0) } }
 
     func time(at fraction: Double) -> String? { frame(at: fraction).map(time) }
     func seekCommand(at fraction: Double) -> JSONValue? { frame(at: fraction).map(LocalSeekUnit.pcmFrames.command) }

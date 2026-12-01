@@ -5,25 +5,26 @@ import SwiftUI
 
 struct ListenerTimeline: View {
     @ObservedObject var store: ControllerStore
+    var inToolbar = false
     @State private var draft: Double?
 
     var body: some View {
         let timeline = PlaybackTimeline(store.snapshot, display: store.displayedQueue)
         let preview = draft.flatMap { timeline?.time(at: $0) }
         VStack(spacing: 2) {
-            TimelineSlider(store: store, position: draft ?? timeline?.fraction ?? 0,
+            TimelineSlider(store: store, compact: inToolbar, position: draft ?? timeline?.fraction ?? 0,
                            available: store.snapshot?.localSeekUnit == .pcmFrames
                                && timeline != nil && store.flag("control_edit_available"),
                            valueDescription: preview ?? timeline?.elapsedLabel ?? "Position unavailable",
                            preview: { draft = $0 })
                 .frame(maxWidth: .infinity)
             // Clock text can change width during a drag. Keep it off the slider's horizontal axis.
-            HStack {
+            if !inToolbar { HStack {
                 Text(preview ?? timeline?.elapsedLabel ?? "–:––")
                     .help(timeline?.usesSourcePosition == true ? "Position read from the track. This output does not report audible time." : "Playback position")
                 Spacer()
                 Text(timeline?.duration ?? "–:––")
-            }
+            } }
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
@@ -32,6 +33,7 @@ struct ListenerTimeline: View {
 
 private struct TimelineSlider: NSViewRepresentable {
     let store: ControllerStore
+    let compact: Bool
     let position: Double
     let available: Bool
     let valueDescription: String
@@ -50,6 +52,7 @@ private struct TimelineSlider: NSViewRepresentable {
     }
 
     func updateNSView(_ slider: TrackPositionSlider, context: Context) {
+        slider.controlSize = compact ? .mini : .regular
         slider.store = store
         slider.preview = preview
         slider.setAccessibilityValueDescription(valueDescription)

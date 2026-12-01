@@ -33,6 +33,13 @@ extension NativeSnapshot {
         return listenerOutputs.first { $0.matches(endpoint: endpoint) }?.name ?? endpoint
     }
 
+    func isSelectedListenerOutput(_ device: ListenerOutput) -> Bool {
+        let output = state["output"]
+        return state["output_consented"].bool && output["backend"].string == "core_audio"
+            && output["route"].string == "system" && output["volume_mode"].string == "software"
+            && device.matches(endpoint: output["endpoint"].string)
+    }
+
     var listenerOutputs: [ListenerOutput] {
         let inventory = listenerInventory
         guard inventory["kind"].string == "list", let owner = state["owner_id"].string else { return [] }

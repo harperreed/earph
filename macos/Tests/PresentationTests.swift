@@ -315,6 +315,11 @@ struct PresentationTests {
         let active = try snapshot()
         let next = active.serverQueueCommand(.next)
         precondition(next == .object(["method": .string("sources.sendspin.command"), "command": .string("next")]))
+        let transport = try snapshot(commands: #"["previous","stop"]"#)
+        for (command, name) in [(ServerQueueCommand.previous, "previous"), (.stop, "stop")] {
+            precondition(transport.serverQueueCommand(command) == .object(["method": .string("sources.sendspin.command"), "command": .string(name)]))
+            precondition(active.serverQueueCommand(command) == nil)
+        }
         let seek = active.serverQueueCommand(.seek(12000))
         precondition(seek == .object(["method": .string("sources.sendspin.command"), "command": .string("seek"), "position_ms": .uint(12000)]))
         precondition(active.action("control_edit", fields: ["command": seek!])["basis_token"] == .string("current-session"))
