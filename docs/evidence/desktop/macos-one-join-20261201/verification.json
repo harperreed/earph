@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-01T05:26:43.703104+00:00",
+  "product_commit": "f7b65ec0d23efa52105ed36f86a6333e4392c424",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61274195,
+    "sha256": "3d8db018fc60fcb8da68371d2d0298dd24b9f710d4f8f85c997c61117139f535",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-3d8db018.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "821f996dbcf7142e9be5b6e7bbc80e185b402fb3ac0374ee89dd0fc6c9e30770",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "13645616b27e72e6a2760572814881b930d541ffd4b14766ae2c4fc331b2acbd",
+      "earph-native": "a96696cacaf33a6e16c7e63f59c2f7a3b37bc03752eed01a3750ca3a979061bd"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "paired_form": [
+      "PASS empty private Keychain offered pairing and canceling first-time Join kept the player idle",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS one click during a background read opened the switch, a changed revision did not switch the owner, and confirming after 65 more observations used the saved pairing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS one Join resumed after Keychain unlock, waited for output selection and canceled cleanly",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "f7b65ec0d23efa52105ed36f86a6333e4392c424",
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870"
+    },
+    "one_click_join": {
+      "baseline": "The native window from 82db822b showed Music Assistant without the Join action. The locked private Keychain also lacked the new Join flow.",
+      "method": "A test-owned window compiled the production listening panel and Music Assistant form with the frozen bridge. It used the Engine, CLI and credential helper from the extracted signed archive. Each case generated an isolated pairing with a private host-only Sendspin sender, saved its numeric address, and started with an idle, unconfigured player. A real mouse event clicked the displayed Join control once.",
+      "signal": "An independent stereo loopback recorder captured the sender's signed 16-bit complementary-channel pattern at 48 kHz. In the audible case more than 98% of active frames had opposite channel signs. Both retained-mute cases recorded all zeros while the authenticated source was streaming.",
+      "scope": "The audible and prior-mute cases selected and approved the virtual output before joining. The cold case launched with a saved device and no current consent. Its named Join button renewed consent for that device. The prior-mute setting was seeded through the production settings method.",
+      "cases": [
+        {
+          "mode": "audible",
+          "clicks": 1,
+          "authenticated": true,
+          "virtual_only": true,
+          "sample_rate_hz": 48000,
+          "frames": 527872,
+          "active_frames": 436753,
+          "peak": 0.00396728515625,
+          "selected_gain_db": -48.0,
+          "previous_mute_restored": false,
+          "named_route_consent": false,
+          "owner_closed": true,
+          "input_callback_gaps": 0,
+          "input_callback_overlaps": 0,
+          "output_callback_gaps": 0,
+          "output_callback_overlaps": 0,
+          "recorder_overruns": 0
+        },
+        {
+          "mode": "muted",
+          "clicks": 1,
+          "authenticated": true,
+          "virtual_only": true,
+          "sample_rate_hz": 48000,
+          "frames": 527360,
+          "active_frames": 0,
+          "peak": 0.0,
+          "selected_gain_db": -48.0,
+          "previous_mute_restored": true,
+          "named_route_consent": false,
+          "owner_closed": true,
+          "input_callback_gaps": 0,
+          "input_callback_overlaps": 0,
+          "output_callback_gaps": 0,
+          "output_callback_overlaps": 0,
+          "recorder_overruns": 0
+        },
+        {
+          "mode": "cold",
+          "clicks": 1,
+          "authenticated": true,
+          "virtual_only": true,
+          "sample_rate_hz": 48000,
+          "frames": 527360,
+          "active_frames": 0,
+          "peak": 0.0,
+          "selected_gain_db": -40.0,
+          "previous_mute_restored": true,
+          "named_route_consent": true,
+          "owner_closed": true,
+          "input_callback_gaps": 0,
+          "input_callback_overlaps": 0,
+          "output_callback_gaps": 0,
+          "output_callback_overlaps": 0,
+          "recorder_overruns": 0
+        }
+      ]
+    },
+    "macos_scope": "The full canonical native listener check ran successfully. The signed recipient also passed its LaunchServices, playback and pairing checks.",
+    "linux": {
+      "command": "scripts/check --skip-installer-interruptions",
+      "exit_code": 0,
+      "scope": "Skipped two installer interruption tests that sweep processes on the shared desktop."
+    }
+  }
+}
