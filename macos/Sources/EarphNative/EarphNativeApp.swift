@@ -79,8 +79,9 @@ private struct ListenerCommands: Commands {
                 .disabled(!store.flag("queue_edit_available") || store.snapshot?.hasServerQueue == true)
             Divider()
             if store.snapshot?.hasServerQueue != true {
-                Button("Join Music Assistant") {
-                    store.requestListenerJoin()
+                let route = store.snapshot?.namedJoinOutput
+                Button(route.map { "Join Music Assistant on " + $0.name } ?? "Join Music Assistant") {
+                    store.requestListenerJoin(output: route)
                     openWindow(id: "music-assistant")
                 }
             }

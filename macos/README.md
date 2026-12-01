@@ -24,7 +24,7 @@ After an app update, macOS may ask you to approve the new credential helper. If 
 
 For first-time setup, enter the Music Assistant server’s IP. For a custom Sendspin port use `IP:port`, or `[IPv6]:port`. Earph supplies the default port (8927) and path. Choose **Pair with Music Assistant** and enter Earph’s one-time code in Music Assistant’s player setup. Earph remembers the address when pairing succeeds. If an earlier build saved only the identity, enter the IP once and choose **Save server address**. If you removed Earph from the Music Assistant player list, reconnect with the saved pairing first. Music Assistant can recreate the player. If Music Assistant also forgot the pairing, open **More options → Pair again with this server** for a fresh code.
 
-Join uses your saved pairing and the approved output. If switching would stop a local track, Earph asks first.
+Join uses your saved pairing and the approved output. After relaunch, **Join on Vestri**, for example, also confirms that device for this session. If switching would stop a local track, Earph asks first.
 If your saved DAC is missing or the output needs approval, choose the connected device you want. Join then continues.
 Earph keeps the output silent while connecting. When it is ready, music plays at the selected level unless you or the server chose mute or silence.
 Select Earph as a player in Music Assistant and play a track.

@@ -241,6 +241,26 @@ struct QueuePresentation: Sendable {
     let cover: JSONValue
 }
 
+struct ListenerJoinOutputApproval {
+    let name: String
+    let runtime: String
+    let owner: String
+    let output: JSONValue
+    let policy: JSONValue
+    let localPolicy: JSONValue
+    let deviceEpoch: JSONValue
+
+    func matches(_ snapshot: NativeSnapshot) -> Bool {
+        let state = snapshot.state
+        return snapshot.flag("connected") && snapshot.root["runtime"].string == runtime
+            && state["owner_id"].string == owner && state["device_epoch"] == deviceEpoch
+            && state["output"].encoded().utf8.elementsEqual(output.encoded().utf8)
+            && state["volume_policy"] == policy && state["local_volume_policy"] == localPolicy
+            && state["session_id"] == .null && state["source"] == .null && state["error"] == .null
+            && ["idle", "paused"].contains(state["transport"].string ?? "")
+    }
+}
+
 struct NativeSnapshot: Sendable {
     let root: JSONValue
     init(json: String) throws {

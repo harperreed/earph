@@ -204,12 +204,22 @@ struct ListenerActionsTests {
             state.merge(edits) { _, new in new }
             let rows = devices.map { uid in JSONValue.object(["endpoint": .string(uid), "selection": .object([
                 "backend": .string("core_audio"), "endpoint": .string(uid)])]) }
-            return try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(state),
+            return try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(state), "runtime": .string("/private/test"),
                 "flags": .object(["connected": .bool(true), "control_edit_available": .bool(true)]),
                 "capabilities": .object(["devices": .object(["backends": .array([.string("core_audio")])])]),
                 "discovery": .object(["owner_id": .string("owner"), "backend": .string("core_audio"),
                     "observation": .object(["kind": .string("list"), "complete": .bool(complete), "devices": .array(rows)])])]).encoded())
         }
+        let savedRoute: JSONValue = .object(["endpoint": .string("Vestri"), "backend": .string("core_audio"),
+            "route": .string("system"), "volume_mode": .string("software"), "fidelity": .string("compatible_conversion")])
+        let saved = try snapshot(["Vestri"], edits: ["output": savedRoute])
+        let unplugged = try snapshot(["headset"], edits: ["output": savedRoute])
+        let duplicate = try snapshot(["Vestri", "Vestri"], edits: ["output": savedRoute])
+        let faulted = try snapshot(["Vestri"], edits: ["output": savedRoute, "error": .string("OUTPUT_FAULT")])
+        try require(saved.namedJoinOutput?.name == "Vestri" && saved.namedJoinOutput?.matches(saved) == true,
+                    "Join may name the saved device when the current inventory confirms it.")
+        try require(unplugged.namedJoinOutput == nil && duplicate.namedJoinOutput == nil && faulted.namedJoinOutput == nil,
+                    "A missing, ambiguous or faulted route requires an output choice.")
         let devices = try snapshot(["speakers", "headset"])
         try require(devices.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { $0.id == "speakers" })?.id == "headset",
                     "Follow the default output, even if speakers are listed first.")

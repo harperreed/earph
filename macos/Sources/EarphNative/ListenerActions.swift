@@ -45,6 +45,21 @@ extension NativeSnapshot {
         }
     }
 
+    var namedJoinOutput: ListenerJoinOutputApproval? {
+        let output = state["output"]
+        guard !state["output_consented"].bool, output["backend"].string == "core_audio",
+              output["route"].string == "system", output["volume_mode"].string == "software",
+              output["fidelity"].string == "compatible_conversion", listenerInventory["complete"].bool,
+              let runtime = root["runtime"].string, let owner = state["owner_id"].string else { return nil }
+        let devices = listenerOutputs
+        guard let device = devices.first(where: { $0.matches(endpoint: output["endpoint"].string) }),
+              devices.filter({ $0.name == device.name }).count == 1 else { return nil }
+        let approval = ListenerJoinOutputApproval(name: device.name, runtime: runtime, owner: owner,
+            output: output, policy: state["volume_policy"], localPolicy: state["local_volume_policy"],
+            deviceEpoch: state["device_epoch"])
+        return approval.matches(self) ? approval : nil
+    }
+
     var canSetInitialListenerOutput: Bool {
         state["output"] == .null && state["session_id"] == .null && state["source"] == .null
             && state["muted"].bool && ["idle", "paused"].contains(state["transport"].string ?? "")

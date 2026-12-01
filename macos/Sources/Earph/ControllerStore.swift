@@ -9,7 +9,10 @@ final class ControllerStore: ObservableObject {
     private(set) var displayedQueue: QueuePresentation?
     @Published private(set) var snapshot: NativeSnapshot?
     @Published var error: String?
-    @Published private(set) var listenerJoinRequest: UUID?
+    private(set) var listenerJoinOutput: ListenerJoinOutputApproval?
+    @Published private(set) var listenerJoinRequest: UUID? {
+        didSet { if listenerJoinRequest == nil { listenerJoinOutput = nil } }
+    }
     @Published var runtime: String {
         didSet { if oldValue != runtime { listenerJoinRequest = nil } }
     }
@@ -17,8 +20,9 @@ final class ControllerStore: ObservableObject {
     private var pendingListenerUnmute: (runtime: String, owner: JSONValue, session: JSONValue, revision: UInt64)?
     var listenerPrefersMute: Bool { MusicAssistantSettings().prefersMute(for: runtime) }
 
-    func requestListenerJoin() {
+    func requestListenerJoin(output: ListenerJoinOutputApproval? = nil) {
         guard !closing, listenerJoinRequest == nil else { return }
+        listenerJoinOutput = snapshot.flatMap { output?.matches($0) == true ? output : nil }
         listenerJoinRequest = UUID()
     }
 

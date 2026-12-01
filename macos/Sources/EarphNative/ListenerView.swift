@@ -129,19 +129,27 @@ struct ListenerPanel: View {
                 }
                 Spacer(minLength: 4)
                 let joined = snapshot?.hasServerQueue == true
-                Button {
-                    if !joined { store.requestListenerJoin() }
-                    openWindow(id: "music-assistant")
-                } label: {
-                    ViewThatFits(in: .horizontal) {
-                        Text(joined ? "Music Assistant" : "Join Music Assistant").fixedSize()
-                        if joined { Image(systemName: "dot.radiowaves.left.and.right") }
-                        else { Text("Join").fixedSize() }
+                ViewThatFits(in: .horizontal) {
+                    if !joined, let route = snapshot?.namedJoinOutput {
+                        Button("Join on \(route.name)") {
+                            store.requestListenerJoin(output: route)
+                            openWindow(id: "music-assistant")
+                        }.fixedSize().help("Join Music Assistant using \(route.name)")
                     }
+                    Button {
+                        if !joined { store.requestListenerJoin() }
+                        openWindow(id: "music-assistant")
+                    } label: {
+                        ViewThatFits(in: .horizontal) {
+                            Text(joined ? "Music Assistant" : "Join Music Assistant").fixedSize()
+                            if joined { Image(systemName: "dot.radiowaves.left.and.right") }
+                            else { Text("Join").fixedSize() }
+                        }
+                    }
+                    .accessibilityLabel(joined ? "Music Assistant settings" : "Join Music Assistant")
+                    .help(joined ? "Music Assistant settings" : "Join Music Assistant")
                 }
-                .accessibilityLabel(joined ? "Music Assistant settings" : "Join Music Assistant")
                 .accessibilityIdentifier("listener-music-assistant")
-                .help(joined ? "Music Assistant settings" : "Join Music Assistant")
                 Button("Profiles", systemImage: "slider.horizontal.3") { showProfiles = true }
                     .fixedSize()
                     .disabled(!actions.flag("control_edit_available"))
