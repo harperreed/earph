@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-01T03:51:31.253540+00:00",
+  "product_commit": "83a93ca834fafe47e6ff9a4f42181050f20c8ed9",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61108187,
+    "sha256": "889f908877e7430d72700f8e26fd77c7a93cf5809a0ab60f7193fbfd4554963e",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-889f9088.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "868a3b0f158851ffd9e0c368404d6ab0ba00962fe27c612624b39633ce58b2a6",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "ed7103e670554fca501eed4588272d136bad7e8cc9d50401a419d5121d0e8960",
+      "earph-native": "06cca6c7ceca924c782ea2c04a69bb54c7f10b9731ff4cee0b2307e2821a5303"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "83a93ca834fafe47e6ff9a4f42181050f20c8ed9",
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "listener_controls": {
+      "local": "A source-matched SwiftUI window controlled the signed app’s private Engine using a virtual output. It loaded five silent FLACs and their embedded artwork. The wide window displayed the album beside its playlist. The compact window stacked them.",
+      "volume": "At 420 points, a click beside Pause changed the actual playing Engine’s gain. A separate half-decibel setting appeared in the rendered window as −42.5 dB. The same compact click on the previous player left gain unchanged because the slider occupied another row.",
+      "playlist": "Native table row measurements on the previous build were 45 points for tagged tracks and 30 points for filename-only tracks. The release rendered both at a consistent height. A separate action test clicked the native Remove track button and confirmed the original audio files survived.",
+      "separate_selection": "The live signed-owner gallery selected Low Water through the native playlist. Night Ferry kept playing, with its waveform and bold track name. The selection background moved to Low Water.",
+      "music_assistant": "The native UI displayed preparing, awaiting a stream, reconnecting, disconnected, and terminal states with private test data. A dedicated two-scene SwiftUI test clicked Review Connection and opened the production setup form.",
+      "output_and_signal": "The native output picker showed the selected fixture headphones. Signal showed the input, processing and output stages from the recorded stream. The real signed playback run also opened Signal for the virtual route.",
+      "motion": "The test Mac had Reduce Motion turned off. The waiting states use the system progress indicator. Reduced-motion appearance was not exercised.",
+      "gallery": {
+        "verified_private_runtime": true,
+        "signed_bundle_owner": true,
+        "virtual_output_only": true,
+        "local_front_cover": "embedded FLAC",
+        "volume_dB": -18,
+        "clock": "source or observed audible frame",
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sizes": [
+          [
+            900,
+            580
+          ],
+          [
+            520,
+            560
+          ],
+          [
+            420,
+            560
+          ]
+        ]
+      },
+      "keyboard_and_accessibility": "The Mac ran the windows in the background. Neither baseline nor candidate acquired keyboard focus on the gain slider, and the system accessibility service declined access to the probe. This check does not establish arrow-key or VoiceOver behavior.",
+      "window_images": {
+        "connection-awaiting_stream.png": {
+          "width": 520,
+          "height": 560,
+          "sha256": "11b423b77f8e81bab321fdbdf5327dcd5421940e51d55736ea6344dfd8820e30"
+        },
+        "connection-ended.png": {
+          "width": 420,
+          "height": 420,
+          "sha256": "48718bfb499ceea14f60770d5854c8422ecdb96032f240aa5de73582b20d0ad7"
+        },
+        "connection-reconnecting.png": {
+          "width": 520,
+          "height": 560,
+          "sha256": "1cc20e9108dbb4e4bda20ffd8bcf297c202c198aaf3c7b78ed01875b3c639d0f"
+        },
+        "live-420-dark.png": {
+          "width": 420,
+          "height": 560,
+          "sha256": "be94c8850a4c4e72fa4429cab903d252aa66b0407fdee504b338f7afa90a36f5"
+        },
+        "live-420-light.png": {
+          "width": 420,
+          "height": 560,
+          "sha256": "c7ef317ad8050afca4a3297edfe57ae8805a44899db2c59c456e4c9aa4638074"
+        },
+        "live-900-dark.png": {
+          "width": 900,
+          "height": 580,
+          "sha256": "a4faa28fd75fffeb22c1ab3884dc0c1ee6c91617f32421b9f1e016afe42331ed"
+        },
+        "live-900-light.png": {
+          "width": 900,
+          "height": 580,
+          "sha256": "3dd16131aa6e7dc73df53a26da71e595a918db5d5535cfa38520bd2da4f1a0c0"
+        },
+        "live-selected.png": {
+          "width": 900,
+          "height": 580,
+          "sha256": "fb6d8f867d8832093d55b3c7e78dcb24751d7736eabadc325a6535d3415e3142"
+        },
+        "outputs.png": {
+          "width": 310,
+          "height": 167,
+          "sha256": "018c6eabb6f63cda0296a2811cb6965106062360a33dc18e085d452bff26606e"
+        },
+        "sendspin-signal.png": {
+          "width": 360,
+          "height": 390,
+          "sha256": "0ef1bd3c1332f7e4892d313994667add54b11385219a015fdf279f3e0f6a1ac1"
+        },
+        "server-900-dark.png": {
+          "width": 900,
+          "height": 580,
+          "sha256": "fde28b73e179b3e0801de0a036840a188c25ea4e8674ddb043e3442d9deed113"
+        }
+      }
+    }
+  }
+}
