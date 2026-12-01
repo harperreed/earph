@@ -58,13 +58,20 @@ func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
 func clickOwnedWindow(_ window: NSWindow, at point: NSPoint) throws {
     let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
         NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                           windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+                           windowNumber: window.windowNumber, context: nil, eventNumber: type == .leftMouseDown ? 1 : 2,
+                           clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
     }
     guard events.count == 2 else { throw OwnedWindowError.missingMouseEvents }
-    NSApplication.shared.postEvent(events[1], atStart: true)
-    window.sendEvent(events[0])
-    if let release = NSApplication.shared.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true),
-       release.windowNumber == window.windowNumber { window.sendEvent(release) }
+    // AppKit uses currentEvent to deliver clicks to sheets even when the test app is inactive.
+    NSApp.postEvent(events[1], atStart: true)
+    NSApp.postEvent(events[0], atStart: true)
+    guard let down = NSApp.nextEvent(matching: .leftMouseDown, until: .distantPast, inMode: .default, dequeue: true),
+          down.windowNumber == window.windowNumber else { throw OwnedWindowError.missingMouseEvents }
+    NSApp.sendEvent(down)
+    if NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false)?.windowNumber == window.windowNumber,
+       let release = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) {
+        NSApp.sendEvent(release)
+    }
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
 }
 
