@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-01T04:11:38.019670+00:00",
+  "product_commit": "2a1da6962cd041e14a12d97b716e583623258eb8",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61127367,
+    "sha256": "a4f3ed25b209b47798a1941794423811f8a6b08505508ed0d63f96b8454c4ba6",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-a4f3ed25.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "8fc1f4e61662b930f9d7cd482f30e4d1b227f27b1c85a9dd9af3456df11106e7",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "d83df7295770f12d1db7fff29e58b51699e815be11fefe9adaeac0719aaea74c",
+      "earph-native": "f105733c7128ca70d26962bbe4a482fb477c912a54f4408fcbfb451d2940d2f4"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal",
+      "listener-playback"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS one click during a background read opened the switch, a changed revision did not switch the owner, and confirming after 65 more observations used the saved pairing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "2a1da6962cd041e14a12d97b716e583623258eb8",
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "saved_server_switch": {
+      "prior_build": "On the previous app, one click during a background read did not open the switch confirmation. The private Engine remained eligible and the saved address was still present.",
+      "method": "The native form read an actual disposable Keychain catalog and restored its address. The test held a genuine busy observation so the click occurred while a read was pending. It changed the queue while a first confirmation was open and verified that the stale approval left the original owner untouched.",
+      "recipient": "A new click opened a fresh confirmation. The test kept it open for 65 distinct Engine basis tokens, confirmed once and verified that the new Engine used the saved server. Playback stayed stopped and muted, and closing the test quit the private Engine.",
+      "scope": "This test switched the local Engine configuration. It did not join a real Music Assistant server or open a physical audio device."
+    },
+    "canonical_test_commit": "07156c1ff314a354f9fab655c0a2788129415471",
+    "test_harness": "The first harness replaced its complete NSHostingView root to hold a busy observation. macOS could dismiss the test's confirmation during that replacement. The final harness publishes those observations through the same mounted form. The signed app and its production code are unchanged.",
+    "stream_window": {
+      "method": "The native SwiftUI from the product commit used the final desktop bridge, the extracted Engine and its helper. An authenticated private sender streamed a synthetic track to a virtual Core Audio output. The compact Pause control reached the sender.",
+      "result": "The listener displayed −48 dB and the supplied cover over a blurred album-color background. The controls remained above the footer in light and dark appearances.",
+      "thumb_clearance_points": {
+        "420x380": {
+          "dark": 68,
+          "light": 67
+        },
+        "530x465": {
+          "dark": 25,
+          "light": 24
+        },
+        "900x580": {
+          "dark": 36,
+          "light": 35
+        }
+      }
+    },
+    "window_images": {
+      "server-volume-420-dark.png": {
+        "width": 420,
+        "height": 380,
+        "sha256": "c580cf2d83c55c9ebe2ba208dda5f2c71a0254533b7d2fafb99e750aeb196b71"
+      },
+      "server-volume-420-light.png": {
+        "width": 420,
+        "height": 380,
+        "sha256": "9551ee9e1e136e58ea7f835bffdf80fb9a569d09c1c23b4b9f1c0a9822cf9a92"
+      },
+      "server-volume-530-dark.png": {
+        "width": 530,
+        "height": 465,
+        "sha256": "e4ed42fbea08e74fcf6afb67a43e8fc91cfa98cb46f16768784b88e9f268e93e"
+      },
+      "server-volume-530-light.png": {
+        "width": 530,
+        "height": 465,
+        "sha256": "8d073071cf6506937524619d03a25edf9d2f1f850b880bb0a3dace0980ddf30c"
+      },
+      "server-volume-900-dark.png": {
+        "width": 900,
+        "height": 580,
+        "sha256": "a94c763eab38e2d118bbf72c18632bd11572a7f0349b036621950d59768c6a91"
+      },
+      "server-volume-900-light.png": {
+        "width": 900,
+        "height": 580,
+        "sha256": "87c59ce8f2c43c7da764b1ed0ac5108ffb89532a9030624bf0b3f4c296e1b7cf"
+      }
+    }
+  }
+}
