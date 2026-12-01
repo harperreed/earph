@@ -18,17 +18,16 @@ Open **Signal** to follow **Input → Processing → Output**. Each processing s
 For Music Assistant, Input shows the format Earph receives. Output names the selected device.
 Expand **Technical details** for the original recording and device formats when available.
 
-Choose **Music Assistant** in the player’s bottom bar or **File → Music Assistant…** in the menu, or open **Connect → Music Assistant** in the full operator. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
+Choose **Join Music Assistant** in the player or the File menu. On a narrow window, choose **Join**. To inspect pairing separately, open **File → Music Assistant Settings…**. In the full operator, open **Connect → Music Assistant**. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
 
 After an app update, macOS may ask you to approve the new credential helper. If Earph shows **Allow Keychain Access…**, click it. In the macOS dialog for the Earph item, choose **Always Allow** to let playback reconnect in the background. Earph then loads your saved server and address. If Earph reports that the keychain itself is locked, unlock it in Keychain Access and click **Retry**.
 
 For first-time setup, enter the Music Assistant server’s IP. For a custom Sendspin port use `IP:port`, or `[IPv6]:port`. Earph supplies the default port (8927) and path. Choose **Pair with Music Assistant** and enter Earph’s one-time code in Music Assistant’s player setup. Earph remembers the address when pairing succeeds. If an earlier build saved only the identity, enter the IP once and choose **Save server address**. If you removed Earph from the Music Assistant player list, reconnect with the saved pairing first. Music Assistant can recreate the player. If Music Assistant also forgot the pairing, open **More options → Pair again with this server** for a fresh code.
 
-To switch from an idle or paused local player, choose **Use paired server** and confirm.
-If Earph asks to use your saved speaker, click its name. Choose **Join Music Assistant**.
-If you unplugged the saved DAC, click **Choose Output…** in the Music Assistant window.
-Select a connected device, then click **Retry Connection**. Earph keeps the saved server and starts muted.
-Select Earph in Music Assistant and play a track. If Earph shows **Muted in Earph**, click **Unmute** beside Volume.
+Join uses your saved pairing and the approved output. If switching would stop a local track, Earph asks first.
+If your saved DAC is missing or the output needs approval, choose the connected device you want. Join then continues.
+Earph keeps the output silent while connecting. When it is ready, music plays at the selected level unless you or the server chose mute or silence.
+Select Earph as a player in Music Assistant and play a track.
 
 While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
 The blurred cover colors the background while a track plays. Reduce Transparency uses an opaque backing. Increase Contrast uses the plain window background.

@@ -29,6 +29,7 @@ struct EarphNativeApp: App {
 
 private struct ListenerMusicAssistant: View {
     @ObservedObject var store: ControllerStore
+    @Environment(\.dismissWindow) private var dismissWindow
     @State private var choosingOutput = false
     var body: some View {
         let actions = NativeActions(store: store, snapshot: store.snapshot)
@@ -41,7 +42,7 @@ private struct ListenerMusicAssistant: View {
                     Button("Choose Output…") { choosingOutput = true }
                         .popover(isPresented: $choosingOutput) { ListenerOutputPicker(actions: actions) }
                 }
-            ))
+            ), listenerJoin: true, onJoined: { dismissWindow(id: "music-assistant") })
             if let error = store.error ?? store.value("action_error").string,
                error != store.value("paired_setup")["read_error"].string {
                 Label(error, systemImage: "exclamationmark.triangle").textSelection(.enabled)
@@ -77,7 +78,13 @@ private struct ListenerCommands: Commands {
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(!store.flag("queue_edit_available") || store.snapshot?.hasServerQueue == true)
             Divider()
-            Button("Music Assistant…") { openWindow(id: "music-assistant") }
+            if store.snapshot?.hasServerQueue != true {
+                Button("Join Music Assistant") {
+                    store.requestListenerJoin()
+                    openWindow(id: "music-assistant")
+                }
+            }
+            Button("Music Assistant Settings…") { openWindow(id: "music-assistant") }
             Button("Export Diagnostic Report…") { openWindow(id: "diagnostics") }
         }
     }

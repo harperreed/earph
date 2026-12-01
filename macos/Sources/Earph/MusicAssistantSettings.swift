@@ -57,6 +57,16 @@ struct MusicAssistantSettings {
         defaults.set(paths, forKey: "MusicAssistantKeychains")
     }
 
+    func prefersMute(for runtime: String) -> Bool {
+        defaults.stringArray(forKey: "ListenerMutedRuntimes")?.contains(runtime) == true
+    }
+
+    func setPrefersMute(_ muted: Bool, for runtime: String) {
+        var runtimes = Set(defaults.stringArray(forKey: "ListenerMutedRuntimes") ?? [])
+        if muted { runtimes.insert(runtime) } else { runtimes.remove(runtime) }
+        defaults.set(runtimes.sorted(), forKey: "ListenerMutedRuntimes")
+    }
+
     private typealias Routes = [String: [String: [String: String]]]
     private var routes: Routes { defaults.dictionary(forKey: "MusicAssistantRoutes") as? Routes ?? [:] }
 

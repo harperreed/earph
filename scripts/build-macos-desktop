@@ -173,7 +173,7 @@ elif $check; then
   for scenario in ControllerLifecycle OwnerIntegration; do
     run "$scenario-build" compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
       "${module_arguments[@]}" "$output"/generated/*.swift macos/Sources/Earph/Presentation.swift \
-      macos/Sources/Earph/ControllerStore.swift "macos/Tests/${scenario}Tests.swift" \
+      macos/Sources/Earph/ControllerStore.swift macos/Sources/Earph/MusicAssistantSettings.swift "macos/Tests/${scenario}Tests.swift" \
       -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" \
       -o "$output/tests/$scenario"
   done

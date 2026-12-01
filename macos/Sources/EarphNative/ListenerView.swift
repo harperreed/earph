@@ -128,13 +128,20 @@ struct ListenerPanel: View {
                     }
                 }
                 Spacer(minLength: 4)
-                Button { openWindow(id: "music-assistant") } label: {
+                let joined = snapshot?.hasServerQueue == true
+                Button {
+                    if !joined { store.requestListenerJoin() }
+                    openWindow(id: "music-assistant")
+                } label: {
                     ViewThatFits(in: .horizontal) {
-                        Label("Music Assistant", systemImage: "dot.radiowaves.left.and.right").fixedSize()
-                        Image(systemName: "dot.radiowaves.left.and.right")
+                        Text(joined ? "Music Assistant" : "Join Music Assistant").fixedSize()
+                        if joined { Image(systemName: "dot.radiowaves.left.and.right") }
+                        else { Text("Join").fixedSize() }
                     }
                 }
-                .accessibilityLabel("Music Assistant").help("Music Assistant")
+                .accessibilityLabel(joined ? "Music Assistant settings" : "Join Music Assistant")
+                .accessibilityIdentifier("listener-music-assistant")
+                .help(joined ? "Music Assistant settings" : "Join Music Assistant")
                 Button("Profiles", systemImage: "slider.horizontal.3") { showProfiles = true }
                     .fixedSize()
                     .disabled(!actions.flag("control_edit_available"))

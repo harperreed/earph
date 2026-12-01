@@ -30,7 +30,19 @@ struct ListenerActionsTests {
         try checkSignalBinding()
         _ = NSApplication.shared
         let store = ControllerStore()
+        store.runtime = runtime + "-previous"
+        store.requestListenerJoin()
+        let originalJoin = store.listenerJoinRequest!
+        store.requestListenerJoin()
+        try require(store.listenerJoinRequest == originalJoin, "Two clicks must continue the same Join.")
         store.runtime = runtime
+        try require(store.listenerJoinRequest == nil, "A Join must stay with its runtime.")
+        store.requestListenerJoin()
+        store.finishListenerJoin(originalJoin)
+        guard let currentJoin = store.listenerJoinRequest, currentJoin != originalJoin else {
+            throw DraftError.invalid("A late completion cancelled the next Join.")
+        }
+        store.finishListenerJoin(currentJoin)
         store.executable = executable
         store.connectAutomatically()
         do {

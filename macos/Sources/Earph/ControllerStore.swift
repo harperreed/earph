@@ -9,7 +9,50 @@ final class ControllerStore: ObservableObject {
     private(set) var displayedQueue: QueuePresentation?
     @Published private(set) var snapshot: NativeSnapshot?
     @Published var error: String?
-    @Published var runtime: String
+    @Published private(set) var listenerJoinRequest: UUID?
+    @Published var runtime: String {
+        didSet { if oldValue != runtime { listenerJoinRequest = nil } }
+    }
+    private var joinSteps: [UUID: CheckedContinuation<Void, Error>] = [:]
+    private var pendingListenerUnmute: (runtime: String, owner: JSONValue, session: JSONValue, revision: UInt64)?
+    var listenerPrefersMute: Bool { MusicAssistantSettings().prefersMute(for: runtime) }
+
+    func requestListenerJoin() {
+        guard !closing, listenerJoinRequest == nil else { return }
+        listenerJoinRequest = UUID()
+    }
+
+    func finishListenerJoin(_ id: UUID) {
+        if listenerJoinRequest == id { listenerJoinRequest = nil }
+    }
+
+    func setListenerMute(_ muted: Bool, captured: NativeSnapshot?) {
+        guard let captured, captured.flag("attached"),
+              captured.state["owner_id"] != .null,
+              snapshot?.state["owner_id"] == captured.state["owner_id"] else { return }
+        let admitted = muted ? send("mute", captured: captured)
+            : send("control_edit", fields: ["command": .object(["method": .string("mute.set"), "muted": .bool(false)])],
+                   captured: captured)
+        guard admitted else { return }
+        if muted {
+            pendingListenerUnmute = nil
+            MusicAssistantSettings().setPrefersMute(true, for: runtime)
+        } else if let revision = captured.state["revision"].uint {
+            pendingListenerUnmute = (runtime, captured.state["owner_id"], captured.state["session_id"], revision)
+        }
+    }
+
+    func sendJoinStep(_ kind: String, fields: [String: JSONValue] = [:], captured: NativeSnapshot) async throws {
+        try Task.checkCancellation()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let id = UUID()
+            if send(kind, fields: fields, captured: captured, submissionID: id) {
+                joinSteps[id] = continuation
+            } else {
+                continuation.resume(throwing: DraftError.invalid(error ?? "Earph is closing."))
+            }
+        }
+    }
     @Published var executable: String
     @Published var graphText = ""
     @Published private(set) var profileDraftLoadCount: UInt64 = 0
@@ -116,6 +159,7 @@ final class ControllerStore: ObservableObject {
     func send(_ kind: String, fields: [String: JSONValue] = [:], captured: NativeSnapshot? = nil, submissionID: UUID? = nil) -> Bool {
         guard !closing else { return false }
         let action = (captured ?? snapshot)?.action(kind, fields: fields) ?? .object(fields.merging(["version": .uint(1), "kind": .string(kind)]) { _, value in value })
+        if kind == "stop" { listenerJoinRequest = nil }
         let admitted = driver.send(action, safety: kind == "mute" || kind == "stop", submissionID: submissionID)
         if !admitted { error = "Too many pending actions. Wait for the current requests to finish." }
         return admitted
@@ -134,6 +178,7 @@ final class ControllerStore: ObservableObject {
         if value("error") != .null { send("refresh") }
     }
     func close(completion: @escaping () -> Void) {
+        listenerJoinRequest = nil
         if flag("ready_to_close") { closing = true; completion(); return }
         closeCallbacks.append(completion)
         guard !closing else { return }
@@ -145,7 +190,10 @@ final class ControllerStore: ObservableObject {
     func shutdownAndQuit(captured: NativeSnapshot? = nil) {
         guard !closing else { return }
         pendingFiles.removeAll()
-        if send("shutdown_and_quit", captured: captured) { shutdownRequested = true }
+        if send("shutdown_and_quit", captured: captured) {
+            listenerJoinRequest = nil
+            shutdownRequested = true
+        }
     }
     private func adopt(_ snapshot: NativeSnapshot?, error: String?, completed: [NativeCompletion]) {
         let completedKinds = completed.compactMap { completion -> String? in
@@ -159,6 +207,15 @@ final class ControllerStore: ObservableObject {
             if self.snapshot?.state["owner_id"] != snapshot.state["owner_id"] {
                 trackSelection = nil
             }
+            if let pending = pendingListenerUnmute {
+                let state = snapshot.state
+                if runtime != pending.runtime || state["owner_id"] != pending.owner || state["session_id"] != pending.session {
+                    pendingListenerUnmute = nil
+                } else if (state["revision"].uint ?? 0) > pending.revision && !state["muted"].bool && !state["listener_muted"].bool {
+                    MusicAssistantSettings().setPrefersMute(false, for: runtime)
+                    pendingListenerUnmute = nil
+                }
+            }
             displayedQueue = snapshot.queueForDisplay(previous: displayedQueue)
             self.snapshot = snapshot
             if let graph = snapshot.root["local_draft"]["graph_json"].string, graph != canonicalGraph {
@@ -167,6 +224,16 @@ final class ControllerStore: ObservableObject {
             }
             if completedKinds.contains(where: { ["graph_accept_json", "graph_reset", "graph_restore", "graph_load_profile", "profile_draft_reset"].contains($0) }), snapshot.root["local_draft"]["graph_error"] == .null {
                 graphText = canonicalGraph ?? ""
+            }
+        }
+        for completion in completed {
+            guard let id = completion.submissionID, let step = joinSteps.removeValue(forKey: id) else { continue }
+            switch completion.outcome {
+            case .failed(let message): step.resume(throwing: DraftError.invalid(message))
+            case .snapshot(let result):
+                if let message = result.root["action_error"].string {
+                    step.resume(throwing: DraftError.invalid(message))
+                } else { step.resume() }
             }
         }
         for completion in completed where completion.kind == "preview_correction" {
@@ -367,7 +434,11 @@ private final class ControllerDriver: @unchecked Sendable {
         queue.async { [self] in call(action) }
     }
     private func call(_ action: JSONValue, submissionID: UUID? = nil) {
-        guard let controller else { return }
+        guard let controller else {
+            publish(nil, completed: NativeCompletion(kind: action["kind"].string ?? "", submissionID: submissionID,
+                                                     outcome: .failed("The player closed.")))
+            return
+        }
         do {
             let snapshot = try NativeSnapshot(json: controller.send(actionJson: action.encoded()))
             publish(snapshot, completed: NativeCompletion(kind: action["kind"].string ?? "", submissionID: submissionID, outcome: .snapshot(snapshot)))

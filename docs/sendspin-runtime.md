@@ -207,7 +207,12 @@ Capabilities list `sendspin` only for an owner launched with this configuration.
 
 `sources.sendspin.start { device_id, takeover, drift_correction }` starts a new muted session.
 `drift_correction` is optional and defaults to `false`; see [Drift correction](#drift-correction).
-It needs an approved matching output and a disconnected source. If a compatible filter was saved, the session stays muted until that filter is prepared and committed.
+The native listener sends its mute preference in the optional `listener_keep_muted` field when the listener chooses Join.
+A value of `false` requests one release of startup mute on the first prepared connection.
+Core checks the current output, gain, mute and processing policy at that point. A reconnect requires explicit unmute.
+Omitting the field retains the manual unmute behavior.
+
+The command needs an approved matching output and a disconnected source. If a compatible filter was saved, the session stays muted until that filter is prepared and committed.
 `takeover` is optional and defaults to `false`. With an existing session, only `takeover: true` starts; see [Source takeover](#source-takeover).
 `sources.sendspin.get {}` reports the phase, the connection generation, the source observation, and the last failure.
 State reports the source as `sendspin_playback` with timing qualification `unqualified` and no audible position.

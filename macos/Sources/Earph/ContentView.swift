@@ -136,18 +136,17 @@ struct EarphMuteButton: View {
 
     var body: some View {
         let state = actions.snapshot?.state ?? .null
-        let muted = state["muted"].bool
+        let preparingServer = state["source"].string == "sendspin" && state["transport"].string == "preparing"
+        let preparingJoin = (actions.store.listenerJoinRequest != nil || preparingServer) && !state["listener_muted"].bool
+            && !actions.store.listenerPrefersMute
+        let muted = state["muted"].bool && !preparingJoin
         Button {
-            if muted {
-                actions.command("control_edit", method: "mute.set", fields: ["muted": .bool(false)])
-            } else {
-                actions.send("mute")
-            }
+            actions.store.setListenerMute(!muted, captured: actions.snapshot)
         } label: {
             Label(muted ? "Unmute" : "Mute", systemImage: muted ? "speaker.slash" : "speaker.wave.2")
         }
         .disabled(!actions.flag("attached") || (muted && (!actions.flag("control_edit_available")
-                  || state["session_id"] == .null || !state["output_consented"].bool)))
+                  || preparingServer || state["session_id"] == .null || !state["output_consented"].bool)))
         .help(muted ? "Unmute Earph’s output" : "Mute Earph’s output")
     }
 }
