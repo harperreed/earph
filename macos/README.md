@@ -6,7 +6,7 @@ Both use the same Rust engine for the queue, output, volume, and playback.
 ## Listen with Earph Native
 
 On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac** on the [Earph downloads page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view). Unzip the download and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/desktop/macos-listening-room-preview-20261201/live-900-light.png) · [Preview checks](../docs/evidence/desktop/macos-listening-room-preview-20261201/verification.json)
+This preview is ad-hoc signed and unnotarized. [Playing window](../docs/evidence/desktop/macos-listener-controls-20261201/live-900-light.png) · [Preview checks](../docs/evidence/desktop/macos-listener-controls-20261201/verification.json)
 
 On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
 Open **Output** to choose another device. Choosing it gives Earph permission to play there.
@@ -34,6 +34,7 @@ While joined, Earph shows the title, artist, album, artwork and clock that the s
 Between tracks, **Waiting for music** means Earph is still connected. If playback fails, the player shows the available reason and a shortcut to Music Assistant settings.
 Click **Leave** to return to your local playlist.
 Double-click a local row to play it, or press Space to play or pause.
+The waveform marks the playing track. To switch tracks, select another row and press Play.
 To remove an entry, select its row and click **Remove track** at the foot of the playlist. Its audio file stays on disk.
 
 Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.
