@@ -379,6 +379,9 @@ struct ListenerPanel: View {
                             }
                             TableColumn("Time") { row in trackTime(row) }.width(48).alignment(.trailing)
                         }
+                        // AppKit can reenter its table delegate when a filter restores several rows at once.
+                        // Keep native row updates for playback; start a new result table for an edited query.
+                        .id(query)
                         .alternatingRowBackgrounds(.enabled)
                     }
                 }

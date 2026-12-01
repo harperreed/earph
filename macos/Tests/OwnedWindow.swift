@@ -70,7 +70,7 @@ func clickOwnedWindow(_ window: NSWindow, at point: NSPoint) throws {
 
 // Resolve the visible SwiftUI control inside this window so an icon-only label can drive an actual click.
 @MainActor
-func ownedControlRect(_ identifier: String, in window: NSWindow) throws -> CGRect {
+func ownedControlRect(_ identifier: String, in window: NSWindow, label: String? = nil) throws -> CGRect {
     var visited = Set<ObjectIdentifier>()
     var identifiers: [String] = []
     func lookup(_ item: Any) -> CGRect? {
@@ -83,7 +83,8 @@ func ownedControlRect(_ identifier: String, in window: NSWindow) throws -> CGRec
         if let candidate, candidate.hasPrefix("listener-"), !candidate.hasPrefix("listener-device-") {
             identifiers.append(candidate)
         }
-        if candidate == identifier, let frame = attribute("accessibilityFrame") as? NSValue {
+        if candidate == identifier, label == nil || attribute("accessibilityLabel") as? String == label
+            || attribute("accessibilityTitle") as? String == label, let frame = attribute("accessibilityFrame") as? NSValue {
             let rect = window.convertFromScreen(frame.rectValue)
             if let content = window.contentView, content.convert(content.visibleRect, to: nil).contains(NSPoint(x: rect.midX, y: rect.midY)),
                rect.width > 0 && rect.height > 0 { return rect }
