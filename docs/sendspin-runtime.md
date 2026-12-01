@@ -209,7 +209,7 @@ Capabilities list `sendspin` only for an owner launched with this configuration.
 `drift_correction` is optional and defaults to `false`; see [Drift correction](#drift-correction).
 The native listener sends its mute preference in the optional `listener_keep_muted` field when the listener chooses Join.
 A value of `false` requests one release of startup mute on the first prepared connection.
-Core checks the current output, gain, mute and processing policy at that point. A reconnect requires explicit unmute.
+Core checks the current output, gain, mute and processing policy at that point. If the connection drops before that release, Earph stays muted.
 Omitting the field retains the manual unmute behavior.
 
 The command needs an approved matching output and a disconnected source. If a compatible filter was saved, the session stays muted until that filter is prepared and committed.
