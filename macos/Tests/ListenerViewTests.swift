@@ -620,8 +620,16 @@ struct ListenerViewTests {
             guard abs(try colorDifference(blurred, x: 0.48)) < left * 0.65 else {
                 throw ListenerViewCheck.missingLabel("The sharp center seam of the cover should be diffuse")
             }
-            for (reduced, mode) in [(true, ColorSchemeContrast.standard), (false, .increased)] {
-                backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: reduced, contrast: mode)
+            backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: true, contrast: .standard)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let reduced = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
+            guard try colorDifference(reduced, x: 0.02) > 0.075,
+                  try colorDifference(reduced, x: 0.98) < -0.075,
+                  abs(try colorDifference(reduced, x: 0.48)) < left * 0.65 else {
+                throw ListenerViewCheck.missingLabel("Reduce Transparency should keep the blurred album colors")
+            }
+            for reducedTransparency in [true, false] {
+                backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: reducedTransparency, contrast: .increased)
                 RunLoop.current.run(until: Date().addingTimeInterval(0.1))
                 let plain = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
                 guard abs(try colorDifference(plain, x: 0.02)) < 0.05, abs(try colorDifference(plain, x: 0.98)) < 0.05 else {
