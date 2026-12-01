@@ -16,6 +16,7 @@
     #mac-player-preview h2 { margin-bottom: .35rem; }
     .mac-player-views { display: grid; grid-template-columns: minmax(0, 21fr) minmax(0, 35fr); gap: 1rem; margin-block: 1rem .5rem; align-items: start; }
     @media (max-width: 42rem) { .mac-player-views { grid-template-columns: 1fr; } }
+    #mac-listener-captures figure:first-child { grid-column: 1 / -1; }
     .mac-player-views figure { margin: 0; }
     .mac-player-views img { display: block; width: 100%; height: auto; }
     .mac-player-views figcaption { color: var(--muted); font-size: .9rem; padding-block: .35rem; }
@@ -43,18 +44,26 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3d8db018.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.3 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-461a0d69.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 61.5 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized.</small></p>
-      <p><small><strong>Mac test status</strong> · The signed Mac build joined a paired test server with one click and played at −48 dB through a virtual Mac output. Tests captured 436,753 non-silent stereo frames. With a saved Mute, both a warm launch and a fresh launch on the named output stayed silent for all 527,360 captured frames each. The Mac suite passed. The Linux suite passed with the two installer interruption tests excluded.</small></p>
-      <p id="mac-join-status">Choose <strong>Join Music Assistant</strong> in the listening window. If Earph shows <strong>Join on</strong> followed by your DAC’s name, that click also approves that output. Earph uses your saved pairing and listening level. If a local track is playing, Earph asks before switching.</p>
+      <p><small><strong>Mac test status</strong> · All seven listener checks passed. The extracted app launched and restored its playlist. A native window from the same source drove the packaged player through local playback and a one-click Music Assistant join. On a virtual output at −48 dB, the recording contained 495,847 active stereo frames with no callback gaps or overlaps.</small></p>
+      <p id="mac-join-status">In the listening window, choose <strong>Join</strong> beside Music Assistant. If Earph shows <strong>Join on</strong> followed by your DAC’s name, that click also approves that output. Earph uses your saved pairing and listening level. If a local track is playing, Earph asks before switching.</p>
       <section id="mac-player-preview" aria-labelledby="mac-preview-title">
-        <h2 id="mac-preview-title">Playing from Music Assistant</h2>
-        <p id="mac-transparency-note">With Reduce Transparency enabled, the Mac player now draws an opaque, softened version of the album cover behind the track. The six captures show this setting in light and dark windows. A paired test server supplied Moss Circuit and its generated cover to the player on a virtual Mac output.</p>
+        <h2 id="mac-preview-title">The Mac listening window</h2>
+        <p>In a wide window, choose a source in the sidebar, filter the playlist, or inspect the current track and signal path. Narrow the window for compact playback controls.</p>
+        <div id="mac-listener-captures" class="mac-player-views">
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-local-1280-light-58fd2c6f.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-local-1280-light-58fd2c6f.png" alt="Wide Mac listener in light appearance with the source sidebar, local playlist and track inspector."></a><figcaption>Local playlist · 1,280-point window</figcaption></figure>
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-local-420-dark-387c5b22.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-local-420-dark-387c5b22.png" alt="Compact Mac listener in dark appearance with local playback controls."></a><figcaption>Compact local playback · 420-point window</figcaption></figure>
+          <figure><a href="/p/earph-progress/@files/Earph-Mac-server-1280-dark-b60340fe.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-server-1280-dark-b60340fe.png" alt="Wide Mac listener showing Music Assistant playback in dark appearance."></a><figcaption>Music Assistant · 1,280-point window</figcaption></figure>
+        </div>
+        <details id="mac-album-backdrop"><summary>Earlier Music Assistant playback with Reduce Transparency</summary>
+        <p id="mac-transparency-note">With Reduce Transparency enabled, this earlier preview drew an opaque, softened version of the album cover behind the track. The six captures show this setting in light and dark windows. A paired test server supplied Moss Circuit and its generated cover to the player on a virtual Mac output.</p>
         <div class="mac-player-views">
           <figure><a href="/p/earph-progress/@files/Earph-Mac-opaque-cover-dark-0b3417ca.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-opaque-cover-dark-0b3417ca.png" alt="Dark Mac player with an opaque green and yellow album backdrop, Moss Circuit artwork and playback controls."></a><figcaption>530 × 465 · Dark appearance</figcaption></figure>
           <figure><a href="/p/earph-progress/@files/Earph-Mac-opaque-cover-light-1e7711f5.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-opaque-cover-light-1e7711f5.png" alt="Wide light Mac player with an opaque, softened version of the generated album cover behind the current track."></a><figcaption>Wide playback · Light appearance</figcaption></figure>
         </div>
         <p><a href="/p/earph-progress/@files/Earph-Mac-opaque-cover-mid-light-6cb8c82b.png" target="_blank" rel="noopener">530-point light</a> · <a href="/p/earph-progress/@files/Earph-Mac-opaque-cover-compact-dark-c82dc9b7.png" target="_blank" rel="noopener">420-point dark</a> · <a href="/p/earph-progress/@files/Earph-Mac-opaque-cover-compact-light-facd30bb.png" target="_blank" rel="noopener">420-point light</a> · <a href="/p/earph-progress/@files/Earph-Mac-opaque-cover-wide-dark-85a2a7f1.png" target="_blank" rel="noopener">900-point dark</a></p>
+        </details>
         <details id="mac-local-playback"><summary>Local playback and playlist controls in the previous preview</summary>
         <p>The compact window shows volume in decibels beside the playback controls. Add and remove tracks below the playlist. Both windows show the signed player playing the same test album through a virtual output.</p>
         <div class="mac-player-views">
@@ -114,6 +123,7 @@
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
         <summary>Earlier preview downloads</summary>
+        <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3d8db018.zip" download>Earlier Mac preview with one-click Music Assistant joining</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-a4f3ed25.zip" download>Previous Mac blurred-artwork preview</a> · Reduce Transparency hides the backdrop in this build.</small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-889f9088.zip" download>Previous Mac playback controls preview</a> · Use paired server could temporarily dim during a status check.</small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-c19d5a56.zip" download>Previous Mac artwork and playlist preview</a></small></p>

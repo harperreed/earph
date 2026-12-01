@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-01T13:34:14.535Z",
-  "headline": "Wide and compact Mac listener checks passed, including filtered removal and signal refresh. ZIP in review.",
+  "updated_at": "2026-12-01T14:07:53.341Z",
+  "headline": "Download the redesigned Mac listener with a source sidebar, filterable playlist and signal inspector.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
