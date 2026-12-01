@@ -324,87 +324,172 @@ struct ListenerPanel: View {
             .disabled(!actions.flag("queue_edit_available"))
     }
 
-    private var playlist: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Playlist").font(.title3.weight(.semibold))
-                if let count = display?.queue["total"].uint {
-                    Text(count == 1 ? "1 track" : "\(count) tracks")
-                        .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            Divider()
-            if rows.isEmpty {
-                VStack(spacing: 7) {
-                    Image(systemName: "music.note.list").font(.title2)
-                    Text(actions.flag("queue_stale") && display == nil ? "Refreshing playlist…" : "Drop music files or a folder here")
-                        .font(.callout)
-                }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                List(rows, selection: Binding(get: { selection }, set: { select($0) })) { row in
-                    let current = activeID == row.id && state["source"].string == "local_file"
-                    HStack(spacing: 10) {
-                        Image(systemName: "waveform")
-                            .foregroundStyle(.tint)
-                            .opacity(current ? 1 : 0)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.name).fontWeight(current ? .semibold : .regular).lineLimit(1).help(row.name)
-                            if row.failed {
-                                Label(row.status, systemImage: "exclamationmark.circle")
-                                    .font(.callout).foregroundStyle(.secondary)
-                            } else if !row.artist.isEmpty {
-                                Text(row.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityValue(current ? "Current track" : "")
-                        if let duration = row.duration {
-                            Text(duration).monospacedDigit().foregroundStyle(.secondary)
-                                .accessibilityLabel("Duration \(duration)")
-                        }
-                    }.frame(minHeight: 32).padding(.vertical, 3).tag(row.id)
-                }
-                .listStyle(.inset)
-                .scrollContentBackground(.hidden)
-                .contextMenu(forSelectionType: String.self) { ids in
-                    if let id = ids.first {
-                        Button("Play") { playTrack(id) }.disabled(!canStartTrack)
-                        Button("Remove from Playlist") { remove(id) }.disabled(!actions.flag("queue_edit_available"))
+    func playlistContent(compact: Bool, filter: String) -> some View {
+        let all = rows
+        let query = filter.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visible = all.filter { $0.matchesPlaylistFilter(query) }
+        let summary = playlistSummary(all, visibleCount: query.isEmpty ? nil : visible.count)
+        let offset = Int(clamping: display?.queue["offset"].uint ?? 0)
+        let numbers = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($0.element.id, offset + $0.offset + 1) })
+        // Filtering is a display choice. A hidden selected track must never be removed by Delete.
+        let visibleSelection = visible.first { $0.id == selection }?.id
+        let binding = Binding<String?>(get: { visibleSelection }, set: { id in
+            if let id { select(id) } else if visibleSelection != nil { select(nil) }
+        })
+        return VStack(alignment: .leading, spacing: 0) {
+            if compact {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Playlist").font(.headline)
+                    if let summary {
+                        Text(summary).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                     }
-                } primaryAction: { ids in
-                    if let id = ids.first { playTrack(id) }
+                    Spacer()
+                    playlistButtons(visibleSelection)
                 }
-                .onDeleteCommand(perform: actions.flag("queue_edit_available") && selection != nil ? {
-                    if let id = selection { remove(id) }
-                } : nil)
-                .accessibilityLabel("Playlist")
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                Divider()
             }
-            Divider()
-            ViewThatFits(in: .horizontal) {
-                playlistActions.fixedSize(horizontal: true, vertical: false)
-                playlistActions.labelStyle(.titleOnly).fixedSize(horizontal: true, vertical: false)
-                playlistActions.labelStyle(.iconOnly)
-            }.padding(.horizontal, 16).padding(.vertical, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if all.isEmpty {
+                    ContentUnavailableView {
+                        Label(actions.flag("queue_stale") && display == nil ? "Refreshing playlist…" : "Add music",
+                              systemImage: "music.note.list")
+                    } description: {
+                        Text("Drop audio files or a folder here.")
+                    } actions: {
+                        HStack { addFilesButton; addFolderButton }
+                    }
+                } else if visible.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                } else if compact {
+                    List(visible, selection: binding) { row in
+                        HStack(spacing: 8) {
+                            trackMarker(row, number: numbers[row.id])
+                            VStack(alignment: .leading, spacing: 1) {
+                                trackTitle(row)
+                                Text(row.failed ? row.status : row.artist)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1, reservesSpace: true)
+                            }
+                            Spacer(minLength: 4)
+                            trackTime(row)
+                        }
+                        .frame(minHeight: 32).tag(row.id)
+                    }.listStyle(.inset)
+                } else {
+                    GeometryReader { space in
+                        Table(visible, selection: binding) {
+                            TableColumn("") { row in trackMarker(row, number: nil) }.width(24)
+                            TableColumn("#") { row in
+                                if let number = numbers[row.id] {
+                                    Text("\(number)").monospacedDigit().foregroundStyle(.secondary)
+                                }
+                            }.width(26)
+                            TableColumn("Title") { row in
+                                trackTitle(row).frame(minHeight: 24)
+                            }.width(min: 80, ideal: 200)
+                            if space.size.width >= 330 {
+                                TableColumn("Artist") { row in Text(row.artist).lineLimit(1) }.width(min: 62, ideal: 125)
+                            }
+                            if space.size.width >= 560 {
+                                TableColumn("Album") { row in Text(row.album).lineLimit(1) }.width(min: 65, ideal: 130)
+                            }
+                            if space.size.width >= 420 {
+                                TableColumn("Kind") { row in Text(row.kind).lineLimit(1) }.width(44)
+                            }
+                            TableColumn("Time") { row in trackTime(row) }.width(48).alignment(.trailing)
+                        }
+                        .alternatingRowBackgrounds(.enabled)
+                    }
+                }
+            }
+            .contextMenu(forSelectionType: String.self) { ids in
+                if let id = ids.first, visible.contains(where: { $0.id == id }) {
+                    Button("Play") { playTrack(id) }.disabled(!canStartTrack)
+                    Button("Remove from Playlist") { remove(id) }.disabled(!actions.flag("queue_edit_available"))
+                }
+            } primaryAction: { ids in
+                if let id = ids.first { playTrack(id) }
+            }
+            .onDeleteCommand(perform: actions.flag("queue_edit_available") && visibleSelection != nil ? {
+                if let visibleSelection { remove(visibleSelection) }
+            } : nil)
+            .accessibilityLabel("Playlist")
+
+            if !compact {
+                Divider()
+                HStack(spacing: 8) {
+                    playlistButtons(visibleSelection)
+                    Spacer(minLength: 4)
+                    if let summary { Text(summary).lineLimit(1) }
+                    Spacer(minLength: 4)
+                    if let activeID, let entry = display?.queue["entries"].array.first(where: { $0["id"].string == activeID }),
+                       entry["status"]["format"]["sample_rate_hz"].uint != nil {
+                        Text(SignalPathFormats.describe(entry["status"]["format"], compact: true)).lineLimit(1)
+                    }
+                }
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.background)
     }
 
-    private var playlistActions: some View {
-        HStack(spacing: 8) {
-            addFilesButton.help("Add files to the playlist")
-            addFolderButton.help("Add a folder to the playlist")
-            Divider().frame(height: 16)
-            Button { if let selection { remove(selection) } } label: {
-                Label("Remove track", systemImage: "minus").frame(minHeight: 16)
-            }
-            .disabled(!actions.flag("queue_edit_available") || !rows.contains { $0.id == selection })
-            .help("Remove the selected track from this playlist")
+    private func playlistSummary(_ tracks: [QueueRow], visibleCount: Int?) -> String? {
+        guard let total = display?.queue["total"].uint else { return nil }
+        if let visibleCount { return "\(visibleCount) of \(total) tracks" }
+        let count = total == 1 ? "1 track" : "\(total) tracks"
+        guard total == UInt64(tracks.count), let seconds = playlistDuration(tracks) else { return count }
+        return count + " · " + playbackClock(seconds)
+    }
+
+    private func playlistDuration(_ tracks: [QueueRow]) -> UInt64? {
+        guard !tracks.isEmpty else { return nil }
+        var seconds: UInt64 = 0
+        for row in tracks {
+            guard let duration = row.durationSeconds else { return nil }
+            let (sum, overflow) = seconds.addingReportingOverflow(duration)
+            guard !overflow else { return nil }
+            seconds = sum
         }
+        return seconds
+    }
+
+    private func isActive(_ row: QueueRow) -> Bool { activeID == row.id && state["source"].string == "local_file" }
+
+    @ViewBuilder private func trackMarker(_ row: QueueRow, number: Int?) -> some View {
+        if isActive(row) {
+            Image(systemName: "waveform").foregroundStyle(.tint)
+                .frame(width: 24).accessibilityLabel("Now playing")
+        } else if row.failed {
+            Image(systemName: "exclamationmark.circle").frame(width: 24)
+                .help(row.status).accessibilityLabel(row.status)
+        } else if let number {
+            Text("\(number)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 24)
+        }
+    }
+
+    private func trackTitle(_ row: QueueRow) -> some View {
+        Text(row.name).fontWeight(isActive(row) ? .semibold : .regular)
+            .lineLimit(1).help(row.failed ? row.name + " · " + row.status : row.name)
+    }
+
+    private func trackTime(_ row: QueueRow) -> some View {
+        Text(row.duration ?? "—").monospacedDigit().foregroundStyle(.secondary)
+            .accessibilityLabel(row.duration.map { "Duration " + $0 } ?? "Duration unknown")
+    }
+
+    private func playlistButtons(_ visibleSelection: String?) -> some View {
+        HStack(spacing: 5) {
+            addFilesButton.help("Add files to the playlist")
+            Button("Remove track", systemImage: "minus") { if let visibleSelection { remove(visibleSelection) } }
+                .disabled(!actions.flag("queue_edit_available") || visibleSelection == nil)
+                .accessibilityIdentifier("listener-remove-track")
+                .help("Remove the selected track from this playlist")
+            Divider().frame(height: 14)
+            addFolderButton.help("Add a folder to the playlist")
+        }.labelStyle(.iconOnly).controlSize(.small)
     }
 
     private var canStartTrack: Bool { queueReady && (actions.flag("play_local_available") || needsOutput) }

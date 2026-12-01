@@ -69,36 +69,14 @@ struct ListenerPlaybackTests {
         throw DraftError.invalid("Waiting for \(label): \(store.error ?? store.value("action_error").text), \(store.value("playback_action_status").text)")
     }
 
-    @MainActor static func press(_ label: String, in window: NSWindow, nextToLabel: Bool = false) throws {
-        guard let view = window.contentView else { throw DraftError.invalid("The listener has no content.") }
-        let lines = try recognizedText(in: view)
-        for line in lines {
-            guard let range = line.string.range(of: "\\b" + label + "\\b", options: [.regularExpression, .caseInsensitive]),
-                  let box = try line.boundingBox(for: range)?.boundingBox else { continue }
-            // Next is the icon button immediately beside the visible Play/Pause button in this test window.
-            let footer = ["Output", "Signal", "Check Pause"].contains(label)
-            guard footer ? box.midY < 0.22 : (0.55...0.85).contains(box.midY) else { continue }
-            let x = box.midX * view.bounds.width + (nextToLabel ? 60 : 0)
-            let y = (view.isFlipped ? 1 - box.midY : box.midY) * view.bounds.height
-            try clickOwnedWindow(window, at: view.convert(NSPoint(x: x, y: y), to: nil))
-            return
-        }
-        throw DraftError.invalid("Missing visible control \(label) in \(lines.map(\.string)).")
-    }
-
     @MainActor static func adjustCompactVolume(in window: NSWindow, store: ControllerStore) throws -> NativeSnapshot {
-        guard let view = window.contentView, let original = PlaybackVolume(snapshot: store.snapshot).decibels else {
+        guard let original = PlaybackVolume(snapshot: store.snapshot).decibels else {
             throw DraftError.invalid("The live volume must be available.")
         }
-        let labels = try recognizedText(in: view)
-        guard let pause = labels.first(where: { $0.string.contains("Pause") }),
-              let range = pause.string.range(of: "Pause"), let box = try pause.boundingBox(for: range)?.boundingBox else {
-            throw DraftError.invalid("Missing Pause in the compact transport")
-        }
-        // Test the live gain slider at the trailing end of the same row as Pause.
-        let y = (view.isFlipped ? 1 - box.midY : box.midY) * view.bounds.height
-        let point = view.convert(NSPoint(x: view.bounds.maxX - 46, y: y), to: nil)
-        try clickOwnedWindow(window, at: point)
+        let volume = try ownedControlRect("listener-volume", in: window)
+        let pause = try ownedControlRect("listener-play", in: window)
+        guard abs(pause.midY - volume.midY) <= 28 else { throw DraftError.invalid("Volume should sit beside the compact transport.") }
+        try clickOwnedWindow(window, at: NSPoint(x: volume.minX + volume.width * 0.8, y: volume.midY))
         return try wait(store, "compact volume next to Pause") {
             guard let level = PlaybackVolume(snapshot: $0).decibels else { return false }
             return $0.state["transport"].string == "playing" && level != original
@@ -199,7 +177,7 @@ struct ListenerPlaybackTests {
     @MainActor static func checkLiveSignal(_ store: ControllerStore, in window: NSWindow,
                                            session: JSONValue, entry: JSONValue, capture: URL) throws {
         let openWindows = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-        try press("Signal", in: window)
+        try clickOwnedControl("listener-signal", in: window)
         let snapshot = try wait(store, "live signal path on the first track") { snapshot in
             let path = snapshot.root["diagnostics"]["signal_path"]
             let observed = path["report"]["observed"]
@@ -225,7 +203,7 @@ struct ListenerPlaybackTests {
                 signalText = try recognizedText(in: view).map(\.string).joined(separator: " ")
                 if labels.allSatisfy(signalText.contains) {
                     try saveImage(of: view, to: capture)
-                    try press("Signal", in: window)
+                    try clickOwnedControl("listener-signal", in: window)
                     return
                 }
             }
@@ -251,7 +229,7 @@ struct ListenerPlaybackTests {
         store.executable = engine
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 560),
                               styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = NSHostingView(rootView: ListenerView(store: store))
+        window.contentView = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
         store.connectAutomatically()
@@ -267,17 +245,17 @@ struct ListenerPlaybackTests {
             store.appendFiles([album])
             let loaded = try wait(store, "album") { $0.root["queue"]["entries"].array.count == 2 && $0.flag("queue_edit_available") }
             let entries = loaded.root["queue"]["entries"].array.map { $0["id"] }
-            try press("Output", in: window)
+            try clickOwnedControl("listener-output", in: window)
             let listed = try wait(store, "output discovery") { $0.canDiscoverListenerOutputs && $0.listenerOutputs.contains { $0.matches(endpoint: uid) } }
             guard let device = listed.listenerOutputs.first(where: { $0.matches(endpoint: uid) }),
                   NativeActions(store: store, snapshot: listed).chooseListenerOutput(device) else {
                 throw DraftError.invalid("Could not choose the verified virtual device.")
             }
-            try press("Output", in: window)
+            try clickOwnedControl("listener-output", in: window)
             let chosen = try wait(store, "one output choice") { $0.state["output_consented"].bool && $0.flag("play_local_available") }
             guard chosen.state["output"]["endpoint"].string?.utf8.elementsEqual(uid.utf8) == true,
                   chosen.state["muted"].bool, chosen.state["session_id"] == .null else { throw DraftError.invalid("Choosing an output must stay silent.") }
-            try press("Play", in: window)
+            try clickOwnedControl("listener-play", in: window)
             let playing = try wait(store, "first track") {
                 $0.state["active_entry_id"] == entries[0] && $0.state["transport"].string == "playing"
                     && !$0.state["muted"].bool && $0.flag("control_edit_available") && PlaybackTimeline($0) != nil
@@ -318,22 +296,22 @@ struct ListenerPlaybackTests {
             try saveImage(of: window.contentView!, to: parent.appendingPathComponent("listener-playing.png"))
             try checkLiveSignal(store, in: window, session: playing.state["session_id"], entry: entries[0],
                                 capture: parent.appendingPathComponent("listener-signal.png"))
-            try press("Pause", in: window)
+            try clickOwnedControl("listener-play", in: window)
             let paused = try wait(store, "Pause") {
                 ($0.flag("connected") && $0.unconfirmedPause != nil) || ($0.state["transport"].string == "paused" && $0.flag("play_local_available"))
             }
             if paused.unconfirmedPause != nil {
-                try press("Check Pause", in: window)
+                try clickOwnedControl("listener-check-pause", in: window)
                 _ = try wait(store, "confirmed Pause") {
                     $0.unconfirmedPause == nil && $0.state["transport"].string == "paused" && $0.flag("play_local_available")
                 }
             }
             try scrub(window, store: store, entry: entries[0], to: 0.70, drag: true)
-            try press("Play", in: window)
+            try clickOwnedControl("listener-play", in: window)
             _ = try wait(store, "resume") { $0.state["transport"].string == "playing" && !$0.state["muted"].bool && $0.flag("play_local_available") && !$0.flag("queue_stale") }
-            try press("Pause", in: window, nextToLabel: true)
+            try clickOwnedControl("listener-next", in: window)
             _ = try wait(store, "Next") { $0.state["active_entry_id"] == entries[1] && $0.state["transport"].string == "playing" && !$0.state["muted"].bool }
-            try press("Stop", in: window)
+            try clickOwnedControl("listener-stop", in: window)
             let stopped = try wait(store, "Stop") {
                 $0.state["muted"].bool && $0.state["source"] == .null && $0.flag("queue_edit_available")
             }

@@ -68,6 +68,48 @@ func clickOwnedWindow(_ window: NSWindow, at point: NSPoint) throws {
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
 }
 
+// Resolve the visible SwiftUI control inside this window so an icon-only label can drive an actual click.
+@MainActor
+func ownedControlRect(_ identifier: String, in window: NSWindow) throws -> CGRect {
+    var visited = Set<ObjectIdentifier>()
+    var identifiers: [String] = []
+    func lookup(_ item: Any) -> CGRect? {
+        guard let element = item as? NSObject, visited.insert(ObjectIdentifier(element)).inserted else { return nil }
+        // SwiftUI exposes these AppKit accessibility accessors without declaring NSAccessibilityProtocol.
+        func attribute(_ key: String) -> Any? {
+            element.responds(to: NSSelectorFromString(key)) ? element.value(forKey: key) : nil
+        }
+        let candidate = attribute("accessibilityIdentifier") as? String
+        if let candidate, candidate.hasPrefix("listener-"), !candidate.hasPrefix("listener-device-") {
+            identifiers.append(candidate)
+        }
+        if candidate == identifier, let frame = attribute("accessibilityFrame") as? NSValue {
+            let rect = window.convertFromScreen(frame.rectValue)
+            if let content = window.contentView, content.convert(content.visibleRect, to: nil).contains(NSPoint(x: rect.midX, y: rect.midY)),
+               rect.width > 0 && rect.height > 0 { return rect }
+        }
+        for child in attribute("accessibilityChildren") as? [Any] ?? [] {
+            if let rect = lookup(child) { return rect }
+        }
+        if let view = item as? NSView {
+            for subview in view.subviews where !subview.isHiddenOrHasHiddenAncestor {
+                if let rect = lookup(subview) { return rect }
+            }
+        }
+        return nil
+    }
+    guard let view = window.contentView, let rect = lookup(view) else {
+        throw OwnedWindowError.missingControl(identifier, identifiers)
+    }
+    return rect
+}
+
+@MainActor
+func clickOwnedControl(_ identifier: String, in window: NSWindow) throws {
+    let rect = try ownedControlRect(identifier, in: window)
+    try clickOwnedWindow(window, at: NSPoint(x: rect.midX, y: rect.midY))
+}
+
 @MainActor
 func pressVisibleControl(_ label: String, in hosting: NSView, window: NSWindow) throws {
     let lines = try recognizedText(in: hosting)

@@ -14,6 +14,22 @@ private struct LiveSignalPanel: View {
 
 @main
 struct ListenerActionsTests {
+    static func checkPlaylistProjection() throws {
+        let entry: JSONValue = .object(["id": .string("q1"), "path": .string("/music/Original.flac"),
+                                        "status": .object(["state": .string("ready"), "total_frames": .uint(144_000),
+                                                           "format": .object(["sample_rate_hz": .uint(48_000)])])])
+        let tags: JSONValue = .object(["q1": .object(["title": .string("Café"), "artist": .string("Ensemble")])])
+        guard let track = QueueRow(entry, statuses: .null, tags: tags) else { throw DraftError.invalid("Missing queue row") }
+        try require(track.kind == "FLAC" && track.album.isEmpty && track.durationSeconds == 3, "Use the file kind, known duration and supplied tags.")
+        try require(track.matchesPlaylistFilter("ensemble") && track.matchesPlaylistFilter("caf") && !track.matchesPlaylistFilter("absent"),
+                    "Filter titles and artists without changing the queue.")
+        let pending: JSONValue = .object(["id": .string("q2"), "path": .string("/music/Next.aiff")])
+        let album: JSONValue = .object(["q2": .object(["album": .string("At Sea")])])
+        guard let next = QueueRow(pending, statuses: .null, tags: album) else { throw DraftError.invalid("Missing pending track") }
+        try require(next.name == "Next.aiff" && next.duration == nil && next.album == "At Sea", "Show available tags while preparation is pending.")
+        try require(next.matchesPlaylistFilter("sea") && next.matchesPlaylistFilter("AIFF"), "Include the album and file kind in the filter.")
+    }
+
     @MainActor
     static func main() throws {
         guard CommandLine.arguments.count == 3 else {
@@ -25,6 +41,7 @@ struct ListenerActionsTests {
               executable.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: executable) else {
             throw DraftError.invalid("Use a fresh short runtime and an existing engine executable.")
         }
+        try checkPlaylistProjection()
         try checkProjection()
         try checkStartupOutput()
         try checkSignalBinding()
@@ -106,27 +123,41 @@ struct ListenerActionsTests {
         try original.write(to: other, options: .withoutOverwriting)
         store.appendFiles([other, file])
         _ = try wait(store) { $0.flag("queue_edit_available") && $0.root["queue"]["entries"].array.contains { $0["path"].string == file.path } }
-        let hosting = NSHostingView(rootView: ListenerView(store: store))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+        let hosting = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 700),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        // NavigationSplitView installs its toolbar after the initial window layout.
+        window.setContentSize(NSSize(width: 1_280, height: 700))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         func playlist(in view: NSView) -> NSTableView? {
-            if let table = view as? NSTableView { return table }
+            if let table = view as? NSTableView, table.tableColumns.contains(where: { $0.title == "Title" }) { return table }
             return view.subviews.lazy.compactMap(playlist).first
         }
         guard let table = playlist(in: hosting), table.numberOfRows == 2 else {
             throw DraftError.invalid("Expected both tracks in the playlist.")
         }
-        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        // The second file becomes the first visible row when filtered.
+        func filterField(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.placeholderString == "Filter" { return field }
+            return view.subviews.lazy.compactMap(filterField).first
+        }
+        guard let field = filterField(in: hosting), window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
+            throw DraftError.invalid("The playlist filter must accept typing.")
+        }
+        editor.insertText("Remove Me", replacementRange: editor.selectedRange())
+        _ = try wait(store) { _ in playlist(in: hosting)?.numberOfRows == 1 }
+        guard let filteredTable = playlist(in: hosting) else { throw DraftError.invalid("No filtered playlist.") }
+        filteredTable.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         _ = try wait(store) { snapshot in
             let id = snapshot.root["queue"]["entries"].array.last?["id"].string
             return id != nil && store.trackSelection?.entryID == id
         }
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        try pressVisibleControl("Remove track", in: hosting, window: window)
+        try clickOwnedControl("listener-remove-track", in: window)
         _ = try wait(store) { !$0.flag("queue_stale") && !$0.root["queue"]["entries"].array.contains { $0["path"].string == file.path } }
         try require(store.trackSelection?.entryID == nil, "Clear the selection after removing its entry.")
         try require(store.value("queue")["entries"].array.contains { $0["path"].string == other.path }, "Keep the other row.")
@@ -140,14 +171,14 @@ struct ListenerActionsTests {
         _ = try wait(store) { $0.flag("control_edit_available") }
         let profileID = "listener-evening"
         store.drafts["profile_fields"] = .object(["id": .string(profileID), "name": .string("Evening")])
-        let hosting = NSHostingView(rootView: ListenerView(store: store))
+        let hosting = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        try pressVisibleControl("Profiles", in: hosting, window: window)
+        try clickOwnedControl("listener-profiles", in: window)
         _ = try wait(store) { $0.root["profiles"]["catalog"] != .null }
         guard let sheet = window.attachedSheet, let editor = sheet.contentView else {
             throw DraftError.invalid("Opening Profiles must present the native editor.")
@@ -172,7 +203,7 @@ struct ListenerActionsTests {
     @MainActor
     static func checkOwnerRecovery(_ store: ControllerStore) throws {
         let original = try wait(store) { $0.flag("connected") && $0.root["host"]["kind"].string == "owned_running" }
-        let hosting = NSHostingView(rootView: ListenerView(store: store))
+        let hosting = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting

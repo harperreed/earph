@@ -257,13 +257,23 @@ struct QueueRow: Identifiable {
     let id: String
     let name: String
     let artist: String
+    let album: String
+    let kind: String
     let status: String
     let failed: Bool
-    let duration: String?
+    let durationSeconds: UInt64?
+    var duration: String? { durationSeconds.map(playbackClock) }
+
+    func matchesPlaylistFilter(_ query: String) -> Bool {
+        query.isEmpty || [name, artist, album, kind].contains { $0.localizedStandardContains(query) }
+    }
     init?(_ value: JSONValue, statuses: JSONValue, tags: JSONValue) {
         guard let id = value["id"].string, let path = value["path"].string else { return nil }
         self.id = id
-        self.name = tags[id]["title"].string ?? URL(fileURLWithPath: path).lastPathComponent
+        let file = URL(fileURLWithPath: path)
+        self.name = tags[id]["title"].string ?? file.lastPathComponent
+        self.album = tags[id]["album"].string ?? ""
+        self.kind = file.pathExtension.uppercased()
         self.artist = tags[id]["artist"].string ?? ""
         let preparation = value["status"]
         failed = preparation["state"].string == "failed"
@@ -272,8 +282,8 @@ struct QueueRow: Identifiable {
         if dsd || preparation["state"].string == "ready",
            let total = preparation[dsd ? "total_source_bits" : "total_frames"].uint,
            let rate = preparation["format"][dsd ? "bit_rate_hz" : "sample_rate_hz"].uint, rate > 0 {
-            duration = playbackClock(total / rate)
-        } else { duration = nil }
+            durationSeconds = total / rate
+        } else { durationSeconds = nil }
     }
 }
 
