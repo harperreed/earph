@@ -14,6 +14,8 @@ struct ListenerSignalTests {
         precondition(summary.processing.contains("Equalizer") && summary.processingDelay == "Calculated delay: 3 frames")
         precondition(summary.output.contains("ALSA") && summary.outputFormat?.contains("Signed 16-bit") == true)
         precondition(summary.device == "Unknown")
+        precondition(summary.sameRateDSP, "The compiled same-rate graph establishes the DSP boundary.")
+
         var unitRead = read.object!
         var unitReport = read["report"].object!
         var unitObserved = read["report"]["observed"].object!
@@ -30,6 +32,7 @@ struct ListenerSignalTests {
         let streams = captures.map { ListenerSignalSummary(read: $0["read"], filename: nil, state: $0["state"]) }
         precondition(streams[0].inputFormat?.contains("48 kHz") == true && streams[0].inputFormat?.contains("Signed 16-bit") == true, "Show received Sendspin PCM")
         precondition(streams[0].original == nil)
+        precondition(!streams[0].sameRateDSP, "Matching received and output rates alone cannot prove the processing path.")
         var noOutput = captures[0]["state"].object!
         var awaitingOutput = noOutput["sendspin_playback"]!.object!
         awaitingOutput["output_format"] = .object(["format": .null])
@@ -76,6 +79,7 @@ struct ListenerSignalTests {
             failed["transport"] = .string(transport)
             let terminal = ListenerSignalSummary(read: read, filename: "Night Ferry.wav", state: .object(failed))
             precondition(terminal.output == "No active output reading" && terminal.device == "Unknown")
+            precondition(!terminal.sameRateDSP, "A retained graph cannot establish a current processing path.")
         }
         var report = read["report"].object!
         var requested = read["report"]["requested"].object!

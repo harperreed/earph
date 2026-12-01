@@ -7,6 +7,7 @@ struct ListenerSignalSummary {
     let inputFormat: String?
     let original: String?
     let processing: [String]
+    let sameRateDSP: Bool
     let processingDelay: String?
     let clipped: Bool
     let serverLevel: String?
@@ -53,6 +54,11 @@ struct ListenerSignalSummary {
         } else if sendspin != nil, let volume = server["server_volume"].uint, volume < 100 {
             serverLevel = "\(volume)%"
         } else { serverLevel = nil }
+        // The DSP timing contract describes Earph's graph. The upstream source and DAC remain separate boundaries.
+        if case .array(let steps) = resolved["transformations"] {
+            sameRateDSP = active && requested["graph_configured"].bool
+                && resolved["timing"]["kind"].string == "same_rate" && !steps.contains(.string("src"))
+        } else { sameRateDSP = false }
         if !active {
             processing = ["No active processing reading"]
             processingDelay = nil
@@ -138,6 +144,7 @@ struct ListenerSignalContext: Equatable {
 
 struct ListenerSignal: View {
     let actions: NativeActions
+    var embedded = false
     @State private var context: ListenerSignalContext?
     @State private var firstEvent: UInt64?
     @State private var requested = false
@@ -145,26 +152,40 @@ struct ListenerSignal: View {
 
     var body: some View {
         let current = ListenerSignalContext(actions.snapshot)
-        let available = actions.flag("diagnostic_read_available") && current != nil
-        VStack(alignment: .leading, spacing: 14) {
+        let idle = embedded && actions.flag("connected") && actions.snapshot?.state["source"] == .null
+        let available = actions.flag("diagnostic_read_available") && current != nil && !idle
+        let path = firstEvent.flatMap { context?.currentRead(in: actions.snapshot, since: $0) }
+        VStack(alignment: .leading, spacing: embedded ? 12 : 14) {
             HStack {
-                Text("Signal path").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text("Signal path")
+                    .font(embedded ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Refresh", systemImage: "arrow.clockwise") { read() }
+                let refresh = Button("Refresh", systemImage: "arrow.clockwise") { read() }
                     .controlSize(.small).disabled(!available)
-            }
-            if let firstEvent, let path = context?.currentRead(in: actions.snapshot, since: firstEvent) {
-                ScrollView {
-                    ListenerSignalReadView(read: path, filename: filename, state: actions.snapshot?.state ?? .null,
-                                           outputName: actions.snapshot?.listenerOutputName)
-                        .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { readingHeight = $0 }
+                    .help("Refresh signal path")
+                if !idle {
+                    if embedded { refresh.labelStyle(.iconOnly) } else { refresh }
                 }
-                .frame(height: min(readingHeight, 460))
-                .scrollBounceBehavior(.basedOnSize)
+            }
+            if idle {
+                Text("Play a track to see its signal path.").font(.callout).foregroundStyle(.secondary)
+            } else if let path {
+                let reading = ListenerSignalReadView(read: path, filename: filename, state: actions.snapshot?.state ?? .null,
+                                                    outputName: actions.snapshot?.listenerOutputName, embedded: embedded)
+                if embedded {
+                    reading
+                } else {
+                    ScrollView {
+                        reading.onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { readingHeight = $0 }
+                    }
+                    .frame(height: min(readingHeight, 460))
+                    .scrollBounceBehavior(.basedOnSize)
+                }
             } else {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
             }
-        }.padding(18).frame(width: 384)
+        }.padding(embedded ? 0 : 18).frame(width: embedded ? nil : 384)
         .onChange(of: current, initial: true) {
             context = current
             firstEvent = actions.snapshot?.state["event_sequence"].uint
@@ -175,7 +196,6 @@ struct ListenerSignal: View {
             if available && context == current && !requested { read() }
         }
     }
-
 
     private var filename: String? {
         guard let snapshot = actions.snapshot, !snapshot.flag("queue_stale"),
@@ -203,6 +223,7 @@ struct ListenerSignalReadView: View {
     let state: JSONValue
 
     var outputName: String? = nil
+    var embedded = false
 
     var body: some View {
         let path = ListenerSignalSummary(read: read, filename: filename, state: state)
@@ -213,10 +234,23 @@ struct ListenerSignalReadView: View {
                 if let original = path.original { reading("Original recording", detail: original) }
             }
             stage("Processing", icon: "slider.horizontal.3") {
+                if embedded && path.sameRateDSP {
+                    Label("Same-rate DSP", systemImage: "waveform")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .help("Earph’s compiled DSP graph runs at one sample rate.")
+                }
                 ForEach(path.processing.indices, id: \.self) { index in
                     Text(path.processing[index])
                 }
                 if let delay = path.processingDelay { detail(delay) }
+                let requested = read["report"]["requested"]
+                if embedded && requested["output"]["volume_mode"].string == "software" {
+                    if requested["software_gain_zero"].bool { detail("Software volume · Silent") }
+                    else if let gain = Double(requested["software_gain_db"].text), gain.isFinite {
+                        detail("Software gain · " + gain.formatted() + " dB" + (requested["muted"].bool ? " · Muted" : ""))
+                    }
+                }
                 if let level = path.serverLevel { Text("Server volume · \(level)") }
                 if path.clipped {
                     Label("Clipping detected", systemImage: "exclamationmark.triangle.fill")
@@ -232,6 +266,7 @@ struct ListenerSignalReadView: View {
                 }
                 if let note = path.outputNote { detail(note) }
             }
+            if embedded { Spacer(minLength: 12) }
             Divider().padding(.vertical, 10)
             DisclosureGroup("Technical details") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -247,7 +282,7 @@ struct ListenerSignalReadView: View {
 
     private func stage<Content: View>(_ title: String, icon: String, last: Bool = false,
                                       @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: embedded ? 9 : 12) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color.accentColor)
@@ -255,12 +290,12 @@ struct ListenerSignalReadView: View {
                 .background(Color.accentColor.opacity(0.1), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(title).font(embedded ? .callout.weight(.semibold) : .headline).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 4, content: content)
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .font(embedded ? .caption : .callout).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 3)
-            .padding(.bottom, last ? 0 : 17)
+            .padding(.bottom, last ? 0 : (embedded ? 12 : 17))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .topLeading) {
@@ -281,7 +316,7 @@ struct ListenerSignalReadView: View {
     }
 
     private func detail(_ value: String) -> some View {
-        Text(value).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+        Text(value).font(embedded ? .caption : .callout).foregroundStyle(.secondary).monospacedDigit()
     }
 }
 #endif
