@@ -22,7 +22,11 @@ final class ControllerStore: ObservableObject {
 
     func requestListenerJoin(output: ListenerJoinOutputApproval? = nil) {
         guard !closing, listenerJoinRequest == nil else { return }
-        listenerJoinOutput = snapshot.flatMap { output?.matches($0) == true ? output : nil }
+        if let output, snapshot.map(output.matches) != true {
+            error = "The selected output changed. Check Output and choose Join again."
+            return
+        }
+        listenerJoinOutput = output
         listenerJoinRequest = UUID()
     }
 
