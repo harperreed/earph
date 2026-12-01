@@ -19,6 +19,9 @@
     .mac-player-views figure { margin: 0; }
     .mac-player-views img { display: block; width: 100%; height: auto; }
     .mac-player-views figcaption { color: var(--muted); font-size: .9rem; padding-block: .35rem; }
+    .connection-states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; max-width: 54rem; margin-block: .75rem; }
+    .connection-states figure { margin: 0; }
+    .connection-states figcaption { color: var(--muted); font-size: .9rem; }
     .connection-state-photo { display: block; max-width: 100%; height: auto; margin-block: .5rem; }
     #listening-comparison h2 { margin-bottom: .35rem; }
     .listening-samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; max-width: 48rem; margin-top: .75rem; }
@@ -51,9 +54,12 @@
         </div>
         <p><a href="/p/earph-progress/@files/Earph-Mac-listener-compact-dark-be94c885.png" target="_blank" rel="noopener">Compact dark</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-wide-light-3dd16131.png" target="_blank" rel="noopener">Wide light</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-selected-fb6d8f86.png" target="_blank" rel="noopener">Selecting a different track</a></p>
         <details id="mac-connection-preview"><summary>Music Assistant playback and connection recovery</summary>
-          <p>A recorded session shows the current server track. Test sessions show the waiting, reconnecting, and ended states. In the ended state, Review Connection opens the connection settings.</p>
-          <a href="/p/earph-progress/@files/Earph-Mac-listener-ended-48718bfb.png" target="_blank" rel="noopener"><img class="connection-state-photo" src="@files/Earph-Mac-listener-ended-48718bfb.png" alt="Mac player showing Server playback unavailable and a Review Connection button."></a>
-          <p><a href="/p/earph-progress/@files/Earph-Mac-artwork-server-fde28b73.png" target="_blank" rel="noopener">Current server track</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-awaiting-11b423b7.png" target="_blank" rel="noopener">Waiting for music</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-reconnecting-1cc20e91.png" target="_blank" rel="noopener">Reconnecting</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-server-0ef1bd3c.png" target="_blank" rel="noopener">Server signal path</a></p>
+          <p>A paired test server streamed Moss Circuit to a virtual Mac output. Earph shows its own −48 dB volume setting. Pause and Next control playback on the server. Mute silences this player.</p>
+          <div class="connection-states">
+            <figure><a href="/p/earph-progress/@files/Earph-Mac-server-compact-volume-3ac50a76.png" target="_blank" rel="noopener"><img class="connection-state-photo" src="@files/Earph-Mac-server-compact-volume-3ac50a76.png" alt="Compact native window playing Moss Circuit with the server transport and Earph volume at −48 dB."></a><figcaption>Playing from the test server</figcaption></figure>
+            <figure><a href="/p/earph-progress/@files/Earph-Mac-listener-ended-48718bfb.png" target="_blank" rel="noopener"><img class="connection-state-photo" src="@files/Earph-Mac-listener-ended-48718bfb.png" alt="Mac player showing Server playback unavailable and a Review Connection button."></a><figcaption>Ended session · Review Connection opens the connection settings</figcaption></figure>
+          </div>
+          <p><a href="/p/earph-progress/@files/Earph-Mac-server-wide-volume-c4c67fa9.png" target="_blank" rel="noopener">Wide server playback</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-server-fde28b73.png" target="_blank" rel="noopener">Earlier recorded track</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-awaiting-11b423b7.png" target="_blank" rel="noopener">Waiting for music</a> · <a href="/p/earph-progress/@files/Earph-Mac-listener-reconnecting-1cc20e91.png" target="_blank" rel="noopener">Reconnecting</a> · <a href="/p/earph-progress/@files/Earph-Mac-artwork-signal-server-0ef1bd3c.png" target="_blank" rel="noopener">Server signal path</a></p>
         </details>
       </section>
       <section id="listening-comparison" aria-labelledby="listening-title">
