@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-01T04:40:59.810944+00:00",
+  "product_commit": "58bc7a9b52da0662616af68b45d2bc799a9d15e5",
+  "package": {
+    "file": "Earph-Native-macOS-arm64.zip",
+    "bytes": 61126368,
+    "sha256": "3f16adbf9101c4aa246d7445575478d950ef2ecbeccb2a377e4580a4890d0fae",
+    "bundle_id": "com.harperreed.earph.native",
+    "minimum_macos": "26.0",
+    "archive": "Earph-Native-macOS-arm64-3f16adbf.zip",
+    "architecture": "arm64",
+    "signing": "ad hoc",
+    "notarized": false,
+    "executable_sha256": {
+      "earph": "46d48c7b62b18d3f74a346eb6068bc638e6d193ab51972c6c30db3eba0273ddf",
+      "earph-credential-helper": "b425a873c26aca90012123d0fd4f9f0945be8c9c58ab574cb72e919fc96bb56e",
+      "earph-engine": "a95b2e7da45b576654bba4f5063d193613e57b4350576242a5e14a5e91a8e4c7",
+      "earph-native": "c19c49b4a1450f8dbb7f65896829a2ae546d63182e546de1af016c27727328dd"
+    }
+  },
+  "verification": {
+    "static": "Verified strict signatures for the extracted bundle and four executables. Checked the embedded source revision in the listener and engine.",
+    "macos": [
+      "music-assistant-settings",
+      "paired-address-form",
+      "listener-timeline",
+      "listener-actions",
+      "listener-view",
+      "listener-signal"
+    ],
+    "test_environment": "The build Mac used a virtual Core Audio output. Window text recognition used the host-supported Vision revision and CPU in the test reader.",
+    "first_use": "PASS empty private Keychain offered first-time pairing",
+    "paired_form": [
+      "PASS empty private Keychain offered first-time pairing",
+      "PASS already-paired server accepted an address without another pairing",
+      "PASS restore restored the matching paired address without typing",
+      "PASS one click during a background read opened the switch, a changed revision did not switch the owner, and confirming after 65 more observations used the saved pairing",
+      "PASS locked-retry restored the matching paired address without typing",
+      "PASS a changed helper showed permission guidance and an explicit access button"
+    ],
+    "paired_form_scope": "The production setup form used the extracted helper and a generated keychain. Two processes saved and restored a synthetic private IP and custom port for an existing pairing.",
+    "signed_recipient_restore": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "signed_bundle_child_verified": true,
+      "separate_default": "~/.earph-native",
+      "queue_restored": 2,
+      "fresh_owner_after_reopen": true,
+      "quit_reaped_engine": true
+    },
+    "signed_recipient_playback": {
+      "saved_virtual_route_before_launch": true,
+      "launch_services": true,
+      "explicit_private_runtime": true,
+      "source_matched_window_used_packaged_owner": true,
+      "virtual_output_only": true,
+      "actions": [
+        "add folder",
+        "choose output",
+        "play",
+        "set volume to -42.5 dB",
+        "seek",
+        "pause",
+        "resume",
+        "next",
+        "stop",
+        "remove nonplaying row; both audio files retained"
+      ],
+      "quit_reaped_engine": true
+    },
+    "track_position": "The source-matched window targeted its real track slider against the extracted engine. A playing click, held playing drag and held paused drag each applied a seek and updated the visible source time. Each drag held the thumb for 0.9 seconds.",
+    "dependencies": {
+      "commit": "58bc7a9b52da0662616af68b45d2bc799a9d15e5",
+      "inventory_sha256": "b9176be1af3befc86454e8898a0e14004d52411ee8dd526438147953c3656ca4",
+      "cargo_lock_sha256": "6a658be38c46045f1abe58f3300e1f5db43589649e4826fb5e5d796b607951a0",
+      "mpl_index_sha256": "d88c098f9b894453bfe440f8b37114423ca638510a60c560f80c2c8be2c34870",
+      "verified_source_archives": {
+        "symphonia-0.6.1.crate": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
+        "symphonia-bundle-flac-0.6.1.crate": "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892",
+        "symphonia-codec-pcm-0.6.1.crate": "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea",
+        "symphonia-common-0.6.1.crate": "2acc3fcc18ec9b8cdd48614e259c4cf0d27b71d41e5d9b120b42c5adab12d7c4",
+        "symphonia-core-0.6.1.crate": "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0",
+        "symphonia-format-riff-0.6.1.crate": "1ff70929083a8c1a5f6cd7c904b6071c7914ad04739b510c2f7239dfc9b7dabe",
+        "symphonia-metadata-0.6.1.crate": "83713a97705d77bdef7cdbc0768fd6e5a54e4cd7e48d60a806ae85639e2c87c6",
+        "uniffi-0.32.2.crate": "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a",
+        "uniffi_bindgen-0.32.2.crate": "3df3ced8f0eda3de99f6d50820e8628f443da8e4f447f477d1403ceba29dacbd",
+        "uniffi_core-0.32.2.crate": "f7530ae8efeaaa488622865966763fe0294832779fff80508c36d69c6a874a6a",
+        "uniffi_internal_macros-0.32.2.crate": "0f4bad017164375d99450d70495014810d15a84ba9da6ed14b9628b1424223ba",
+        "uniffi_macros-0.32.2.crate": "5b855a58da153739ce6e863f6e296edc3716a093768c4d3d957f17f5e4317c60",
+        "uniffi_meta-0.32.2.crate": "af0c88664a9cb9559856f5a250283c9708923b303170e2e5c7db8f4ad65e9459",
+        "uniffi_pipeline-0.32.2.crate": "d00f5c044b4a3dca0b1226c92ddaeea626f337470e22180dd182160c87a06b0b",
+        "uniffi_udl-0.32.2.crate": "55dfd9c778d6b39cb5acd541d9ff63431974035d2bad83c897b766a6ee3152ac"
+      }
+    },
+    "reduce_transparency": {
+      "baseline_commit": "2473db3c1a83d9c2a799b19f2166ac8a8747fdf6",
+      "regression_test_commit": "2342c16888d570ff028c4860398c057e68b61aba",
+      "before": "The rendered cover lost its colors when Reduce Transparency was enabled.",
+      "after": "Red and blue album colors remained diffuse. Samples at both sides and the center stayed identical over magenta and green window backgrounds. Increase Contrast kept its solid surface with either transparency preference.",
+      "streaming_window": "The production SwiftUI from the frozen source used the final desktop bridge and the extracted Engine and credential helper. An authenticated private sender streamed synthetic music and artwork to a virtual output. A per-view test override enabled Reduce Transparency. A second view read the effective SwiftUI preference and confirmed it was on.",
+      "controls": "The six live windows displayed the track, volume at −48 dB, Pause, Mute, Leave, Output and Signal. Clicking Pause in the compact window reached the private sender.",
+      "captures": {
+        "server-volume-530-light.png": {
+          "points": [
+            530,
+            465
+          ],
+          "pixels": [
+            530,
+            465
+          ],
+          "sha256": "6cb8c82b98652373df21a1cf7d0a1e47c6712bb82f938e538db6501624a19345"
+        },
+        "server-volume-530-dark.png": {
+          "points": [
+            530,
+            465
+          ],
+          "pixels": [
+            530,
+            465
+          ],
+          "sha256": "0b3417ca37e5780f72d0f75363b3e7eda364144206282f0059b4aa1db251f2b6"
+        },
+        "server-volume-420-light.png": {
+          "points": [
+            420,
+            380
+          ],
+          "pixels": [
+            420,
+            380
+          ],
+          "sha256": "facd30bb1d35c3003beb0597ae18b07c4551c60f7aac587dd25ebebafcab35d7"
+        },
+        "server-volume-420-dark.png": {
+          "points": [
+            420,
+            380
+          ],
+          "pixels": [
+            420,
+            380
+          ],
+          "sha256": "c82dc9b7912fa542c409a740e1ceccc33dce46828f96b2c88ab471180608ce2c"
+        },
+        "server-volume-900-light.png": {
+          "points": [
+            900,
+            580
+          ],
+          "pixels": [
+            900,
+            580
+          ],
+          "sha256": "1e7711f56faaa30af57e9b8fb094272db05fb8c0b06febd7c2953bc7e5566180"
+        },
+        "server-volume-900-dark.png": {
+          "points": [
+            900,
+            580
+          ],
+          "pixels": [
+            900,
+            580
+          ],
+          "sha256": "85a2a7f1a0fc2b5f32af0c6fe54927a7c0dd3f50d151053fff5d932d2b364a83"
+        }
+      }
+    },
+    "macos_scope": "The listed Mac checks passed in aggregate. The full canonical command did not finish in a single clean run on this host.",
+    "canonical_runs": {
+      "startup": "The first unchanged startup output-choice test timed out with Request Uncertain. It passed in the second full run.",
+      "playback": "The second full run hit the local control queue limit while waiting for a held seek. A focused run reached the same limit before the first track.",
+      "recognition": "The third full run stopped inside Apple Vision text recognition in ListenerActions. Its precompiled compute operation reported code 13.",
+      "isolated_playback": "The fresh-owner standalone test again hit the queue limit at the paused 70% seek. The attach-to-app variant using the extracted signed Engine completed Play, seek, Pause, Resume, Next and Stop.",
+      "isolated_actions": "passed",
+      "unchanged_input": "All three builds used the same clean Git revision. The unsigned Engine, CLI, credential helper and linked Rust static library compared byte for byte across builds.",
+      "remaining_uncertainty": "Standalone fresh-owner playback remains an open check on this host. The logs did not establish the cause of the uncertain output selection, queue saturation or Vision compute failure."
+    }
+  }
+}
