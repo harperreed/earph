@@ -276,13 +276,36 @@ fn active_cover_reaches_the_native_bridge_and_the_queue_texture_and_clears_on_st
     assert_eq!(native["queue_cover"]["entry_id"], entry.id.as_str());
     assert_eq!(native["queue_cover"]["rgba"], cover.image.rgba.as_ref());
     assert!(native["queue_cover"].get("detail_png").is_none());
-    let id = native["queue_cover"]["detail_id"].as_u64().unwrap();
-    let expected = cover.image.detail_png.as_ref().unwrap();
-    assert_eq!(bridge.cover_detail(id).unwrap().as_ref(), Some(expected));
+    // Exercise this bridge with either the shipping owner or a previous owner executable.
+    let client =
+        earph_desktop::OwnerClient::attach(p.owner.runtime.to_str().unwrap().into()).unwrap();
+    let request = common::query(Command::QueueCover {
+        include_detail: true,
+    });
+    let id = native["queue_cover"]["detail_id"].as_u64();
+    match client.request(&request).unwrap() {
+        earph_desktop::Reply::Receipt(read) => {
+            let Some(earph_desktop::ResultView::QueueCover(read)) = read.result else {
+                panic!("expected an applied cover read")
+            };
+            let expected = read.cover.unwrap();
+            let detail = expected.image.detail_png.as_ref().unwrap();
+            assert_eq!(cover.image.detail_png.as_ref(), Some(detail));
+            assert_eq!(
+                bridge.cover_detail(id.unwrap()).unwrap().as_ref(),
+                Some(detail)
+            );
+        }
+        earph_desktop::Reply::OwnerError(reply) => {
+            assert_eq!(reply.error.code, earph_core::ErrorCode::AssetInvalid);
+            assert_eq!(reply.error.message, "invalid command document");
+            assert!(id.is_none() && cover.image.detail_png.is_none());
+        }
+    }
     let next_tick = bridge.tick().unwrap();
     assert!(!next_tick.contains("detail_png"));
     let next: serde_json::Value = serde_json::from_str(&next_tick).unwrap();
-    assert_eq!(next["queue_cover"]["detail_id"], id);
+    assert_eq!(next["queue_cover"]["detail_id"].as_u64(), id);
     fs::write(
         p.owner.artifacts.join("native-cover.json"),
         serde_json::to_vec(&native).unwrap(),
@@ -304,7 +327,9 @@ fn active_cover_reaches_the_native_bridge_and_the_queue_texture_and_clears_on_st
         );
         thread::sleep(Duration::from_millis(10));
     }
-    assert!(bridge.cover_detail(id).unwrap().is_none());
+    if let Some(id) = id {
+        assert!(bridge.cover_detail(id).unwrap().is_none());
+    }
     p.close();
 }
 
