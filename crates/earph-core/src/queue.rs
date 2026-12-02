@@ -43,11 +43,16 @@ pub struct QueueEntry {
 pub struct TrackCover {
     pub width: u16,
     pub height: u16,
-    pub rgba: String,
+    pub rgba: Arc<str>,
+    /// Pixel-only PNG for large displays, present when the source has more detail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_png: Option<String>,
 }
 
 impl TrackCover {
     pub const SIDE: u16 = 96;
+    pub const MAX_DETAIL_SIDE: u32 = 680;
+    pub const MAX_DETAIL_BYTES: usize = 256 * 1024;
 
     fn bytes(width: u16, height: u16) -> Option<usize> {
         ((1..=Self::SIDE).contains(&width) && (1..=Self::SIDE).contains(&height))
@@ -59,7 +64,20 @@ impl TrackCover {
         (Self::bytes(width, height) == Some(pixels.len())).then(|| Self {
             width,
             height,
-            rgba: STANDARD.encode(pixels),
+            rgba: STANDARD.encode(pixels).into(),
+            detail_png: None,
+        })
+    }
+
+    pub(crate) fn for_read(self: &Arc<Self>, include_detail: bool) -> Arc<Self> {
+        if include_detail || self.detail_png.is_none() {
+            return self.clone();
+        }
+        Arc::new(Self {
+            width: self.width,
+            height: self.height,
+            rgba: self.rgba.clone(),
+            detail_png: None,
         })
     }
 
@@ -70,11 +88,14 @@ impl TrackCover {
             return None;
         }
         STANDARD
-            .decode(&self.rgba)
+            .decode(self.rgba.as_bytes())
             .ok()
             .filter(|rgba| rgba.len() == len)
     }
 }
+
+#[cfg(feature = "artwork")]
+mod artwork;
 
 /// Current PCM entry and its prepared embedded cover.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +111,18 @@ pub struct QueueCover {
 pub struct QueueCoverRead {
     #[serde(deserialize_with = "crate::serde_helpers::nullable")]
     pub cover: Option<Arc<QueueCover>>,
+}
+
+impl QueueCover {
+    pub(crate) fn for_read(self: &Arc<Self>, include_detail: bool) -> Arc<Self> {
+        if include_detail || self.image.detail_png.is_none() {
+            return self.clone();
+        }
+        Arc::new(Self {
+            entry_id: self.entry_id.clone(),
+            image: self.image.for_read(false),
+        })
+    }
 }
 
 /// Keep the active cover through prefetch, plus at most one prepared successor.
@@ -398,6 +431,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cover_read_preserves_optional_detail() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let png = include_bytes!("../../earph-network/tests/fixtures/sendspin-album-96.png");
+        let value = serde_json::json!({
+            "width": 1, "height": 1, "rgba": "AQID/w==", "detail_png": STANDARD.encode(png)
+        });
+        let cover: TrackCover = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(cover.pixels().unwrap(), [1, 2, 3, 255]);
+        assert_eq!(serde_json::to_value(cover).unwrap(), value);
+    }
+
+    #[test]
     fn current_and_reserved_covers_follow_entry_ids_and_stay_out_of_checkpoints() {
         let mut queue = LocalQueue::default();
         let a = queue.append("a.flac").unwrap();
@@ -429,7 +474,8 @@ mod tests {
             TrackCover {
                 width: 1,
                 height: 1,
-                rgba: "AAAAAAAA".into()
+                rgba: "AAAAAAAA".into(),
+                detail_png: None,
             }
             .pixels()
             .is_none()

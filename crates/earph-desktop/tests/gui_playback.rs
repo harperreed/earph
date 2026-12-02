@@ -1,6 +1,8 @@
 // ABOUTME: Exercises the product Play action through a real owner and private software capture.
 // ABOUTME: Verifies automatic preparation, explicit consent, cancellation, and exact request ownership.
 #![cfg(target_os = "linux")]
+#[path = "../../earph-media/tests/support/album.rs"]
+mod album;
 mod common;
 #[allow(dead_code)]
 #[path = "../../earph-media/tests/support/dsd.rs"]
@@ -222,11 +224,7 @@ impl Playback {
 fn active_cover_reaches_the_native_bridge_and_the_queue_texture_and_clears_on_stop() {
     let mut p = Playback::new(true);
     let entry = p.gui.queue().unwrap().entries[0].clone();
-    fs::write(
-        &entry.path,
-        include_bytes!("../../earph-media/tests/fixtures/front-cover.flac"),
-    )
-    .unwrap();
+    fs::write(&entry.path, album::flac_with_large_cover()).unwrap();
     p.gui.handle(UiIntent::QueueEdit {
         basis: Arc::new(p.gui.state().unwrap().clone()),
         command: Command::QueueSelect {
@@ -276,7 +274,15 @@ fn active_cover_reaches_the_native_bridge_and_the_queue_texture_and_clears_on_st
         thread::sleep(Duration::from_millis(10));
     };
     assert_eq!(native["queue_cover"]["entry_id"], entry.id.as_str());
-    assert_eq!(native["queue_cover"]["rgba"], cover.image.rgba);
+    assert_eq!(native["queue_cover"]["rgba"], cover.image.rgba.as_ref());
+    assert!(native["queue_cover"].get("detail_png").is_none());
+    let id = native["queue_cover"]["detail_id"].as_u64().unwrap();
+    let expected = cover.image.detail_png.as_ref().unwrap();
+    assert_eq!(bridge.cover_detail(id).unwrap().as_ref(), Some(expected));
+    let next_tick = bridge.tick().unwrap();
+    assert!(!next_tick.contains("detail_png"));
+    let next: serde_json::Value = serde_json::from_str(&next_tick).unwrap();
+    assert_eq!(next["queue_cover"]["detail_id"], id);
     fs::write(
         p.owner.artifacts.join("native-cover.json"),
         serde_json::to_vec(&native).unwrap(),
@@ -298,6 +304,7 @@ fn active_cover_reaches_the_native_bridge_and_the_queue_texture_and_clears_on_st
         );
         thread::sleep(Duration::from_millis(10));
     }
+    assert!(bridge.cover_detail(id).unwrap().is_none());
     p.close();
 }
 

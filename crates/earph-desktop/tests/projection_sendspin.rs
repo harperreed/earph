@@ -341,7 +341,7 @@ fn remote_cover_pixels_travel_only_in_the_fenced_cover_query() {
     let cover = Arc::new(TrackCover::from_pixels(96, 96, &pixels).unwrap());
     owner.observe_sendspin_display(fence, None, Some(cover.clone()));
     let snapshot = projected(&state(&mut owner, "state-cover"));
-    assert!(!snapshot.to_string().contains(&cover.rgba));
+    assert!(!snapshot.to_string().contains(cover.rgba.as_ref()));
     let mut request = network_fixture::command(
         &owner,
         "read-cover",

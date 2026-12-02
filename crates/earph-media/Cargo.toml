@@ -9,7 +9,7 @@ license.workspace = true
 default-run = "earph-media"
 
 [dependencies]
-earph-core = { path = "../earph-core" }
+earph-core = { path = "../earph-core", features = ["artwork"] }
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -20,5 +20,6 @@ signal-hook.workspace = true
 yaml-rust2 = { version = "=0.13.0", default-features = false }
 
 [dev-dependencies]
+base64 = "=0.23.1"
 earph-dsp = { path = "../earph-dsp" }
 earph-network = { path = "../earph-network" }

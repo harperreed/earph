@@ -421,7 +421,9 @@ Earph keeps up to 255 UTF-8 bytes per field, ending at a full character. An upda
 The time filter schedules one pending track change on the server clock.
 The player advances the reported position at the supplied speed. Zero speed holds it, and zero duration means unknown.
 
-The player requests one 96 × 96 PNG album image through `client/state`. Only in-band transfers supply artwork.
+The player requests one 256 × 256 PNG album image through `client/state`. Only in-band transfers supply artwork.
+The cover read includes a 96 × 96 thumbnail. Set `include_detail` to true for a detail PNG when its encoded pixels fit within 256 KiB.
+Earph strips source image metadata before publishing the cover.
 Earph ignores artwork URLs. The playback roles grant no access to local files.
 The local controller reads the current track from `state.get`.
 It reads the current cover with `sources.sendspin.cover`, the cover ID, and the observed owner, session and revision.

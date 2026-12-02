@@ -1160,6 +1160,7 @@ name = "earph-core"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "png",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -1274,6 +1275,7 @@ dependencies = [
 name = "earph-media"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "earph-core",
  "earph-dsp",
  "earph-network",

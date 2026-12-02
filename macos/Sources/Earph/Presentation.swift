@@ -261,14 +261,32 @@ struct ListenerJoinOutputApproval {
     }
 }
 
+struct NativeCoverDetail {
+    let id: UInt64
+    let png: String?
+}
+
 struct NativeSnapshot: Sendable {
-    let root: JSONValue
+    private(set) var root: JSONValue
     init(json: String) throws {
         let root = try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
         guard root["version"].uint == 1, root["flags"].object != nil else {
             throw PresentationError.invalidSnapshot
         }
         self.root = root
+    }
+    mutating func resolveCover(_ cached: inout NativeCoverDetail?, read: (UInt64) -> String?) {
+        let key = hasServerQueue ? "sendspin_cover" : "queue_cover"
+        guard flag("connected"), !flag("ready_to_close"), var fields = root.object,
+              var cover = fields[key]?.object, let id = cover["detail_id"]?.uint else {
+            cached = nil
+            return
+        }
+        if cached?.id != id { cached = NativeCoverDetail(id: id, png: read(id)) }
+        guard let png = cached?.png else { return }
+        cover["detail_png"] = .string(png)
+        fields[key] = .object(cover)
+        root = .object(fields)
     }
     var state: JSONValue { root["state"] }
     func flag(_ name: String) -> Bool { root["flags"][name].bool }

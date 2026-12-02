@@ -2078,14 +2078,14 @@ mod linux {
         assert!(bench.state()["sendspin_now_playing"].is_null());
         let declared = peer.activate_roles(json!(["player@v1", "metadata@v1", "artwork@v1"]));
         let channel =
-            json!({"channels":[{"source":"album","format":"png","width":96,"height":96}]});
+            json!({"channels":[{"source":"album","format":"png","width":256,"height":256}]});
         assert_eq!(declared["artwork"], channel);
         let now = peer.server_now_us();
         peer.send_json(
             "stream/start",
             json!({"server_transmitted":now, "artwork":channel}),
         );
-        let png = include_bytes!("../../earph-network/tests/fixtures/sendspin-album-96.png");
+        let png = include_bytes!("../../earph-network/tests/fixtures/sendspin-album-256.png");
         let mut announce = vec![2];
         announce.extend(now.to_be_bytes());
         announce.extend((png.len() as u32).to_be_bytes());
@@ -2114,21 +2114,29 @@ mod linux {
             },
         );
         let cover_id = bench.state()["sendspin_cover_id"].clone();
-        let cover = bench.command(
+        let legacy = bench.command(
             json!({"method":"sources.sendspin.cover","cover_id":cover_id}),
+            None,
+        );
+        assert_eq!(legacy["result"]["value"].as_object().unwrap().len(), 3);
+        let cover = bench.command(
+            json!({"method":"sources.sendspin.cover","cover_id":cover_id, "include_detail":true}),
             None,
         );
         assert_eq!(cover["status"], "applied", "{cover}");
         let pixels = &cover["result"]["value"];
         assert_eq!(pixels["width"], 96);
+        let detail = pixels["detail_png"].as_str().unwrap();
         let cover: earph_core::queue::TrackCover = serde_json::from_value(pixels.clone()).unwrap();
         assert_eq!(cover.pixels().unwrap().len(), 96 * 96 * 4);
         let preview = bench.command(json!({"method":"diagnostics.preview"}), None);
         assert_eq!(preview["status"], "applied", "{preview}");
         assert!(!preview.to_string().contains(title));
-        assert!(!preview.to_string().contains(&cover.rgba));
+        assert!(!preview.to_string().contains(cover.rgba.as_ref()));
+        assert!(!preview.to_string().contains(detail));
         let checkpoint = fs::read_to_string(bench.directory.join("rt/queue.json")).unwrap();
-        assert!(!checkpoint.contains(title) && !checkpoint.contains(&cover.rgba));
+        assert!(!checkpoint.contains(title) && !checkpoint.contains(cover.rgba.as_ref()));
+        assert!(!checkpoint.contains(detail));
         for method in ["sources.sendspin.get", "metrics.get"] {
             assert!(!bench.query(method).to_string().contains(title));
         }

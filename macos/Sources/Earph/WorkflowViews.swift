@@ -1,7 +1,9 @@
 // ABOUTME: Presents ordinary native forms for explicit Engine connection, queue, output, and transport actions.
 // ABOUTME: Keeps each playback and safety decision separate from local draft edits.
 import AppKit
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ConnectView: View {
     @ObservedObject var store: ControllerStore
@@ -218,7 +220,24 @@ struct ServerQueueControls: View {
     }
 }
 
-func localCoverImage(_ thumbnail: JSONValue) -> CGImage? {
+func localCoverImage(_ cover: JSONValue) -> CGImage? {
+    let maxBytes = 256 * 1024
+    if let encoded = cover["detail_png"].string, encoded.utf8.count <= 4 * ((maxBytes + 2) / 3),
+       let data = Data(base64Encoded: encoded), data.count <= maxBytes,
+       let source = CGImageSourceCreateWithData(data as CFData, nil),
+       CGImageSourceGetType(source) as String? == UTType.png.identifier,
+       CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
+       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+       let width = properties[kCGImagePropertyPixelWidth] as? Int, (1...680).contains(width),
+       let height = properties[kCGImagePropertyPixelHeight] as? Int, (1...680).contains(height),
+       let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete {
+        return image
+    }
+    return coverThumbnailImage(cover)
+}
+
+func coverThumbnailImage(_ thumbnail: JSONValue) -> CGImage? {
     guard let w = thumbnail["width"].uint, (1...96).contains(w),
           let h = thumbnail["height"].uint, (1...96).contains(h),
           let rgba = thumbnail["rgba"].string else { return nil }

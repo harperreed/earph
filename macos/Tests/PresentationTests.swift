@@ -4,6 +4,34 @@ import Foundation
 
 @main
 struct PresentationTests {
+    static func coverReads() throws {
+        var reads = [UInt64]()
+        var cached: NativeCoverDetail?
+        func display(_ source: String, _ id: UInt64?, closing: Bool = false) throws -> JSONValue {
+            let key = source == "sendspin" ? "sendspin_cover" : "queue_cover"
+            let root: JSONValue = .object([
+                "version": .uint(1), "flags": .object(["connected": .bool(true), "ready_to_close": .bool(closing)]),
+                "state": .object(["source": .string(source)]), key: .object(["detail_id": id.map(JSONValue.uint) ?? .null])
+            ])
+            var snapshot = try NativeSnapshot(json: root.encoded())
+            snapshot.resolveCover(&cached) { id in
+                reads.append(id)
+                return id == 3 ? nil : "cover-\(id)"
+            }
+            return snapshot.root[key]["detail_png"]
+        }
+        let first = try display("local_file", 1)
+        let repeated = try display("local_file", 1)
+        let server = try display("sendspin", 2)
+        let retired = try display("sendspin", 3)
+        let missing = try display("sendspin", nil)
+        precondition(first == .string("cover-1") && repeated == first && server == .string("cover-2"))
+        precondition(retired == .null && missing == .null && cached == nil && reads == [1, 2, 3])
+        _ = try display("local_file", 4)
+        let closed = try display("local_file", 4, closing: true)
+        precondition(closed == .null && cached == nil && reads == [1, 2, 3, 4])
+    }
+
     static func signalPathFormats() throws {
         let read = try JSONDecoder().decode(JSONValue.self, from: Data("""
         {"report":{
@@ -69,6 +97,7 @@ struct PresentationTests {
     }
 
     static func main() throws {
+        try coverReads()
         for (mode, sample, expected) in [
             ("fixed", "armed", "The owner last reported this fixed output as armed."),
             ("fixed", "unarmed", "The owner last reported this fixed output as unarmed."),

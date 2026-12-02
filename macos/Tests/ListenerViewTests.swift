@@ -16,6 +16,44 @@ private struct AccessibleListener: View {
 
 @main
 struct ListenerViewTests {
+    @MainActor private static func checkCoverResolution() throws {
+        func png(width: Int) throws -> Data {
+            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 2,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                  let pixels = bitmap.bitmapData else { throw ListenerViewCheck.missingPixels }
+            for y in 0..<2 {
+                for x in 0..<width {
+                    let offset = y * bitmap.bytesPerRow + x * 4
+                    let value: UInt8 = x.isMultiple(of: 2) ? 0 : 255
+                    for channel in 0..<3 { pixels[offset + channel] = value }
+                    pixels[offset + 3] = 255
+                }
+            }
+            guard let data = bitmap.representation(using: .png, properties: [:]) else { throw ListenerViewCheck.missingPixels }
+            return data
+        }
+        func cover(_ detail: Data) -> JSONValue {
+            .object(["width": .uint(1), "height": .uint(1), "rgba": .string("/////w=="),
+                     "detail_png": .string(detail.base64EncodedString())])
+        }
+        let detail = try png(width: 680)
+        guard let image = localCoverImage(cover(detail)), image.width == 680, image.height == 2 else {
+            throw ListenerViewCheck.missingLabel("The foreground should retain the full 680-pixel album art")
+        }
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        guard let black = bitmap.colorAt(x: 334, y: 0)?.usingColorSpace(.sRGB),
+              let white = bitmap.colorAt(x: 335, y: 0)?.usingColorSpace(.sRGB),
+              black.redComponent < 0.05, white.redComponent > 0.95 else {
+            throw ListenerViewCheck.missingLabel("The album cover should preserve adjacent fine detail")
+        }
+        for invalid in [try png(width: 681), Data("not a PNG".utf8), detail + Data(count: 256 * 1024)] {
+            guard localCoverImage(cover(invalid))?.width == 1 else {
+                throw ListenerViewCheck.missingLabel("Unusable detail should retain the thumbnail")
+            }
+        }
+    }
+
     @MainActor private static func checkCaptureBackground() throws {
         let frame = NSRect(x: 0, y: 0, width: 32, height: 32)
         let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -181,6 +219,7 @@ struct ListenerViewTests {
     @MainActor static func main() throws {
         guard (2...3).contains(CommandLine.arguments.count) else { throw ListenerViewCheck.usage }
         _ = NSApplication.shared
+        try checkCoverResolution()
         try checkCaptureBackground()
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

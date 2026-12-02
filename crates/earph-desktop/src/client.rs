@@ -58,7 +58,7 @@ impl Request {
     ) -> Result<Self, RequestError> {
         if !matches!(
             payload,
-            Command::QueueCover {} | Command::SendspinCover { .. }
+            Command::QueueCover { .. } | Command::SendspinCover { .. }
         ) {
             return Err(RequestError::NotQuery);
         }
@@ -251,7 +251,7 @@ impl Request {
                 | Command::DevicesEvidenceCapabilities {}
                 | Command::QueueGet { .. }
                 | Command::QueueDisplay { .. }
-                | Command::QueueCover {}
+                | Command::QueueCover { .. }
                 | Command::SendspinCover { .. }
                 | Command::NetworkGet {}
                 | Command::RendererGet {}
@@ -533,7 +533,7 @@ fn receipt_matches(request: &Request, receipt: &crate::ReceiptView) -> bool {
                             )
                 })
         }
-        (Command::QueueCover {}, Some(ResultView::QueueCover(read))) => {
+        (Command::QueueCover { .. }, Some(ResultView::QueueCover(read))) => {
             receipt.status == ReplyStatus::Applied
                 && read
                     .cover

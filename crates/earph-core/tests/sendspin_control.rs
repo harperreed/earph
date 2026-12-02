@@ -1406,7 +1406,7 @@ fn a_cover_query_is_bound_to_the_displayed_connection_and_generation() {
     assert!(
         !serde_json::to_string(&session.snapshot())
             .unwrap()
-            .contains(&album.rgba)
+            .contains(album.rgba.as_ref())
     );
     session.observe_sendspin_display(fence, None, None);
     rejected(

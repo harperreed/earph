@@ -32,7 +32,7 @@ pub(super) fn read(
             title: track.title.or(media.title),
             artist: track.artist.or(media.artist),
         },
-        selected.and_then(|(_, bytes)| crate::cover::thumbnail(&bytes)),
+        selected.and_then(|(_, bytes)| crate::cover::decode(&bytes)),
     )
 }
 

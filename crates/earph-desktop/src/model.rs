@@ -225,18 +225,31 @@ impl DesktopClient {
         self.model.records.remove(index);
         true
     }
-    /// An old owner refuses this supplemental read before interpreting any payload.
-    pub(crate) fn retire_unsupported_stage_read(&mut self, id: &RequestId) -> bool {
+    /// Retires a supplemental read that an older owner refused before dispatch.
+    pub(crate) fn retire_unsupported_read(&mut self, id: &RequestId) -> bool {
         let Some(index) = self.model.records.iter().position(|record| {
+            let Some(Ok(Reply::OwnerError(reply))) = &record.outcome else {
+                return false;
+            };
             &record.request.envelope().request_id == id
                 && !record.in_flight
-                && matches!(
-                    record.request.envelope().payload,
-                    Command::SignalPathStages {}
-                )
-                && matches!(&record.outcome, Some(Ok(Reply::OwnerError(error))) if
-                    error.error.code == ErrorCode::CapabilityUnsupported &&
-                    error.error.message == "unsupported command version or method")
+                && match record.request.envelope().payload {
+                    Command::SignalPathStages {} => {
+                        reply.error.code == ErrorCode::CapabilityUnsupported
+                            && reply.error.message == "unsupported command version or method"
+                    }
+                    Command::QueueCover {
+                        include_detail: true,
+                    }
+                    | Command::SendspinCover {
+                        include_detail: true,
+                        ..
+                    } => {
+                        reply.error.code == ErrorCode::AssetInvalid
+                            && reply.error.message == "invalid command document"
+                    }
+                    _ => false,
+                }
         }) else {
             return false;
         };

@@ -194,7 +194,10 @@ pub enum Command {
     #[serde(rename = "queue.get")]
     QueueGet { offset: usize, limit: usize },
     #[serde(rename = "queue.cover")]
-    QueueCover {},
+    QueueCover {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        include_detail: bool,
+    },
     #[serde(rename = "queue.display")]
     QueueDisplay { offset: usize, limit: usize },
     #[serde(rename = "sources.get")]
@@ -282,7 +285,11 @@ pub enum Command {
     #[serde(rename = "sources.sendspin.get")]
     SendspinGet {},
     #[serde(rename = "sources.sendspin.cover")]
-    SendspinCover { cover_id: u64 },
+    SendspinCover {
+        cover_id: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        include_detail: bool,
+    },
     /// Sends one transport command to the server that owns the queue of the Sendspin session.
     #[serde(rename = "sources.sendspin.command")]
     SendspinCommand {
@@ -549,7 +556,7 @@ impl Command {
                 | Self::DiagnosticsInspect { .. }
                 | Self::QueueGet { .. }
                 | Self::QueueDisplay { .. }
-                | Self::QueueCover {}
+                | Self::QueueCover { .. }
                 | Self::SendspinCover { .. }
                 | Self::SourcesGet { .. }
                 | Self::RendererGet {}

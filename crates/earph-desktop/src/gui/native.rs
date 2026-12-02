@@ -7,7 +7,7 @@ use crate::{ProfileRecordView, StateView};
 use std::{
     collections::VecDeque,
     fmt,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, Weak},
     time::Instant,
 };
 
@@ -56,6 +56,7 @@ struct ReviewCapture {
 struct NativeState {
     controller: GuiController,
     generation: u64,
+    detail: Option<(u64, Weak<earph_core::queue::TrackCover>)>,
     captures: VecDeque<RenderBasis>,
     volume_gesture: Option<(earph_core::ids::RequestId, Arc<StateView>)>,
     graph: GraphIntentEditor,
@@ -195,6 +196,16 @@ impl NativeController {
     /// Captures the current view without issuing an Engine refresh.
     pub fn snapshot(&self) -> Result<String, NativeError> {
         self.lock()?.render()
+    }
+    /// Reads the PNG for the displayed cover. A track change retires the previous ID.
+    pub fn cover_detail(&self, id: u64) -> Result<Option<String>, NativeError> {
+        let state = self.lock()?;
+        Ok(state
+            .detail
+            .as_ref()
+            .filter(|(current, _)| *current == id)
+            .and_then(|(_, image)| image.upgrade())
+            .and_then(|image| image.detail_png.clone()))
     }
     /// Admits one bounded local action. Sent operations retain their existing uncertainty semantics.
     pub fn send(&self, action_json: String) -> Result<String, NativeError> {

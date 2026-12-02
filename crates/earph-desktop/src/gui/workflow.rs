@@ -368,6 +368,7 @@ pub struct GuiController {
     candidate_cover: Option<Arc<earph_core::queue::QueueCover>>,
     sendspin_cover: Option<(Arc<StateView>, Arc<earph_core::queue::TrackCover>)>,
     owner_without_covers: Option<OwnerId>,
+    owner_without_cover_detail: Option<OwnerId>,
     queue_basis: Option<Arc<StateView>>,
     queue_stale: bool,
     dropped_files: queue_drop::DroppedFiles,
@@ -432,6 +433,7 @@ impl GuiController {
             candidate_cover: None,
             sendspin_cover: None,
             owner_without_covers: None,
+            owner_without_cover_detail: None,
             queue_basis: None,
             queue_stale: true,
             dropped_files: Default::default(),
@@ -2947,7 +2949,7 @@ impl GuiController {
                 && self
                     .client
                     .as_mut()
-                    .is_some_and(|client| client.retire_unsupported_stage_read(&id))
+                    .is_some_and(|client| client.retire_unsupported_read(&id))
             {
                 if self.state().is_some_and(|state| {
                     state.owner_id == basis.owner_id && state.zone_id == basis.zone_id
@@ -2958,6 +2960,26 @@ impl GuiController {
             }
             let play_preflight = matches!(&task, Task::Preflight { play: Some(_), .. });
             let holds_read = matches!(task, Task::ProfileResult(_));
+            if matches!(task, Task::Cover)
+                && self
+                    .client
+                    .as_mut()
+                    .is_some_and(|client| client.retire_unsupported_read(&id))
+            {
+                self.owner_without_cover_detail =
+                    self.basis.as_ref().and_then(|state| state.owner_id.clone());
+                let mut thumbnail = command;
+                match &mut thumbnail {
+                    Command::QueueCover { include_detail }
+                    | Command::SendspinCover { include_detail, .. } => *include_detail = false,
+                    _ => unreachable!("cover task carries a cover read"),
+                }
+                if let Err(error) = self.start_query(thumbnail, Task::Cover) {
+                    self.queue_stale = true;
+                    self.observation_error = Some(error);
+                }
+                return;
+            }
             if matches!(task, Task::Cover)
                 && matches!(&reply, Some(Ok(Reply::OwnerError(e))) if e.error.code == earph_core::ErrorCode::CapabilityUnsupported)
             {
@@ -3402,11 +3424,21 @@ impl GuiController {
                 candidate.entries.extend(page.entries);
                 let next = candidate.entries.len();
                 if next == candidate.total {
+                    let include_detail = self
+                        .owner_without_cover_detail
+                        .as_ref()
+                        .is_none_or(|owner| Some(owner) != basis.owner_id.as_ref());
                     if let Some(cover_id) = basis.sendspin_cover_id
                         && basis.source == Some(SourceKind::Sendspin)
                         && !has_sendspin_cover
                     {
-                        return self.start_query(Command::SendspinCover { cover_id }, Task::Cover);
+                        return self.start_query(
+                            Command::SendspinCover {
+                                cover_id,
+                                include_detail,
+                            },
+                            Task::Cover,
+                        );
                     }
                     // Request pixels only for an admitted PCM entry. An unchanged active cover
                     // remains valid through repeated reads of the same observation context.
@@ -3430,7 +3462,8 @@ impl GuiController {
                                     .is_some_and(|prior| same_context(prior, basis))
                         });
                         if self.candidate_cover.is_none() {
-                            return self.start_query(Command::QueueCover {}, Task::Cover);
+                            return self
+                                .start_query(Command::QueueCover { include_detail }, Task::Cover);
                         }
                     }
                     self.start_query(Command::State, Task::After)

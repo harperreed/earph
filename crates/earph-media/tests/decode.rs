@@ -1,5 +1,7 @@
 // ABOUTME: Exercises real file decoding, exact seeks, and malformed inputs.
 // ABOUTME: Uses generated integer signals with independently known samples.
+#[path = "support/album.rs"]
+mod album;
 use earph_core::{ErrorCode, ids::Epochs};
 use earph_media::LocalFile;
 use std::{fs, path::PathBuf};
@@ -707,47 +709,21 @@ fn local_cover_reads_the_embedded_pixels_without_changing_audio() {
 
 #[test]
 fn ordinary_large_jpeg_cover_is_resized_and_preserves_all_samples() {
-    let original = include_bytes!("fixtures/front-cover.flac");
-    let jpeg = include_bytes!("fixtures/front-cover-800.jpg");
-    let mut start = 4;
-    while original[start] & 127 != 6 {
-        let size = u32::from_be_bytes([
-            0,
-            original[start + 1],
-            original[start + 2],
-            original[start + 3],
-        ]);
-        start += 4 + size as usize;
-    }
-    let old_size = u32::from_be_bytes([
-        0,
-        original[start + 1],
-        original[start + 2],
-        original[start + 3],
-    ]) as usize;
-    let mut picture = Vec::new();
-    for part in [
-        3u32.to_be_bytes().as_slice(),
-        &10u32.to_be_bytes(),
-        b"image/jpeg",
-        &0u32.to_be_bytes(),
-        &800u32.to_be_bytes(),
-        &800u32.to_be_bytes(),
-        &24u32.to_be_bytes(),
-        &0u32.to_be_bytes(),
-        &(jpeg.len() as u32).to_be_bytes(),
-        jpeg,
-    ] {
-        picture.extend_from_slice(part);
-    }
-    let mut track = original[..start + 1].to_vec();
-    track.extend_from_slice(&(picture.len() as u32).to_be_bytes()[1..]);
-    track.extend_from_slice(&picture);
-    track.extend_from_slice(&original[start + 4 + old_size..]);
     let path = directory().join("jpeg.flac");
-    fs::write(&path, track).unwrap();
+    fs::write(&path, album::flac_with_large_cover()).unwrap();
     let mut file = LocalFile::open(&path, Epochs::default()).unwrap();
     let cover = file.take_cover().expect("800 px front cover");
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let wire = serde_json::to_value(&cover).unwrap();
+    let encoded = wire["detail_png"]
+        .as_str()
+        .expect("large embedded album cover");
+    let detail = image::load_from_memory_with_format(
+        &STANDARD.decode(encoded).unwrap(),
+        image::ImageFormat::Png,
+    )
+    .unwrap();
+    assert_eq!((detail.width(), detail.height()), (680, 680));
     assert_eq!((cover.width, cover.height), (96, 96));
     let pixels = cover.pixels().unwrap();
     let offset = (48 * 96 + 64) * 4;
@@ -758,7 +734,7 @@ fn ordinary_large_jpeg_cover_is_resized_and_preserves_all_samples() {
             .all(|(a, b)| a.abs_diff(b) <= 4)
     );
     let source = directory().join("original.flac");
-    fs::write(&source, original).unwrap();
+    fs::write(&source, include_bytes!("fixtures/front-cover.flac")).unwrap();
     let mut reference = LocalFile::open(&source, Epochs::default()).unwrap();
     let mut frames = 0;
     while let Some(block) = file.next_block().unwrap() {

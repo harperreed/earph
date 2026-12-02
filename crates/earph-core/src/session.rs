@@ -995,6 +995,44 @@ impl Session {
             .map_or(self.state.event_sequence.saturating_add(1), |e| e.sequence);
         cursor > self.state.event_sequence || cursor.saturating_add(1) < oldest
     }
+    fn active_local_cover(&self) -> Option<Arc<crate::queue::QueueCover>> {
+        self.state
+            .active_entry_id
+            .as_ref()
+            .filter(|_| self.state.source == Some(SourceKind::LocalFile))
+            .and_then(|id| self.queue.covers.get(id))
+    }
+
+    fn replay_receipt(&self, command: &CommandEnvelope, original: &Receipt) -> Receipt {
+        let mut reply = original.clone();
+        if matches!(
+            command.payload,
+            Command::QueueCover {
+                include_detail: true
+            }
+        ) && let Some(QueryResult::QueueCover(read)) = &mut reply.result
+            && let Some(saved) = &read.cover
+        {
+            // The retained thumb shares its pixels with the exact prepared image.
+            let current = self.active_local_cover().filter(|cover| {
+                original.epochs.session == self.state.epochs.session
+                    && cover.entry_id == saved.entry_id
+                    && Arc::ptr_eq(&cover.image.rgba, &saved.image.rgba)
+            });
+            if current.is_none() {
+                reply.status = ReceiptStatus::Rejected;
+                reply.error = Some(EngineError::new(
+                    ErrorCode::StaleRevision,
+                    "refresh the current local cover",
+                ));
+                reply.result = None;
+                return reply;
+            }
+            read.cover = current;
+        }
+        reply
+    }
+
     fn receipt(
         &self,
         c: &CommandEnvelope,
@@ -1060,16 +1098,13 @@ impl Session {
                     Command::DiagnosticsCancel { .. } => {
                         self.diagnostic_cancel_reply(&c.request_id)
                     }
-                    Command::SendspinCover { .. } => {
-                        self.sendspin_cover().map(QueryResult::SendspinCover)
-                    }
-                    Command::QueueCover {} => {
+                    Command::SendspinCover { include_detail, .. } => self
+                        .sendspin_cover()
+                        .map(|cover| QueryResult::SendspinCover(cover.for_read(include_detail))),
+                    Command::QueueCover { include_detail } => {
                         let cover = self
-                            .state
-                            .active_entry_id
-                            .as_ref()
-                            .filter(|_| self.state.source == Some(SourceKind::LocalFile))
-                            .and_then(|id| self.queue.covers.get(id));
+                            .active_local_cover()
+                            .map(|cover| cover.for_read(include_detail));
                         Some(QueryResult::QueueCover(crate::queue::QueueCoverRead {
                             cover,
                         }))
@@ -1378,7 +1413,7 @@ impl Session {
             .find(|record| record.0.request_id == command.request_id)
         {
             return if record.0 == command {
-                record.1.clone()
+                self.replay_receipt(&command, &record.1)
             } else {
                 self.receipt(
                     &command,
@@ -1524,7 +1559,12 @@ impl Session {
         if self.receipts.len() == self.limits.receipts {
             self.receipts.pop_front();
         }
-        let record = Arc::new((command, receipt.clone()));
+        let mut retained = receipt.clone();
+        if let Some(QueryResult::QueueCover(read)) = &mut retained.result {
+            // Only live prepared media owns detail pixels. History shares just the thumbnail.
+            read.cover = read.cover.as_ref().map(|cover| cover.for_read(false));
+        }
+        let record = Arc::new((command, retained));
         self.retain_diagnostic_observation(&record.0.payload);
         self.retain_diagnostic_record(record.clone());
         self.retain_graph_record(record.clone());
@@ -1571,7 +1611,7 @@ impl Session {
                 "owner shutdown has stopped job admission",
             ));
         }
-        if let Command::SendspinCover { cover_id } = command.payload {
+        if let Command::SendspinCover { cover_id, .. } = command.payload {
             if command.owner_id.is_none()
                 || command.session_id.is_none()
                 || command.expected_revision.is_none()
@@ -1590,7 +1630,7 @@ impl Session {
         }
         if matches!(
             command.payload,
-            Command::QueueCover {} | Command::SendspinCover { .. }
+            Command::QueueCover { .. } | Command::SendspinCover { .. }
         ) {
             if command.owner_id.is_some() && command.owner_id != self.state.owner_id
                 || command.session_id.is_some() && command.session_id != self.state.session_id
@@ -1670,7 +1710,7 @@ impl Session {
                 | Command::DevicesInspect { .. }
                 | Command::QueueGet { .. }
                 | Command::QueueDisplay { .. }
-                | Command::QueueCover {}
+                | Command::QueueCover { .. }
                 | Command::SendspinCover { .. }
                 | Command::SourcesGet { .. }
                 | Command::RendererGet {}

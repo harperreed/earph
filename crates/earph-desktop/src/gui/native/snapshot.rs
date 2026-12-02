@@ -5,7 +5,7 @@ use crate::{DeliveryFailure, Presentation, Reply};
 use earph_core::control::LocalSeekPosition;
 use earph_core::profile_control::ProfileCatalogReference;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 impl NativeState {
     pub(super) fn render(&mut self) -> Result<String, NativeError> {
@@ -168,8 +168,35 @@ impl NativeState {
             },
             "receipts":receipts,"local_draft":local_draft
         });
-        view["queue_cover"] = json!(controller.queue_cover());
-        view["sendspin_cover"] = json!(controller.sendspin_cover());
+        let local = controller.queue_cover();
+        let server = controller.sendspin_cover();
+        let active = local.map(|cover| &cover.image).or(server);
+        self.detail = active
+            .filter(|image| image.detail_png.is_some())
+            .map(|image| {
+                let weak = Arc::downgrade(image);
+                let id = self
+                    .detail
+                    .as_ref()
+                    .filter(|(_, previous)| previous.ptr_eq(&weak))
+                    .map_or(self.generation, |(id, _)| *id);
+                (id, weak)
+            });
+        let detail_id = self.detail.as_ref().map(|(id, _)| *id);
+        let thumbnail = |image: &earph_core::queue::TrackCover| {
+            json!({
+                "width": image.width,
+                "height": image.height,
+                "rgba": image.rgba,
+                "detail_id": detail_id
+            })
+        };
+        view["queue_cover"] = local.map_or(Value::Null, |cover| {
+            let mut value = thumbnail(&cover.image);
+            value["entry_id"] = json!(cover.entry_id);
+            value
+        });
+        view["sendspin_cover"] = server.map_or(Value::Null, |cover| thumbnail(cover));
         serde_json::to_string(&view).map_err(|error| NativeError::Internal {
             detail: error.to_string(),
         })

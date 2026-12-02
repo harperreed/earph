@@ -2554,13 +2554,18 @@ fn cover_reads_follow_the_prepared_entry_and_never_change_its_samples() {
         .position(|v| v == b"\x89PNG\r\n\x1a\n")
         .unwrap();
     invalid[png] = 0;
+    let large_track = {
+        #[path = "../../earph-media/tests/support/album.rs"]
+        mod album;
+        album::flac_with_large_cover()
+    };
     let (config, capture) = configuration(&dir);
     let mut host = Host::start(&config);
     let ctl = &host.controller;
     select_fixed(ctl);
     assert!(ctl.query(json!({"method":"queue.cover"}))["cover"].is_null());
     for (name, source, has_cover) in [
-        ("album.flac", track.as_slice(), true),
+        ("album.flac", large_track.as_slice(), true),
         ("unreadable-cover.flac", invalid.as_slice(), false),
     ] {
         let path = dir.join(name);
@@ -2617,9 +2622,17 @@ fn cover_reads_follow_the_prepared_entry_and_never_change_its_samples() {
                 assert!(reply["receipt"]["result"].is_null());
             }
         }
+        let legacy_read = ctl.document(json!({"method":"queue.cover"}), None);
+        let legacy = ctl.send(&legacy_read);
+        let detail_read =
+            ctl.document(json!({"method":"queue.cover", "include_detail":true}), None);
+        let detail = ctl.send(&detail_read);
         let observed = &replies[2]["result"]["value"]["cover"];
         assert_eq!(observed.is_object(), has_cover);
         if has_cover {
+            assert_eq!(observed.as_object().unwrap().len(), 4);
+            assert!(detail["receipt"]["result"]["value"]["cover"]["detail_png"].is_string());
+            assert_eq!(ctl.send(&detail_read), detail);
             assert_eq!(&observed["entry_id"], id);
             assert_eq!(observed["width"], 96);
             assert_eq!(observed["height"], 96);
@@ -2627,6 +2640,13 @@ fn cover_reads_follow_the_prepared_entry_and_never_change_its_samples() {
         ctl.apply(json!({"method":"mute.set","muted":false}));
         ctl.wait(|s| s["transport"] == "idle");
         assert!(ctl.query(json!({"method":"queue.cover"}))["cover"].is_null());
+        assert_eq!(ctl.send(&legacy_read), legacy);
+        if has_cover {
+            assert_eq!(
+                ctl.send(&detail_read)["receipt"]["error"]["code"],
+                "STALE_REVISION"
+            );
+        }
         let raw = fs::read(&capture).unwrap();
         assert_eq!(raw.len(), 4097 * 4);
         assert_eq!(

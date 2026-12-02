@@ -522,7 +522,7 @@ struct ListenerArtworkBackdrop: View, Equatable {
     private static let renderer = CIContext(options: [.useSoftwareRenderer: true])
 
     private var blurredCover: CGImage? {
-        guard let cover = localCoverImage(cover) else { return nil }
+        guard let cover = coverThumbnailImage(cover) else { return nil }
         let source = CIImage(cgImage: cover)
         let sigma = Double(min(cover.width, cover.height)) * 0.20
         let blurred = source.clampedToExtent().applyingGaussianBlur(sigma: sigma)

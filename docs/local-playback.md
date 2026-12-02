@@ -116,12 +116,17 @@ Files without a usable picture keep playing.
 
 The picture must fit within 256 KiB of encoded data and 1,024 pixels on each side.
 The reader also limits decoded image storage to 2 MiB. A large RGB photo can exceed that limit.
-The thumbnail preserves aspect ratio and fits within 96 × 96 pixels. Linked pictures are ignored.
+The thumbnail averages source pixels and fits within 96 × 96 pixels. Linked pictures are ignored.
+Larger pictures also supply a display cover, up to 680 pixels on the long edge.
+Earph preserves the aspect ratio and reduces the size until the encoded cover fits within 256 KiB.
 
-Controllers can request `queue.cover` for the active track.
+Controllers can request `queue.cover` for the active track. Set `include_detail` to true to request larger artwork.
+A repeated detailed read returns `STALE_REVISION` after its prepared cover retires.
 The applied result has kind `queue_cover` and contains one nullable `cover`.
 A cover includes `entry_id`, `width`, `height`, and `rgba`.
 Decode `rgba` as standard padded base64, with four straight-alpha RGBA bytes per pixel in row order.
+When present, `detail_png` contains a standard padded base64 PNG of the larger cover.
+Earph encodes the decoded pixels and discards embedded image metadata.
 For a read tied to an observation, supply its owner, session and expected revision.
 Discard a reply if the active entry or observed owner context changes before display.
 

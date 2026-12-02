@@ -406,6 +406,7 @@ private final class ControllerDriver: @unchecked Sendable {
     private let queue = DispatchQueue(label: "org.earph.native-controller")
     private let lock = NSLock()
     private var controller: NativeController?
+    private var coverDetail: NativeCoverDetail?
     private var ordinaryPending = 0
     private var safetyPending = 0
     private var closeRequested = false
@@ -450,7 +451,7 @@ private final class ControllerDriver: @unchecked Sendable {
             return
         }
         do {
-            let snapshot = try NativeSnapshot(json: controller.send(actionJson: action.encoded()))
+            let snapshot = try makeSnapshot(controller.send(actionJson: action.encoded()), controller: controller)
             publish(snapshot, completed: NativeCompletion(kind: action["kind"].string ?? "", submissionID: submissionID, outcome: .snapshot(snapshot)))
         }
         catch {
@@ -458,10 +459,15 @@ private final class ControllerDriver: @unchecked Sendable {
                     completed: NativeCompletion(kind: action["kind"].string ?? "", submissionID: submissionID, outcome: .failed(error.localizedDescription)))
         }
     }
+    private func makeSnapshot(_ json: String, controller: NativeController) throws -> NativeSnapshot {
+        var result = try NativeSnapshot(json: json)
+        result.resolveCover(&coverDetail) { try? controller.coverDetail(id: $0) }
+        return result
+    }
     private func tick() {
         guard let controller else { return }
         do {
-            let snapshot = try NativeSnapshot(json: controller.tick())
+            let snapshot = try makeSnapshot(controller.tick(), controller: controller)
             if snapshot.flag("ready_to_close") {
                 self.controller = nil
                 lock.lock(); closeRequested = true; lock.unlock()
