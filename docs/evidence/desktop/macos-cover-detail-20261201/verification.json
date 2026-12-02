@@ -1,0 +1,23 @@
+{
+  "product_commit": "76d9b1627ef5764b328b5e800823ab816da9d6b2",
+  "download": "https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-7429c48b.zip",
+  "sha256": "7429c48bd688a985fe5a39d63801bfb64a83473a1423886e5f3273d70177cbb8",
+  "bytes": 62023874,
+  "architecture": "arm64",
+  "minimum_macos": "26.0",
+  "local_comparison": {
+    "source": "Same silent FLAC with an embedded 680-pixel synthetic Night Ferry sleeve",
+    "surface": "232-pixel inspector crop from each signed app",
+    "previous_cover_px": 96,
+    "updated_cover_px": 340,
+    "image": "album-sleeve.png"
+  },
+  "sendspin": {
+    "setup": "Authenticated private peer, packaged Engine, CLI and helper, and source-matched SwiftUI listener test window",
+    "negotiated_side": 256,
+    "thumbnail_side": 96,
+    "viewer_read_detail": true,
+    "muted": true,
+    "private_virtual_output": true
+  }
+}

@@ -31,6 +31,7 @@ Earph keeps the output silent while connecting. When it is ready, music plays at
 Select Earph as a player in Music Assistant and play a track.
 
 While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
+It requests a 256 × 256 album cover from Music Assistant. For local files, the player preserves embedded artwork up to 680 pixels on its long edge when it fits the cover size limit. [Same sleeve in the previous and updated Mac apps](../docs/evidence/desktop/macos-cover-detail-20261201/album-sleeve.png)
 The blurred cover colors the background while a track plays. Reduce Transparency uses an opaque backing. Increase Contrast uses the plain window background.
 Between tracks, **Waiting for music** means Earph is still connected. If playback fails, the player shows the available reason and a shortcut to Music Assistant settings.
 Click **Leave** to return to your local playlist.
