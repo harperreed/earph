@@ -1,0 +1,10 @@
+#!/bin/sh
+# ABOUTME: Removes package-owned enablement state on purge.
+# ABOUTME: Keeps pairing, settings and credentials in their existing state directories.
+set -eu
+if [ "$1" = purge ]; then
+    deb-systemd-helper purge earph-room.service >/dev/null
+fi
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+fi

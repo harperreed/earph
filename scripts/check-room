@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# ABOUTME: Verifies the Linux receiver against built native helpers and real PCM rendering.
+# ABOUTME: Runs Go format, static and race checks in the headless appliance module.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+CARGO_TARGET_DIR=$(realpath -m "$CARGO_TARGET_DIR")
+cargo build --locked -p earph-engine -p earph-credentials --bin earph-engine --bin earph --bin earph-credential-helper
+export EARPH_ENGINE="$CARGO_TARGET_DIR/debug/earph-engine"
+export EARPH_ROOM_TEST_CLI="$CARGO_TARGET_DIR/debug/earph"
+cd appliance
+if [[ -n $(gofmt -l *.go) ]]; then
+  printf '%s\n' 'Run gofmt on appliance/*.go.' >&2
+  exit 1
+fi
+go vet ./...
+go test -race -count=1 ./...

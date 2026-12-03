@@ -1,0 +1,7 @@
+#!/bin/sh
+# ABOUTME: Stops the room and its session before removal.
+# ABOUTME: Preserves service availability through the package unpack step on upgrade.
+set -eu
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke stop earph-room.service
+fi

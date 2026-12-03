@@ -687,7 +687,7 @@ impl SendspinRuntime {
         let load = supervisor.load(
             SessionRequest {
                 connection_generation: fence.generation,
-                hello: serde_json::json!({"name":"Earph","supported_roles":[]}),
+                hello: crate::sendspin_launch::client_hello(),
                 protected: vec![],
                 limits: roleless_session_limits(),
             },

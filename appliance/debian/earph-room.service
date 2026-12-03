@@ -1,0 +1,30 @@
+# ABOUTME: Runs the headless Sendspin receiver on a private session bus.
+# ABOUTME: Owns the room's audio output, persistent configuration and web listener.
+[Unit]
+Description=Earph Room Music Assistant receiver
+Requires=earph-room-keyring.service
+After=earph-room-keyring.service network.target sound.target
+
+[Service]
+User=earph-room
+Group=earph-room
+SupplementaryGroups=audio
+StateDirectory=earph-room
+StateDirectoryMode=0700
+RuntimeDirectory=earph-room
+RuntimeDirectoryMode=0700
+Environment=HOME=/var/lib/earph-room
+Environment=XDG_RUNTIME_DIR=/run/earph-room
+Environment=PATH=/usr/lib/earph-room:/usr/bin:/bin
+LoadCredentialEncrypted=keyring:/var/lib/earph-room-keys/keyring
+ExecStart=/usr/bin/dbus-run-session -- /usr/lib/earph-room/start-session /usr/bin/earph-room serve
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

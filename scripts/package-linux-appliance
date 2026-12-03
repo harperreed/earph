@@ -1,0 +1,115 @@
+#!/usr/bin/env -S uv run --no-project --script
+# ABOUTME: Builds the headless receiver and packages its service for Debian Linux.
+# ABOUTME: Checks target architecture, linked libraries and covered sources before delivery.
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+from package_notices import ROOT, checksum, copy_notices
+
+TARGETS = {
+    "arm64": ("aarch64-unknown-linux-gnu", "AArch64"),
+    "amd64": ("x86_64-unknown-linux-gnu", "Advanced Micro Devices X86-64"),
+}
+PRODUCTS = ("earph", "earph-engine", "earph-credential-helper")
+LIBRARIES = {"libc.so.6", "libm.so.6", "libgcc_s.so.1", "libasound.so.2",
+             "ld-linux-aarch64.so.1", "ld-linux-x86-64.so.2"}
+DEBIAN = ROOT / "appliance/debian"
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def elf_contract(file, arch):
+    report = subprocess.check_output(
+        ["readelf", "--file-header", "--dynamic", "--version-info", file],
+        env={**os.environ, "LC_ALL": "C"}, text=True,
+    )
+    machine = re.search(r"Machine:\s+([^\n]+)", report)
+    if not machine or machine[1].strip() != TARGETS[arch][1]:
+        raise ValueError(f"{file.name} is not a Linux {arch} binary")
+    libraries = set(re.findall(r"\(NEEDED\).*?\[(.*?)\]", report))
+    if libraries - LIBRARIES:
+        raise ValueError(f"{file.name} needs undeclared libraries: {sorted(libraries - LIBRARIES)}")
+    return [tuple(map(int, v.split("."))) for v in re.findall(r"Name: GLIBC_([\d.]+)", report)]
+
+
+def install(source, dest, mode):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, dest)
+    dest.chmod(mode)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__ or "Package Earph Room for Debian 13 and Raspberry Pi OS Trixie.")
+    parser.add_argument("--arch", choices=TARGETS, default=subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip())
+    parser.add_argument("--native-dir", type=Path, help="Directory containing Rust release binaries already built for --arch")
+    parser.add_argument("--output", type=Path, required=True, help="New .deb file in an existing directory")
+    parser.add_argument("--version", default="0.1.0-1", help="Debian package version")
+    args = parser.parse_args()
+    run("dpkg", "--validate-version", args.version)
+    output = args.output.absolute()
+    if output.suffix != ".deb" or output.is_symlink() or output.exists():
+        parser.error("--output must name a new .deb")
+    target = TARGETS[args.arch][0]
+    native = args.native_dir
+    if native is None:
+        target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).absolute()
+        run("cargo", "build", "--locked", "--release", "--target", target, "--target-dir",
+            target_dir, "-p", "earph-engine", "-p", "earph-credentials", "--bins", cwd=ROOT)
+        native = target_dir / target / "release"
+
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        root = Path(tmp) / "package"
+        app = root / "usr/bin/earph-room"
+        app.parent.mkdir(parents=True)
+        run("go", "build", "-trimpath", "-buildvcs=false", "-o", app, ".",
+            cwd=ROOT / "appliance", env={**os.environ, "CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": args.arch})
+        glibc = elf_contract(app, args.arch)
+        for name in PRODUCTS:
+            file = root / "usr/lib/earph-room" / name
+            install(native / name, file, 0o755)
+            glibc.extend(elf_contract(file, args.arch))
+        for name in ("start-session", "prepare-keyring"):
+            install(DEBIAN / name, root / "usr/lib/earph-room" / name, 0o755)
+        for name in ("earph-room.service", "earph-room-keyring.service"):
+            install(DEBIAN / name, root / "usr/lib/systemd/system" / name, 0o644)
+        install(DEBIAN / "earph-room.conf", root / "usr/lib/sysusers.d/earph-room.conf", 0o644)
+        install(DEBIAN / "avahi.service", root / "etc/avahi/services/earph-room.service", 0o644)
+        for name in ("prerm", "postrm", "postinst"):
+            install(DEBIAN / name, root / "DEBIAN" / name, 0o755)
+        (root / "DEBIAN/conffiles").write_text("/etc/avahi/services/earph-room.service\n")
+        docs = root / "usr/share/doc/earph-room"
+        install(ROOT / "appliance/INSTALL.md", docs / "README.md", 0o644)
+        copy_notices(docs)
+        goroot = Path(subprocess.check_output(["go", "env", "GOROOT"], text=True).strip())
+        for source in [goroot / "LICENSE", goroot / "PATENTS", *sorted((goroot / "src/vendor").rglob("LICENSE"))]:
+            install(source, docs / "go" / source.relative_to(goroot), 0o644)
+        install(ROOT / "LICENSE", docs / "copyright", 0o644)
+        minimum = ".".join(map(str, max(glibc)))
+        (root / "DEBIAN/control").write_text(
+            f"Package: earph-room\nVersion: {args.version}\nArchitecture: {args.arch}\n"
+            "Maintainer: Harper Reed <harperreed@users.noreply.github.com>\nSection: sound\nPriority: optional\n"
+            f"Depends: libc6 (>= {minimum}), libgcc-s1, libasound2t64, systemd (>= 257), init-system-helpers, "
+            "dbus-daemon, gnome-keyring, libglib2.0-bin\nRecommends: avahi-daemon, alsa-utils\n"
+            "Description: Headless Music Assistant receiver with browser-based DSP controls\n"
+            " Receives Sendspin audio and plays it through ALSA. Configure the room over HTTPS.\n"
+        )
+        candidate = Path(tmp) / "earph-room.deb"
+        run("dpkg-deb", "--root-owner-group", "-Zxz", "--threads-max=2", "--build", root, candidate)
+        run("dpkg-deb", "--info", candidate, stdout=subprocess.DEVNULL)
+        os.link(candidate, output)
+    print(f"{checksum(output)}  {output}")
+
+
+if __name__ == "__main__":
+    main()

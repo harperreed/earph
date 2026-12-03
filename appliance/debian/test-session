@@ -1,0 +1,27 @@
+#!/bin/sh
+# ABOUTME: Checks first boot and keyring persistence across isolated room sessions.
+# ABOUTME: Uses temporary homes, private D-Bus sessions and disposable credentials.
+set -eu
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+unset DBUS_SESSION_BUS_ADDRESS GNOME_KEYRING_CONTROL XDG_DATA_HOME XDG_CONFIG_HOME
+export HOME="$temp/home" CREDENTIALS_DIRECTORY="$temp/credentials"
+mkdir -m 700 "$HOME" "$CREDENTIALS_DIRECTORY"
+head -c 32 /dev/urandom | base64 > "$CREDENTIALS_DIRECTORY/keyring"
+
+session() {
+    XDG_RUNTIME_DIR=$(mktemp -d "$temp/runtime-XXXXXXXX")
+    export XDG_RUNTIME_DIR
+    dbus-run-session -- "$here/start-session" "$@"
+}
+
+session sh -ec 'printf %s secret-fixture | secret-tool store --label="Room session test" test earph-room'
+test "$(session secret-tool lookup test earph-room)" = secret-fixture
+# An unavailable or mismatched boot credential must leave the server stopped.
+head -c 32 /dev/urandom | base64 > "$CREDENTIALS_DIRECTORY/keyring"
+if session touch "$temp/started" 2>"$temp/failure"; then exit 1; fi
+grep -q 'could not unlock' "$temp/failure"
+test ! -e "$temp/started"
+echo 'Room keyring survived a fresh D-Bus session and rejected the wrong unlock credential.'

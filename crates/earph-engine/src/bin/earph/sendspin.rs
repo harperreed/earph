@@ -56,6 +56,13 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
         [step] if step == "discover" => {
             return crate::discovery::run(arguments.browse_interface, interrupted);
         }
+        [step] if step == "paired" && arguments.json => {
+            sendspin_launch::setup_runtime(&arguments.runtime).map_err(launch_error)?;
+            let keys = sendspin_launch::saved_server_keys(store(arguments)?, interrupted)
+                .map_err(Failure::playback)?;
+            println!("{}", json!(keys));
+            return Ok(0);
+        }
         [step] if step == "init" => return pairing::init(arguments),
         [step] if step == "token" => return pairing::token(arguments),
         [step] if step == "pair-code" => return pairing::code::run(arguments, interrupted),
@@ -114,7 +121,9 @@ fn stream(
     }
     let state = setup.state(link)?;
     check_buffer(&state["output"], kept)?;
-    announce_output(link, &state);
+    if !arguments.json {
+        announce_output(link, &state);
+    }
     setup.apply(
         link,
         json!({
@@ -122,6 +131,7 @@ fn stream(
             "device_id": state["output"]["device_id"],
             "drift_correction": arguments.correct_drift,
             "controller": arguments.controller,
+            "listener_keep_muted": arguments.listener_keep_muted,
         }),
         Some(session),
     )?;
@@ -136,19 +146,23 @@ fn stream(
         if interrupted.load(Ordering::Relaxed) {
             finish(&line);
             stop_own(link, session);
-            println!("result   interrupted");
+            if !arguments.json {
+                println!("result   interrupted");
+            }
             return Ok(INTERRUPTED);
         }
         // This command hosts its Engine, so no answer means another command shut that Engine down.
         let Ok(state) = link.state() else {
             finish(&line);
-            println!("result   ended: the Engine stopped");
+            if !arguments.json {
+                println!("result   ended: the Engine stopped");
+            }
             return Ok(0);
         };
         if state["session_id"] == session {
             // The session starts muted. The Engine allows the unmute once the server knows this player.
             let prepared = matches!(state["transport"].as_str(), Some("buffering" | "playing"));
-            if prepared && !unmuted {
+            if arguments.listener_keep_muted.is_none() && prepared && !unmuted {
                 unmuted = link
                     .mutate(
                         json!({"method": "mute.set", "muted": false}),
@@ -158,7 +172,14 @@ fn stream(
             }
             line = status_line(&state);
             let change = Some((phase(&state), state["muted"] == true));
-            if terminal {
+            if arguments.json {
+                if change != shown {
+                    println!(
+                        "{}",
+                        json!({"phase":state["sendspin_playback"]["phase"],"transport":state["transport"]})
+                    );
+                }
+            } else if terminal {
                 print!("\r{line}\x1b[K");
                 let _ = std::io::stdout().flush();
             } else if change != shown {
@@ -169,6 +190,12 @@ fn stream(
             finish(&line);
             if state["transport"] == "failed" {
                 let code = text(&state["error"]);
+                if arguments.json {
+                    println!(
+                        "{}",
+                        json!({"phase":"failed","error":code,"end":state["sendspin_playback"]["last_end"]})
+                    );
+                }
                 if recovery_required(link) {
                     return Err(Failure::playback(
                         "the credential store did not confirm an operation, which may have timed out. This command must restart, so run it again; if it fails the same way, the store needs recovery, and Earph has no recovery command yet",
@@ -177,9 +204,11 @@ fn stream(
                 return Err(failure(&code, &state["sendspin_playback"]));
             }
             // The Engine reports no reason for a clean end.
-            println!(
-                "result   ended: another command stopped the stream, or the server closed the connection before it knew this player"
-            );
+            if !arguments.json {
+                println!(
+                    "result   ended: another command stopped the stream, or the server closed the connection before it knew this player"
+                );
+            }
             return Ok(0);
         } else {
             finish(&line);

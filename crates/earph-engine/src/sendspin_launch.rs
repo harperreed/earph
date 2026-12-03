@@ -154,8 +154,6 @@ fn catalog(
     cancelled: &AtomicBool,
     authorize: bool,
 ) -> Result<Vec<String>, PairedReadError> {
-    use earph_credentials::CredentialStore;
-
     if !cfg!(target_os = "macos") && keychain.is_some() {
         return Err(PairedReadError::new(
             "Use the current desktop Secret Service session",
@@ -164,6 +162,23 @@ fn catalog(
     let runtime = setup_runtime(runtime).map_err(|error| PairedReadError::new(error.message))?;
     let configuration =
         store(&runtime, None, keychain, None).map_err(|e| PairedReadError::new(e.message))?;
+    catalog_in_store(configuration, cancelled, authorize)
+}
+
+/// Reads public server keys from the native store selected by the caller.
+pub fn saved_server_keys(
+    configuration: StoreConfiguration,
+    cancelled: &AtomicBool,
+) -> Result<Vec<String>, String> {
+    catalog_in_store(configuration, cancelled, false).map_err(|error| error.message)
+}
+
+fn catalog_in_store(
+    configuration: StoreConfiguration,
+    cancelled: &AtomicBool,
+    authorize: bool,
+) -> Result<Vec<String>, PairedReadError> {
+    use earph_credentials::CredentialStore;
     let mut store = CredentialStore::open(
         configuration.helper,
         configuration.native,
@@ -208,10 +223,34 @@ fn store_read_error(error: earph_credentials::StoreError) -> PairedReadError {
     }
 }
 
+/// Supplies the same public room name during pairing and playback.
+pub fn client_hello() -> serde_json::Value {
+    let configured = std::env::var("EARPH_SENDSPIN_NAME").ok();
+    named_hello(configured.as_deref())
+}
+
+fn named_hello(name: Option<&str>) -> serde_json::Value {
+    let name = name
+        .map(str::trim)
+        .filter(|value| {
+            !value.is_empty() && value.len() <= 96 && !value.chars().any(char::is_control)
+        })
+        .unwrap_or("Earph");
+    serde_json::json!({"name":name,"supported_roles":[]})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use earph_credentials::StoreError;
+
+    #[test]
+    fn room_name_is_bounded_and_shared_with_pairing() {
+        assert_eq!(named_hello(Some(" Studio "))["name"], "Studio");
+        for invalid in [None, Some(""), Some("line\nbreak"), Some(&"x".repeat(97))] {
+            assert_eq!(named_hello(invalid)["name"], "Earph");
+        }
+    }
 
     #[test]
     fn offers_keychain_approval_only_for_an_item_access_failure() {

@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone="no"?>
+<!-- ABOUTME: Publishes the room configuration page to local DNS-SD browsers. -->
+<!-- ABOUTME: Shares the hostname and HTTPS port without disclosing setup credentials. -->
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">Earph Room on %h</name>
+  <service>
+    <type>_https._tcp</type>
+    <port>8741</port>
+  </service>
+</service-group>

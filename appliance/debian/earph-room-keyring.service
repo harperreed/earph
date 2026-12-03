@@ -1,0 +1,16 @@
+# ABOUTME: Prepares the machine credential before the audio service starts.
+# ABOUTME: Keeps ownership of the encrypted boot secret separate from playback.
+[Unit]
+Description=Prepare the Earph Room keyring credential
+Before=earph-room.service
+
+[Service]
+Type=oneshot
+StateDirectory=earph-room-keys
+StateDirectoryMode=0700
+ExecStart=/usr/lib/earph-room/prepare-keyring
+ProtectSystem=strict
+ReadWritePaths=/var/lib/systemd
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

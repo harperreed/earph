@@ -1,0 +1,47 @@
+#!/bin/bash
+# ABOUTME: Checks an installed receiver and its private native identity inside a disposable VM.
+# ABOUTME: Uses the real HTTPS endpoint, restarts systemd and reopens the encrypted keyring.
+set -euo pipefail
+if [[ ${1:-} != --disposable-vm ]] || ! systemd-detect-virt --vm --quiet || [[ $EUID != 0 ]]; then
+    echo 'Run as root in a fresh test VM: test-install --disposable-vm' >&2
+    exit 2
+fi
+umask 077
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+state=/var/lib/earph-room
+url=https://localhost:8741
+wait_ready() {
+    for ((attempt=0; attempt<60; attempt++)); do
+        if curl --silent --fail --cacert "$state/https.pem" "$url/" > "$scratch/home"; then return 0; fi
+        sleep 1
+    done
+    journalctl -u earph-room-keyring.service -u earph-room.service -n 25
+    return 1
+}
+native() {
+    local pid bus
+    pid=$(pgrep -u earph-room -x earph-room)
+    bus=$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+    test -n "$bus"
+    # The private session bus socket can live in the service's private /tmp.
+    nsenter --mount --target "$pid" -- runuser -u earph-room -- env DBUS_SESSION_BUS_ADDRESS="$bus" \
+        /usr/lib/earph-room/earph \
+        --runtime "$state/engine" sendspin "$@"
+}
+systemctl is-enabled --quiet earph-room.service
+wait_ready
+test "$(curl -s --cacert "$state/https.pem" -o /dev/null -w '%{http_code}' "$url/api/room")" = 401
+runuser -u earph-room -- earph-room access > "$scratch/setup"
+sed -n 's#^https://.*\#key=\(.*\)$#{"key":"\1"}#p' "$scratch/setup" > "$scratch/login"
+test -s "$scratch/login"
+curl -fsS --cacert "$state/https.pem" --cookie-jar "$scratch/cookies" -H "Origin: $url" \
+    -H 'Content-Type: application/json' --data-binary "@$scratch/login" "$url/api/login" > /dev/null
+curl -fsS --cacert "$state/https.pem" --cookie "$scratch/cookies" "$url/api/room" > /dev/null
+native init > /dev/null
+token_hash=$(native token | sha256sum)
+systemctl restart earph-room.service
+wait_ready
+test "$(native token | sha256sum)" = "$token_hash"
+curl -fsS --cacert "$state/https.pem" --cookie "$scratch/cookies" "$url/api/room" > /dev/null
+echo 'Packaged receiver passed local access, authenticated HTTPS, and persistent Sendspin identity across restart.'

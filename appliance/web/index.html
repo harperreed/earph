@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- ABOUTME: Provides phone controls for a dedicated Music Assistant room. -->
+<!-- ABOUTME: Keeps setup, live playback and room equalization in one local interface. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#16302b"><title>Earph Room</title><link rel="stylesheet" href="/room.css"><script defer src="/room.js"></script></head>
+<body>
+<header><div class="mast"><a class="brand" href="#" aria-label="Earph Room home"><span aria-hidden="true" class="logo">◖</span>Earph <i>Room</i></a><span class="state" id="connection">Local receiver</span></div></header>
+<main>
+<section id="access" hidden><h1>Open your room.</h1><p>On the receiver, run <code>sudo -u earph-room earph-room access</code>. Open the private link it prints, or paste the access key here.</p><form id="login"><label>Access key<input id="key" type="password" autocomplete="current-password" required></label><button class="primary">Open room</button></form></section>
+<div id="controls" hidden>
+<nav aria-label="Room controls"><button data-tab="listen" aria-current="page">Listening</button><button data-tab="sound">Sound</button><button data-tab="setup">Setup</button></nav>
+<section id="listen">
+<div class="stage"><div class="artframe"><div class="record" aria-hidden="true"></div><img id="cover" alt="Current album cover" hidden></div>
+<div class="track"><span class="kicker" id="source">Music Assistant</span><h1 id="track">Ready to listen.</h1><p id="artist"></p><p id="album"></p><p id="listen-hint"></p><div id="clock" hidden><progress id="timeline" max="1" value="0"></progress><div class="time"><span id="elapsed"></span><span id="duration"></span></div></div></div></div>
+<div class="strip"><div><h2>Room volume</h2><label class="volume"><span class="sr">Room volume in decibels</span><input type="range" id="volume" min="-96" max="0" step="0.5"><output id="level"></output></label></div><button id="mute" hidden>Mute</button></div>
+<details><summary>Signal path</summary><dl><dt>Received from Music Assistant</dt><dd id="received"></dd><dt>Processing</dt><dd id="processing"></dd><dt>Output stream</dt><dd id="output-format"></dd></dl></details></section>
+<section id="sound" hidden><div class="intro"><span class="kicker">Room sound</span><h1>Equalizer</h1><p>Shape the sound for these speakers. Save a preset to use it again.</p></div>
+<div class="strip"><label>Saved preset<select id="presets"></select></label><button type="button" id="load">Load into editor</button></div>
+<form id="editor"><label>Preset name<input id="preset-name" maxlength="64" required></label><label>Preamp (dB)<input id="preamp" min="-60" max="0" type="number" step="0.1" required></label>
+<div class="section-head"><h2>Parametric EQ</h2><button type="button" id="add-band">Add band</button></div><div id="bands"></div>
+<div class="actions"><button class="primary">Save preset</button><button type="button" id="apply">Apply saved preset</button><button type="button" id="bypass">Bypass EQ</button></div></form>
+<p id="sound-info" role="status"></p></section>
+<section id="setup" hidden><div class="intro"><span class="kicker">Room setup</span><h1>Connect your room.</h1><p>Choose the output your speakers use. Music Assistant handles the queue.</p></div>
+<form id="join"><label>Room name<input id="name" required maxlength="64" autocomplete="off"></label><label>Music Assistant IP<input id="server" placeholder="IP or IP:port" required autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="field-row"><label>Audio output<select id="output" required></select></label><button type="button" id="refresh">Refresh</button></div>
+<div class="actions"><button class="primary" id="join-button">Join Music Assistant</button><button type="button" id="leave" hidden>Leave</button></div></form>
+<div id="pair-code" hidden><h2>Enter this code in Music Assistant</h2><strong id="code"></strong></div><p id="player-info" role="status"></p>
+<details id="recovery" hidden><summary>Pairing options</summary><p>If you removed this room in Music Assistant, you can pair it again.</p><button id="pair">Pair again</button></details>
+</section></div><p id="feedback" role="status" aria-live="polite"></p>
+</main></body></html>

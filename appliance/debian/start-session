@@ -1,0 +1,15 @@
+#!/bin/sh
+# ABOUTME: Opens the persistent room keyring on the service's private D-Bus.
+# ABOUTME: Starts the receiver only when its default collection is unlocked.
+set -eu
+umask 077
+gnome-keyring-daemon --unlock --components=secrets < "${CREDENTIALS_DIRECTORY:?}/keyring" > /dev/null
+# --unlock can return success with a wrong password. Ask Secret Service for the actual lock state.
+locked=$(gdbus call --session --timeout 5 --dest org.freedesktop.secrets \
+    --object-path /org/freedesktop/secrets/aliases/default \
+    --method org.freedesktop.DBus.Properties.Get org.freedesktop.Secret.Collection Locked)
+if [ "$locked" != '(<false>,)' ]; then
+    echo 'Earph could not unlock its saved room keyring.' >&2
+    exit 1
+fi
+exec "$@"

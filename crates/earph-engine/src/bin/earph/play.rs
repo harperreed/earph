@@ -166,6 +166,17 @@ pub fn prepare_output(
         Some(name) if name.trim().is_empty() => {
             return Err(Failure::usage("--output needs an output name"));
         }
+        Some(name) if arguments.exact_output => {
+            if !devices(link)?
+                .iter()
+                .any(|device| device["endpoint"] == name.as_str() && !device["selection"].is_null())
+            {
+                return Err(Failure::usage(
+                    "the selected exact output is unavailable; choose a listed output",
+                ));
+            }
+            name.to_owned()
+        }
         Some(name) => choose(link, name)?,
         None if keeps_output(&arguments.output, state) => return Ok(()),
         None => only_output(link)?,

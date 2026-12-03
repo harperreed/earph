@@ -126,7 +126,7 @@ fn settle<T>(mut operation: Operation<T>, limit: Duration) -> Option<T> {
 fn request(connection_generation: u64) -> SessionRequest {
     SessionRequest {
         connection_generation,
-        hello: serde_json::json!({"name":"Earph","supported_roles":[]}),
+        hello: crate::sendspin_launch::client_hello(),
         protected: vec![],
         limits: roleless_session_limits(),
     }

@@ -28,6 +28,9 @@ usage: earph [--runtime DIRECTORY] COMMAND
                  [--credential-helper PATH] [--credential-store STORE] [--credential-lock PATH]
                  [--correct-drift] [--controller]
                  Start an Engine for one Sendspin server and play what it sends.
+                 --endpoint ID uses an exact output endpoint. --json emits connection transitions.
+                 --listener-mute on|off restores the listener’s mute choice at stream preparation.
+                 EARPH_SENDSPIN_NAME sets the public room name during pairing and playback.
                  Without --server-key, use the one server that this player is paired with.
                  Timing is best effort: the status line says `sync unqualified`.
                  The player measures drift against the server clock and changes no frame.
@@ -39,12 +42,13 @@ usage: earph [--runtime DIRECTORY] COMMAND
                  Exit status: 0 ended, 1 failed, 130 interrupted.
   sendspin discover --interface INDEX
                  List candidate server URLs on one interface. Pair with a chosen URL separately.
+  sendspin paired --json  List saved public server keys.
   sendspin init  Create this player's Sendspin identity in an empty credential store.
   sendspin token Print the pairing token. It is a permanent secret for the server's player setup.
   sendspin pair --server ws://IP:PORT/PATH [--timeout SECONDS]
                  Wait for the server to pair, store its record, and print the server key.
                  These three take the same --credential options as sendspin.
-  devices        List outputs. Any part of a name selects one with --output.
+  devices [--json]  List outputs. Any part of a name selects one with --output.
   status [--json]  Show what the Engine is doing.
   pause | resume | stop | mute | unmute
                  Stop, mute, and unmute always act here, whether or not a server answers.
@@ -69,6 +73,8 @@ pub struct Arguments {
     pub command: String,
     pub positional: Vec<String>,
     pub output: Option<String>,
+    pub exact_output: bool,
+    pub listener_keep_muted: Option<bool>,
     pub volume_millidecibels: Option<i64>,
     pub period: Option<u64>,
     pub buffer: Option<u64>,
@@ -116,6 +122,8 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
         output: std::env::var("EARPH_OUTPUT")
             .ok()
             .filter(|name| !name.is_empty()),
+        exact_output: false,
+        listener_keep_muted: None,
         volume_millidecibels: None,
         period: None,
         buffer: None,
@@ -146,9 +154,23 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
             _ if options_ended => arguments.positional.push(argument),
             "--" => options_ended = true,
             "--runtime" => runtime = Some(PathBuf::from(value("--runtime")?)),
-            "--output" | "-o" => arguments.output = Some(value("--output")?),
+            "--output" | "-o" => {
+                arguments.output = Some(value("--output")?);
+                arguments.exact_output = false;
+            }
+            "--endpoint" => {
+                arguments.output = Some(value("--endpoint")?);
+                arguments.exact_output = true;
+            }
             "--volume" | "-v" => {
                 arguments.volume_millidecibels = Some(decibels(&value("--volume")?)?)
+            }
+            "--listener-mute" => {
+                arguments.listener_keep_muted = Some(match value("--listener-mute")?.as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(Failure::usage("--listener-mute takes on or off")),
+                });
             }
             "--period" => arguments.period = Some(frames("--period", value("--period")?)?),
             "--buffer" => arguments.buffer = Some(frames("--buffer", value("--buffer")?)?),
@@ -520,7 +542,11 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
         ))),
         "devices" => {
             let mut link = Link::open(&arguments.runtime, true)?;
-            let listed = show_devices(&mut link);
+            let listed = if arguments.json {
+                devices(&mut link).map(|items| println!("{}", json!(items)))
+            } else {
+                show_devices(&mut link)
+            };
             link.close()?;
             listed.map(|()| 0)
         }

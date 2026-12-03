@@ -1,0 +1,15 @@
+#!/bin/bash
+# ABOUTME: Generates the appliance's machine-encrypted keyring password on first boot.
+# ABOUTME: Keeps the boot credential across service restarts and package upgrades.
+set -euo pipefail
+umask 077
+keyfile=/var/lib/earph-room-keys/keyring
+if [[ -e "$keyfile" ]]; then exit 0; fi
+if [[ -e /var/lib/earph-room/.local/share/keyrings/login.keyring ]]; then
+    echo 'The existing room keyring needs its original encrypted boot credential.' >&2
+    exit 1
+fi
+temp=$(mktemp -d /var/lib/earph-room-keys/.setup-XXXXXXXX)
+trap 'rm -rf "$temp"' EXIT
+head -c 32 /dev/urandom | base64 | systemd-creds encrypt --with-key=host --name=keyring - "$temp/keyring"
+ln "$temp/keyring" "$keyfile"

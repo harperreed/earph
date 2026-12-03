@@ -20,6 +20,10 @@ If you have several outputs, run `earph devices`, then `earph play "track.flac" 
 Earph supports mono and stereo WAV, FLAC and AIFF with signed 16-, 24- or 32-bit samples.
 DSD playback through a DAC is still in development. [If a track won’t play](docs/local-playback.md#a-track-that-cannot-play)
 
+## Use a Raspberry Pi as a Music Assistant player
+
+Earph Room runs headless on 64-bit Linux. Open its phone interface to join Music Assistant, select a DAC and adjust parametric EQ. Music Assistant owns the queue. [Install Earph Room](appliance/INSTALL.md)
+
 ## Development
 
 The Rust engine owns the queue, audio output and DSP graph. The desktop and CLI control the same engine.

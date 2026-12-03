@@ -1,0 +1,22 @@
+#!/bin/sh
+# ABOUTME: Creates the room account and enables first boot on systemd hosts.
+# ABOUTME: Obeys Debian service policy when installing inside an image.
+set -eu
+if [ "$1" = configure ]; then
+    systemd-sysusers earph-room.conf
+    if deb-systemd-helper --quiet was-enabled earph-room.service; then
+        deb-systemd-helper enable earph-room.service >/dev/null
+    else
+        deb-systemd-helper update-state earph-room.service >/dev/null
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        if [ -n "${2:-}" ]; then
+            if systemctl is-active --quiet earph-room.service; then
+                deb-systemd-invoke restart earph-room.service
+            fi
+        else
+            deb-systemd-invoke start earph-room.service
+        fi
+    fi
+fi
