@@ -110,6 +110,51 @@
         ],
         "createdAt": "2026-11-24T15:05:15.625Z",
         "reason": "Maintainer verified the skip link computes to the Public Sans, system-ui, sans-serif stack declared in DESIGN.md. The detector truncates the first family name."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "appliance/web/room.css"
+        ],
+        "createdAt": "2026-12-04T05:31:10.430Z",
+        "reason": "Earph review: line 93 draws the active tab underline. Chromium computes a zero radius."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "appliance/web/index.html"
+        ],
+        "createdAt": "2026-12-04T05:31:10.440Z",
+        "reason": "Earph review: the only image is hidden until a live album cover loads. Errors restore the record fallback."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "appliance/web/index.html"
+        ],
+        "createdAt": "2026-12-04T05:31:10.450Z",
+        "reason": "Earph review: Chromium resolves the stage clamp to 22.4px on a phone and 48px on a desktop."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sans\",system-ui,sans-serif",
+        "files": [
+          "appliance/web/index.html"
+        ],
+        "createdAt": "2026-12-04T05:31:10.460Z",
+        "reason": "Earph review: the computed Public Sans, system-ui, sans-serif stack matches DESIGN.md body typography."
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "appliance/web/index.html"
+        ],
+        "createdAt": "2026-12-04T05:31:10.470Z",
+        "reason": "Earph review: the circular gradients draw the center label and grooves of the fallback vinyl record."
       }
     ]
   }
