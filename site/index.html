@@ -433,9 +433,9 @@ h2 {
             <td>Not yet documented</td>
           </tr>
           <tr>
-            <th scope="row">Network playback<span>UPnP renderer, and Sendspin from Music Assistant.</span></th>
-            <td><span class="stamp not-yet" style="--i:8">Not yet</span></td>
-            <td><a href="https://github.com/harperreed/earph/blob/main/docs/SPEC.md">docs/SPEC.md</a></td>
+            <th scope="row">Mac receiver<span>Earph Native plays audio from Music Assistant over Sendspin.</span></th>
+            <td><span class="stamp implemented" style="--i:8">Preview</span></td>
+            <td><a href="https://github.com/harperreed/earph/blob/main/macos/README.md">Mac receiver setup</a></td>
           </tr>
         </tbody>
       </table>
@@ -453,7 +453,7 @@ h2 {
         <li class="unknown"><button type="button" data-cond="c6" aria-pressed="false" aria-describedby="c6"><span class="mark">6</span><span class="stage">DAC internals</span><span class="what"><span class="stamp not-yet">Unknown</span></span></button></li>
       </ol>
       <ol class="conditions" aria-label="Conditions">
-        <li id="c1"><b>1</b><span>Local files today. A UPnP renderer and Sendspin from Music Assistant are planned.</span></li>
+        <li id="c1"><b>1</b><span>Earph Native receives music from Music Assistant. The desktop controller and CLI can play local files.</span></li>
         <li id="c2"><b>2</b><span>Decoding keeps integer storage. Unsupported inputs return typed errors rather than a guess.</span></li>
         <li id="c3"><b>3</b><span>Processing declares its f64 conversion and native quantization. No stage is hidden.</span></li>
         <li id="c4"><b>4</b><span>Output starts muted. The proposed software start is −40&nbsp;dBFS, which is not a guarantee of a safe listening level.</span></li>

@@ -12,6 +12,7 @@ struct ViewPresentationTests {
         guard path.hasPrefix("/"), !FileManager.default.fileExists(atPath: path) else { throw ViewCheckFailure.message("Use a new absolute PNG path") }
         _ = NSApplication.shared
         try readCompiledPaths(at: URL(fileURLWithPath: CommandLine.arguments[2]))
+        try checkCoverResolution()
         try changeProfileSelection()
         try pressPreparedProfile()
         try pressServerJoin()
@@ -36,6 +37,7 @@ struct ViewPresentationTests {
         hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
         guard let png = bitmap.representation(using: .png, properties: [:]) else { throw ViewCheckFailure.message("Owned view PNG encoding failed") }
         try png.write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+        try verifyPlaybackTestControls(store: store, window: window)
         var closed = false
         store.close { closed = true }
         let closeDeadline = Date().addingTimeInterval(5)
@@ -44,6 +46,84 @@ struct ViewPresentationTests {
         window.orderOut(nil)
         print("PASS owned ContentView construction and controller cleanup; diagnostic PNG: \(path)")
     }
+    @MainActor private static func checkCoverResolution() throws {
+        func png(width: Int) throws -> Data {
+            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 2,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                  let pixels = bitmap.bitmapData else { throw ViewCheckFailure.message("Could not render cover pixels") }
+            for y in 0..<2 {
+                for x in 0..<width {
+                    let offset = y * bitmap.bytesPerRow + x * 4
+                    let value: UInt8 = x.isMultiple(of: 2) ? 0 : 255
+                    for channel in 0..<3 { pixels[offset + channel] = value }
+                    pixels[offset + 3] = 255
+                }
+            }
+            guard let data = bitmap.representation(using: .png, properties: [:]) else { throw ViewCheckFailure.message("Could not render cover pixels") }
+            return data
+        }
+        func cover(_ detail: Data) -> JSONValue {
+            .object(["width": .uint(1), "height": .uint(1), "rgba": .string("/////w=="),
+                     "detail_png": .string(detail.base64EncodedString())])
+        }
+        let detail = try png(width: 680)
+        guard let image = albumCoverImage(cover(detail)), image.width == 680, image.height == 2 else {
+            throw ViewCheckFailure.message("The foreground should retain the full 680-pixel album art")
+        }
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        guard let black = bitmap.colorAt(x: 334, y: 0)?.usingColorSpace(.sRGB),
+              let white = bitmap.colorAt(x: 335, y: 0)?.usingColorSpace(.sRGB),
+              black.redComponent < 0.05, white.redComponent > 0.95 else {
+            throw ViewCheckFailure.message("The album cover should preserve adjacent fine detail")
+        }
+        for invalid in [try png(width: 681), Data("not a PNG".utf8), detail + Data(count: 256 * 1024)] {
+            guard albumCoverImage(cover(invalid))?.width == 1 else {
+                throw ViewCheckFailure.message("Unusable detail should retain the thumbnail")
+            }
+        }
+    }
+
+    @MainActor
+    private static func verifyPlaybackTestControls(store: ControllerStore, window: NSWindow) throws {
+        func view(result: JSONValue?) throws -> some View {
+            let snapshot = try NativeSnapshot(json: JSONValue.object([
+                "version": .uint(1), "state": .object(["owner_id": .string("view-owner")]),
+                "flags": .object(["connected": .bool(true), "diagnostic_read_available": .bool(true)]),
+                "diagnostics": .object(["include_playback_test": .bool(result != nil),
+                                        "playback_test": result ?? .null, "preview_available": .bool(true)])
+            ]).encoded())
+            return ScrollView {
+                DiagnosticExportView(store: store, actions: NativeActions(store: store, snapshot: snapshot)).padding()
+            }
+        }
+        let hosting = NSHostingView(rootView: try view(result: nil))
+        hosting.sizingOptions = []
+        window.contentMinSize = .zero
+        window.contentView = hosting
+        window.setContentSize(NSSize(width: 680, height: 540))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let empty = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard empty.contains("Include a playback test result"), !empty.contains("Choose playback-test") else {
+            throw ViewCheckFailure.message("Optional playback test controls: \(empty)")
+        }
+        hosting.rootView = try view(result: .object(["outcome": .object(["failed": .string("OUTPUT_FAULT")]),
+            "output_frames": .uint(17), "fixture_frames": .uint(32)]))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let loaded = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard loaded.contains("Choose playback-test"), loaded.contains("Failed"), loaded.contains("17 of 32 frames") else {
+            throw ViewCheckFailure.message("Selected test result and frame counts: \(loaded)")
+        }
+        hosting.rootView = try view(result: .object(["fixture": .string("branch_impulse_v1"), "outcome": .string("passed"),
+            "output_frames": .uint(11), "fixture_frames": .uint(8)]))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let graph = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        guard graph.contains("Public graph test"), graph.contains("8 input frames"), graph.contains("11 output frames") else {
+            throw ViewCheckFailure.message("Public graph input and output: \(graph)")
+        }
+
+    }
+
     @MainActor
     static func readCompiledPaths(at url: URL) throws {
         let evidence = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))

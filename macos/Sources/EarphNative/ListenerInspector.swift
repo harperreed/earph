@@ -1,22 +1,23 @@
-// ABOUTME: Presents artwork for local playback and connection facts for the current Music Assistant session.
+// ABOUTME: Presents connection facts and signal information for the current Music Assistant session.
 // ABOUTME: Embeds the same session-bound signal report used by the compact player's Signal control.
 import SwiftUI
 
-struct ListenerInspector<Artwork: View>: View {
+struct ListenerInspector: View {
     let actions: NativeActions
-    @ViewBuilder let artwork: () -> Artwork
 
     var body: some View {
         GeometryReader { bounds in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let snapshot = actions.snapshot, snapshot.hasServerQueue {
-                        session(snapshot)
-                    } else {
-                        artwork()
-                    }
+                    if let snapshot = actions.snapshot { session(snapshot) }
                     Divider()
-                    ListenerSignal(actions: actions, embedded: true)
+                    if actions.snapshot?.hasServerQueue == true && actions.flag("connected") {
+                        ListenerSignal(actions: actions, embedded: true)
+                    } else {
+                        Text("Signal path").font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        Text("Play a track in Music Assistant to see its signal path.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: .topLeading)
@@ -37,7 +38,7 @@ struct ListenerInspector<Artwork: View>: View {
                 fact("Protocol", "Sendspin")
                 fact("State", snapshot.listenerConnectionLabel)
                 let upstream = snapshot.state["sendspin_playback"]["upstream"]
-                if snapshot.flag("connected"), upstream["controller"].bool {
+                if snapshot.flag("connected"), snapshot.hasServerQueue, upstream["controller"].bool {
                     let commands = upstream["commands"].array.compactMap { $0.string?.capitalized }
                     if !commands.isEmpty { fact("Controls", commands.joined(separator: " · ")) }
                 }

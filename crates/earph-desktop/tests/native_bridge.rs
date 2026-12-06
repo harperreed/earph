@@ -1401,6 +1401,9 @@ fn use_a_stored_server_from_the_local_engine_window() {
     assert_eq!(configured["paired_setup"]["configured"], true);
     let restored = wait(controller, |s| s["flags"]["queue_edit_available"] == true);
     assert_eq!(restored["queue"]["entries"], saved_queue);
+    assert_eq!(restored["state"]["transport"], "paused");
+    assert_eq!(restored["paired_setup"]["can_stop"], true);
+
     let attached = NativeController::new();
     send(
         &attached,
@@ -1410,6 +1413,7 @@ fn use_a_stored_server_from_the_local_engine_window() {
     assert_eq!(external["paired_setup"]["configured"], true);
     assert!(external["paired_setup"]["owned_target"].is_null());
     assert_eq!(external["paired_setup"]["can_restart"], false);
+    assert_eq!(external["paired_setup"]["can_stop"], false);
     send(&attached, json!({"version":1,"kind":"close_controller"}));
     assert!(
         configured["state"]["session_id"].is_null()

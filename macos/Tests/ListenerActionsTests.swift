@@ -14,22 +14,6 @@ private struct LiveSignalPanel: View {
 
 @main
 struct ListenerActionsTests {
-    static func checkPlaylistProjection() throws {
-        let entry: JSONValue = .object(["id": .string("q1"), "path": .string("/music/Original.flac"),
-                                        "status": .object(["state": .string("ready"), "total_frames": .uint(144_000),
-                                                           "format": .object(["sample_rate_hz": .uint(48_000)])])])
-        let tags: JSONValue = .object(["q1": .object(["title": .string("Café"), "artist": .string("Ensemble")])])
-        guard let track = QueueRow(entry, statuses: .null, tags: tags) else { throw DraftError.invalid("Missing queue row") }
-        try require(track.kind == "FLAC" && track.album.isEmpty && track.durationSeconds == 3, "Use the file kind, known duration and supplied tags.")
-        try require(track.matchesPlaylistFilter("ensemble") && track.matchesPlaylistFilter("caf") && !track.matchesPlaylistFilter("absent"),
-                    "Filter titles and artists without changing the queue.")
-        let pending: JSONValue = .object(["id": .string("q2"), "path": .string("/music/Next.aiff")])
-        let album: JSONValue = .object(["q2": .object(["album": .string("At Sea")])])
-        guard let next = QueueRow(pending, statuses: .null, tags: album) else { throw DraftError.invalid("Missing pending track") }
-        try require(next.name == "Next.aiff" && next.duration == nil && next.album == "At Sea", "Show available tags while preparation is pending.")
-        try require(next.matchesPlaylistFilter("sea") && next.matchesPlaylistFilter("AIFF"), "Include the album and file kind in the filter.")
-    }
-
     @MainActor
     static func main() throws {
         guard CommandLine.arguments.count == 3 else {
@@ -41,7 +25,7 @@ struct ListenerActionsTests {
               executable.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: executable) else {
             throw DraftError.invalid("Use a fresh short runtime and an existing engine executable.")
         }
-        try checkPlaylistProjection()
+        try checkJoinTarget()
         try checkProjection()
         try checkStartupOutput()
         try checkSignalBinding()
@@ -65,53 +49,12 @@ struct ListenerActionsTests {
         do {
             try checkDelayedSignalRead(store)
             try checkOutput(store, uid: uid)
-            try checkRemoveTrack(store)
-            try checkDiagnosticExport(store)
-            try checkProfileWindow(store)
-            try checkOwnerRecovery(store)
         } catch {
             try close(store)
             throw error
         }
         try close(store)
-        print("PASS native launch discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", silent default selection and restored output settings"))
-    }
-
-    @MainActor
-    static func checkDiagnosticExport(_ store: ControllerStore) throws {
-        let snapshot = try wait(store) { $0.flag("control_edit_available") }
-        try require(!snapshot.root["diagnostics"]["include_playback_test"].bool, "A new report must start with no attachment.")
-        func select(_ snapshot: NativeSnapshot, path: String? = nil) {
-            var fields: [String: JSONValue] = ["enabled": .bool(true), "owner": snapshot.state["owner_id"],
-                "selection_revision": snapshot.root["diagnostics"]["selection_revision"]]
-            if let path { fields["path"] = .string(path) }
-            store.send("diagnostic_playback_test", fields: fields, captured: snapshot)
-        }
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("fixtures/playback-test.json")
-        let expected = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
-        let destination = URL(fileURLWithPath: store.runtime).deletingLastPathComponent().appendingPathComponent("diagnostic-report")
-        store.send("diagnostic_destination", fields: ["directory": .string(destination.path)])
-        select(snapshot)
-        let enabled = try wait(store) { $0.root["diagnostics"]["include_playback_test"].bool }
-        select(enabled, path: fixture.path)
-        let loaded = try wait(store) { $0.root["diagnostics"]["playback_test"] == expected && $0.flag("diagnostic_read_available") }
-        NativeActions(store: store, snapshot: loaded).command("diagnostic_action", method: "diagnostics.preview",
-                                                             fields: ["playback_test": expected])
-        let preview = try wait(store) { $0.root["diagnostics"]["preview"] != .null }
-        let report = preview.root["diagnostics"]["preview"]["report"]
-        guard let bytes = report["bytes"].string.map({ Data($0.utf8) }) else { throw DraftError.invalid("Missing diagnostic preview bytes.") }
-        let bundle = try JSONDecoder().decode(JSONValue.self, from: bytes)
-        try require(bundle["test_inventory"]["reviewed_offline_render"] == expected, "Preview must show the selected playback result.")
-        store.send("review_diagnostic_preview", captured: preview)
-        let reviewed = try wait(store) { $0.flag("diagnostic_preview_reviewed") }
-        NativeActions(store: store, snapshot: reviewed).command("diagnostic_action", method: "diagnostics.export",
-            fields: ["directory": .string(destination.path), "expected_sha256": report["sha256"]])
-        let fresh = try wait(store) {
-            !$0.root["diagnostics"]["include_playback_test"].bool && $0.root["diagnostics"]["preview_available"].bool
-                && FileManager.default.fileExists(atPath: destination.appendingPathComponent("manifest.json").path)
-        }
-        let saved = try Data(contentsOf: destination.appendingPathComponent("diagnostics.json"))
-        try require(saved == bytes && !fresh.flag("diagnostic_preview_reviewed"), "Export must save the exact reviewed bytes and consume the attachment.")
+        print("PASS receiver output discovery" + (uid == nil ? " (virtual route check requires EARPH_TEST_VIRTUAL_UID)" : ", silent explicit output selection and restored output settings"))
     }
 
     @MainActor
@@ -138,130 +81,18 @@ struct ListenerActionsTests {
                     "Reading Signal must preserve the playback session and mute state.")
     }
 
-    @MainActor
-    static func checkRemoveTrack(_ store: ControllerStore) throws {
-        _ = try wait(store) { $0.flag("queue_edit_available") }
-        let file = URL(fileURLWithPath: store.runtime).appendingPathComponent("Remove Me.wav")
-        let original = Data([0x52, 0x49, 0x46, 0x46])
-        try original.write(to: file, options: .withoutOverwriting)
-        let other = URL(fileURLWithPath: store.runtime).appendingPathComponent("Keep Me.wav")
-        try original.write(to: other, options: .withoutOverwriting)
-        store.appendFiles([other, file])
-        _ = try wait(store) { $0.flag("queue_edit_available") && $0.root["queue"]["entries"].array.contains { $0["path"].string == file.path } }
-        let hosting = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 700),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
-        defer { window.orderOut(nil) }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        // NavigationSplitView installs its toolbar after the initial window layout.
-        window.setContentSize(NSSize(width: 1_280, height: 700))
-        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
-        func playlist(in view: NSView) -> NSTableView? {
-            if let table = view as? NSTableView, table.tableColumns.contains(where: { $0.title == "Title" }) { return table }
-            return view.subviews.lazy.compactMap(playlist).first
-        }
-        guard let table = playlist(in: hosting), table.numberOfRows == 2 else {
-            throw DraftError.invalid("Expected both tracks in the playlist.")
-        }
-        // The second file becomes the first visible row when filtered.
-        func filterField(in view: NSView) -> NSTextField? {
-            if let field = view as? NSTextField, field.placeholderString == "Filter" { return field }
-            return view.subviews.lazy.compactMap(filterField).first
-        }
-        guard let field = filterField(in: hosting), window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
-            throw DraftError.invalid("The playlist filter must accept typing.")
-        }
-        editor.insertText("Remove Me", replacementRange: editor.selectedRange())
-        _ = try wait(store) { _ in playlist(in: hosting)?.numberOfRows == 1 }
-        guard let filteredTable = playlist(in: hosting) else { throw DraftError.invalid("No filtered playlist.") }
-        filteredTable.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
-        _ = try wait(store) { snapshot in
-            let id = snapshot.root["queue"]["entries"].array.last?["id"].string
-            return id != nil && store.trackSelection?.entryID == id
-        }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        try clickOwnedControl("listener-remove-track", in: window)
-        _ = try wait(store) { !$0.flag("queue_stale") && !$0.root["queue"]["entries"].array.contains { $0["path"].string == file.path } }
-        try require(store.trackSelection?.entryID == nil, "Clear the selection after removing its entry.")
-        try require(store.value("queue")["entries"].array.contains { $0["path"].string == other.path }, "Keep the other row.")
-        let remaining = try Data(contentsOf: file)
-        try require(remaining == original, "Removing the playlist row must leave its file intact.")
-        print("PASS selected a visible playlist row and removed it without deleting the file")
-    }
-
-    @MainActor
-    static func checkProfileWindow(_ store: ControllerStore) throws {
-        _ = try wait(store) { $0.flag("control_edit_available") }
-        let profileID = "listener-evening"
-        store.drafts["profile_fields"] = .object(["id": .string(profileID), "name": .string("Evening")])
-        let hosting = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
-        defer { window.orderOut(nil) }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        try clickOwnedControl("listener-profiles", in: window)
-        _ = try wait(store) { $0.root["profiles"]["catalog"] != .null }
-        guard let sheet = window.attachedSheet, let editor = sheet.contentView else {
-            throw DraftError.invalid("Opening Profiles must present the native editor.")
-        }
-        try pressVisibleControl("Create Profile", in: editor, window: sheet)
-        let saved = try wait(store) { $0.root["profiles"]["record"]["profile"]["id"].string == profileID }
-        let selectedOutput = saved.state["output"]
-        if selectedOutput != .null {
-            let profileOutput = saved.root["profiles"]["record"]["profile"]["output"]
-            try require(["backend", "route", "device_id"].allSatisfy { profileOutput[$0] == selectedOutput[$0] },
-                        "A new profile must match the output already selected in the listener.")
-        }
-        try pressVisibleControl("Refresh Profiles", in: editor, window: sheet)
-        _ = try wait(store) { snapshot in
-            snapshot.root["profiles"]["catalog"]["entries"].array.contains { $0["id"].string == profileID }
-        }
-        try pressVisibleControl("Done", in: editor, window: sheet)
-        _ = try wait(store) { _ in window.attachedSheet == nil }
-        print("PASS listener opens Profiles, creates a saved profile, refreshes its catalog and returns to playback")
-    }
-
-    @MainActor
-    static func checkOwnerRecovery(_ store: ControllerStore) throws {
-        let original = try wait(store) { $0.flag("connected") && $0.root["host"]["kind"].string == "owned_running" }
-        let hosting = NSHostingView(rootView: ListenerView(store: store).environment(\.accessibilityEnabled, true))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
-        defer { window.orderOut(nil) }
-        let quit = Process()
-        quit.executableURL = URL(fileURLWithPath: store.executable).deletingLastPathComponent().appendingPathComponent("earph")
-        quit.arguments = ["--runtime", store.runtime, "quit"]
-        quit.standardOutput = FileHandle.nullDevice
-        try quit.run()
-        _ = try wait(store) { _ in !quit.isRunning }
-        try require(quit.terminationStatus == 0, "The test-owned engine must accept Quit.")
-        _ = try wait(store) { !$0.flag("connected") && !$0.flag("busy") }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        try pressVisibleControl("Reconnect", in: hosting, window: window)
-        let recovered = try wait(store) { $0.flag("queue_edit_available") && $0.state["owner_id"] != original.state["owner_id"] }
-        try require(recovered.state["muted"].bool && recovered.state["session_id"] == .null,
-                    "Reconnect must restore a silent, idle engine.")
-        print("PASS visible listener reconnects its private engine")
-    }
-
     static func checkStartupOutput() throws {
         try require(ListenerOutputStartup.isSpeakerTerminal(kAudioStreamTerminalTypeSpeaker)
                     && ListenerOutputStartup.isSpeakerTerminal(UInt32(OUTPUT_SPEAKER))
                     && !ListenerOutputStartup.isSpeakerTerminal(UInt32(OUTPUT_HEADPHONES)),
                     "Recognize both built-in speaker terminal codes and exclude the headphone terminal.")
-        func snapshot(_ devices: [String], complete: Bool = true, edits: [String: JSONValue] = [:]) throws -> NativeSnapshot {
+        func snapshot(_ devices: [String], complete: Bool = true, editable: Bool = true, edits: [String: JSONValue] = [:]) throws -> NativeSnapshot {
             var state: [String: JSONValue] = ["owner_id": .string("owner"), "transport": .string("idle"), "muted": .bool(true)]
             state.merge(edits) { _, new in new }
             let rows = devices.map { uid in JSONValue.object(["endpoint": .string(uid), "selection": .object([
                 "backend": .string("core_audio"), "endpoint": .string(uid)])]) }
             return try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(state), "runtime": .string("/private/test"),
-                "flags": .object(["connected": .bool(true), "control_edit_available": .bool(true)]),
+                "flags": .object(["connected": .bool(true), "control_edit_available": .bool(editable)]),
                 "capabilities": .object(["devices": .object(["backends": .array([.string("core_audio")])])]),
                 "discovery": .object(["owner_id": .string("owner"), "backend": .string("core_audio"),
                     "observation": .object(["kind": .string("list"), "complete": .bool(complete), "devices": .array(rows)])])]).encoded())
@@ -272,10 +103,34 @@ struct ListenerActionsTests {
         let unplugged = try snapshot(["headset"], edits: ["output": savedRoute])
         let duplicate = try snapshot(["Vestri", "Vestri"], edits: ["output": savedRoute])
         let faulted = try snapshot(["Vestri"], edits: ["output": savedRoute, "error": .string("OUTPUT_FAULT")])
-        try require(saved.namedJoinOutput?.name == "Vestri" && saved.namedJoinOutput?.matches(saved) == true,
-                    "Join may name the saved device when the current inventory confirms it.")
-        try require(unplugged.namedJoinOutput == nil && duplicate.namedJoinOutput == nil && faulted.namedJoinOutput == nil,
-                    "A missing, ambiguous or faulted route requires an output choice.")
+        try require(saved.suggestedJoinOutput?.id == "Vestri", "Suggest the saved connected output before the system default.")
+        try require(unplugged.suggestedJoinOutput == nil && duplicate.suggestedJoinOutput == nil && faulted.suggestedJoinOutput == nil,
+                    "A missing, ambiguous or faulted saved route requires an output choice.")
+        for source in ["sendspin", "local_file"] {
+            let active = try snapshot(["speakers"], edits: ["source": .string(source), "session_id": .string("active")])
+            let device = active.listenerOutputs[0]
+            try require(active.canDiscoverListenerOutputs && !active.canChooseListenerOutput
+                        && active.listenerOutputConfiguration(for: device) == nil,
+                        "Discovery may continue during playback, but changing the output requires leaving the session.")
+        }
+        let retry = try snapshot(["speakers"], edits: ["transport": .string("failed")])
+        try require(retry.canChooseListenerOutput && retry.listenerOutputConfiguration(for: retry.listenerOutputs[0]) != nil,
+                    "An idle receiver must allow output repair after a failed stream.")
+        let refreshing = try snapshot(["headset"], editable: false)
+        try require(refreshing.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { _ in false })?.id == "headset"
+                    && !refreshing.canChooseListenerOutput, "Background reads must preserve the suggested output.")
+        let sounding = try snapshot([])
+        let muted = try snapshot([], edits: ["listener_muted": .bool(true)])
+        let silent = try snapshot([], edits: ["software_gain_zero": .bool(true)])
+        for preserved in [muted, silent] {
+            try require(ListenerJoin.keepMuted(previous: preserved, receiver: sounding, prefersMute: false),
+                        "Changing servers must preserve the previous receiver’s mute or exact zero.")
+            try require(ListenerJoin.keepMuted(previous: sounding, receiver: preserved, prefersMute: false),
+                        "A newer mute or silence must win after switching.")
+        }
+        try require(!ListenerJoin.keepMuted(previous: nil, receiver: sounding, prefersMute: false)
+                    && ListenerJoin.keepMuted(previous: nil, receiver: sounding, prefersMute: true),
+                    "A fresh receiver honors the listener’s mute preference.")
         let devices = try snapshot(["speakers", "headset"])
         try require(devices.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { $0.id == "speakers" })?.id == "headset",
                     "Follow the default output, even if speakers are listed first.")
@@ -334,6 +189,20 @@ struct ListenerActionsTests {
         try require(ListenerSignalContext(opening) == nil, "Wait for the next track's own playback observations.")
     }
 
+    static func checkJoinTarget() throws {
+        let server = "ws://127.0.0.1:8927/sendspin"
+        let target = ListenerJoinTarget(runtime: "/receiver", keychain: "/private-fixture", catalog: "read",
+                                        server: server, identity: "first")
+        func snapshot(runtime: String, serverKey: String) throws -> NativeSnapshot {
+            try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "flags": .object([:]),
+                "runtime": .string(runtime), "paired_setup": .object(["owned_target": .object([
+                    "server": .string(server), "server_key": .string(serverKey)])])]).encoded())
+        }
+        try require(target.matches(snapshot(runtime: "/receiver", serverKey: "first")), "Recognize the paired receiver.")
+        try require(!target.matches(snapshot(runtime: "/other", serverKey: "first")), "Reject a different receiver runtime.")
+        try require(!target.matches(snapshot(runtime: "/receiver", serverKey: "second")), "Reject a different server identity.")
+    }
+
     static func checkProjection() throws {
         func row(_ uid: String, selection: String, backend: String = "core_audio") -> JSONValue {
             .object(["endpoint": .string(uid), "display_name": .string("Headphones"),
@@ -361,8 +230,8 @@ struct ListenerActionsTests {
     @MainActor
     static func checkOutput(_ store: ControllerStore, uid: String?) throws {
         _ = try wait(store) { $0.canDiscoverListenerOutputs && $0.root["host"]["kind"].string == "owned_running" }
-        var startup = ListenerOutputStartup()
-        startup.update(store: store, defaultUID: { uid }, isBuiltInSpeaker: { _ in false })
+        let actions = NativeActions(store: store, snapshot: store.snapshot)
+        try require(actions.discoverListenerOutputs(), "The output picker must discover available devices.")
         let listed = try wait(store) { $0.canDiscoverListenerOutputs && $0.root["discovery"]["observation"]["kind"].string == "list" }
         try require(listed.state["output"] == .null && !listed.state["output_consented"].bool, "Discovery must not authorize audio.")
         try require(listed.listenerOutputs.allSatisfy { $0.ownerID == listed.state["owner_id"].string }, "Each device must belong to the displayed Engine.")
@@ -379,11 +248,11 @@ struct ListenerActionsTests {
         try require(!choice.chooseListenerOutput(stale), "A previous owner's row must be refused.")
         try require(store.error != nil, "An unavailable choice must give the listener a reason.")
         store.dismissError()
-        startup.update(store: store, defaultUID: { uid }, isBuiltInSpeaker: { _ in false })
+        try require(choice.chooseListenerOutput(device), "An explicit device choice must select the virtual output.")
         let chosen = try wait(store) { $0.canDiscoverListenerOutputs && $0.state["output_consented"].bool }
         try require(device.matches(endpoint: chosen.state["output"]["endpoint"].string) && chosen.state["muted"].bool
                     && chosen.state["session_id"] == .null && chosen.root["queue"]["entries"].array.isEmpty,
-                    "Startup must select the virtual default before any tracks without starting playback.")
+                    "Selecting a virtual output must preserve silence and leave the session idle.")
         try require(chosen.root["receipts"].array.contains { $0["method"].string == "output.choose" && $0["presentation"].string == "applied" },
                     "The Engine must confirm output.choose.")
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 360),

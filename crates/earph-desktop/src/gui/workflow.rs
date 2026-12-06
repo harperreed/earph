@@ -1507,10 +1507,16 @@ impl GuiController {
         self.paired.reading()
     }
     pub fn can_stop_for_setup(&self, state: &StateView) -> bool {
+        // A paired receiver restored from its checkpoint starts paused, with no active session.
+        let restored_receiver = state.transport == crate::TransportView::Paused
+            && state
+                .owner_id
+                .as_ref()
+                .is_some_and(|owner| self.host.paired_for(owner).is_some());
         self.setup_owner_available(state)
             && state.source.is_none()
             && state.session_id.is_none()
-            && state.transport == crate::TransportView::Idle
+            && (state.transport == crate::TransportView::Idle || restored_receiver)
     }
     pub fn can_restart_paired(&self, state: &StateView) -> bool {
         let paused = state.transport == crate::TransportView::Paused

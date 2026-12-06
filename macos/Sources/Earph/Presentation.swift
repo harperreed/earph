@@ -232,35 +232,6 @@ enum ServerQueueCommand {
     case play, pause, previous, next, stop, seek(UInt64)
 }
 
-struct QueuePresentation: Sendable {
-    let owner: JSONValue
-    let zone: JSONValue
-    let queue: JSONValue
-    let trackLabels: JSONValue
-    let statusLabels: JSONValue
-    let cover: JSONValue
-}
-
-struct ListenerJoinOutputApproval {
-    let name: String
-    let runtime: String
-    let owner: String
-    let output: JSONValue
-    let policy: JSONValue
-    let localPolicy: JSONValue
-    let deviceEpoch: JSONValue
-
-    func matches(_ snapshot: NativeSnapshot) -> Bool {
-        let state = snapshot.state
-        return snapshot.flag("connected") && snapshot.root["runtime"].string == runtime
-            && state["owner_id"].string == owner && state["device_epoch"] == deviceEpoch
-            && state["output"].encoded().utf8.elementsEqual(output.encoded().utf8)
-            && state["volume_policy"] == policy && state["local_volume_policy"] == localPolicy
-            && state["session_id"] == .null && state["source"] == .null && state["error"] == .null
-            && ["idle", "paused"].contains(state["transport"].string ?? "")
-    }
-}
-
 struct NativeCoverDetail {
     let id: UInt64
     let png: String?
@@ -290,28 +261,6 @@ struct NativeSnapshot: Sendable {
     }
     var state: JSONValue { root["state"] }
     func flag(_ name: String) -> Bool { root["flags"][name].bool }
-    var unconfirmedPause: JSONValue? {
-        guard flag("attached") else { return nil }
-        return root["receipts"].array.first {
-            $0["method"].string == "sessions.pause" && $0["presentation"].string == "uncertain"
-                && $0["owner_changed"] == .bool(false) && $0["request_id"].string != nil
-        }
-    }
-
-    func queueForDisplay(previous: QueuePresentation?) -> QueuePresentation? {
-        let connected = flag("connected")
-        guard connected || unconfirmedPause != nil else { return nil }
-        if !connected || flag("queue_stale") {
-            guard let previous, previous.owner != .null, previous.zone != .null,
-                  previous.owner == state["owner_id"], previous.zone == state["zone_id"] else { return nil }
-            return previous
-        }
-        guard root["queue"] != .null else { return nil }
-        return QueuePresentation(owner: state["owner_id"], zone: state["zone_id"], queue: root["queue"],
-                                trackLabels: root["queue_track_labels"], statusLabels: root["queue_status_labels"],
-                                cover: root["queue_cover"])
-    }
-
     var fixedOutputArming: String? {
         guard state["output"]["volume_mode"].string == "fixed" else { return nil }
         switch root["diagnostics"]["fixed_arming"].string {
@@ -422,7 +371,7 @@ struct NativeSnapshot: Sendable {
         var fields = fields
         fields["version"] = .uint(1)
         fields["kind"] = .string(kind)
-        let basisKinds = ["control_edit", "start_local", "play_local", "join_sendspin", "join_music_assistant", "stop_local_for_join", "set_volume", "begin_volume_gesture", "profile_action", "diagnostic_action", "preview_correction", "graph_load_profile", "profile_draft_load", "graph_add_fir", "review_diagnostic_preview", "mark_package_object_reviewed", "package_acknowledgments", "export_reviewed_package", "read_package_object", "restart_paired", "stop_idle_for_setup", "shutdown_and_quit"]
+        let basisKinds = ["control_edit", "start_local", "play_local", "join_sendspin", "join_music_assistant", "set_volume", "begin_volume_gesture", "profile_action", "diagnostic_action", "preview_correction", "graph_load_profile", "profile_draft_load", "graph_add_fir", "review_diagnostic_preview", "mark_package_object_reviewed", "package_acknowledgments", "export_reviewed_package", "read_package_object", "restart_paired", "stop_idle_for_setup", "shutdown_and_quit"]
         if kind == "queue_edit" { fields["basis_token"] = root["queue_basis_token"] }
         else if basisKinds.contains(kind) { fields["basis_token"] = root["basis_token"] }
         return .object(fields)

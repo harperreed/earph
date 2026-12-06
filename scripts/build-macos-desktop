@@ -104,16 +104,21 @@ for module in "$output"/generated/*.modulemap; do
   module_arguments+=(-Xcc "-fmodule-map-file=$module")
 done
 view_sources=()
-for source in macos/Sources/Earph/*.swift; do
-  if [[ "$source" != */EarphApp.swift ]]; then view_sources+=("$source"); fi
-done
 entry=macos/Sources/Earph/EarphApp.swift
 product=earph-desktop
 if $listener; then
   product=earph-native
   entry=macos/Sources/EarphNative/EarphNativeApp.swift
+  for unit in AlbumCover ApplicationDelegate ControllerStore ListenerJoin MusicAssistantSettings \
+              PairedServerSetup PlaybackControls Presentation SignalPathView; do
+    view_sources+=("macos/Sources/Earph/$unit.swift")
+  done
   for source in macos/Sources/EarphNative/*.swift; do
     if [[ "$source" != "$entry" ]]; then view_sources+=("$source"); fi
+  done
+else
+  for source in macos/Sources/Earph/*.swift; do
+    if [[ "$source" != */EarphApp.swift ]]; then view_sources+=("$source"); fi
   done
 fi
 run swift-compile compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
@@ -146,7 +151,7 @@ if $check && $listener; then
   run ListenerTimeline-build compile_swift -parse-as-library -warnings-as-errors \
     macos/Sources/Earph/Presentation.swift macos/Sources/EarphNative/PlaybackTimeline.swift \
     macos/Tests/ListenerTimelineTests.swift -o "$output/tests/ListenerTimeline"
-  for scenario in ListenerActions ListenerView ListenerPlayback ListenerSignal PairedAddressForm; do
+  for scenario in ListenerActions ListenerView ListenerSignal PairedAddressForm; do
     run "$scenario-build" compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
       "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift "macos/Tests/${scenario}Tests.swift" \
       -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/$scenario"
@@ -157,11 +162,6 @@ if $check && $listener; then
   run listener-actions "$output/tests/ListenerActions" "$test_parent/actions" "$output/products/earph-engine"
   run listener-view "$output/tests/ListenerView" "$output/tests"
   run listener-signal "$output/tests/ListenerSignal"
-  if [[ -n "${EARPH_TEST_VIRTUAL_UID:-}" ]]; then
-    run listener-playback "$output/tests/ListenerPlayback" "$test_parent" "$output/products/earph-engine" "$EARPH_TEST_VIRTUAL_UID"
-  else
-    printf '%s\n' 'Virtual playback check skipped. Set EARPH_TEST_VIRTUAL_UID to an idle virtual Core Audio output.'
-  fi
 elif $check; then
   mkdir "$output/tests"
   run controls-build compile_swift -parse-as-library -warnings-as-errors -framework AppKit -framework SwiftUI \

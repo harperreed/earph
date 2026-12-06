@@ -22,14 +22,14 @@ struct ListenerJoinSourceRow: View {
     var body: some View {
         let store = actions.store
         let request = store.listenerJoinRequest
-        let joined = actions.snapshot?.hasServerQueue == true
+        let joined = actions.flag("connected") && actions.snapshot?.hasServerQueue == true
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
                 Label("Music Assistant", systemImage: "dot.radiowaves.left.and.right").lineLimit(1)
                     .minimumScaleFactor(0.9)
                 Spacer(minLength: 2)
                 if joined {
-                    Button("Leave", action: leave).disabled(!actions.flag("connected"))
+                    Button("Leave", action: leave)
                         .accessibilityIdentifier("listener-stop")
                 } else if let request {
                     if presentation.step != .submitted {
@@ -37,8 +37,8 @@ struct ListenerJoinSourceRow: View {
                             if case .access = presentation.step { Text("Not Now") } else { Text("Cancel") }
                         }.accessibilityIdentifier("listener-join-cancel")
                     }
-                } else if actions.snapshot?.namedJoinOutput == nil {
-                    joinButton(nil)
+                } else if actions.snapshot?.serverJoinPending != true {
+                    joinButton
                 }
             }
             if joined {
@@ -57,11 +57,8 @@ struct ListenerJoinSourceRow: View {
                         Text(presentation.status ?? "Joining…").lineLimit(3)
                     }.font(.caption).foregroundStyle(.secondary)
                 }
-            } else {
-                if let route = actions.snapshot?.namedJoinOutput { joinButton(route) }
-                if case .failed(let message) = presentation.step {
-                    Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+            } else if case .failed(let message) = presentation.step {
+                Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }.controlSize(.small)
             .onChange(of: request != nil && presentation.step == .output, initial: true) { _, needed in choosingOutput = needed }
@@ -70,10 +67,15 @@ struct ListenerJoinSourceRow: View {
             }
     }
 
-    private func joinButton(_ route: ListenerJoinOutputApproval?) -> some View {
-        Button(route.map { "Join on " + $0.name } ?? (actions.snapshot?.serverPlaybackFailed == true ? "Join again" : "Join")) {
-            actions.store.requestListenerJoin(output: route)
-        }.buttonStyle(.borderedProminent).accessibilityLabel("Join Music Assistant")
+    private var joinButton: some View {
+        let retry: Bool
+        if case .failed = presentation.step {
+            retry = true
+        } else {
+            retry = actions.snapshot?.serverPlaybackFailed == true || actions.snapshot?.hasServerQueue == true
+        }
+        return Button(retry ? "Retry" : "Join") { actions.store.requestListenerJoin() }
+            .buttonStyle(.borderedProminent).accessibilityLabel(retry ? "Retry Music Assistant" : "Join Music Assistant")
             .accessibilityIdentifier("listener-music-assistant")
     }
 }
@@ -126,9 +128,12 @@ private struct ListenerJoinOutputPicker: View {
                     submissionError = nil
                     submitted = (output, captured)
                 }.buttonStyle(.borderedProminent)
-                    .disabled(choice == nil || submitted != nil || !actions.flag("control_edit_available"))
+                    .disabled(choice == nil || submitted != nil || actions.snapshot?.canChooseListenerOutput != true)
             }
         }.padding(14).frame(width: 286)
+            .onChange(of: devices.map(\.identity), initial: true) { _, ids in
+                if !ids.contains(where: { $0 == selected }) { selected = actions.snapshot?.suggestedJoinOutput?.identity }
+            }
             .task(id: submitted?.output) {
                 guard let submitted, actions.store.listenerJoinRequest == request else { return }
                 do {

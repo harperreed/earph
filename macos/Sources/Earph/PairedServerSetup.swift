@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class ListenerJoinPresentation: ObservableObject {
     enum Step: Equatable {
-        case ready, working(String), setup, access(String), output, confirmLocal, submitted, failed(String)
+        case ready, working(String), setup, access(String), output, submitted, failed(String)
     }
     @Published var step: Step = .ready
     @Published var authorizeRequest: UUID?
@@ -16,7 +16,6 @@ final class ListenerJoinPresentation: ObservableObject {
         case .working(let message), .failed(let message), .access(let message): message
         case .setup: "Set up Music Assistant"
         case .output: "Choose an output"
-        case .confirmLocal: "Local playback is active"
         case .submitted: "Joining Music Assistant…"
         }
     }
@@ -29,11 +28,9 @@ struct PairedServerSetup: View {
     var outputSelection: AnyView?
     var listenerJoin = false
     var presentation: ListenerJoinPresentation?
-    @State private var confirmLocalAlert = false
     @State private var promptRequest: UUID?
     @State private var joinPrompt: ListenerJoinPrompt = .setup
     @State private var joinError: String?
-    @State private var localConfirmed = false
     @State private var keychain = ""
     @State private var address = ""
     @State private var storedAddress: String?
@@ -73,7 +70,8 @@ struct PairedServerSetup: View {
         guard !addingServer else { return nil }
         if let expectedKey { return keys.contains(expectedKey) ? expectedKey : nil }
         if keys.count == 1 { return keys.first }
-        return selected.flatMap { keys.contains($0) ? $0 : nil }
+        if let selected { return keys.contains(selected) ? selected : nil }
+        return listenerJoin ? settings.preferredServer(in: keys, runtime: store.runtime, keychain: keychain) : nil
     }
     private var choice: String? { choice(from: keys) }
     private var endpoint: ServerAddress? { ServerAddress(address) }
@@ -290,7 +288,6 @@ struct PairedServerSetup: View {
         case .working(let message): return .working(message)
         case .submitted: return .submitted
         case .output: return .output
-        case .confirmLocal: return .confirmLocal
         case .setup:
             if readStatus == "failed" {
                 return setup["can_authorize"].bool ? .access("Allow Earph to read your saved pairing.") : .setup
@@ -316,11 +313,10 @@ struct PairedServerSetup: View {
                     if case .working = step, readStatus == "ready", target(in: actions.snapshot) != nil {
                         store.musicAssistantPresented = false
                     }
-                    if step == .confirmLocal || step == .output {
+                    if step == .output {
                         store.musicAssistantPresented = false
                     }
                 }
-                confirmLocalAlert = step == .confirmLocal
             }
             .onChange(of: presentation.authorizeRequest) { _, request in
                 if let request, request == store.listenerJoinRequest, case .access = listenerStep {
@@ -328,14 +324,6 @@ struct PairedServerSetup: View {
                 }
                 if request != nil { presentation.authorizeRequest = nil }
             }
-            .alert("Switch to Music Assistant?", isPresented: $confirmLocalAlert, presenting: store.listenerJoinRequest) { request in
-                Button("Switch and Join") {
-                    if request == store.listenerJoinRequest, joinPrompt == .confirmLocal { localConfirmed = true }
-                }.keyboardShortcut(.defaultAction)
-                Button("Keep Playing Locally", role: .cancel) {
-                    if request == store.listenerJoinRequest { cancelJoin() }
-                }
-            } message: { _ in Text("Earph will stop the current track and keep your local playlist.") }
             .sheet(isPresented: $store.musicAssistantPresented) {
                 VStack(spacing: 0) {
                     HStack {
@@ -373,6 +361,10 @@ struct PairedServerSetup: View {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             }
             if !Task.isCancelled { loadKeychain(settings.keychain(for: store.runtime)) }
+        }
+        .onChange(of: keys) { _, paired in
+            guard listenerJoin, paired.count > 1, selected == nil else { return }
+            selected = settings.preferredServer(in: paired, runtime: store.runtime, keychain: keychain)
         }
         .onChange(of: choice) { previous, key in
             storedAddress = key.flatMap(savedAddress)
@@ -443,14 +435,12 @@ struct PairedServerSetup: View {
         joinPrompt = .setup
         promptRequest = request
         joinError = nil
-        localConfirmed = false
         let runtime = store.runtime
-        let initialOwner = store.snapshot?.state["owner_id"].string
+        let initialOwner = store.flag("connected") ? store.snapshot?.state["owner_id"].string : nil
         let initialKeychain = keychain.isEmpty ? settings.keychain(for: runtime) : keychain
         defer { store.finishListenerJoin(request) }
         do {
             var checkingSince: ContinuousClock.Instant?
-            var startingSince: ContinuousClock.Instant?
             // Pairing and Keychain authorization pause here until the listener finishes or cancels.
             while !Task.isCancelled, store.listenerJoinRequest == request {
                 guard store.runtime == runtime, keychain.isEmpty || keychain == initialKeychain,
@@ -468,19 +458,10 @@ struct PairedServerSetup: View {
                     }
                 } else { checkingSince = nil }
                 if let current, let target = target(in: current) {
-                    if !current.flag("connected"), current.flag("busy") || current.flag("attached") ||
-                        ["starting", "owned_running", "attached_existing"].contains(current.root["host"]["kind"].string ?? "") {
-                        if startingSince == nil { startingSince = .now }
-                        if let startingSince, ContinuousClock.now - startingSince > .seconds(16) {
-                            throw ListenerJoinError("Earph couldn’t connect to the starting player. Check its status and try again.")
-                        }
-                        joinPrompt = .working("Waiting for the player to start…")
-                        try await Task.sleep(for: .milliseconds(100))
-                        continue
-                    }
                     let connection = ListenerJoin(store: store, request: request, target: target,
                                                   currentTarget: { self.target(in: store.snapshot) },
-                                                  present: { joinPrompt = $0 }, localConfirmed: { localConfirmed })
+                                                  present: { joinPrompt = $0 })
+                    settings.rememberServer(target.identity, runtime: runtime, keychain: target.keychain)
                     try await connection.run(from: current)
                     if presentation != nil, store.listenerJoinRequest == request, !Task.isCancelled { store.musicAssistantPresented = false }
                     return
@@ -510,10 +491,6 @@ struct PairedServerSetup: View {
                         Text("Join will continue when Earph can read your paired server.")
                     } else { Text("Checking your paired server…") }
                 case .working(let message): Text(message)
-                case .confirmLocal:
-                    Text("Switching will stop the current track. Your local playlist will stay here.")
-                    Button("Switch to Music Assistant") { localConfirmed = true }
-                        .buttonStyle(.borderedProminent).disabled(localConfirmed)
                 case .output:
                     Text("Choose connected speakers or headphones to finish joining.")
                     outputSelection

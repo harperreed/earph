@@ -6,15 +6,11 @@ import Foundation
 
 @MainActor
 final class ControllerStore: ObservableObject {
-    private(set) var displayedQueue: QueuePresentation?
     @Published private(set) var snapshot: NativeSnapshot?
     @Published var error: String?
-    private(set) var listenerJoinOutput: ListenerJoinOutputApproval?
     @Published var musicAssistantPresented = false
     @Published var listenerOutputPresented = false
-    @Published private(set) var listenerJoinRequest: UUID? {
-        didSet { if listenerJoinRequest == nil { listenerJoinOutput = nil } }
-    }
+    @Published private(set) var listenerJoinRequest: UUID?
     @Published var runtime: String {
         didSet { if oldValue != runtime { listenerJoinRequest = nil } }
     }
@@ -22,13 +18,8 @@ final class ControllerStore: ObservableObject {
     private var pendingListenerUnmute: (runtime: String, owner: JSONValue, session: JSONValue, revision: UInt64)?
     var listenerPrefersMute: Bool { MusicAssistantSettings().prefersMute(for: runtime) }
 
-    func requestListenerJoin(output: ListenerJoinOutputApproval? = nil) {
+    func requestListenerJoin() {
         guard !closing, listenerJoinRequest == nil else { return }
-        if let output, snapshot.map(output.matches) != true {
-            error = "The selected output changed. Check Output and choose Join again."
-            return
-        }
-        listenerJoinOutput = output
         listenerJoinRequest = UUID()
     }
 
@@ -226,7 +217,6 @@ final class ControllerStore: ObservableObject {
                     pendingListenerUnmute = nil
                 }
             }
-            displayedQueue = snapshot.queueForDisplay(previous: displayedQueue)
             self.snapshot = snapshot
             if let graph = snapshot.root["local_draft"]["graph_json"].string, graph != canonicalGraph {
                 canonicalGraph = graph

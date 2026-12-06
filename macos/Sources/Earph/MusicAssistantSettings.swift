@@ -74,9 +74,25 @@ struct MusicAssistantSettings {
         routes[runtime]?[keychain]?[identity]
     }
 
+    private var preferredServers: [String: [String: String]] {
+        defaults.dictionary(forKey: "MusicAssistantPreferredServers") as? [String: [String: String]] ?? [:]
+    }
+
+    func preferredServer(in paired: [String], runtime: String, keychain: String) -> String? {
+        guard let saved = preferredServers[runtime]?[keychain], paired.contains(saved) else { return nil }
+        return saved
+    }
+
+    func rememberServer(_ identity: String, runtime: String, keychain: String) {
+        var preferred = preferredServers
+        preferred[runtime, default: [:]][keychain] = identity
+        defaults.set(preferred, forKey: "MusicAssistantPreferredServers")
+    }
+
     func save(_ address: ServerAddress, runtime: String, keychain: String, identity: String) {
         var updated = routes
         updated[runtime, default: [:]][keychain, default: [:]][identity] = address.input
         defaults.set(updated, forKey: "MusicAssistantRoutes")
+        rememberServer(identity, runtime: runtime, keychain: keychain)
     }
 }

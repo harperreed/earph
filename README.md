@@ -1,11 +1,8 @@
 # Earph
 
-Earph plays local music on macOS and Linux. You can inspect the audio path and adjust EQ when you want to.
+**Earph Native turns your Mac into a Music Assistant player.** Choose Earph in Music Assistant and start a track. Earph receives audio over Sendspin, plays it through your selected output, and shows the cover, track clock and signal path. [Set up the Mac receiver](macos/README.md#listen-with-earph-native)
 
-## Play a track
-
-In **Earph Native** on Mac, open or drop an album folder and press **Play**. On first launch, Earph selects the Mac’s default output. Open **Output** to change it.
-Use **Playlist** to choose a track and **Signal** to inspect its audio path. [Mac players](macos/README.md)
+## Play local files with the other Earph clients
 
 In the compact GPUI player, choose **Open folder…** in the playlist or drop an album folder onto the window.
 Click **OUT**, choose your headphones or speakers, then press **Play**.

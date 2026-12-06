@@ -1,46 +1,23 @@
 # Earph for macOS
 
-Earph Native is the SwiftUI music player. The desktop controller also uses SwiftUI and provides the full setup and diagnostic screens.
-Both use the same Rust engine for the queue, output, volume, and playback.
+Earph Native is a SwiftUI Sendspin receiver. Music Assistant supplies the music and manages the queue. The separate desktop controller and the CLI also support local playback.
 
 ## Listen with Earph Native
 
-On Apple silicon with macOS 26 or later, choose **Download Earph Native for Mac** on the [Earph downloads page](https://artifacts.folk-fujita.ts.net/a/earph-progress/view). Unzip the download and open **Earph Native.app**.
-This preview is ad-hoc signed and unnotarized. [Local playlist](../docs/evidence/desktop/macos-listener-design-20261201/local-1280-light.png) · [Music Assistant](../docs/evidence/desktop/macos-listener-design-20261201/server-1280-dark.png) · [Compact window](../docs/evidence/desktop/macos-listener-design-20261201/local-420-dark.png) · [Preview checks](../docs/evidence/desktop/macos-listener-design-20261201/verification.json)
+1. On an Apple silicon Mac with macOS 26 or later, unzip the preview and open **Earph Native.app**. The preview is ad-hoc signed and unnotarized. [Download Earph Native](https://artifacts.folk-fujita.ts.net/a/earph-progress/view)
+2. Earph reads the pairing saved on this Mac. On first use, enter the Music Assistant IP, choose **Pair and Join**, and enter the one-time code in Music Assistant. For a custom Sendspin port, enter `IP:port` or `[IPv6]:port`.
+3. If Earph asks for an output, select your speakers, headphones, or DAC and choose **Use and Join**.
+4. In Music Assistant, select Earph as the player and start a track. Earph shows the title, artist, album, artwork and clock as the server supplies them.
 
-On first launch, Earph selects the Mac’s default sound output before you load a track. Later launches keep your saved choice.
-Choose a device under **Output** in the sidebar. In a narrow window, use the output picker at the top. You can also use **File → Choose Output…**. Selecting the device approves it for playback.
-Choose **Add folder…** or drop an album folder onto the window. Press **Play** to start the music.
-The default window shows the playlist between the sidebar and the artwork and signal inspector. Use the inspector button to give the playlist more room. Filter the list to find a track. A narrow window shows titles and artists below the transport.
-The local track catalog currently supplies title and artist. Local Album cells stay empty until the catalog supplies an album tag.
-The Volume slider shows Earph’s gain in decibels. Drag it to preview the level and release to apply it.
-If you connect headphones during a song, open **Output**, click **Refresh**, and choose them.
-In the inspector, follow **Input → Processing → Output**. In a narrow window, click **Signal**. Each processing step appears in order.
-For Music Assistant, Input shows the format Earph receives. Output names the selected device.
-Expand **Technical details** for the original recording and device formats when available.
+Earph tries the saved pairing when you open the app. **Waiting for music** means the receiver has joined. **Leave** disconnects the receiver. **Join** uses the saved pairing again.
 
-Choose **Join Music Assistant** in the player or the File menu. On a narrow window, choose **Join**. To inspect pairing separately, open **File → Music Assistant Settings…**. In the full operator, open **Connect → Music Assistant**. Earph looks up saved pairings in your login keychain. If you previously used another keychain, choose it once under **More options**.
+Use **Signal** to inspect the received and output formats. To switch devices during a session, choose **Leave**, select the device under **Output**, then **Join**. The volume and mute controls apply to Earph’s output. Transport controls depend on the commands the server offers.
 
-After an app update, macOS may ask you to approve the new credential helper. If Earph shows **Allow Keychain Access…**, click it. In the macOS dialog for the Earph item, choose **Always Allow** to let playback reconnect in the background. Earph then loads your saved server and address. If Earph reports that the keychain itself is locked, unlock it in Keychain Access and click **Retry**.
+If the server forgot this Mac, open **Music Assistant Settings → More options → Pair again with this server**. If an older pairing lacks an address, enter the IP once. Earph remembers it for later launches.
 
-For first-time setup, enter the Music Assistant server’s IP. For a custom Sendspin port use `IP:port`, or `[IPv6]:port`. Earph supplies the default port (8927) and path. Choose **Pair with Music Assistant** and enter Earph’s one-time code in Music Assistant’s player setup. Earph remembers the address when pairing succeeds. If an earlier build saved only the identity, enter the IP once and choose **Save server address**. If you removed Earph from the Music Assistant player list, reconnect with the saved pairing first. Music Assistant can recreate the player. If Music Assistant also forgot the pairing, open **More options → Pair again with this server** for a fresh code.
+After an app update, macOS may ask you to approve the credential helper. Click **Allow Access…** when Earph asks. If macOS reports a locked keychain, unlock it in Keychain Access and retry. A previously selected custom keychain is available under **More options**.
 
-Join uses your saved pairing and the approved output. After relaunch, **Join on Vestri**, for example, also confirms that device for this session. If switching would stop a local track, Earph asks first.
-If your saved DAC is missing or the output needs approval, choose the connected device you want. Join then continues.
-Earph keeps the output silent while connecting. When it is ready, music plays at the selected level unless you or the server chose mute or silence.
-Select Earph as a player in Music Assistant and play a track.
-
-While joined, Earph shows the title, artist, album, artwork and clock that the server supplies.
-It requests a 256 × 256 album cover from Music Assistant. For local files, the player preserves embedded artwork up to 680 pixels on its long edge when it fits the cover size limit. [Same sleeve in the previous and updated Mac apps](../docs/evidence/desktop/macos-cover-detail-20261201/album-sleeve.png)
-The blurred cover colors the background while a track plays. Reduce Transparency uses an opaque backing. Increase Contrast uses the plain window background.
-Between tracks, **Waiting for music** means Earph is still connected. If playback fails, the player shows the available reason and a shortcut to Music Assistant settings.
-Click **Leave** to return to your local playlist.
-Double-click a local row to play it, or press Space to play or pause.
-The waveform marks the playing track. To switch tracks, select another row and press Play.
-To remove an entry, select its row and click **Remove track** at the foot of the playlist. Its audio file stays on disk.
-
-Earph Native uses `~/.earph-native` for its queue and settings. Closing its window quits its engine.
-Set `EARPH_RUNTIME` to use a different private directory.
+Closing the receiver quits its engine. Earph Native keeps its settings in the existing `~/.earph-native` runtime. Set `EARPH_RUNTIME` to use a different private directory.
 
 ## Play a local file in the desktop controller
 

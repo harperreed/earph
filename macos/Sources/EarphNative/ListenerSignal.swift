@@ -133,6 +133,7 @@ struct ListenerSignalContext: Equatable {
     func currentRead(in snapshot: NativeSnapshot?, since firstEvent: UInt64) -> JSONValue? {
         guard let snapshot, ListenerSignalContext(snapshot) == self else { return nil }
         let path = snapshot.root["diagnostics"]["signal_path"]
+        if snapshot.hasServerQueue, path["report"]["requested"]["source"].string != "sendspin" { return nil }
         let observed = path["binding"]
         // A gapless track boundary can keep both stream epochs. Its event sequence still advances.
         guard Self.bindingFields.map({ observed[$0] }) == binding,
@@ -171,7 +172,7 @@ struct ListenerSignal: View {
             if idle {
                 Text("Play a track to see its signal path.").font(.callout).foregroundStyle(.secondary)
             } else if let path {
-                let reading = ListenerSignalReadView(read: path, filename: filename, state: actions.snapshot?.state ?? .null,
+                let reading = ListenerSignalReadView(read: path, filename: nil, state: actions.snapshot?.state ?? .null,
                                                     outputName: actions.snapshot?.listenerOutputName, embedded: embedded)
                 if embedded {
                     reading
@@ -195,14 +196,6 @@ struct ListenerSignal: View {
         .onChange(of: available) {
             if available && context == current && !requested { read() }
         }
-    }
-
-    private var filename: String? {
-        guard let snapshot = actions.snapshot, !snapshot.flag("queue_stale"),
-              snapshot.state["source"].string == "local_file",
-              let id = snapshot.state["active_entry_id"].string,
-              let path = snapshot.root["queue"]["entries"].array.first(where: { $0["id"].string == id })?["path"].string else { return nil }
-        return URL(fileURLWithPath: path).lastPathComponent
     }
 
     private var notice: String {

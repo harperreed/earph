@@ -1,9 +1,7 @@
 // ABOUTME: Presents ordinary native forms for explicit Engine connection, queue, output, and transport actions.
 // ABOUTME: Keeps each playback and safety decision separate from local draft edits.
 import AppKit
-import ImageIO
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ConnectView: View {
     @ObservedObject var store: ControllerStore
@@ -220,46 +218,13 @@ struct ServerQueueControls: View {
     }
 }
 
-func localCoverImage(_ cover: JSONValue) -> CGImage? {
-    let maxBytes = 256 * 1024
-    if let encoded = cover["detail_png"].string, encoded.utf8.count <= 4 * ((maxBytes + 2) / 3),
-       let data = Data(base64Encoded: encoded), data.count <= maxBytes,
-       let source = CGImageSourceCreateWithData(data as CFData, nil),
-       CGImageSourceGetType(source) as String? == UTType.png.identifier,
-       CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
-       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-       let width = properties[kCGImagePropertyPixelWidth] as? Int, (1...680).contains(width),
-       let height = properties[kCGImagePropertyPixelHeight] as? Int, (1...680).contains(height),
-       let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
-       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete {
-        return image
-    }
-    return coverThumbnailImage(cover)
-}
-
-func coverThumbnailImage(_ thumbnail: JSONValue) -> CGImage? {
-    guard let w = thumbnail["width"].uint, (1...96).contains(w),
-          let h = thumbnail["height"].uint, (1...96).contains(h),
-          let rgba = thumbnail["rgba"].string else { return nil }
-    let width = Int(w), height = Int(h)
-    let byteCount = width * height * 4
-    guard rgba.utf8.count == 4 * ((byteCount + 2) / 3),
-          let bytes = Data(base64Encoded: rgba), bytes.count == byteCount,
-          let provider = CGDataProvider(data: bytes as CFData),
-          let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-    return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-                   bytesPerRow: width * 4, space: space,
-                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-}
-
 private struct LocalAlbumCover: View, Equatable {
     let thumbnail: JSONValue
     let title: String?
     let artist: String?
 
     var body: some View {
-        if let image = localCoverImage(thumbnail) {
+        if let image = albumCoverImage(thumbnail) {
             HStack(spacing: 12) {
                 Image(image, scale: 1, label: Text("Album cover"))
                     .resizable().scaledToFit().frame(width: 72, height: 72)
@@ -276,33 +241,16 @@ struct QueueRow: Identifiable {
     let id: String
     let name: String
     let artist: String
-    let album: String
-    let kind: String
     let status: String
-    let failed: Bool
-    let durationSeconds: UInt64?
-    var duration: String? { durationSeconds.map(playbackClock) }
 
-    func matchesPlaylistFilter(_ query: String) -> Bool {
-        query.isEmpty || [name, artist, album, kind].contains { $0.localizedStandardContains(query) }
-    }
     init?(_ value: JSONValue, statuses: JSONValue, tags: JSONValue) {
         guard let id = value["id"].string, let path = value["path"].string else { return nil }
         self.id = id
         let file = URL(fileURLWithPath: path)
         self.name = tags[id]["title"].string ?? file.lastPathComponent
-        self.album = tags[id]["album"].string ?? ""
-        self.kind = file.pathExtension.uppercased()
         self.artist = tags[id]["artist"].string ?? ""
-        let preparation = value["status"]
-        failed = preparation["state"].string == "failed"
+        let failed = value["status"]["state"].string == "failed"
         status = statuses[id].string ?? (failed ? "Couldn’t play this track" : "Unknown")
-        let dsd = preparation["state"].string == "dsd_ready"
-        if dsd || preparation["state"].string == "ready",
-           let total = preparation[dsd ? "total_source_bits" : "total_frames"].uint,
-           let rate = preparation["format"][dsd ? "bit_rate_hz" : "sample_rate_hz"].uint, rate > 0 {
-            durationSeconds = total / rate
-        } else { durationSeconds = nil }
     }
 }
 

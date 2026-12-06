@@ -105,6 +105,7 @@ try {
     for (const action of ['save', 'restore']) checked(join(bin,'workflow-test'),[root,action],{stdio:'inherit'});
     checked('/usr/bin/security',['lock-keychain',config.Keychain.path]);
     checked(join(bin,'workflow-test'),[root,'locked-retry'],{input:fixturePassword,stdio:['pipe','inherit','inherit']});
+    checked(join(bin,'workflow-test'),[root,'change-address'],{stdio:'inherit'});
     // Give the fixture reader a distinct signature while keeping the selected Keychain and path.
     const reader = join(bin,'earph-credential-helper');
     const next = join(bin,'different-reader');

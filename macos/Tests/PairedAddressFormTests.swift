@@ -126,7 +126,7 @@ private struct Failure: LocalizedError {
 
     @MainActor static func run() throws {
         guard CommandLine.arguments.count == 3,
-              ["empty", "save", "restore", "locked-retry", "access-required"].contains(CommandLine.arguments[2]) else {
+              ["empty", "save", "restore", "locked-retry", "change-address", "access-required"].contains(CommandLine.arguments[2]) else {
             throw Failure("Run through scripts/paired-desktop/qualify.mjs --macos-window")
         }
         let fixture = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -144,7 +144,7 @@ private struct Failure: LocalizedError {
         _ = NSApplication.shared
         let store = ControllerStore()
         let observedRead = ObservedRead()
-        let hosting = NSHostingView(rootView: PairForm(store: store, observedRead: observedRead, listenerJoin: mode == "locked-retry"))
+        let hosting = NSHostingView(rootView: PairForm(store: store, observedRead: observedRead, listenerJoin: mode == "locked-retry" || mode == "change-address"))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 590),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
@@ -178,7 +178,7 @@ private struct Failure: LocalizedError {
             hosting.rootView = PairForm(store: store, observedRead: observedRead, inline: inline)
             for _ in 0..<4 { drain() }
             let existingWindows = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-            try pressVisibleControl("Join", in: hosting, window: window)
+            store.requestListenerJoin()
             let until = Date().addingTimeInterval(18)
             while Date() < until {
                 let present: Bool
@@ -312,6 +312,45 @@ private struct Failure: LocalizedError {
             print("PASS \(mode) restored the matching paired address without typing")
         }
         guard mode == "locked-retry" || !store.flag("attached") else { throw Failure("Unexpected owner for the address test") }
+        if mode == "change-address" {
+            func join(_ expected: String) throws -> NativeSnapshot {
+                try pressVisibleControl("Join Music Assistant", in: hosting, window: window)
+                let until = Date().addingTimeInterval(12)
+                while Date() < until {
+                    if let snapshot = store.snapshot, snapshot.flag("connected"),
+                       snapshot.root["paired_setup"]["owned_target"]["server"].string == expected,
+                       snapshot.state["source"] == .null, snapshot.state["session_id"] == .null,
+                       try words().contains("Choose connected speakers or headphones") { return snapshot }
+                    drain()
+                }
+                let state = store.snapshot?.state ?? .null
+                let host = store.value("host")
+                let paired = store.value("paired_setup")
+                let details = ["host=" + host["kind"].text, "pid=" + host["pid"].text,
+                               "runtimeMatches=\(store.value("runtime").string == runtime)", "transport=" + state["transport"].text,
+                               "source=" + state["source"].encoded(), "session=" + state["session_id"].encoded(),
+                               "configured=\(paired["configured"].bool)", "canStop=\(paired["can_stop"].bool)"].joined(separator: " ")
+                throw Failure("Join didn’t reach the selected server. " + details + " " + (try words()))
+            }
+            let initial = try join("ws://192.168.80.2:7384/sendspin")
+            try pressVisibleControl("Cancel", in: hosting, window: window)
+            for _ in 0..<4 { drain() }
+            guard let field = editable(hosting), window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
+                throw Failure("Cannot edit the idle receiver’s address.")
+            }
+            editor.selectAll(nil)
+            editor.insertText("127.0.0.1:7385", replacementRange: editor.selectedRange())
+            _ = window.makeFirstResponder(nil)
+            for _ in 0..<4 { drain() }
+            try pressVisibleControl("Save server address", in: hosting, window: window)
+            let switched = try join("ws://127.0.0.1:7385/sendspin")
+            guard switched.state["owner_id"] != initial.state["owner_id"],
+                  switched.root["paired_setup"]["owned_target"]["server_key"] == .string(identity),
+                  !switched.state["output_consented"].bool else {
+                throw Failure("Changing the address must replace only the idle owned receiver and retain the paired identity.")
+            }
+            print("PASS one Join changed the paired address and kept the idle receiver silent")
+        }
         if mode == "locked-retry" {
             let end = Date().addingTimeInterval(15)
             while Date() < end {
@@ -324,46 +363,37 @@ private struct Failure: LocalizedError {
                   try words().contains("Choose connected speakers or headphones"), store.snapshot?.state["source"] == .null else {
                 throw Failure("One Join must use the saved server after unlock and wait for an output.")
             }
-            // A second controller can turn the replacement down while Join is waiting for an output.
-            guard let first = store.snapshot, store.command("control_edit", method: "volume.set", fields: [
-                "millidecibels": .int(-73_000), "ramp_frames": .uint(0)
-            ]) else { throw Failure("Could not change the private replacement owner's volume.") }
-            let changedBy = Date().addingTimeInterval(8)
-            while PlaybackVolume(snapshot: store.snapshot).decibels != -73 && Date() < changedBy { drain() }
-            guard let quieter = store.snapshot, PlaybackVolume(snapshot: quieter).decibels == -73,
-                  !ListenerJoin.canRestorePriorMixer(starting: first, current: quieter),
-                  !ListenerJoin.canRestorePriorMixer(starting: quieter, current: quieter) else {
-                throw Failure("A newer volume choice must win over a previous owner's gain.")
-            }
-            // Select a nonexistent device without granting output consent or opening a stream.
-            let unopened: JSONValue = .object(["backend": .string("core_audio"), "route": .string("system"),
-                "endpoint": .string("earph-private-unopened"), "device_id": .string("private-output"),
-                "profile_id": .string("listening"), "period_frames": .uint(64), "buffer_frames": .uint(4096),
-                "volume_mode": .string("software"), "fidelity": .string("compatible_conversion")])
-            guard store.command("control_edit", method: "output.select", fields: ["output": unopened]) else {
-                throw Failure("Could not stage the unopened private output.")
-            }
-            func awaitState(_ reason: String, _ predicate: (NativeSnapshot) -> Bool) throws -> NativeSnapshot {
-                let end = Date().addingTimeInterval(8)
-                while Date() < end {
-                    if let current = store.snapshot, predicate(current), current.flag("control_edit_available") { return current }
-                    drain()
-                }
-                throw Failure(reason)
-            }
-            let selected = try awaitState("Could not observe the unconsented output.") {
-                $0.state["output"] == unopened && !$0.state["output_consented"].bool
-            }
-            guard store.command("control_edit", method: "volume.silence") else { throw Failure("Could not set exact zero.") }
-            let silent = try awaitState("The private Engine did not apply exact zero.") { $0.state["software_gain_zero"].bool }
-            guard !ListenerJoin.canRestorePriorMixer(starting: selected, current: silent),
-                  !silent.state["output_consented"].bool else {
-                throw Failure("Join must preserve exact zero on an unconsented route.")
-            }
             try pressVisibleControl("Cancel", in: hosting, window: window)
             for _ in 0..<4 { drain() }
             guard store.listenerJoinRequest == nil, store.snapshot?.state["source"] == .null else {
                 throw Failure("Cancel at the output picker must leave the player idle")
+            }
+            guard let previous = store.snapshot, let pid = previous.root["host"]["pid"].uint, pid > 1,
+                  pid <= UInt64(Int32.max), previous.root["host"]["kind"].string == "owned_running",
+                  previous.root["host"]["owner_id"] == previous.state["owner_id"],
+                  previous.root["paired_setup"]["configured"].bool,
+                  previous.root["runtime"].string == runtime else {
+                throw Failure("Expected a private paired Engine owned by this test.")
+            }
+            // Crash the verified fixture child without relying on its signal handling.
+            guard kill(Int32(pid), SIGKILL) == 0 else { throw Failure("Unable to terminate the fixture Engine.") }
+            let exitedBy = Date().addingTimeInterval(12)
+            while (store.value("host")["kind"].string != "exited" || store.flag("connected")) && Date() < exitedBy { drain() }
+            guard store.value("host")["kind"].string == "exited", !store.flag("connected") else {
+                throw Failure("The controller did not observe its fixture Engine exit. host=\(store.value("host")["kind"].text), connected=\(store.flag("connected")), attached=\(store.flag("attached"))")
+            }
+            try pressVisibleControl("Join Music Assistant", in: hosting, window: window)
+            let recoveredBy = Date().addingTimeInterval(15)
+            while Date() < recoveredBy {
+                if store.flag("connected"), store.value("paired_setup")["configured"].bool,
+                   store.snapshot?.state["owner_id"] != previous.state["owner_id"],
+                   try words().contains("Choose connected speakers or headphones") { break }
+                drain()
+            }
+            guard store.flag("connected"), store.value("paired_setup")["owned_target"] == previous.root["paired_setup"]["owned_target"],
+                  store.snapshot?.state["owner_id"] != previous.state["owner_id"],
+                  store.snapshot?.state["source"] == .null, store.listenerJoinRequest != nil else {
+                throw Failure("Retry must recover the same paired receiver after its Engine exits.")
             }
             print("PASS one Join resumed after Keychain unlock, waited for output selection and canceled cleanly")
         }

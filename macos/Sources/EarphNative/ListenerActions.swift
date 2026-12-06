@@ -21,6 +21,10 @@ extension NativeSnapshot {
         flag("connected") && flag("control_edit_available") && listenerBackendAvailable
     }
 
+    var canChooseListenerOutput: Bool {
+        canDiscoverListenerOutputs && state["session_id"] == .null && state["source"] == .null
+    }
+
     private var listenerInventory: JSONValue {
         let discovery = root["discovery"]
         guard flag("connected"), let owner = state["owner_id"].string,
@@ -52,28 +56,13 @@ extension NativeSnapshot {
         }
     }
 
-    var namedJoinOutput: ListenerJoinOutputApproval? {
-        let output = state["output"]
-        guard !state["output_consented"].bool, output["backend"].string == "core_audio",
-              output["route"].string == "system", output["volume_mode"].string == "software",
-              output["fidelity"].string == "compatible_conversion", listenerInventory["complete"].bool,
-              let runtime = root["runtime"].string, let owner = state["owner_id"].string else { return nil }
-        let devices = listenerOutputs
-        guard let device = devices.first(where: { $0.matches(endpoint: output["endpoint"].string) }),
-              devices.filter({ $0.name == device.name }).count == 1 else { return nil }
-        let approval = ListenerJoinOutputApproval(name: device.name, runtime: runtime, owner: owner,
-            output: output, policy: state["volume_policy"], localPolicy: state["local_volume_policy"],
-            deviceEpoch: state["device_epoch"])
-        return approval.matches(self) ? approval : nil
-    }
-
     var canSetInitialListenerOutput: Bool {
         state["output"] == .null && state["session_id"] == .null && state["source"] == .null
             && state["muted"].bool && ["idle", "paused"].contains(state["transport"].string ?? "")
     }
 
     func startupOutput(defaultUID: () throws -> String?, isBuiltInSpeaker: (ListenerOutput) -> Bool) -> ListenerOutput? {
-        guard canDiscoverListenerOutputs, canSetInitialListenerOutput else { return nil }
+        guard flag("connected"), listenerBackendAvailable, canSetInitialListenerOutput else { return nil }
         let outputs = listenerOutputs
         do {
             if let uid = try defaultUID() { return outputs.first { $0.matches(endpoint: uid) } }
@@ -98,7 +87,7 @@ extension NativeSnapshot {
     }
 
     func listenerOutputConfiguration(for device: ListenerOutput) -> JSONValue? {
-        guard canDiscoverListenerOutputs, listenerOutputs.contains(where: { $0.matches(endpoint: device.id) && $0.ownerID == device.ownerID }) else { return nil }
+        guard canChooseListenerOutput, listenerOutputs.contains(where: { $0.matches(endpoint: device.id) && $0.ownerID == device.ownerID }) else { return nil }
         let selected = state["output"]
         if selected["backend"].string == "core_audio", selected["route"].string == "system",
            device.matches(endpoint: selected["endpoint"].string), selected["volume_mode"].string == "software" {
