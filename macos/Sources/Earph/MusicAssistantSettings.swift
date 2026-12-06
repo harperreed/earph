@@ -65,6 +65,25 @@ struct MusicAssistantSettings {
         var runtimes = Set(defaults.stringArray(forKey: "ListenerMutedRuntimes") ?? [])
         if muted { runtimes.insert(runtime) } else { runtimes.remove(runtime) }
         defaults.set(runtimes.sorted(), forKey: "ListenerMutedRuntimes")
+        if !muted { clearSwitchGain(for: runtime) }
+    }
+
+    private var switchGains: [String: Double] {
+        defaults.dictionary(forKey: "ListenerSwitchGainCeilings") as? [String: Double] ?? [:]
+    }
+
+    func switchGainCeiling(for runtime: String) -> Double? { switchGains[runtime] }
+
+    func preserveSwitchGain(_ gain: Double, runtime: String) {
+        var gains = switchGains
+        gains[runtime] = min(gains[runtime] ?? gain, gain)
+        defaults.set(gains, forKey: "ListenerSwitchGainCeilings")
+    }
+
+    func clearSwitchGain(for runtime: String) {
+        var gains = switchGains
+        guard gains.removeValue(forKey: runtime) != nil else { return }
+        defaults.set(gains, forKey: "ListenerSwitchGainCeilings")
     }
 
     private typealias Routes = [String: [String: [String: String]]]

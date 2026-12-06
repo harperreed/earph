@@ -335,19 +335,33 @@ private struct Failure: LocalizedError {
             let initial = try join("ws://192.168.80.2:7384/sendspin")
             try pressVisibleControl("Cancel", in: hosting, window: window)
             for _ in 0..<4 { drain() }
+            guard store.command("control_edit", method: "volume.set", fields: [
+                "millidecibels": .int(-70_000), "ramp_frames": .uint(0)
+            ]) else { throw Failure("Cannot lower the silent fixture receiver’s gain.") }
+            let levelDeadline = Date().addingTimeInterval(8)
+            while PlaybackVolume(snapshot: store.snapshot).decibels != -70 && Date() < levelDeadline { drain() }
+            guard PlaybackVolume(snapshot: store.snapshot).decibels == -70 else { throw Failure("Fixture gain stayed unchanged.") }
             guard let field = editable(hosting), window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
                 throw Failure("Cannot edit the idle receiver’s address.")
             }
             editor.selectAll(nil)
-            editor.insertText("127.0.0.1:7385", replacementRange: editor.selectedRange())
+            editor.insertText("192.168.80.2:7385", replacementRange: editor.selectedRange())
             _ = window.makeFirstResponder(nil)
             for _ in 0..<4 { drain() }
             try pressVisibleControl("Save server address", in: hosting, window: window)
-            let switched = try join("ws://127.0.0.1:7385/sendspin")
+            let switched = try join("ws://192.168.80.2:7385/sendspin")
             guard switched.state["owner_id"] != initial.state["owner_id"],
                   switched.root["paired_setup"]["owned_target"]["server_key"] == .string(identity),
                   !switched.state["output_consented"].bool else {
                 throw Failure("Changing the address must replace only the idle owned receiver and retain the paired identity.")
+            }
+            try pressVisibleControl("Cancel", in: hosting, window: window)
+            for _ in 0..<4 { drain() }
+            let retry = try join("ws://192.168.80.2:7385/sendspin")
+            guard settings.switchGainCeiling(for: runtime) == -70,
+                  ListenerJoin.exceedsGainCeiling(settings.switchGainCeiling(for: runtime), on: retry),
+                  retry.state["owner_id"] == switched.state["owner_id"] else {
+                throw Failure("Cancelling the switch at the output picker lost the old receiver’s quieter gain.")
             }
             print("PASS one Join changed the paired address and kept the idle receiver silent")
         }

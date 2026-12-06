@@ -119,18 +119,29 @@ struct ListenerActionsTests {
         let refreshing = try snapshot(["headset"], editable: false)
         try require(refreshing.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { _ in false })?.id == "headset"
                     && !refreshing.canChooseListenerOutput, "Background reads must preserve the suggested output.")
-        let sounding = try snapshot([])
+        let previous = try snapshot([], edits: ["software_gain_db": .int(-70)])
+        let reset = try snapshot([], edits: ["software_gain_db": .int(-40)])
+        let quieter = try snapshot([], edits: ["software_gain_db": .int(-80)])
+        try require(ListenerJoin.exceedsGainCeiling(-70, on: reset), "Keep a louder replacement muted until its gain is safe.")
+        try require(!ListenerJoin.exceedsGainCeiling(-70, on: quieter), "Keep a newer, quieter mixer choice.")
+        try require(!ListenerJoin.exceedsGainCeiling(-70, on: previous), "Confirm the previous gain at an unchanged level.")
+        func mixer(_ gain: Int64, output: JSONValue = .null) throws -> NativeSnapshot {
+            try snapshot(["Vestri"], edits: ["software_gain_db": .int(gain), "output": output, "output_consented": .bool(true),
+                "volume_policy": .object(["software_cap_db": .int(-10)])])
+        }
+        let oldMixer = try mixer(-70, output: savedRoute)
+        let resetMixer = try mixer(-40, output: savedRoute)
+        let quieterMixer = try mixer(-80, output: savedRoute)
+        try require(ListenerJoin.gainToRestore(-70, previous: oldMixer, starting: resetMixer, current: resetMixer) == -70,
+                    "Restore the quieter previous level on the same confirmed output.")
+        try require(ListenerJoin.gainToRestore(-70, previous: oldMixer, starting: resetMixer, current: quieterMixer) == nil,
+                    "Preserve a newer quieter gain instead of raising it.")
+        try require(ListenerJoin.gainToRestore(-70, previous: oldMixer, starting: resetMixer, current: try mixer(-40)) == nil,
+                    "A changed output requires muted review instead of a mixer edit.")
         let muted = try snapshot([], edits: ["listener_muted": .bool(true)])
         let silent = try snapshot([], edits: ["software_gain_zero": .bool(true)])
-        for preserved in [muted, silent] {
-            try require(ListenerJoin.keepMuted(previous: preserved, receiver: sounding, prefersMute: false),
-                        "Changing servers must preserve the previous receiver’s mute or exact zero.")
-            try require(ListenerJoin.keepMuted(previous: sounding, receiver: preserved, prefersMute: false),
-                        "A newer mute or silence must win after switching.")
-        }
-        try require(!ListenerJoin.keepMuted(previous: nil, receiver: sounding, prefersMute: false)
-                    && ListenerJoin.keepMuted(previous: nil, receiver: sounding, prefersMute: true),
-                    "A fresh receiver honors the listener’s mute preference.")
+        try require(ListenerJoin.requestedSilence(muted) && ListenerJoin.requestedSilence(silent)
+                    && !ListenerJoin.requestedSilence(reset), "Carry both mute and exact zero across the switch.")
         let devices = try snapshot(["speakers", "headset"])
         try require(devices.startupOutput(defaultUID: { "headset" }, isBuiltInSpeaker: { $0.id == "speakers" })?.id == "headset",
                     "Follow the default output, even if speakers are listed first.")

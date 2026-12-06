@@ -94,6 +94,10 @@ struct ListenerJoin {
             return snapshot.root["paired_setup"]["can_stop"].bool
         }
         present(.working("Switching to the selected server…"))
+        // A cancelled Join can retire the old owner before the next request sees its mixer.
+        let settings = MusicAssistantSettings()
+        if Self.requestedSilence(idle) { settings.setPrefersMute(true, for: target.runtime) }
+        if let gain = PlaybackVolume(snapshot: idle).decibels { settings.preserveSwitchGain(gain, runtime: target.runtime) }
         try await submit("stop_idle_for_setup", at: idle)
         let stopped = try await wait("The previous receiver didn’t stop. Check its status and try again.") { snapshot in
             let host = snapshot.root["host"]
@@ -111,9 +115,44 @@ struct ListenerJoin {
         return (stopped, idle)
     }
 
-    nonisolated static func keepMuted(previous: NativeSnapshot?, receiver: NativeSnapshot, prefersMute: Bool) -> Bool {
-        func silent(_ state: JSONValue) -> Bool { state["listener_muted"].bool || state["software_gain_zero"].bool }
-        return prefersMute || silent(receiver.state) || previous.map { silent($0.state) } == true
+    nonisolated static func requestedSilence(_ receiver: NativeSnapshot) -> Bool {
+        receiver.state["listener_muted"].bool || receiver.state["software_gain_zero"].bool
+    }
+
+    nonisolated static func exceedsGainCeiling(_ ceiling: Double?, on receiver: NativeSnapshot) -> Bool {
+        guard let ceiling, !receiver.state["software_gain_zero"].bool else { return false }
+        return PlaybackVolume(snapshot: receiver).decibels.map { $0 > ceiling } ?? true
+    }
+
+    nonisolated static func gainToRestore(_ ceiling: Double?, previous: NativeSnapshot?, starting: NativeSnapshot,
+                                          current: NativeSnapshot) -> Double? {
+        guard let ceiling, let previous, !Self.requestedSilence(current), Self.exceedsGainCeiling(ceiling, on: current),
+              PlaybackVolume(snapshot: previous).decibels == ceiling,
+              previous.state["output_consented"].bool, current.state["output_consented"].bool, current.state["muted"].bool,
+              current.state["output"]["volume_mode"].string == "software",
+              Self.sameOutput(previous.state["output"], current.state["output"]),
+              previous.state["volume_policy"] == current.state["volume_policy"],
+              previous.state["local_volume_policy"] == current.state["local_volume_policy"],
+              starting.state["software_gain_db"] == current.state["software_gain_db"],
+              let cap = PlaybackVolume(snapshot: starting).maximumDecibels,
+              PlaybackVolume(snapshot: starting).decibels == min(-40, cap) else { return nil }
+        return ceiling
+    }
+
+    private func restoreQuieterGain(_ gain: Double, on current: NativeSnapshot) async throws -> NativeSnapshot {
+        present(.working("Restoring your listening volume…"))
+        var command = try PlaybackVolume.command(decibels: gain, rampFrames: 0)
+        command["method"] = .string("volume.set")
+        try await submit("control_edit", fields: ["command": .object(command)], at: current)
+        return try await wait("Check the output volume before joining again.") { latest in
+            try configured(latest, owner: current.state["owner_id"])
+            guard Self.sameOutput(latest.state["output"], current.state["output"]), latest.state["output_consented"].bool,
+                  latest.state["muted"].bool, latest.state["volume_policy"] == current.state["volume_policy"],
+                  latest.state["local_volume_policy"] == current.state["local_volume_policy"] else {
+                throw ListenerJoinError("The output or volume policy changed. Check Volume and choose Join again.")
+            }
+            return latest.state["revision"] != current.state["revision"] && latest.flag("control_edit_available")
+        }
     }
 
     func run(from start: NativeSnapshot) async throws {
@@ -159,7 +198,13 @@ struct ListenerJoin {
             return
         }
         try configured(basis, owner: owner)
+        let startingMixer = basis
         basis = try await prepareOutput(on: basis)
+        let settings = MusicAssistantSettings()
+        let ceiling = settings.switchGainCeiling(for: target.runtime)
+        if let gain = Self.gainToRestore(ceiling, previous: previousReceiver, starting: startingMixer, current: basis) {
+            basis = try await restoreQuieterGain(gain, on: basis)
+        }
 
         let output = basis.state["output"]
         basis = try await wait("The selected output isn’t ready. Check Output and choose Join again.") { latest in
@@ -171,7 +216,8 @@ struct ListenerJoin {
         }
         let previousRequests = Set(basis.root["receipts"].array.compactMap { $0["request_id"].string })
         present(.submitted)
-        let keepMuted = Self.keepMuted(previous: previousReceiver, receiver: basis, prefersMute: store.listenerPrefersMute)
+        let louder = Self.exceedsGainCeiling(ceiling, on: basis)
+        let keepMuted = louder || Self.requestedSilence(basis) || store.listenerPrefersMute
         try await submit("join_music_assistant", fields: ["keep_muted": .bool(keepMuted)], at: basis)
         _ = try await wait("The server didn’t confirm Join. Check the connection before trying again.") { current in
             try owned(current, owner)
@@ -186,9 +232,14 @@ struct ListenerJoin {
             }
             return false
         }
+        if louder {
+            store.error = "The receiver joined muted because its output level is higher. Set Volume, then unmute."
+        } else {
+            settings.clearSwitchGain(for: target.runtime)
+        }
     }
 
-    private static func sameOutput(_ left: JSONValue, _ right: JSONValue) -> Bool {
+    nonisolated private static func sameOutput(_ left: JSONValue, _ right: JSONValue) -> Bool {
         left.encoded().utf8.elementsEqual(right.encoded().utf8)
     }
 
