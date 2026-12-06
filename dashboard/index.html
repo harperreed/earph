@@ -44,13 +44,37 @@
   <main class="wrap">
     <section id="current" aria-labelledby="overview-title">
       <div class="title-line"><h1 id="overview-title">Project overview</h1><span>Release v0.1</span></div>
-      <p><strong><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-7429c48b.zip" download>Download Earph Native for Mac</a></strong> · Apple silicon · 62.0 MB<br>
+      <p><strong><a href="/p/earph-progress/@files/Earph-Receiver-macOS-arm64-89596f44.zip" download>Download the Music Assistant receiver for Mac</a></strong> · Apple silicon · 61.4 MB<br>
         <small>Requires macOS 26 or later. This preview is ad hoc signed and unnotarized.</small></p>
-      <p><strong>Sharper album covers</strong> · The same FLAC supplied a 96-pixel cover in the previous Mac app and a 340-pixel cover in this one. Local covers can reach 680 pixels on the long edge. Earph now requests 256 × 256 pixels from Music Assistant. <a href="/p/earph-progress/@files/album-artwork-comparison-43b9e0b2.png">Compare the same cover in both builds</a>.</p>
-      <p id="mac-join-status">In the listening window, choose <strong>Join</strong> beside Music Assistant. If Earph shows <strong>Join on</strong> followed by your DAC’s name, that click also approves that output. Earph uses your saved pairing and listening level. If a local track is playing, Earph asks before switching.</p>
+      <p>Unzip the download and open <strong>Earph Native.app</strong>. Follow the pairing prompts on first use. Choose your Mac’s audio output when prompted. Select Earph in Music Assistant and play a track.</p>
+      <details><summary>Receiver playback check</summary>
+        <p>The signed download authenticated with an aiosendspin 10.2.1 test server. Over 22 playing samples, the rendered frame count rose from 128 to 222,720. The virtual Mac output stayed unmuted at stereo 48 kHz, signed 16-bit PCM, with zero reported underruns. It returned to idle on close. This run used a virtual output and a protocol test server.</p>
+      </details>
+      <section id="earph-room" aria-labelledby="earph-room-title">
+        <h2 id="earph-room-title">Earph Room for Linux</h2>
+        <p>Turn a Raspberry Pi or Linux PC into a Music Assistant player. Choose an audio output and tune up to 12 parametric EQ bands from a phone or desktop browser. <a href="https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/earph-room-eq-74a5b1b7.png">Preview the EQ controls</a>.</p>
+        <p><strong><a href="https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/earph-room_0.1.0-1_arm64-1eaaa61d.deb" download>Download for Raspberry Pi · arm64</a></strong> · 64-bit Raspberry Pi OS Trixie or Debian 13<br>
+          <strong><a href="https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/earph-room_0.1.0-1_amd64-eb175725.deb" download>Download for Linux PC · amd64</a></strong> · 64-bit Debian 13</p>
+        <h3>Start listening</h3>
+        <ol>
+          <li>Copy the matching download to your receiver. From its download directory, run the command for that machine.
+            <p>Raspberry Pi or arm64</p><pre><code>sudo apt install ./earph-room_0.1.0-1_arm64-1eaaa61d.deb</code></pre>
+            <p>PC or amd64</p><pre><code>sudo apt install ./earph-room_0.1.0-1_amd64-eb175725.deb</code></pre></li>
+          <li>On the receiver, run <code>sudo -u earph-room earph-room access</code>. Open the private HTTPS link on your phone and match the certificate fingerprint to the terminal.</li>
+          <li>Enter the Music Assistant server IP, select the output, and choose <strong>Join Music Assistant</strong>. For a first pairing, enter the six-digit code in Music Assistant. Select the room there and start a track.</li>
+        </ol>
+        <details><summary>Playback and setup checks</summary>
+          <p>We installed the arm64 download with apt in a Debian 13 ARM64 virtual machine, then shut it down and booted it again. The room started automatically in multi-user mode, served HTTPS, and reopened the same saved Sendspin identity.</p>
+          <p>Phone and desktop browser tests covered HTTPS sign-in, output selection, and saving an EQ preset. The amd64 package restored the preset and browser session after a receiver restart.</p>
+          <p>A paired Sendspin test server confirmed six-digit pairing and reuse of the saved room identity. Explicit mute survived reconnecting and reopening the private keyring.</p>
+          <p>A Linux ALSA capture measured half amplitude with the test preset and full amplitude in bypass, including after a track change. Reapplying the active preset kept playback running.</p>
+        </details>
+        <p>Physical Raspberry Pi and DAC playback still needs a listening test.</p>
+      </section>
+      <p id="mac-join-status">On later launches, Earph uses the saved Music Assistant setup. The receiver shows the current track, artwork and output.</p>
       <section id="mac-player-preview" aria-labelledby="mac-preview-title">
-        <h2 id="mac-preview-title">The Mac listening window</h2>
-        <p>In a wide window, choose a source in the sidebar, filter the playlist, or inspect the current track and signal path. Narrow the window for compact playback controls.</p>
+        <h2 id="mac-preview-title">Earlier Mac player previews</h2>
+        <p>These screenshots show the earlier Mac player with local-file playback and playlists.</p>
         <div id="mac-listener-captures" class="mac-player-views">
           <figure><a href="/p/earph-progress/@files/Earph-Mac-local-1280-light-58fd2c6f.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-local-1280-light-58fd2c6f.png" alt="Wide Mac listener in light appearance with the source sidebar, local playlist and track inspector."></a><figcaption>Local playlist · 1,280-point window</figcaption></figure>
           <figure><a href="/p/earph-progress/@files/Earph-Mac-local-420-dark-387c5b22.png" target="_blank" rel="noopener"><img src="@files/Earph-Mac-local-420-dark-387c5b22.png" alt="Compact Mac listener in dark appearance with local playback controls."></a><figcaption>Compact local playback · 420-point window</figcaption></figure>
@@ -99,7 +123,7 @@
         </div>
         <details><summary>How the recordings were made</summary><p>The previous player and the new converter each played the same 44.1 kHz excerpt through one virtual Mac output at 48 kHz. The stereo 32-bit float WAVs were time-aligned at unity gain. Their measured levels differed by less than 0.001 dB. Neither was normalized. We randomized the labels. Both recordings play straight through. Pause and resume were tested separately.</p></details>
       </section>
-      <p>Open <strong>Earph Native.app</strong>, add an album folder and press <strong>Play</strong>. To use another device, choose it in <strong>Output</strong>.</p>
+      <p>The earlier Mac player remains available under Earlier preview downloads.</p>
       <details id="mac-screenshots">
         <summary>Earlier Mac screenshots</summary>
         <p>Previous blurred artwork · <a href="/p/earph-progress/@files/Earph-Mac-album-dark-e4ed42fb.png" target="_blank" rel="noopener">530-point dark</a> / <a href="/p/earph-progress/@files/Earph-Mac-album-light-87c59ce8.png" target="_blank" rel="noopener">900-point light</a> / <a href="/p/earph-progress/@files/Earph-Mac-album-mid-light-8d073071.png" target="_blank" rel="noopener">530-point light</a> / <a href="/p/earph-progress/@files/Earph-Mac-album-compact-light-9551ee9e.png" target="_blank" rel="noopener">420-point light</a> / <a href="/p/earph-progress/@files/Earph-Mac-album-compact-dark-c580cf2d.png" target="_blank" rel="noopener">420-point dark</a> / <a href="/p/earph-progress/@files/Earph-Mac-album-wide-dark-a94c763e.png" target="_blank" rel="noopener">900-point dark</a></p>
@@ -111,7 +135,7 @@
         <p>After choosing a replacement output · <a href="/p/earph-progress/@files/Earph-Mac-recovered-light-28ce0181.png" target="_blank" rel="noopener">Light</a> / <a href="/p/earph-progress/@files/Earph-Mac-recovered-dark-5c235047.png" target="_blank" rel="noopener">Dark</a></p>
         <p>Diagnostic report · <a href="/p/earph-progress/@files/Earph-Mac-diagnostics-light-b381070c.png" target="_blank" rel="noopener">Light</a> / <a href="/p/earph-progress/@files/Earph-Mac-diagnostics-dark-1c3157bb.png" target="_blank" rel="noopener">Dark</a></p>
       </details>
-      <p><strong>Try the playback slider</strong> · Click the slider or hold and drag it while a local track plays. You can also seek while paused. To remove a track, select it in the local playlist and click <strong>Remove track</strong>.</p>
+      <p><strong>Earlier local playback</strong> · The previous Mac player can seek, pause and remove tracks from a local playlist.</p>
       <p><small><strong>Mac playback</strong> · Standard playback can now pause quietly and resume at the next frame when a 44.1 kHz track plays on a 48 kHz output. This passed on one virtual Mac output, both during playback and immediately after seeking.</small></p>
       <details><summary>Pause and volume tests on virtual outputs</summary>
         <p>In one Mac music recording, the previous player repeated about 41 ms on resume. In the prototype recording, all 816,000 stereo frames matched after removing the silent hold.</p>
@@ -123,6 +147,7 @@
         <small>Extract the archive and run <code>./bin/earph-desktop</code> from the extracted folder.</small></p>
       <details>
         <summary>Earlier preview downloads</summary>
+        <p><small><a href="@files/Earph-Native-macOS-arm64-7429c48b.zip" download>Mac player with local files, playlists and Music Assistant</a> · <a href="@files/album-artwork-comparison-43b9e0b2.png">Compare album covers from earlier builds</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-3d8db018.zip" download>Earlier Mac preview with one-click Music Assistant joining</a></small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-a4f3ed25.zip" download>Previous Mac blurred-artwork preview</a> · Reduce Transparency hides the backdrop in this build.</small></p>
         <p><small><a href="/p/earph-progress/@files/Earph-Native-macOS-arm64-889f9088.zip" download>Previous Mac playback controls preview</a> · Use paired server could temporarily dim during a status check.</small></p>

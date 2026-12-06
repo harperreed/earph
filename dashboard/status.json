@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T05:39:17.556Z",
-  "headline": "Download the Mac preview with sharper artwork for local files and Music Assistant.",
+  "updated_at": "2026-12-06T05:07:21.983Z",
+  "headline": "Play Music Assistant on your Mac.",
   "focus": "Of the open requirements, 12 need software work, 15 need hardware checks, one needs signing and one needs legal review. Some need more than one.",
   "summary": "37 of 59 requirements and 25 of 41 scenarios pass. Every item ran. The remaining 22 requirements and 16 scenarios passed only part of their checks.",
   "task_states": {
@@ -1907,6 +1907,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Mac receiver",
+      "detail": "Stream passed."
+    },
     {
       "title": "Blind listening result",
       "detail": "Doctor Biz heard no difference between the two recordings."
