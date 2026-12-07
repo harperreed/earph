@@ -292,3 +292,29 @@ fn portable_end_to_end_drives_actual_session_producers_timeout_rotation_and_reti
     assert_eq!(s.poll(4_003_000).unwrap().action, Action::NoAction);
     session.close();
 }
+
+#[test]
+fn display_estimate_rejects_an_update_outside_the_local_clock() {
+    let estimate = mapped().usable_mapping(1_900_000).unwrap().estimate();
+    for use_drift in [false, true] {
+        for last_update_us in [i64::MIN, -1, MAX_TIME_US + 1, i64::MAX] {
+            let invalid = Estimate {
+                last_update_us,
+                use_drift,
+                ..estimate
+            };
+            assert_eq!(invalid.server_time_at(0), Err(TimingError::NumericRange));
+        }
+        for last_update_us in [0, MAX_TIME_US] {
+            let valid = Estimate {
+                last_update_us,
+                use_drift,
+                drift: 0.0,
+                offset_us: 0.0,
+                ..estimate
+            };
+            assert_eq!(valid.server_time_at(0), Ok(0));
+            assert_eq!(valid.server_time_at(MAX_TIME_US), Ok(MAX_TIME_US));
+        }
+    }
+}

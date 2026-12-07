@@ -146,6 +146,7 @@ impl Estimate {
     /// Maps screen updates with the current filter estimate, including before playback clock convergence.
     pub fn server_time_at(self, client_us: i64) -> Result<i64, TimingError> {
         local_us(client_us)?;
+        local_us(self.last_update_us)?;
         let drift = if self.use_drift { self.drift } else { 0.0 };
         let correction =
             round_us(self.offset_us + drift * (client_us - self.last_update_us) as f64)?;
