@@ -257,6 +257,12 @@ async def run(host, mode):
             await enc.send_str(json.dumps({"type": "server/state", "payload": initial}))
             if mode == "arrival":
                 report({"stage": "deferred_sent", "messages": ws.sent_messages})
+                # Rust captures the last arrival before releasing its pending commit.
+                # A clock reply here would replace the timestamp under test.
+                committed = pathlib.Path(sys.argv[3]) / "committed.json"
+                async with asyncio.timeout(5):
+                    while not committed.exists():
+                        await asyncio.sleep(0.005)
             reply = await enc.receive()
             assert json.loads(reply.data) == {"type": "client/goodbye", "payload": {"marker": -1}}
             for rotation in range(2):
