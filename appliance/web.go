@@ -205,6 +205,7 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 		if !decode(w, req, &body) {
 			return
 		}
+		savedPlayer := cfg.Player
 		cfg.Player.Name = strings.TrimSpace(body.Name)
 		cfg.Player.Server = strings.TrimSpace(body.Server)
 		cfg.Player.Output = body.Output
@@ -216,6 +217,9 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 		if err != nil {
 			reject(w, 400, err.Error())
 			return
+		}
+		if cfg.Wanted && cfg.Player == savedPlayer {
+			break
 		}
 		cfg.Wanted = true
 		if err = r.save(cfg); err != nil {

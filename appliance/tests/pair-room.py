@@ -11,6 +11,7 @@ import os
 import secrets
 import signal
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from aiohttp import ClientSession, CookieJar, WSMsgType, web
@@ -52,6 +53,20 @@ async def exercise(host, bins, directory):
         'pcm.room_fixture { type null hint { show on description "Private fixture" } }\n'
     )
     state = directory / "room"
+
+    @contextmanager
+    def block_settings_save():
+        settings_file = state / "room.json"
+        saved_file = state / "room.json.saved"
+        settings_file.rename(saved_file)
+        try:
+            settings_file.mkdir()
+            yield
+        finally:
+            if settings_file.is_dir():
+                settings_file.rmdir()
+            saved_file.rename(settings_file)
+
     identity = keys.Identity.generate()
     store = trust_store.InMemoryServerPairingStore()
     pairing_code = asyncio.Future()
@@ -245,36 +260,37 @@ async def exercise(host, bins, directory):
 
                 await expect_controls(boot == 1, -40)
                 if boot == 0:
-                    settings_file = state / "room.json"
-                    saved_file = state / "room.json.saved"
-                    settings_file.rename(saved_file)
-                    try:
-                        settings_file.mkdir()
+                    with block_settings_save():
                         for action, body in [("volume", {"db": -55}), ("mute", {"muted": True})]:
                             async with browser.post(url + "/api/" + action, json=body, ssl=False) as response:
                                 detail = (await response.json()).get("error", "")
                                 assert response.status == 503 and "applied" in detail and "restart" in detail
-                    finally:
-                        if settings_file.is_dir():
-                            settings_file.rmdir()
-                        saved_file.rename(settings_file)
-                    await expect_controls(True, -55)
-                    await sockets[-1].close(code=1001)
-                    async with asyncio.timeout(25):
-                        while len(admitted) != 2:
-                            if peer_failed.done():
-                                raise peer_failed.result()
-                            await asyncio.sleep(0.05)
-                    await expect_controls(True, -55)
-                    # Retry the same room without asking to change its gain or mute.
-                    await post("join", Name="Control Room", Server=address, Output="room_fixture")
-                    async with asyncio.timeout(25):
-                        while len(admitted) != 3:
-                            if peer_failed.done():
-                                raise peer_failed.result()
-                            await asyncio.sleep(0.05)
-                    await expect_controls(True, -55)
+                        await expect_controls(True, -55)
+                        await sockets[-1].close(code=1001)
+                        async with asyncio.timeout(25):
+                            while len(admitted) != 2:
+                                if peer_failed.done():
+                                    raise peer_failed.result()
+                                await asyncio.sleep(0.05)
+                        await expect_controls(True, -55)
+                        # Retry the same room without asking to change its gain or mute.
+                        await post("join", Name="Control Room", Server=address, Output="room_fixture")
+                        async with asyncio.timeout(25):
+                            while len(admitted) != 3:
+                                if peer_failed.done():
+                                    raise peer_failed.result()
+                                await asyncio.sleep(0.05)
+                        await expect_controls(True, -55)
                     await post("mute", muted=True)
+                else:
+                    with block_settings_save():
+                        changed = {"Name": "Changed room", "Server": address, "Output": "room_fixture"}
+                        async with browser.post(url + "/api/join", json=changed, ssl=False) as response:
+                            assert response.status == 503, response.status
+                        async with browser.get(url + "/api/room", ssl=False) as response:
+                            view = await response.json()
+                            assert view["player"]["phase"] == "idle"
+                            assert view["settings"]["player"]["name"] == "Control Room"
                 await stop()
         assert pairing_code.done() and len(admitted) == 4 and len(set(admitted)) == 1
         print(
