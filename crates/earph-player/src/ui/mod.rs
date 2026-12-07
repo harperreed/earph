@@ -36,6 +36,8 @@ pub struct PlayerView {
     /// Rasterised artwork, keyed by composition and device-pixel edge.
     art: HashMap<(Composition, u32), Arc<RenderImage>>,
     _pulses: Option<Task<()>>,
+    #[cfg(target_os = "linux")]
+    x11_size: Option<crate::x11_size::FixedSize>,
 }
 
 impl PlayerView {
@@ -113,6 +115,8 @@ impl PlayerView {
             focus,
             art: HashMap::new(),
             _pulses: pulses,
+            #[cfg(target_os = "linux")]
+            x11_size: None,
         }
     }
 
@@ -247,8 +251,20 @@ impl PlayerView {
         .detach();
     }
 
-    fn fit_window(&self, window: &mut Window) {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn set_x11_size(&mut self, native: crate::x11_size::FixedSize, window: &mut Window) {
+        self.x11_size = Some(native);
+        self.fit_window(window);
+    }
+
+    fn fit_window(&mut self, window: &mut Window) {
         let (width, height) = Self::desk(&self.player, &self.options);
+        #[cfg(target_os = "linux")]
+        if let Some(native) = &mut self.x11_size
+            && let Err(error) = native.set((width, height), window.scale_factor())
+        {
+            eprintln!("Cannot set the X11 player size: {error}");
+        }
         let wanted = size(px(width), px(height));
         if window.viewport_size() != wanted {
             window.resize(wanted);

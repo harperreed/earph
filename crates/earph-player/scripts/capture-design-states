@@ -93,6 +93,30 @@ for state in "${states[@]}"; do
         sleep 0.05
     done
     [[ "$colors" =~ ^[0-9]+$ ]] && (( colors > 1 )) || { printf 'Player did not paint %s; see %s\n' "$name" "$log" >&2; exit 1; }
+    if [[ "$name" == cluster-light-album ]]; then
+        # Openbox binds Alt+right drag to an ordinary interactive resize.
+        geometry() { xdotool getwindowgeometry "$window" | awk '$1 == "Geometry:" {print $2}'; }
+        before=$(geometry)
+        width=${before%x*}
+        height=${before#*x}
+        hints=$(LC_ALL=C xprop -id "$window" WM_NORMAL_HINTS)
+        for bound in minimum maximum; do
+            grep -Eq "program specified ${bound} size: ${width} by ${height}$" <<<"$hints" || {
+                printf 'Missing native %s size %sx%s on the player window\n' "$bound" "$width" "$height" >&2
+                exit 1
+            }
+        done
+        xdotool mousemove --window "$window" "$((width - 18))" "$((height - 18))"
+        xdotool keydown Alt mousedown 3
+        for ((step = 0; step < 7; step++)); do
+            xdotool mousemove_relative -- 10 10
+            sleep 0.03
+        done
+        xdotool mouseup 3 keyup Alt mousemove 0 0
+        sleep 0.2
+        after=$(geometry)
+        [[ "$after" == "$before" ]] || { printf 'Interactive resize changed the player from %s to %s\n' "$before" "$after" >&2; exit 1; }
+    fi
     sleep 0.6
     import -window "$window" "$output/$name.png"
     kill "$app_pid"

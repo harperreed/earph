@@ -22,6 +22,8 @@ pub fn open(options: Options, cx: &mut App) -> WindowHandle<PlayerView> {
         (false, Material::Frosted) => WindowBackgroundAppearance::Blurred,
         (false, Material::Opaque) => WindowBackgroundAppearance::Transparent,
     };
+    #[cfg(target_os = "linux")]
+    let opening = (cx.compositor_name() == "X11").then(crate::x11_size::WindowOpening::watch);
     let window = cx
         .open_window(
             WindowOptions {
@@ -40,6 +42,15 @@ pub fn open(options: Options, cx: &mut App) -> WindowHandle<PlayerView> {
             |window, cx| cx.new(|cx| PlayerView::new(player, options, window, cx)),
         )
         .expect("the player window opens");
+    #[cfg(target_os = "linux")]
+    if let Some(opening) = opening {
+        match opening.and_then(crate::x11_size::WindowOpening::finish) {
+            Ok(native) => window
+                .update(cx, |view, window, _| view.set_x11_size(native, window))
+                .expect("new player window"),
+            Err(error) => eprintln!("Cannot constrain the X11 player size: {error}"),
+        }
+    }
     #[cfg(target_os = "macos")]
     if window_background == WindowBackgroundAppearance::Transparent {
         clear_host_chrome(window, cx);

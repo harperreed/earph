@@ -1456,6 +1456,7 @@ dependencies = [
  "raw-window-handle",
  "serde_json",
  "smallvec",
+ "x11rb",
 ]
 
 [[package]]
