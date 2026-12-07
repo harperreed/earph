@@ -512,16 +512,36 @@ mod tests {
             fidelity: FidelityPolicy::CompatibleConversion,
         }
     }
+    fn private_capture(role: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::DirBuilderExt;
+        let directory = std::env::temp_dir().join(format!(
+            "earph-{role}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .unwrap();
+        directory.join("capture.pcm")
+    }
     #[test]
     fn output_trait_reports_actual_alsa_scratch_after_stop() {
         use earph_core::audio::{ChannelLayout, PcmRepresentation};
-        let config = config("null".into());
+        let capture = private_capture("storage");
+        let config = config(format!("file:{},raw", capture.display()));
         let format =
             PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
         let mut output = open(&config, format, Epochs::default()).unwrap();
         assert_eq!(output.audio_storage_bytes().unwrap(), 384);
         output.stop().unwrap();
         assert_eq!(output.audio_storage_bytes().unwrap(), 384);
+        drop(output);
+        std::fs::remove_file(&capture).unwrap();
+        std::fs::remove_dir(capture.parent().unwrap()).unwrap();
     }
     #[test]
     fn process_exit_releases_an_endpoint_without_running_destructors() {
@@ -562,20 +582,7 @@ mod tests {
     #[test]
     fn pcm_reopen_and_dop_share_one_endpoint_reservation() {
         use earph_core::audio::{ChannelLayout, PcmRepresentation};
-        use std::os::unix::fs::DirBuilderExt;
-        let directory = std::env::temp_dir().join(format!(
-            "earph-reservation-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&directory)
-            .unwrap();
-        let capture = directory.join("capture.pcm");
+        let capture = private_capture("reservation");
         let config = config(format!("file:{},raw", capture.display()));
         let epochs = Epochs::default();
         let format =
@@ -601,8 +608,8 @@ mod tests {
         drop(dop);
         drop(open(&config, format, epochs).unwrap());
         assert_eq!(std::fs::metadata(&capture).unwrap().len(), 0);
-        std::fs::remove_file(capture).unwrap();
-        std::fs::remove_dir(directory).unwrap();
+        std::fs::remove_file(&capture).unwrap();
+        std::fs::remove_dir(capture.parent().unwrap()).unwrap();
     }
     #[test]
     fn full_stderr_pipe_does_not_hold_an_alsa_failure() {
