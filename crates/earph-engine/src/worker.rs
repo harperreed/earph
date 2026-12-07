@@ -8106,7 +8106,7 @@ pub(crate) mod tests {
     fn stop_preserves_an_unacknowledged_native_fault_for_the_same_source() {
         let name =
             "worker::tests::stop_preserves_an_unacknowledged_native_fault_for_the_same_source";
-        if std::env::var("EARPH_STOP_FAULT_TEST_CHILD").as_deref() != Ok(name) {
+        let Some(diagnostic_path) = std::env::var_os("EARPH_STOP_FAULT_TEST_CHILD") else {
             let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/stop-native-fault")
                 .join(format!(
@@ -8136,25 +8136,25 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
 "#,
             )
             .unwrap();
+            let diagnostic_path = directory.join("stderr.log");
             let result = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", name, "--nocapture"])
-                .env("EARPH_STOP_FAULT_TEST_CHILD", name)
+                .env("EARPH_STOP_FAULT_TEST_CHILD", &diagnostic_path)
+                .stderr(std::fs::File::create(&diagnostic_path).unwrap())
                 .env("ALSA_CONFIG_PATH", config)
                 .output()
                 .unwrap();
             std::fs::write(directory.join("stdout.log"), &result.stdout).unwrap();
-            std::fs::write(directory.join("stderr.log"), &result.stderr).unwrap();
+            let diagnostic = std::fs::read_to_string(diagnostic_path).unwrap();
             assert!(
                 result.status.success(),
                 "{} / {}",
                 String::from_utf8_lossy(&result.stdout),
-                String::from_utf8_lossy(&result.stderr)
+                diagnostic
             );
-            let diagnostic = String::from_utf8_lossy(&result.stderr);
             assert!(diagnostic.contains("/dev/full write failed"));
-            assert!(diagnostic.contains("\"code\":\"OUTPUT_FAULT\""));
             return;
-        }
+        };
         let (mut worker, mut settings, _, _) = drain_proof(1);
         let mut entries = worker.view.lock().unwrap().owned_entries();
         let path = std::path::Path::new(&entries[0].path).with_file_name("native-fault.wav");
@@ -8246,6 +8246,24 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             worker.events.recv_timeout(Duration::from_secs(5)),
             Ok(Event::Stopped { .. })
         ));
+
+        // Stopping the worker does not wait for the process-owned stderr writer.
+        // Keep this test process alive until its complete diagnostic is observable.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let stderr = std::fs::read_to_string(&diagnostic_path).unwrap();
+            if stderr.lines().any(|line| {
+                serde_json::from_str::<serde_json::Value>(line)
+                    .is_ok_and(|record| record["backend_fault"]["code"] == "OUTPUT_FAULT")
+            }) {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "Missing ALSA fault record: {stderr}"
+            );
+            thread::sleep(Duration::from_millis(5));
+        }
     }
     #[test]
     #[cfg(target_os = "linux")]
