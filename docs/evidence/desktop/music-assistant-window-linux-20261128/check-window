@@ -27,7 +27,8 @@ mkdir "$run/case"
 cp "$fixture/fixture.py" "$fixture/image-id" "$run/"
 cp "$fixture/case/ma_queue.py" "$run/case/"
 cp "$here/../packaged-profile-switch-20261126/profile_switch.py" "$run/case/"
-cp "$here/../packaged-local-playback-20261126/window.py" "$run/case/playback_ui.py"
+# Stage the recorded driver bytes covered by fixture-inputs.sha256.
+cp "$here/../packaged-local-playback-20261126/fixtures/playback-window.py.fixture" "$run/case/playback_ui.py"
 cp "$here/../linux-queue-visibility/observe.py" "$run/case/"
 (cd "$run" && sha256sum --quiet --check "$here/fixture-inputs.sha256")
 patch --batch --forward --fuzz=0 -d "$run" -p1 < "$here/window.patch"
