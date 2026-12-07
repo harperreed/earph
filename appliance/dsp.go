@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -300,6 +301,7 @@ type ListeningObservation struct {
 	PositionMS     *uint64 `json:"position_ms,omitempty"`
 	DurationMS     *uint64 `json:"duration_ms,omitempty"`
 	CoverID        uint64  `json:"cover_id,string,omitempty"`
+	CoverScope     string  `json:"cover_scope,omitempty"`
 	ReceivedFormat string  `json:"received_format,omitempty"`
 	OutputFormat   string  `json:"output_format,omitempty"`
 	GraphState     string  `json:"graph_state"`
@@ -332,6 +334,16 @@ func bypassConfigured(intent any) bool {
 	return first == "input" && last == "output"
 }
 
+// Cover IDs start over on each Sendspin join. The owner and session epoch identify that opening.
+func coverScope(state map[string]any) string {
+	owner, session := dspString(state["owner_id"]), dspString(state["session_id"])
+	epoch, ok := dspUint(dspMap(state["epochs"])["session"])
+	if owner == "" || session == "" || !ok {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q/%q/%d", owner, session, epoch))))
+}
+
 func ReadListening(ctx context.Context, runtime string) (ListeningObservation, error) {
 	var o ListeningObservation
 	state, err := EngineQuery(ctx, runtime, map[string]any{"method": "state.get"})
@@ -351,7 +363,12 @@ func ReadListening(ctx context.Context, runtime string) (ListeningObservation, e
 	if n, ok := dspUint(track["duration_ms"]); ok {
 		o.DurationMS = &n
 	}
-	o.CoverID, _ = dspUint(state["sendspin_cover_id"])
+	if id, ok := dspUint(state["sendspin_cover_id"]); ok && id != 0 {
+		o.CoverScope = coverScope(state)
+		if o.CoverScope != "" {
+			o.CoverID = id
+		}
+	}
 	o.Phase = dspString(playback["phase"])
 	if o.Phase == "" {
 		o.Phase = "disconnected"
@@ -384,12 +401,12 @@ func ReadListening(ctx context.Context, runtime string) (ListeningObservation, e
 	return o, nil
 }
 
-func ReadCover(ctx context.Context, runtime string, coverID uint64) ([]byte, error) {
+func ReadCover(ctx context.Context, runtime string, coverID uint64, scope string) ([]byte, error) {
 	state, err := EngineQuery(ctx, runtime, map[string]any{"method": "state.get"})
 	if err != nil {
 		return nil, err
 	}
-	if id, ok := dspUint(state["sendspin_cover_id"]); !ok || id != coverID || state["session_id"] == nil {
+	if id, ok := dspUint(state["sendspin_cover_id"]); !ok || id == 0 || id != coverID || state["session_id"] == nil || (scope != "" && scope != coverScope(state)) {
 		return nil, errors.New("album artwork changed or is unavailable")
 	}
 	payload := map[string]any{"method": "sources.sendspin.cover", "cover_id": coverID, "include_detail": true}

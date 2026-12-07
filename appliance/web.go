@@ -159,7 +159,7 @@ func (r *room) handler() http.Handler {
 			http.NotFound(w, req)
 			return
 		}
-		data, err := ReadCover(req.Context(), r.runtime, id)
+		data, err := ReadCover(req.Context(), r.runtime, id, req.URL.Query().Get("scope"))
 		if err != nil {
 			http.NotFound(w, req)
 			return

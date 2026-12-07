@@ -172,3 +172,30 @@ func TestRoomCoverPNG(t *testing.T) {
 		t.Fatal("accepted invalid thumbnail bounds")
 	}
 }
+
+func TestCoverScopeFollowsTheOwnerAndSession(t *testing.T) {
+	epochs := map[string]any{"session": json.Number("9007199254740992"), "stream": json.Number("3")}
+	state := map[string]any{"owner_id": "a", "session_id": "room", "epochs": epochs}
+	first := coverScope(state)
+	if first == "" {
+		t.Fatal("missing scope for an active session")
+	}
+	epochs["stream"] = json.Number("4")
+	state["revision"] = 10
+	if coverScope(state) != first {
+		t.Fatal("ordinary progress or track changes invalidated the album cover")
+	}
+	epochs["session"] = json.Number("9007199254740993")
+	next := coverScope(state)
+	if next == "" || next == first {
+		t.Fatal("a rejoin must distinguish the same cover number")
+	}
+	state["owner_id"] = "b"
+	if scope := coverScope(state); scope == "" || scope == next {
+		t.Fatal("a replacement owner must have a different cover scope")
+	}
+	delete(state, "owner_id")
+	if coverScope(state) != "" {
+		t.Fatal("an unknown owner cannot identify a session's artwork")
+	}
+}

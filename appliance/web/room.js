@@ -177,15 +177,18 @@ function render() {
       : cfg.wanted
         ? p.message
         : "Join Music Assistant in Setup.";
+  const params = new URLSearchParams({ id: live.cover_id });
+  if (live.cover_scope) params.set("scope", live.cover_scope);
+  const coverURL = live.cover_id ? "/api/cover?" + params : "";
   if (
-    cover !== String(live.cover_id || "") ||
+    cover !== coverURL ||
     (cover && el("cover").hidden && Date.now() > coverRetry)
   ) {
-    cover = String(live.cover_id || "");
+    cover = coverURL;
     show("cover", false);
     if (cover) {
       coverRetry = Date.now() + 20000;
-      el("cover").src = "/api/cover?id=" + encodeURIComponent(cover);
+      el("cover").src = cover;
     } else el("cover").removeAttribute("src");
   }
   const timed =
