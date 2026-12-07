@@ -133,6 +133,49 @@ impl Connection {
     }
 }
 
+pub(in crate::worker) fn exercise_settings(mut initial: Settings) {
+    let mut next = initial.clone();
+    let original = crate::worker::sendspin_tests::track_settings(&mut initial);
+    let mut connection = Connection::start(initial, false);
+    let source = &mut connection.source;
+    let epochs = source.settings.snapshot.epochs;
+    next.snapshot.epochs = epochs.next_stream().unwrap();
+    next.snapshot.software_gain_db = -6.0;
+    next.snapshot.gain_ramp_frames = 2;
+    let (returned, host) = std::sync::mpsc::sync_channel(1);
+    source.apply_settings(next, &returned).unwrap();
+    assert!(
+        original.upgrade().is_some(),
+        "the host must retain the displaced settings"
+    );
+    drop(host.try_recv().unwrap());
+    assert!(original.upgrade().is_none());
+    assert_eq!(source.settings.snapshot.epochs, epochs);
+    let mut samples = [1.0; 4];
+    source.gain.process_f64(&mut samples, 2).unwrap();
+    let gain = 10.0_f64.powf(-6.0 / 20.0);
+    assert_eq!(
+        samples,
+        [(1.0 + gain) / 2.0, (1.0 + gain) / 2.0, gain, gain]
+    );
+    for muted in [true, false] {
+        let mut stale = source.settings.clone();
+        stale.snapshot.epochs = epochs.next_session().unwrap();
+        stale.snapshot.software_gain_db = -20.0;
+        stale.snapshot.gain_ramp_frames = 0;
+        stale.snapshot.muted = muted;
+        let rejected = stale.snapshot.zone_id.as_str().as_ptr();
+        source.apply_settings(stale, &returned).unwrap();
+        let retired = host.try_recv().unwrap();
+        assert_eq!(retired.snapshot.zone_id.as_str().as_ptr(), rejected);
+        assert_eq!(source.settings.snapshot.epochs, epochs);
+        assert!(source.settings.snapshot.muted);
+        assert_eq!(source.settings.snapshot.software_gain_db, -6.0);
+        assert_eq!(source.settings.snapshot.gain_ramp_frames, 2);
+    }
+    connection.finish();
+}
+
 pub(in crate::worker) struct Media<'a> {
     connection: &'a mut Connection,
     mapping: UsableMapping,

@@ -69,6 +69,7 @@ pub(crate) fn serve(
             &live_binding,
             &mut network_retirement,
         )?;
+        worker.reclaim_settings();
         loop {
             match worker.events.try_recv() {
                 Ok(Event::DsdRetirementFailed(failure)) => {

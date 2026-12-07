@@ -668,14 +668,22 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         Ok(())
     }
     /// Mute always applies. Other settings apply only within this source's session epoch.
-    pub(super) fn apply_settings(&mut self, settings: Settings) -> Result<(), EngineError> {
+    pub(super) fn apply_settings(
+        &mut self,
+        mut settings: Settings,
+        returned: &SyncSender<Settings>,
+    ) -> Result<(), EngineError> {
         if settings.snapshot.epochs.session == self.settings.snapshot.epochs.session {
-            let epochs = self.settings.snapshot.epochs;
-            self.settings = settings;
             // The opened output keeps its epochs until this source closes.
-            self.settings.snapshot.epochs = epochs;
+            settings.snapshot.epochs = self.settings.snapshot.epochs;
+            std::mem::swap(&mut self.settings, &mut settings);
         } else if settings.snapshot.muted {
             self.settings.snapshot.muted = true;
+        }
+        if let Err(undelivered) = returned.try_send(settings) {
+            let _ = self.close(Some(FAILED));
+            drop(undelivered);
+            return Err(FAILED);
         }
         self.set_gain()
     }

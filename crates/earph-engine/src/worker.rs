@@ -334,6 +334,7 @@ impl SourceTerminalToken {
 
 pub(crate) struct Worker {
     sender: SyncSender<(Action, u64)>,
+    retired_settings: Receiver<Settings>,
     pub events: event_delivery::HostEvents,
     event_pressure: Arc<event_delivery::Admission>,
     shutdown_sent: bool,
@@ -355,6 +356,9 @@ impl Worker {
     }
     fn with_decoders(capacity: usize, decoders: Option<Arc<local_decode::Decoders>>) -> Self {
         let (sender, receiver) = mpsc::sync_channel(COMMANDS);
+        // After each admission the producer drains returns before publishing its command.
+        // Only the admitted commands and one already dequeued command can return a snapshot.
+        let (return_settings, retired_settings) = mpsc::sync_channel(COMMANDS + 1);
         let (event_receiver, events) = event_delivery::Delivery::channel(capacity);
         let queued = Arc::new(AtomicUsize::new(0));
         let retiring = Arc::new(AtomicBool::new(false));
@@ -370,7 +374,7 @@ impl Worker {
         let pressure = event_pressure.clone();
         let join = thread::spawn(move || {
             run(
-                receiver,
+                (receiver, return_settings),
                 events,
                 q,
                 v,
@@ -382,6 +386,7 @@ impl Worker {
         Self {
             sender,
             events: event_receiver,
+            retired_settings,
             event_pressure,
             shutdown_sent: false,
             queued,
@@ -425,6 +430,9 @@ impl Worker {
             .filter(|cancel| !cancel.load(Ordering::Acquire))
             .cloned()
             .ok_or_else(|| EngineError::new(ErrorCode::StaleSession, "source is unavailable"))
+    }
+    pub(crate) fn reclaim_settings(&self) {
+        self.retired_settings.try_iter().for_each(drop);
     }
     pub fn send(&mut self, action: Action) -> Result<(), EngineError> {
         let safety = action.is_safety();
@@ -479,6 +487,7 @@ impl Worker {
             self.cancel = Some(cancel.clone());
         }
         self.queued.fetch_add(1, Ordering::AcqRel);
+        self.reclaim_settings();
         if self.sender.try_send((action, generation)).is_err() {
             self.queued.fetch_sub(1, Ordering::AcqRel);
             if safety {
@@ -3099,7 +3108,7 @@ fn stop_source(
     }
 }
 fn run(
-    receiver: Receiver<(Action, u64)>,
+    (receiver, return_settings): (Receiver<(Action, u64)>, SyncSender<Settings>),
     (events, mut delivery): (SyncSender<Event>, event_delivery::Delivery),
     queued: Arc<AtomicUsize>,
     view: Arc<Mutex<PlanView>>,
@@ -3383,6 +3392,8 @@ fn run(
                 None
             };
             let requested_origin = match &action {
+                // A Sendspin failure closes its connection. Only local terminal handling needs the entry lease.
+                Action::Settings(_) if matches!(playback, Some(ActiveSource::Sendspin(_))) => None,
                 Action::ActivateGraph { settings, .. }
                 | Action::Pause(settings)
                 | Action::Seek { settings, .. }
@@ -3800,7 +3811,7 @@ fn run(
                     {
                         current.begin_settings(settings, &events)
                     } else if let Some(ActiveSource::Sendspin(current)) = playback.as_mut() {
-                        current.apply_settings(settings)
+                        current.apply_settings(settings, &return_settings)
                     } else if let Some(preparing) = &mut network_preparation {
                         preparing.settings = settings;
                         Ok(())
@@ -4430,7 +4441,7 @@ pub(crate) mod tests {
         worker.send(Action::Shutdown).unwrap();
         let (host, delivery) = event_delivery::Delivery::channel(8);
         run(
-            receiver,
+            (receiver, mpsc::sync_channel(1).0),
             delivery,
             worker.queued.clone(),
             worker.view.clone(),
@@ -4601,6 +4612,7 @@ pub(crate) mod tests {
             Worker {
                 sender,
                 events: event_delivery::HostEvents::new(events),
+                retired_settings: mpsc::sync_channel(1).1,
                 event_pressure: Arc::new(event_delivery::Admission::new()),
                 shutdown_sent: false,
                 queued: Arc::new(AtomicUsize::new(0)),

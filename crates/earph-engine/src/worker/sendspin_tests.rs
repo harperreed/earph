@@ -2424,6 +2424,69 @@ fn an_output_that_reports_a_backend_delay_has_no_bound_so_a_generous_report_star
     assert_capture(&capture, &[&pcm], closed);
 }
 
+pub(super) fn track_settings(settings: &mut Settings) -> std::sync::Weak<str> {
+    let title: Arc<str> = "tracked title".into();
+    let tracked = Arc::downgrade(&title);
+    settings.snapshot.sendspin_now_playing =
+        Some(earph_core::sendspin_control::SendspinNowPlaying {
+            title: Some(title),
+            artist: None,
+            album: None,
+            position_ms: None,
+            duration_ms: None,
+        });
+    tracked
+}
+
+#[test]
+fn sendspin_settings_outlast_command_bursts_without_filling_the_lifecycle_queue() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::sendspin_settings_outlast_command_bursts_without_filling_the_lifecycle_queue",
+    ) else {
+        return;
+    };
+    let mut level = settings("capture");
+    level.snapshot.gain_ramp_frames = 0;
+    let mut bench = Bench::with_worker(level.clone(), 100, false, Worker::with_event_capacity(8));
+    let mut peer = streaming_peer(&bench);
+    for _ in 0..2 * COMMANDS {
+        wait("the worker has room for another level change", || {
+            bench.worker.has_capacity_for(false, 1)
+        });
+        bench.worker.send(Action::Settings(level.clone())).unwrap();
+    }
+    wait("the worker takes the command burst", || {
+        bench.worker.queued.load(Ordering::Acquire) == 0
+    });
+    // This late command must never change the open output. Its storage can wait for shutdown.
+    level.snapshot.epochs = level.snapshot.epochs.next_session().unwrap();
+    level.snapshot.software_gain_db = -20.0;
+    let retained = track_settings(&mut level);
+    bench.worker.send(Action::Settings(level)).unwrap();
+    wait("the worker takes the late command", || {
+        bench.worker.queued.load(Ordering::Acquire) == 0
+    });
+    let marker = &pattern()[..CHUNK_FRAMES * 4];
+    let first = peer.server_now_us() + 200_000;
+    stream(&mut peer, &bench, first, marker, CHUNK_FRAMES as u64);
+    assert!(retained.upgrade().is_some());
+    assert_eq!(bench.worker.event_pressure.generation(), 0);
+    let (capture, timing) = finish(peer, bench, &directory);
+    assert!(retained.upgrade().is_none());
+    assert_eq!(timing.dropped_frames, 0);
+    assert_eq!(audible_span(&capture), marker);
+}
+
+#[test]
+fn active_sendspin_controls_retire_their_snapshots_on_the_host() {
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::active_sendspin_controls_retire_their_snapshots_on_the_host",
+    ) else {
+        return;
+    };
+    drift_fixture::exercise_settings(clocked_settings(20));
+}
+
 #[test]
 fn a_same_format_stream_restart_refuses_the_previous_graph_preview() {
     let Some(_directory) = isolate(
