@@ -91,8 +91,9 @@ def click(label, role=None):
     box = node.get_component_iface().get_extents(Atspi.CoordType.SCREEN)
     x, y = box.x + min(10, box.width//2), box.y + box.height//2
     assert box.width>0 and box.height>0 and 0<=x<1350 and 0<=y<2000, (label,x,y)
+    clicked_role = node.get_role_name()
     observe.run(observe.XDO,"mousemove",str(x),str(y),"click","1")
-    actions.append({"click":label,"role":node.get_role_name(),"bounds":[box.x,box.y,box.width,box.height]})
+    actions.append({"click":label,"role":clicked_role,"bounds":[box.x,box.y,box.width,box.height]})
     print("CLICK",label, flush=True)
 
 

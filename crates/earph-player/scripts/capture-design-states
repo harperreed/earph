@@ -5,17 +5,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# -ne 1 || "${1:-}" == --help ]]; then
     printf 'Usage: scripts/cargo-env scripts/capture-design-states OUTPUT-DIRECTORY\n'
-    printf 'Needs Xvfb, openbox, xcompmgr, xprop, xdotool and ImageMagick import; set EARPH_PLAYER_TOOLS if they are not installed.\n'
+    printf 'Needs Xvfb, openbox, xcompmgr, xprop, xwininfo, xdotool, jq and ImageMagick import; set EARPH_PLAYER_TOOLS if they are not installed.\n'
     printf 'Uses software Vulkan and never touches the real desktop session.\n'
     [[ "${1:-}" == --help ]]; exit
 fi
 output=$1
-for tool in Xvfb openbox xcompmgr xprop xdotool import cargo; do
+for tool in Xvfb openbox xcompmgr xprop xwininfo xdotool import cargo jq; do
     command -v "$tool" >/dev/null || { printf 'Missing tool: %s\n' "$tool" >&2; exit 2; }
 done
 mkdir -p "$output"
-cargo build --locked --quiet
-binary=target/debug/earph-player
+binary=$(cargo build --locked --quiet --bin earph-player --message-format=json-render-diagnostics |
+    jq -r 'select(.reason == "compiler-artifact" and .target.name == "earph-player" and .executable != null) | .executable')
+[[ -x "$binary" ]] || { printf 'Cargo did not return an executable player\n' >&2; exit 1; }
 
 export LIBGL_ALWAYS_SOFTWARE=true
 if [[ -f /usr/share/vulkan/icd.d/lvp_icd.json ]]; then export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json; fi
@@ -81,7 +82,17 @@ for state in "${states[@]}"; do
         sleep 0.05
     done
     [[ -n "$window" ]] || { printf 'No player window for %s; see %s\n' "$name" "$log" >&2; exit 1; }
-    # Give the first frames time to reach the X server.
+    if ! xwininfo -id "$window" | grep -q 'Map State: IsViewable'; then
+        xdotool windowmap "$window"
+    fi
+    # A mapped window can still contain only the compositor's blank first frame.
+    for ((attempt = 0; attempt < 120; attempt++)); do
+        colors=$(import -window "$window" -resize 12x12 -format '%k' info: 2>/dev/null) || colors=0
+        [[ "$colors" =~ ^[0-9]+$ ]] && (( colors > 1 )) && break
+        kill -0 "$app_pid" 2>/dev/null || break
+        sleep 0.05
+    done
+    [[ "$colors" =~ ^[0-9]+$ ]] && (( colors > 1 )) || { printf 'Player did not paint %s; see %s\n' "$name" "$log" >&2; exit 1; }
     sleep 0.6
     import -window "$window" "$output/$name.png"
     kill "$app_pid"
