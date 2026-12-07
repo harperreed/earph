@@ -245,14 +245,19 @@ async def exercise(host, bins, directory):
 
                 await expect_controls(boot == 1, -40)
                 if boot == 0:
-                    state.chmod(0o500)
+                    settings_file = state / "room.json"
+                    saved_file = state / "room.json.saved"
+                    settings_file.rename(saved_file)
                     try:
+                        settings_file.mkdir()
                         for action, body in [("volume", {"db": -55}), ("mute", {"muted": True})]:
                             async with browser.post(url + "/api/" + action, json=body, ssl=False) as response:
                                 detail = (await response.json()).get("error", "")
                                 assert response.status == 503 and "applied" in detail and "restart" in detail
                     finally:
-                        state.chmod(0o700)
+                        if settings_file.is_dir():
+                            settings_file.rmdir()
+                        saved_file.rename(settings_file)
                     await expect_controls(True, -55)
                     await sockets[-1].close(code=1001)
                     async with asyncio.timeout(25):
