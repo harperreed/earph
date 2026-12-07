@@ -633,10 +633,18 @@ fn retained_versions_order_by_number_and_earlier_directories_survive_uninstall()
     fs::create_dir_all(prefix.join("share/applications")).unwrap();
     run(Action::Install(&v1), &prefix, &PLAIN).unwrap();
     let reply = run(Action::Upgrade(&v2), &prefix, &PLAIN).unwrap();
-    assert!(
-        reply["notes"].to_string().contains("other users"),
-        "{reply}"
-    );
+    let notes = reply["notes"].as_array().expect("upgrade reports notes");
+    // PID 1 survives the scan. A single-user namespace can expose every executable.
+    if fs::metadata("/proc/1/exe")
+        .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+    {
+        assert!(
+            notes.iter().any(|note| note
+                .as_str()
+                .is_some_and(|text| text.ends_with("processes of other users were not inspected"))),
+            "{reply}"
+        );
+    }
     let kept = retained(&prefix).remove(0);
     let name = kept
         .file_name()

@@ -124,7 +124,10 @@ fn serve(bench: &Bench, options: &[&str]) -> (Server, Player, Value) {
     let player = bench.sendspin(&target);
 
     let hello = server.stage("hello");
-    assert_eq!(hello["formats"], json!([["pcm", 2, 48000, 16]]));
+    assert_eq!(
+        hello["formats"],
+        json!([["pcm", 2, 48000, 16], ["pcm", 2, 48000, 24]])
+    );
     assert!(hello["buffer_capacity"].as_u64() > Some(0));
     assert_eq!(
         hello["flagged"],

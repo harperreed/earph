@@ -354,7 +354,7 @@ fn finish(peer: peer::PlayerPeer, mut bench: Bench, directory: &Path) -> (Vec<u8
     });
     assert_eq!(bench.retire(), Some(DriverError::PeerClosed));
     let timing = bench.observed().timing;
-    drop(bench.worker);
+    drop(bench);
     (fs::read(directory.join("capture.pcm")).unwrap(), timing)
 }
 /// Returns the capture from its first audible frame through its last one.
@@ -556,6 +556,12 @@ impl OutputClock {
                 played = self.accepted;
             }
             _ => {}
+        }
+        if !self.dry && played > self.accepted {
+            eprintln!(
+                "fixture output underrun: clock played {played}, accepted {}",
+                self.accepted
+            );
         }
         self.dry |= played > self.accepted;
         if self.dry {
@@ -952,7 +958,7 @@ fn real_peer_audio_reaches_the_alsa_capture_bit_exact_and_the_source_closes_clea
     }
     assert!(bench.worker.events.try_recv().is_err());
     // Dropping the worker joins its thread, which proves only that the thread is not hung.
-    drop(bench.worker);
+    drop(bench);
 
     // Nothing else writes this output, so the capture holds the counted silence and the sent bytes.
     let capture = fs::read(directory.join("capture.pcm")).unwrap();
@@ -2946,4 +2952,29 @@ fn a_correcting_source_whose_output_slipped_anchors_again_and_drops_the_late_aud
             closed.correction_repeated_frames
         )
     );
+}
+
+impl Drop for Bench {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            eprintln!(
+                "peer failure: transport end {:?}",
+                self.transport.observation().terminal
+            );
+            if let Ok(source) = self.observation.value.try_lock() {
+                eprintln!(
+                    "source phase {:?}, failure stage {:?}, submitted {} frames",
+                    source.phase, source.failure_stage, source.submitted_frames
+                );
+            }
+            while let Ok(event) = self.worker.events.try_recv() {
+                if let Event::Sendspin(event) = event {
+                    eprintln!(
+                        "worker phase {:?}, error {:?}",
+                        event.observation.phase, event.error
+                    );
+                }
+            }
+        }
+    }
 }

@@ -241,7 +241,7 @@ impl PeqDesign {
         Ok(design)
     }
 
-    /// Normalized coefficients in [b0,b1,b2,a1,a2] order.
+    /// Normalized coefficients in `[b0, b1, b2, a1, a2]` order.
     pub fn coefficients(self) -> [f64; 5] {
         self.coefficients
     }
