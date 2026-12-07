@@ -363,6 +363,17 @@ fn play_without_a_named_output_refuses_to_pick_between_several() {
 #[test]
 fn unreadable_and_invalid_files_fail_with_distinct_statuses() {
     let bench = Bench::new(false);
+    use std::os::unix::{ffi::OsStrExt, fs::symlink};
+    let raw_path = bench.directory.join(OsStr::from_bytes(b"track-\xff.wav"));
+    fs::write(&raw_path, b"fixture").unwrap();
+    let link = bench.directory.join("linked-track.wav");
+    symlink(&raw_path, &link).unwrap();
+    for path in [&raw_path, &link] {
+        let result = bench.earph().arg("play").arg(path).output().unwrap();
+        assert_eq!(result.status.code(), Some(2), "{}", text(&result.stderr));
+        assert!(text(&result.stderr).contains("UTF-8"));
+        assert!(!bench.directory.join("rt").exists());
+    }
     let missing = bench.run(&["play", "/nonexistent/earph.wav", "-o", &bench.endpoint]);
     assert_eq!(missing.status.code(), Some(2));
     let garbage = bench.directory.join("garbage.wav");

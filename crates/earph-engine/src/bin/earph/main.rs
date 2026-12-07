@@ -113,7 +113,12 @@ fn seconds(value: &str) -> Outcome<u64> {
         ))),
     }
 }
-fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
+fn parse(raw: impl Iterator<Item = std::ffi::OsString>) -> Outcome<Arguments> {
+    let mut raw = raw.map(|argument| {
+        argument
+            .into_string()
+            .map_err(|_| Failure::usage("command arguments and file paths must be valid UTF-8"))
+    });
     let mut runtime = earph_engine::default_player_runtime();
     let mut arguments = Arguments {
         runtime: PathBuf::new(),
@@ -140,9 +145,10 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
         timeout: None,
     };
     let mut options_ended = false;
-    while let Some(argument) = raw.next() {
+    while let Some(argument) = raw.next().transpose()? {
         let mut value = |name: &str| {
             raw.next()
+                .transpose()?
                 .ok_or_else(|| Failure::usage(format!("{name} needs a value")))
         };
         let frames = |name: &str, value: String| {
@@ -177,6 +183,7 @@ fn parse(mut raw: impl Iterator<Item = String>) -> Outcome<Arguments> {
             "--interface" => {
                 let index = raw
                     .next()
+                    .transpose()?
                     .and_then(|v| v.parse::<i32>().ok())
                     .filter(|v| *v > 0);
                 if index.is_none() || arguments.browse_interface.is_some() {
@@ -645,7 +652,7 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
 }
 
 fn main() -> ExitCode {
-    let mut raw = std::env::args().skip(1).peekable();
+    let mut raw = std::env::args_os().skip(1).peekable();
     // The Engine re-runs this executable to list devices in a clean child process.
     if raw
         .peek()
