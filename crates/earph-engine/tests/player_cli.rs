@@ -799,6 +799,26 @@ exec "$dir/engine" "$@"
 
 #[test]
 fn play_replays_one_lost_append_receipt_and_outputs_the_track_once() {
+    exercise_append_loss(AppendLoss::Once);
+}
+
+#[test]
+fn play_stops_and_explains_after_a_second_lost_append_receipt() {
+    exercise_append_loss(AppendLoss::Twice);
+}
+
+#[test]
+fn interrupting_an_unconfirmed_append_stops_recovery() {
+    exercise_append_loss(AppendLoss::Interrupted);
+}
+
+enum AppendLoss {
+    Once,
+    Twice,
+    Interrupted,
+}
+
+fn exercise_append_loss(loss: AppendLoss) {
     use std::io::Write;
     use std::os::unix::{fs::PermissionsExt, net::UnixListener};
 
@@ -831,9 +851,9 @@ fn play_replays_one_lost_append_receipt_and_outputs_the_track_once() {
 
     let mut player = bench.spawn(&["play", song.to_str().unwrap(), "-o", &bench.endpoint]);
     let mut lost_append = None;
-    let mut replayed = false;
+    let mut attempts = 0;
     let deadline = Instant::now() + Duration::from_secs(15);
-    while !replayed && player.0.as_mut().unwrap().try_wait().unwrap().is_none() {
+    while player.0.as_mut().unwrap().try_wait().unwrap().is_none() {
         assert!(Instant::now() < deadline, "player did not finish setup");
         let (mut caller, _) = match relay.accept() {
             Ok(connection) => connection,
@@ -849,22 +869,50 @@ fn play_replays_one_lost_append_receipt_and_outputs_the_track_once() {
         let response = frame(&mut upstream);
         let command: serde_json::Value = serde_json::from_slice(&request[4..]).unwrap();
         if command["payload"]["method"] == "queue.append" {
+            attempts += 1;
+            assert!(attempts <= 2, "replayed an append more than once");
             if let Some((previous, receipt)) = &lost_append {
                 assert_eq!(&request, previous);
                 assert_eq!(&response, receipt);
-                fs::write(&manifest, &original).unwrap();
-                replayed = true;
+                if matches!(loss, AppendLoss::Twice) {
+                    continue;
+                }
             } else {
                 lost_append = Some((request, response));
+                if matches!(loss, AppendLoss::Interrupted) {
+                    rustix::process::kill_process(
+                        rustix::process::Pid::from_child(player.0.as_ref().unwrap()),
+                        rustix::process::Signal::INT,
+                    )
+                    .unwrap();
+                    // Wait until the caller abandons its read before releasing the connection.
+                    assert_eq!(caller.read(&mut [0]).unwrap(), 0);
+                }
                 continue;
             }
         }
         caller.write_all(&response).unwrap();
     }
     let output = finish(player);
-    assert!(replayed, "{}", text(&output.stderr));
-    assert!(output.status.success(), "{}", text(&output.stderr));
-    assert_eq!(fs::metadata(&bench.capture).unwrap().len(), 24000 * 4);
+    fs::write(&manifest, original).unwrap();
+    let diagnostic = text(&output.stderr);
+    match loss {
+        AppendLoss::Once => {
+            assert_eq!(attempts, 2, "{diagnostic}");
+            assert!(output.status.success(), "{diagnostic}");
+            assert_eq!(fs::metadata(&bench.capture).unwrap().len(), 24000 * 4);
+        }
+        AppendLoss::Twice | AppendLoss::Interrupted => {
+            let (expected_attempts, exit) = match loss {
+                AppendLoss::Interrupted => (1, 130),
+                _ => (2, 3),
+            };
+            assert_eq!(attempts, expected_attempts, "{diagnostic}");
+            assert_eq!(output.status.code(), Some(exit), "{diagnostic}");
+            assert!(diagnostic.contains("Check the queue"), "{diagnostic}");
+            assert!(!bench.capture.exists());
+        }
+    }
     bench.succeed("quit");
     assert!(finish(owner).status.success());
 }
