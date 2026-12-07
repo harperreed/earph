@@ -884,6 +884,32 @@ mod linux {
     }
     impl Drop for Bench {
         fn drop(&mut self) {
+            // An unexpected disconnect can leave the owner alive with the reason for the failure.
+            if std::thread::panicking() {
+                use std::io::Write;
+                let request = br#"{"schema_version":1,"request_id":"failure-state","zone_id":"main","owner_id":null,"session_id":null,"expected_revision":null,"payload":{"method":"state.get"}}"#;
+                let reply = earph_engine::request(&self.directory.join("rt"), request)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+                let state = reply
+                    .as_ref()
+                    .and_then(|doc| doc.pointer("/receipt/result/value"));
+                let mut stderr = std::io::stderr().lock();
+                if let Some(state) = state {
+                    let playback = &state["sendspin_playback"];
+                    let _ = writeln!(
+                        stderr,
+                        "Sendspin owner at failure: {}",
+                        json!({
+                            "transport": state["transport"], "error": state["error"],
+                            "phase": playback["phase"], "last_end": playback["last_end"],
+                            "last_end_code": playback["last_end_code"]
+                        })
+                    );
+                } else {
+                    let _ = writeln!(stderr, "Sendspin owner state unavailable at failure");
+                }
+            }
             // The owner is this bench's own child. A failed test keeps its artifacts.
             let _ = self.owner.kill();
             let _ = self.owner.wait();

@@ -203,7 +203,7 @@ impl PlayerPeer {
                 return command;
             }
             assert!(Instant::now() < deadline, "peer stage deadline: command");
-            if let Some(message) = self.poll() {
+            if let Some(message) = self.poll("command") {
                 self.application(&message, true);
             }
         }
@@ -313,7 +313,7 @@ impl PlayerPeer {
         let deadline = Instant::now() + STAGE;
         while !done() {
             assert!(Instant::now() < deadline, "peer stage deadline: {what}");
-            if let Some(message) = self.poll() {
+            if let Some(message) = self.poll(what) {
                 self.application(&message, true);
             }
         }
@@ -352,7 +352,7 @@ impl PlayerPeer {
         Ok(())
     }
     /// Returns one complete decrypted message when the socket holds one.
-    fn poll(&mut self) -> Option<Complete> {
+    fn poll(&mut self, stage: &str) -> Option<Complete> {
         loop {
             match self.socket.read() {
                 Ok(Message::Binary(record)) => {
@@ -365,7 +365,7 @@ impl PlayerPeer {
                 Ok(Message::Ping(_) | Message::Pong(_)) => {}
                 Ok(other) => panic!("unexpected peer input: {other:?}"),
                 Err(Error::Io(error)) if idle(&error) => return None,
-                Err(error) => panic!("peer read failed: {error}"),
+                Err(error) => panic!("peer read failed: {stage}: {error}"),
             }
         }
     }
@@ -398,7 +398,7 @@ impl PlayerPeer {
         let deadline = Instant::now() + STAGE;
         loop {
             assert!(Instant::now() < deadline, "peer stage deadline: {kind}");
-            let Some(message) = self.poll() else {
+            let Some(message) = self.poll(kind) else {
                 continue;
             };
             if let Some(envelope) = self.application(&message, answer_time)
