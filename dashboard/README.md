@@ -24,7 +24,9 @@ The requirement catalog remains authoritative in `docs/requirements.json`.
 The dashboard shows scoped package status, not a release completion percentage.
 
 Run `scripts/check-progress` for model, builder, and syntax checks.
-Run `scripts/publish-progress` after changing page code or publishing a saved snapshot.
+The full `scripts/publish-progress` command replaces the hosted page files with the generated archive.
+Before using it on an existing page, reconcile the current hosted files with the source tree.
+The live page contains authored edits beyond the checked-in template. Preserve those edits when publishing page changes.
 Run `scripts/publish-progress --data-only` for facts delivered to open pages through the live store.
 The publisher verifies ownership and private visibility before each update.
 It conditions the live data write on the observed store and row revision.
