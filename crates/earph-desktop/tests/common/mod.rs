@@ -9,7 +9,9 @@ use earph_core::{
     control::Command,
     ids::{RequestId, ZoneId},
 };
-use earph_desktop::{OwnerClient, Reply, Request, StateView};
+use earph_desktop::{
+    DeliveryFailure, OwnerClient, Presentation, Reply, Request, StateView, gui::GuiController,
+};
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
@@ -37,6 +39,26 @@ pub fn query(payload: Command) -> Request {
     )
     .unwrap()
 }
+
+pub fn uncertain_receipts(gui: &GuiController) -> Vec<String> {
+    gui.receipts()
+        .filter(|receipt| receipt.presentation == Presentation::Uncertain)
+        .map(|receipt| {
+            let envelope = receipt.request.envelope();
+            let payload = serde_json::to_value(&envelope.payload).expect("serialized command");
+            let method = payload["method"].as_str().expect("command method");
+            let outcome = match receipt.outcome {
+                Some(Err(DeliveryFailure::Local { code, .. })) => format!("Local {code}"),
+                Some(Err(DeliveryFailure::Protocol(error))) => format!("Protocol {}", error.detail),
+                Some(Ok(Reply::OwnerError(reply))) => format!("OwnerError {:?}", reply.error.code),
+                Some(Ok(Reply::Receipt(reply))) => format!("Receipt {:?}", reply.status),
+                None => "No completion".to_owned(),
+            };
+            format!("{method} {} {outcome}", envelope.request_id.as_str())
+        })
+        .collect()
+}
+
 pub struct Owner {
     pub runtime: PathBuf,
     join: Option<JoinHandle<Result<(), EngineError>>>,

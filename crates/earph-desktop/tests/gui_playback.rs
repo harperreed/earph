@@ -36,16 +36,19 @@ fn until(gui: &mut GuiController, predicate: impl Fn(&GuiController) -> bool) {
         }
         assert!(
             Instant::now() < deadline,
-            "Play deadline: {:?}; {:?}",
+            "Play deadline: {:?}; uncertain {:?}; {:?}",
             gui.error(),
+            common::uncertain_receipts(gui),
             gui.state()
         );
         thread::sleep(Duration::from_millis(2));
     }
 }
+#[track_caller]
 fn settle(gui: &mut GuiController) {
     until(gui, |g| g.queue_edit_available() && !g.busy());
 }
+#[track_caller]
 fn edit(gui: &mut GuiController, command: Command) {
     settle(gui);
     gui.handle(UiIntent::ControlEdit {

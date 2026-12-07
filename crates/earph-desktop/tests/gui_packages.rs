@@ -23,8 +23,9 @@ fn until(gui: &mut GuiController, test: impl Fn(&GuiController) -> bool) {
         }
         assert!(
             Instant::now() < deadline,
-            "package workflow stalled: error {:?}; state {:?}; receipts {:?}",
+            "package workflow stalled: error {:?}; uncertain {:?}; state {:?}; receipts {:?}",
             gui.error(),
+            uncertain_receipts(gui),
             gui.state().map(|state| (
                 &state.owner_id,
                 state.revision,
@@ -292,6 +293,10 @@ fn uncertain_export_reconciles_exact_envelope_without_another_destination_or_aut
         .unwrap();
     let id = record.request.envelope().request_id.clone();
     let original = record.request.bytes().to_vec();
+    assert!(uncertain_receipts(&gui).contains(&format!(
+        "profiles.export {} Local DEVICE_UNAVAILABLE",
+        id.as_str()
+    )));
     gui.handle(UiIntent::ProfileAction {
         basis: Arc::new(gui.state().unwrap().clone()),
         command: Command::ProfilesPackageInspect {

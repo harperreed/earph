@@ -27,7 +27,17 @@ fn document(id: &str, payload: Value) -> Vec<u8> {
     serde_json::to_vec(&json!({"schema_version":1,"request_id":id,"zone_id":"main","owner_id":null,"session_id":null,"expected_revision":null,"payload":payload})).unwrap()
 }
 fn call(runtime: &std::path::Path, bytes: &[u8]) -> Value {
-    serde_json::from_slice(&request(runtime, bytes).unwrap()).unwrap()
+    let start = Instant::now();
+    let reply = request(runtime, bytes).unwrap_or_else(|error| {
+        let envelope: Value = serde_json::from_slice(bytes).unwrap();
+        let method = envelope["payload"]["method"].as_str().unwrap();
+        let id = envelope["request_id"].as_str().unwrap();
+        panic!(
+            "{method} [{id}] failed after {} ms: {error:?}",
+            start.elapsed().as_millis()
+        );
+    });
+    serde_json::from_slice(&reply).unwrap()
 }
 #[test]
 fn real_cli_discovers_configured_hints_and_retains_exact_terminal_replay() {
