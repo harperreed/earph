@@ -1,0 +1,12 @@
+#!/bin/sh
+# ABOUTME: Hold the fixture owner until the controller test has requested Quit.
+# ABOUTME: Run the real engine beside this per-test symlink once the test releases it.
+set -eu
+directory=$(dirname "$0")
+attempts=0
+while [ ! -f "$directory/release" ]; do
+    attempts=$((attempts + 1))
+    [ "$attempts" -le 800 ] || exit 1
+    sleep 0.01
+done
+exec "$directory/earph-engine" "$@"

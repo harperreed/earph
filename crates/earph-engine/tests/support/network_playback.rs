@@ -397,19 +397,23 @@ fn network_owner_revoke_retires_ready_source_and_exact_replay_preserves_generati
 
 #[test]
 fn network_owner_expires_authority_on_idle_paused_turn_without_fetching_again() {
+    // Allow the same setup window as the controller’s readiness check.
+    const GRANT_LIFETIME_MS: u64 = 10_000;
     let (host, directory, capture) = network_host();
     let controller = &host.controller;
     let (body, _) = flac(&directory, 8193);
     let server = MediaServer::new(body);
     select_network_output(controller);
     controller.apply(json!({"method":"sources.grants.replace","expected_generation":0,
-        "grants":{"origins":[{"origin":server.origin,"pins":server.pins(),"roots_der":[]}]},"lifetime_ms":750}));
+        "grants":{"origins":[{"origin":server.origin,"pins":server.pins(),"roots_der":[]}]},"lifetime_ms":GRANT_LIFETIME_MS}));
+    let expires_by = Instant::now() + Duration::from_millis(GRANT_LIFETIME_MS);
     network_start(controller, &server);
     controller.wait(|state| state["network_playback"]["lifecycle"] == "ready");
     let pause = controller.document(json!({"method":"sessions.pause"}), None);
     assert_eq!(controller.send(&pause)["receipt"]["status"], "accepted");
     controller.settled(&pause);
-    thread::sleep(Duration::from_millis(900));
+    assert_eq!(controller.state()["transport"], "paused");
+    thread::sleep(expires_by.saturating_duration_since(Instant::now()));
     let state = controller.wait(|state| state["session_id"].is_null());
     assert_eq!(state["error"], "AUTH_DENIED");
     assert_eq!(state["network_playback"]["lifecycle"], "failed");

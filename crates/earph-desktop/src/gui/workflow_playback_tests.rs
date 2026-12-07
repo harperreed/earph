@@ -269,7 +269,7 @@ fn prepared_source_after_cancelled_unmute() -> (common::Owner, GuiController) {
     let output = OutputConfiguration {
         backend: OutputBackend::Alsa,
         route: OutputRoute::System,
-        endpoint: "null".into(),
+        endpoint: format!("file:{},raw", owner.runtime.join("output.pcm").display()),
         device_id: DeviceId::new("cancel-null").unwrap(),
         profile_id: ProfileId::new("cancel-profile").unwrap(),
         period_frames: 64,

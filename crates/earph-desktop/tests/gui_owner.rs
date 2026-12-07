@@ -225,13 +225,11 @@ fn delayed_engine() -> (PathBuf, PathBuf) {
     let runtime = directory.join("owner");
     let launcher = directory.join("start");
     std::os::unix::fs::symlink(binary(), directory.join("earph-engine")).unwrap();
-    // The owner can announce after the five-second Quit interval but before the launch limit.
-    fs::write(
+    std::os::unix::fs::symlink(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/common/delayed-engine"),
         &launcher,
-        "#!/bin/sh\nsleep 6\nexec \"$(dirname \"$0\")/earph-engine\" \"$@\"\n",
     )
     .unwrap();
-    fs::set_permissions(&launcher, fs::Permissions::from_mode(0o700)).unwrap();
     (runtime, launcher)
 }
 
@@ -244,8 +242,23 @@ fn quit_during_startup_retires_the_owner_before_the_window_closes() {
         executable: launcher,
     });
     gui.handle(UiIntent::Quit);
-    until(&mut gui, |g| g.ready_to_close());
+    // Move past the original Quit deadline while the real child is still held.
+    let elapsed = Duration::from_secs(6);
+    gui.tick(Instant::now() + elapsed);
+    assert!(matches!(gui.host_status(), HostStatus::Starting));
+    fs::write(runtime.with_file_name("release"), []).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !gui.ready_to_close() && Instant::now() < deadline {
+        gui.tick(Instant::now() + elapsed);
+        thread::sleep(Duration::from_millis(2));
+    }
+    let finished = gui.ready_to_close();
     let exited = matches!(gui.host_status(), HostStatus::Exited { success: true, .. });
+    let observed = format!(
+        "{:?}, controller error {:?}",
+        gui.host_status(),
+        gui.error()
+    );
 
     // Retire only the fixture owner if the regression leaves it behind.
     if !exited && stop_fixture_owner(&runtime).is_some() {
@@ -253,20 +266,24 @@ fn quit_during_startup_retires_the_owner_before_the_window_closes() {
             matches!(g.host_status(), HostStatus::Exited { .. })
         });
     }
-    assert!(exited, "Quit completed while the startup owner still ran");
+    assert!(finished, "Quit timed out: {observed}");
+    assert!(
+        exited,
+        "Quit finished without a confirmed owner exit: {observed}"
+    );
 }
 
 #[test]
 fn closing_the_player_pipe_retires_an_engine_still_starting() {
     use std::{
-        io::Write,
+        io::{BufRead, BufReader, Write},
         process::{Command, Stdio},
     };
 
     let (runtime, launcher) = delayed_engine();
     let mut bridge = Command::new(env!("CARGO_BIN_EXE_earph-player-bridge"))
         .stdin(Stdio::piped())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .spawn()
         .unwrap();
     let mut input = bridge.stdin.take().unwrap();
@@ -278,7 +295,13 @@ fn closing_the_player_pipe_retires_an_engine_still_starting() {
         })
     )
     .unwrap();
+    let mut output = BufReader::new(bridge.stdout.take().unwrap());
+    let mut reply = String::new();
+    assert!(output.read_line(&mut reply).unwrap() > 0);
+    let snapshot: serde_json::Value = serde_json::from_str(&reply).unwrap();
+    assert_eq!(snapshot["host"]["kind"], "starting", "{snapshot}");
     drop(input);
+    fs::write(runtime.with_file_name("release"), []).unwrap();
     let status = bridge.wait().unwrap();
     let survivor = stop_fixture_owner(&runtime);
     assert!(runtime.join("owner.lock").is_file(), "engine never started");
