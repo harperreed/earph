@@ -215,6 +215,7 @@ fn clear_stopped_queue(
     setup: &mut SetupRevision,
     session_epoch: &Value,
     existing: Vec<Value>,
+    mut read_queue: impl FnMut(&mut Link) -> Outcome<Vec<Value>>,
 ) -> Outcome<()> {
     let changed =
         || Failure::engine("the queue or Engine changed while replacing the earlier playback");
@@ -234,7 +235,7 @@ fn clear_stopped_queue(
         {
             return Err(changed());
         }
-        let current = queue(link)?;
+        let current = read_queue(link);
         let after = link.state()?;
         if after["owner_id"] != state["owner_id"] {
             return Err(changed());
@@ -243,6 +244,7 @@ fn clear_stopped_queue(
             // A removal during a paged read needs a fresh snapshot. Each permitted removal costs one revision.
             continue;
         }
+        let current = current?;
         // Original entries may disappear in any order. A different edit consumes an extra
         // revision or changes the order or identity of a surviving entry.
         let mut approved = remaining.iter();
@@ -325,7 +327,7 @@ fn play(
                 Ok(idle(&state).then_some(state))
             },
         )?;
-        clear_stopped_queue(link, setup, &settled["epochs"]["session"], existing)?;
+        clear_stopped_queue(link, setup, &settled["epochs"]["session"], existing, queue)?;
     } else {
         for entry in existing {
             setup.apply(
@@ -589,7 +591,27 @@ mod replacement_tests {
                 None,
             )
             .unwrap();
-        clear_stopped_queue(&mut link, &mut setup, &state["epochs"]["session"], approved).unwrap();
+        let mut between_pages = Some(approved[2]["id"].clone());
+        clear_stopped_queue(
+            &mut link,
+            &mut setup,
+            &state["epochs"]["session"],
+            approved,
+            |link| {
+                if let Some(id) = between_pages.take() {
+                    let page = link.query(json!({"method":"queue.get","offset":0,"limit":2}))?;
+                    assert_eq!(page["total"], 2);
+                    actor.apply(link, json!({"method":"queue.remove","id":id}), None)?;
+                    // The retiring player removed another approved entry before the next page.
+                    let result = link.query(json!({"method":"queue.get","offset":2,"limit":2}));
+                    assert!(result.is_err());
+                    result?;
+                }
+                queue(link)
+            },
+        )
+        .unwrap();
+        assert!(between_pages.is_none());
         assert!(queue(&mut link).unwrap().is_empty());
         link.close().unwrap();
         std::fs::remove_dir_all(runtime).unwrap();
@@ -619,18 +641,25 @@ mod replacement_tests {
             let mut setup = SetupRevision::from_state(&link.state().unwrap()).unwrap();
             actor.apply(&mut link, edit, None).unwrap();
             let changed = queue(&mut link).unwrap();
-            assert!(clear_stopped_queue(&mut link, &mut setup, &epoch, approved).is_err());
+            assert!(clear_stopped_queue(&mut link, &mut setup, &epoch, approved, queue).is_err());
             assert_eq!(queue(&mut link).unwrap(), changed);
         }
         let approved = queue(&mut link).unwrap();
         let mut setup = SetupRevision::from_state(&link.state().unwrap()).unwrap();
         let different_epoch = json!(epoch.as_u64().unwrap() + 1);
         assert!(
-            clear_stopped_queue(&mut link, &mut setup, &different_epoch, approved.clone()).is_err()
+            clear_stopped_queue(
+                &mut link,
+                &mut setup,
+                &different_epoch,
+                approved.clone(),
+                queue
+            )
+            .is_err()
         );
         assert_eq!(queue(&mut link).unwrap(), approved);
         let (mut other, other_runtime) = test_owner();
-        assert!(clear_stopped_queue(&mut other, &mut setup, &epoch, Vec::new()).is_err());
+        assert!(clear_stopped_queue(&mut other, &mut setup, &epoch, Vec::new(), queue).is_err());
         other.close().unwrap();
         link.close().unwrap();
         std::fs::remove_dir_all(other_runtime).unwrap();
