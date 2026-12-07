@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# ABOUTME: Runs the Linux GPUI hotplug test with a clocked, private PipeWire sink.
+# ABOUTME: Starts only the software sink and the routing policy on a fresh local socket.
+set -euo pipefail
+[[ $# -gt 0 ]] || { echo 'Usage: with-test-audio COMMAND [ARG ...]' >&2; exit 2; }
+for tool in pipewire wireplumber wpctl aplay timeout; do
+    command -v "$tool" >/dev/null || { echo "The GPUI audio fixture requires $tool." >&2; exit 2; }
+done
+umask 077
+fixture=$(mktemp -d /tmp/earph-clock.XXXXXXXX)
+children=()
+cleanup() {
+    if ((${#children[@]})); then
+        kill "${children[@]}" 2>/dev/null || true
+        wait "${children[@]}" 2>/dev/null || true
+    fi
+    rm -rf -- "$fixture"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# The server loads only its native socket, clock, stream and routing modules.
+# The policy profile links streams without starting hardware discovery.
+cat >"$fixture/server.conf" <<'CONF'
+context.properties = { core.daemon = true core.name = earph-clock default.clock.rate = 48000 default.clock.quantum = 64 }
+context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
+context.modules = [
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-access }
+    { name = libpipewire-module-metadata }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-link-factory }
+    { name = libpipewire-module-session-manager }
+]
+context.objects = [ { factory = adapter args = {
+    factory.name = support.null-audio-sink node.name = earph-test-sink
+    node.description = earph-test-sink media.class = Audio/Sink audio.position = [ FL FR ]
+} } ]
+CONF
+export EARPH_TEST_PIPEWIRE_SOCKET="$fixture/earph-clock"
+private=(env -i "PATH=$PATH" "HOME=$fixture" "XDG_RUNTIME_DIR=$fixture" "PIPEWIRE_REMOTE=$EARPH_TEST_PIPEWIRE_SOCKET")
+"${private[@]}" PIPEWIRE_CONFIG_DIR="$fixture" pipewire -c server.conf >"$fixture/pipewire.log" 2>&1 &
+children+=("$!")
+for ((i=0; i<100; i++)); do
+    if [[ -S "$EARPH_TEST_PIPEWIRE_SOCKET" && ${#children[@]} == 1 ]]; then
+        "${private[@]}" wireplumber --profile policy >"$fixture/wireplumber.log" 2>&1 &
+        children+=("$!")
+    fi
+    if ((${#children[@]} == 2)) && "${private[@]}" timeout 2 wpctl status >"$fixture/status" 2>/dev/null && grep -q earph-test-sink "$fixture/status"; then
+        echo 'pcm.clock { type pipewire playback_node earph-test-sink }' >"$fixture/alsa.conf"
+        "${private[@]}" ALSA_CONFIG_PATH="$fixture/alsa.conf" timeout 5 aplay -q -D clock -t raw -f S16_LE -r 48000 -c 2 </dev/null ||
+            { echo "The GPUI audio fixture requires the PipeWire ALSA plugin." >&2; exit 1; }
+        PIPEWIRE_REMOTE="$EARPH_TEST_PIPEWIRE_SOCKET" PIPEWIRE_RUNTIME_DIR="$fixture" "$@"
+        exit
+    fi
+    kill -0 "${children[@]}" 2>/dev/null || break
+    sleep .05
+done
+cat "$fixture"/*.log >&2
+echo "The private PipeWire sink did not start." >&2
+exit 1

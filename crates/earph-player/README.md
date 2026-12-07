@@ -57,6 +57,9 @@ scripts/check --engine   # Linux: also drive the controller and GPUI against pri
 scripts/check --design   # also compare the real player with the design, pixel by pixel
 ```
 
+On Linux, `--engine` requires PipeWire, its ALSA plugin, WirePlumber with the policy profile, `wpctl`, and `aplay`.
+The hotplug test starts a private software sink and records the speakers and headphones in separate files.
+
 ## Layout of the code
 
 | Path | Purpose |

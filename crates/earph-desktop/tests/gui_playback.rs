@@ -139,6 +139,9 @@ impl Playback {
         Self::with_frames(consent, 48000)
     }
     fn with_frames(consent: bool, frames: u32) -> Self {
+        Self::with_capture(consent, frames, frames > 48000)
+    }
+    fn with_capture(consent: bool, frames: u32, use_fifo: bool) -> Self {
         let directory = PathBuf::from("/tmp").join(unique());
         fs::create_dir(&directory).unwrap();
         let config = directory.join("alsa.conf");
@@ -146,7 +149,7 @@ impl Playback {
         // A private FIFO gives long-source tests bounded native backpressure.
         // Its reader keeps native progress observable without assuming null-device timing.
         let fifo = directory.join("capture.fifo");
-        let consumer = (frames > 48000).then(|| PacedCapture::start(&fifo, capture.clone()));
+        let consumer = use_fifo.then(|| PacedCapture::start(&fifo, capture.clone()));
         let destination = if consumer.is_some() { &fifo } else { &capture };
         let endpoint = unique();
         fs::write(&config, format!("pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw }}\n", destination.display())).unwrap();
@@ -2001,32 +2004,31 @@ fn gpui_first_listen_starts_a_fresh_owner_and_plays_an_album() {
 #[test]
 #[ignore = "cross-workspace GPUI test; run the player check with --engine"]
 fn gpui_switches_to_headphones_connected_during_playback() {
-    // On failure the owner must close its FIFO before the capture reader joins.
-    let headphones_reader;
-    let mut p = Playback::with_frames(true, 48000 * 30);
+    let socket = std::env::var("EARPH_TEST_PIPEWIRE_SOCKET")
+        .expect("Run player scripts/check --engine for the private audio clock");
+    let mut p = Playback::with_capture(true, 48000 * 30, false);
     let root = p.capture.parent().unwrap();
     let config = root.join("alsa.conf");
     let speakers = &p.gui.state().unwrap().output.as_ref().unwrap().endpoint;
     let headphones = unique();
-    let pcm = |endpoint: &str, fifo: &str, name: &str| {
+    let pcm = |endpoint: &str, file: &str, name: &str| {
         format!(
-            "pcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"{name}\" }} }}\n",
-            root.join(fifo).display()
+            "pcm.{endpoint} {{ type file slave.pcm clock file \"{}\" format raw hint {{ show on description \"{name}\" }} }}\n",
+            root.join(file).display()
         )
     };
     let first = format!(
-        "pcm.null {{ type null }}\n{}",
-        pcm(speakers, "capture.fifo", "Test speakers")
+        "pcm.clock {{ type pipewire server \"{socket}\" playback_node earph-test-sink }}\n{}",
+        pcm(speakers, "capture.pcm", "Test speakers")
     );
     fs::write(&config, &first).unwrap();
     let plugged = root.join("with-headphones.conf");
     fs::write(
         &plugged,
-        first + &pcm(&headphones, "headphones.fifo", "Test headphones"),
+        first + &pcm(&headphones, "headphones.pcm", "Test headphones"),
     )
     .unwrap();
     let headphones_pcm = root.join("headphones.pcm");
-    headphones_reader = PacedCapture::start(&root.join("headphones.fifo"), headphones_pcm.clone());
     // A restarted track would replay this positive intro into the second output.
     let mut source = stereo_tone(p.frames, -12000);
     for frame in source[44..44 + 4800 * 4].as_chunks_mut::<4>().0 {
@@ -2068,7 +2070,6 @@ fn gpui_switches_to_headphones_connected_during_playback() {
             .is_some_and(|s| s.success()),
         "GPUI Quit returned before owner shutdown"
     );
-    drop(headphones_reader);
     let left_range = |bytes: &[u8]| {
         bytes
             .as_chunks::<4>()
