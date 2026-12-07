@@ -7077,7 +7077,7 @@ pub(crate) mod tests {
         }
         fn finish(playback: &mut Playback, events: &SyncSender<Event>) {
             for _ in 0..8192 {
-                if playback.step(events).unwrap() {
+                if playback.step_with_source_ready(events).unwrap() {
                     break;
                 }
             }
