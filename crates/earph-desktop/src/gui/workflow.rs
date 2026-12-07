@@ -3210,7 +3210,14 @@ impl GuiController {
         if !background_observation
             || !matches!(
                 self.waiting_edit.as_ref(),
-                Some(Task::VolumePreflight { .. } | Task::Preflight { play: Some(_), .. })
+                Some(
+                    Task::VolumePreflight { .. }
+                        | Task::Preflight { play: Some(_), .. }
+                        | Task::Preflight {
+                            command: Command::OutputSelect { .. } | Command::OutputChoose { .. },
+                            ..
+                        }
+                )
             )
         {
             self.waiting_edit = None;

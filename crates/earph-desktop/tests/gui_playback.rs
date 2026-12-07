@@ -590,14 +590,14 @@ fn a_rejected_output_edit_explains_why_the_active_route_stayed_put() {
         basis: Arc::new(state.clone()),
         command: Command::OutputSelect { output },
     });
-    until(&mut p.gui, |g| g.error().is_some());
+    until(&mut p.gui, |g| g.action_error().is_some());
     assert!(
         p.gui
-            .error()
+            .action_error()
             .unwrap()
             .contains("stop the active session before changing the output"),
         "{:?}",
-        p.gui.error()
+        p.gui.action_error()
     );
     assert_eq!(p.gui.state().unwrap().output, state.output);
     p.close();

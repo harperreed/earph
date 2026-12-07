@@ -80,6 +80,23 @@ fn a_crossed_queue_read_reports_refresh_status_without_an_action_failure() {
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(1));
     }
+    let output = OutputConfiguration {
+        backend: OutputBackend::Alsa,
+        route: OutputRoute::System,
+        endpoint: "null".into(),
+        device_id: DeviceId::new("reviewed-output").unwrap(),
+        profile_id: ProfileId::new("reviewed-profile").unwrap(),
+        period_frames: 64,
+        buffer_frames: 256,
+        volume_mode: VolumeMode::Software,
+        fidelity: FidelityPolicy::CompatibleConversion,
+    };
+    let basis = Arc::new(gui.state().unwrap().clone());
+    gui.handle(UiIntent::ControlEdit {
+        basis,
+        command: Command::OutputSelect { output },
+    });
+    assert!(gui.waiting_edit.is_some());
     let append = Request::mutation(
         RequestId::new(common::unique()).unwrap(),
         &owner.state(),
@@ -104,6 +121,16 @@ fn a_crossed_queue_read_reports_refresh_status_without_an_action_failure() {
     assert!(gui.queue_stale());
     assert!(gui.error().is_some());
     assert!(gui.action_error().is_none());
+    while gui.action_error().is_none() {
+        gui.tick(Instant::now());
+        assert!(
+            Instant::now() < deadline,
+            "The queued output edit lost its reply"
+        );
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(gui.action_error().unwrap().contains("review the draft"));
+    assert!(owner.state().output.is_none());
     while !gui.queue_edit_available() {
         gui.tick(Instant::now());
         assert!(Instant::now() < deadline);
