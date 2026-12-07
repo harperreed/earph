@@ -1150,3 +1150,37 @@ fn stopping_running_output_waits_for_native_close_and_preserves_the_written_pref
     c.apply(Command::OwnerShutdown);
     join.join().unwrap().unwrap();
 }
+
+#[test]
+fn cli_reports_the_owners_dsd_refusal_after_preparation() {
+    if isolated("cli_reports_the_owners_dsd_refusal_after_preparation", None) {
+        return;
+    }
+    let directory = artifacts();
+    let song = directory.join("typed-source.data");
+    fs::write(
+        &song,
+        dsd_containers::dsf(&[0xa5, 0x5a, 0x69, 0x96], 1, 2_822_400, b""),
+    )
+    .unwrap();
+    let (owner, join) = host("capture");
+    let result = Process::new(env!("CARGO_BIN_EXE_earph"))
+        .arg("--runtime")
+        .arg(&owner.runtime)
+        .arg("play")
+        .arg(song)
+        .env_remove("EARPH_OUTPUT")
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(3));
+    let message = String::from_utf8(result.stderr).unwrap();
+    assert!(message.contains("SAFETY_POLICY_BLOCKED"), "{message}");
+    assert!(
+        message.contains(earph_core::dop::DSD_PLAYBACK_UNAVAILABLE.message),
+        "{message}"
+    );
+    assert_eq!(owner.queue()["total"], 0);
+    assert!(!directory.join("capture.pcm").exists());
+    owner.apply(Command::OwnerShutdown);
+    join.join().unwrap().unwrap();
+}

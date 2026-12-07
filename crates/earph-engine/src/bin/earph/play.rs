@@ -406,10 +406,14 @@ fn play(
                 let receipt = link.exchange(&start_request).ok();
                 return Err(failed(link, &state, receipt.as_ref()));
             }
+            let pcm = &state["playback"];
+            let pcm_ready = pcm["source_entry_id"] == first && !pcm["backend"].is_null();
+            // A prepared DSD source has no PCM backend. The owner decides whether it may unmute.
+            let dsd = &state["dsd_playback"];
+            let dsd_ready =
+                dsd["source_entry_id"] == first && dsd["source_epochs"] == state["epochs"];
             let ready = state["transport"] == "playing"
-                || state["transport"] == "buffering"
-                    && state["playback"]["source_entry_id"] == first
-                    && !state["playback"]["backend"].is_null();
+                || state["transport"] == "buffering" && (pcm_ready || dsd_ready);
             Ok(ready.then_some(true))
         },
     )?;
