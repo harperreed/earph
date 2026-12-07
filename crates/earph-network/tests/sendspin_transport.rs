@@ -728,8 +728,7 @@ fn any_frame_from_the_peer_answers_a_ping_and_a_silent_peer_is_lost_within_the_b
     const TALKING: Duration = Duration::from_millis(400);
     let listener = TcpListener::bind((interface(), 0)).unwrap();
     let p = permit(&listener);
-    let (silent_tx, silent_rx) = std::sync::mpsc::channel();
-    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let (send_observer, receive_observer) = std::sync::mpsc::channel::<SendspinObserver>();
     let server = thread::spawn(move || {
         let (s, _) = listener.accept().unwrap();
         s.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
@@ -739,6 +738,9 @@ fn any_frame_from_the_peer_answers_a_ping_and_a_silent_peer_is_lost_within_the_b
         let socket = ws.get_mut();
         socket
             .set_read_timeout(Some(Duration::from_millis(1)))
+            .unwrap();
+        let observer = receive_observer
+            .recv_timeout(Duration::from_secs(3))
             .unwrap();
         let talking = Instant::now() + TALKING;
         let mut bytes = [0; 256];
@@ -751,9 +753,15 @@ fn any_frame_from_the_peer_answers_a_ping_and_a_silent_peer_is_lost_within_the_b
             let _ = socket.read(&mut bytes);
             thread::sleep(Duration::from_millis(5));
         }
-        silent_tx.send(Instant::now()).unwrap();
-        // The socket stays open and silent until the client gave up.
-        let _ = done_rx.recv_timeout(Duration::from_secs(5));
+        // Sample liveness as the sending thread falls silent, keeping the socket open.
+        let silent = Instant::now();
+        let terminal_while_talking = observer.observation().terminal;
+        let terminal_after_silence = wait(&observer).terminal;
+        (
+            terminal_while_talking,
+            terminal_after_silence,
+            silent.elapsed(),
+        )
     });
     let mut w = SendspinWorker::default();
     let h = w
@@ -770,23 +778,19 @@ fn any_frame_from_the_peer_answers_a_ping_and_a_silent_peer_is_lost_within_the_b
             },
         )
         .unwrap();
-    let o = h.observer();
-    let silent = silent_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+    send_observer.send(h.observer()).unwrap();
+    let (terminal_while_talking, terminal_after_silence, noticed) = server.join().unwrap();
     assert_eq!(
-        o.observation().terminal,
-        None,
+        terminal_while_talking, None,
         "a peer that still sends frames is alive without a Pong"
     );
-    assert_eq!(wait(&o).terminal, Some(DriverError::Deadline));
-    let noticed = silent.elapsed();
+    assert_eq!(terminal_after_silence, Some(DriverError::Deadline));
     // The scheduler of a loaded test host gets 200 ms beyond the bound.
     assert!(
         noticed <= PING + REPLY + Duration::from_millis(200),
         "the silent peer was lost after {noticed:?}"
     );
-    done_tx.send(()).unwrap();
     w.retire().unwrap();
-    server.join().unwrap();
 }
 /// A slow server answers each Ping late. An answer inside the reply allowance keeps the connection.
 #[test]

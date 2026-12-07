@@ -307,16 +307,19 @@ fn streaming_peer_with_lead(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
 }
 fn activated_peer(bench: &Bench, lead_ms: u64) -> peer::PlayerPeer {
     let mut peer = peer::PlayerPeer::accept(&bench.listener);
-    // The declared lead time and buffer need are admitted values, not measurements.
-    // Both grow by the applied device latency: a server holds a live source at the buffer floor.
-    assert_eq!(
-        peer.activate_player(),
-        serde_json::json!({"available":true,"player":{"volume":100,"muted":false,"output_delay_ms":0,"required_lead_time_ms":lead_ms,"min_buffer_ms":lead_ms + 50,"supported_commands":["volume","mute"]}})
-    );
+    assert_player_declaration(peer.activate_player(), lead_ms);
     peer.serve_until("the source awaits its first stream", || {
         bench.observed().phase == SendspinTransportPhase::AwaitingStream
     });
     peer
+}
+pub(super) fn assert_player_declaration(declaration: serde_json::Value, lead_ms: u64) {
+    // The declared lead time and buffer need are admitted values, not measurements.
+    // Both grow by the applied device latency: a server holds a live source at the buffer floor.
+    assert_eq!(
+        declaration,
+        serde_json::json!({"available":true,"player":{"volume":100,"muted":false,"output_delay_ms":0,"required_lead_time_ms":lead_ms,"min_buffer_ms":lead_ms + 50,"supported_commands":["volume","mute"]}})
+    );
 }
 /// Sends PCM as 25 ms chunks, then waits until the scheduler placed all `sent` frames.
 /// The output accepts every sent frame that was not dropped, plus the inserted and the idle silence.
@@ -2110,27 +2113,20 @@ fn a_starved_running_output_stays_alive_on_idle_silence_and_the_next_audio_ancho
     ) else {
         return;
     };
-    const LEAD: Duration = Duration::from_millis(200);
-    let bench = clocked_bench(20);
-    let mut peer = streaming_peer(&bench);
     let [first, second, ..] = parts();
-    let first_due = Instant::now() + LEAD;
-    let start = peer.server_now_us() + LEAD.as_micros() as i64;
-    stream(&mut peer, &bench, start, &first, PART_FRAMES);
-    // The server sends nothing for 300 ms. The output plays its 100 ms out within that time.
-    let starved = Instant::now() + Duration::from_millis(300);
-    peer.serve_until("the server sends nothing", || Instant::now() >= starved);
-    let idle = bench.observed();
+    let mut connection = drift_fixture::Connection::start(clocked_settings(20), false);
+    let mut media = connection.media();
+    let first_due = media.burst(&first, 200_000);
+    media.idle(Duration::from_millis(300));
+    let idle = media.observed();
     assert_eq!(idle.phase, SendspinTransportPhase::Streaming);
     assert!(
         !idle.timing.anchored,
         "idle silence ends contiguous playback"
     );
     assert!(idle.timing.idle_silence_frames > 0);
-    let second_due = Instant::now() + LEAD;
-    let restart = peer.server_now_us() + LEAD.as_micros() as i64;
-    stream(&mut peer, &bench, restart, &second, 2 * PART_FRAMES);
-    let streaming = bench.observed();
+    let second_due = media.burst(&second, 200_000);
+    let streaming = media.observed();
     assert_eq!(streaming.phase, SendspinTransportPhase::Streaming);
     assert_eq!(
         streaming.timing.anchors, 2,
@@ -2138,7 +2134,8 @@ fn a_starved_running_output_stays_alive_on_idle_silence_and_the_next_audio_ancho
     );
     assert_eq!(streaming.timing.underruns, 0, "the output never ran dry");
     assert_audible_on_time(&[first_due, second_due]);
-    let (capture, closed) = finish(peer, bench, &directory);
+    let closed = connection.finish();
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
     assert_capture(&capture, &[&first, &second], closed);
 }
 
@@ -2622,21 +2619,15 @@ fn a_full_clear_on_the_longest_admitted_alsa_buffer_loses_no_audio_at_the_smalle
     ) else {
         return;
     };
-    const LEAD: Duration = Duration::from_millis(200);
-    // The output reports the frames in its buffer as a delay, as ALSA does, so the worker bounds nothing.
+    // ALSA reports the delay. Its 150 ms buffer bounds the audio that plays on after a clear.
     REPORTED_DELAY_EXTRA.store(1, Ordering::Release);
-    let bench = clocked_bench(20);
-    let mut peer = streaming_peer(&bench);
     let [first, second, ..] = parts();
-    let first_due = Instant::now() + Duration::from_millis(400);
-    let start = peer.server_now_us() + 400_000;
-    stream(&mut peer, &bench, start, &first, PART_FRAMES);
-    // The first part is longer than the buffer, so this clear meets a full buffer of it.
-    peer.clear_stream(None);
-    let second_due = Instant::now() + LEAD;
-    let restart = peer.server_now_us() + LEAD.as_micros() as i64;
-    stream(&mut peer, &bench, restart, &second, 2 * PART_FRAMES);
-    let timing = bench.observed().timing;
+    let mut connection = drift_fixture::Connection::start(clocked_settings(20), false);
+    let mut media = connection.media();
+    let first_due = media.burst(&first, 400_000);
+    media.clear();
+    let second_due = media.burst(&second, 200_000);
+    let timing = media.observed().timing;
     assert_eq!(timing.anchors, 2);
     assert_eq!(
         timing.dropped_frames, 0,
@@ -2649,7 +2640,8 @@ fn a_full_clear_on_the_longest_admitted_alsa_buffer_loses_no_audio_at_the_smalle
         "the clear left {held} frames to play on; the buffer takes {CLOCK_BUFFER_FRAMES}"
     );
     assert_audible_on_time(&[first_due, second_due]);
-    let (capture, closed) = finish(peer, bench, &directory);
+    let closed = connection.finish();
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
     // The file keeps every accepted frame, so the audio that played on after the clear is there too.
     assert_capture(&capture, &[&first, &second], closed);
 }
@@ -2861,25 +2853,21 @@ fn a_short_gap_and_a_full_clear_keep_every_correction_counted() {
     const GAP_FRAMES: u64 = 2400;
     // 1000 ppm slow: the drift leaves its band within the second after each baseline.
     CLOCK_RATE_PPM.store(-1000, Ordering::Release);
-    CORRECT_DRIFT.store(true, Ordering::Release);
-    let bench = clocked_bench(20);
-    let mut peer = streaming_peer(&bench);
     let sent = long_pattern(8 * 48_000);
     let (first, rest) = sent.split_at(3 * 48_000 * 4);
     let (second, third) = rest.split_at(2 * 48_000 * 4);
-    let start = peer.server_now_us() + 300_000;
-    let next = stream_live(&mut peer, start, first);
-    placed_with_corrections(&mut peer, &bench, 3 * 48_000);
-    let before_gap = bench.observed().timing;
+    let mut connection = drift_fixture::Connection::start(clocked_settings(20), true);
+    let mut media = connection.media();
+    let next = media.live(first, media.now() + 300_000);
+    let before_gap = media.observed().timing;
     assert!(
         before_gap.correction_dropped_frames >= 30,
         "dropped {} before the gap",
         before_gap.correction_dropped_frames
     );
     // The second part starts 50 ms after the first part ends. The gap becomes silence and the filter runs on.
-    stream_live(&mut peer, next + 50_000, second);
-    placed_with_corrections(&mut peer, &bench, 5 * 48_000);
-    let after_gap = bench.observed().timing;
+    media.live(second, next + 50_000);
+    let after_gap = media.observed().timing;
     assert!(
         after_gap.correction_dropped_frames >= before_gap.correction_dropped_frames + 40,
         "dropped {} after the gap",
@@ -2887,11 +2875,10 @@ fn a_short_gap_and_a_full_clear_keep_every_correction_counted() {
     );
     assert!(after_gap.inserted_silence_frames >= GAP_FRAMES);
     // A full clear makes the next audio anchor again. That anchor starts a new baseline and keeps the counts.
-    peer.clear_stream(None);
-    let restart = peer.server_now_us() + 300_000;
-    stream_live(&mut peer, restart, third);
-    placed_with_corrections(&mut peer, &bench, 8 * 48_000);
-    let (capture, timing) = finish(peer, bench, &directory);
+    media.clear();
+    media.live(third, media.now() + 300_000);
+    let timing = connection.finish();
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
     assert!(timing.anchors >= 2, "anchors {}", timing.anchors);
     assert_eq!(timing.resyncs, 0);
     assert!(

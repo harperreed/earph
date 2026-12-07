@@ -5475,7 +5475,7 @@ pub(crate) mod tests {
     fn streaming_holds_at_source_eof_and_before_native_drain_do_not_restart_finish() {
         let (mut playback, events, _receiver) = streaming_playback();
         for _ in 0..64 {
-            playback.step(&events).unwrap();
+            playback.step_with_source_ready(&events).unwrap();
             if playback.phase == RenderPhase::GraphTail {
                 break;
             }

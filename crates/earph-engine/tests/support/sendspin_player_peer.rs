@@ -295,7 +295,11 @@ impl PlayerPeer {
     }
     /// Clears the player's buffer. A timestamp clears only the audio from that server time on.
     pub fn clear_stream(&mut self, from_timestamp_us: Option<i64>) {
-        let mut payload = json!({"server_transmitted":self.server_now_us()});
+        self.clear_stream_at(self.server_now_us(), from_timestamp_us);
+    }
+    /// Clears at the supplied server time when the fixture steps its media clock.
+    pub fn clear_stream_at(&mut self, server_us: i64, from_timestamp_us: Option<i64>) {
+        let mut payload = json!({"server_transmitted":server_us});
         if let Some(from) = from_timestamp_us {
             payload["from_timestamp"] = json!(from);
         }

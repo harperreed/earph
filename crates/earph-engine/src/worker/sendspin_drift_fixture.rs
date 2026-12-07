@@ -54,117 +54,244 @@ pub(in crate::worker) enum Scenario {
     PrecisionChangeWithActiveGraph { stop_fails: bool },
 }
 
-pub(in crate::worker) fn play(
-    settings: Settings,
-    pcm: &[u8],
-    scenario: Scenario,
-) -> SendspinTiming {
-    let (listener, domain, mut network, handle) = player_connection();
-    let binding = Binding::new(server_public(), 1, 1);
-    let origin = Instant::now();
-    let (events, _reports) = std::sync::mpsc::sync_channel(16);
-    let flags = Flags {
-        initial_format: earph_sendspin::player::StreamFormat::PCM,
-        cancel: Arc::new(AtomicBool::new(false)),
-        shutting_down: Arc::new(AtomicBool::new(false)),
-        correct_drift: matches!(scenario, Scenario::Drift { correct: true }),
-    };
-    let observation = Arc::new(SendspinProgress::new(SendspinSourceObservation::new(
-        SendspinTransportPhase::Preparing,
-        0,
-    )));
-    let mut source = SendspinPlayback::prepare(
-        settings,
-        handle,
-        FixtureClock { domain, origin },
-        PlayerBinding::new(binding, 1, 1),
-        (observation, flags),
-        &events,
-    )
-    .unwrap();
-    let server = thread::spawn(move || {
-        let mut peer = PlayerPeer::accept(&listener);
-        assert_eq!(peer.activate_player()["available"], true);
-        peer
-    });
-    wait("the authenticated peer activates playback", || {
-        assert!(!source.step().unwrap());
-        server.is_finished()
-    });
-    let mut peer = server.join().unwrap();
-    peer.start_stream();
-    wait("the worker receives stream/start", || {
-        matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
-            && source.reducer.timeline.stream_active()
-    });
+pub(in crate::worker) struct Connection {
+    source: SendspinPlayback<FixtureClock>,
+    peer: PlayerPeer,
+    network: earph_network::sendspin::SendspinWorker,
+    _reports: std::sync::mpsc::Receiver<Event>,
+}
 
-    if matches!(scenario, Scenario::RestartDuringValidation) {
-        graph_preview_across_restart(&mut source, &mut peer);
-    }
-    if let Scenario::PrecisionChangeWithActiveGraph { stop_fails } = scenario {
-        graph_refuses_changed_precision(&mut source, &mut peer, stop_fails);
-        network.retire().unwrap();
-        OUTPUT_TIME.set(None);
-        return source.published.timing;
-    }
-    // The peer still delivers every chunk over its socket. Only media time is stepped.
-    // Keep server time beyond the startup mapping already seen by the timeline.
-    let start = peer.server_now_us();
-    let mapping = media_mapping(binding, start);
-    let mut now = start;
-    let mut chunks = pcm.chunks(CHUNK_FRAMES * 4).peekable();
-    let lead_us = match scenario {
-        Scenario::Drift { .. } => 300_000,
-        _ => 200_000,
-    };
-    let mut next_send = start;
-    loop {
-        OUTPUT_TIME.set(Some(origin + Duration::from_micros(now as u64)));
-        source.advance(mapping).unwrap();
-        if now == next_send
-            && let Some(chunk) = chunks.next()
-        {
-            let before = source.reducer.timeline.usage().allocated_frames;
-            peer.send_chunk(now + lead_us, chunk);
-            wait("the worker admits this chunk", || {
-                matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
-                    && source.reducer.timeline.usage().allocated_frames > before
-            });
-            next_send += 25_000;
+impl Connection {
+    pub(in crate::worker) fn start(settings: Settings, correct_drift: bool) -> Self {
+        let (listener, domain, network, handle) = player_connection();
+        let binding = Binding::new(server_public(), 1, 1);
+        let origin = Instant::now();
+        let (events, reports) = std::sync::mpsc::sync_channel(16);
+        let flags = Flags {
+            initial_format: earph_sendspin::player::StreamFormat::PCM,
+            cancel: Arc::new(AtomicBool::new(false)),
+            shutting_down: Arc::new(AtomicBool::new(false)),
+            correct_drift,
+        };
+        let observation = Arc::new(SendspinProgress::new(SendspinSourceObservation::new(
+            SendspinTransportPhase::Preparing,
+            0,
+        )));
+        let mut source = SendspinPlayback::prepare(
+            settings,
+            handle,
+            FixtureClock { domain, origin },
+            PlayerBinding::new(binding, 1, 1),
+            (observation, flags),
+            &events,
+        )
+        .unwrap();
+        let server = thread::spawn(move || {
+            let mut peer = PlayerPeer::accept(&listener);
+            crate::worker::sendspin_tests::assert_player_declaration(peer.activate_player(), 150);
+            peer
+        });
+        wait("the authenticated peer activates playback", || {
+            assert!(!source.step().unwrap());
+            server.is_finished()
+        });
+        let mut peer = server.join().unwrap();
+        wait("the source awaits its first stream", || {
+            assert!(!source.step().unwrap());
+            source.published.phase == SendspinTransportPhase::AwaitingStream
+        });
+        peer.start_stream();
+        wait("the worker receives stream/start", || {
+            matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+                && source.reducer.timeline.stream_active()
+        });
+
+        Self {
+            source,
+            peer,
+            network,
+            _reports: reports,
         }
-        // Each successful write consumes pending work. A full output waits for the next tick.
+    }
+
+    /// The socket uses wall time. Only the media timestamps, scheduler and output follow this clock.
+    pub(in crate::worker) fn media(&mut self) -> Media<'_> {
+        Media::new(self)
+    }
+
+    pub(in crate::worker) fn finish(mut self) -> SendspinTiming {
+        self.peer.close();
+        self.network.retire().unwrap();
+        let transport = self.source.observer.observation();
+        assert!(transport.joined);
+        assert_eq!(transport.terminal, Some(DriverError::PeerClosed));
+        self.source.close(None).unwrap();
+        assert_eq!(self.source.published.phase, SendspinTransportPhase::Closed);
+        OUTPUT_TIME.set(None);
+        self.source.published.timing
+    }
+}
+
+pub(in crate::worker) struct Media<'a> {
+    connection: &'a mut Connection,
+    mapping: UsableMapping,
+    now: i64,
+    sent_frames: u64,
+}
+
+impl<'a> Media<'a> {
+    fn new(connection: &'a mut Connection) -> Self {
+        // Stream/start and activation used the real clock. Begin beyond their server timestamps.
+        let now = connection.peer.server_now_us();
+        let mapping = media_mapping(connection.source.reducer.binding.clock(), now);
+        let media = Self {
+            connection,
+            mapping,
+            now,
+            sent_frames: 0,
+        };
+        OUTPUT_TIME.set(Some(media.instant(now)));
+        media
+    }
+
+    pub(in crate::worker) fn now(&self) -> i64 {
+        self.now
+    }
+
+    fn instant(&self, timestamp: i64) -> Instant {
+        self.connection.source.clock.origin + Duration::from_micros(timestamp.try_into().unwrap())
+    }
+
+    fn render(&mut self) {
+        let source = &mut self.connection.source;
+        source.advance(self.mapping).unwrap();
         loop {
             let before = source.submitted_frames;
-            if !source.write(Some(mapping)).unwrap() || source.submitted_frames == before {
+            if !source.write(Some(self.mapping)).unwrap() || source.submitted_frames == before {
                 break;
             }
         }
-        if chunks.peek().is_none() && source.reducer.timeline.usage().allocated_frames == 0 {
-            break;
-        }
-        now += 250;
-        assert!(
-            now - start < (pcm.len() / 4) as i64 * 1_000_000 / 48_000 + 1_000_000,
-            "the worker did not finish within the fixture's media time"
-        );
     }
-    if matches!(scenario, Scenario::ClearAfterAnchor) {
-        // The output still holds the idle silence, anchor pad and first chunk at this instant.
-        peer.clear_stream(None);
+
+    fn advance_to(&mut self, timestamp: i64) {
+        while self.now < timestamp {
+            self.render();
+            self.now = timestamp.min(self.now + 250);
+            OUTPUT_TIME.set(Some(self.instant(self.now)));
+        }
+    }
+
+    pub(in crate::worker) fn idle(&mut self, duration: Duration) {
+        self.advance_to(self.now + i64::try_from(duration.as_micros()).unwrap());
+        self.render();
+    }
+
+    pub(in crate::worker) fn observed(&mut self) -> SendspinSourceObservation {
+        let source = &mut self.connection.source;
+        wait("the worker publishes its observation", || {
+            let PeriodInput::Ready { player, .. } = source.poll_inputs().unwrap() else {
+                return false;
+            };
+            source.publish(player).unwrap();
+            true
+        });
+        source.published
+    }
+
+    pub(in crate::worker) fn clear(&mut self) {
+        self.connection.peer.clear_stream_at(self.now, None);
+        let source = &mut self.connection.source;
         wait("the worker handles the full clear", || {
             matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
                 && source.clear_held_frames.is_some()
         });
     }
-    peer.close();
-    network.retire().unwrap();
-    assert_eq!(
-        source.observer.observation().terminal,
-        Some(DriverError::PeerClosed)
+
+    /// Sends 25 ms packets at the configured cadence. A live source can catch up after a gap.
+    fn stream(&mut self, pcm: &[u8], timestamp: i64, send_at: i64, cadence_us: i64) {
+        for (i, chunk) in pcm.chunks(CHUNK_FRAMES * 4).enumerate() {
+            self.advance_to(send_at + i as i64 * cadence_us);
+            let source = &mut self.connection.source;
+            let before = source.reducer.timeline.usage().allocated_frames;
+            self.connection
+                .peer
+                .send_chunk(timestamp + i as i64 * 25_000, chunk);
+            wait("the worker admits this chunk", || {
+                matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+                    && source.reducer.timeline.usage().allocated_frames > before
+            });
+            self.sent_frames += (chunk.len() / 4) as u64;
+            self.render();
+        }
+        let deadline = timestamp + (pcm.len() / 4) as i64 * 1_000_000 / 48_000 + 1_000_000;
+        while self
+            .connection
+            .source
+            .reducer
+            .timeline
+            .usage()
+            .allocated_frames
+            != 0
+        {
+            assert!(
+                self.now < deadline,
+                "the worker did not place all sent audio in media time"
+            );
+            self.advance_to(self.now + 250);
+            self.render();
+        }
+        let placed = self.observed();
+        let timing = placed.timing;
+        assert_eq!(
+            placed.submitted_frames + timing.dropped_frames + timing.correction_dropped_frames,
+            self.sent_frames
+                + timing.inserted_silence_frames
+                + timing.idle_silence_frames
+                + timing.correction_repeated_frames,
+            "the output accounts for every sent frame",
+        );
+    }
+
+    pub(in crate::worker) fn burst(&mut self, pcm: &[u8], lead_us: i64) -> Instant {
+        let first = self.now + lead_us;
+        self.stream(pcm, first, self.now, 5_000);
+        self.instant(first)
+    }
+
+    pub(in crate::worker) fn live(&mut self, pcm: &[u8], timestamp: i64) -> i64 {
+        self.stream(pcm, timestamp, timestamp - 300_000, 25_000);
+        timestamp + (pcm.len() / 4) as i64 * 1_000_000 / 48_000
+    }
+}
+
+pub(in crate::worker) fn play(
+    settings: Settings,
+    pcm: &[u8],
+    scenario: Scenario,
+) -> SendspinTiming {
+    let mut connection = Connection::start(
+        settings,
+        matches!(scenario, Scenario::Drift { correct: true }),
     );
-    source.close(None).unwrap();
-    OUTPUT_TIME.set(None);
-    source.published.timing
+    if matches!(scenario, Scenario::RestartDuringValidation) {
+        graph_preview_across_restart(&mut connection.source, &mut connection.peer);
+    }
+    if let Scenario::PrecisionChangeWithActiveGraph { stop_fails } = scenario {
+        graph_refuses_changed_precision(&mut connection.source, &mut connection.peer, stop_fails);
+        connection.network.retire().unwrap();
+        return connection.source.published.timing;
+    }
+    let mut media = connection.media();
+    let lead = if matches!(scenario, Scenario::Drift { .. }) {
+        300_000
+    } else {
+        200_000
+    };
+    media.stream(pcm, media.now + lead, media.now, 25_000);
+    if matches!(scenario, Scenario::ClearAfterAnchor) {
+        media.clear();
+    }
+    connection.finish()
 }
 
 fn graph_request(
