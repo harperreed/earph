@@ -13,15 +13,21 @@ use symphonia::core::{
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 pub fn directory() -> PathBuf {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/streaming-flac/fixtures")
-        .join(format!(
+    let root =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/streaming-flac/fixtures");
+    fs::create_dir_all(&root).unwrap();
+    loop {
+        let path = root.join(format!(
             "{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-    fs::create_dir_all(&path).unwrap();
-    path
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("cannot create FLAC fixture directory: {error}"),
+        }
+    }
 }
 pub fn sample(index: usize, bits: u16, pattern: &str) -> i32 {
     let limit = 1_i64 << (bits - 1);
