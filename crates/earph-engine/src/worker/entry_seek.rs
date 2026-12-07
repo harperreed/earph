@@ -138,7 +138,13 @@ impl Worker {
                 "the current track or its output position changed; try choosing the output again",
             )),
             Err(STALE) => Err(CHANGED),
-            _ => Err(OCCUPIED),
+            _ => Err(match change {
+                EntryChange::Output => EngineError::new(
+                    ErrorCode::SourceBusy,
+                    "Playback is busy. Choose the output again to retry.",
+                ),
+                EntryChange::Seek(_) => OCCUPIED,
+            }),
         }
     }
 }
@@ -172,6 +178,27 @@ pub(super) fn test_claim(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn expired_output_choice_explains_how_to_retry_and_cannot_move_the_route_later() {
+        let (mut worker, pending) = super::super::tests::admission();
+        let error = worker
+            .control_entry(
+                super::super::tests::settings(true),
+                QueueEntryId::new("a").unwrap(),
+                EntryChange::Output,
+            )
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::SourceBusy);
+        assert_eq!(
+            error.message,
+            "Playback is busy. Choose the output again to retry."
+        );
+        let Action::ControlEntry(late) = pending.try_recv().unwrap().0 else {
+            panic!("expected the pending output choice");
+        };
+        assert!(late.finish_claim(true, Some(25)).is_none());
+    }
+
     #[test]
     fn friendly_entry_seek_timeout_withdraws_before_a_later_stop() {
         let (mut worker, pending) = super::super::tests::admission();
