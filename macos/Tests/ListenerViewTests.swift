@@ -170,6 +170,7 @@ struct ListenerViewTests {
             guard longText.contains(field) else { throw ListenerViewCheck.missingLabel("Compact long title: \(field) in \(longText)") }
         }
         var unnamedState = serverState
+        unnamedState["muted"] = .bool(false)
         unnamedState["sendspin_now_playing"] = .object(["title": .string(" "), "artist": .string(""), "album": .string("Only album")])
         let unnamed = try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(unnamedState),
             "flags": .object(["connected": .bool(true), "attached": .bool(true)])]).encoded())
@@ -177,7 +178,21 @@ struct ListenerViewTests {
         for width in [520, 1280] {
             window.setContentSize(NSSize(width: width, height: 620))
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-            let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            let lines = try recognizedText(in: hosting)
+            if width == 1280 {
+                let header = try ownedControlRect("listener-inspector-toggle", in: window)
+                let headerLabels = try lines.compactMap { line -> String? in
+                    guard let box = try line.boundingBox(for: line.string.startIndex..<line.string.endIndex)?.boundingBox else { return nil }
+                    let y = (hosting.isFlipped ? 1 - box.midY : box.midY) * hosting.bounds.height
+                    let point = hosting.convert(NSPoint(x: 0, y: y), to: nil)
+                    return abs(point.y - header.midY) < 26.5 ? line.string : nil
+                }.joined(separator: " ")
+                guard headerLabels.contains("Streaming"), headerLabels.contains("Only album"),
+                      !headerLabels.contains("— Only album") else {
+                    throw ListenerViewCheck.missingLabel("Blank track metadata in header: \(headerLabels)")
+                }
+            }
+            let labels = lines.map(\.string).joined(separator: " ")
             guard labels.contains("Server playback"), labels.contains("Only album"),
                   !labels.contains("Midnight Variations"), !labels.contains("— Only album") else {
                 throw ListenerViewCheck.missingLabel("Blank track metadata at \(width) points: \(labels)")
