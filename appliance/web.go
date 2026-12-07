@@ -35,6 +35,7 @@ type room struct {
 	mu                      sync.RWMutex
 	config                  settings
 	listening               ListeningObservation
+	gainChanges             uint64
 	soundMessage, attempted string
 }
 
@@ -247,7 +248,7 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 			}
 		}
 		cfg.Player.VolumeDB = *body.DB
-		err = r.save(cfg)
+		err = r.saveGain(cfg, func(obs *ListeningObservation) { obs.VolumeDB = json.Number(nativeVolume(*body.DB)) })
 	case "mute":
 		var body struct {
 			Muted *bool `json:"muted"`
@@ -266,7 +267,7 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 			}
 		}
 		cfg.Player.Muted = *body.Muted
-		err = r.save(cfg)
+		err = r.saveGain(cfg, func(obs *ListeningObservation) { obs.ListenerMuted = body.Muted })
 	case "presets":
 		var preset DSPPreset
 		if !decode(w, req, &preset) {
@@ -316,6 +317,20 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, true)
 }
 
+func (r *room) saveGain(cfg settings, applied func(*ListeningObservation)) error {
+	if cfg.Wanted {
+		r.mu.Lock()
+		applied(&r.listening)
+		r.gainChanges++
+		r.mu.Unlock()
+	}
+	err := r.save(cfg)
+	if cfg.Wanted && err != nil {
+		return fmt.Errorf("Control applied. Could not confirm this setting was saved for restart: %w", err)
+	}
+	return err
+}
+
 func (r *room) apply(ctx context.Context, cfg settings) {
 	if cfg.AppliedPreset == nil || !cfg.Wanted {
 		return
@@ -354,7 +369,10 @@ func (r *room) observe(ctx context.Context) {
 			return
 		case <-ticker.C:
 		}
-		if !r.snapshot().Wanted {
+		r.mu.RLock()
+		wanted, gainChanges := r.config.Wanted, r.gainChanges
+		r.mu.RUnlock()
+		if !wanted {
 			continue
 		}
 		poll, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -369,6 +387,10 @@ func (r *room) observe(ctx context.Context) {
 		cfg := r.snapshot()
 		if cfg.Wanted {
 			r.mu.Lock()
+			// A command may have completed while this observation was in flight.
+			if gainChanges != r.gainChanges {
+				obs.VolumeDB, obs.ListenerMuted = r.listening.VolumeDB, r.listening.ListenerMuted
+			}
 			r.listening = obs
 			if obs.StreamID == "" {
 				r.attempted = ""

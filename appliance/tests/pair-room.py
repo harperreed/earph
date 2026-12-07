@@ -224,11 +224,11 @@ async def exercise(host, bins, directory):
                             raise RuntimeError(player["message"])
                         if player.get("code") and not pairing_code.done():
                             pairing_code.set_result(player["code"])
-                        if player["phase"] == "connected" and len(admitted) == 1 + boot * 2:
+                        if player["phase"] == "connected" and len(admitted) == 1 + boot * 3:
                             break
                         await asyncio.sleep(0.05)
 
-                async def expect_mute(muted):
+                async def expect_controls(muted, gain):
                     status = await asyncio.create_subprocess_exec(
                         str(bins / "earph"),
                         "--runtime",
@@ -240,23 +240,40 @@ async def exercise(host, bins, directory):
                     data, _ = await status.communicate()
                     assert status.returncode == 0
                     observed = json.loads(data)
-                    assert observed["muted"] == muted and observed["listener_muted"] == muted
+                    assert (observed["muted"], observed["listener_muted"]) == (muted, muted)
+                    assert observed["software_gain_db"] == gain, observed["software_gain_db"]
 
-                await expect_mute(boot == 1)
+                await expect_controls(boot == 1, -40)
                 if boot == 0:
-                    await post("mute", muted=True)
-                    await expect_mute(True)
+                    state.chmod(0o500)
+                    try:
+                        for action, body in [("volume", {"db": -55}), ("mute", {"muted": True})]:
+                            async with browser.post(url + "/api/" + action, json=body, ssl=False) as response:
+                                detail = (await response.json()).get("error", "")
+                                assert response.status == 503 and "applied" in detail and "restart" in detail
+                    finally:
+                        state.chmod(0o700)
+                    await expect_controls(True, -55)
                     await sockets[-1].close(code=1001)
                     async with asyncio.timeout(25):
                         while len(admitted) != 2:
                             if peer_failed.done():
                                 raise peer_failed.result()
                             await asyncio.sleep(0.05)
-                    await expect_mute(True)
+                    await expect_controls(True, -55)
+                    # Retry the same room without asking to change its gain or mute.
+                    await post("join", Name="Control Room", Server=address, Output="room_fixture")
+                    async with asyncio.timeout(25):
+                        while len(admitted) != 3:
+                            if peer_failed.done():
+                                raise peer_failed.result()
+                            await asyncio.sleep(0.05)
+                    await expect_controls(True, -55)
+                    await post("mute", muted=True)
                 await stop()
-        assert pairing_code.done() and len(admitted) == 3 and len(set(admitted)) == 1
+        assert pairing_code.done() and len(admitted) == 4 and len(set(admitted)) == 1
         print(
-            "PASS: one web Join, verified six-digit pairing, and explicit mute retained across a reconnect and a fresh keyring session"
+            "PASS: paired room kept applied gain and mute through reconnect and Join after save failures; a fresh room loaded the saved settings"
         )
     finally:
         await stop()

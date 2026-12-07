@@ -289,6 +289,9 @@ func ApplyDSP(ctx context.Context, runtime string, p DSPPreset, bypass bool) (st
 }
 
 type ListeningObservation struct {
+	VolumeDB      json.Number `json:"volume_db,omitempty"`
+	ListenerMuted *bool       `json:"listener_muted,omitempty"`
+
 	Phase          string  `json:"phase"`
 	StreamID       string  `json:"stream_id,omitempty"`
 	Title          string  `json:"title,omitempty"`
@@ -355,6 +358,10 @@ func ReadListening(ctx context.Context, runtime string) (ListeningObservation, e
 		if state["source"] == "sendspin" {
 			o.Phase = "connecting"
 		}
+	}
+	o.VolumeDB, _ = state["software_gain_db"].(json.Number)
+	if muted, ok := state["listener_muted"].(bool); ok {
+		o.ListenerMuted = &muted
 	}
 	o.Muted, o.ServerMuted = dspBool(state["muted"]), dspBool(playback["server_muted"])
 	o.ReceivedFormat, o.OutputFormat = pcmDescription(playback["received_format"]), pcmDescription(playback["output_format"])

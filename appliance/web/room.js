@@ -200,11 +200,13 @@ function render() {
     el("duration").textContent = time(live.duration_ms);
   }
   if (!editingVolume) {
-    el("volume").value = cfg.player.volume_db;
-    el("level").textContent = cfg.player.volume_db + " dB";
+    const db = live.volume_db ?? cfg.player.volume_db;
+    el("volume").value = db;
+    el("level").textContent =
+      db + (cfg.wanted && live.volume_db == null ? " dB (saved)" : " dB");
   }
-  show("mute", Boolean(live.stream_id));
-  el("mute").textContent = live.muted ? "Unmute" : "Mute";
+  show("mute", Boolean(live.stream_id) && live.listener_muted != null);
+  el("mute").textContent = live.listener_muted ? "Unmute" : "Mute";
   if (live.server_muted)
     el("listen-hint").textContent = "Muted in Music Assistant.";
   el("received").textContent = live.received_format || "Awaiting stream";
@@ -285,8 +287,12 @@ action("volume", "change", async () => {
   }
 });
 action("mute", "click", async () => {
-  await api("mute", { muted: !state.listening.muted });
-  await refresh();
+  try {
+    const muted = state.listening.listener_muted;
+    if (muted != null) await api("mute", { muted: !muted });
+  } finally {
+    await refresh();
+  }
 });
 action("add-band", "click", () => {
   if (el("bands").children.length >= 12)

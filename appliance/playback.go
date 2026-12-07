@@ -168,11 +168,13 @@ func (p *Player) control(ctx context.Context, args ...string) error {
 	}
 	return nil
 }
+func nativeVolume(db float64) string { return strconv.FormatFloat(db, 'f', 3, 64) }
+
 func (p *Player) SetVolume(ctx context.Context, db float64) error {
 	if !validGain(db) {
 		return errors.New("volume must be between -120 and 0 dB")
 	}
-	if err := p.control(ctx, "volume", strconv.FormatFloat(db, 'f', 3, 64)); err != nil {
+	if err := p.control(ctx, "volume", nativeVolume(db)); err != nil {
 		return err
 	}
 	p.mu.Lock()
@@ -227,7 +229,8 @@ func (p *Player) start(cfg PlayerConfig, allowPair, forcePair bool) error {
 	}
 	p.operations.Lock()
 	defer p.operations.Unlock()
-	checked := allowPair || p.cancel != nil
+	replacing := p.cancel != nil
+	checked := allowPair || replacing
 	if checked {
 		if err := p.requireOutput(context.Background(), cfg.Output); err != nil {
 			return err
@@ -239,8 +242,11 @@ func (p *Player) start(cfg PlayerConfig, allowPair, forcePair bool) error {
 	p.cancel = cancel
 	p.done = done
 	p.mu.Lock()
-	p.gain = cfg.VolumeDB
-	p.muted = cfg.Muted
+	// A retry keeps accepted room controls, including changes whose settings write failed.
+	if !replacing {
+		p.gain = cfg.VolumeDB
+		p.muted = cfg.Muted
+	}
 	p.state = PlayerState{Phase: "connecting", Message: "Checking saved pairing"}
 	p.mu.Unlock()
 	go func() {
@@ -447,7 +453,7 @@ func (p *Player) run(ctx context.Context, cfg PlayerConfig, address string, allo
 			mute = "on"
 		}
 		p.mu.Unlock()
-		args := []string{"sendspin", "--json", "--server", address, "--server-key", key, "--endpoint", cfg.Output, "--listener-mute", mute, "--volume", strconv.FormatFloat(gain, 'f', 3, 64)}
+		args := []string{"sendspin", "--json", "--server", address, "--server-key", key, "--endpoint", cfg.Output, "--listener-mute", mute, "--volume", nativeVolume(gain)}
 		var end, fault string
 		err = p.events(ctx, cfg.Name, args, func(e nativeEvent) {
 			switch e.Phase {
