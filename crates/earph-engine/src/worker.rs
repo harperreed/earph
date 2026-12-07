@@ -3616,32 +3616,12 @@ fn run(
                         );
                         continue;
                     }
-                    let epochs = activation.epochs;
-                    let request_id = activation.request_id.clone();
-                    let live = playback.is_some();
-                    let network = playback
-                        .as_ref()
-                        .and_then(ActiveSource::pcm)
-                        .is_some_and(|p| p.is_network());
-                    let result =
-                        if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut) {
-                            current.begin_graph_activation(settings, activation, pipeline, &events)
-                        } else {
-                            drop(pipeline);
-                            match terminal
-                                .as_mut()
-                                .map(|completed| {
-                                    completed.activation_terminal(&settings, &activation, &events)
-                                })
-                                .transpose()
-                            {
-                                Ok(Some(true)) => Ok(()),
-                                Ok(_) => Err(FAILED),
-                                Err(error) => Err(error),
-                            }
-                        };
-                    if network && let Err(error) = result {
-                        if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut) {
+                    if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut) {
+                        let network_request =
+                            current.is_network().then(|| activation.request_id.clone());
+                        let result =
+                            current.begin_graph_activation(settings, activation, pipeline, &events);
+                        if let (Some(request_id), Err(error)) = (network_request, result) {
                             let _ = emit(
                                 &events,
                                 Event::NetworkGraphFailed {
@@ -3652,20 +3632,34 @@ fn run(
                             );
                             let _ = current.output.stop();
                             network_terminal_reported = true;
+                            continue;
                         }
-                        continue;
+                        result
+                    } else {
+                        drop(pipeline);
+                        let result = match terminal
+                            .as_mut()
+                            .map(|completed| {
+                                completed.activation_terminal(&settings, &activation, &events)
+                            })
+                            .transpose()
+                        {
+                            Ok(Some(true)) => Ok(()),
+                            Ok(_) => Err(FAILED),
+                            Err(error) => Err(error),
+                        };
+                        if let Err(error) = result {
+                            let _ = emit(
+                                &events,
+                                Event::GraphFailed {
+                                    epochs: activation.epochs,
+                                    request_id: activation.request_id,
+                                    error,
+                                },
+                            );
+                        }
+                        Ok(())
                     }
-                    if !live && let Err(error) = result {
-                        let _ = emit(
-                            &events,
-                            Event::GraphFailed {
-                                epochs,
-                                request_id,
-                                error,
-                            },
-                        );
-                    }
-                    if live { result } else { Ok(()) }
                 }
                 Action::AcknowledgeSourceTerminal(token) => {
                     acknowledge_source_terminal(&mut terminal, &token);
