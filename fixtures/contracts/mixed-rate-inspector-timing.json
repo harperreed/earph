@@ -104,7 +104,7 @@
           },
           "gain_linear": null,
           "implementation_unavailable_reason": null,
-          "implementation_version": "earph-peq-rbj-tdf2-modal-interval-v1",
+          "implementation_version": "earph-peq-rbj-tdf2-modal-interval-v2",
           "kind": "peq",
           "path_latency_frames": 0
         },

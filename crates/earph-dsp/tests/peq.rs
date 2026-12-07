@@ -51,6 +51,22 @@ fn q_shelf(high: bool, frequency: f64, q: f64, gain: f64) -> PeqFilter {
 }
 
 #[test]
+fn a_longer_peq_tail_keeps_an_attainable_subnormal_decay_budget() {
+    let design = design(peak(1000.0, 0.7, 0.001), 48000, ChannelLayout::Mono);
+    let input_peak = 1e200;
+    let budget = 2e-127;
+    let earlier = design.settled_output_bound(input_peak, 0.0, 16383).unwrap();
+    assert!(earlier <= budget);
+    let tail = design.tail(input_peak, 1.0, budget).unwrap();
+    assert!(tail.frames() <= 16383);
+    assert!(tail.discarded_output_bound() <= budget);
+    let at_cap = design
+        .settled_output_bound(input_peak, 0.0, peq::MAX_TAIL_FRAMES)
+        .unwrap();
+    assert!(at_cap <= earlier);
+}
+
+#[test]
 fn q_shelves_match_independent_analog_response_including_resonant_controls() {
     for high in [false, true] {
         for q in [0.2, 0.7, 2.0, 10.0] {

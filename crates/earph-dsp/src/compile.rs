@@ -597,7 +597,7 @@ impl IslandBuilder {
         input_bounds,
         enforce_input_bounds||kernel_state_bytes>0,
         schedule.iter().map(|n|match &n.kernel{
-            ResolvedKernel::Peq{design,tail}=>serde_json::json!({"algorithm":"peq-tdf2-modal-1","coefficients":design.coefficients().map(f64::to_bits),"tail":tail.frames(),"discarded":n.terminal_output_bounds}),
+            ResolvedKernel::Peq{design,tail}=>serde_json::json!({"algorithm":crate::peq::ALGORITHM_VERSION,"coefficients":design.coefficients().map(f64::to_bits),"tail":tail.frames(),"discarded":n.terminal_output_bounds}),
             ResolvedKernel::Convolution{asset,..}=>serde_json::json!({"algorithm":"partitioned-radix2-512-1","coefficients":asset.coefficient_sha256(),"tail":n.tail_frames,"bounded_iir":bounded_iir}),
             ResolvedKernel::Structural=>serde_json::Value::Null,
         }).collect::<Vec<_>>(),

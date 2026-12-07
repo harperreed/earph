@@ -12,9 +12,10 @@
 //! The sine relative error stays below 256u. Each binary root thus has error below 512u.
 //! A twiddle multiplies at most eight binary roots. Each complex multiply adds at most 16u.
 //! Therefore its Euclidean error is below (1+529u)^8-1 < 8192u = 2^-40.
-//! Each butterfly's local defect is below 2^-39 times its input magnitude sum.
-//! Nine stages give a per-bin error below E*input_L1, where E=2^-34.
-//! This exceeds (1+2^-39)^9-1, including complex multiply and butterfly addition rounding.
+//! Each butterfly's local defect is bounded by 2^-39 times its input magnitude sum
+//! plus an additive underflow allowance. Across nine stages the relative term is
+//! bounded by E*input_L1, where E=2^-34.
+//! E exceeds (1+2^-39)^9-1, including complex multiply and butterfly addition rounding.
 //! A separate floor 2^20*MIN_POSITIVE encloses accumulated per-operation underflow errors.
 //!
 //! For input peak A and tap L1 H, the exact spectral product sum is at most P*A*H.

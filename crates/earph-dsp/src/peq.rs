@@ -32,7 +32,7 @@
 //! These are numerical enclosures under this model, not machine-checked formal proofs.
 use earph_core::{audio::ChannelLayout, dsp_nodes::PeqFilter};
 
-pub const ALGORITHM_VERSION: &str = "earph-peq-rbj-tdf2-modal-interval-v1";
+pub const ALGORITHM_VERSION: &str = "earph-peq-rbj-tdf2-modal-interval-v2";
 pub const MAX_TAIL_FRAMES: usize = 1_048_576;
 const JURY_MARGIN: f64 = 1e-10;
 // Bounds cover separate multiplies and adds. Fused operations only reduce this allowance.
@@ -728,18 +728,25 @@ fn product(a: [[Interval; 2]; 2], b: [[Interval; 2]; 2]) -> [[Interval; 2]; 2] {
     }
     result
 }
-fn power_upper(mut base: f64, mut exponent: usize) -> f64 {
-    let mut result = 1.0;
-    while exponent > 0 {
-        if exponent & 1 == 1 {
-            result = (result * base).next_up();
-        }
-        exponent >>= 1;
-        if exponent > 0 {
-            base = (base * base).next_up();
-        }
+// Both factors bound decay powers in [0, 1]. Their minimum also bounds the product.
+fn decay_product_upper(a: f64, b: f64) -> f64 {
+    (a * b).next_up().min(a).min(b)
+}
+
+fn power_upper(base: f64, exponent: usize) -> f64 {
+    // Keep adjacent powers B(k), B(k+1) for the exponent prefix read so far.
+    // For a >= b, outward products aa >= ab >= bb enclose the next three powers.
+    // This preserves a nonincreasing bound even when the products become subnormal.
+    let (mut current, mut next) = (1.0, base);
+    for bit in (0..usize::BITS - exponent.leading_zeros()).rev() {
+        let between = decay_product_upper(current, next);
+        (current, next) = if exponent & (1 << bit) == 0 {
+            (decay_product_upper(current, current), between)
+        } else {
+            (between, decay_product_upper(next, next))
+        };
     }
-    result
+    current
 }
 
 #[cfg(test)]
