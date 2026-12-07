@@ -1748,6 +1748,10 @@ fn a_transport_grant_cannot_authorize_renderer_gain_or_presets() {
             json!({"operation":"set_volume","binding":binding,"volume":0}),
         ),
         (
+            "unauthorized-unmute",
+            json!({"operation":"set_mute","binding":binding,"muted":false}),
+        ),
+        (
             "unauthorized-preset",
             json!({"operation":"factory_defaults","binding":binding}),
         ),

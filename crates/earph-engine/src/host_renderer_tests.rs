@@ -1839,6 +1839,16 @@ fn run_owner_case(directory: &Path, case: &str) {
         )
         .starts_with("HTTP/1.1 200")
     );
+    let mute = owner_soap(
+        address,
+        RenderingControl,
+        "GetMute",
+        "<InstanceID>0</InstanceID><Channel>Master</Channel>",
+    );
+    assert!(
+        mute.starts_with("HTTP/1.1 200") && mute.contains("<CurrentMute>0</CurrentMute>"),
+        "{mute}"
+    );
     capture.full();
     let response = owner_soap(address, AvTransport, "Stop", "<InstanceID>0</InstanceID>");
     assert!(response.starts_with("HTTP/1.1 200"), "{response}");

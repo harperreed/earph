@@ -513,12 +513,40 @@ fn measured_readiness_preserves_unknown_duration_and_never_updates_the_queue() {
 fn state_keeps_the_declared_received_and_output_formats_apart() {
     let mut s = started();
     let mut p = observation(&s);
-    // The upstream declares a high-rate original and sends a transcoded stream.
-    p.original_format = SourceFormatFact::known(DeclaredSourceFormat {
+    // An invalid upstream claim must not replace the session's last observation.
+    let before = s.snapshot();
+    let declared = DeclaredSourceFormat {
         sample_rate_hz: 192000,
         channels: 2,
         bits_per_sample: 24,
-    });
+    };
+    for (format, unknown_reason) in [
+        (None, None),
+        (Some(declared), Some(SourceFormatUnknown::NotDeclared)),
+    ] {
+        p.original_format = SourceFormatFact {
+            format,
+            unknown_reason,
+        };
+        assert_eq!(
+            p.validate().unwrap_err().code,
+            earph_core::ErrorCode::AssetInvalid
+        );
+        let e = event(
+            &s,
+            NetworkEventKind::Prepared {
+                observation: p.clone(),
+            },
+            29,
+        );
+        assert_eq!(
+            s.advance_network(e).unwrap_err().code,
+            earph_core::ErrorCode::AssetInvalid
+        );
+        assert_eq!(s.snapshot(), before);
+    }
+    // The upstream declares a high-rate original and sends a transcoded stream.
+    p.original_format = SourceFormatFact::known(declared);
     p.output_format =
         PcmFormat::new(44100, ChannelLayout::Stereo, PcmRepresentation::Signed16).unwrap();
     let e = event(

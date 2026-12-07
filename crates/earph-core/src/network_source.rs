@@ -429,7 +429,8 @@ impl NetworkPlaybackObservation {
                 return Err(INVALID);
             }
         }
-        if self.source_epochs.session == 0
+        if !self.original_format.valid()
+            || self.source_epochs.session == 0
             || self.source_epochs.session != self.output_epochs.session
             || self.source_epochs.stream > self.output_epochs.stream
             || self
