@@ -983,12 +983,38 @@ fn test_directory() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let root =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/cpu-qualification-tests");
-    fs::create_dir_all(&root).unwrap();
-    root.join(format!(
-        "{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ))
+    reserve_test_output(&root, &NEXT)
+}
+
+fn reserve_test_output(root: &Path, next: &AtomicU64) -> PathBuf {
+    fs::create_dir_all(root).unwrap();
+    loop {
+        let candidate = root.join(format!(
+            "{}-{}",
+            std::process::id(),
+            next.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::DirBuilder::new().mode(0o700).create(&candidate) {
+            Ok(()) => return candidate.join("output"),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("cannot reserve {}: {error}", candidate.display()),
+        }
+    }
+}
+
+#[test]
+fn smoke_output_reservations_preserve_an_earlier_runs_receipts() {
+    let root = test_directory();
+    let first = reserve_test_output(&root, &AtomicU64::new(0));
+    fs::create_dir(&first).unwrap();
+    let receipt = first.join("receipt.json");
+    fs::write(&receipt, b"retained receipt").unwrap();
+
+    let second = reserve_test_output(&root, &AtomicU64::new(0));
+    assert_ne!(first, second);
+    assert!(second.parent().unwrap().is_dir());
+    assert!(!second.exists());
+    assert_eq!(fs::read(receipt).unwrap(), b"retained receipt");
 }
 
 #[test]
