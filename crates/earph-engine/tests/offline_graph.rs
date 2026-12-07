@@ -7,21 +7,15 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::{AtomicU64, Ordering},
 };
+#[path = "../../../build_support/retained_fixture.rs"]
+mod retained_fixture;
 mod support;
 
 fn directory() -> PathBuf {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/offline-graph-tests")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-    fs::create_dir_all(&path).unwrap();
-    path
+    retained_fixture::directory(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/offline-graph-tests"),
+    )
 }
 fn wave(path: &Path, rate: u32, values: &[i16]) {
     wave_channels(path, rate, 1, values);

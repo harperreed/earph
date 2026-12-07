@@ -11,16 +11,15 @@ use std::{
     io::{Read, Write},
     net::{IpAddr, TcpListener, TcpStream, UdpSocket},
     path::PathBuf,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        mpsc,
-    },
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
 #[allow(dead_code)]
 #[path = "../../../build_support/provenance.rs"]
 mod provenance;
+#[path = "../../../build_support/retained_fixture.rs"]
+mod retained_fixture;
 
 #[test]
 fn actual_network_manifest_and_sources_change_both_build_input_digests() {
@@ -154,15 +153,9 @@ fn sample(index: usize, bits: u16) -> i32 {
     ((index as i64 * 7919 % (2 * limit)) - limit) as i32
 }
 fn fixture(bits: u16, frames: usize, known: bool) -> Vec<u8> {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/network-flac-worker/fixtures")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-    fs::create_dir_all(&root).unwrap();
+    let root = retained_fixture::directory(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/network-flac-worker/fixtures"),
+    );
     let mut bytes = Vec::new();
     for i in 0..frames * 2 {
         bytes.extend(&sample(i, bits).to_le_bytes()[..usize::from(bits / 8)]);

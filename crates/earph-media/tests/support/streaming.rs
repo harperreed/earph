@@ -1,33 +1,18 @@
 // ABOUTME: Generates owned FLAC fixtures with independent integer sample values.
 // ABOUTME: Preserves each producer input and output beneath the task target directory.
-use std::{
-    fs,
-    io::Write,
-    path::PathBuf,
-    sync::atomic::{AtomicUsize, Ordering},
-};
+use std::{fs, io::Write, path::PathBuf};
 use symphonia::core::{
     formats::FormatReader,
     io::{MediaSourceStream, ReadOnlySource},
 };
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
+#[path = "../../../../build_support/retained_fixture.rs"]
+mod retained_fixture;
+
 pub fn directory() -> PathBuf {
-    let root =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/streaming-flac/fixtures");
-    fs::create_dir_all(&root).unwrap();
-    loop {
-        let path = root.join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        match fs::create_dir(&path) {
-            Ok(()) => return path,
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => panic!("cannot create FLAC fixture directory: {error}"),
-        }
-    }
+    retained_fixture::directory(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/streaming-flac/fixtures"),
+    )
 }
 pub fn sample(index: usize, bits: u16, pattern: &str) -> i32 {
     let limit = 1_i64 << (bits - 1);
