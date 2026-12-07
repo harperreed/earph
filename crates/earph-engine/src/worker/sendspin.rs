@@ -31,6 +31,30 @@ pub(super) const GRAPH_SOURCE_CHANGED: EngineError = EngineError::new(
     ErrorCode::StaleSession,
     "Sendspin stream changed before graph validation",
 );
+pub(crate) struct InstalledGraph {
+    source_epochs: Epochs,
+    format: PcmFormat,
+    backend: Arc<earph_core::session::BackendObservation>,
+    activation_frame: u64,
+}
+
+impl InstalledGraph {
+    pub(crate) fn acknowledge(
+        self,
+        activation: GraphActivationRequest,
+    ) -> SendspinGraphActivationAck {
+        SendspinGraphActivationAck {
+            request_id: activation.request_id,
+            epochs: activation.epochs,
+            source_epochs: self.source_epochs,
+            graph_hash: activation.prepared.preview.graph_hash.clone(),
+            format: self.format,
+            backend: self.backend,
+            activation_frame: self.activation_frame,
+        }
+    }
+}
+
 /// The server must send each chunk this far ahead of its timestamp. Admitted, not measured.
 /// The declared lead adds the applied device latency of the opened output.
 const REQUIRED_LEAD_TIME_MS: u64 = crate::sendspin_schedule::REQUIRED_LEAD_TIME_MS;
@@ -668,10 +692,35 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     }
     pub(super) fn activate_graph(
         &mut self,
-        settings: Settings,
+        mut settings: Settings,
         activation: GraphActivationRequest,
-        mut pipeline: PreparedPipeline,
+        pipeline: PreparedPipeline,
     ) -> Result<(), EngineError> {
+        let result = self.install_graph(&mut settings, &activation, pipeline);
+        let failure = result.as_ref().err().copied();
+        if let Some(error) = failure {
+            let _ = self.close(Some(error));
+        }
+        if let Err(undelivered) = self.events.send(Event::SendspinGraphFinished {
+            _settings: settings,
+            activation,
+            result,
+        }) {
+            if failure.is_none() {
+                let _ = self.close(Some(FAILED));
+            }
+            drop(undelivered);
+            return Err(FAILED);
+        }
+        Ok(())
+    }
+
+    fn install_graph(
+        &mut self,
+        settings: &mut Settings,
+        activation: &GraphActivationRequest,
+        mut pipeline: PreparedPipeline,
+    ) -> Result<InstalledGraph, EngineError> {
         let binding = pipeline.binding();
         let preview = pipeline.preview();
         if self.flags.cancel.load(Ordering::Acquire)
@@ -697,11 +746,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             .latency_frames()
             .ok_or(GRAPH_SOURCE_CHANGED)?;
         let state = Self::player_state(&*self.output, frames, &self.stage)?;
-        let ack = SendspinGraphActivationAck {
-            request_id: activation.request_id,
-            epochs: activation.epochs,
+        let ack = InstalledGraph {
             source_epochs: self.connection_epochs,
-            graph_hash: preview.graph_hash.clone(),
             format: preview.source_format,
             backend: self.backend.clone()?,
             activation_frame: self.submitted_frames,
@@ -713,12 +759,12 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         if let Some((offset, _)) = self.pending {
             silence_period_suffix(&mut self.period, offset)?;
         }
+        std::mem::swap(&mut self.settings, settings);
         self.pipeline = Some(pipeline.activate());
         self.processing = Some(SendspinProcessingObservation {
             graph_epoch,
             saturation_count: 0,
         });
-        self.settings = settings;
         self.set_gain()?;
         self.state = state;
         self.reducer.declared = None;
@@ -729,7 +775,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         }
         self.silence = 0;
         self.repeat = 0;
-        emit(&self.events, Event::SendspinGraphActivated(ack))
+        Ok(ack)
     }
 
     fn player_state(

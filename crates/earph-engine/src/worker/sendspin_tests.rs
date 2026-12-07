@@ -2440,6 +2440,20 @@ fn a_same_format_stream_restart_refuses_the_previous_graph_preview() {
 }
 
 #[test]
+fn a_stale_sendspin_graph_returns_its_command_and_settings_to_the_host() {
+    let Some(_directory) = isolate(
+        "worker::sendspin_tests::a_stale_sendspin_graph_returns_its_command_and_settings_to_the_host",
+    ) else {
+        return;
+    };
+    let mut settings = clocked_settings(20);
+    let output = settings.snapshot.output.as_mut().unwrap();
+    output.fidelity = FidelityPolicy::CompatibleConversion;
+    output.volume_mode = VolumeMode::Software;
+    drift_fixture::play(settings, &[], Scenario::StaleGraphCommit);
+}
+
+#[test]
 fn an_active_sendspin_graph_refuses_a_precision_change_before_writing() {
     let Some(_directory) = isolate(
         "worker::sendspin_tests::an_active_sendspin_graph_refuses_a_precision_change_before_writing",

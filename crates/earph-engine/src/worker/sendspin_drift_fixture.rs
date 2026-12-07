@@ -52,13 +52,14 @@ pub(in crate::worker) enum Scenario {
     ClearAfterAnchor,
     RestartDuringValidation,
     PrecisionChangeWithActiveGraph { stop_fails: bool },
+    StaleGraphCommit,
 }
 
 pub(in crate::worker) struct Connection {
     source: SendspinPlayback<FixtureClock>,
     peer: PlayerPeer,
     network: earph_network::sendspin::SendspinWorker,
-    _reports: std::sync::mpsc::Receiver<Event>,
+    reports: std::sync::mpsc::Receiver<Event>,
 }
 
 impl Connection {
@@ -110,7 +111,7 @@ impl Connection {
             source,
             peer,
             network,
-            _reports: reports,
+            reports,
         }
     }
 
@@ -276,8 +277,11 @@ pub(in crate::worker) fn play(
     if matches!(scenario, Scenario::RestartDuringValidation) {
         graph_preview_across_restart(&mut connection.source, &mut connection.peer);
     }
-    if let Scenario::PrecisionChangeWithActiveGraph { stop_fails } = scenario {
-        graph_refuses_changed_precision(&mut connection.source, &mut connection.peer, stop_fails);
+    if matches!(
+        scenario,
+        Scenario::PrecisionChangeWithActiveGraph { .. } | Scenario::StaleGraphCommit
+    ) {
+        exercise_graph_commit(&mut connection, scenario);
         connection.network.retire().unwrap();
         return connection.source.published.timing;
     }
@@ -390,12 +394,9 @@ fn graph_preview_across_restart(
     });
 }
 
-fn graph_refuses_changed_precision(
-    source: &mut SendspinPlayback<FixtureClock>,
-    peer: &mut PlayerPeer,
-    stop_fails: bool,
-) {
+fn exercise_graph_commit(connection: &mut Connection, scenario: Scenario) {
     use earph_core::{graph_control::GraphPrepared, ids::PreparedGraphId};
+    let source = &mut connection.source;
     let (state, request) = graph_request(source, false);
     let mut graphs = crate::graph::GraphService::spawn(None).unwrap();
     let cancel = source.flags.cancel.clone();
@@ -414,7 +415,10 @@ fn graph_refuses_changed_precision(
     let mut settings = source.settings.clone();
     settings.snapshot.muted = true;
     settings.snapshot.epochs = request.binding.epochs.next_stream().unwrap();
-    let activation = GraphActivationRequest {
+    // Give the command sole ownership so a premature drop on the playback thread is observable.
+    let preview = Arc::new((*ready.preview).clone());
+    let command_preview = Arc::downgrade(&preview);
+    let mut activation = GraphActivationRequest {
         renderer_application: None,
         request_id: request.request_id,
         previous_binding: request.binding,
@@ -422,12 +426,55 @@ fn graph_refuses_changed_precision(
         prepared: GraphPrepared {
             token: PreparedGraphId::new("sendspin-precision-test").unwrap(),
             expires_monotonic_ns: u64::MAX,
-            preview: ready.preview,
+            preview,
         },
     };
+    let stale = matches!(scenario, Scenario::StaleGraphCommit);
+    let returned_zone = if stale {
+        activation.previous_binding.epochs = activation.epochs;
+        &settings.snapshot.zone_id
+    } else {
+        &source.settings.snapshot.zone_id
+    }
+    .as_str()
+    .as_ptr();
+    let epochs = activation.epochs;
+    let id = activation.request_id.clone();
     source
         .activate_graph(settings, activation, ready.pipeline.unwrap())
         .unwrap();
+    assert!(
+        command_preview.upgrade().is_some(),
+        "the playback worker must return graph command storage to the host"
+    );
+    let (returned, result) = connection
+        .reports
+        .try_iter()
+        .find_map(|event| match event {
+            Event::SendspinGraphFinished {
+                _settings,
+                activation,
+                result,
+            } => {
+                assert_eq!(activation.epochs, epochs);
+                assert_eq!(activation.request_id, id);
+                Some((_settings, result))
+            }
+            _ => None,
+        })
+        .expect("graph command completion");
+    assert_eq!(returned.snapshot.zone_id.as_str().as_ptr(), returned_zone);
+    assert!(
+        command_preview.upgrade().is_none(),
+        "reading the receipt releases the command"
+    );
+    let Scenario::PrecisionChangeWithActiveGraph { stop_fails } = scenario else {
+        assert_eq!(result.err().unwrap().code, ErrorCode::StaleSession);
+        assert!(source.pipeline.is_none());
+        return;
+    };
+    assert!(result.is_ok());
+    let peer = &mut connection.peer;
     peer.start_stream_at_depth(24);
     peer.send_chunk(peer.server_now_us() + 300_000, &[0xff; 6]);
     let mut error = None;

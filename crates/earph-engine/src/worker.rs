@@ -246,7 +246,12 @@ pub(crate) enum Event {
         actual: earph_core::network_source::NetworkExecutionFence,
     },
     GraphActivated(GraphActivationAck),
-    SendspinGraphActivated(earph_core::sendspin_source::SendspinGraphActivationAck),
+    SendspinGraphFinished {
+        // The host releases the displaced snapshot and command after consuming this bounded slot.
+        _settings: Settings,
+        activation: GraphActivationRequest,
+        result: Result<sendspin::InstalledGraph, EngineError>,
+    },
     GraphFailed {
         epochs: Epochs,
         request_id: RequestId,
@@ -3586,19 +3591,7 @@ fn run(
                     pipeline,
                 } => {
                     if let Some(ActiveSource::Sendspin(source)) = playback.as_mut() {
-                        let epochs = activation.epochs;
-                        let id = activation.request_id.clone();
-                        if let Err(error) = source.activate_graph(settings, activation, pipeline) {
-                            let _ = source.close(Some(error));
-                            let _ = emit(
-                                &events,
-                                Event::GraphFailed {
-                                    epochs,
-                                    request_id: id,
-                                    error,
-                                },
-                            );
-                        }
+                        let _ = source.activate_graph(settings, activation, pipeline);
                         continue;
                     }
                     if playback.as_ref().is_some_and(ActiveSource::is_dsd) {

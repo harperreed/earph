@@ -117,24 +117,34 @@ pub(crate) fn serve(
                         network_retirement = None;
                     }
                 }
-                Ok(Event::SendspinGraphActivated(ack)) => {
-                    if session
-                        .graph_activation()
-                        .is_some_and(|a| a.request_id == ack.request_id && a.epochs == ack.epochs)
-                        && let Err(error) = session.complete_sendspin_graph_activation(
-                            ack,
-                            monotonic(&clock),
-                            |staged| {
-                                let bytes =
-                                    serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
-                                runtime::write_checkpoint(
-                                    directory,
-                                    &format!("{token}-graph-{}", staged.snapshot().revision),
-                                    &bytes,
-                                )
-                            },
-                        )
-                    {
+                Ok(Event::SendspinGraphFinished {
+                    activation, result, ..
+                }) => {
+                    if !session.graph_activation().is_some_and(|a| {
+                        a.request_id == activation.request_id && a.epochs == activation.epochs
+                    }) {
+                        continue;
+                    }
+                    let installed = match result {
+                        Ok(installed) => installed,
+                        Err(error) => {
+                            session.fail_graph_activation(&activation.request_id, error);
+                            worker.cancel_active();
+                            continue;
+                        }
+                    };
+                    if let Err(error) = session.complete_sendspin_graph_activation(
+                        installed.acknowledge(activation),
+                        monotonic(&clock),
+                        |staged| {
+                            let bytes = serde_json::to_vec(&staged.checkpoint()).map_err(|_| IO)?;
+                            runtime::write_checkpoint(
+                                directory,
+                                &format!("{token}-graph-{}", staged.snapshot().revision),
+                                &bytes,
+                            )
+                        },
+                    ) {
                         worker.cancel_active();
                         return Err(error);
                     }
@@ -1282,7 +1292,7 @@ fn observation(
             unreachable!("retirement evidence is adopted independently from current playback")
         }
         Event::GraphActivated(_)
-        | Event::SendspinGraphActivated(_)
+        | Event::SendspinGraphFinished { .. }
         | Event::GraphFailed { .. }
         | Event::Network(_, _)
         | Event::NetworkProgress(_, _)
