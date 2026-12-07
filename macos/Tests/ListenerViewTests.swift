@@ -169,6 +169,20 @@ struct ListenerViewTests {
         for field in ["Midnight Variations", "Luna Quartet", "1:23", "Leave", "Signal"] {
             guard longText.contains(field) else { throw ListenerViewCheck.missingLabel("Compact long title: \(field) in \(longText)") }
         }
+        var unnamedState = serverState
+        unnamedState["sendspin_now_playing"] = .object(["title": .string(" "), "artist": .string(""), "album": .string("Only album")])
+        let unnamed = try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(unnamedState),
+            "flags": .object(["connected": .bool(true), "attached": .bool(true)])]).encoded())
+        hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: unnamed))
+        for width in [520, 1280] {
+            window.setContentSize(NSSize(width: width, height: 620))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+            guard labels.contains("Server playback"), labels.contains("Only album"),
+                  !labels.contains("Midnight Variations"), !labels.contains("— Only album") else {
+                throw ListenerViewCheck.missingLabel("Blank track metadata at \(width) points: \(labels)")
+            }
+        }
         window.setContentSize(NSSize(width: 520, height: 560))
         for (connected, phase, message) in [
             (false, "streaming", "Player disconnected"), (true, "reconnecting", "Reconnecting to Music Assistant"),

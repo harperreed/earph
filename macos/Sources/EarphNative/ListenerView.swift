@@ -255,19 +255,19 @@ private struct ListenerServerNowPlaying: View {
     private var playingRecord: some View {
         let state = snapshot.state
         let track = state["sendspin_now_playing"]
-        let title = track["title"].string ?? "Server playback"
+        let title = track["title"].trackText ?? "Server playback"
         return VStack(spacing: 16) {
             ListenerRecordHeader(cover: snapshot.listenerServerCover, featured: featured, size: artworkSize) {
                 Text(title)
                     .font(.title2.weight(.semibold)).lineLimit(2)
                     .help(title)
-                if let artist = track["artist"].string { Text(artist).lineLimit(1).help(artist) }
-                if let album = track["album"].string {
+                if let artist = track["artist"].trackText { Text(artist).lineLimit(1).help(artist) }
+                if let album = track["album"].trackText {
                     Text(album).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(album)
                 }
                 if state["muted"].bool {
                     Label("Muted in Earph", systemImage: "speaker.slash.fill").font(.callout).foregroundStyle(.secondary)
-                } else if track["title"].string != nil {
+                } else if track["title"].trackText != nil {
                     Text("Music Assistant").font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -494,9 +494,9 @@ private extension ListenerPanel {
     func trackWell(wide: Bool) -> some View {
         let remote = snapshot?.listenerServerStreaming == true ? state["sendspin_now_playing"] : JSONValue.null
         let title = store.listenerJoinRequest != nil ? (joinPresentation.status ?? "Joining Music Assistant…")
-            : remote["title"].string ?? snapshot?.listenerConnectionLabel ?? "Music Assistant"
+            : remote["title"].trackText ?? snapshot?.listenerConnectionLabel ?? "Music Assistant"
         let cover = snapshot?.listenerServerCover ?? .null
-        let subtitle = [remote["artist"].string, remote["album"].string].compactMap { $0 }.joined(separator: " — ")
+        let subtitle = [remote["artist"].trackText, remote["album"].trackText].compactMap { $0 }.joined(separator: " — ")
         let timeline = PlaybackTimeline(snapshot)
         return HStack(spacing: 7) {
             ListenerArtwork(thumbnail: cover, size: 30).equatable()
@@ -524,5 +524,12 @@ private extension ListenerPanel {
         }.padding(.horizontal, 6).padding(.vertical, 3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
+    }
+}
+
+private extension JSONValue {
+    var trackText: String? {
+        guard let value = string, value.contains(where: { !$0.isWhitespace }) else { return nil }
+        return value
     }
 }
