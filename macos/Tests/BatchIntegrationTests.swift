@@ -802,6 +802,9 @@ struct BatchIntegrationTests {
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        let catalogControls = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
+        try require(catalogControls.contains("Refresh Profiles") && !catalogControls.contains("Next Page"),
+                    "Refresh loads the entire catalog in one action")
         try require(store.send("profile_draft_load"), "First profile load was not admitted")
         try waitStore(store) { textFields(hosting).contains { $0.stringValue == savedName } }
         let reference = store.value("local_draft")["profile_loaded"]
