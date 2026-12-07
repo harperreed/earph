@@ -17,6 +17,7 @@ import (
 	"maps"
 	"mime"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -115,6 +116,18 @@ func decode(w http.ResponseWriter, req *http.Request, v any) bool {
 	return true
 }
 
+func coverQuery(raw string) (uint64, string, bool) {
+	query, err := url.ParseQuery(raw)
+	if err != nil {
+		return 0, "", false
+	}
+	if scopes, supplied := query["scope"]; supplied && (len(scopes) != 1 || scopes[0] == "") {
+		return 0, "", false
+	}
+	id, err := strconv.ParseUint(query.Get("id"), 10, 64)
+	return id, query.Get("scope"), err == nil && id != 0
+}
+
 func (r *room) handler() http.Handler {
 	files, _ := fs.Sub(assets, "web")
 	static := http.FileServer(http.FS(files))
@@ -151,15 +164,15 @@ func (r *room) handler() http.Handler {
 		reply(w, 200, outputs)
 	})
 	mux.HandleFunc("GET /api/cover", func(w http.ResponseWriter, req *http.Request) {
-		id, err := strconv.ParseUint(req.URL.Query().Get("id"), 10, 64)
+		id, scope, ok := coverQuery(req.URL.RawQuery)
 		r.mu.RLock()
 		current := r.listening.CoverID
 		r.mu.RUnlock()
-		if err != nil || id == 0 || id != current {
+		if !ok || id != current {
 			http.NotFound(w, req)
 			return
 		}
-		data, err := ReadCover(req.Context(), r.runtime, id, req.URL.Query().Get("scope"))
+		data, err := ReadCover(req.Context(), r.runtime, id, scope)
 		if err != nil {
 			http.NotFound(w, req)
 			return

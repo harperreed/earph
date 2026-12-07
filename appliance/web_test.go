@@ -69,3 +69,16 @@ func TestPhoneAccessAndSavedPreset(t *testing.T) {
 		t.Fatal("room settings must be private")
 	}
 }
+
+func TestCoverQueryOnlyOmitsScopeForAnUnscopedURL(t *testing.T) {
+	for _, query := range []string{"id=1&scope=", "id=1&scope", "id=1&scope=%ZZ", "id=1&scope=a&scope=b", "scope=a", "id=0"} {
+		if _, _, ok := coverQuery(query); ok {
+			t.Errorf("accepted invalid cover query %q", query)
+		}
+	}
+	for query, want := range map[string]string{"id=1": "", "id=1&scope=abc": "abc"} {
+		if id, scope, ok := coverQuery(query); !ok || id != 1 || scope != want {
+			t.Errorf("coverQuery(%q) = %d, %q, %v", query, id, scope, ok)
+		}
+	}
+}
