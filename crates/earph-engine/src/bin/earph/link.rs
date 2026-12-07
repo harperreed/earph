@@ -5,6 +5,7 @@ use earph_engine::{DeviceDiscoveryHelper, EngineOwner, SendspinConfiguration};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -94,11 +95,62 @@ impl SetupRevision {
         let method = text(&payload["method"]);
         let envelope = link.envelope(Some(&self.owner), session, Some(self.revision), payload);
         let receipt = link.exchange(&envelope)?;
-        accepted_or_applied(&receipt, &method)?;
+        self.accept_revision(&receipt, &method)?;
+        Ok(envelope)
+    }
+
+    fn accept_revision(&mut self, receipt: &Value, method: &str) -> Outcome<()> {
+        accepted_or_applied(receipt, method)?;
         self.revision = receipt["revision"]
             .as_u64()
             .ok_or_else(|| Failure::engine("missing Engine receipt revision"))?;
-        Ok(envelope)
+        Ok(())
+    }
+
+    /// Recover the original append receipt before attributing any queue entry to this player.
+    pub fn append_file(
+        &mut self,
+        link: &mut Link,
+        file: &str,
+        interrupted: &AtomicBool,
+    ) -> Outcome<()> {
+        let envelope = link.envelope(
+            Some(&self.owner),
+            None,
+            Some(self.revision),
+            json!({"method": "queue.append", "path": file}),
+        );
+        let send = || earph_engine::request_cancellable(link.runtime(), &envelope, interrupted);
+        let unconfirmed = |cause: String| Failure {
+            exit: if interrupted.load(Ordering::Acquire) {
+                super::play::INTERRUPTED
+            } else {
+                3
+            },
+            message: format!(
+                "Could not confirm adding {file}. It may already be queued. Check the queue before trying again. ({cause})"
+            ),
+        };
+        let mut accept =
+            |bytes: &[u8]| self.accept_revision(&Link::decode_receipt(bytes)?, "queue.append");
+        match send() {
+            Ok(bytes) => accept(&bytes),
+            Err(error)
+                if error.code == ErrorCode::DeviceUnavailable
+                    && !interrupted.load(Ordering::Acquire) =>
+            {
+                // Reuse the owner's receipt key and original revision even if the queue has changed.
+                let bytes = send().map_err(|error| unconfirmed(describe(&error)))?;
+                accept(&bytes).map_err(|failure| unconfirmed(failure.message))
+            }
+            Err(error)
+                if error.code == ErrorCode::OperationCancelled
+                    || interrupted.load(Ordering::Acquire) =>
+            {
+                Err(unconfirmed(describe(&error)))
+            }
+            Err(error) => Err(Failure::engine(describe(&error))),
+        }
     }
 }
 
@@ -206,7 +258,10 @@ impl Link {
     pub fn exchange(&self, envelope: &[u8]) -> Outcome<Value> {
         let reply = earph_engine::request(&self.runtime, envelope)
             .map_err(|error| Failure::engine(describe(&error)))?;
-        let mut document: Value = serde_json::from_slice(&reply)
+        Self::decode_receipt(&reply)
+    }
+    fn decode_receipt(reply: &[u8]) -> Outcome<Value> {
+        let mut document: Value = serde_json::from_slice(reply)
             .map_err(|_| Failure::engine("the Engine returned an unreadable reply"))?;
         if let Some(error) = document.get("error").filter(|error| !error.is_null()) {
             return Err(Failure::engine(format!(

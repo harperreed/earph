@@ -347,7 +347,10 @@ fn play(
         )?;
     }
     for file in files {
-        setup.apply(link, json!({"method":"queue.append","path":file}), None)?;
+        if interrupted.load(Ordering::Acquire) {
+            return Ok(INTERRUPTED);
+        }
+        setup.append_file(link, file, interrupted)?;
         // Only this append could put an entry at this position at the acknowledged revision.
         let offset = entries.len();
         let page = link.query(json!({"method":"queue.get","offset":offset,"limit":1}))?;
@@ -360,6 +363,9 @@ fn play(
             ));
         }
         entries.push(entry["id"].clone());
+    }
+    if interrupted.load(Ordering::Acquire) {
+        return Ok(INTERRUPTED);
     }
     let first = entries
         .first()

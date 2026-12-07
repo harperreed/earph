@@ -796,3 +796,75 @@ exec "$dir/engine" "$@"
     assert_eq!(read(&bench, "queue.get"), queue);
     assert_eq!(read(&bench, "state.get")["transport"], "playing");
 }
+
+#[test]
+fn play_replays_one_lost_append_receipt_and_outputs_the_track_once() {
+    use std::io::Write;
+    use std::os::unix::{fs::PermissionsExt, net::UnixListener};
+
+    fn frame(peer: &mut UnixStream) -> Vec<u8> {
+        peer.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        let mut header = [0; 4];
+        peer.read_exact(&mut header).unwrap();
+        let size = u32::from_be_bytes(header);
+        assert!((1..=1_048_576).contains(&size));
+        let mut bytes = vec![0; size as usize];
+        peer.read_exact(&mut bytes).unwrap();
+        [header.as_slice(), &bytes].concat()
+    }
+
+    let bench = Bench::new(false);
+    bench.list_outputs(&["earph_capture"]);
+    let owner = bench.owner();
+    let song = bench.tone("receipt.wav", 24000);
+    let runtime = bench.directory.join("rt");
+    let manifest = runtime.join("endpoint.json");
+    let original = fs::read(&manifest).unwrap();
+    let mut endpoint: serde_json::Value = serde_json::from_slice(&original).unwrap();
+    let address = runtime.join(endpoint["socket"].as_str().unwrap());
+    let relay_path = runtime.join("o-append.sock");
+    let relay = UnixListener::bind(&relay_path).unwrap();
+    fs::set_permissions(&relay_path, fs::Permissions::from_mode(0o600)).unwrap();
+    relay.set_nonblocking(true).unwrap();
+    endpoint["socket"] = "o-append.sock".into();
+    fs::write(&manifest, endpoint.to_string()).unwrap();
+
+    let mut player = bench.spawn(&["play", song.to_str().unwrap(), "-o", &bench.endpoint]);
+    let mut lost_append = None;
+    let mut replayed = false;
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !replayed && player.0.as_mut().unwrap().try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "player did not finish setup");
+        let (mut caller, _) = match relay.accept() {
+            Ok(connection) => connection,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                thread::sleep(Duration::from_millis(2));
+                continue;
+            }
+            Err(error) => panic!("{error}"),
+        };
+        let request = frame(&mut caller);
+        let mut upstream = UnixStream::connect(&address).unwrap();
+        upstream.write_all(&request).unwrap();
+        let response = frame(&mut upstream);
+        let command: serde_json::Value = serde_json::from_slice(&request[4..]).unwrap();
+        if command["payload"]["method"] == "queue.append" {
+            if let Some((previous, receipt)) = &lost_append {
+                assert_eq!(&request, previous);
+                assert_eq!(&response, receipt);
+                fs::write(&manifest, &original).unwrap();
+                replayed = true;
+            } else {
+                lost_append = Some((request, response));
+                continue;
+            }
+        }
+        caller.write_all(&response).unwrap();
+    }
+    let output = finish(player);
+    assert!(replayed, "{}", text(&output.stderr));
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(fs::metadata(&bench.capture).unwrap().len(), 24000 * 4);
+    bench.succeed("quit");
+    assert!(finish(owner).status.success());
+}
