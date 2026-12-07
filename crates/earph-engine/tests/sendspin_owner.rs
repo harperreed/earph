@@ -576,14 +576,36 @@ mod linux {
             loop {
                 let state = self.state();
                 let next = self.next.replace(self.next.get() + 1);
-                let reply = self.send(&json!({
+                let request = json!({
                     "schema_version":1,"request_id":format!("command-{next}"),"zone_id":"main",
                     "owner_id":state["owner_id"],
                     "session_id":session.map_or_else(|| state["session_id"].clone(), Value::from),
                     "expected_revision":state["revision"],"payload":payload
-                }));
-                if reply["receipt"]["error"]["code"] != "STALE_REVISION" {
-                    return reply["receipt"].clone();
+                });
+                let reply = self.send(&request);
+                if payload == json!({"method":"mute.set","muted":false})
+                    && reply["error"]["code"] == "DEVICE_UNAVAILABLE"
+                    && reply["error"]["message"]
+                        == "control result is uncertain; reconcile through fresh state"
+                {
+                    let current = self.state();
+                    assert_eq!(current["owner_id"], state["owner_id"], "{reply}");
+                    assert_eq!(current["session_id"], state["session_id"], "{reply}");
+                    assert_eq!(current["output"], state["output"], "{reply}");
+                    assert_eq!(state["muted"], true, "{reply}");
+                    assert_eq!(current["muted"], false, "{reply}");
+                    // The original envelope retrieves the committed receipt from this owner.
+                    let replay = self.send(&request);
+                    let receipt = &replay["receipt"];
+                    assert_eq!(receipt["request_id"], request["request_id"], "{replay}");
+                    assert_eq!(receipt["status"], "applied", "{replay}");
+                    return receipt.clone();
+                }
+                let receipt = reply
+                    .get("receipt")
+                    .unwrap_or_else(|| panic!("no receipt for {}: {reply}", payload["method"]));
+                if receipt["error"]["code"] != "STALE_REVISION" {
+                    return receipt.clone();
                 }
                 assert!(Instant::now() < deadline, "revision never settled: {reply}");
             }

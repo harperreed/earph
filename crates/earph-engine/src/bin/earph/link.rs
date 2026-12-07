@@ -61,6 +61,19 @@ impl SetupRevision {
                 .ok_or_else(|| Failure::engine("missing Engine revision"))?,
         })
     }
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+    /// Use the terminal Stop receipt as the boundary for the old player's queue cleanup.
+    pub fn stop_session(&mut self, link: &mut Link, session: &str) -> Outcome<()> {
+        let request = self.apply(link, json!({"method":"sessions.stop"}), Some(session))?;
+        let receipt = link.exchange(&request)?;
+        let terminal = link.wait_for_receipt("sessions.stop", receipt, &request)?;
+        self.revision = terminal["revision"]
+            .as_u64()
+            .ok_or_else(|| Failure::engine("missing Engine receipt revision"))?;
+        Ok(())
+    }
     pub fn owner(&self) -> &str {
         &self.owner
     }
@@ -256,7 +269,7 @@ impl Link {
     pub fn complete(&mut self, payload: Value, target: Target<'_>) -> Outcome<()> {
         let method = text(&payload["method"]);
         let (receipt, envelope) = self.mutate(payload, target)?;
-        self.wait_for_receipt(&method, receipt, &envelope)
+        self.wait_for_receipt(&method, receipt, &envelope).map(drop)
     }
     /// Keeps a seek bound to the owner revision that supplied its rate and track.
     pub fn complete_at(&mut self, state: &Value, payload: Value) -> Outcome<()> {
@@ -269,9 +282,14 @@ impl Link {
             payload,
         );
         let receipt = self.exchange(&envelope)?;
-        self.wait_for_receipt(&method, receipt, &envelope)
+        self.wait_for_receipt(&method, receipt, &envelope).map(drop)
     }
-    fn wait_for_receipt(&self, method: &str, mut receipt: Value, envelope: &[u8]) -> Outcome<()> {
+    fn wait_for_receipt(
+        &self,
+        method: &str,
+        mut receipt: Value,
+        envelope: &[u8],
+    ) -> Outcome<Value> {
         let deadline = Instant::now() + Duration::from_secs(10);
         while receipt["status"] == "accepted" {
             if Instant::now() >= deadline {
@@ -282,7 +300,8 @@ impl Link {
             thread::sleep(Duration::from_millis(20));
             receipt = self.exchange(envelope)?;
         }
-        accepted_or_applied(&receipt, method)
+        accepted_or_applied(&receipt, method)?;
+        Ok(receipt)
     }
     /// Repeats `read` until `done` returns a value or the limit passes.
     pub fn wait<T>(

@@ -210,6 +210,77 @@ pub fn prepare_output(
     Ok(())
 }
 
+fn clear_stopped_queue(
+    link: &mut Link,
+    setup: &mut SetupRevision,
+    session_epoch: &Value,
+    existing: Vec<Value>,
+) -> Outcome<()> {
+    let changed =
+        || Failure::engine("the queue or Engine changed while replacing the earlier playback");
+    let mut remaining = std::collections::VecDeque::from(existing);
+    let mut rejected = None;
+    loop {
+        let state = link.state()?;
+        let snapshot = SetupRevision::from_state(&state)?;
+        let delta = snapshot
+            .revision()
+            .checked_sub(setup.revision())
+            .ok_or_else(changed)?;
+        if snapshot.owner() != setup.owner()
+            || !state["session_id"].is_null()
+            || state["epochs"]["session"] != *session_epoch
+            || delta > remaining.len() as u64
+        {
+            return Err(changed());
+        }
+        let current = queue(link)?;
+        let after = link.state()?;
+        if after["owner_id"] != state["owner_id"] {
+            return Err(changed());
+        }
+        if after["revision"] != state["revision"] {
+            // A removal during a paged read needs a fresh snapshot. Each permitted removal costs one revision.
+            continue;
+        }
+        // Original entries may disappear in any order. A different edit consumes an extra
+        // revision or changes the order or identity of a surviving entry.
+        let mut approved = remaining.iter();
+        if remaining.len().checked_sub(current.len()).map(|n| n as u64) != Some(delta)
+            || !current
+                .iter()
+                .all(|entry| approved.any(|old| old["id"] == entry["id"]))
+        {
+            return Err(changed());
+        }
+        if delta == 0
+            && let Some(error) = rejected
+        {
+            return Err(error);
+        }
+        *setup = snapshot;
+        remaining = current.into();
+        while let Some(entry) = remaining.front() {
+            match setup.apply(
+                link,
+                json!({"method":"queue.remove","id":entry["id"]}),
+                None,
+            ) {
+                Ok(_) => {
+                    remaining.pop_front();
+                }
+                Err(error) => {
+                    rejected = Some(error);
+                    break;
+                }
+            }
+        }
+        if remaining.is_empty() {
+            return Ok(());
+        }
+    }
+}
+
 fn play(
     link: &mut Link,
     setup: &mut SetupRevision,
@@ -237,7 +308,7 @@ fn play(
         let id = incumbent["session_id"]
             .as_str()
             .ok_or_else(|| Failure::engine("active playback has no session identifier"))?;
-        setup.apply(link, json!({"method":"sessions.stop"}), Some(id))?;
+        setup.stop_session(link, id)?;
         let settled = link.wait(
             Duration::from_secs(10),
             "the earlier playback to stop",
@@ -254,26 +325,15 @@ fn play(
                 Ok(idle(&state).then_some(state))
             },
         )?;
-        // Stop can settle asynchronously. Reconcile its queue before accepting that revision.
-        *setup = SetupRevision::from_state(&settled)?;
-        let current = queue(link)?;
-        setup.state(link)?;
-        if !current
-            .iter()
-            .map(|entry| &entry["id"])
-            .eq(existing.iter().map(|entry| &entry["id"]))
-        {
-            return Err(Failure::engine(
-                "the queue changed while stopping the earlier playback",
-            ));
+        clear_stopped_queue(link, setup, &settled["epochs"]["session"], existing)?;
+    } else {
+        for entry in existing {
+            setup.apply(
+                link,
+                json!({"method":"queue.remove","id":entry["id"]}),
+                None,
+            )?;
         }
-    }
-    for entry in &existing {
-        setup.apply(
-            link,
-            json!({"method":"queue.remove","id":entry["id"]}),
-            None,
-        )?;
     }
     let state = setup.state(link)?;
     prepare_output(link, setup, arguments, &state)?;
@@ -488,5 +548,92 @@ fn follow(link: &mut Link, session: &str, interrupted: &AtomicBool) -> Outcome<u
             ));
         }
         thread::sleep(Duration::from_millis(200));
+    }
+}
+
+#[cfg(test)]
+mod replacement_tests {
+    use super::*;
+
+    fn test_owner() -> (Link, std::path::PathBuf) {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let runtime =
+            std::path::Path::new("/tmp").join(format!("replace-{}-{now:x}", std::process::id()));
+        (Link::open(&runtime, true).unwrap(), runtime)
+    }
+
+    #[test]
+    fn stopped_queue_allows_only_the_approved_removals() {
+        let (mut link, runtime) = test_owner();
+        let mut actor = SetupRevision::from_state(&link.state().unwrap()).unwrap();
+        for name in ["first.wav", "second.wav", "last.wav"] {
+            actor
+                .apply(
+                    &mut link,
+                    json!({"method":"queue.append","path":format!("/tmp/{name}")}),
+                    None,
+                )
+                .unwrap();
+        }
+        let approved = queue(&mut link).unwrap();
+        assert_eq!(approved.len(), 3);
+        let state = link.state().unwrap();
+        let mut setup = SetupRevision::from_state(&state).unwrap();
+        actor
+            .apply(
+                &mut link,
+                json!({"method":"queue.remove","id":approved[1]["id"]}),
+                None,
+            )
+            .unwrap();
+        clear_stopped_queue(&mut link, &mut setup, &state["epochs"]["session"], approved).unwrap();
+        assert!(queue(&mut link).unwrap().is_empty());
+        link.close().unwrap();
+        std::fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
+    fn stopped_queue_preserves_intervening_edits_and_rejects_a_changed_session_or_owner() {
+        let (mut link, runtime) = test_owner();
+        let mut actor = SetupRevision::from_state(&link.state().unwrap()).unwrap();
+        for name in ["first.wav", "last.wav"] {
+            actor
+                .apply(
+                    &mut link,
+                    json!({"method":"queue.append","path":format!("/tmp/{name}")}),
+                    None,
+                )
+                .unwrap();
+        }
+        let entries = queue(&mut link).unwrap();
+        let epoch = link.state().unwrap()["epochs"]["session"].clone();
+        for edit in [
+            json!({"method":"queue.reorder","id":entries[0]["id"],"new_index":1}),
+            json!({"method":"queue.append","path":"/tmp/another.wav"}),
+            json!({"method":"queue.select","id":entries[1]["id"]}),
+        ] {
+            let approved = queue(&mut link).unwrap();
+            let mut setup = SetupRevision::from_state(&link.state().unwrap()).unwrap();
+            actor.apply(&mut link, edit, None).unwrap();
+            let changed = queue(&mut link).unwrap();
+            assert!(clear_stopped_queue(&mut link, &mut setup, &epoch, approved).is_err());
+            assert_eq!(queue(&mut link).unwrap(), changed);
+        }
+        let approved = queue(&mut link).unwrap();
+        let mut setup = SetupRevision::from_state(&link.state().unwrap()).unwrap();
+        let different_epoch = json!(epoch.as_u64().unwrap() + 1);
+        assert!(
+            clear_stopped_queue(&mut link, &mut setup, &different_epoch, approved.clone()).is_err()
+        );
+        assert_eq!(queue(&mut link).unwrap(), approved);
+        let (mut other, other_runtime) = test_owner();
+        assert!(clear_stopped_queue(&mut other, &mut setup, &epoch, Vec::new()).is_err());
+        other.close().unwrap();
+        link.close().unwrap();
+        std::fs::remove_dir_all(other_runtime).unwrap();
+        std::fs::remove_dir_all(runtime).unwrap();
     }
 }
