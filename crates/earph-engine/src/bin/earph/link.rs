@@ -94,7 +94,10 @@ impl SetupRevision {
     ) -> Outcome<Vec<u8>> {
         let method = text(&payload["method"]);
         let envelope = link.envelope(Some(&self.owner), session, Some(self.revision), payload);
-        let receipt = link.exchange(&envelope)?;
+        let receipt = link.exchange(&envelope).map_err(|failure| Failure {
+            message: format!("Could not confirm {method}: {}", failure.message),
+            ..failure
+        })?;
         self.accept_revision(&receipt, &method)?;
         Ok(envelope)
     }

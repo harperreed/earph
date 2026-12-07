@@ -578,6 +578,29 @@ mod replacement_tests {
     }
 
     #[test]
+    fn unconfirmed_setup_error_names_the_operation_without_its_arguments() {
+        let (owner, runtime) = test_owner();
+        let mut link = Link::open(&runtime, false).unwrap();
+        let mut setup = SetupRevision::from_state(&link.state().unwrap()).unwrap();
+        owner.close().unwrap();
+        let failure = setup
+            .apply(
+                &mut link,
+                json!({"method": "output.consent", "device_id": "private-device"}),
+                None,
+            )
+            .unwrap_err();
+        assert_eq!(failure.exit, 3);
+        assert!(
+            failure.message.contains("output.consent"),
+            "{}",
+            failure.message
+        );
+        assert!(!failure.message.contains("private-device"));
+        std::fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
     fn stopped_queue_allows_only_the_approved_removals() {
         let (mut link, runtime) = test_owner();
         let mut actor = SetupRevision::from_state(&link.state().unwrap()).unwrap();

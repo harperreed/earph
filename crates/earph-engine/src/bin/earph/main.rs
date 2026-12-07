@@ -589,7 +589,7 @@ fn run(arguments: Arguments, interrupted: Arc<AtomicBool>) -> Outcome<u8> {
         "quit" => simple(
             json!({"method": "owner.shutdown"}),
             || Target::Current,
-            "Engine stopped",
+            "Engine shutdown requested",
         ),
         "next" | "previous" => {
             if !arguments.positional.is_empty() {

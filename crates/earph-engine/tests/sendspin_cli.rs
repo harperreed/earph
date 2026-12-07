@@ -1057,6 +1057,7 @@ mod linux {
         let (player, _peer, _) = bench.streaming();
         let quit = bench.earph(&["quit"]).finish();
         assert_eq!(quit.status.code(), Some(0), "{}", text(&quit.stderr));
+        assert_eq!(text(&quit.stdout).trim(), "Engine shutdown requested");
         let output = player.finish();
         assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
         assert!(text(&output.stdout).contains("result   ended"));
