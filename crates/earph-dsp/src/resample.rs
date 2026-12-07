@@ -6,7 +6,7 @@
 //! Returned counts determine output duration. Integer delay is not an exact group delay.
 //! The finite rate matrix uses ratios 1/2, 147/160, 1, 160/147, and 2.
 //! Including drift, reciprocal steps remain below 2.003 source frames.
-//! The scheduler stops near C-L-1, within one reciprocal step and rounding slack.
+//! On calls that emit output, interpolation stops within one reciprocal step of C-L-1, allowing for rounding.
 //! Four neighboring phases span at most two integer starts and L+1 source samples.
 //! For L>=256, unread support therefore stays inside the retained 2L history.
 //! After ceil(2L/C) zero calls, the next call reads only zero history and input.
