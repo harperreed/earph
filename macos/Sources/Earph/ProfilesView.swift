@@ -30,9 +30,9 @@ struct ProfilesView: View {
         ScrollView {
             VStack(alignment: .leading) {
                 HStack {
-                    Button("Refresh Profiles") { actions.listProfiles(offset: 0) }.disabled(!actions.flag("control_edit_available"))
-                    Button("Next Page") { if let next = profiles["catalog"]["next_offset"].uint { actions.listProfiles(offset: next) } }
-                        .disabled(!actions.flag("control_edit_available") || profiles["catalog"]["next_offset"] == .null)
+                    Button("Refresh Profiles") {
+                        actions.command("profile_action", method: "profiles.list", fields: ["offset": .uint(0), "limit": .uint(16)])
+                    }.disabled(!actions.flag("control_edit_available"))
                     Button("Get Selected Profile") {
                         if let selected { actions.command("profile_action", method: "profiles.get", fields: ["id": .string(selected)]) }
                     }.disabled(selected == nil || !actions.flag("control_edit_available"))
@@ -169,12 +169,6 @@ struct ProfilesView: View {
                 "output": try profileOutputSelector(fields)
             ])
         }
-    }
-}
-
-extension NativeActions {
-    func listProfiles(offset: UInt64) {
-        command("profile_action", method: "profiles.list", fields: ["offset": .uint(offset), "limit": .uint(16)])
     }
 }
 
