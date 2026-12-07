@@ -27,6 +27,7 @@ Run `scripts/check-progress` for model, builder, and syntax checks.
 Run `scripts/publish-progress` after changing page code or publishing a saved snapshot.
 Run `scripts/publish-progress --data-only` for facts delivered to open pages through the live store.
 The publisher verifies ownership and private visibility before each update.
+It conditions the live data write on the observed store and row revision.
 It reads remote state again after each write.
 It retains operation receipts under ignored `target/progress-dashboard/receipts/`.
 If an operation stops, inspect its receipts before retrying.
@@ -44,6 +45,10 @@ Set `PROGRESS_CHROMIUM` to an existing Chromium executable if the task's default
 The browser checks preserve TLS verification.
 They retain screenshots and logs under ignored `target/progress-dashboard/browser/`.
 Run `scripts/check-progress --publish-verification` to record successful browser checks and verify a real live update.
-This command updates `status.json` with the observed result and publishes that fact.
+This command adds a verification event and preserves earlier activity.
+If shared progress differs from the local facts, reconcile the two before recording the event.
+Use a dedicated worktree for the publishing subagent. Make parallel edits in their own worktrees.
+After the host confirms the update, the command records the event in `status.json` and compares the rebuilt snapshot to the host.
+If local facts change during publication, inspect the retained event and reconcile it before retrying.
 Browser installation is separate from verification.
 If installing browsers, set `PLAYWRIGHT_SKIP_BROWSER_GC=1` and an isolated `PLAYWRIGHT_BROWSERS_PATH` under `target/`.

@@ -2,7 +2,8 @@
 // ABOUTME: Can publish a truthful verification result and prove the live socket delivers it.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { publishProgress } from './publish.mjs';
+import { buildSnapshot } from './publication.mjs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkLayout } from './layout-check.mjs';
@@ -10,7 +11,11 @@ import { homedir } from 'node:os';
 
 const { chromium } = await import(pathToFileURL(resolve('target/progress-browser/node_modules/playwright/index.mjs')));
 const browser = await chromium.launch({executablePath:process.env.PROGRESS_CHROMIUM ?? resolve(homedir(),'.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'),headless:true});
-const facts = JSON.parse(await readFile('dashboard/status.json','utf8'));
+const [spec, requirements, statusText] = await Promise.all([
+  readFile('docs/SPEC.md', 'utf8'), readFile('docs/requirements.json', 'utf8'), readFile('dashboard/status.json', 'utf8'),
+]);
+const facts = JSON.parse(statusText);
+const baseline = buildSnapshot(spec, requirements, statusText);
 const expectedCounts = {all:18,active:0,done:0,planned:18-Object.keys(facts.task_states).length,blocked:0};
 for (const state of Object.values(facts.task_states)) expectedCounts[state]++;
 const viewer = 'https://artifacts.folk-fujita.ts.net/a/earph-progress/view';
@@ -56,20 +61,19 @@ try {
     let navigations = 0;
     desktop.on('framenavigated', frame => { if (frame === desktop.mainFrame() || frame.name() === 'artifact-host-view') navigations++; });
     mobile.on('framenavigated', frame => { if (frame === mobile.mainFrame() || frame.name() === 'artifact-host-view') navigations++; });
-    const file = 'dashboard/status.json';
-    const current = JSON.parse(await readFile(file,'utf8'));
-    current.updated_at = new Date().toISOString();
-    const title = 'Live dashboard checks passed';
-    current.activity = [{title,detail:'Published desktop and mobile views, filters, and milestone evidence pass real Chromium checks. The live connection is open.'},...current.activity.filter(item => item.title !== title)].slice(0,5);
-    await writeFile(file,`${JSON.stringify(current,null,2)}\n`);
-    const publication = spawnSync('scripts/publish-progress',['--data-only'],{encoding:'utf8'});
-    assert.equal(publication.status,0,publication.stderr);
-    await project.locator(`#updated[data-timestamp="${current.updated_at}"]`).waitFor();
-    await phone.locator(`#updated[data-timestamp="${current.updated_at}"]`).waitFor();
-    assert.equal(await project.locator('#activity-list h3').first().textContent(),title);
+    for (const view of [project, phone]) {
+      assert.equal(await view.locator('#updated').getAttribute('data-timestamp'), baseline.updated_at, 'Visible verification timestamp changed');
+      assert.ok((await view.locator('#provenance').textContent()).endsWith(baseline.source_digest.slice(0,12)), 'Visible snapshot source changed');
+    }
+    assert.deepEqual(errors, [], 'Browser errors prevent recording verification');
+    const verificationAt = new Date().toISOString();
+    const publication = await publishProgress({verification:{at:verificationAt, baseline}});
+    await project.locator(`#updated[data-timestamp="${verificationAt}"]`).waitFor();
+    await phone.locator(`#updated[data-timestamp="${verificationAt}"]`).waitFor();
+    assert.equal(await project.locator('#activity-list h3').first().textContent(),'Live dashboard checks passed');
     assert.equal(navigations,0,'Live data updates must preserve the open page');
     log.push('PASS real shared-store update reached both open pages over WebSocket without reload');
-    log.push(publication.stdout.trim());
+    log.push(JSON.stringify(publication));
   }
   assert.deepEqual(errors,[],'No browser console or uncaught script errors');
   log.push('PASS no browser console errors');
