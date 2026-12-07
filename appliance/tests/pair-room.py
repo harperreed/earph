@@ -291,8 +291,21 @@ async def exercise(host, bins, directory):
                             view = await response.json()
                             assert view["player"]["phase"] == "idle"
                             assert view["settings"]["player"]["name"] == "Control Room"
+                        original = {"Name": "Control Room", "Server": address, "Output": "room_fixture"}
+                        async with browser.post(url + "/api/join", json=original, ssl=False) as response:
+                            assert response.status == 503, "a stopped room must confirm its settings"
+                        async with browser.get(url + "/api/room", ssl=False) as response:
+                            assert (await response.json())["player"]["phase"] == "idle"
+                    await post("join", **original)
+                    async with asyncio.timeout(25):
+                        while len(admitted) != 5:
+                            if peer_failed.done():
+                                raise peer_failed.result()
+                            await asyncio.sleep(0.05)
+                    await expect_controls(True, -40)
+                    assert json.loads((state / "room.json").read_text())["player"]["name"] == "Control Room"
                 await stop()
-        assert pairing_code.done() and len(admitted) == 4 and len(set(admitted)) == 1
+        assert pairing_code.done() and len(admitted) == 5 and len(set(admitted)) == 1
         print(
             "PASS: paired room kept applied gain and mute through reconnect and Join after save failures; a fresh room loaded the saved settings"
         )

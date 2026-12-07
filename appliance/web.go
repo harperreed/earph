@@ -32,6 +32,7 @@ type room struct {
 	key                     []byte
 	player                  *Player
 	commands                sync.Mutex
+	connectionSavePending   bool // A failed Join, Pair or Leave may already have replaced room.json.
 	mu                      sync.RWMutex
 	config                  settings
 	listening               ListeningObservation
@@ -70,6 +71,7 @@ func (r *room) save(cfg settings) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.config = cfg
+	r.connectionSavePending = false
 	return nil
 }
 
@@ -209,6 +211,7 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 		cfg.Player.Name = strings.TrimSpace(body.Name)
 		cfg.Player.Server = strings.TrimSpace(body.Server)
 		cfg.Player.Output = body.Output
+		retrying := cfg.Wanted && cfg.Player == savedPlayer && r.player.State().Phase != "idle"
 		if req.PathValue("action") == "pair" {
 			err = r.player.Pair(cfg.Player)
 		} else {
@@ -218,15 +221,17 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 			reject(w, 400, err.Error())
 			return
 		}
-		if cfg.Wanted && cfg.Player == savedPlayer {
+		if retrying && !r.connectionSavePending {
 			break
 		}
 		cfg.Wanted = true
-		if err = r.save(cfg); err != nil {
+		r.connectionSavePending = true
+		if err = r.save(cfg); err != nil && !retrying {
 			r.player.Stop()
 		}
 	case "leave":
 		cfg.Wanted = false
+		r.connectionSavePending = true
 		if err = r.save(cfg); err == nil {
 			r.player.Stop()
 			r.mu.Lock()
