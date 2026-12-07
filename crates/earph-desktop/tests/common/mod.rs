@@ -5,18 +5,25 @@ pub mod process;
 pub mod proxy;
 pub mod widgets;
 use earph_core::{
-    EngineError,
     control::Command,
-    ids::{RequestId, ZoneId},
+    ids::{OwnerId, RequestId, ZoneId},
 };
 use earph_desktop::{
-    DeliveryFailure, OwnerClient, Presentation, Reply, Request, StateView, gui::GuiController,
+    DeliveryFailure, OwnerClient, Presentation, Reply, ReplyStatus, Request, StateView,
+    gui::GuiController,
 };
 use std::{
+    io::{self, Read, Write},
+    net::Shutdown,
+    os::{
+        fd::{AsFd, OwnedFd},
+        unix::net::UnixStream,
+    },
     path::PathBuf,
+    process::{Child, Command as ProcessCommand, ExitStatus, Stdio},
     sync::atomic::{AtomicU64, Ordering},
-    thread::{self, JoinHandle},
-    time::{SystemTime, UNIX_EPOCH},
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 pub fn unique() -> String {
@@ -59,19 +66,105 @@ pub fn uncertain_receipts(gui: &GuiController) -> Vec<String> {
         .collect()
 }
 
+const OWNER_TIMEOUT: Duration = Duration::from_secs(8);
+const CHILD_RUNTIME: &str = "EARPH_DESKTOP_TEST_BARE_OWNER_RUNTIME";
+
+// libtest includes this module under different paths in integration and library tests.
+#[test]
+#[ignore = "private bare owner process"]
+fn serve_bare_owner() {
+    let Some(runtime) = std::env::var_os(CHILD_RUNTIME) else {
+        return;
+    };
+    let ready = UnixStream::from(io::stdin().as_fd().try_clone_to_owned().unwrap());
+    let mut parent = ready.try_clone().unwrap();
+    thread::spawn(move || {
+        // The parent keeps its end open until it reaps us. EOF means it disappeared.
+        let _ = parent.read_exact(&mut [0]);
+        std::process::exit(1);
+    });
+    let owner = earph_engine::EngineOwner::bind(runtime.as_ref());
+    let identity = owner
+        .as_ref()
+        .map(|owner| owner.snapshot().owner_id.expect("bound owner identity"))
+        .map_err(ToString::to_string);
+    serde_json::to_writer(&ready, &identity).unwrap();
+    ready.shutdown(Shutdown::Write).unwrap();
+    if let Ok(owner) = owner {
+        owner.serve().unwrap();
+    }
+}
+
+struct OwnerProcess {
+    child: Child,
+    connection: UnixStream,
+}
+
+impl OwnerProcess {
+    fn wait(&mut self) -> io::Result<ExitStatus> {
+        let deadline = Instant::now() + OWNER_TIMEOUT;
+        loop {
+            if let Some(status) = self.child.try_wait()? {
+                return Ok(status);
+            }
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "bare owner did not exit",
+                ));
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+}
+
+impl Drop for OwnerProcess {
+    fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        if let Err(error) = self.child.kill().and_then(|()| self.wait()) {
+            let _ = writeln!(
+                io::stderr(),
+                "cannot retire bare owner {}: {error}",
+                self.child.id()
+            );
+        }
+    }
+}
+
 pub struct Owner {
     pub runtime: PathBuf,
-    join: Option<JoinHandle<Result<(), EngineError>>>,
+    identity: OwnerId,
+    process: Option<OwnerProcess>,
 }
 impl Owner {
     pub fn start() -> Self {
         Self::at(PathBuf::from("/tmp").join(unique()))
     }
     pub fn at(runtime: PathBuf) -> Self {
-        let owner = earph_engine::EngineOwner::bind(&runtime).unwrap();
+        let (_, entry) = concat!(module_path!(), "::serve_bare_owner")
+            .split_once("::")
+            .unwrap();
+        let (ready, child_ready) = UnixStream::pair().unwrap();
+        ready.set_read_timeout(Some(OWNER_TIMEOUT)).unwrap();
+        let child = ProcessCommand::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", entry, "--nocapture"])
+            .env(CHILD_RUNTIME, &runtime)
+            .stdin(OwnedFd::from(child_ready))
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let process = OwnerProcess {
+            child,
+            connection: ready,
+        };
+        let identity: Result<OwnerId, String> =
+            serde_json::from_reader(&process.connection).expect("bare owner startup reply");
         Self {
             runtime,
-            join: Some(thread::spawn(move || owner.serve())),
+            identity: identity.expect("bare owner bind"),
+            process: Some(process),
         }
     }
     pub fn client(&self) -> OwnerClient {
@@ -84,23 +177,43 @@ impl Owner {
         receipt.state().unwrap().clone()
     }
     pub fn stop(&mut self) {
-        if self.join.is_none() {
+        let Some(mut child) = self.process.take() else {
             return;
-        }
+        };
         let state = self.state();
+        assert_eq!(
+            state.owner_id.as_ref(),
+            Some(&self.identity),
+            "bare owner changed before shutdown"
+        );
         let command = Request::mutation(
             RequestId::new(unique()).unwrap(),
             &state,
             Command::OwnerShutdown,
         )
         .unwrap();
-        self.client().request(&command).unwrap();
-        self.join.take().unwrap().join().unwrap().unwrap();
+        let reply = self
+            .client()
+            .request(&command)
+            .expect("bare owner shutdown reply");
+        match reply {
+            Reply::Receipt(receipt) => assert!(
+                matches!(receipt.status, ReplyStatus::Applied | ReplyStatus::Accepted),
+                "bare owner shutdown {:?}: {:?}",
+                receipt.status,
+                receipt.error
+            ),
+            Reply::OwnerError(reply) => panic!("bare owner shutdown: {:?}", reply.error),
+        }
+        let status = child.wait().expect("bare owner shutdown");
+        assert!(status.success(), "bare owner exited with {status}");
     }
 }
 impl Drop for Owner {
     fn drop(&mut self) {
-        self.stop();
+        if !thread::panicking() {
+            self.stop();
+        }
     }
 }
 
