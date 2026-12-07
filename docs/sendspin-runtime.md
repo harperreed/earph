@@ -689,7 +689,7 @@ It does not count cleared audio and it does not count `timing.output_discarded_f
 
 `timing.first_lead_us` shows the head start of the first chunk after the latest stream start, clear, underrun, long gap, or idle silence.
 It is that chunk's local target time minus the time the player first saw it.
-It subtracts no output delay, so it shows what the server gave.
+It measures lead at the point of observation, before applying any output delay.
 `timing.min_first_lead_us` keeps the smallest first lead since the source started.
 `timing.first_wait_us` shows the time from that first sight to the first scheduling decision.
 The player decides only on a running output, so this wait includes the output's start time.
@@ -698,9 +698,14 @@ While a starting output is full, a silence period waits for room and the player 
 A chunk that arrives then gets a first lead and a first wait that both read low, by up to the output's start time.
 The decision itself is not later for it: no chunk gets a decision before the output runs.
 `timing.max_first_wait_us` keeps the longest first wait since the source started.
-The player drops audio at a start when the first lead is shorter than the first wait plus the backend delay.
-A short first lead points at the server. A long first wait points at the output.
-No test produced a hardware underrun, because no ALSA plugin without hardware underruns.
+The first decision can tell the worker to wait. Later wakes leave the first-wait counter unchanged.
+To diagnose a late start, compare the target time with the time of the actual write decision.
+Include the backend delay and the signal delay of the active graph in that comparison.
+If the frame would reach the output late, the scheduler skips expired frames, up to the entire chunk.
+
+An output underrun can also lose audio the scheduler already submitted.
+In virtual USB captures, the first ramp lost trailing frames even when the scheduler reported zero drops.
+Use an output capture to measure that loss. Physical DAC behavior needs a capture from that device.
 The worker tests put a clock in front of the file capture: a start time, a 48 kHz drain, and a final failure when dry.
 That clock can run fast or slow by a set number of parts per million, for the drift tests.
 For steady drift, the fixture advances playback time in 250 µs steps after the worker handles each tick.
