@@ -39,10 +39,15 @@ pub fn directory() -> PathBuf {
     directory_in(&root.canonicalize().expect("resolve test storage"))
 }
 
-/// Return an absent path where an owner can create its runtime with its required permissions.
-pub fn socket_path() -> PathBuf {
+/// Create an owned, private directory for Unix sockets and prepared owner state.
+pub fn socket_directory() -> PathBuf {
     let root = std::env::var_os("EARPH_TEST_SOCKET_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/var/tmp"));
-    directory_in(&root.canonicalize().expect("resolve short socket storage")).join("r")
+    directory_in(&root.canonicalize().expect("resolve short socket storage"))
+}
+
+/// Return an absent path where an owner can create its runtime with its required permissions.
+pub fn socket_path() -> PathBuf {
+    socket_directory().join("r")
 }

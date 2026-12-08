@@ -169,7 +169,7 @@ fn directory() -> PathBuf {
 }
 
 fn runtime_directory() -> PathBuf {
-    earph_test::socket_path()
+    earph_test::socket_directory()
 }
 
 #[test]

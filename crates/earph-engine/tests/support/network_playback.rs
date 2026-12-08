@@ -328,7 +328,7 @@ fn network_host_configure(configure: impl FnOnce(&Path, &Path)) -> (Host, PathBu
     let directory = directory();
     let (config, capture) = configuration(&directory);
     configure(&config, &capture);
-    let runtime = earph_test::socket_path();
+    let runtime = earph_test::socket_directory();
     assert!(runtime.as_os_str().len() <= 60);
     let mut host = Host::start_at(&config, runtime);
     let mut errors = host.child.stderr.take().unwrap();
