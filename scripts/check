@@ -26,5 +26,6 @@ cargo run --quiet --locked -p earph-harness -- evidence-index-check --catalog do
 cargo run --quiet --locked -p earph-harness -- dependency-check --inventory docs/dependency-lock.json
 cargo run --quiet --locked -p earph-harness -- sbom-check --sbom docs/sbom.json
 if [[ $(uname -s) == Linux ]]; then
+    bash scripts/replay-workspace.test.sh
     scripts/check-room
 fi
