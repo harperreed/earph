@@ -37,11 +37,7 @@ func TestNativeRoomInventoryAndLockedStore(t *testing.T) {
 	if bin == "" {
 		t.Skip("set EARPH_ROOM_TEST_CLI to the built earph binary")
 	}
-	dir, err := os.MkdirTemp("", "room-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
+	dir := roomRuntimeDir(t)
 	conf := filepath.Join(dir, "alsa.conf")
 	if err := os.WriteFile(conf, []byte("ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.room_fixture { type null hint { show on description \"Room fixture output\" } }\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -85,11 +81,7 @@ func TestUnlistedOutputCannotReplaceAnActiveRoom(t *testing.T) {
 	if bin == "" {
 		t.Skip("set EARPH_ROOM_TEST_CLI to the built earph binary")
 	}
-	dir, err := os.MkdirTemp("", "room-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
+	dir := roomRuntimeDir(t)
 	conf := filepath.Join(dir, "alsa.conf")
 	if err := os.WriteFile(conf, []byte("ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.room_fixture { type null hint { show on description \"Private fixture\" } }\n"), 0600); err != nil {
 		t.Fatal(err)

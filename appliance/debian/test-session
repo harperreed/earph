@@ -4,7 +4,10 @@
 set -eu
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-temp=$(mktemp -d)
+if [ -z "${EARPH_TEST_WORK_ROOT:-}" ]; then
+    exec "$here/../../scripts/test-workspace" -- "$0" "$@"
+fi
+temp=$(mktemp -d "$EARPH_TEST_WORK_ROOT/session-XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
 unset DBUS_SESSION_BUS_ADDRESS GNOME_KEYRING_CONTROL XDG_DATA_HOME XDG_CONFIG_HOME
 export HOME="$temp/home" CREDENTIALS_DIRECTORY="$temp/credentials"
@@ -12,7 +15,7 @@ mkdir -m 700 "$HOME" "$CREDENTIALS_DIRECTORY"
 head -c 32 /dev/urandom | base64 > "$CREDENTIALS_DIRECTORY/keyring"
 
 session() {
-    XDG_RUNTIME_DIR=$(mktemp -d "$temp/runtime-XXXXXXXX")
+    XDG_RUNTIME_DIR=$(mktemp -d "$EARPH_TEST_SOCKET_ROOT/keyring-XXXXXXXX")
     export XDG_RUNTIME_DIR
     dbus-run-session -- "$here/start-session" "$@"
 }

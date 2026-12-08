@@ -35,11 +35,7 @@ func nativeDSPTestBinary(t *testing.T) string {
 
 func TestIdleOwnerDSP(t *testing.T) {
 	binary := nativeDSPTestBinary(t)
-	runtime, err := os.MkdirTemp("", "room-dsp-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(runtime)
+	runtime := roomRuntimeDir(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	process := exec.CommandContext(ctx, binary, "owner", "--runtime", runtime)
@@ -48,7 +44,7 @@ func TestIdleOwnerDSP(t *testing.T) {
 	}
 	defer func() { process.Process.Kill(); process.Wait() }()
 	for {
-		_, err = os.Stat(filepath.Join(runtime, "endpoint.json"))
+		_, err := os.Stat(filepath.Join(runtime, "endpoint.json"))
 		if err == nil {
 			break
 		}

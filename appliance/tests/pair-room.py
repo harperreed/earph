@@ -10,8 +10,9 @@ import json
 import os
 import secrets
 import signal
+import sys
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from aiohttp import ClientSession, CookieJar, WSMsgType, web
@@ -26,7 +27,7 @@ PEER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PEER)
 
 
-async def exercise(host, bins, directory):
+async def exercise(host, bins, directory, socket_dir):
     assert bins.is_absolute()
     PEER.provenance_module.provenance()
     credentials = directory / "credentials"
@@ -38,7 +39,7 @@ async def exercise(host, bins, directory):
         XDG_DATA_HOME=str(directory / "data"),
         XDG_CONFIG_HOME=str(directory / "config"),
         XDG_CACHE_HOME=str(directory / "cache"),
-        XDG_RUNTIME_DIR=str(directory / "run"),
+        XDG_RUNTIME_DIR=str(socket_dir / "run"),
         CREDENTIALS_DIRECTORY=str(credentials),
         EARPH_BIN=str(bins / "earph"),
         EARPH_ENGINE=str(bins / "earph-engine"),
@@ -52,7 +53,7 @@ async def exercise(host, bins, directory):
         "ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\n"
         'pcm.room_fixture { type null hint { show on description "Private fixture" } }\n'
     )
-    state = directory / "room"
+    state = socket_dir / "room"
 
     @contextmanager
     def block_settings_save():
@@ -171,15 +172,25 @@ async def exercise(host, bins, directory):
     address = f"{host}:{port}"
 
     async def stop():
-        if receiver is not None and receiver.returncode is None:
-            pid = int((directory / "pid").read_text())
-            os.kill(pid, signal.SIGTERM)
-            await asyncio.wait_for(receiver.wait(), 22)
+        if receiver is None or receiver.returncode is not None:
+            return
+        try:
+            # Startup can fail before the room publishes its PID.
+            with suppress(FileNotFoundError, ProcessLookupError):
+                pid = int((directory / "pid").read_text())
+                os.kill(pid, signal.SIGTERM)
+                await asyncio.wait_for(receiver.wait(), 22)
+        finally:
+            if receiver.returncode is None:
+                with suppress(ProcessLookupError):
+                    receiver.kill()
+                await asyncio.wait_for(receiver.wait(), 5)
 
     try:
         for boot in range(2):
             if boot:
                 await site.stop()
+            (directory / "pid").unlink(missing_ok=True)
             receiver = await asyncio.create_subprocess_exec(
                 "dbus-run-session",
                 "--",
@@ -310,8 +321,10 @@ async def exercise(host, bins, directory):
             "PASS: paired room kept applied gain and mute through reconnect and Join after save failures; a fresh room loaded the saved settings"
         )
     finally:
-        await stop()
-        await runner.cleanup()
+        try:
+            await stop()
+        finally:
+            await runner.cleanup()
 
 
 if __name__ == "__main__":
@@ -322,5 +335,10 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     os.umask(0o077)
-    with tempfile.TemporaryDirectory(prefix="er-") as root:
-        asyncio.run(exercise(args.host, args.bin.resolve(), Path(root)))
+    if "EARPH_TEST_WORK_ROOT" not in os.environ:
+        wrapper = ROOT / "scripts/test-workspace"
+        os.execv(wrapper, [str(wrapper), "--", sys.executable, *sys.argv])
+    # The supervisor reaps surviving session children before it removes these directories.
+    directory = Path(tempfile.mkdtemp(prefix="er-", dir=os.environ["EARPH_TEST_WORK_ROOT"]))
+    socket_dir = Path(tempfile.mkdtemp(prefix="r-", dir=os.environ["EARPH_TEST_SOCKET_ROOT"]))
+    asyncio.run(asyncio.wait_for(exercise(args.host, args.bin.resolve(), directory, socket_dir), 240))

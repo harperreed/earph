@@ -19,11 +19,7 @@ func TestRoomLiveGainAfterSaveFailure(t *testing.T) {
 	if cli == "" {
 		t.Skip("set EARPH_ROOM_TEST_CLI to the built earph binary")
 	}
-	dir, err := os.MkdirTemp("", "room-gain-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
+	dir := roomRuntimeDir(t)
 	alsa := filepath.Join(dir, "alsa.conf")
 	if err := os.WriteFile(alsa, []byte("pcm.room_gain_null { type null }\n"), 0600); err != nil {
 		t.Fatal(err)

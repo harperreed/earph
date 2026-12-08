@@ -31,12 +31,8 @@ func TestLiveSendspinDSP(t *testing.T) {
 		t.Fatal("use a local private IPv4 test interface")
 	}
 	native := nativeDSPTestBinary(t)
-	dir, err := os.MkdirTemp("", "room-live-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
-	runtime := filepath.Join(dir, "rt")
+	dir := t.TempDir()
+	runtime := roomRuntimeDir(t)
 	capture := filepath.Join(dir, "capture.pcm")
 	alsa := filepath.Join(dir, "alsa.conf")
 	endpoint := fmt.Sprintf("room_test_%d", os.Getpid())

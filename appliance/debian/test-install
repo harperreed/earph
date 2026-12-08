@@ -7,8 +7,11 @@ if [[ ${1:-} != --disposable-vm ]] || ! systemd-detect-virt --vm --quiet || [[ $
     exit 2
 fi
 umask 077
-scratch=$(mktemp -d)
+scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/earph-install-XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 state=/var/lib/earph-room
 url=https://localhost:8741
 wait_ready() {

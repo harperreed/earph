@@ -1,10 +1,10 @@
 // ABOUTME: Exercises first-use, DAC selection and saved EQ with a real browser and receiver.
 // ABOUTME: Uses an isolated ALSA endpoint and private state without touching a sound card.
+import "../../scripts/qualification-workspace.mjs";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "../../target/progress-browser/node_modules/playwright/index.mjs";
@@ -14,7 +14,7 @@ if (!binary || !chrome)
   throw Error(
     "usage: node browser.mjs ROOM_BINARY CHROME_BINARY [MOBILE_SCREENSHOT]",
   );
-const dir = await mkdtemp(join(tmpdir(), "earph-web-"));
+const dir = await mkdtemp(join(process.env.EARPH_TEST_SOCKET_ROOT, "web-"));
 const conf = join(dir, "alsa.conf");
 await writeFile(
   conf,
@@ -48,7 +48,12 @@ async function stop() {
   if (service && service.exitCode === null && service.signalCode === null) {
     const done = once(service, "exit");
     service.kill("SIGTERM");
-    await done;
+    const force = setTimeout(() => service.kill("SIGKILL"), 12000);
+    try {
+      await done;
+    } finally {
+      clearTimeout(force);
+    }
   }
 }
 try {
