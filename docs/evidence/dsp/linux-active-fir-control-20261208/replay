@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ABOUTME: Run the FIR playback trial through the real desktop on an isolated Linux display.
-# ABOUTME: Generate local fixtures, keep raw results in a new directory and summarize them.
+# ABOUTME: Check generated fixtures and save timing, owner diagnostics and the waveform summary.
 set -euo pipefail
 umask 077
 if [[ $# != 4 ]]; then
@@ -12,19 +12,20 @@ base="$here/../../desktop/linux-queue-visibility"
 desktop=$(realpath -e "$1")
 engine=$(realpath -e "$2")
 tools=$(realpath -e "$3")
-mkdir -m 700 "$4"
-work=$(realpath "$4")
-observer="$work/observer"
-mkdir "$observer"
-cp "$base"/{observe.py,active_playback.py,private-display} "$observer/"
-(cd "$observer" && sha256sum --check --quiet <<'SHA'
+source "$here/../../../../scripts/replay-workspace.sh"
+replay() {
+    local work=$1 output=$2 observer
+    observer="$work/observer"
+    mkdir "$observer"
+    cp "$base"/{observe.py,active_playback.py,private-display} "$observer/"
+    (cd "$observer" && sha256sum --check --quiet <<'SHA'
 7e1367549f73a074e1be2ac80977f203297ed43a80128ae7fa3e82e528e697ac  observe.py
 c0a925d0dd740b2e1afa15b32a43a566cbfec4a15b555600fb2703009d86b961  active_playback.py
 8725ba03e44301a207be43ba278edb353c73f75101b040a515db2d90d727a1a1  private-display
 SHA
-)
-patch --quiet --batch --forward --fuzz=0 -d "$observer" -p1 < "$here/active-fir.patch"
-ruby - "$observer" <<'RUBY'
+    )
+    patch --quiet --batch --forward --fuzz=0 -d "$observer" -p1 < "$here/active-fir.patch"
+    ruby - "$observer" <<'RUBY'
 def wave(payload, type, bits)
   width = bits / 8 * 2
   'RIFF' + [36 + payload.bytesize].pack('V') + 'WAVEfmt ' +
@@ -39,6 +40,13 @@ File.binwrite(File.join(destination,'source.wav'), wave(payload,1,16))
 taps = [0.5,0.5] + [0.0] * (4094*2) + [0.25,0.25]
 File.binwrite(File.join(destination,'correction.wav'), wave(taps.pack('E*'),3,64))
 RUBY
-QUEUE_ACTIVE_PLAYBACK=1 QUEUE_FRAMEBUFFER=1 bash "$observer/private-display" \
-  "$desktop" "$engine" "$tools" "$work/trial" > "$work/observer.log" 2>&1
-node "$here/summarize.mjs" "$work" "$desktop" "$engine" > "$work/summary.json"
+    QUEUE_ACTIVE_PLAYBACK=1 QUEUE_FRAMEBUFFER=1 bash "$observer/private-display" \
+      "$desktop" "$engine" "$tools" "$work/trial" > "$output/observer.log" 2>&1
+    node "$here/summarize.mjs" "$work" "$desktop" "$engine" > "$work/summary.pending"
+    if [[ $work != "$output" ]]; then
+        mkdir "$output/trial"
+        mv -- "$work"/trial/*.{json,log} "$output/trial/"
+    fi
+    mv -- "$work/summary.pending" "$output/summary.json"
+}
+run_replay "$(realpath -m "$4")" replay
