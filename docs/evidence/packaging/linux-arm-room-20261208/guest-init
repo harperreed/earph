@@ -1,0 +1,22 @@
+#!/bin/sh
+# ABOUTME: Boot the ephemeral ARM64 package test guest.
+# ABOUTME: Run the probe as the Room account and report its exit code.
+set -eu
+b=/bin/busybox
+$b mount -t proc proc /proc
+$b mount -t sysfs sysfs /sys
+$b mount -t devtmpfs devtmpfs /dev
+$b mount -t tmpfs -o mode=1777 tmpfs /tmp
+$b mkdir -p /tmp/tester
+$b chown 1000:1000 /tmp/tester /home/tester
+$b chmod 700 /tmp/tester
+$b ip link set lo up
+export PATH=/usr/lib/earph-room:/usr/bin:/bin
+export GOMAXPROCS=2 HOME=/home/tester XDG_RUNTIME_DIR=/tmp/tester ALSA_CONFIG_PATH=/etc/alsa.conf
+echo EARPH_ARM_GUEST_START
+$b uname -mrs
+set +e
+$b su -s /bin/sh earph-room -c /probe
+status=$?
+echo EARPH_ARM_GUEST_EXIT=$status
+$b poweroff -f

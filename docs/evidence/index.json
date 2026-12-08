@@ -995,6 +995,10 @@
       {
         "record": "docs/evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
+        "scope": "scoped"
       }
     ],
     "SRC-03": [
@@ -1109,6 +1113,10 @@
       {
         "record": "docs/evidence/network/queue-authority-replay-20261128/queue-authority-events.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
+        "scope": "scoped"
       }
     ],
     "SRC-06": [
@@ -3025,6 +3033,10 @@
       {
         "record": "docs/evidence/packaging/linux-pairing-preview-20261128/installation-matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/linux-arm-room-20261208/package-check.json",
+        "scope": "scoped"
       }
     ],
     "REL-04": [
@@ -4291,6 +4303,10 @@
       {
         "record": "docs/evidence/packaging/linux-pairing-preview-20261128/installation-matrix.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/packaging/linux-arm-room-20261208/package-check.json",
+        "scope": "scoped"
       }
     ],
     "PLAY-08": [],
@@ -4595,6 +4611,10 @@
       {
         "record": "docs/evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json",
         "scope": "complete"
+      },
+      {
+        "record": "docs/evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
+        "scope": "scoped"
       }
     ],
     "AC-17": [

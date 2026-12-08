@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# ABOUTME: Rebuild the disposable ARM64 guest from the release and Debian packages.
+# ABOUTME: Boot without a network adapter and save a fresh serial receipt.
+set -euo pipefail
+umask 022
+if [[ $# != 5 ]]; then
+    echo "usage: replay ROOM.deb RUNTIME_DEB_DIR KERNEL.deb BUSYBOX_STATIC.deb NEW_OUTPUT_DIR" >&2
+    exit 2
+fi
+evidence=$(dirname "$(realpath "$0")")
+room=$(realpath "$1")
+runtime=$(realpath "$2")
+kernel=$(realpath "$3")
+busybox=$(realpath "$4")
+output=$(realpath -m "$5")
+printf '%s  %s\n' 1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309 "$room" | sha256sum -c -
+mkdir -m 700 "$output"
+guest="$output/root"
+mkdir -p "$guest"/{bin,etc,dev,home/tester,proc,sys,run,tmp,usr/lib} "$output"/{kernel,busybox}
+ln -s usr/lib "$guest/lib"
+for package in "$runtime"/lib{asound2-data_,asound2t64_,c6_,gcc-s1_}*.deb "$room"; do
+    dpkg-deb -x "$package" "$guest"
+done
+dpkg-deb -x "$kernel" "$output/kernel"
+dpkg-deb -x "$busybox" "$output/busybox"
+install -m 755 "$output/busybox/usr/bin/busybox" "$guest/bin/"
+ln -s busybox "$guest/bin/sh"
+printf '%s\n' 'root:x:0:0:root:/root:/bin/sh' 'earph-room:x:1000:1000:Room:/home/tester:/bin/sh' > "$guest/etc/passwd"
+printf '%s\n' 'root:x:0:' 'earph-room:x:1000:' > "$guest/etc/group"
+install -m 644 "$evidence/alsa.conf" "$guest/etc/"
+install -m 755 "$evidence/guest-init" "$guest/init"
+chmod 755 "$guest" "$guest/etc"
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$guest/probe" "$evidence/probe.go"
+(cd "$guest" && find . -print0 | cpio --quiet --null -o -H newc --owner=0:0 | gzip -1 > "$output/initramfs.gz")
+nice -n 15 timeout -k 5s 180s "${QEMU:-qemu-system-aarch64}" -nodefaults -no-user-config \
+    -machine virt -accel tcg -cpu cortex-a72 -smp 2 -m 512M -no-reboot \
+    -display none -serial stdio -monitor none -nic none -kernel "$output/kernel"/boot/vmlinuz-* \
+    -initrd "$output/initramfs.gz" -append 'console=ttyAMA0 rdinit=/init panic=0 loglevel=3 nokaslr' \
+    > "$output/serial.txt" 2>&1
+grep -F 'EARPH_ARM_GUEST_EXIT=0' "$output/serial.txt"

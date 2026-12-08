@@ -1,0 +1,10 @@
+EARPH_ARM_GUEST_START
+Linux 6.12.117+deb13-arm64 aarch64
+2026/12/08 05:03:39 Earph Room listening on 127.0.0.1:8741
+ROOM_HTTPS homepage=200 anonymous=401 signed_in=200 virtual_output=room_capture uid=1000
+2026/12/08 05:03:41 Earph Room listening on 127.0.0.1:8741
+ROOM_RESTART saved_session=200
+ARM_OWNER idle=true quit=0
+ARM_PCM frames=48000 nonzero_stereo=48000 opposite_channels=48000 sha256=013fd9ad4cca7a2654739e94c056b9090d876cd6db30a44f9f52ced5da3ede46
+EARPH_ARM_GUEST_EXIT=0
+[    7.550430] reboot: Power down

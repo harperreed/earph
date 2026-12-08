@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-08",
+  "evidence_id": "released-arm-room-package-20261208",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "package": {
+    "name": "earph-room",
+    "version": "0.1.0-1",
+    "architecture": "arm64",
+    "sha256": "1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309"
+  },
+  "scope_description": "Boot the published receiver, CLI and owner in an unprivileged ARM Linux process. Reopen the receiver with its saved cookie and compare one second of virtual ALSA playback.",
+  "environment": {
+    "kernel": "Linux 6.12.117+deb13-arm64",
+    "cpu_model": "QEMU Cortex-A72",
+    "backend": "ALSA file and null",
+    "network": "guest loopback"
+  },
+  "command": "replay ROOM.deb RUNTIME_DEB_DIR KERNEL.deb BUSYBOX_STATIC.deb NEW_OUTPUT_DIR",
+  "observed": {
+    "anonymous_room_status": 401,
+    "authenticated_room_status": 200,
+    "room_status_after_restart": 200,
+    "output_id": "room_capture",
+    "playback_frames": 48000,
+    "opposite_channel_frames": 48000,
+    "pcm_sha256": "013fd9ad4cca7a2654739e94c056b9090d876cd6db30a44f9f52ced5da3ede46",
+    "guest_exit": 0
+  },
+  "artifacts": {
+    "serial.txt": "39635cd49bc6cbe0a59b84add9cba97d8a271a38b16fa743f98a31be9a44d4b9",
+    "replay-serial.txt": "36f9090504f0250120136fd0656c29e9ca8c5c6a4542b641516888e6048d8c17",
+    "replay": "6189014aaf28c60a787212f97383de90dabd86ed6c5c39a2e666a62f0c941b7c",
+    "guest-init": "9ac68aeae33b0f9a785e2ba944c900f32228b3e4ba07893d275514d91e577d6f",
+    "probe.go": "00f088b6ce2ec44f8981e02dc8224d85527deb0f28eabbe8350414ef8941db02",
+    "alsa.conf": "b1a919a6dfcb8f1508d5888815e5c66c967e8d93d189988295a93fc9de3d6b0f"
+  },
+  "limits": "Published Debian release tested on an emulated processor. This boot used BusyBox and a file output. Physical Raspberry Pi, keyring, systemd install, wireless streaming and current development builds are outside this record."
+}
