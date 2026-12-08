@@ -194,6 +194,66 @@ fn held_successor_keeps_the_active_pcm_playing_and_joins_the_exact_samples_after
 
 #[cfg(target_os = "linux")]
 #[test]
+fn live_local_gain_retires_the_previous_settings_on_the_host() {
+    let (mut initial, queue) = tests::local_source_fixture(2);
+    initial.snapshot.software_gain_zero = false;
+    initial.snapshot.software_gain_db = 0.0;
+    initial.snapshot.gain_ramp_frames = 0;
+    let mut quieter = initial.clone();
+    quieter.snapshot.software_gain_db = -6.0206;
+    let previous = sendspin_tests::track_settings(&mut initial);
+
+    let queue = queue.snapshot();
+    for entry in &queue.entries {
+        let mut wav = std::fs::read(&entry.path).unwrap();
+        for sample in wav[44..].as_chunks_mut::<2>().0 {
+            sample.copy_from_slice(&8192_i16.to_le_bytes());
+        }
+        std::fs::write(&entry.path, wav).unwrap();
+    }
+    let capture = Path::new(&queue.entries[0].path).with_file_name("output.pcm");
+    let pool = Decoders::new().unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut held = pool.open(1, impulse(), initial.snapshot.epochs, cancel.clone());
+    until(|| held.ready().unwrap());
+    let mut worker = Worker::with_decoders(64, Some(pool));
+    worker.view.lock().unwrap().publish(queue.clone());
+    worker
+        .send(Action::Start {
+            settings: initial,
+            entries: queue.entries,
+            cancel,
+        })
+        .unwrap();
+    until(|| {
+        let (_, observation) = worker.progress.take()?;
+        (observation.pcm()?.submitted_frames == 65).then_some(())
+    });
+    worker.send(Action::Settings(quieter)).unwrap();
+    until(|| (worker.queued.load(Ordering::Acquire) == 0).then_some(()));
+    drop(held);
+    until(|| match worker.events.try_recv().ok()? {
+        Event::Completed { observation, .. } => {
+            Some(assert_eq!(observation.pcm().unwrap().submitted_frames, 130))
+        }
+        Event::Failed { error, .. } => panic!("local playback failed: {error}"),
+        _ => None,
+    });
+
+    let expected = [8192_i16, 4096]
+        .map(|sample| sample.to_le_bytes().repeat(65 * 2))
+        .concat();
+    assert_eq!(std::fs::read(capture).unwrap(), expected);
+    assert!(
+        previous.upgrade().is_some(),
+        "playback destroyed the previous settings before host reclamation"
+    );
+    worker.reclaim_settings();
+    assert!(previous.upgrade().is_none());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn real_pcm_worker_stops_and_shuts_down_with_a_stalled_retired_file() {
     let pool = Decoders::new().unwrap();
     let (mut settings, queue) = tests::local_source_fixture(2);

@@ -1305,11 +1305,12 @@ impl Playback {
     }
     fn begin_settings(
         &mut self,
-        settings: Settings,
+        mut settings: Settings,
         events: &SyncSender<Event>,
+        returned: &SyncSender<Settings>,
     ) -> Result<(), EngineError> {
         if self.cancelled_stream_source() {
-            return Ok(());
+            return self.retire_settings(settings, returned);
         }
         if self.phase == RenderPhase::Reconfiguring {
             if self.epochs() != settings.snapshot.epochs {
@@ -1331,7 +1332,8 @@ impl Playback {
                 {
                     return self.begin_reposition(settings, None, events, true);
                 }
-                self.settings = settings;
+                std::mem::swap(&mut self.settings, &mut settings);
+                self.retire_settings(settings, returned)?;
                 if self.settings.playing && !self.settings.snapshot.muted {
                     self.output.resume_held_output()?;
                     self.retained_pause = false;
@@ -1351,7 +1353,8 @@ impl Playback {
             if !was_muted && settings.snapshot.muted {
                 self.begin_reposition(settings, None, events, true)
             } else {
-                self.settings = settings;
+                std::mem::swap(&mut self.settings, &mut settings);
+                self.retire_settings(settings, returned)?;
                 self.set_gain()
             }
         } else if settings.snapshot.muted
@@ -1360,8 +1363,20 @@ impl Playback {
         {
             self.begin_reposition(settings, None, events, true)
         } else {
-            Ok(())
+            self.retire_settings(settings, returned)
         }
+    }
+    fn retire_settings(
+        &mut self,
+        settings: Settings,
+        returned: &SyncSender<Settings>,
+    ) -> Result<(), EngineError> {
+        if let Err(undelivered) = returned.try_send(settings) {
+            let _ = self.output.stop();
+            drop(undelivered);
+            return Err(FAILED);
+        }
+        Ok(())
     }
     fn set_gain(&mut self) -> Result<(), EngineError> {
         let zero = self.settings.snapshot.software_gain_zero;
@@ -3809,7 +3824,7 @@ fn run(
                         current.apply_settings(settings, &events)
                     } else if let Some(current) = playback.as_mut().and_then(ActiveSource::pcm_mut)
                     {
-                        current.begin_settings(settings, &events)
+                        current.begin_settings(settings, &events, &return_settings)
                     } else if let Some(ActiveSource::Sendspin(current)) = playback.as_mut() {
                         current.apply_settings(settings, &return_settings)
                     } else if let Some(preparing) = &mut network_preparation {
@@ -4276,7 +4291,8 @@ pub(crate) mod tests {
             settings: Settings,
             events: &SyncSender<Event>,
         ) -> Result<(), EngineError> {
-            self.begin_settings(settings, events)?;
+            let (returned, _retired) = mpsc::sync_channel(1);
+            self.begin_settings(settings, events, &returned)?;
             self.wait_for_seek(events)
         }
     }
