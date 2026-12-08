@@ -476,17 +476,19 @@ def run(config, options):
             peer.end()
         (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
 
-    deadline = time.monotonic() + total + 30
-    recorder = ""
-    while "exit " not in recorder:
-        if time.monotonic() > deadline:
+    wait_for_recorder(out, total + 30)
+    return analyze(out)
+
+
+def wait_for_recorder(out, timeout):
+    status = out / "rec-exit"
+    deadline = time.monotonic() + timeout
+    while not status.is_file():
+        if time.monotonic() >= deadline:
             raise Failure(1, "the recorder did not finish. Inspect %s." % (out / "run.txt"))
         time.sleep(0.5)
-        if (out / "run.txt").exists():
-            recorder = (out / "run.txt").read_text()
-    if "exit 0" not in recorder:
+    if status.read_bytes() != b"0\n":
         raise Failure(4, "the recorder failed or lost frames. Inspect %s." % (out / "run.txt"))
-    return analyze(out)
 
 
 def sent_frames(streamed):

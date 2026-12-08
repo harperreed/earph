@@ -89,9 +89,7 @@ def record(options):
         playback = state.get("playback") or {}
         trace[name] = {k: state.get(k) for k in ("transport", "muted", "software_gain_zero", "output_consented", "error")}
         trace[name].update({k: playback.get(k) for k in ("source_position_frames", "submitted_frames", "consumed_frames", "consumption_basis")})
-    def finished():
-        log = directory / "run.txt"
-        return log.exists() and "exit " in log.read_text()
+    recorder_status = directory / "rec-exit"
     recording = False
     player = None
     with (directory / "engine.log").open("w") as log:
@@ -156,12 +154,12 @@ def record(options):
                 player.wait(timeout=8)
             (directory / "trace.json").write_text(json.dumps(trace, indent=2) + "\n")
             if recording:
-                wait("recorder exit", finished, duration + 6)
+                wait("recorder exit", recorder_status.is_file, duration + 6)
                 wait("idle route", lambda: "output_clients 0" in properties())
     report = (directory / "run.txt").read_text()
     lines = report.splitlines()
     streams = [line for line in lines if line.startswith(("input:", "output:"))]
-    if ("exit 0" not in lines or "overruns_delta 0" not in lines or "max_output_clients_seen 2" not in lines or len(streams) != 2
+    if (recorder_status.read_bytes() != b"0\n" or "overruns_delta 0" not in lines or "max_output_clients_seen 2" not in lines or len(streams) != 2
             or any("gaps 0 overlaps 0" not in line for line in streams)):
         raise RuntimeError("The independent recorder did not capture continuously.")
     print(json.dumps(trace))

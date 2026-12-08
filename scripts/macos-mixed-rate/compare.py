@@ -14,11 +14,19 @@ from loopback_analysis import read_wav
 
 
 def capture(directory):
-    report = (directory / "run.txt").read_text()
-    callbacks = [line for line in report.splitlines() if line.startswith(("input:", "output:"))]
+    if (directory / "rec-exit.tmp").exists():
+        raise ValueError("The recorder is still running.")
+    lines = (directory / "run.txt").read_text().splitlines()
+    callbacks = [line for line in lines if line.startswith(("input:", "output:"))]
     if len(callbacks) != 2 or any("gaps 0 overlaps 0" not in line for line in callbacks):
         raise ValueError("Recorder timestamps contain a gap or overlap.")
-    if not {"exit 0", "overruns_delta 0", "max_output_clients_seen 2"} <= set(report.splitlines()):
+    try:
+        succeeded = (directory / "rec-exit").read_bytes() == b"0\n"
+    except FileNotFoundError:
+        # Older recording jobs appended their exit status to the recorder log.
+        last_exit = next((line for line in reversed(lines) if line.startswith("exit ")), None)
+        succeeded = last_exit == "exit 0"
+    if not succeeded or not {"overruns_delta 0", "max_output_clients_seen 2"} <= set(lines):
         raise ValueError("Recorder failed or overran.")
     rate, samples = read_wav(directory / "capture.wav")
     if rate != 48000:

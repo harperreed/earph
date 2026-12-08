@@ -3,6 +3,7 @@
 import contextlib
 import io
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,42 @@ class LoopbackCapture(unittest.TestCase):
         self.assertEqual(capture.server_send_ahead_us(declared), 170_000)
         declared = {"min_buffer_ms": 0, "required_lead_time_ms": 0, "output_delay_ms": 0}
         self.assertEqual(capture.server_send_ahead_us(declared), 50_000)
+
+    def test_recorder_failure_overrides_success_text(self):
+        job = pathlib.Path(__file__).with_name("rec-job.sh")
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            recorder = out / "recorder"
+            recorder.write_text("#!/bin/sh\necho 'previous device check: exit 0'\nexit 23\n")
+            recorder.chmod(0o700)
+            result = subprocess.run(["bash", job, out, "1", recorder])
+            self.assertEqual(result.returncode, 23)
+            self.assertEqual((out / "rec-exit").read_bytes(), b"23\n")
+            self.assertIn("previous device check: exit 0", (out / "run.txt").read_text())
+            with self.assertRaises(capture.Failure) as failed:
+                capture.wait_for_recorder(out, 0)
+            self.assertEqual(failed.exception.status, 4)
+
+    def test_recorder_log_cannot_finish_a_running_job(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            (out / "run.txt").write_text("exit 0\n")
+            with self.assertRaises(capture.Failure) as waiting:
+                capture.wait_for_recorder(out, 0)
+            self.assertEqual(waiting.exception.status, 1)
+            job = pathlib.Path(__file__).with_name("rec-job.sh")
+            recorder = out / "recorder"
+            (out / "rec-exit").write_text("23\n")
+            recorder.write_text(
+                "#!/bin/sh\n"
+                'test ! -e "$(dirname "$3")/rec-exit" || exit 17\n'
+                'test -f "$(dirname "$3")/rec-exit.tmp" || exit 18\n'
+                "echo 'previous device check: exit 23'\n"
+            )
+            recorder.chmod(0o700)
+            subprocess.run(["bash", job, out, "1", recorder], check=True)
+            capture.wait_for_recorder(out, 0)
+            self.assertEqual((out / "rec-exit").read_bytes(), b"0\n")
 
     def test_usage_errors_exit_with_status_2_and_show_the_usage(self):
         for arguments in ([], ["bogus", "--root", "/"], ["--bogus"], ["run", "--root", "/"], ["analyze", "name"]):
