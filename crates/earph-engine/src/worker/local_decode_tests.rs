@@ -194,6 +194,28 @@ fn held_successor_keeps_the_active_pcm_playing_and_joins_the_exact_samples_after
 
 #[cfg(target_os = "linux")]
 #[test]
+fn playback_fixtures_are_removed_after_a_test_thread_returns_or_panics() {
+    let parent = tempfile::tempdir().unwrap();
+    let sibling = parent.path().join("keep");
+    std::fs::write(&sibling, b"untouched").unwrap();
+    for fail in [false, true] {
+        thread::scope(|scope| {
+            let result = scope
+                .spawn(|| {
+                    let path = crate::fixture_dir::fixture_dir_in(parent.path());
+                    std::fs::write(path.join("capture.pcm"), [0; 16]).unwrap();
+                    assert!(!fail, "exercise cleanup during unwinding");
+                })
+                .join();
+            assert_eq!(result.is_err(), fail);
+        });
+        assert_eq!(std::fs::read_dir(parent.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read(&sibling).unwrap(), b"untouched");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn live_local_gain_retires_the_previous_settings_on_the_host() {
     let (mut initial, queue) = tests::local_source_fixture(2);
     initial.snapshot.software_gain_zero = false;

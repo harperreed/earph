@@ -6,6 +6,9 @@
 mod alsa_fixture;
 pub mod assets;
 mod build_provenance;
+#[cfg(all(test, target_os = "linux"))]
+#[path = "../tests/support/fixture_dir.rs"]
+mod fixture_dir;
 pub use build_provenance::build_provenance;
 mod devices;
 pub use devices::measured::command as review_capture;

@@ -34,6 +34,7 @@ futures-lite = "=2.6.1"
 zbus = "=5.19.0"
 
 [dev-dependencies]
+tempfile = "=3.27.0"
 snow = { version = "=0.10.0", default-features = false, features = ["use-curve25519", "use-chacha20poly1305", "use-sha2", "use-getrandom"] }
 earph-harness = { path = "../earph-harness" }
 rustix = { version = "=1.1.6", features = ["pipe"] }

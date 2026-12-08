@@ -328,14 +328,7 @@ fn network_host_configure(configure: impl FnOnce(&Path, &Path)) -> (Host, PathBu
     let directory = directory();
     let (config, capture) = configuration(&directory);
     configure(&config, &capture);
-    let runtime = PathBuf::from(std::env::var_os("HOME").unwrap()).join(format!(
-        ".en-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let runtime = fixture_dir::fixture_dir_in(Path::new(&std::env::var_os("HOME").unwrap()));
     assert!(runtime.as_os_str().len() <= 60);
     let mut host = Host::start_at(&config, runtime);
     let mut errors = host.child.stderr.take().unwrap();

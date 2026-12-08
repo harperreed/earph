@@ -1246,6 +1246,7 @@ dependencies = [
  "sha2 0.11.1",
  "signal-hook",
  "snow",
+ "tempfile",
  "tokio",
  "tokio-tungstenite",
  "zbus",

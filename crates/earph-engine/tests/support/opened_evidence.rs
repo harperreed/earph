@@ -19,7 +19,7 @@ fn opened_evidence_requires_current_negotiation_and_reloads_without_output() {
     let source = dir.join("fixture.wav");
     wave(&source, 0, 8199);
     let (config, capture) = configuration(&dir);
-    let runtime = support::runtime();
+    let runtime = runtime_directory();
     let text = fs::read_to_string(&config).unwrap();
     let hinted = text.replace(
         "format raw",
@@ -169,7 +169,7 @@ fn exercised_evidence_requires_healthy_native_progress_and_survives_restart() {
     let expected = wave(&source, 0, 32_768);
     let (config, capture) = configuration(&dir);
     let gate = CaptureGate::new(&capture);
-    let runtime = support::runtime();
+    let runtime = runtime_directory();
     let mut host = Host::start_at(&config, runtime.clone());
     let ctl = &host.controller;
     select_fixed(ctl);

@@ -3,9 +3,10 @@
 #![cfg(target_os = "linux")]
 #[path = "support/alsa_fixture.rs"]
 mod alsa_fixture;
+#[path = "support/fixture_dir.rs"]
+mod fixture_dir;
 #[path = "support/graphs.rs"]
 mod graph_fixtures;
-mod support;
 use serde_json::{Value, json};
 use std::{
     cell::Cell,
@@ -13,7 +14,7 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime},
 };
 
 #[path = "support/exact_profile_output.rs"]
@@ -37,6 +38,8 @@ impl Controller {
         format!("acceptance-{}-{next}", std::process::id())
     }
     fn send(&self, document: &Value) -> Value {
+        let mut input = serde_json::to_vec(document).unwrap();
+        input.push(b'\n');
         let mut child = Command::new(env!("CARGO_BIN_EXE_earph-engine"))
             .args(["request", "--runtime"])
             .arg(&self.runtime)
@@ -45,10 +48,9 @@ impl Controller {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        let mut input = serde_json::to_vec(document).unwrap();
-        input.push(b'\n');
-        child.stdin.take().unwrap().write_all(&input).unwrap();
+        let written = child.stdin.take().unwrap().write_all(&input);
         let output = child.wait_with_output().unwrap();
+        written.unwrap();
         assert!(
             !output.stdout.is_empty(),
             "client returned no reply: {}",
@@ -121,10 +123,11 @@ struct Host {
 }
 impl Host {
     fn start(config: &Path) -> Self {
-        Self::start_at(config, support::runtime())
+        Self::start_at(config, runtime_directory())
     }
     fn start_at(config: &Path, runtime: PathBuf) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_earph-engine"))
+        let endpoint = capture_endpoint(config.parent().unwrap());
+        let child = Command::new(env!("CARGO_BIN_EXE_earph-engine"))
             .args(["owner", "--runtime"])
             .arg(&runtime)
             .env("ALSA_CONFIG_PATH", config)
@@ -133,23 +136,24 @@ impl Host {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
+        let mut host = Self {
+            child,
+            stderr_log: None,
+            controller: Controller {
+                runtime,
+                endpoint,
+                next: Cell::new(0),
+            },
+        };
         let mut line = String::new();
-        BufReader::new(child.stdout.take().unwrap())
+        BufReader::new(host.child.stdout.take().unwrap())
             .read_line(&mut line)
             .unwrap();
         assert_eq!(
             serde_json::from_str::<Value>(&line).unwrap()["status"],
             "owner"
         );
-        Self {
-            child,
-            stderr_log: None,
-            controller: Controller {
-                runtime,
-                endpoint: capture_endpoint(config.parent().unwrap()),
-                next: Cell::new(0),
-            },
-        }
+        host
     }
 }
 impl Drop for Host {
@@ -163,19 +167,33 @@ impl Drop for Host {
 }
 
 fn directory() -> PathBuf {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/service-playback")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&path).unwrap();
-    path
+    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/service-playback");
+    fs::create_dir_all(&base).unwrap();
+    fixture_dir::fixture_dir_in(&base)
 }
+
+fn runtime_directory() -> PathBuf {
+    fixture_dir::fixture_dir_in(Path::new("/tmp"))
+}
+
+#[test]
+fn playback_fixtures_and_owner_are_released_on_unwind() {
+    let (send, receive) = std::sync::mpsc::channel();
+    let test = std::thread::spawn(move || {
+        let directory = directory();
+        let (config, _) = configuration(&directory);
+        let host = Host::start(&config);
+        send.send((directory, host.controller.runtime.clone(), host.child.id()))
+            .unwrap();
+        std::panic::resume_unwind(Box::new(()));
+    });
+    assert!(test.join().is_err());
+    let (directory, runtime, pid) = receive.recv().unwrap();
+    for path in [directory, runtime, PathBuf::from(format!("/proc/{pid}"))] {
+        assert!(!path.try_exists().unwrap(), "test left {}", path.display());
+    }
+}
+
 fn wave(path: &Path, start: usize, frames: usize) -> Vec<u8> {
     let mut samples: Vec<u8> = Vec::new();
     for index in start * 2..(start + frames) * 2 {
@@ -1289,16 +1307,15 @@ fn executable_profile_application_stays_muted_and_renders_exact_saved_intent() {
         .controller
         .apply(json!({"method":"owner.shutdown"}));
     assert!(after_update_restart.child.wait().unwrap().success());
-    fs::write(directory.join("profile-application-receipts.json"), serde_json::to_vec_pretty(&json!({
-        "save":saved_receipt,"prepare":prepared_receipt,"apply":applied,"configured_state":state,
-        "denied_unmute":unmute,"denied_live_update":live_update,"restored_state":restored,
-        "reconsent_before_update":reconsent,"before_update":before_update,
-        "stopped_update":updated,"after_update":after_update,
-        "persisted_update":checkpoint,"recovered_update":recovered_update,
-    })).unwrap()).unwrap();
     eprintln!(
         "{}",
-        json!({"profile_application_artifacts":directory,"runtime":host.controller.runtime})
+        json!({"profile_application_receipts":{
+            "save":saved_receipt,"prepare":prepared_receipt,"apply":applied,"configured_state":state,
+            "denied_unmute":unmute,"denied_live_update":live_update,"restored_state":restored,
+            "reconsent_before_update":reconsent,"before_update":before_update,
+            "stopped_update":updated,"after_update":after_update,
+            "persisted_update":checkpoint,"recovered_update":recovered_update,
+        }})
     );
 }
 
@@ -2086,7 +2103,7 @@ fn executable_paused_graph_swap_publishes_the_installed_observation() {
 
 #[test]
 fn executable_restore_keeps_enough_revision_capacity_for_a_complete_startup() {
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    use std::os::unix::fs::PermissionsExt;
     let directory = directory();
     let source = directory.join("revision-source.wav");
     let original = wave(&source, 0, 513);
@@ -2100,8 +2117,7 @@ fn executable_restore_keeps_enough_revision_capacity_for_a_complete_startup() {
         serde_json::from_slice(&fs::read(seed.controller.runtime.join("queue.json")).unwrap())
             .unwrap();
     for (revision, restored_revision) in [(u64::MAX - 1, 0), (u64::MAX - 64, u64::MAX - 64)] {
-        let runtime = support::runtime();
-        fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
+        let runtime = runtime_directory();
         let mut candidate = checkpoint.clone();
         candidate.revision = revision;
         let path = runtime.join("queue.json");

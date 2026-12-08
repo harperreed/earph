@@ -4653,23 +4653,10 @@ pub(crate) mod tests {
     }
     #[cfg(target_os = "linux")]
     pub(crate) fn owned_silence_waves(tracks: usize) -> Vec<std::path::PathBuf> {
-        use std::{
-            fs,
-            time::{SystemTime, UNIX_EPOCH},
-        };
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/terminal-drain")
-            .join(format!(
-                "{}-{}-{}",
-                std::process::id(),
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-        fs::create_dir_all(&path).unwrap();
+        use std::fs;
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/terminal-drain");
+        fs::create_dir_all(&base).unwrap();
+        let path = crate::fixture_dir::fixture_dir_in(&base);
         let mut bytes = Vec::new();
         bytes.extend(b"RIFF");
         bytes.extend(296_u32.to_le_bytes());
