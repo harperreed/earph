@@ -6,6 +6,7 @@ import argparse
 import ctypes
 import ipaddress
 import json
+import math
 import os
 import pathlib
 import queue
@@ -320,12 +321,24 @@ def server_send_ahead_us(declared):
     return (lead_ms + declared["output_delay_ms"]) * 1000
 
 
+def recording_seconds(options, gap_seconds, cut):
+    """Allow time for each preamble and for scheduled audio to finish before recording stops."""
+    starts = options.streams if options.transition == "end" else 1
+    drains = 1 if cut else options.streams
+    preambles = starts * options.preamble_frames / RATE
+    scheduled_lead = drains * max(0, options.lead_us or 0) / 1_000_000
+    return math.ceil(8 + options.streams * (options.seconds + gap_seconds + 1.5)
+        + preambles + scheduled_lead + 4)
+
+
 def run(config, options):
     name = options.name
     if not SAFE_PATH.match(name) or "/" in name:
         raise Failure(2, "the run name may hold letters, digits, dot, dash, and underscore only")
     if options.streams < 1 or options.seconds < 3 or options.idle_seconds < 0:
         raise Failure(2, "--streams must be at least 1, --seconds at least 3, and --idle-seconds at least 0")
+    if options.preamble_frames < 0:
+        raise Failure(2, "--preamble-frames must be at least 0")
     if not config.record.exists():
         raise Failure(3, "no pairing record. Run: loopback_capture.py --root FOLDER setup")
     loopcheck = options.loopcheck or os.environ.get("LOOPCHECK")
@@ -368,7 +381,7 @@ def run(config, options):
     cut = options.transition == "clear" and options.idle_seconds == 0
     gap_seconds = options.idle_seconds + 1 if same_stream else 1.5
     # The recorder runs from before the player starts until after the last audio.
-    total = 8 + options.streams * (options.seconds + gap_seconds + 1.5) + 4
+    total = recording_seconds(options, gap_seconds, cut)
     limit = total + 60
     record = {"name": name, "rate": RATE, "timebase": clock["timebase"], "clock": clock,
         "options": {"streams": options.streams, "seconds": options.seconds, "transition": options.transition,
@@ -378,7 +391,7 @@ def run(config, options):
     peer = player = None
     try:
         subprocess.run([tmux, "-L", options.tmux_socket, "send-keys", "-t", options.tmux_session,
-            "/bin/bash %s %s %d %s" % (job, out, int(total + 0.999), loopcheck), "Enter"], check=True)
+            "/bin/bash %s %s %d %s" % (job, out, total, loopcheck), "Enter"], check=True)
         deadline = time.monotonic() + 10
         while not (out / "rec-started").exists():
             if time.monotonic() > deadline:
@@ -444,7 +457,7 @@ def run(config, options):
                 segment["status"].append(snapshot(config, started_us))
                 time.sleep(max(0, ends - time.monotonic()))
                 continue
-            segment.update(sent_frames(peer.expect("streamed", options.seconds + 20)))
+            segment.update(sent_frames(peer.expect("streamed", max(0, ends - time.monotonic()) + 20)))
             # The last chunk left the peer one head start before its audio is due.
             time.sleep(lead_us / 1e6 + 0.5)
             segment["status"].append(snapshot(config, started_us))

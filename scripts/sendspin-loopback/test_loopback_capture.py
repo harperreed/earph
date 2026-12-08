@@ -1,5 +1,6 @@
 # ABOUTME: Tests the parts of the Sendspin loopback capture driver that need no Mac: head start, usage, and refusals.
 # ABOUTME: Runs on any machine with Python 3.9 or later: python3 -m unittest test_loopback_capture.py
+from argparse import Namespace
 import contextlib
 import io
 import pathlib
@@ -87,6 +88,28 @@ class LoopbackCapture(unittest.TestCase):
             status, errors = run("--root", directory, "analyze", "absent")
             self.assertEqual(status, 3)
             self.assertIn("run.json", errors)
+
+    def test_recorder_covers_preambles_and_send_ahead_for_each_transition(self):
+        for mode, gap_seconds, cut, expected in (
+            ("end", 1.5, False, 300), ("clear", 1, True, 119),
+            ("clear", 2, False, 242), ("gap", 2, False, 242),
+        ):
+            with self.subTest(mode=mode, cut=cut):
+                options = Namespace(streams=3, seconds=3, transition=mode,
+                    preamble_frames=30 * capture.RATE, lead_us=60_000_000)
+                self.assertEqual(capture.recording_seconds(options, gap_seconds, cut), expected)
+
+    def test_recorder_rounds_a_fractional_second_up(self):
+        options = Namespace(streams=1, seconds=3, transition="end",
+            preamble_frames=1, lead_us=None)
+        self.assertEqual(capture.recording_seconds(options, 1.5, False), 19)
+
+    def test_negative_preamble_is_refused_before_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            status, error = run("--root", directory, "--earph", sys.executable,
+                "--helper", sys.executable, "run", "negative", "--preamble-frames", "-1")
+            self.assertEqual(status, 2)
+            self.assertIn("--preamble-frames", error)
 
 
 if __name__ == "__main__":
