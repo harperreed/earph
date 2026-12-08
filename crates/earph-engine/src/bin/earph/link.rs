@@ -275,9 +275,14 @@ impl Link {
         }
         Ok(document["receipt"].take())
     }
-    pub fn query(&mut self, payload: Value) -> Outcome<Value> {
+    pub fn query_receipt(&mut self, payload: Value) -> Outcome<Value> {
         let envelope = self.envelope(None, None, None, payload);
-        let mut receipt = self.exchange(&envelope)?;
+        self.exchange(&envelope)
+    }
+    pub fn query(&mut self, payload: Value) -> Outcome<Value> {
+        Self::query_value(self.query_receipt(payload)?)
+    }
+    pub fn query_value(mut receipt: Value) -> Outcome<Value> {
         accepted_or_applied(&receipt, "query")?;
         Ok(receipt["result"]["value"].take())
     }

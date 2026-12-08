@@ -85,13 +85,42 @@ fn idle(state: &Value) -> bool {
         )
 }
 pub fn queue(link: &mut Link) -> Outcome<Vec<Value>> {
+    read_queue(|offset| {
+        link.query_receipt(json!({"method":"queue.get","offset":offset,"limit":64}))
+    })
+}
+
+fn read_queue(mut fetch: impl FnMut(usize) -> Outcome<Value>) -> Outcome<Vec<Value>> {
     let mut entries = Vec::new();
+    let mut previous_rejected_offset = usize::MAX;
     loop {
-        let page =
-            link.query(json!({"method": "queue.get", "offset": entries.len(), "limit": 64}))?;
+        let offset = entries.len();
+        let mut receipt = fetch(offset)?;
+        if offset > 0
+            && offset < previous_rejected_offset
+            && receipt["status"] == "rejected"
+            && receipt["error"]["code"] == "ASSET_INVALID"
+        {
+            let first = fetch(0)?;
+            // Only restart when a fresh page proves removals invalidated this offset.
+            // Successively smaller offsets bound retries during concurrent edits.
+            if first["status"] == "applied"
+                && first["result"]["value"]["total"]
+                    .as_u64()
+                    .is_some_and(|total| total < offset as u64)
+            {
+                previous_rejected_offset = offset;
+                entries.clear();
+                receipt = first;
+            }
+        }
+        let page = Link::query_value(receipt)?;
         match page["entries"].as_array() {
             Some(more) if !more.is_empty() => entries.extend(more.iter().cloned()),
             _ => return Ok(entries),
+        }
+        if page["total"] == entries.len() {
+            return Ok(entries);
         }
     }
 }
@@ -389,13 +418,13 @@ fn play(
         }),
         Some(session),
     )?;
-    let prepared = link.wait(
+    let session_epoch = link.wait(
         Duration::from_secs(30),
         "the first file to prepare",
         |link| {
             let state = link.state()?;
             if interrupted.load(Ordering::Relaxed) {
-                return Ok(Some(false));
+                return Ok(Some(Value::Null));
             }
             if state["session_id"] != session {
                 return Err(Failure::playback(
@@ -414,16 +443,16 @@ fn play(
                 dsd["source_entry_id"] == first && dsd["source_epochs"] == state["epochs"];
             let ready = state["transport"] == "playing"
                 || state["transport"] == "buffering" && (pcm_ready || dsd_ready);
-            Ok(ready.then_some(true))
+            Ok(ready.then(|| state["epochs"]["session"].clone()))
         },
     )?;
-    if prepared && link.state()?["muted"] == true {
+    if !session_epoch.is_null() && link.state()?["muted"] == true {
         link.mutate(
             json!({"method": "mute.set", "muted": false}),
             Target::Exact(session),
         )?;
     }
-    follow(link, session, interrupted)
+    follow(link, session, &session_epoch, interrupted)
 }
 
 /// Prints the output and the volume, with a hint when that volume is hard to hear.
@@ -492,7 +521,12 @@ fn failed(link: &mut Link, state: &Value, start_receipt: Option<&Value>) -> Fail
 }
 
 /// Prints progress until this session ends, fails, or the user interrupts it.
-fn follow(link: &mut Link, session: &str, interrupted: &AtomicBool) -> Outcome<u8> {
+fn follow(
+    link: &mut Link,
+    session: &str,
+    session_epoch: &Value,
+    interrupted: &AtomicBool,
+) -> Outcome<u8> {
     // The Engine learns each file's length when it prepares that file.
     let mut queued = Vec::new();
     let terminal = std::io::stdout().is_terminal();
@@ -539,7 +573,7 @@ fn follow(link: &mut Link, session: &str, interrupted: &AtomicBool) -> Outcome<u
                 println!("{line}");
             }
             shown = (state["active_entry_id"].clone(), state["transport"].clone());
-        } else if state["session_id"].is_null() {
+        } else if state["session_id"].is_null() && state["epochs"]["session"] == *session_epoch {
             // The Engine keeps the final position, which shows whether the last file reached its end.
             // A failed session keeps its identity, so a cleared session ended without a fault.
             let last = queue(link)?.pop().unwrap_or_default();
@@ -570,6 +604,61 @@ mod replacement_tests {
     fn test_owner() -> (Link, std::path::PathBuf) {
         let runtime = earph_test::socket_path();
         (Link::open(&runtime, true).unwrap(), runtime)
+    }
+
+    #[test]
+    fn queue_read_survives_removal_after_a_page() {
+        let (mut link, runtime) = test_owner();
+        for count in [1, 65] {
+            let mut actor = SetupRevision::from_state(&link.state().unwrap()).unwrap();
+            let album = runtime.join(format!("album-{count}"));
+            std::fs::create_dir(&album).unwrap();
+            for n in 0..count {
+                std::fs::write(album.join(format!("track{n}.wav")), []).unwrap();
+            }
+            actor
+                .apply(
+                    &mut link,
+                    json!({"method":"queue.append_directory","path":album}),
+                    None,
+                )
+                .unwrap();
+            let entries = queue(&mut link).unwrap();
+            assert_eq!(entries.len(), count);
+            if count == 65 {
+                // The owner refuses a genuinely invalid offset even while the queue is stable.
+                let failure = read_queue(|offset| {
+                    let requested = if offset == 0 { 0 } else { count + 1 };
+                    link.query_receipt(json!({"method":"queue.get","offset":requested,"limit":64}))
+                })
+                .unwrap_err();
+                assert!(failure.message.contains("ASSET_INVALID"));
+            }
+            let mut removed = false;
+            let observed = read_queue(|offset| {
+                let receipt =
+                    link.query_receipt(json!({"method":"queue.get","offset":offset,"limit":64}))?;
+                if !removed {
+                    for entry in entries.iter().take(2) {
+                        actor.apply(
+                            &mut link,
+                            json!({"method":"queue.remove","id":entry["id"]}),
+                            None,
+                        )?;
+                    }
+                    removed = true;
+                }
+                Ok(receipt)
+            })
+            .unwrap();
+            if count == 1 {
+                assert_eq!(observed, entries);
+            } else {
+                assert_eq!(observed, entries[2..]);
+            }
+        }
+        link.close().unwrap();
+        std::fs::remove_dir_all(runtime).unwrap();
     }
 
     #[test]
