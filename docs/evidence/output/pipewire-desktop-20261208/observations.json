@@ -1,0 +1,238 @@
+{
+  "date_utc": "2026-12-08T03:18:09.531Z",
+  "source_commit": "c6176490e2e9c07be4eb9e70ac3b97d545b5b3f5",
+  "binaries": {
+    "engine_sha256": "ea3a9cae7ac1c95f3d1d5d2d13b68507cb56f8f36600cea225ef5ff087d60acd",
+    "cli_sha256": "16e9f8c1207d5dd3ad6b442438461fea5d291ca8a3fd6b279a2b608c3e3fe38e"
+  },
+  "desktop": {
+    "driver": "snd_hda_intel",
+    "card": "HDA Intel PCH",
+    "pcm": "ALC700 Analog",
+    "factory": "api.alsa.pcm.sink",
+    "direct_endpoint": "hw:1,0",
+    "system_endpoint": "pipewire",
+    "server": "Linked with libpipewire 1.6.2",
+    "policy": "Linked with libwireplumber 0.5.13"
+  },
+  "clock_before": {
+    "clock.rate": 48000,
+    "clock.allowed-rates": "[ 48000 ]",
+    "clock.quantum": 1024,
+    "clock.min-quantum": 32,
+    "clock.max-quantum": 2048,
+    "clock.force-quantum": 0,
+    "clock.force-rate": 0
+  },
+  "initial_pcm": "closed",
+  "observations": {
+    "shared_48000": {
+      "driver_clock_hz": 48000,
+      "driver_quantum_frames": 512,
+      "driver_state": "running",
+      "clients": {
+        "peer": {
+          "state": "running",
+          "active_links_to_physical_sink": 2,
+          "format": [
+            {
+              "format": "S16LE",
+              "rate": 48000,
+              "channels": 2
+            }
+          ]
+        },
+        "earph": {
+          "state": "running",
+          "active_links_to_physical_sink": 2,
+          "format": [
+            {
+              "format": "S16LE",
+              "rate": 48000,
+              "channels": 2
+            }
+          ]
+        }
+      },
+      "peer_file_byte_offsets": [
+        43052,
+        49196
+      ],
+      "session": "shared",
+      "earph_submitted_frames": [
+        8576,
+        10240
+      ],
+      "client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "device_format": null,
+      "preservation": "unverified",
+      "alsa_active": {
+        "access": "MMAP_INTERLEAVED",
+        "format": "S32_LE",
+        "subformat": "STD",
+        "channels": "2",
+        "rate": "48000 (48000/1)",
+        "period_size": "1024",
+        "buffer_size": "32768"
+      }
+    },
+    "shared_44100": {
+      "driver_clock_hz": 44100,
+      "driver_quantum_frames": 256,
+      "driver_state": "running",
+      "clients": {
+        "peer": {
+          "state": "running",
+          "active_links_to_physical_sink": 2,
+          "format": [
+            {
+              "format": "S16LE",
+              "rate": 48000,
+              "channels": 2
+            }
+          ]
+        },
+        "earph": {
+          "state": "running",
+          "active_links_to_physical_sink": 2,
+          "format": [
+            {
+              "format": "S16LE",
+              "rate": 48000,
+              "channels": 2
+            }
+          ]
+        }
+      },
+      "peer_file_byte_offsets": [
+        76100,
+        82788
+      ],
+      "session": "shared",
+      "earph_submitted_frames": [
+        16640,
+        18304
+      ],
+      "client_format": {
+        "bytes_per_frame": 4,
+        "channels": 2,
+        "interleaved": true,
+        "representation": "signed16",
+        "sample_rate_hz": 48000
+      },
+      "device_format": null,
+      "preservation": "unverified",
+      "alsa_active": {
+        "access": "MMAP_INTERLEAVED",
+        "format": "S32_LE",
+        "subformat": "STD",
+        "channels": "2",
+        "rate": "44100 (44100/1)",
+        "period_size": "1024",
+        "buffer_size": "32768"
+      }
+    },
+    "peer_after_direct_refusal": {
+      "driver_clock_hz": 44100,
+      "driver_quantum_frames": 1024,
+      "driver_state": "running",
+      "clients": {
+        "peer": {
+          "state": "running",
+          "active_links_to_physical_sink": 2,
+          "format": [
+            {
+              "format": "S16LE",
+              "rate": 48000,
+              "channels": 2
+            }
+          ]
+        }
+      },
+      "peer_file_byte_offsets": [
+        136284,
+        140744
+      ],
+      "alsa_active": {
+        "access": "MMAP_INTERLEAVED",
+        "format": "S32_LE",
+        "subformat": "STD",
+        "channels": "2",
+        "rate": "44100 (44100/1)",
+        "period_size": "1024",
+        "buffer_size": "32768"
+      }
+    }
+  },
+  "fixture": {
+    "format": "stereo 48000 Hz S16LE PCM WAV",
+    "frames": 2880000,
+    "nonzero_payload_bytes": 0,
+    "sha256": "92369fd1d9420602d066e79cec9b717752999222eaf0f1324151df7528c81492",
+    "both_clients_read_same_file": true
+  },
+  "owner_id_verified": true,
+  "build": {
+    "commit": "c6176490e2e9c07be4eb9e70ac3b97d545b5b3f5",
+    "source_dirty": false
+  },
+  "signal_path": {
+    "backend_client_format": {
+      "bytes_per_frame": 4,
+      "channels": 2,
+      "interleaved": true,
+      "representation": "signed16",
+      "sample_rate_hz": 48000
+    },
+    "backend_device_format": null,
+    "preservation": "unverified",
+    "unknown_segments": [
+      "upstream_processing",
+      "output_route_internals",
+      "dac_internals"
+    ]
+  },
+  "direct": {
+    "same_pcm_held_by_original_pipewire_before_and_after": true,
+    "state": "failed",
+    "muted": true,
+    "errno": 16,
+    "error": {
+      "code": "DEVICE_UNAVAILABLE",
+      "message": "This audio output is busy. Use the shared output or choose another device."
+    },
+    "cli_status": [
+      "output   hw:1,0  not approved",
+      "state    failed    position unknown  -40.0 dB  muted",
+      "error    DEVICE_UNAVAILABLE"
+    ]
+  },
+  "continuity": {
+    "original_pipewire_and_wireplumber_proc_start_times_unchanged": true,
+    "original_earph_and_peer_proc_start_times_unchanged": true
+  },
+  "owner_exit": 0,
+  "outcome": "pass",
+  "clock_restored": {
+    "clock.rate": 48000,
+    "clock.allowed-rates": "[ 48000 ]",
+    "clock.quantum": 1024,
+    "clock.min-quantum": 32,
+    "clock.max-quantum": 2048,
+    "clock.force-quantum": 0,
+    "clock.force-rate": 0
+  },
+  "cleanup": {
+    "owned_processes_gone": true,
+    "sink_volume_mute_and_default_equal": true,
+    "desktop_service_process_lifetimes_unchanged": true,
+    "playback_streams_remaining": 0,
+    "guard_samples": 44
+  }
+}

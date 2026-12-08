@@ -27,9 +27,6 @@
     "OUT-01": [
       "physical_setup"
     ],
-    "OUT-02": [
-      "physical_setup"
-    ],
     "OUT-03": [
       "physical_setup"
     ],
@@ -1218,6 +1215,10 @@
       {
         "record": "docs/evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-desktop-20261208/linux-route-test.json",
+        "scope": "complete"
       }
     ],
     "OUT-03": [
@@ -4680,6 +4681,10 @@
       {
         "record": "docs/evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/output/pipewire-desktop-20261208/linux-route-test.json",
+        "scope": "complete"
       }
     ],
     "AC-23": [

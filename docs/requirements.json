@@ -726,15 +726,16 @@
       "depends_on": [
         "OUT-01"
       ],
-      "implementation_status": "in_progress",
-      "verification_status": "partial",
+      "implementation_status": "implemented",
+      "verification_status": "pass",
       "evidence": [
         "alsa-spike.md",
         "evidence/alsa/host-system.json",
         "evidence/alsa/matrix.json",
         "evidence/output/backend-20261124/linux-route-test.json",
         "evidence/output/pipewire-linux-20261126/linux-route-test.json",
-        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json"
+        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
+        "evidence/output/pipewire-desktop-20261208/linux-route-test.json"
       ]
     },
     {
@@ -2729,11 +2730,12 @@
       "evidence_required": [
         "linux-route-test.json"
       ],
-      "status": "partial",
+      "status": "pass",
       "evidence": [
         "evidence/output/backend-20261124/linux-route-test.json",
         "evidence/output/pipewire-linux-20261126/linux-route-test.json",
-        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json"
+        "evidence/output/pipewire-owned-usb-20261128/linux-route-test.json",
+        "evidence/output/pipewire-desktop-20261208/linux-route-test.json"
       ],
       "requirement_ids": [
         "OUT-02"

@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "evidence_id": "linux-built-in-analog-shared-output-20261208",
+  "status": "pass",
+  "requirement_ids": [
+    "OUT-02"
+  ],
+  "acceptance_ids": [
+    "AC-22"
+  ],
+  "commit": "c6176490e2e9c07be4eb9e70ac3b97d545b5b3f5",
+  "build_id": "ea3a9cae7ac1c95f3d1d5d2d13b68507cb56f8f36600cea225ef5ff087d60acd",
+  "dependency_lock_sha256": "181ed18f0ab2f93e274f359f5759131fd660ddaefeff4fe5513a621c3328870b",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "os_version": "26.04.1 LTS",
+    "architecture": "x86_64",
+    "kernel": "7.0.0-44-generic",
+    "backend": "Earph ALSA system route through the desktop PipeWire ALSA plugin",
+    "backend_version": "PipeWire 1.6.2, WirePlumber 0.5.13",
+    "device_identity": "HDA Intel PCH, ALC700 Analog stereo playback, card 1 device 0",
+    "firmware_or_driver": "snd_hda_intel",
+    "physical_output": true,
+    "measurement_boundary": "PipeWire driver clock, active stereo links, client progress and kernel PCM ownership and format. Both clients read digital silence. No acoustic or electrical capture."
+  },
+  "fixture_sha256": "92369fd1d9420602d066e79cec9b717752999222eaf0f1324151df7528c81492",
+  "graph_sha256": null,
+  "harness_version": "measure.mjs (SHA-256 in artifacts), Node.js v26.13.1",
+  "command": [
+    "With approval to change the idle desktop clock, use a fresh private working directory. Set BIN to the absolute directory containing the recorded earph-engine and earph binaries. Set MEASURE to the absolute path of measure.mjs.",
+    "mkdir -p .scratch/physical-shared-dec7 .scratch/ma-double-skip",
+    "printf '%s\\n' \"$BIN\" > .scratch/ma-double-skip/current-directory",
+    "node \"$MEASURE\"",
+    "jq -se 'length == 1 and (.[0] | .outcome == \"pass\" and .owner_exit == 0 and (.clock_before == .clock_restored) and (.restore_conflict | not) and (.continuity | all(.[]; . == true)) and (.cleanup | .owned_processes_gone and .sink_volume_mute_and_default_equal and .desktop_service_process_lifetimes_unchanged and .playback_streams_remaining == 0))' .scratch/physical-shared-dec7/run-*/result.json"
+  ],
+  "procedure": [
+    "The operator checks the default analog sink, closed PCM and absence of other playback. It compares the sink settings, default and clock metadata during the run.",
+    "It starts a private Earph owner and pw-play. Both open the same 60-second zero-valued WAV. It starts Earph on the ALSA pipewire endpoint with private software gain.",
+    "It identifies clients by process, checks active stereo links to the physical sink, and reads the running pw-top driver row. It compares Earph submitted frames and peer WAV file offsets over each sample window.",
+    "It sets clock.force-rate to 44100 and repeats on the same live session. It reads the signal path, stops only the private Earph session, and checks that PipeWire owns the running kernel playback substream.",
+    "Earph then selects hw:1,0 and requests direct playback. The operator reads the retained receipt and CLI status, confirms continued peer progress, exits the private owner, ends the peer, and restores the original clock setting."
+  ],
+  "started_at": "2026-12-08T03:18:09.531Z",
+  "finished_at": "2026-12-08T03:18:12.015Z",
+  "timestamp_source": "The operator recorded the start. The observation file write after cleanup supplies the finish.",
+  "expected_result": "The same Earph session and peer advance on the physical sink at both driver rates. Earph reports shared-route uncertainties, explains the busy direct output, and leaves desktop services and the peer running.",
+  "observed_result": {
+    "graph_rates_hz": [
+      48000,
+      44100
+    ],
+    "kernel_pcm_rates_hz": [
+      48000,
+      44100
+    ],
+    "source_and_client_rate_hz": 48000,
+    "signal_path_device_format": null,
+    "shared_preservation": "unverified",
+    "direct_errno": 16,
+    "direct_error": "DEVICE_UNAVAILABLE",
+    "peer_advanced_after_refusal": true,
+    "original_service_lifetimes_continuous": true,
+    "owner_exit": 0,
+    "clock_settings_restored": true,
+    "default_sink_and_volume_verified": true,
+    "playback_streams_after_cleanup": 0
+  },
+  "artifacts": [
+    {
+      "path": "observations.json",
+      "bytes": 6202,
+      "sha256": "9e622cffeacc403a28d850529b24d640e5400ebc7844ceb5d002131479f44626"
+    },
+    {
+      "path": "measure.mjs",
+      "bytes": 14673,
+      "sha256": "7ed358710cb3968144ea4fa71824f6c893ef809f74313a669d8a9e25c5204c67"
+    }
+  ],
+  "limitations": [
+    "This qualification applies to the named built-in analog device and desktop configuration. It measures concurrent delivery to the running kernel PCM with silent input.",
+    "Earph did not configure a DSP graph. The owner identified upstream processing, output route internals and DAC internals as unknown."
+  ],
+  "reviewer": null
+}
