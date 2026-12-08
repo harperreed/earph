@@ -21,8 +21,9 @@ await writeFile(
   'ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.room_fixture { type null hint { show on description "Room fixture output" } }\n',
 );
 let service, browser;
-async function start() {
-  service = spawn(binary, ["serve", "-state", dir, "-listen", "127.0.0.1:0"], {
+async function start(port = "0") {
+  const address = "127.0.0.1:" + port;
+  service = spawn(binary, ["serve", "-state", dir, "-listen", address], {
     env: {
       ...process.env,
       HOME: dir,
@@ -36,8 +37,8 @@ async function start() {
   let log = "";
   service.stderr.on("data", (data) => (log += data));
   for (let i = 0; i < 200; i++) {
-    const port = log.match(/listening on 127\.0\.0\.1:(\d+)/)?.[1];
-    if (port) return "https://127.0.0.1:" + port;
+    const boundPort = log.match(/listening on 127\.0\.0\.1:(\d+)/)?.[1];
+    if (boundPort) return "https://127.0.0.1:" + boundPort;
     if (service.exitCode !== null) break;
     await delay(50);
   }
@@ -119,6 +120,45 @@ try {
   await phone.reload();
   await phone.waitForSelector("#controls:visible");
   assert.equal(await phone.evaluate(() => location.hash), "");
+  async function restartDuringSettingsRead(client, openControls) {
+    const failed = client.waitForEvent("requestfailed", {
+      predicate: (request) => request.url() === url + "/api/room",
+      timeout: 8000,
+    });
+    await client.route(
+      "**/api/room",
+      async (route) => {
+        await stop();
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await Promise.all([openControls(), failed]);
+    await start(new URL(url).port);
+    await client.locator("#controls").waitFor({
+      state: "visible",
+      timeout: 8000,
+    });
+    assert.equal(await client.locator("#presets").inputValue(), "Evening");
+  }
+
+  await restartDuringSettingsRead(phone, () => phone.reload());
+  const signedOut = await browser.newPage({ ignoreHTTPSErrors: true });
+  let settingsReads = 0, loginAttempts = 0;
+  signedOut.on("request", (request) => {
+    if (request.url() === url + "/api/room") settingsReads++;
+    if (request.url() === url + "/api/login") loginAttempts++;
+  });
+  await signedOut.goto(url);
+  await signedOut.locator("#access").waitFor({ state: "visible" });
+  await delay(1800);
+  assert.equal(settingsReads, 1);
+  await signedOut.getByLabel("Access key", { exact: true }).fill(key);
+  await restartDuringSettingsRead(signedOut, () =>
+    signedOut.getByRole("button", { name: "Open room", exact: true }).click(),
+  );
+  assert.equal(loginAttempts, 1);
+  console.log("PASS settings recovery after restart with an existing session and after login");
   console.log(
     "PASS phone and desktop HTTPS controls, sole ALSA output, saved EQ and authenticated restart",
   );

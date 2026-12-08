@@ -256,10 +256,11 @@ async function poll() {
   } catch (err) {
     say(err.message);
   }
-  if (!el("controls").hidden) refreshTimer = setTimeout(poll, 1500);
+  if (el("access").hidden) refreshTimer = setTimeout(poll, 1500);
 }
 action("login", "submit", async () => {
   await api("login", { key: el("key").value.trim() });
+  show("access", false);
   el("key").value = "";
   await poll();
 });
