@@ -45,6 +45,11 @@ Regenerate its guilloche art with `scripts/generate-site-art site/art`.
 
 Use Rust 1.98.1, selected in `mise.toml`.
 Run `scripts/check` for formatting, lint, tests, traceability, and dependency checks.
+The check runs in a private directory under the worktree's ignored `target/tmp`.
+Use `scripts/test-workspace -- COMMAND [ARGS...]` for ad hoc tests and fault injection.
+Run `scripts/clean-test-artifacts` to see build sizes and abandoned test directories.
+See [test storage and cleanup](docs/test-storage.md) for retention, limits and recovery.
+
 On a shared desktop, `scripts/check --skip-installer-interruptions` excludes the two installer process-kill sweeps.
 The lossless fixture tests require FFmpeg.
 

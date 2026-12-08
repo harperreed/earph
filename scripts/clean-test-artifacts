@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+# ABOUTME: Report worktree build sizes and identify abandoned test workspaces.
+# ABOUTME: Reclaim only inactive workspaces bearing this checkout's ownership record.
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+from test_workspace import REPO, configured_base, inspect_run
+
+
+def worktrees():
+    report = subprocess.check_output(["git", "-C", REPO, "worktree", "list", "--porcelain", "-z"])
+    return [Path(os.fsdecode(field[9:])) for field in report.split(b"\0") if field.startswith(b"worktree ")]
+
+
+def report():
+    parser = argparse.ArgumentParser(description=__doc__ or "List test workspaces and worktree build sizes.")
+    parser.add_argument("--delete", action="store_true", help="remove stale, owned test workspaces")
+    parser.add_argument("--no-sizes", action="store_true", help="skip measuring worktree build directories")
+    args = parser.parse_args()
+    repos = worktrees()
+    bases = {}
+    absent = 0
+    for repo in repos:
+        if not repo.is_dir():
+            absent += 1
+            continue
+        target = repo / "target"
+        if not args.no_sizes:
+            if target.is_symlink():
+                print(f"target symlink (skipped)\t{target}")
+            elif target.is_dir():
+                du = subprocess.run(["du", "-skx", target], capture_output=True, text=True)
+                size = du.stdout.split(maxsplit=1)
+                if size and size[0].isdigit():
+                    qualifier = "at least " if du.returncode else ""
+                    print(f"target {qualifier}{int(size[0]) / 1024**2:.2f} GiB ({size[0]} KiB)\t{target}")
+                if du.returncode:
+                    print(du.stderr.rstrip(), file=sys.stderr)
+            else:
+                print(f"no target\t{target}")
+        bases.setdefault(configured_base(repo), set()).add(repo.resolve())
+    if absent:
+        print(f"{absent} registered worktree paths absent")
+    for base, owners in bases.items():
+        if not base.is_dir() or base.is_symlink():
+            continue
+        for path in sorted(base.iterdir()):
+            state = "unmanaged"
+            if path.name.startswith("earph-run-"):
+                for repo in owners:
+                    try:
+                        state = inspect_run(path, repo, args.delete)
+                    except FileNotFoundError:
+                        state = "finished during scan"
+                    if state != "unmanaged":
+                        break
+            print(f"{state}\t{path}")
+    for parent in (Path("/tmp"), Path("/var/tmp")):
+        for path in sorted(parent.iterdir()):
+            if path.name.startswith(("er-", "earph-", "ep-", "es-")):
+                try:
+                    if path.lstat().st_uid == os.getuid():
+                        print(f"system temp (report only)\t{path}")
+                except FileNotFoundError:
+                    continue
+
+
+if __name__ == "__main__":
+    try:
+        report()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"clean-test-artifacts: {error}")

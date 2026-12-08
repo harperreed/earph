@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# ABOUTME: Run a verification command in owned, disk-backed temporary storage.
+# ABOUTME: Preserve the command's exit code and reap its children on cancellation.
+import sys
+sys.dont_write_bytecode = True
+from test_workspace import supervise
+
+if len(sys.argv) < 3 or sys.argv[1] != "--":
+    sys.exit("usage: scripts/test-workspace -- COMMAND [ARGS...]")
+try:
+    sys.exit(supervise(sys.argv[2:]))
+except (OSError, ValueError, RuntimeError) as error:
+    sys.exit(f"test-workspace: {error}")

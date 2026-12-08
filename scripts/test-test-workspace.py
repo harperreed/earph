@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+# ABOUTME: Exercise the test supervisor and cleanup command with real files and child processes.
+# ABOUTME: Check that a failed or interrupted run leaves its neighbors intact.
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+SCRIPTS = Path(__file__).resolve().parent
+REPO = SCRIPTS.parent
+
+
+class WorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        base = REPO / "target/tmp"
+        base.mkdir(parents=True, exist_ok=True)
+        owner = tempfile.TemporaryDirectory(dir=base)
+        self.addCleanup(owner.cleanup)
+        self.base = Path(owner.name)
+        self.env = {**os.environ, "EARPH_TEST_TMP_BASE": str(self.base)}
+        self.record = self.base / "observed"
+        self.cmd = [SCRIPTS / "test-workspace", "--", sys.executable, "-c"]
+
+    def test_failure_and_signal_reap_child_and_remove_only_run_files(self):
+        sentinel = self.base / "keep"
+        sentinel.write_text("retained")
+        record = """
+import os, sys, subprocess, tempfile, pathlib, json, time
+p = pathlib.Path(tempfile.mkdtemp(prefix='er-'))
+(p / 'trace').write_bytes(b'x' * 10000)
+child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])
+pathlib.Path(sys.argv[1]).write_text(json.dumps([str(p),child.pid,os.environ['EARPH_TEST_SOCKET_ROOT']]))
+if sys.argv[2] == 'wait': time.sleep(300)
+sys.exit(12)
+"""
+        for mode in ("fail", "wait"):
+            proc = subprocess.Popen(self.cmd + [record, self.record, mode], env=self.env)
+            try:
+                for _ in range(500):
+                    if self.record.exists() or proc.poll() is not None:
+                        break
+                    time.sleep(.01)
+                if mode == "wait":
+                    proc.terminate()
+                self.assertEqual(proc.wait(10), 143 if mode == "wait" else 12)
+                raw, pid, short = json.loads(self.record.read_text())
+                self.assertTrue(Path(raw).is_relative_to(self.base))
+                self.assertFalse(Path(raw).exists())
+                self.assertFalse(Path(short).exists())
+                if sys.platform.startswith("linux"):
+                    self.assertFalse(Path(f"/proc/{pid}").exists())
+                self.record.unlink()
+                self.assertEqual(list(self.base.iterdir()), [sentinel])
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+
+    def test_cleaner_ignores_unregistered_paths_and_active_leases(self):
+        sentinel = self.base / "earph-run-unmanaged"
+        sentinel.mkdir()
+        (sentinel / "receipt").touch()
+        (self.base / "earph-run-link").symlink_to(sentinel, target_is_directory=True)
+        args = [SCRIPTS / "clean-test-artifacts", "--no-sizes"]
+        child = """
+import os,pathlib,subprocess,sys
+root=pathlib.Path(os.environ['EARPH_TEST_WORK_ROOT'])
+subprocess.run(sys.argv[1:]+['--delete'],check=True)
+assert root.is_dir()
+"""
+        subprocess.run(self.cmd + [child, *args], env=self.env, check=True)
+        self.assertTrue((sentinel / "receipt").is_file())
+
+    def test_supervisor_preserves_a_replaced_short_directory(self):
+        script = """
+import os, pathlib, sys
+p = pathlib.Path(os.environ['EARPH_TEST_SOCKET_ROOT'])
+p.rename(str(p) + '.moved')
+p.mkdir(mode=0o700)
+(p / 'receipt').touch()
+pathlib.Path(sys.argv[1]).write_text(str(p))
+"""
+        proc = subprocess.run(self.cmd + [script, self.record], env=self.env, capture_output=True)
+        short = Path(self.record.read_text())
+        moved = short.with_name(short.name + ".moved")
+        try:
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertTrue((short / "receipt").is_file())
+        finally:
+            # Both directories were created for this test. Restore the recorded identity for recovery.
+            if (short / "receipt").exists():
+                (short / "receipt").unlink()
+                short.rmdir()
+            moved.rename(short)
+            subprocess.run([SCRIPTS / "clean-test-artifacts", "--no-sizes", "--delete"],
+                           env=self.env, check=True, stdout=subprocess.PIPE)
+            if short.exists():
+                short.rmdir()
+
+    def test_ram_backed_base_refuses_to_launch(self):
+        shm = Path("/dev/shm")
+        if not sys.platform.startswith("linux") or not shm.is_dir():
+            self.skipTest("requires Linux shared memory")
+        with tempfile.TemporaryDirectory(dir=shm) as base:
+            result = subprocess.run(self.cmd + ["raise AssertionError('unexpected launch')"],
+                                    env={**self.env, "EARPH_TEST_TMP_BASE": base},
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("disk-backed", result.stderr)
+            self.assertEqual(list(Path(base).iterdir()), [])
+
+    def test_dry_run_preserves_stale_lease_delete_reclaims_it(self):
+        create = """
+import os,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from test_workspace import Run
+r=Run(Path(sys.argv[2]),Path(sys.argv[3]))
+r.create()
+Path(sys.argv[4]).write_text(str(r.path))
+os._exit(0)
+"""
+        subprocess.run([sys.executable, "-B", "-c", create, SCRIPTS, REPO, self.base, self.record], check=True)
+        stale = Path(self.record.read_text())
+        clean = [SCRIPTS / "clean-test-artifacts", "--no-sizes"]
+        report = subprocess.check_output(clean, env=self.env, text=True)
+        self.assertIn(str(stale), report)
+        self.assertTrue(stale.exists())
+        subprocess.run(clean + ["--delete"], env=self.env, check=True)
+        self.assertFalse(stale.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
