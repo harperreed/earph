@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "evidence_id": "linux-arm-room-systemd-dec8",
+  "date_utc": "2026-12-08",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-50"
+  ],
+  "release_package_sha256": "1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309",
+  "local_package_sha256": "ad440125080781c42ac5f2347de11342ad0b2b6c9aec3daacdfa0bb1c0183a55",
+  "local_runtime_source": "725819fb5359f1a46c2f142f55102af5f2e08ac3",
+  "base_image_sha512": "c30b658bb3ed9268dba72d2c7004f9b64795d019f1c56c903ce7aade9ed9c054775400380d232ff5b45e7240e64b5553a8d126c9bfd6dcea9c5773e623119c56",
+  "kernel": "6.12.118+deb13-arm64",
+  "guest": "Debian 13 arm64, emulated Cortex-A72, systemd, local ISO repository, no external network",
+  "runs": [
+    {
+      "run": "clean-install",
+      "package_sha256": "1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309",
+      "base_image": "debian-13-nocloud-arm64.qcow2",
+      "new_install_observed": true,
+      "serial_sha256": "773c91a69773bd89c50310dccd18d261faa70815170815b284df62052a23bad4",
+      "setup_exit": 0,
+      "post_reboot_exit": 0,
+      "qemu_exit": 0
+    },
+    {
+      "run": "current-install",
+      "package_sha256": "ad440125080781c42ac5f2347de11342ad0b2b6c9aec3daacdfa0bb1c0183a55",
+      "base_image": "debian-13-nocloud-arm64.qcow2",
+      "new_install_observed": true,
+      "serial_sha256": "c277753eb5204dc324fcadecaf9b9c14886e39065ddeacb65d5992273f8b03ce",
+      "setup_exit": 0,
+      "post_reboot_exit": 0,
+      "qemu_exit": 0
+    },
+    {
+      "run": "auto-transcript",
+      "package_sha256": "1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309",
+      "base_image": "provisioned.qcow2",
+      "new_install_observed": false,
+      "serial_sha256": "c5a33468d5f705d190e63de2814381e68281e08ab672a6cf894b3963c96d65e1",
+      "setup_exit": 0,
+      "post_reboot_exit": 0,
+      "qemu_exit": 0
+    },
+    {
+      "run": "public-operator",
+      "package_sha256": "1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309",
+      "base_image": "provisioned.qcow2",
+      "new_install_observed": false,
+      "serial_sha256": "fd08978288d51232af8be4b99c80f14ef8cbc09c184345cd8975e484f6dfa35c",
+      "setup_exit": 0,
+      "post_reboot_exit": 0,
+      "qemu_exit": 0
+    }
+  ],
+  "observations": [
+    "The package enabled earph-room.service. Its process ran under the installed earph-room account.",
+    "One authenticated session survived service restart. A separate session survived guest reboot. Anonymous reads returned 401 and authenticated reads returned 200.",
+    "A changed Linux boot ID confirmed the reboot. The certificate, encrypted boot credential and pairing-identity hashes matched across reboot."
+  ],
+  "scope_limits": [
+    "This tests Debian in a virtual machine. Physical Raspberry Pi, network audio, signing, upgrade with migration, and rollback are outside this record.",
+    "The released and locally rebuilt packages share a Debian version. Archive digests distinguish the artifacts.",
+    "An earlier provisioning attempt installed the package but failed to retain the complete test-stage transcript. The two clean tests listed here did retain it."
+  ],
+  "check_boot_sha256": "b1ef4679cf2dfda4d64242da6a76d0c5c0e23c1d99c16018f2b0deaa37ced72e",
+  "install_test_sha256": "0b3e315b48e91644799abd4719b979451996261878893a8ebfb1d36f70429633"
+}

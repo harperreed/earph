@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "evidence_id": "released-arm-room-ma-track-change-20261208",
+  "date_utc": "2026-12-08",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "package": "earph-room_0.1.0-1_arm64",
+  "package_sha256": "1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309",
+  "guest": "QEMU TCG cortex-a72, Debian 6.12.117 arm64, UID 1000, ALSA file sink room_capture",
+  "server": {
+    "music_assistant": "2.10.12",
+    "aiosendspin": "10.2.1",
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "isolation": "Internal Docker bridge, no published ports, restricted QEMU user network with only explicit server and operator forwarding, no guest default route"
+  },
+  "entrypoints": [
+    "POST /api/login",
+    "GET /api/outputs",
+    "POST /api/join",
+    "GET /api/room",
+    "GET /api/cover",
+    "POST /api/leave"
+  ],
+  "pairing": {
+    "origin": "Music Assistant started dynamic PIN pairing",
+    "submitted_from": "Room player code on authenticated HTTPS",
+    "store": "private Debian ARM64 Secret Service session collection",
+    "peer_confirmed": true
+  },
+  "first_queue_actor": "Music Assistant",
+  "next": {
+    "issued_by": "Music Assistant",
+    "action": "mass.player_queues.next",
+    "same_connection": true,
+    "attaches": 0,
+    "detaches": 0
+  },
+  "windows_pcm_sha256": "831b35c3f70a0f544eae8f20cd731439bfbe584b41c0362932caa199253b3869",
+  "tracks": [
+    {
+      "title": "Moss Circuit",
+      "artist": "Grove Quartet",
+      "queue_index": 0,
+      "first_position_ms": 628,
+      "last_position_ms": 1613,
+      "cover_id": 1,
+      "cover_dimensions": [
+        256,
+        256
+      ],
+      "observed_frequency_hz": 303,
+      "minimum_channel_tone_fraction": 1.0,
+      "tone_window_first_frame": 12000,
+      "tone_window_frames": 12000,
+      "submitted": 139785,
+      "server_clock_anchored": true,
+      "timing_qualification": "unqualified",
+      "last_error_us": -471260,
+      "owner_session_sha256": "4f97109dadc68575f0e9efc2abf2b73346849f505e2595947dcd39730df26af0",
+      "window_sha256": "3286a0fd787b106762f4282222989fb41755a43284f5a11fb90884edf9bcc82d",
+      "room_cover_rgb_sha256": "642213416b43e529c94c336bb6c08d7e06b29de90ca9f5418a843421a35adf6d",
+      "ma_wire_rgb_sha256": "642213416b43e529c94c336bb6c08d7e06b29de90ca9f5418a843421a35adf6d",
+      "archived_wire_png": "../../../sendspin/linux-ma-track-changes-20261208/art/grove-wire.png"
+    },
+    {
+      "title": "Violet Arc",
+      "artist": "Wren Duo",
+      "queue_index": 1,
+      "first_position_ms": 221,
+      "last_position_ms": 1210,
+      "cover_id": 2,
+      "cover_dimensions": [
+        256,
+        256
+      ],
+      "observed_frequency_hz": 506,
+      "minimum_channel_tone_fraction": 1.0,
+      "tone_window_first_frame": 239129,
+      "tone_window_frames": 12000,
+      "submitted": 330086,
+      "server_clock_anchored": true,
+      "timing_qualification": "unqualified",
+      "last_error_us": -471243,
+      "owner_session_sha256": "4f97109dadc68575f0e9efc2abf2b73346849f505e2595947dcd39730df26af0",
+      "window_sha256": "21f8370ab17eade572f5a1d74937512039372b09e336d81c2c368ec54e209d6b",
+      "room_cover_rgb_sha256": "44170673707259971ff538fc9b6f38304a4ea4934a6453d6ccb53d66a187f633",
+      "ma_wire_rgb_sha256": "44170673707259971ff538fc9b6f38304a4ea4934a6453d6ccb53d66a187f633",
+      "archived_wire_png": "../../../sendspin/linux-ma-track-changes-20261208/art/wren-wire.png"
+    }
+  ],
+  "leave": {
+    "issued_by": "Room HTTPS operator",
+    "room_phase": "idle",
+    "observation_ms": 750,
+    "stable_capture_bytes": 1459544
+  },
+  "guest_exit": 0,
+  "independent_runs_passed": 2,
+  "limitations": [
+    "physical Raspberry Pi or audible sound",
+    "speaker-time accuracy or multizone sync",
+    "systemd, package installation hooks, fresh boot keyring persistence",
+    "interactive phone browser, receiver-initiated Next, physical DAC",
+    "other CPU and packet-loss conditions"
+  ],
+  "status": "partial",
+  "requirement_ids": [
+    "SRC-02",
+    "SRC-05",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-16",
+    "AC-50"
+  ]
+}

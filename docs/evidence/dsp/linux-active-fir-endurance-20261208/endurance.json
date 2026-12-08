@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-08",
+  "evidence_id": "linux-active-fir-endurance-20261208",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "scope_description": "Two hours of nonzero local stereo PCM with a 4096-tap correction FIR. A paced reader checked the output from a private Linux ALSA file/null FIFO.",
+  "source_commit": "74fcccbc88bc4ab329c00e7ae59405d4c5d7c3d3",
+  "audit_checkpoint": "a62609934f746cfe442f167ade3f4bd023bbd06d",
+  "provenance": "The engine reported a clean release build. The build commit and later audit checkpoint have identical crates, build_support, Cargo.toml and Cargo.lock. The build and binary match ../linux-active-fir-control-20261208/performance.json.",
+  "engine_sha256": "5b452f5d121a6813f855847693ec12a5c7704f64e0c4f225f76d4c6f7fb012c2",
+  "workload": {
+    "source": "The 48 kHz signed16 stereo WAV used a 257-frame sequence with a unique marker each second. It continued 60 seconds past the measurement window.",
+    "source_seconds": 7260,
+    "wav_sha256": "81086d59821a3a13fcceec8d18a3a4bb20381885a9598338fe1bcdc8afca9e34",
+    "correction": "Each channel had coefficients 0.5 at tap 0 and 0.25 at tap 4095. Other taps were zero. The float64 graph applied unity gain and quantized to signed16 without dither.",
+    "fir_sha256": "a16e3eb6fd43faf29afd624b49012e49277250f9c5b9d295e36e11111c4e2cb4",
+    "graph_hash": "bf0f06eaa7ef107655d6681eab7eaab969a00070d9b5c159e1af2a0307accec7",
+    "quantum_frames": 64,
+    "graph_latency_frames": 256,
+    "alsa_buffer_frames": 256,
+    "plan_budget_bytes": 268435456,
+    "admitted_graph_peak_bytes": 149670658,
+    "capture": "The external comparator read 480 frames per 10 ms on absolute CLOCK_MONOTONIC deadlines. It checked each channel against the WAV and FIR before hashing each block."
+  },
+  "observed": {
+    "start_utc": "2026-12-08T04:19:10.374505Z",
+    "finish_utc": "2026-12-08T06:19:10.855341Z",
+    "target_seconds": 7200,
+    "comparison_elapsed_ns": 7200000185913,
+    "compared_frames": 345600000,
+    "compared_samples": 691200000,
+    "nonzero_samples": 689854778,
+    "different_samples": 0,
+    "capture_sha256": "79c908db2d2eb8228327513c892e193aabbe2a1a6afdede614751bce47f728c3",
+    "independent_expected_pcm_sha256": "79c908db2d2eb8228327513c892e193aabbe2a1a6afdede614751bce47f728c3",
+    "comparator_checkpoints": 240,
+    "max_reader_lateness_ns": 33741075,
+    "state_samples": 241,
+    "fresh_metrics_reads": 13,
+    "state_samples_without_metrics": 228,
+    "state_interval_max_s": 31.709951,
+    "same_owner_session_entry_graph_stream_device": true,
+    "software_submitted_frames_final": 345620736,
+    "software_consumed_frames_final": 345620736,
+    "software_underruns_max": 0,
+    "worker_deadline_misses_first_last": [
+      0,
+      322
+    ],
+    "sampled_cpu_load_max": 0.042485251957180004,
+    "owner_rss_kib": {
+      "first": 16116,
+      "last": 10444,
+      "minimum": 9592,
+      "maximum": 16116
+    },
+    "confirmed_idle": true,
+    "owner_exit": 0,
+    "comparator_exit": 0
+  },
+  "metrics": "The operator sampled state and owner VmRSS every 30 seconds. Fresh cumulative metrics came from the first state cut, each twentieth interval and the final cut. All 13 reads matched the active output epochs. The other 228 rows carry null metrics.",
+  "prior_attempt": {
+    "status": "incomplete",
+    "compared_frames_at_last_checkpoint": 43200000,
+    "comparator_elapsed_ns_at_last_checkpoint": 900000059113,
+    "code": "RESOURCE_BUDGET_EXCEEDED",
+    "cause": "The first run requested diagnostics every 30 seconds. After a build diagnostic and 30 successful metrics reads, the owner rejected the next read. The final checkpoint covers 900 seconds. The finished run started again from frame zero with less frequent metrics reads.",
+    "failure_sha256": "a07fb9ab778491af1367896c805ebac19fd083bc8f61c4216e1ebed1ecbdf1a2",
+    "checkpoint_trace_sha256": "1c41cd1a3225c3cd58f1e2c00b621334b9e1d8f5b62d6d8731808d4d29b88972"
+  },
+  "verification": {
+    "full_run": "ruby verify.rb run reproduced the original summary from the private operator and run receipts. ruby expected.rb 7200 capture.json independently regenerated the full expected PCM digest.",
+    "raw_verifier_sha256": "4462c55ceddb0ed784f5093c54badbe728ed7a3a2cbc0b656dd43773cec31e9a",
+    "raw_summary_sha256": "8fd149eccac00c673fff54a3c0a9dd2eb9e134892b640604ebd67b970fa84b62",
+    "raw_result_sha256": "ebeee7a3d3c371e80e13c1be446858e669fe309d11f360036a628447dc5e84a4",
+    "raw_start_sha256": "1709dbc4e6477eca8740a2b12585a144294006e162a6da151efbde9b68d6e8c7",
+    "setup_receipts_sha256": {
+      "preregistered.json": "bdde691a554359c768250fe87f9ccdce33407dd1f49c40bdcba0e3b400cb4699",
+      "build.json": "6f0a86b7f9035b570bfac0366e0cc46d470187ba1c78cbd6441faaf023dd417d",
+      "graph.json": "523225d76b6df1a8179b7097e2c8c8997593749c8e6a95a001620be1e3e759d6",
+      "prepared.json": "25e661271564450b149279bef3b3d1d0a5fd58ec7ce13d16adf7e7b2c26fc08c"
+    },
+    "retained_files_sha256": {
+      "build.json": "6f0a86b7f9035b570bfac0366e0cc46d470187ba1c78cbd6441faaf023dd417d",
+      "capture-progress.jsonl": "3584fa3dfc9453c3809350e3ef0af3a32e2d917b5070c3cfbcb4b4117665e5c4",
+      "capture.c": "b877d45090dd9eedb31fae34592b01e16f6f5c4f7f4a6e39ee18121ee647a2d5",
+      "capture.json": "5352d734f04e92729b6f01c0bbea5891707e975a2bc55fa408abadda24a9a666",
+      "expected.rb": "eb2d67dacf293499d0cbf736f6d993dfe8c78023b2d6e4893155660f85256b4d",
+      "observations.jsonl": "4c1c7d562ce7770e7a538f417ce7598da453a5b401573e9b5ff1d8829b937e9b",
+      "preregistered.json": "bdde691a554359c768250fe87f9ccdce33407dd1f49c40bdcba0e3b400cb4699"
+    }
+  },
+  "limits": [
+    "The FIFO and ALSA null slave measured software delivery. Hardware underruns, physical presentation, acoustic timing and macOS remain outside this run.",
+    "Worker deadlines and reader lateness measure different events. Neither counter establishes hardware underruns. Sampled CPU load does not measure per-period processing percentiles.",
+    "VmRSS samples describe this owner and workload. The graph admission estimate is a separate measure."
+  ]
+}

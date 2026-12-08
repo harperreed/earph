@@ -561,7 +561,10 @@
         "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
         "evidence/network/sendspin-offer-20261128/sendspin-transcript.json",
         "evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json",
-        "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json"
+        "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
+        "evidence/sendspin/linux-ma-track-changes-20261208/bursts/bursts.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
       ]
     },
     {
@@ -652,7 +655,10 @@
         "evidence/network/ac19-linux-20261126/queue-authority-events.json",
         "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
         "evidence/network/queue-authority-replay-20261128/queue-authority-events.json",
-        "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json"
+        "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
+        "evidence/sendspin/linux-ma-track-changes-20261208/bursts/bursts.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
       ]
     },
     {
@@ -1093,7 +1099,8 @@
         "evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
         "evidence/sendspin/latency-profiles-linux-20261128.json",
         "evidence/dsp/ac32-macos-20261128/endurance.json",
-        "evidence/dsp/linux-active-fir-control-20261208/performance.json"
+        "evidence/dsp/linux-active-fir-control-20261208/performance.json",
+        "evidence/dsp/linux-active-fir-endurance-20261208/endurance.json"
       ]
     },
     {
@@ -2038,7 +2045,10 @@
         "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/packaging/linux-pairing-preview-20261128/installation-matrix.json",
-        "evidence/packaging/linux-arm-room-20261208/package-check.json"
+        "evidence/packaging/linux-arm-room-20261208/package-check.json",
+        "evidence/packaging/linux-arm-room-20261208/systemd/boot-checks.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
       ]
     },
     {
@@ -2597,7 +2607,10 @@
         "evidence/network/ac16-linux-20261126/discovered-server-lifecycle.json",
         "evidence/network/sendspin-offer-20261128/sendspin-transcript.json",
         "evidence/network/sendspin-wire-transition-20261128/sendspin-transcript.json",
-        "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json"
+        "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
+        "evidence/sendspin/linux-ma-track-changes-20261208/bursts/bursts.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
       ],
       "requirement_ids": [
         "SRC-02",
@@ -2989,7 +3002,8 @@
         "evidence/dsp/ac32-linux-20261126/listening-mode-switch.json",
         "evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
         "evidence/dsp/ac32-macos-20261128/endurance.json",
-        "evidence/dsp/linux-active-fir-control-20261208/performance.json"
+        "evidence/dsp/linux-active-fir-control-20261208/performance.json",
+        "evidence/dsp/linux-active-fir-endurance-20261208/endurance.json"
       ],
       "requirement_ids": [
         "DSP-08",
@@ -3513,7 +3527,10 @@
         "evidence/packaging/installer-quit-helper-deadline-macos-20261126.json",
         "evidence/release/private-owner-and-quit-helper-20261126.json",
         "evidence/packaging/linux-pairing-preview-20261128/installation-matrix.json",
-        "evidence/packaging/linux-arm-room-20261208/package-check.json"
+        "evidence/packaging/linux-arm-room-20261208/package-check.json",
+        "evidence/packaging/linux-arm-room-20261208/systemd/boot-checks.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
       ],
       "requirement_ids": [
         "REL-03",

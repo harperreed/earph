@@ -2,16 +2,16 @@
 
 Use the **arm64** package on 64-bit Raspberry Pi OS Trixie or Debian 13 for ARM. Use the **amd64** package on a 64-bit Intel or AMD PC running Debian 13. Both packages start the receiver with systemd. Connect your speakers or USB DAC. Put the receiver and Music Assistant on the same network.
 
-1. Copy the package for your receiver to it. Run these commands in the download directory.
+1. Copy the package to your receiver. In its download directory, type `sudo apt install ./earph-room_` and press Tab to complete the filename. If the shell lists several files, choose the download for your architecture. Press Return to install it.
+2. Print the private setup link.
 
    ```sh
-   sudo apt install "./earph-room_0.1.0-1_$(dpkg --print-architecture).deb"
    sudo -u earph-room earph-room access
    ```
 
-2. Open the private HTTPS link on your phone. The receiver creates its own certificate. Compare its SHA-256 fingerprint with the terminal before trusting it. Treat the link like a password. If your phone cannot resolve the receiver's `.local` name, replace the hostname in the link with its LAN IP.
-3. In **Room setup**, enter the Music Assistant IP and choose an audio output. Select **Join Music Assistant**. If the server requests first-time pairing, complete the displayed instructions.
-4. Choose the receiver in Music Assistant and start a track. Use the room's web page to adjust DSP.
+3. Open the private HTTPS link on your phone. The receiver creates its own certificate. Compare its SHA-256 fingerprint with the terminal before trusting it. Treat the link like a password. If your phone cannot resolve the receiver's `.local` name, replace the hostname in the link with its LAN IP.
+4. In **Room setup**, enter the Music Assistant IP and choose an audio output. Select **Join Music Assistant**. If the server requests first-time pairing, complete the displayed instructions.
+5. Choose the receiver in Music Assistant and start a track. Use the room's web page to adjust DSP.
 
 Earph starts at boot under the dedicated `earph-room` account. It stores settings and the encrypted GNOME keyring in `/var/lib/earph-room`. A private D-Bus session gives the service access to that keyring without a desktop login. The encrypted boot credential in `/var/lib/earph-room-keys` depends on the machine's systemd host key. Keep those together when backing up the receiver. Removing the package preserves them.
 

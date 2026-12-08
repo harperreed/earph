@@ -1,0 +1,70 @@
+#!/bin/bash
+# ABOUTME: Installs the released ARM package inside a private networkless Debian system.
+# ABOUTME: Confirms systemd startup and persistence across an actual guest reboot.
+set -eu -o pipefail
+if [[ $# != 2 || $1 != --disposable-vm || ! $2 =~ ^(install|reboot)$ ]]; then
+    echo 'usage: check-boot --disposable-vm install|reboot' >&2
+    exit 2
+fi
+if [[ $EUID != 0 ]] || ! systemd-detect-virt --vm --quiet; then
+    echo 'Run the boot check as root in the disposable ARM64 VM.' >&2
+    exit 2
+fi
+shift
+test "$(dpkg --print-architecture)" = arm64
+cd /mnt/room
+printf '%s  %s\n' 1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d309 earph-room_0.1.0-1_arm64.deb | sha256sum --check --status
+export DEBIAN_FRONTEND=noninteractive
+state=/var/lib/earph-room
+own=/root/earph-boot-check
+umask 077
+case "$1" in
+install)
+  if [[ -e "$own/original-boot" ]]; then
+      echo 'This guest already contains a recorded installation.' >&2
+      exit 2
+  fi
+  install -d -m700 "$own"
+  printf 'deb [trusted=yes] file:/mnt/room ./\n' > /run/fixture.list
+  apt=(apt-get -o Dir::Etc::sourcelist=/run/fixture.list -o Dir::Etc::sourceparts=- -o Acquire::Languages=none --no-install-recommends)
+  "${apt[@]}" update > "$own/install.log" 2>&1 || { tail -n 12 "$own/install.log"; exit 1; }
+  "${apt[@]}" install -y earph-room curl procps >> "$own/install.log" 2>&1 || { tail -n 20 "$own/install.log"; exit 1; }
+  dpkg-query -W -f='ARM_PACKAGE ${Package} ${Version} ${Architecture}\n' earph-room
+  sha256sum /mnt/room/earph-room_0.1.0-1_arm64.deb
+  bash /mnt/room/test-install --disposable-vm
+  ;;
+reboot)
+  systemctl is-enabled --quiet earph-room.service
+  for i in $(seq 1 65); do
+    test -s "$state/https.pem" && curl -s --fail --cacert "$state/https.pem" https://localhost:8741/ -o /dev/null && break
+    sleep 1
+  done
+  ;;
+*) exit 2 ;;
+esac
+url=https://localhost:8741
+if [[ "$1" = install ]]; then
+  cat /proc/sys/kernel/random/boot_id > "$own/original-boot"
+  runuser -u earph-room -- earph-room access > "$own/access"
+  sed -n 's#^https://.*\#key=\(.*\)$#{"key":"\1"}#p' "$own/access" > "$own/login"
+  test -s "$own/login"
+  curl -fsS --cacert "$state/https.pem" --cookie-jar "$own/cookie" -H "Origin: $url" -H 'Content-Type: application/json' --data-binary "@$own/login" "$url/api/login" >/dev/null
+  sha256sum "$state/https.pem" /var/lib/earph-room-keys/keyring > "$own/identity-files"
+else
+  ! cmp -s /proc/sys/kernel/random/boot_id "$own/original-boot" || exit 1
+  sha256sum -c "$own/identity-files" --status
+fi
+test "$(curl -s --cacert "$state/https.pem" -o /dev/null -w '%{http_code}' "$url/api/room")" = 401
+test "$(curl -s --cacert "$state/https.pem" --cookie "$own/cookie" -o /dev/null -w '%{http_code}' "$url/api/room")" = 200
+pid=$(systemctl show -p MainPID --value earph-room.service)
+test "$pid" -gt 1
+uid=$(stat -c '%u' "/proc/$pid")
+test "$uid" = "$(id -u earph-room)"
+room_pid=$(pgrep -u earph-room -x earph-room)
+bus=$(tr '\0' '\n' < "/proc/$room_pid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+test -n "$bus"
+nsenter --mount --target "$room_pid" -- runuser -u earph-room -- env DBUS_SESSION_BUS_ADDRESS="$bus" \
+  /usr/lib/earph-room/earph --runtime "$state/engine" sendspin token | sha256sum > "$own/observed"
+if [[ "$1" == install ]]; then cp "$own/observed" "$own/original"; else cmp -s "$own/original" "$own/observed"; fi
+printf 'ARM_SYSTEMD stage=%s unit=active enabled=yes service_user=earph-room control=401 session=200 native_identity=read\n' "$1"
+if [[ "$1" == reboot ]]; then echo 'ARM_PERSISTENCE different_boot=true same_tls=true same_encrypted_credential=true same_session=true same_native_token=true'; fi

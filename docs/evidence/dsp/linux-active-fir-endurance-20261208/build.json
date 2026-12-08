@@ -1,0 +1,35 @@
+{
+  "producer": "engine_package",
+  "input_set_version": 1,
+  "commit": {
+    "value": "74fcccbc88bc4ab329c00e7ae59405d4c5d7c3d3",
+    "unavailable_reason": null
+  },
+  "source_dirty": {
+    "value": false,
+    "unavailable_reason": null
+  },
+  "dependency_lock_sha256": "181ed18f0ab2f93e274f359f5759131fd660ddaefeff4fe5513a621c3328870b",
+  "source_inputs_sha256": "11aae4fdef57f31a3b1996a228ddb1280a604a96fc213e1224ab4fd9ce8a4813",
+  "compiler": {
+    "value": {
+      "major": 1,
+      "minor": 98,
+      "patch": 1,
+      "channel": "stable",
+      "commit": {
+        "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "unavailable_reason": null
+      }
+    },
+    "unavailable_reason": null
+  },
+  "target": {
+    "value": "x86_64-unknown-linux-gnu",
+    "unavailable_reason": null
+  },
+  "cargo_profile_class": {
+    "value": "release",
+    "unavailable_reason": null
+  }
+}

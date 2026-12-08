@@ -1,0 +1,482 @@
+{
+  "schema_version": 1,
+  "evidence_id": "linux-ma-controller-bursts-20261208",
+  "date_utc": "2026-12-08",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SRC-02",
+    "SRC-05"
+  ],
+  "acceptance_ids": [
+    "AC-16"
+  ],
+  "source_commit": "c6176490e2e9c07be4eb9e70ac3b97d545b5b3f5",
+  "engine_input_sha256": "11aae4fdef57f31a3b1996a228ddb1280a604a96fc213e1224ab4fd9ce8a4813",
+  "target": "x86_64-unknown-linux-gnu",
+  "server_image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+  "music_assistant": "2.10.12",
+  "aiosendspin": "10.2.1",
+  "control_method": "sources.sendspin.command next",
+  "capture_frames": 1055013,
+  "pcm_sha256": "806f669337dfff16e99893d7a94c29e1a75fca2a037057c322e629fbf91cdbd7",
+  "wire_player_starts": 3,
+  "wire_formats": [
+    {
+      "bit_depth": 16,
+      "channels": 2,
+      "codec": "pcm",
+      "sample_rate": 48000
+    }
+  ],
+  "upstream": {
+    "sent": 10,
+    "unsent": 0,
+    "malformed": 0,
+    "session_same": true
+  },
+  "end_connection": {
+    "same_connection": true,
+    "connected": true,
+    "attaches": 0,
+    "detaches": 0
+  },
+  "stop": {
+    "transport": "idle",
+    "session": null,
+    "cover": null,
+    "now_playing": null
+  },
+  "tracks": [
+    {
+      "artist": "Grove Quartet",
+      "title": "Moss Circuit",
+      "source_rate_hz": 44100,
+      "frequency_hz": 303,
+      "parent_art_prefix": "grove",
+      "wire_png_sha256": "27698093731059105c61380aba9518aacc9fda1b80abee9a7aac384e34cd171f",
+      "received_png_sha256": "ae0db62360cac27052d2c704514efab6d4ae693cb1ac3a205be1864103b76875",
+      "rgb_sha256": "642213416b43e529c94c336bb6c08d7e06b29de90ca9f5418a843421a35adf6d"
+    },
+    {
+      "artist": "Wren Duo",
+      "title": "Violet Arc",
+      "source_rate_hz": 48000,
+      "frequency_hz": 506,
+      "parent_art_prefix": "wren",
+      "wire_png_sha256": "2cd21aef0a3a2575fe081e675935a3fd564aa1ff36520f4beff791e94d8a6b48",
+      "received_png_sha256": "bdce49562a7296a8b53ec207f303b85818296456b9c7dcd346a81a899c4f24d3",
+      "rgb_sha256": "44170673707259971ff538fc9b6f38304a4ea4934a6453d6ccb53d66a187f633"
+    },
+    {
+      "artist": "Iris Trio",
+      "title": "Cobalt Relay",
+      "source_rate_hz": 96000,
+      "frequency_hz": 777,
+      "parent_art_prefix": "iris",
+      "wire_png_sha256": "e2d37e7c8b9b9594d5a9f030247499db211c2de18da2f43e4e3c076fc6149a98",
+      "received_png_sha256": "ba151640755dbfd3c29ca32a997fe0685704adabf79e84fc4568ed19a0fd422d",
+      "rgb_sha256": "1b0f3a7da59954018be5b34fc4efef0a5db6bb2d02b69cd73fe3d38d5a294f99"
+    }
+  ],
+  "bursts": [
+    {
+      "destination": 2,
+      "controls": [
+        {
+          "ordinal": 1,
+          "request_ms": 0.0,
+          "receipt_ms": 81.385,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Moss Circuit",
+          "server_start_ms": 93.556,
+          "server_finish_ms": 96.393,
+          "queue_before": 0,
+          "queue_after": 1,
+          "server_title": "Violet Arc",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        },
+        {
+          "ordinal": 2,
+          "request_ms": 206.392,
+          "receipt_ms": 268.517,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Moss Circuit",
+          "server_start_ms": 274.291,
+          "server_finish_ms": 275.965,
+          "queue_before": 1,
+          "queue_after": 2,
+          "server_title": "Cobalt Relay",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        }
+      ],
+      "player_transitions": [
+        "stream/clear"
+      ],
+      "player_starts_before_last_receipt": 0,
+      "destination_metadata_after_last_receipt_ms": 2374.6,
+      "active_wire_format": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "destination": 4,
+      "controls": [
+        {
+          "ordinal": 3,
+          "request_ms": 0.0,
+          "receipt_ms": 56.488,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Cobalt Relay",
+          "server_start_ms": 61.972,
+          "server_finish_ms": 65.971,
+          "queue_before": 2,
+          "queue_after": 3,
+          "server_title": "Moss Circuit",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        },
+        {
+          "ordinal": 4,
+          "request_ms": 171.892,
+          "receipt_ms": 235.157,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Cobalt Relay",
+          "server_start_ms": 245.174,
+          "server_finish_ms": 246.811,
+          "queue_before": 3,
+          "queue_after": 4,
+          "server_title": "Violet Arc",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        }
+      ],
+      "player_transitions": [
+        "stream/start"
+      ],
+      "player_starts_before_last_receipt": 0,
+      "destination_metadata_after_last_receipt_ms": 2069.1,
+      "active_wire_format": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "destination": 8,
+      "controls": [
+        {
+          "ordinal": 5,
+          "request_ms": 0.0,
+          "receipt_ms": 54.669,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Violet Arc",
+          "server_start_ms": 63.599,
+          "server_finish_ms": 64.738,
+          "queue_before": 4,
+          "queue_after": 5,
+          "server_title": "Cobalt Relay",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        },
+        {
+          "ordinal": 6,
+          "request_ms": 165.7,
+          "receipt_ms": 226.921,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Violet Arc",
+          "server_start_ms": 233.447,
+          "server_finish_ms": 234.546,
+          "queue_before": 5,
+          "queue_after": 6,
+          "server_title": "Moss Circuit",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        },
+        {
+          "ordinal": 7,
+          "request_ms": 350.94,
+          "receipt_ms": 419.989,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Violet Arc",
+          "server_start_ms": 426.708,
+          "server_finish_ms": 428.083,
+          "queue_before": 6,
+          "queue_after": 7,
+          "server_title": "Violet Arc",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        },
+        {
+          "ordinal": 8,
+          "request_ms": 536.443,
+          "receipt_ms": 592.677,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Violet Arc",
+          "server_start_ms": 602.383,
+          "server_finish_ms": 603.998,
+          "queue_before": 7,
+          "queue_after": 8,
+          "server_title": "Cobalt Relay",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        }
+      ],
+      "player_transitions": [
+        "stream/clear"
+      ],
+      "player_starts_before_last_receipt": 0,
+      "destination_metadata_after_last_receipt_ms": 2069.1,
+      "active_wire_format": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    },
+    {
+      "destination": 10,
+      "controls": [
+        {
+          "ordinal": 9,
+          "request_ms": 0.0,
+          "receipt_ms": 62.194,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Cobalt Relay",
+          "server_start_ms": 70.799,
+          "server_finish_ms": 72.56,
+          "queue_before": 8,
+          "queue_after": 9,
+          "server_title": "Moss Circuit",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        },
+        {
+          "ordinal": 10,
+          "request_ms": 186.335,
+          "receipt_ms": 255.206,
+          "status": "applied",
+          "error": null,
+          "session_same": true,
+          "owner_title_before": "Cobalt Relay",
+          "server_start_ms": 261.511,
+          "server_finish_ms": 262.982,
+          "queue_before": 9,
+          "queue_after": 10,
+          "server_title": "Violet Arc",
+          "connected": true,
+          "same_connection": true,
+          "attaches": 0,
+          "detaches": 0
+        }
+      ],
+      "player_transitions": [
+        "stream/start"
+      ],
+      "player_starts_before_last_receipt": 0,
+      "destination_metadata_after_last_receipt_ms": 2059.7,
+      "active_wire_format": {
+        "codec": "pcm",
+        "sample_rate": 48000,
+        "channels": 2,
+        "bit_depth": 16
+      }
+    }
+  ],
+  "settled": [
+    {
+      "index": 0,
+      "title": "Moss Circuit",
+      "artist": "Grove Quartet",
+      "first_ms": 1530,
+      "last_ms": 2738,
+      "first_submitted": 88129,
+      "last_submitted": 145729,
+      "first_cover": 1,
+      "last_cover": 1,
+      "cover_id": 1,
+      "receiver_png_sha256": "ae0db62360cac27052d2c704514efab6d4ae693cb1ac3a205be1864103b76875",
+      "receiver_rgb_sha256": "642213416b43e529c94c336bb6c08d7e06b29de90ca9f5418a843421a35adf6d",
+      "capture_frame_range": [
+        92209,
+        147409
+      ],
+      "tone_first_frame": 92209,
+      "minimum_tone_fraction": 0.99793
+    },
+    {
+      "index": 2,
+      "title": "Cobalt Relay",
+      "artist": "Iris Trio",
+      "first_ms": 785,
+      "last_ms": 2404,
+      "first_submitted": 282764,
+      "last_submitted": 364364,
+      "first_cover": 1,
+      "last_cover": 2,
+      "cover_id": 2,
+      "receiver_png_sha256": "ba151640755dbfd3c29ca32a997fe0685704adabf79e84fc4568ed19a0fd422d",
+      "receiver_rgb_sha256": "1b0f3a7da59954018be5b34fc4efef0a5db6bb2d02b69cd73fe3d38d5a294f99",
+      "capture_frame_range": [
+        292844,
+        364844
+      ],
+      "tone_first_frame": 292844,
+      "minimum_tone_fraction": 0.99941
+    },
+    {
+      "index": 4,
+      "title": "Violet Arc",
+      "artist": "Wren Duo",
+      "first_ms": 791,
+      "last_ms": 2388,
+      "first_submitted": 505490,
+      "last_submitted": 583490,
+      "first_cover": 3,
+      "last_cover": 3,
+      "cover_id": 3,
+      "receiver_png_sha256": "bdce49562a7296a8b53ec207f303b85818296456b9c7dcd346a81a899c4f24d3",
+      "receiver_rgb_sha256": "44170673707259971ff538fc9b6f38304a4ea4934a6453d6ccb53d66a187f633",
+      "capture_frame_range": [
+        507170,
+        583970
+      ],
+      "tone_first_frame": 507170,
+      "minimum_tone_fraction": 1.0
+    },
+    {
+      "index": 8,
+      "title": "Cobalt Relay",
+      "artist": "Iris Trio",
+      "first_ms": 755,
+      "last_ms": 2409,
+      "first_submitted": 726520,
+      "last_submitted": 808120,
+      "first_cover": 3,
+      "last_cover": 4,
+      "cover_id": 4,
+      "receiver_png_sha256": "ba151640755dbfd3c29ca32a997fe0685704adabf79e84fc4568ed19a0fd422d",
+      "receiver_rgb_sha256": "1b0f3a7da59954018be5b34fc4efef0a5db6bb2d02b69cd73fe3d38d5a294f99",
+      "capture_frame_range": [
+        731800,
+        809800
+      ],
+      "tone_first_frame": 731800,
+      "minimum_tone_fraction": 0.99978
+    },
+    {
+      "index": 10,
+      "title": "Violet Arc",
+      "artist": "Wren Duo",
+      "first_ms": 813,
+      "last_ms": 2438,
+      "first_submitted": 953013,
+      "last_submitted": 1031013,
+      "first_cover": 5,
+      "last_cover": 5,
+      "cover_id": 5,
+      "receiver_png_sha256": "bdce49562a7296a8b53ec207f303b85818296456b9c7dcd346a81a899c4f24d3",
+      "receiver_rgb_sha256": "44170673707259971ff538fc9b6f38304a4ea4934a6453d6ccb53d66a187f633",
+      "capture_frame_range": [
+        954693,
+        1031973
+      ],
+      "tone_first_frame": 954693,
+      "minimum_tone_fraction": 1.0
+    }
+  ],
+  "server_titles": [
+    "Moss Circuit",
+    "Cobalt Relay",
+    "Violet Arc",
+    "Cobalt Relay",
+    "Violet Arc"
+  ],
+  "whole_capture_sustained_tones_hz": [
+    303,
+    777,
+    506,
+    777,
+    506
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "stage": "gain setup",
+      "next_commands": 0,
+      "pairing_complete": true,
+      "error_code": "INTERNAL_FAULT",
+      "error_message": "local operational storage failed",
+      "underlying_cause": "unresolved"
+    },
+    {
+      "attempt": 2,
+      "stage": "credential initialization",
+      "next_commands": 0,
+      "pairing_complete": false,
+      "default_session_collection_ready": true,
+      "error_class": "unavailable in retained receipt",
+      "underlying_cause": "unresolved"
+    },
+    {
+      "attempt": 3,
+      "stage": "logger after fourth burst",
+      "next_commands": 10,
+      "verified_destinations": 5,
+      "same_connection": true,
+      "detachments": 0,
+      "stop_observed": false,
+      "error": "Duplicate monotonic timestamp argument in harness logger."
+    },
+    {
+      "attempt": 4,
+      "stage": "complete",
+      "next_commands": 10,
+      "verified_destinations": 5,
+      "stop_observed": true
+    }
+  ]
+}

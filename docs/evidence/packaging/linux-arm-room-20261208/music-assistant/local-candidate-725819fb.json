@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "evidence_id": "local-arm-room-ma-track-change-725819fb-20261208",
+  "date_utc": "2026-12-08",
+  "status": "partial",
+  "scope": "scoped",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SRC-02",
+    "SRC-05",
+    "REL-03"
+  ],
+  "acceptance_ids": [
+    "AC-16",
+    "AC-50"
+  ],
+  "distribution": "local test build",
+  "package_file": "earph-room-current_arm64.deb",
+  "package_sha256": "ad440125080781c42ac5f2347de11342ad0b2b6c9aec3daacdfa0bb1c0183a55",
+  "build_checkout_revision": "725819fb5359f1a46c2f142f55102af5f2e08ac3",
+  "build_mode": "cargo --release",
+  "binaries": {
+    "/usr/bin/earph-room": {
+      "sha256": "4d5da10a958a7de50223417f982fa9bf42141faee8eec02143576b11e93ba5ac",
+      "elf_gnu_build_id": "7c47a34a204876c1a8679a5161287e456185fb16",
+      "go_build_id": "dPWIr21HcyfAR7guMIDM/VNCzx6EOszwgPdoTx_P6/TIhq1MyEyqzjTygsAkEU/h0jUCfjUZLp_NqnXJ9ap"
+    },
+    "/usr/lib/earph-room/earph": {
+      "sha256": "cf4f6baddf6b37078b79c1e222329f27b5350f9b5b9a4ad97cac7ac32ecad1c8",
+      "elf_gnu_build_id": "03a3bedbb944ad2591e7127fb7628e8119844287",
+      "embedded_commit": "725819fb5359f1a46c2f142f55102af5f2e08ac3",
+      "embedded_source_dirty": true,
+      "embedded_source_inputs_sha256": "11aae4fdef57f31a3b1996a228ddb1280a604a96fc213e1224ab4fd9ce8a4813",
+      "embedded_lock_sha256": "181ed18f0ab2f93e274f359f5759131fd660ddaefeff4fe5513a621c3328870b"
+    },
+    "/usr/lib/earph-room/earph-engine": {
+      "sha256": "ae90a5783d0c63e9984b907faf7b8398ad930aafe0e6cb40b07da7da903a51bf",
+      "elf_gnu_build_id": "78d8668609f949d0f1b4d6b8270e9e3c49dd7671",
+      "embedded_commit": "725819fb5359f1a46c2f142f55102af5f2e08ac3",
+      "embedded_source_dirty": true,
+      "embedded_source_inputs_sha256": "11aae4fdef57f31a3b1996a228ddb1280a604a96fc213e1224ab4fd9ce8a4813",
+      "embedded_lock_sha256": "181ed18f0ab2f93e274f359f5759131fd660ddaefeff4fe5513a621c3328870b"
+    },
+    "/usr/lib/earph-room/earph-credential-helper": {
+      "sha256": "86b53a9fd0fae7b362fbc8b63a95d1b6822dd0ce60007f63432495771cd28bd8",
+      "elf_gnu_build_id": "665a8983a608b0d763cb193f0278169329191925"
+    }
+  },
+  "provenance_limit": "The CLI and engine contain the Rust source record. The receiver uses Go -buildvcs=false. The credential helper has an ELF build ID.",
+  "guest": "QEMU TCG cortex-a72, Debian 6.12.117 arm64, UID 1000, ALSA file sink room_capture",
+  "server": {
+    "music_assistant": "2.10.12",
+    "aiosendspin": "10.2.1",
+    "image": "ghcr.io/music-assistant/server@sha256:f6bedec4f610735f504ff209201fc7340542a7283b6a4043dfaa72f14dd93a97",
+    "isolation": "Internal Docker bridge, no published ports, restricted QEMU user network with only explicit server and operator forwarding, no guest default route"
+  },
+  "protocol": "README.md",
+  "join": "Authenticated Room HTTPS Join, Music Assistant dynamic PIN, guest Secret Service session collection",
+  "next": {
+    "actor": "Music Assistant",
+    "name": "continuity",
+    "same_connection": true,
+    "connected": true,
+    "attaches": 0,
+    "detaches": 0
+  },
+  "same_engine_owner_and_session_sha256": "8349e3bbd5d59a6e3de45918ddfceeed0c2199d66e5eed17c2b513eb81db945d",
+  "tracks": [
+    {
+      "title": "Moss Circuit",
+      "artist": "Grove Quartet",
+      "queue_index": 0,
+      "first_position_ms": 1086,
+      "last_position_ms": 2083,
+      "cover_id": 1,
+      "matching_wire_cover_rgb_sha256": "642213416b43e529c94c336bb6c08d7e06b29de90ca9f5418a843421a35adf6d",
+      "cover_dimensions": [
+        256,
+        256
+      ],
+      "observed_frequency_hz": 303,
+      "minimum_channel_tone_fraction": 0.9986,
+      "tone_window_first_frame": 12000,
+      "tone_window_frames": 12000,
+      "submitted": 133820,
+      "server_clock_anchored": true,
+      "timing_qualification": "unqualified",
+      "last_error_us": -471320,
+      "window_sha256": "e76887efb9f0391429c83e6a136a5a6a4e68165f88534c6c2a7df90ad97315e5",
+      "tone_fractions_left_right": [
+        0.998568,
+        0.998568
+      ]
+    },
+    {
+      "title": "Violet Arc",
+      "artist": "Wren Duo",
+      "queue_index": 1,
+      "first_position_ms": 950,
+      "last_position_ms": 1950,
+      "cover_id": 2,
+      "matching_wire_cover_rgb_sha256": "44170673707259971ff538fc9b6f38304a4ea4934a6453d6ccb53d66a187f633",
+      "cover_dimensions": [
+        256,
+        256
+      ],
+      "observed_frequency_hz": 506,
+      "minimum_channel_tone_fraction": 1.0,
+      "tone_window_first_frame": 231964,
+      "tone_window_frames": 12000,
+      "submitted": 359056,
+      "server_clock_anchored": true,
+      "timing_qualification": "unqualified",
+      "last_error_us": -468512,
+      "window_sha256": "9b23ef44232cdcb70a73261ae94f6fc3ac58505a2f59e1531aee9083b2e23da3",
+      "tone_fractions_left_right": [
+        0.999967,
+        0.999967
+      ]
+    }
+  ],
+  "leave": {
+    "room_phase": "idle",
+    "stable_capture_bytes": 1565824,
+    "observed_quiet_ms": 750
+  },
+  "guest_exit": 0,
+  "windows_pcm_sha256": "efde4b81c6e8b4ffe11548b98b392e422901e5c3e67d12b853b6c7d1f02c4ab4",
+  "limitations": [
+    "physical Raspberry Pi or audible sound",
+    "speaker-time accuracy or multizone sync",
+    "systemd, package installation hooks, fresh boot keyring persistence",
+    "interactive phone browser, receiver-initiated Next, physical DAC",
+    "other CPU and packet-loss conditions"
+  ]
+}

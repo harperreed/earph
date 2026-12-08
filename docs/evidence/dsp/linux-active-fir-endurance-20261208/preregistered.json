@@ -1,0 +1,47 @@
+{
+  "clock": "CLOCK_MONOTONIC",
+  "platform": "x86_64-linux-gnu",
+  "engine_sha256": "5b452f5d121a6813f855847693ec12a5c7704f64e0c4f225f76d4c6f7fb012c2",
+  "source_sha256": "81086d59821a3a13fcceec8d18a3a4bb20381885a9598338fe1bcdc8afca9e34",
+  "source_bytes": 1393920044,
+  "source_seconds": 7260,
+  "filter_sha256": "a16e3eb6fd43faf29afd624b49012e49277250f9c5b9d295e36e11111c4e2cb4",
+  "operator_sha256": {
+    "owner.rb": "2f86e108942d3017fa301a68a5250ff7e83f64b40c25341fba40f7b31d37de4a",
+    "fixture.rb": "9e5236202b32801463eee852f1931194d77fa78dd49f2e802fac416e21b366de",
+    "capture.c": "b877d45090dd9eedb31fae34592b01e16f6f5c4f7f4a6e39ee18121ee647a2d5",
+    "capture": "f05aadf23b6d3ff92f5aa74ac50f5e1e30a27e07e64855162e5598d86d4e5d57",
+    "launch": "2e5fde6302e35ef93a147b03c3bf9c545c7dcfe28ff57e4c1352098f34c339b4"
+  },
+  "duration_seconds": 7200,
+  "target_frames": 345600000,
+  "format": "stereo signed16 LE 48000 Hz",
+  "output": "isolated ALSA file FIFO with null slave; absolute monotonic reader pacing",
+  "graph": "float64 input -> stereo 4096-tap FIR -> unity gain -> output; integer quantization without dither",
+  "expected_latency_frames": 256,
+  "quantum_frames": 64,
+  "alsa_buffer_frames": 256,
+  "limits": {
+    "unexpected_native_underruns": 0,
+    "different_samples": 0,
+    "plan_budget_bytes": 268435456,
+    "total_source_tmpfs_bytes": 1610612736,
+    "state_interval_seconds": 30,
+    "metrics_every_state_samples": 20,
+    "metrics_also_at_initial_and_final": true
+  },
+  "fail_conditions": [
+    "fewer than target frames or shorter monotonic interval",
+    "incorrect sample on either channel",
+    "changed owner/session, source entry, graph or output epoch or format",
+    "nonzero native underruns",
+    "nonadvancing observed submitted count",
+    "missing counters, worker failure or dirty/unmatched release build",
+    "admitted aggregate plan peak exceeds 256 MiB",
+    "unclean owner or comparator exit"
+  ],
+  "reported_separately": [
+    "worker deadline misses, maximum observed CPU load and sampled RSS",
+    "FIFO reader scheduling lateness; this software route has no DAC or independent physical clock"
+  ]
+}
