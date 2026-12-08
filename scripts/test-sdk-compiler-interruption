@@ -31,6 +31,16 @@ for ((i=0; i<300; i++)); do
 done
 [[ -n ${frontend:-} ]] || { echo 'The C compiler did not reach its frontend' >&2; exit 1; }
 kill -TERM "$checker"
+for ((i=0; i<250; i++)); do
+    kill -0 "$checker" 2>/dev/null || break
+    sleep .02
+done
+if kill -0 "$checker" 2>/dev/null; then
+    kill -KILL "$checker"
+    wait "$checker" 2>/dev/null || true
+    echo 'SDK checker missed its cancellation deadline' >&2
+    exit 1
+fi
 code=0
 wait "$checker" || code=$?
 [[ $code == 143 ]] || { echo "Interrupted SDK check exited $code" >&2; exit 1; }
