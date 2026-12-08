@@ -97,10 +97,14 @@ class ZeroGainRecording(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "44.1 kHz"):
             self.run_comparison()
 
-    def test_source_position_stays_fixed_during_pause(self):
-        self.trial["held"]["source_position_frames"] += 1
-        with self.assertRaisesRegex(ValueError, "paused source position"):
-            self.run_comparison()
+    def test_resume_uses_the_held_position_after_gain_reconfiguration(self):
+        self.trial["paused"]["source_position_frames"] = 309888
+        self.trial["held"]["source_position_frames"] = 305289
+        self.trial["resumed"]["source_position_frames"] = 328320
+        for trace in (self.control, self.trial):
+            trace["source_frames"] = 749700
+            trace["end"]["source_position_frames"] = 749700
+        self.assertEqual(self.run_comparison()["source_frames_advanced_after_resume"], 23031)
 
     def test_control_reaches_eof(self):
         self.control["end"] = {"source_position_frames": 88199}
