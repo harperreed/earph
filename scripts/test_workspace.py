@@ -229,13 +229,16 @@ def supervise(args):
         env = dict(os.environ, TMPDIR=work, TMP=work, TEMP=work, GOTMPDIR=work,
                    EARPH_TEST_WORK_ROOT=work, EARPH_TEST_SOCKET_ROOT=str(run.short),
                    EARPH_TEST_TMP_BASE=str(run.base))
+        env.setdefault("GOCACHE", str(run.path / "go-cache"))
         # Cargo respects an explicitly selected cache; the default check build is disposable.
         if Path(args[0]).resolve() in (REPO / "scripts/check", REPO / "scripts/check-room"):
             env.setdefault("CARGO_TARGET_DIR", str(run.path / "build"))
             env.setdefault("CARGO_INCREMENTAL", "0")
         disks = [run.path, run.short]
-        if env.get("CARGO_TARGET_DIR"):
-            cache = Path(env["CARGO_TARGET_DIR"]).absolute()
+        for key in ("CARGO_TARGET_DIR", "GOCACHE"):
+            if not env.get(key) or env[key] == "off":
+                continue
+            cache = Path(env[key]).absolute()
             while not cache.exists():
                 cache = cache.parent
             check_disk(cache)

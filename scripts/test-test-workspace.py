@@ -151,6 +151,15 @@ time.sleep(30)
             if Path(short).exists():
                 Path(short).rmdir()
 
+    def test_default_go_build_cache_follows_run_lifetime(self):
+        env = self.env.copy()
+        env.pop("GOCACHE", None)
+        script = "import os; print(os.environ['GOCACHE'])"
+        value = subprocess.check_output(self.cmd + [script], env=env, text=True)
+        path = Path(value.strip())
+        self.assertTrue(path.is_relative_to(self.base))
+        self.assertFalse(path.parent.exists())
+
     def test_ram_backed_base_refuses_to_launch(self):
         shm = Path("/dev/shm")
         if not sys.platform.startswith("linux") or not shm.is_dir():
