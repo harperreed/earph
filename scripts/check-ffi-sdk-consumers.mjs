@@ -1,7 +1,9 @@
 // ABOUTME: Compiles the unpacked SDK's Swift and Kotlin examples and checks their real owner replies.
 // ABOUTME: Runs inside the delivered archive with external compilers, a private runtime and no checkout.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, fork, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { constants } from 'node:os';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +13,8 @@ import { parseArgs } from 'node:util';
 import { readOwnerAnnouncement } from './ffi-owner-readiness.mjs';
 
 const keys = ['engine', 'output', 'kotlinc', 'jna', 'swiftc'];
-const { values } = parseArgs({ options: Object.fromEntries(keys.map((key) => [key, { type: 'string' }])) });
+const worker = process.channel && process.argv[2] === '--sdk-worker';
+const { values } = parseArgs({ args: process.argv.slice(worker ? 3 : 2), options: Object.fromEntries(keys.map((key) => [key, { type: 'string' }])) });
 assert(values.swiftc || values.kotlinc, 'select --swiftc PATH or --kotlinc PATH --jna PATH');
 assert.equal(Boolean(values.kotlinc), Boolean(values.jna), 'Kotlin requires its compiler and JNA JAR');
 assert(
@@ -27,15 +30,49 @@ const library = path.join(
 );
 const swift = path.join(root, 'swift');
 const work = values.output;
-fs.mkdirSync(work, { mode: 0o700 });
+if (!worker) {
+  fs.mkdirSync(work, { mode: 0o700 });
+  let interrupted, child, runtime, tmp;
+  function killGroup() {
+    if (!child?.pid) return;
+    try { process.kill(-child.pid, 'SIGKILL'); }
+    catch (error) { if (error.code !== 'ESRCH') throw error; }
+  }
+  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+    process.on(signal, () => { interrupted = signal; killGroup(); });
+  }
+  let status;
+  try {
+    tmp = fs.mkdtempSync(path.join(work, 'compiler-tmp-'));
+    const short = process.env.EARPH_TEST_SOCKET_ROOT || fs.realpathSync('/var/tmp');
+    runtime = fs.mkdtempSync(path.join(short, 'ep-sdk-'));
+    // The supervisor can receive a signal even while the worker blocks inside a compiler.
+    child = fork(fileURLToPath(import.meta.url), ['--sdk-worker', ...process.argv.slice(2)], {
+      detached: true, stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+    });
+    let startError;
+    child.once('error', error => { startError = error; });
+    const closed = new Promise(resolve => child.once('close', (code, signal) => resolve([code, signal])));
+    child.send({ tmp, runtime });
+    const [code, signal] = await closed;
+    if (startError && !interrupted) throw startError;
+    const reason = interrupted || signal;
+    status = reason ? 128 + constants.signals[reason] : code;
+  } finally {
+    killGroup();
+    if (runtime) fs.rmSync(runtime, { recursive: true, force: true });
+    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  process.exit(status);
+}
+const [{ tmp, runtime }] = await once(process, 'message');
+process.disconnect();
 const sha = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 for (const [relative, digest] of Object.entries(sdk.files)) {
   const file = path.resolve(root, relative);
   assert(file.startsWith(root), 'SDK member outside its directory');
   assert.equal(sha(file), digest, 'SDK member changed: ' + relative);
 }
-const tmp = fs.mkdtempSync(path.join(work, 'compiler-tmp-'));
-process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 const env = { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp, HOME: work, XDG_DATA_HOME: work, XDG_CONFIG_HOME: work };
 delete env.EARPH_OUTPUT;
 delete env.ALSA_CONFIG_PATH;
@@ -65,9 +102,9 @@ if (values.swiftc) {
 }
 if (values.kotlinc) {
   const jna = path.join(work, 'jna-native'),
-    tmp = path.join(work, 'jvm-tmp'),
+    jvmTmp = path.join(tmp, 'jvm'),
     jar = path.join(work, 'client.jar');
-  fs.mkdirSync(tmp, { mode: 0o700 });
+  fs.mkdirSync(jvmTmp, { mode: 0o700 });
   const dispatcher = JSON.parse(
     run(process.execPath, [path.join(root, 'tools/prepare-jna.mjs'), values.jna, jna]),
   );
@@ -76,8 +113,8 @@ if (values.kotlinc) {
     '-Djna.noclasspath=true',
     '-Djna.nosys=true',
     '-Djna.boot.library.path=' + jna,
-    '-Djna.tmpdir=' + tmp,
-    '-Djava.io.tmpdir=' + tmp,
+    '-Djna.tmpdir=' + jvmTmp,
+    '-Djava.io.tmpdir=' + jvmTmp,
   ];
   run(values.kotlinc, [
     ...flags.map((flag) => '-J' + flag),
@@ -102,9 +139,6 @@ if (values.kotlinc) {
       path.join(jna, dispatcher.filename),
     ]);
 }
-// This tool also ships outside the checkout, where only the owner's socket needs a short path.
-const runtime = fs.mkdtempSync(path.join(process.env.EARPH_TEST_SOCKET_ROOT || fs.realpathSync('/var/tmp'), 'ep-sdk-'));
-process.on('exit', () => fs.rmSync(runtime, { recursive: true, force: true }));
 const ownerLog = path.join(work, 'owner.log');
 const fd = fs.openSync(ownerLog, 'wx', 0o600);
 const owner = spawn(values.engine, ['owner', '--runtime', runtime], {
@@ -116,9 +150,6 @@ fs.closeSync(fd);
 let launchError;
 owner.once('error', error => { launchError = error; });
 const exit = new Promise(resolve => owner.once('close', (code, signal) => resolve([code, signal])));
-for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
-  process.on(signal, () => owner.kill('SIGKILL'));
-}
 const request = (id, payload, target = {}) =>
   JSON.stringify({
     schema_version: 1,

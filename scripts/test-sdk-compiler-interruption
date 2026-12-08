@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# ABOUTME: Interrupt the checkout-free SDK check during real native compilation.
+# ABOUTME: Hold the compiler at a FIFO and check that its processes and scratch disappear.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd -P)
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$here/test-workspace" -- bash "$0" "$@"
+fi
+case_dir=$(mktemp -d "$TMPDIR/sdk-interrupt.XXXXXX")
+mkdir -p "$case_dir/sdk/tools"
+cp "$here/check-ffi-sdk-consumers.mjs" "$case_dir/sdk/tools/check.mjs"
+cp "$here/ffi-owner-readiness.mjs" "$case_dir/sdk/tools/"
+echo '{"files":{}}' > "$case_dir/sdk/sdk.json"
+mkfifo "$case_dir/source.c"
+cat > "$case_dir/compiler" <<'DRIVER'
+#!/bin/sh
+echo "$$" > "$CASE_DIR/compiler.pid"
+exec gcc -x c -c "$CASE_DIR/source.c" -o "$CASE_DIR/source.o"
+DRIVER
+chmod +x "$case_dir/compiler"
+CASE_DIR=$case_dir node "$case_dir/sdk/tools/check.mjs" --engine /bin/false \
+    --swiftc "$case_dir/compiler" --output "$case_dir/result" &
+checker=$!
+for ((i=0; i<300; i++)); do
+    if [[ -s $case_dir/compiler.pid ]]; then
+        read -r compiler < "$case_dir/compiler.pid"
+        frontend=$(pgrep -P "$compiler" -x cc1 || true)
+        [[ -n $frontend ]] && break
+    fi
+    sleep .02
+done
+[[ -n ${frontend:-} ]] || { echo 'The C compiler did not reach its frontend' >&2; exit 1; }
+kill -TERM "$checker"
+code=0
+wait "$checker" || code=$?
+[[ $code == 143 ]] || { echo "Interrupted SDK check exited $code" >&2; exit 1; }
+for pid in "$compiler" "$frontend"; do
+    state=$(ps -o stat= -p "$pid" || true)
+    if [[ -n $state && $state != Z* ]]; then
+        echo "SDK compiler process $pid survived cancellation" >&2
+        exit 1
+    fi
+done
+[[ -z $(find "$case_dir/result" -name 'compiler-tmp-*' -print -quit) ]] || {
+    echo 'SDK compiler scratch survived cancellation' >&2; exit 1;
+}
