@@ -8,19 +8,19 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 ## Using the player today
 
-Earph Native receives music from Music Assistant. Opening the app starts Join with the pairing saved on this Mac.
-On first use, choose **Pair and Join**. When Earph shows **Waiting for music**, select Earph in Music Assistant and play a track. [Set up the Mac receiver](../../../macos/README.md#listen-with-earph-native)
+Earph Native receives music from Music Assistant. Opening the app starts Join with the pairing saved on this Mac. On first use, enter the server IP, choose **Pair and Join**, and enter Earph’s code in Music Assistant.
+If Earph asks for an output, select it and choose **Use and Join**. When Earph shows **Waiting for music**, select Earph in Music Assistant and play a track. [Set up the Mac receiver](../../../macos/README.md#listen-with-earph-native)
 For local files, open the separate desktop controller. [Play local files](../../../macos/README.md#play-a-local-file-in-the-desktop-controller)
 
 ## Archived player previews
 
-The following checks and download links describe earlier builds. The November 28 [SwiftUI preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip) also played local files.
-That preview selected the default output with an empty queue. When macOS supplied no default, it selected the sole built-in speakers. [Output selection](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json)
-Its **Add folder…**, **Play**, **Signal** and **Profiles** controls supported local playback and playlist restore. [Extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json)
+The November checks below cover several preview builds, including a [SwiftUI player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip) that played local files.
+One preview selected the default output with an empty queue. [Output selection](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json) A separate check used the Mac’s reported speaker properties to test selection when no default was available. [Speaker selection check](../../evidence/desktop/macos-sendspin-signal-20261127/observations.json)
+The earlier **Add folder…**, **Play**, **Signal** and **Profiles** controls supported local playback and playlist restore. [Extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json)
 Importing an AutoEq correction kept the track playing. Applying the profile muted playback until the listener selected the output and pressed **Play**. [Mac correction test](../../evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json)
 **Reconnect** recovered the saved queue and waited for playback input. [Queue recovery](../../evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json)
 
-Pairing in that preview used **File → Music Assistant…**, a keychain picker and a single-use six-digit code that expired after two minutes.
+The pairing preview used **File → Music Assistant…**, a keychain picker and a single-use six-digit code that expired after two minutes.
 After pairing, the listener chose **Start Engine with paired server**, selected an output and clicked **Join configured Sendspin server**. [Mac pairing and join](../../evidence/desktop/macos-receipt-replay-preview-20261128/package.json) · [Linux pairing and expiry](../../evidence/desktop/receipt-recovery-preview-linux-20261128.json)
 **Signal** showed the received format during playback. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
 The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz) uses the same code and saves the pairing in your desktop keyring.
