@@ -24,6 +24,11 @@ check stops with exit 75 if free space falls below 1 GiB or growth exceeds the
 budget. Other writers on the filesystem affect this measurement. A burst between
 samples can overshoot it. Existing build caches can exceed the growth budget.
 
+For a single Rust test use `scripts/test-workspace -- cargo test …`. Standalone
+Rust fixtures honor an explicit `TMPDIR`; use a disk path. Process termination
+can skip Rust destructors. For Go, wrap the `go test` command to cover compiler
+scratch created before the test executable starts.
+
 ## Failure and recovery
 
 The launcher forwards a failed command's exit status. It stops the command's
@@ -40,6 +45,8 @@ A missing checkout has no size to measure.
 
 Review the report before running `scripts/clean-test-artifacts --delete`.
 Deletion requires an inactive lease identifying the checkout and directory.
+If the supervisor died with a command in flight, the cleaner preserves its run
+until the next boot. A detached child could still be using it.
 The cleaner checks the short directory's identity and preserves mounted paths.
 Unmarked directories, build caches, old worktrees and historical receipts require
 separate review. Prefixes such as `er-` alone do not establish ownership.

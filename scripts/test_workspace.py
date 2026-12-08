@@ -32,6 +32,14 @@ def check_disk(path):
             raise ValueError(f"test data requires a disk-backed directory: {path} ({kind})")
 
 
+def boot_id():
+    if sys.platform.startswith("linux"):
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    if sys.platform == "darwin":
+        return subprocess.check_output(["/usr/sbin/sysctl", "-n", "kern.boottime"], text=True).strip()
+    return None
+
+
 def identity(path):
     s = path.lstat()
     return [s.st_dev, s.st_ino]
@@ -68,6 +76,7 @@ class Run:
         self.base = base
         self.path = self.short = self.lease = None
         self.owned = {}
+        self.boot = boot_id()
 
     def create(self):
         self.base.mkdir(parents=True, exist_ok=True)
@@ -81,16 +90,16 @@ class Run:
             fcntl.flock(self.lease, fcntl.LOCK_EX)
             self.short = Path(tempfile.mkdtemp(prefix="es-", dir=SHORT_BASE))
             self.owned[self.short] = identity(self.short)
-            self.record(0)
+            self.record(0, "allocated")
             (self.path / "work").mkdir()
         except BaseException:
             self.remove()
             raise
 
-    def record(self, pgid):
+    def record(self, pgid, phase):
         self.lease.seek(0)
         json.dump(dict(repo=str(self.repo), directory=self.owned[self.path], short=str(self.short),
-                       short_id=self.owned[self.short], pgid=pgid), self.lease)
+                       short_id=self.owned[self.short], pgid=pgid, boot=self.boot, phase=phase), self.lease)
         self.lease.truncate()
         self.lease.flush()
 
@@ -145,15 +154,17 @@ def inspect_run(path, repo, delete):
             short = Path(m["short"])
             if (m["repo"] != str(repo) or m["directory"] != identity(path)
                     or short.parent != SHORT_BASE or not short.name.startswith("es-")
-                    or not isinstance(m["pgid"], int) or m["pgid"] < 0):
+                    or not isinstance(m["pgid"], int) or m["pgid"] < 0
+                    or m["phase"] not in {"allocated", "running", "drained"}):
                 return "unmanaged"
             if short.is_symlink() or (short.exists() and
                     (not private_dir(short) or m["short_id"] != identity(short))):
                 return "unmanaged"
         except (ValueError, TypeError, KeyError):
             return "unmanaged"
-        if m["pgid"] and group_exists(m["pgid"]):
-            return "active process group"
+        if m["phase"] == "running" and (not m.get("boot") or m["boot"] == boot_id()):
+            # A detached descendant can close the inherited lease and outlive the original group.
+            return "interrupted this boot; preserved"
         if mounted_below(path) or mounted_below(short):
             return "mounted; preserved"
         if not delete:
@@ -239,8 +250,9 @@ def supervise(args):
             return True
         if not space_ok():
             return 75
+        run.record(0, "running")
         process = subprocess.Popen(args, env=env, start_new_session=True, pass_fds=(run.lease.fileno(),))
-        run.record(process.pid)
+        run.record(process.pid, "running")
         while not caught:
             try:
                 code = process.wait(timeout=.5)
@@ -254,4 +266,5 @@ def supervise(args):
     finally:
         if process is not None:
             stop_children(process.pid)
+            run.record(0, "drained")
         run.remove()

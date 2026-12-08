@@ -17,7 +17,7 @@ REPO = SCRIPTS.parent
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
-        base = REPO / "target/tmp"
+        base = Path(os.environ.get("EARPH_TEST_WORK_ROOT") or os.environ.get("EARPH_TEST_TMP_BASE") or REPO / "target/tmp")
         base.mkdir(parents=True, exist_ok=True)
         owner = tempfile.TemporaryDirectory(dir=base)
         self.addCleanup(owner.cleanup)
@@ -101,6 +101,55 @@ pathlib.Path(sys.argv[1]).write_text(str(p))
                            env=self.env, check=True, stdout=subprocess.PIPE)
             if short.exists():
                 short.rmdir()
+
+    def test_dead_supervisor_preserves_run_with_detached_worker(self):
+        if sys.platform.startswith("linux"):
+            from test_workspace import enable_subreaper
+            enable_subreaper()
+        script = """
+import json, os, pathlib, subprocess, sys, time
+marker = pathlib.Path(os.environ['TMPDIR']) / 'er-live'
+marker.touch()
+child = subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)'], start_new_session=True)
+pathlib.Path(sys.argv[1]).write_text(json.dumps([str(marker), os.environ['EARPH_TEST_SOCKET_ROOT'],
+                                                 os.getpid(), child.pid]))
+time.sleep(30)
+"""
+        proc = subprocess.Popen(self.cmd + [script, self.record], env=self.env)
+        for _ in range(500):
+            if self.record.exists():
+                break
+            time.sleep(.01)
+        marker, short, parent, child = json.loads(self.record.read_text())
+        try:
+            proc.kill()
+            proc.wait(5)
+            os.kill(parent, signal.SIGTERM)
+            if sys.platform.startswith("linux"):
+                os.waitpid(parent, 0)
+            for _ in range(500):
+                try:
+                    os.killpg(parent, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(.01)
+            report = subprocess.check_output([SCRIPTS / "clean-test-artifacts", "--delete", "--no-sizes"],
+                                             env=self.env, text=True)
+            self.assertIn("interrupted this boot; preserved", report)
+            self.assertTrue(Path(marker).exists(), report)
+            os.kill(child, 0)
+        finally:
+            proc.kill()
+            proc.wait()
+            for pid in (parent, child):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            if sys.platform.startswith("linux"):
+                os.waitpid(child, 0)
+            if Path(short).exists():
+                Path(short).rmdir()
 
     def test_ram_backed_base_refuses_to_launch(self):
         shm = Path("/dev/shm")
