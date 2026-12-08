@@ -101,26 +101,26 @@ def inserted_silence(expected, actual):
 def compare_zero(directory, trace):
     if not (trace["held"]["software_gain_zero"] and trace["held"]["transport"] == "paused"
             and trace["resumed"]["transport"] == "playing" and not trace["resumed"]["muted"]
-            and trace["resumed"]["software_gain_zero"]
-            and trace["end"]["source_position_frames"] == trace["source_frames"]):
+            and trace["resumed"]["software_gain_zero"]):
         raise ValueError("The owner did not play through EOF at software zero.")
+    held = trace["held"]["source_position_frames"]
+    resumed = trace["resumed"]["source_position_frames"]
+    if not 0 <= held < resumed <= trace["source_frames"]:
+        raise ValueError("Resume did not advance within the source at software zero.")
     samples = capture(directory)
     if max(samples) < .01:
         raise ValueError("The recorder did not capture music before Pause.")
     quiet = silent_interval(directory, trace, samples, trace["pause_return_ns"], 2 ** 63)
     return {"case": trace["case"], "verified_silent_frames_from_confirmed_pause_to_capture_end": quiet,
-            "source_frames_advanced_after_resume": trace["resumed"]["source_position_frames"] - trace["held"]["source_position_frames"],
+            "source_frames_advanced_after_resume": resumed - held,
             "source_frames_at_eof": trace["end"]["source_position_frames"]}
 
 
 def compare(straight, paused):
     control = json.loads((straight / "trace.json").read_text())
     trace = json.loads((paused / "trace.json").read_text())
-    if (control["case"], trace["case"]) == ("straight", "settled-zero"):
-        if control["source_sha256"] != trace["source_sha256"] or control["formats"] != trace["formats"]:
-            raise ValueError("The runs used different inputs or playback formats.")
-        return compare_zero(paused, trace)
-    if (control["case"], trace["case"]) not in (("straight", "settled"), ("seek", "seek-pause")):
+    cases = (control["case"], trace["case"])
+    if cases not in (("straight", "settled"), ("seek", "seek-pause"), ("straight", "settled-zero")):
         raise ValueError("Compare matching playback or seek trials.")
     if trace["source_sha256"] != control["source_sha256"] or trace["formats"] != control["formats"]:
         raise ValueError("The runs used different inputs or playback formats.")
@@ -134,6 +134,8 @@ def compare(straight, paused):
     for run in [control, trace]:
         if run["end"]["source_position_frames"] != run["source_frames"]:
             raise ValueError("The owner did not reach the source EOF.")
+    if trace["case"] == "settled-zero":
+        return compare_zero(paused, trace)
     expected = span(capture(straight))
     samples = capture(paused)
     checked = silent_interval(paused, trace, samples, trace["pause_return_ns"], trace["resume_send_ns"])
