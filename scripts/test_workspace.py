@@ -231,7 +231,8 @@ def supervise(args):
                    EARPH_TEST_TMP_BASE=str(run.base))
         env.setdefault("GOCACHE", str(run.path / "go-cache"))
         # Cargo respects an explicitly selected cache; the default check build is disposable.
-        if Path(args[0]).resolve() in (REPO / "scripts/check", REPO / "scripts/check-room"):
+        entry = Path(args[0])
+        if entry.name == "cargo" or entry.resolve() in (REPO / "scripts/check", REPO / "scripts/check-room"):
             env.setdefault("CARGO_TARGET_DIR", str(run.path / "build"))
             env.setdefault("CARGO_INCREMENTAL", "0")
         disks = [run.path, run.short]

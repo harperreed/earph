@@ -12,7 +12,7 @@ Both commands create a private workspace. For a single qualification, run
 | PCM, traces, temporary builds, Go compiler scratch and generic temp files | The launcher points `TMPDIR`, `TMP`, `TEMP` and `GOTMPDIR` into a new `target/tmp/earph-run-*/work` directory. |
 | Short Unix sockets and fixtures requiring isolation from Cargo manifest discovery | The launcher creates a private `/var/tmp/es-*` directory on the same run lease. This avoids platform socket length limits. |
 | Go build cache | The launcher sets a disposable `GOCACHE` unless the caller supplies a cache. |
-| Canonical Cargo build | The launcher defaults to a disposable build directory. An explicitly supplied `CARGO_TARGET_DIR` selects a caller-owned cache. |
+| Canonical and directly supervised Cargo builds | The launcher defaults to a disposable build directory. An explicitly supplied `CARGO_TARGET_DIR` selects a caller-owned cache. |
 | Retained qualification results | Scripts that accept an output path own their temporary work. The caller keeps the result. ARM and FIR replays accept `EARPH_KEEP_REPLAY_ARTIFACTS=1` for explicit retention. |
 | Native output ownership | The engine coordinates real devices through stable lock files under `/tmp/earph-output-UID`. Removing a live lock file can let two engines open the same output. |
 | VM disks, package archives and prior verification receipts | Follow the individual qualification's retention rules. The workspace cleaner preserves these artifacts. |
@@ -51,6 +51,11 @@ until the next boot. A detached child could still be using it.
 The cleaner checks the short directory's identity and preserves mounted paths.
 Unmarked directories, build caches, old worktrees and historical receipts require
 separate review. Prefixes such as `er-` alone do not establish ownership.
+
+The [script inventory](test-script-storage.md) covers language-specific workflows,
+archived executables, explicit evidence paths and platform limits. The
+[Room harness notes](../appliance/tests/README.md) cover browser, pairing and
+container tests.
 
 ## Fault injection and archived harnesses
 

@@ -160,6 +160,16 @@ time.sleep(30)
         self.assertTrue(path.is_relative_to(self.base))
         self.assertFalse(path.parent.exists())
 
+    def test_cargo_metadata_selects_a_disposable_target(self):
+        env = self.env.copy()
+        env.pop("CARGO_TARGET_DIR", None)
+        command = [SCRIPTS / "test-workspace", "--", "cargo", "metadata", "--no-deps",
+                   "--offline", "--format-version", "1"]
+        report = subprocess.check_output(command, env=env, cwd=REPO)
+        target = Path(json.loads(report)["target_directory"])
+        self.assertTrue(target.is_relative_to(self.base))
+        self.assertFalse(target.parent.exists())
+
     def test_ram_backed_base_refuses_to_launch(self):
         shm = Path("/dev/shm")
         if not sys.platform.startswith("linux") or not shm.is_dir():
