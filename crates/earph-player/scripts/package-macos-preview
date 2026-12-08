@@ -14,12 +14,14 @@ import plistlib
 import shutil
 import subprocess
 import tarfile
-import tempfile
+import sys
 import tomllib
 import zipfile
 
 PLAYER = Path(__file__).resolve().parents[1]
 ROOT = PLAYER.parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from package_stage import package_stage
 MAX_ATTACHMENT = 64 * 1024**2
 SOURCE_PART = 48 * 1024**2
 
@@ -159,7 +161,7 @@ def main():
     archives = {}
     collect(args.compact_build, PLAYER / "Cargo.lock", products, archives)
     collect(args.engine_build, ROOT / "Cargo.lock", products, archives)
-    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+    with package_stage(output) as temporary:
         stage = Path(temporary)
         folder = stage / "Earph Compact Preview"
         contents = folder / "Earph.app/Contents"

@@ -1,8 +1,9 @@
 // ABOUTME: Exercises the desktop's paired-server setup against a new private native credential store.
 // ABOUTME: Copies the three tested products together and stops only this fixture's children.
+import '../qualification-workspace.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { rmSync, copyFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -15,17 +16,28 @@ if ((windowTest && process.platform !== 'darwin') || inputs.length !== 3 || inpu
   throw Error('usage: node qualify.mjs [--macos-window] ABS_ENGINE ABS_HELPER ABS_TEST');
 }
 process.umask(0o077);
-const temporary = process.platform === 'darwin' ? '/tmp' : tmpdir();
+// The Mac keychain helpers restrict access to this exact synthetic fixture prefix.
+const temporary = process.platform === 'darwin' ? '/private/tmp' : process.env.EARPH_TEST_SOCKET_ROOT;
 const root = mkdtempSync(join(realpathSync(temporary), 'earph-paired-case.'));
-const bin = join(root, 'bin');
-mkdirSync(bin);
+if (process.platform === 'darwin') {
+  process.on('exit', () => rmSync(root, { recursive: true, force: true }));
+}
+const bin = mkdtempSync(join(tmpdir(), 'paired-bin-'));
 for (const [i, name] of ['earph-engine','earph-credential-helper','workflow-test'].entries()) {
   copyFileSync(inputs[i], join(bin,name));
 }
 let env = { ...process.env, EARPH_PAIRED_SETUP_FIXTURE: root };
 const children = [];
+let interrupted;
+for (const signal of ['SIGHUP','SIGINT','SIGTERM']) {
+  process.on(signal, () => {
+    interrupted = signal;
+    for (const {child} of children) child.kill('SIGTERM');
+  });
+}
 const fixturePassword = randomBytes(32);
 function checked(path, args, options = {}) {
+  if (interrupted) throw Error('Paired qualification interrupted by ' + interrupted);
   const result = spawnSync(path, args, {env, timeout: 60000, ...options});
   if (result.status !== 0) throw Error(`${path} failed (${result.error?.code ?? result.status})`);
   return result.stdout;

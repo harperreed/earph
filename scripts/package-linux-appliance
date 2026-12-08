@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tempfile
+from package_stage import package_stage
 
 from package_notices import ROOT, checksum, copy_notices
 
@@ -61,14 +61,13 @@ def main():
     if output.suffix != ".deb" or output.is_symlink() or output.exists():
         parser.error("--output must name a new .deb")
     target = TARGETS[args.arch][0]
-    native = args.native_dir
-    if native is None:
-        target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).absolute()
-        run("cargo", "build", "--locked", "--release", "--target", target, "--target-dir",
-            target_dir, "-p", "earph-engine", "-p", "earph-credentials", "--bins", cwd=ROOT)
-        native = target_dir / target / "release"
-
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+    with package_stage(output) as tmp:
+        native = args.native_dir
+        if native is None:
+            target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).absolute()
+            run("cargo", "build", "--locked", "--release", "--target", target, "--target-dir",
+                target_dir, "-p", "earph-engine", "-p", "earph-credentials", "--bins", cwd=ROOT)
+            native = target_dir / target / "release"
         root = Path(tmp) / "package"
         app = root / "usr/bin/earph-room"
         app.parent.mkdir(parents=True)

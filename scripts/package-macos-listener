@@ -12,7 +12,7 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
-import tempfile
+from package_stage import package_stage
 import tomllib
 from package_notices import checksum, copy_notices
 
@@ -44,7 +44,7 @@ def main():
         parser.error("Choose a new ZIP filename.")
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     minimum = (args.build / "deployment-target.txt").read_text().strip()
-    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+    with package_stage(output) as temporary:
         stage = Path(temporary)
         app = stage / BUNDLE
         binaries = app / "Contents/MacOS"

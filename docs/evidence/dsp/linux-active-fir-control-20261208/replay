@@ -2,6 +2,9 @@
 # ABOUTME: Run the FIR playback trial through the real desktop on an isolated Linux display.
 # ABOUTME: Check generated fixtures and save timing, owner diagnostics and the waveform summary.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 umask 077
 if [[ $# != 4 ]]; then
   echo "Usage: replay DESKTOP ENGINE X11_TOOLS_ROOT NEW_DIRECTORY" >&2

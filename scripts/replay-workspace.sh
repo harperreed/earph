@@ -36,7 +36,7 @@ run_replay() {
     trap 'status=130; [[ -z $child ]] || exit "$status"' INT
     trap 'status=143; [[ -z $child ]] || exit "$status"' TERM
     if [[ ${EARPH_KEEP_REPLAY_ARTIFACTS:-0} == 0 ]]; then
-        work=$(mktemp -d -- "$output/.work.XXXXXXXX")
+        work=$(mktemp -d -- "$TMPDIR/replay.XXXXXXXX")
     fi
     # Give the whole trial one group, including pipelines and grandchildren.
     set -m

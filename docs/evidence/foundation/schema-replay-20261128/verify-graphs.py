@@ -1,5 +1,6 @@
 # ABOUTME: Exercises supported and invalid graph documents against the shipping offline renderer.
 # ABOUTME: Compares actual PCM and checks that every input survives validation byte for byte.
+import os
 import copy
 import hashlib
 import json
@@ -63,5 +64,8 @@ def exercise(engine, root):
             "source_and_documents_unchanged":True, "cases":observed}
 
 if __name__ == "__main__":
+    if not os.environ.get("EARPH_TEST_WORK_ROOT"):
+        launcher = Path(__file__).resolve().parents[4] / "scripts" / "test-workspace"
+        os.execv(launcher, [str(launcher), "--", sys.executable, *sys.argv])
     with tempfile.TemporaryDirectory() as temp:
         print(json.dumps(exercise(Path(sys.argv[1]).resolve(), Path(temp)), indent=2))

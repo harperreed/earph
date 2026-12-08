@@ -1,5 +1,7 @@
 # ABOUTME: Replays the archived high-rate FLAC transcode using a supplied engine and private outputs.
 # ABOUTME: Compares the unity and attenuated captures to independently decoded source samples.
+import sys
+import os
 import argparse
 import json
 import struct
@@ -42,6 +44,9 @@ def replay(engine):
 
 
 if __name__ == "__main__":
+    if not os.environ.get("EARPH_TEST_WORK_ROOT"):
+        launcher = Path(__file__).resolve().parents[4] / "scripts" / "test-workspace"
+        os.execv(launcher, [str(launcher), "--", sys.executable, *sys.argv])
     parser = argparse.ArgumentParser(description="Check the generated source fixture against the supplied offline engine.")
     parser.add_argument("engine", type=Path)
     replay(parser.parse_args().engine.resolve())

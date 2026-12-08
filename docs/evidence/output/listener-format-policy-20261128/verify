@@ -7,6 +7,10 @@ require 'open3'
 require 'digest'
 require 'time'
 
+unless ENV['EARPH_TEST_WORK_ROOT']
+  exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
+end
+
 File.umask(0077)
 abort 'usage: verify PACKAGED_BIN_DIR NEW_OUTPUT_DIR' unless ARGV.size == 2
 tools = File.realpath(ARGV.shift)
@@ -34,7 +38,7 @@ results = []
   endpoint = "ep_policy_#{Digest::SHA256.hexdigest(dir)[0,16]}"
   File.write(config, "pcm.null { type null }\npcm.#{endpoint} { type file slave.pcm null file #{capture.dump} format raw }\n")
   # Only the private file plugin and null exist in this process's ALSA configuration.
-  Dir.mktmpdir('ep-policy-') do |runtime|
+  Dir.mktmpdir('p', ENV.fetch('EARPH_TEST_SOCKET_ROOT')) do |runtime|
     env={'HOME'=>dir,'XDG_RUNTIME_DIR'=>runtime,'XDG_CONFIG_HOME'=>dir,'XDG_DATA_HOME'=>dir,'ALSA_CONFIG_PATH'=>config}
     socket = File.join(runtime,'owner')
     pid = Process.spawn(env,engine,'owner','--runtime',socket,out:File.join(dir,'owner.log'),err:File.join(dir,'owner.err'),in:File::NULL)

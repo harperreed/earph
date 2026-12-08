@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ABOUTME: Checks marker durability ordering through real file and helper processes.
 // ABOUTME: Injects one directory fsync error in owned Linux fixtures and retains every artifact.
+import '../../../scripts/qualification-workspace.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';

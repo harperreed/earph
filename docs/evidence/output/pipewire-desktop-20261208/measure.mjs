@@ -10,7 +10,9 @@ import {setTimeout as sleep} from 'node:timers/promises';
 const asyncExec=promisify(execFile);
 process.umask(0o077);
 const work=fs.mkdtempSync(path.resolve('.scratch/physical-shared-dec7/run-'));
-const runtime=fs.mkdtempSync('/tmp/earph-shared-');
+// Keep the short owner socket off tmpfs. Audio and receipts stay in the requested work directory.
+const runtime=fs.mkdtempSync('/var/tmp/earph-shared-');
+process.on('exit',()=>fs.rmSync(runtime,{recursive:true,force:true}));
 const bin=fs.readFileSync('.scratch/ma-double-skip/current-directory','utf8').trim();
 const ownerBin=path.join(bin,'earph-engine');
 const cliBin=path.join(bin,'earph');
@@ -122,7 +124,7 @@ fs.writeFileSync(wav,audio);const verified=fs.readFileSync(wav);assert(verified.
 let guard;
 const terminate=()=>{for(const p of [...owned].reverse())if(p.exitCode===null&&p.signalCode===null)p.kill('SIGTERM');};
 const signalAbort=()=>{aborted=Error('operator interrupt');terminate();};
-for(const s of ['SIGTERM','SIGINT'])process.on(s,signalAbort);
+for(const s of ['SIGTERM','SIGINT','SIGHUP'])process.on(s,signalAbort);
 try {
  checkNow();
  owner=ownedStart('owner',ownerBin,['owner','--runtime',runtime]);owner.birth=birth(owner.pid);
@@ -172,6 +174,10 @@ try {
 finally {
  clearInterval(guard);terminate();
  for(let i=0;i<80&&owned.some(p=>p.exitCode===null&&p.signalCode===null);i++)await sleep(25);
+ for(const child of owned)if(child.exitCode===null&&child.signalCode===null){
+  const exited=new Promise(resolve=>child.once('close',resolve));
+  child.kill('SIGKILL');await exited;
+ }
  if(changed){
   const now=settings(dump())['clock.force-rate'];
   if(Number(now)===44100)cmd('pw-metadata',['-n','settings','0','clock.force-rate',String(initialSettings['clock.force-rate'])]);

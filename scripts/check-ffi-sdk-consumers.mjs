@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -35,11 +34,13 @@ for (const [relative, digest] of Object.entries(sdk.files)) {
   assert(file.startsWith(root), 'SDK member outside its directory');
   assert.equal(sha(file), digest, 'SDK member changed: ' + relative);
 }
-const env = { ...process.env, HOME: work, XDG_DATA_HOME: work, XDG_CONFIG_HOME: work };
+const tmp = fs.mkdtempSync(path.join(work, 'compiler-tmp-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+const env = { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp, HOME: work, XDG_DATA_HOME: work, XDG_CONFIG_HOME: work };
 delete env.EARPH_OUTPUT;
 delete env.ALSA_CONFIG_PATH;
 const run = (file, args, extra = {}) =>
-  execFileSync(file, args, { cwd: work, env, encoding: 'utf8', timeout: 120000, ...extra });
+  execFileSync(file, args, { cwd: work, env, encoding: 'utf8', timeout: 120000, killSignal: 'SIGKILL', ...extra });
 const consumers = {};
 if (values.swiftc) {
   const program = path.join(work, 'swift-client');
@@ -101,7 +102,9 @@ if (values.kotlinc) {
       path.join(jna, dispatcher.filename),
     ]);
 }
-const runtime = fs.mkdtempSync('/tmp/ep-sdk-');
+// This tool also ships outside the checkout, where only the owner's socket needs a short path.
+const runtime = fs.mkdtempSync(path.join(process.env.EARPH_TEST_SOCKET_ROOT || fs.realpathSync('/var/tmp'), 'ep-sdk-'));
+process.on('exit', () => fs.rmSync(runtime, { recursive: true, force: true }));
 const ownerLog = path.join(work, 'owner.log');
 const fd = fs.openSync(ownerLog, 'wx', 0o600);
 const owner = spawn(values.engine, ['owner', '--runtime', runtime], {
@@ -110,7 +113,12 @@ const owner = spawn(values.engine, ['owner', '--runtime', runtime], {
   stdio: ['ignore', fd, fd],
 });
 fs.closeSync(fd);
-const exit = once(owner, 'exit');
+let launchError;
+owner.once('error', error => { launchError = error; });
+const exit = new Promise(resolve => owner.once('close', (code, signal) => resolve([code, signal])));
+for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+  process.on(signal, () => owner.kill('SIGKILL'));
+}
 const request = (id, payload, target = {}) =>
   JSON.stringify({
     schema_version: 1,
@@ -128,7 +136,8 @@ let ownerId;
 try {
   const deadline = Date.now() + 8000;
   while (!(ownerId = readOwnerAnnouncement(ownerLog))) {
-    assert(owner.exitCode === null && Date.now() < deadline, 'owner startup failed');
+    if (launchError) throw launchError;
+    assert(owner.exitCode === null && owner.signalCode === null && Date.now() < deadline, 'owner startup failed');
     await sleep(20);
   }
   for (const [language, consume] of Object.entries(consumers)) {
@@ -168,7 +177,7 @@ try {
     ),
   );
   assert.equal(JSON.parse(shutdown).receipt.status, 'applied');
-  const timer = setTimeout(() => owner.kill(), 5000);
+  const timer = setTimeout(() => owner.kill('SIGKILL'), 5000);
   try {
     assert.deepEqual(await exit, [0, null]);
   } finally {
@@ -176,10 +185,9 @@ try {
   }
 } finally {
   if (owner.exitCode === null && owner.signalCode === null) {
-    owner.kill();
+    owner.kill('SIGKILL');
     await exit;
   }
-  fs.rmSync(runtime, { recursive: true, force: true });
 }
 const summary = {
   schema_version: 1,

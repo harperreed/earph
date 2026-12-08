@@ -1,5 +1,6 @@
 // ABOUTME: Runs generated correction presets through the real offline import and export commands.
 // ABOUTME: Checks source identity, filter parameters, bypass state and graph equality across round trips.
+import './qualification-workspace.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

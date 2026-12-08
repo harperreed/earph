@@ -7,6 +7,10 @@ require 'open3'
 require 'timeout'
 require 'tmpdir'
 
+unless ENV['EARPH_TEST_WORK_ROOT']
+  exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
+end
+
 def check(value, message)
   raise message unless value
   value
@@ -99,7 +103,7 @@ def observe(engine, policy)
     endpoint = "mixed_#{sha(dir)[0,16]}"
     File.write(conf, "pcm.null {type null}\npcm.#{endpoint} {type file slave.pcm null file #{capture.dump} format raw}\n")
     env = {'HOME'=>dir, 'XDG_RUNTIME_DIR'=>dir, 'XDG_CONFIG_HOME'=>dir, 'XDG_DATA_HOME'=>dir, 'ALSA_CONFIG_PATH'=>conf}
-    runtime = File.join(dir, 'r')
+    runtime = Dir.mktmpdir('r', ENV.fetch('EARPH_TEST_SOCKET_ROOT'))
     context = {device_id: 'file', profile_id: 'fixed'}
     owner = Owner.new(engine, runtime, env)
     input, output, errors, child = Open3.popen3(env, engine, 'owner', '--runtime', runtime)

@@ -1,5 +1,6 @@
 // ABOUTME: Compares actual foreign binding replies with the real owner and request CLI.
 // ABOUTME: Preserves private transcripts, numeric process exits, and immutable artifact hashes.
+import './qualification-workspace.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -24,7 +25,7 @@ const write = (name, bytes) => fs.writeFileSync(path.join(output, name), bytes, 
 const save = (name, value) => write(name, JSON.stringify(value, null, 2) + '\n');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const engineHash = hash(options.engine), libraryHash = hash(options.library);
-const runtime = fs.realpathSync(fs.mkdtempSync('/tmp/effi-'));
+const runtime = fs.mkdtempSync(path.join(process.env.EARPH_TEST_SOCKET_ROOT, 'f-'));
 fs.chmodSync(runtime, 0o700);
 assert(Buffer.byteLength(runtime) <= 60, 'runtime exceeds shared path limit');
 save('runtime-private.json', { runtime });
@@ -461,7 +462,7 @@ finally {
       await waitExit();
     } catch (error) {
       failure ??= error; owner.kill('SIGTERM');
-      try { await waitExit(); } catch (last) { failure ??= last; }
+      try { await waitExit(); } catch (last) { failure ??= last; owner.kill('SIGKILL'); await exited; }
     }
   }
   for (const fd of ownerFiles) fs.closeSync(fd);

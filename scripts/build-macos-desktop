@@ -2,6 +2,9 @@
 # ABOUTME: Builds the standard macOS controller against generated Rust bindings.
 # ABOUTME: Retains compiler logs, static link inputs, and separate native products.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
+fi
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 output=''
 swiftc=''
@@ -28,8 +31,7 @@ if [[ -z "$swiftc" ]]; then swiftc=$(xcrun --find swiftc); fi
 test -x "$swiftc"
 cd "$repo_root"
 umask 077
-mkdir -p "$output/generated" "$output/products" "$output/bridge" "$output/tmp"
-export TMPDIR="$output/tmp"
+mkdir -p "$output/generated" "$output/products" "$output/bridge"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-"$output/rust"}
 export CARGO_CACHE_AUTO_CLEAN_FREQUENCY=never
 export CARGO_INCREMENTAL=0
@@ -146,7 +148,7 @@ if $check; then
 fi
 if $check && $listener; then
   mkdir "$output/tests"
-  test_parent=$(mktemp -d /private/tmp/earph-listener.XXXXXX)
+  test_parent=$(mktemp -d "$EARPH_TEST_SOCKET_ROOT/l.XXXXXX")
   printf '%s\n' "$test_parent" > "$output/test-runtime-parent.txt"
   run ListenerTimeline-build compile_swift -parse-as-library -warnings-as-errors \
     macos/Sources/Earph/Presentation.swift macos/Sources/EarphNative/PlaybackTimeline.swift \
@@ -182,20 +184,20 @@ elif $check; then
     "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift macos/Tests/ViewPresentationTests.swift \
     -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/view"
   run view "$output/tests/view" "$output/tests/native-window.png" docs/evidence/diagnostics/native-signal-path-20261124.json
-  # Keep the socket path short and retain this private runtime after the check.
-  test_parent=$(mktemp -d /private/tmp/earph-native.XXXXXX)
+  # Keep sockets short and store the regression artifacts in the requested output.
+  test_parent=$(mktemp -d "$EARPH_TEST_SOCKET_ROOT/n.XXXXXX")
   printf '%s\n' "$test_parent" > "$output/test-runtime-parent.txt"
-  run owner-integration "$output/tests/OwnerIntegration" "$test_parent/owner" "$output/products/earph-engine" "$test_parent/artifacts" --attach-only
+  run owner-integration "$output/tests/OwnerIntegration" "$test_parent/owner" "$output/products/earph-engine" "$output/owner-artifacts" --attach-only
   run regression-build compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
     "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift macos/Tests/BatchIntegrationTests.swift \
     -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/regressions"
-  regression_parent=$(mktemp -d /private/tmp/earph-native.XXXXXX)
+  regression_parent=$(mktemp -d "$EARPH_TEST_SOCKET_ROOT/n.XXXXXX")
   printf '%s\n' "$regression_parent" > "$output/regression-runtime-parent.txt"
-  run regressions "$output/tests/regressions" "$regression_parent/owner" "$output/products/earph-engine" "$regression_parent/artifacts" all
-  run missing-track "$output/tests/regressions" "$regression_parent/missing-owner" "$output/products/earph-engine" "$regression_parent/missing-artifacts" missing-track
-  run server-join "$output/tests/regressions" "$regression_parent/join-owner" "$output/products/earph-engine" "$regression_parent/join-artifacts" join
-  run fixed-arming "$output/tests/regressions" "$regression_parent/fixed-owner" "$output/products/earph-engine" "$regression_parent/fixed-artifacts" fixed-arming
-  run output-recovery "$output/tests/regressions" "$regression_parent/recovery-owner" "$output/products/earph-engine" "$regression_parent/recovery-artifacts" output-recovery
+  run regressions "$output/tests/regressions" "$regression_parent/owner" "$output/products/earph-engine" "$output/artifacts" all
+  run missing-track "$output/tests/regressions" "$regression_parent/missing-owner" "$output/products/earph-engine" "$output/missing-artifacts" missing-track
+  run server-join "$output/tests/regressions" "$regression_parent/join-owner" "$output/products/earph-engine" "$output/join-artifacts" join
+  run fixed-arming "$output/tests/regressions" "$regression_parent/fixed-owner" "$output/products/earph-engine" "$output/fixed-artifacts" fixed-arming
+  run output-recovery "$output/tests/regressions" "$regression_parent/recovery-owner" "$output/products/earph-engine" "$output/recovery-artifacts" output-recovery
   shasum -a 256 "$output"/tests/* macos/Tests/*.swift > "$output/test.hashes"
 fi
 printf 'Native Mac products are ready: %s/products\n' "$output"

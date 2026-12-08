@@ -2,6 +2,9 @@
 # ABOUTME: Captures the real player in every design-handoff state on a private Xvfb display.
 # ABOUTME: Writes <view>-<appearance>-<art>.png files named like the design reference renders.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
 if [[ $# -ne 1 || "${1:-}" == --help ]]; then
     printf 'Usage: scripts/cargo-env scripts/capture-design-states OUTPUT-DIRECTORY\n'
@@ -28,7 +31,7 @@ xvfb_pid=$!
 app_pid= wm_pid= compositor_pid=
 cleanup() {
     for pid in "$app_pid" "$compositor_pid" "$wm_pid" "$xvfb_pid"; do
-        [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+        [[ -n "$pid" ]] && kill -KILL "$pid" 2>/dev/null || true
     done
     wait 2>/dev/null || true
     rm -f "$display_file"
@@ -119,7 +122,7 @@ for state in "${states[@]}"; do
     fi
     sleep 0.6
     import -window "$window" "$output/$name.png"
-    kill "$app_pid"
+    kill -KILL "$app_pid"
     wait "$app_pid" 2>/dev/null || true
     app_pid=
     printf 'Captured %s.png\n' "$name"

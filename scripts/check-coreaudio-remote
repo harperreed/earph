@@ -2,6 +2,9 @@
 # ABOUTME: Copies tracked Earph sources into an explicitly approved private Mac task folder.
 # ABOUTME: Runs pinned native checks without deleting files or starting audio devices.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
+fi
 earph_inspect=false
 if [[ ${1-} == --ssh-config ]]; then
     earph_inspect=true
@@ -31,9 +34,9 @@ if [[ "$earph_inspect" == true ]]; then
         }'
     exit 0
 fi
-mkdir -p target/core-audio-spike
-earph_archive=$(mktemp "$PWD/target/core-audio-spike/source.XXXXXX.tar")
-earph_file_list=$(mktemp "$PWD/target/core-audio-spike/files.XXXXXX")
+
+earph_archive=$(mktemp "$TMPDIR/source.XXXXXX.tar")
+earph_file_list=$(mktemp "$TMPDIR/files.XXXXXX")
 git ls-files -z > "$earph_file_list"
 tar --null -T "$earph_file_list" -cf "$earph_archive"
 "${earph_ssh[@]}" "$earph_host" "grep -qx earph-coreaudio-build-v1 $earph_task_directory/.earph-coreaudio-root && test -d $earph_directory/.git"

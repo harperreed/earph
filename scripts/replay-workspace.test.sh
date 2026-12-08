@@ -2,6 +2,9 @@
 # ABOUTME: Exercise replay retention and cancellation with a real child process.
 # ABOUTME: Run directly on Linux without starting a guest or display.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
+fi
 here=$(dirname "$(realpath "$0")")
 if [[ $# == 2 ]]; then
     source "$here/replay-workspace.sh"

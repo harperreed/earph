@@ -1,5 +1,6 @@
 // ABOUTME: Verifies ordinary cross-user IPC refusal and redacted export with an offline Linux owner.
 // ABOUTME: Runs two unprivileged users in a disposable container holding only the supplied engine and its libraries.
+import './qualification-workspace.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -42,6 +43,10 @@ const secret = 'synthetic-secret-939c4a';
 const path = '/tmp/' + marker + '/' + secret + '.wav';
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 let image, container;
+let cancelled = false;
+for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+  process.on(signal, () => { cancelled = true; });
+}
 const exec = (user, args, input) =>
   run('docker', ['exec', '-i', '--user', user, container, ...args], input);
 const owner = '1000:1000';
@@ -113,6 +118,7 @@ try {
     )
       break;
     await wait(50);
+    assert(!cancelled, 'qualification interrupted');
   }
   const state = () => query({ method: 'state.get' });
   exec(owner, ['/busybox', 'mkdir', '-m', '700', '/tmp/exports']);
@@ -131,6 +137,7 @@ try {
     receipt = JSON.parse(exec(owner, request, exportRequest)).receipt;
     if (receipt.status !== 'accepted') break;
     await wait(50);
+    assert(!cancelled, 'qualification interrupted');
   }
   assert.equal(receipt.status, 'applied', JSON.stringify(receipt));
   const report = exec(owner, ['/busybox', 'cat', folder + '/diagnostics.json']);

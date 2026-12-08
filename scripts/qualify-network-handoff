@@ -13,9 +13,12 @@ directions=(http-first sendspin-first local-to-http http-to-local local-to-sends
 if [[ $# == 4 ]]; then
     case $4 in http-first|sendspin-first|local-to-http|http-to-local|local-to-sendspin|sendspin-to-local) directions=("$4") ;; *) echo "Unknown handoff direction" >&2; exit 2 ;; esac
 fi
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
+fi
 umask 077
 mkdir "$result"
-scratch=$(mktemp -d "$result/build.XXXXXXXX")
+scratch=$(mktemp -d "$TMPDIR/handoff.XXXXXXXX")
 name="earph-handoff-$(date +%s)-$$"
 image=''
 network=''
@@ -27,6 +30,9 @@ cleanup() {
     rm -rf -- "$scratch"
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 root="$scratch/root"
 mkdir -p "$root/bin" "$root/lib" "$root/tmp" "$root/fixture" "$root/results"
 chmod 1777 "$root/tmp" "$root/results"

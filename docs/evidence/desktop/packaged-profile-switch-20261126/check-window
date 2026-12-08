@@ -2,6 +2,9 @@
 # ABOUTME: Runs the packaged listening-profile switch in the existing isolated Ubuntu window fixture.
 # ABOUTME: Bundles the window operator and its shared helpers for the fixture's read-only mount.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 umask 077
 if [[ $# != 3 ]]; then
   echo 'Usage: check-window DISPLAY_IMAGE PACKAGE_DIRECTORY NEW_RESULT_DIRECTORY' >&2

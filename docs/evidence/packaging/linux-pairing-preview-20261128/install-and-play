@@ -4,6 +4,7 @@
 require 'digest'
 require 'json'
 require 'open3'
+require 'tmpdir'
 
 archives = {
   'previous' => 'c3bf9671a6e599e3afe9da83e03c9ee122ae012eaadba2794912d5997339cd79',
@@ -11,17 +12,31 @@ archives = {
 }
 unless ARGV == ['--inside-private-prefix']
   abort 'Usage: install-and-play PREVIOUS_TAR_GZ PAIRING_TAR_GZ EARPH_HARNESS' unless ARGV.size == 3
+  unless ENV['EARPH_TEST_WORK_ROOT']
+    exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
+  end
+
   previous, pairing, harness = ARGV.map { |arg| File.realpath(arg) }
+  scratch = Dir.mktmpdir('package-')
+  storage = %w[tmp opt home].to_h do |name|
+    directory = File.join(scratch, name)
+    Dir.mkdir(directory, 0o700)
+    [name, directory]
+  end
+  prefix = File.stat(storage.fetch('opt'))
   exec 'bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
        '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib',
-       '--symlink', 'usr/lib64', '/lib64', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp',
-       '--tmpfs', '/opt', '--tmpfs', '/home', '--ro-bind', previous, '/inputs/previous.tgz',
+       '--symlink', 'usr/lib64', '/lib64', '--dev', '/dev', '--proc', '/proc', '--bind', storage.fetch('tmp'), '/tmp',
+       '--bind', storage.fetch('opt'), '/opt', '--bind', storage.fetch('home'), '/home', '--ro-bind', previous, '/inputs/previous.tgz',
        '--ro-bind', pairing, '/inputs/pairing.tgz', '--ro-bind', harness, '/inputs/earph-harness',
        '--ro-bind', File.realpath(__FILE__), '/inputs/verify', '--setenv', 'PATH', '/usr/bin',
+       '--setenv', 'EARPH_PRIVATE_PREFIX', [prefix.dev, prefix.ino].join(':'),
        '--setenv', 'HOME', '/home/listener', '--setenv', 'EARPH_RUNTIME', '/home/listener/run',
        '--setenv', 'ALSA_CONFIG_PATH', '/tmp/alsa.conf', '/usr/bin/ruby', '/inputs/verify', '--inside-private-prefix'
 end
-abort 'Expected an isolated /opt' unless File.read('/proc/self/mountinfo').lines.any? { |line| line.include?(' /opt ') && line.include?(' - tmpfs ') }
+abort 'Expected an isolated /opt' unless File.read('/proc/self/mountinfo').lines.any? { |line| line.split[4] == '/opt' }
+prefix_identity = File.stat('/opt')
+abort 'Unexpected private prefix' unless [prefix_identity.dev, prefix_identity.ino].join(':') == ENV.fetch('EARPH_PRIVATE_PREFIX')
 abort 'Expected a new prefix' unless Dir.empty?('/opt')
 abort 'Expected no physical audio devices' if File.exist?('/dev/snd')
 

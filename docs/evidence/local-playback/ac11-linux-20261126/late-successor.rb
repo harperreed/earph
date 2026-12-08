@@ -6,6 +6,10 @@ require 'timeout'
 require 'json'
 require 'digest'
 
+unless ENV['EARPH_TEST_WORK_ROOT']
+  exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
+end
+
 def check(condition, message)
   raise message unless condition
 end
@@ -15,7 +19,7 @@ def chunk(id, bytes)
 end
 
 def observe(engine, policy)
-  Dir.mktmpdir('ac11-', '/dev/shm') do |root|
+  Dir.mktmpdir('ac11-') do |root|
     dff = File.join(root, 'owned.dff')
     wave = File.join(root, 'owned.wav')
     pcm = [1, -1].pack('s<*') * 256
@@ -28,7 +32,7 @@ def observe(engine, policy)
     conf = File.join(root, 'alsa.conf')
     File.write(conf, %(pcm.null {type null}\npcm.#{endpoint} {type file slave.pcm null file "#{capture}" format raw}\n))
     env = {'HOME'=>root, 'XDG_CONFIG_HOME'=>root, 'XDG_DATA_HOME'=>root, 'ALSA_CONFIG_PATH'=>conf}
-    runtime = File.join(root, 'r')
+    runtime = Dir.mktmpdir('r', ENV.fetch('EARPH_TEST_SOCKET_ROOT'))
     input, output, errors, process = Open3.popen3(env, engine, 'owner', '--runtime', runtime)
     input.close
     begin

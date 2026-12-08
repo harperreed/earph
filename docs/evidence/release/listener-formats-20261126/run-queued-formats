@@ -6,14 +6,18 @@ if [[ $# != 3 ]]; then
   echo "usage: $0 EARPH_ENGINE OBSERVE_FORMATS_PY NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+  exec "$(dirname "$0")/../../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 umask 077
 engine=$(realpath "$1")
 operator=$(realpath "$2")
 out=$(realpath -m "$3")
 mkdir -m 700 "$out"
+sandbox_tmp=$(mktemp -d "$TMPDIR/formats.XXXXXX")
 exec bwrap --unshare-net --unshare-pid --die-with-parent --new-session --clearenv \
   --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib \
-  --symlink usr/lib64 /lib64 --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run \
+  --symlink usr/lib64 /lib64 --dev /dev --proc /proc --bind "$sandbox_tmp" /tmp --tmpfs /run \
   --dir /fixture --bind "$out" /scratch --ro-bind "$engine" /fixture/earph-engine \
   --ro-bind "$operator" /fixture/observe.py --chdir /fixture --setenv PATH /usr/bin:/bin \
   --setenv LANG C.UTF-8 /usr/bin/python3 /fixture/observe.py /fixture/earph-engine /scratch/result

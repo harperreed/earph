@@ -2,16 +2,19 @@
 # ABOUTME: Runs the Linux GPUI hotplug test with a clocked, private PipeWire sink.
 # ABOUTME: Starts only the software sink and the routing policy on a fresh local socket.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 [[ $# -gt 0 ]] || { echo 'Usage: with-test-audio COMMAND [ARG ...]' >&2; exit 2; }
 for tool in pipewire wireplumber wpctl aplay timeout; do
     command -v "$tool" >/dev/null || { echo "The GPUI audio fixture requires $tool." >&2; exit 2; }
 done
 umask 077
-fixture=$(mktemp -d /tmp/earph-clock.XXXXXXXX)
+fixture=$(mktemp -d "$EARPH_TEST_SOCKET_ROOT/pw.XXXXXX")
 children=()
 cleanup() {
     if ((${#children[@]})); then
-        kill "${children[@]}" 2>/dev/null || true
+        kill -KILL "${children[@]}" 2>/dev/null || true
         wait "${children[@]}" 2>/dev/null || true
     fi
     rm -rf -- "$fixture"

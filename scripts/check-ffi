@@ -2,6 +2,9 @@
 # ABOUTME: Builds pinned bindings and runs a real foreign client against the owner and CLI.
 # ABOUTME: Requires explicit test tools and preserves generated files and failure logs.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
+fi
 umask 077
 cd "$(dirname "$0")/.."
 earph_language='' earph_output='' earph_kotlinc='' earph_jna='' earph_swiftc='swiftc'

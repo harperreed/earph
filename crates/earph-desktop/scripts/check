@@ -2,13 +2,15 @@
 # ABOUTME: Qualifies the desktop model and real owner-process E2E without opening output.
 # ABOUTME: Uses the shared workspace lock and retains every local check artifact.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 package_root=$(cd "$(dirname "$0")/.." && pwd)
 repo_root=$(cd "$package_root/../.." && pwd)
 artifact_root=${1:?usage: crates/earph-desktop/scripts/check NEW_ABSOLUTE_ARTIFACT_DIRECTORY}
 case "$artifact_root" in /*) ;; *) printf 'error: artifact directory must be absolute\n' >&2; exit 2;; esac
 if test -e "$artifact_root"; then printf 'error: preserve the existing directory and choose a new artifact path\n' >&2; exit 2; fi
-mkdir -p "$artifact_root/tmp" "$artifact_root/build"
-export TMPDIR="$artifact_root/tmp"
+mkdir -p "$artifact_root/build"
 export CARGO_TARGET_DIR="$artifact_root/build"
 cargo build --manifest-path "$repo_root/Cargo.toml" --locked -p earph-engine --bin earph-engine --bin earph > "$artifact_root/owner-build.log" 2>&1
 cargo fmt --manifest-path "$package_root/Cargo.toml" -- --check > "$artifact_root/format.log" 2>&1

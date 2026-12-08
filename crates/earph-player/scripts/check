@@ -2,6 +2,9 @@
 # ABOUTME: Runs the gpui player's canonical verification: format, lints, unit and window tests.
 # ABOUTME: With --design it also captures the real player and compares it with the design reference.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
 case "${1:-}" in
     '') design=false; engine=false ;;

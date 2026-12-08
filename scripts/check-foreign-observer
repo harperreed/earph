@@ -9,6 +9,10 @@ require 'open3'
 require 'timeout'
 require 'tmpdir'
 
+unless ENV['EARPH_TEST_WORK_ROOT']
+  exec File.expand_path('test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
+end
+
 abort 'usage: check-foreign-observer ENGINE UNPACKED_SDK KOTLINC JNA_JAR NEW_OUTPUT_DIRECTORY' unless ARGV.size == 5
 engine, sdk, compiler, jna = ARGV.first(4).map { |path| File.realpath(path) }
 out = File.expand_path(ARGV.last)
@@ -50,7 +54,7 @@ def line(stream)
   Timeout.timeout(15) { stream.readline.chomp }
 end
 
-Dir.mktmpdir('ep-obs-', '/tmp') do |private_dir|
+Dir.mktmpdir('o', ENV.fetch('EARPH_TEST_SOCKET_ROOT')) do |private_dir|
   runtime = File.join(private_dir, 'rt')
   Dir.mkdir(runtime)
   fifo = File.join(private_dir, 'audio')
@@ -201,7 +205,7 @@ Dir.mktmpdir('ep-obs-', '/tmp') do |private_dir|
         Timeout.timeout(5) { Process.wait(pid) }
       rescue StandardError => error
         warn "Private owner cleanup: #{error.message}"
-        Process.kill('TERM', pid) rescue nil
+        Process.kill('KILL', pid) rescue nil
         Process.wait(pid) rescue nil
       ensure
         drain.kill.join

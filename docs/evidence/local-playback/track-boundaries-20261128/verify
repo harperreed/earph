@@ -6,6 +6,11 @@ require 'tmpdir'
 require 'digest'
 require 'open3'
 require 'time'
+
+unless ENV['EARPH_TEST_WORK_ROOT']
+  exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
+end
+
 File.umask(0077)
 abort 'usage: verify PACKAGED_BIN_DIR SERVICE_PLAYBACK_FIXTURE_DIR NEW_OUTPUT_DIR' unless ARGV.size == 3
 bin,fixtures,out=ARGV
@@ -49,7 +54,7 @@ capture=File.join(dir,'captured.raw')
 endpoint="ep_boundary_#{digest.call(dir)[0,16]}"
 config=File.join(dir,'alsa.conf')
 File.write(config,"pcm.null { type null }\npcm.#{endpoint} { type file slave.pcm null file #{capture.dump} format raw }\n")
-Dir.mktmpdir('ep-boundary-') do |runtime|
+Dir.mktmpdir('b', ENV.fetch('EARPH_TEST_SOCKET_ROOT')) do |runtime|
   env={'HOME'=>dir,'XDG_RUNTIME_DIR'=>runtime,'XDG_CONFIG_HOME'=>dir,'XDG_DATA_HOME'=>dir,'ALSA_CONFIG_PATH'=>config}
   socket = File.join(runtime,'owner')
   pid = Process.spawn(env,engine,'owner','--runtime',socket,out:File.join(dir,'owner.log'),err:File.join(dir,'owner.err'),in:File::NULL)

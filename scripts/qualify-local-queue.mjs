@@ -1,5 +1,6 @@
 // ABOUTME: Exercises AC-08 through the real Linux engine and a private ALSA file-to-null route.
 // ABOUTME: Prints source and capture hashes for generated WAV, FLAC and AIFF fixtures.
+import './qualification-workspace.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -22,8 +23,8 @@ if (!enginePath || process.argv.length !== 3 || process.platform !== 'linux') {
 const engine = resolve(enginePath);
 accessSync(engine, constants.X_OK);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const root = mkdtempSync('/tmp/earph-ac08-');
-const runtime = join(root, 'owner');
+const root = mkdtempSync(join(process.env.TMPDIR, 'earph-ac08-'));
+const runtime = mkdtempSync(join(process.env.EARPH_TEST_SOCKET_ROOT, 'q-'));
 const folder = join(root, 'album');
 mkdirSync(folder);
 const capture = join(root, 'capture.pcm');
@@ -53,7 +54,7 @@ const expectedPcm = inputs.map((path, n) => {
       '-bitexact',
       path,
     ],
-    { input: samples },
+    { input: samples, timeout: 8000, killSignal: 'SIGKILL' },
   );
   assert.equal(result.status, 0, String(result.stderr || result.error));
   return samples;
@@ -68,10 +69,9 @@ const env = {
   XDG_DATA_HOME: root,
 };
 const owner = spawn(engine, ['owner', '--runtime', runtime], { env, stdio: 'ignore' });
-const closed = new Promise((accept, reject) => {
-  owner.once('exit', accept);
-  owner.once('error', reject);
-});
+let launchError;
+owner.once('error', error => { launchError = error; });
+const closed = new Promise(resolve => owner.once('close', resolve));
 let sequence = 0;
 function request(payload, state) {
   const envelope = {
@@ -104,7 +104,8 @@ async function waitFor(read, label) {
   do {
     const value = read();
     if (value) return value;
-    if (owner.exitCode !== null) throw new Error('Engine exited before ' + label);
+    if (launchError) throw new Error('Engine could not start: ' + launchError.message);
+    if (owner.exitCode !== null || owner.signalCode !== null) throw new Error('Engine exited before ' + label);
     await pause(10);
   } while (Date.now() < deadline);
   throw new Error('Timed out waiting for ' + label);
@@ -197,7 +198,12 @@ try {
   const metadata = await inspectRefusedItem(oversized, 'RESOURCE_BUDGET_EXCEEDED', true);
   assert.deepEqual(hashes(), before);
   change({ method: 'owner.shutdown' });
-  assert.equal(await closed, 0, 'Owner must shut down cleanly');
+  const shutdownTimer = setTimeout(() => owner.kill('SIGKILL'), 5000);
+  try {
+    assert.equal(await closed, 0, 'Owner must shut down cleanly');
+  } finally {
+    clearTimeout(shutdownTimer);
+  }
   console.log(
     JSON.stringify(
       {
@@ -218,12 +224,6 @@ try {
     ),
   );
 } finally {
-  if (owner.exitCode === null) {
-    try {
-      change({ method: 'owner.shutdown' });
-    } catch {
-      owner.kill('SIGTERM');
-    }
-  }
+  if (owner.exitCode === null && owner.signalCode === null) owner.kill('SIGKILL');
   await closed;
 }

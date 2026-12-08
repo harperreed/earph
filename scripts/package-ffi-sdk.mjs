@@ -78,8 +78,15 @@ if (platform === 'linux') {
 const name = 'earph-sdk-' + version + '-' + target;
 const archive = path.join(values.output, name + '.tar.gz');
 fs.mkdirSync(values.output, { recursive: true });
+// Publish with a hard link. Keep the disposable stage on the destination filesystem.
+const work = process.env.EARPH_TEST_WORK_ROOT;
+if (!work || fs.statSync(work).dev !== fs.statSync(values.output).dev) {
+  process.env.EARPH_TEST_TMP_BASE = values.output;
+  delete process.env.EARPH_TEST_WORK_ROOT;
+  await import('./qualification-workspace.mjs');
+}
 assert(!fs.existsSync(archive), 'SDK archive already exists');
-const stage = fs.mkdtempSync(path.join(values.output, '.sdk-'));
+const stage = fs.mkdtempSync(path.join(work, '.sdk-'));
 const root = path.join(stage, name);
 const files = {};
 function copy(source, member, expected) {

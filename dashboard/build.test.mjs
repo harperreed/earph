@@ -2,13 +2,14 @@
 // ABOUTME: Checks the generated snapshot consumed by the published page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, mkdir, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
-test('builder emits a complete portable site and traceable progress snapshot', async () => {
+test('builder emits a complete portable site and traceable progress snapshot', async t => {
   await mkdir('target/progress-dashboard/tests', {recursive:true});
   const output = await mkdtemp(resolve('target/progress-dashboard/tests/build-'));
+  t.after(() => rm(output, { recursive: true, force: true }));
   const result = spawnSync(process.execPath, ['scripts/build-progress.mjs', output], {encoding:'utf8'});
   assert.equal(result.status, 0, result.stderr);
   const progress = JSON.parse(await readFile(`${output}/progress.json`, 'utf8'));

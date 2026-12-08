@@ -120,10 +120,13 @@ def exercise(binaries, home):
         return out
     finally:
         if host.poll() is None:
-            run([player,"--runtime",owner_runtime,"quit"])
-            host.wait(timeout=6)
+            host.kill()
+            host.wait()
 
 if __name__ == "__main__":
+    if not os.environ.get("EARPH_TEST_WORK_ROOT"):
+        launcher = Path(__file__).resolve().parents[4] / "scripts" / "test-workspace"
+        os.execv(launcher, [str(launcher), "--", sys.executable, *sys.argv])
     os.umask(0o077)
-    with tempfile.TemporaryDirectory(dir="/tmp",prefix="ep-ctl-") as tmp:
+    with tempfile.TemporaryDirectory(dir=os.environ["EARPH_TEST_SOCKET_ROOT"],prefix="c-") as tmp:
         print(json.dumps(exercise(Path(sys.argv[1]).resolve(),Path(tmp)),indent=2))

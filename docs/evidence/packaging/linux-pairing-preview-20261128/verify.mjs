@@ -1,5 +1,6 @@
 // ABOUTME: Compare the published preview packages' attribution files and corresponding source archives.
 // ABOUTME: Inspect the four Linux ELF products and their embedded font and icon payloads without running them.
+import '../../../../scripts/qualification-workspace.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

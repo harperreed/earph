@@ -2,6 +2,9 @@
 # ABOUTME: Builds a tiny native Mac program to check live archive attribution.
 # ABOUTME: Exercises dead stripping, mismatched products, and a reference with different object bytes.
 set -eu
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 reader=$(cd "$(dirname "$0")" && pwd)/read-link-map.mjs
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT

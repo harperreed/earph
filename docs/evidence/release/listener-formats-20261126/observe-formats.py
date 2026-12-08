@@ -94,8 +94,8 @@ def exercise(engine, artifacts, name, expected, source):
                 assert owner.wait(timeout=4) == 0
             finally:
                 if owner.poll() is None:
-                    owner.terminate()
-                    owner.wait(timeout=4)
+                    owner.kill()
+                    owner.wait()
     size = capture.stat().st_size if capture.exists() else 0
     assert size == 0 and track.read_bytes() == source
     return {"track": name, "source_sha256": hashlib.sha256(source).hexdigest(), "first": first["status"],

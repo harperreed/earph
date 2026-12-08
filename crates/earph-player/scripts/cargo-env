@@ -8,9 +8,9 @@ if [[ $# -eq 0 || "${1:-}" == --help ]]; then
     printf '(libxkbcommon linker files, Xvfb, xdotool) when the host does not install them.\n'
     [[ "${1:-}" == --help ]]; exit
 fi
-crate=$(cd "$(dirname "$0")/.." && pwd -P)
-mkdir -p "$crate/target/tmp"
-export TMPDIR="$crate/target/tmp"
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 # Cargo may otherwise prune global cache entries that other worktrees still use.
 export CARGO_CACHE_AUTO_CLEAN_FREQUENCY=never
 if [[ -n "${EARPH_PLAYER_TOOLS:-}" ]]; then

@@ -2,6 +2,9 @@
 # ABOUTME: Rebuild the disposable ARM64 guest from the release and Debian packages.
 # ABOUTME: Boot without a network adapter and save a fresh serial receipt.
 set -euo pipefail
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+    exec "$(dirname "$0")/../../../../scripts/test-workspace" -- bash "$0" "$@"
+fi
 umask 022
 if [[ $# != 5 ]]; then
     echo "usage: replay ROOM.deb RUNTIME_DEB_DIR KERNEL.deb BUSYBOX_STATIC.deb NEW_OUTPUT_DIR" >&2

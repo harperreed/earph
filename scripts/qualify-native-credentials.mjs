@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ABOUTME: Runs credential software qualification on a fresh private Linux Secret Service.
 // ABOUTME: Retains every file and stops only child processes created by this operator.
+import './qualification-workspace.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -84,7 +85,7 @@ try {
     if (text.length + chunk.length > 8192) { native.child.kill('SIGTERM'); return; }
     text += chunk.toString();
   });
-  const timer = setTimeout(() => native.child.kill('SIGTERM'), 20000);
+  const timer = setTimeout(() => native.child.kill('SIGKILL'), 20000);
   const result = await native.completion;
   clearTimeout(timer);
   await writeFile(join(output, `native-${token}.log`), text, { mode: 0o600, flag: 'wx' });

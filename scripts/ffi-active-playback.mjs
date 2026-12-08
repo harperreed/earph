@@ -1,5 +1,6 @@
 // ABOUTME: Compares real playback controls through the Rust, CLI, Unix and generated Swift clients.
 // ABOUTME: Runs an identical local fixture on a private Linux software output for each client.
+import './qualification-workspace.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -16,7 +17,7 @@ const { values } = parseArgs({ options: Object.fromEntries(names.map(name => [na
 for (const name of names) assert(path.isAbsolute(values[name] ?? ''), 'supply an absolute --' + name + ' path');
 assert.equal(process.platform, 'linux');
 fs.mkdirSync(values.output, { mode: 0o700 });
-const bench = fs.mkdtempSync('/tmp/ep-controls-');
+const bench = fs.mkdtempSync(path.join(process.env.TMPDIR, 'ep-controls-'));
 const filename = name => path.join(bench, name);
 const env = { ...process.env, HOME: bench, XDG_CONFIG_HOME: bench, XDG_DATA_HOME: bench, ALSA_CONFIG_PATH: filename('alsa.conf'), LD_LIBRARY_PATH: path.dirname(values.library) };
 delete env.EARPH_OUTPUT;
@@ -85,7 +86,7 @@ function graph(precision) {
 }
 
 async function run(kind) {
-  const runtime = filename(kind);
+  const runtime = path.join(process.env.EARPH_TEST_SOCKET_ROOT, path.basename(bench) + '-' + kind);
   fs.mkdirSync(runtime, { mode: 0o700 });
   const log = filename(kind + '-owner.log');
   const fd = fs.openSync(log, 'wx', 0o600);
@@ -193,11 +194,11 @@ async function run(kind) {
     try {
       if (ready && owner.exitCode === null) await protocol(runtime, encode({ method: 'owner.shutdown' }, await state()));
       if (owner.exitCode === null) {
-        const timeout = setTimeout(() => owner.kill(), 5000);
+        const timeout = setTimeout(() => owner.kill('SIGKILL'), 5000);
         try { const [code] = await exited; assert.equal(code, 0); }
         finally { clearTimeout(timeout); }
       }
-    } finally { if (owner.exitCode === null && owner.signalCode === null) { owner.kill(); await exited; } }
+    } finally { if (owner.exitCode === null && owner.signalCode === null) { owner.kill('SIGKILL'); await exited; } }
   }
 }
 
