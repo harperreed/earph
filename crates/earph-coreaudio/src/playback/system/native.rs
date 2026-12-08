@@ -65,12 +65,20 @@ unsafe extern "C-unwind" fn device_changed(
     0
 }
 
+fn check_device_uid(expected: &CFString, readback: Option<&CFString>) -> Result<(), &'static str> {
+    let selected = readback.ok_or("AudioQueue returned no selected UID")?;
+    if selected != expected {
+        return Err("AudioQueue selected UID differs from request");
+    }
+    Ok(())
+}
+
 pub(in crate::playback) struct Registration {
     queue: aq::AudioQueueRef,
     timeline: aq::AudioQueueTimelineRef,
     context: Option<Box<Context>>,
     client: crate::StreamFormat,
-    uid: String,
+    uid: CFRetained<CFString>,
     schedule: RefCell<Schedule>,
     clock: Clock,
     readiness: Readiness,
@@ -149,7 +157,7 @@ impl Registration {
             timeline: ptr::null_mut(),
             context: Some(context),
             client,
-            uid: request.device_uid.clone(),
+            uid: CFString::from_str(&request.device_uid),
             schedule: RefCell::new(schedule),
             clock: Clock::new(),
             readiness: Readiness::new(),
@@ -167,7 +175,7 @@ impl Registration {
             _owner: PhantomData,
         };
         // Drop synchronously disposes every partially configured queue, including all SDK buffers.
-        registration.configure(request, device, &asbd)?;
+        registration.configure(device, &asbd)?;
         Ok(registration)
     }
     fn context(&self) -> &Context {
@@ -177,12 +185,10 @@ impl Registration {
     }
     fn configure(
         &mut self,
-        request: &OutputRequest,
         device: &DeviceSnapshot,
         expected: &AudioStreamBasicDescription,
     ) -> Result<(), CoreAudioError> {
-        let uid = CFString::from_str(&request.device_uid);
-        let mut pointer: *const CFString = &*uid;
+        let mut pointer: *const CFString = &*self.uid;
         // SAFETY: CurrentDevice takes one CFString reference. The queue retains its property value.
         self.checked(
             unsafe {
@@ -196,7 +202,7 @@ impl Registration {
             OutputFaultReason::DeviceIdentityChanged,
             "cannot bind selected AudioQueue device",
         )?;
-        self.verify_uid(&request.device_uid)?;
+        self.verify_uid()?;
         let actual: AudioStreamBasicDescription =
             self.property(aq::kAudioQueueProperty_StreamDescription, *expected)?;
         if actual.mSampleRate != expected.mSampleRate
@@ -379,26 +385,13 @@ impl Registration {
         }
         Ok(value)
     }
-    fn verify_uid(&self, expected: &str) -> Result<(), CoreAudioError> {
+    fn verify_uid(&self) -> Result<(), CoreAudioError> {
         let pointer: *mut CFString =
             self.property(aq::kAudioQueueProperty_CurrentDevice, ptr::null_mut())?;
-        let Some(pointer) = NonNull::new(pointer) else {
-            return Err(self.fail(
-                OutputFaultReason::DeviceIdentityChanged,
-                "AudioQueue returned no selected UID",
-                None,
-            ));
-        };
         // SAFETY: AudioQueueGetProperty duplicates CF objects under the Create Rule, despite its Get name.
-        let readback = unsafe { CFRetained::from_raw(pointer) };
-        if readback.to_string() != expected {
-            return Err(self.fail(
-                OutputFaultReason::DeviceIdentityChanged,
-                "AudioQueue selected UID differs from request",
-                None,
-            ));
-        }
-        Ok(())
+        let readback = NonNull::new(pointer).map(|ptr| unsafe { CFRetained::from_raw(ptr) });
+        check_device_uid(&self.uid, readback.as_deref())
+            .map_err(|message| self.fail(OutputFaultReason::DeviceIdentityChanged, message, None))
     }
     pub(in crate::playback) fn client_format(&self) -> crate::StreamFormat {
         self.client.clone()
@@ -434,7 +427,7 @@ impl Registration {
     }
     fn stage(&self, tail: bool) -> Result<(), CoreAudioError> {
         self.check()?;
-        self.verify_uid(&self.uid)?;
+        self.verify_uid()?;
         if !self.drain.accepts_audio() {
             return Ok(());
         }
@@ -567,7 +560,7 @@ impl Registration {
     }
     pub(in crate::playback) fn prepare_silence(&mut self) -> Result<(), CoreAudioError> {
         self.check()?;
-        self.verify_uid(&self.uid)?;
+        self.verify_uid()?;
         let ring = &self.context().ring;
         if self.started || self.priming_end.is_some() || ring.write.load(Ordering::Acquire) != 0 {
             return Err(error(
@@ -635,9 +628,9 @@ impl Registration {
         let previous = std::mem::replace(&mut self.priming_clock, fresh);
         Ok(previous.zip(fresh).is_some_and(|(a, b)| b > a))
     }
-    pub(in crate::playback) fn start(&mut self, uid: &str) -> Result<(), CoreAudioError> {
+    pub(in crate::playback) fn start(&mut self) -> Result<(), CoreAudioError> {
         self.check()?;
-        self.verify_uid(uid)?;
+        self.verify_uid()?;
         self.pump()?;
         if self.paused {
             self.readiness.frozen_prefix.set(None);
@@ -1099,6 +1092,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn selected_device_readback_checks_exact_identity_without_rust_heap_work() {
+        use crate::playback::tests::allocations::{AllocationCounts, tracked};
+
+        let uid = "Long device identifier with 🎧 and é";
+        let expected = CFString::from_str(uid);
+        for (reported, result) in [
+            (Some(uid), Ok(())),
+            (
+                Some("Long device identifier with 🎧 and e\u{301}"),
+                Err("AudioQueue selected UID differs from request"),
+            ),
+            (None, Err("AudioQueue returned no selected UID")),
+        ] {
+            let readback = reported.map(CFString::from_str);
+            let (actual, counts) = tracked(|| check_device_uid(&expected, readback.as_deref()));
+            assert_eq!(actual, result);
+            assert_eq!(counts, AllocationCounts::default());
+        }
+    }
+
+    #[test]
     fn audioqueue_release_callback_counts_only_its_registered_buffer_without_heap_work() {
         use crate::playback::tests::allocations::{AllocationCounts, tracked};
 
@@ -1170,7 +1184,7 @@ mod tests {
                     buffers: Box::default(),
                 })),
                 client: device.output_streams[0].virtual_format.clone(),
-                uid: device.uid,
+                uid: CFString::from_str(&device.uid),
                 schedule: RefCell::new(Schedule::new(4, Epochs::default())),
                 clock: Clock::new(),
                 readiness: Readiness::new(),

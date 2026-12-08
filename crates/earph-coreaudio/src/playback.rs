@@ -907,7 +907,7 @@ impl CoreAudioOutput {
                 return Err(error);
             }
             self.producer.ring.enabled.store(true, Ordering::Release);
-            if let Err(error) = self.native.start(&self.report.requested.device_uid) {
+            if let Err(error) = self.native.start() {
                 self.producer.ring.fail(OutputFaultReason::NativeStart);
                 return Err(error);
             }
@@ -1189,10 +1189,10 @@ impl Driver {
             Self::System(queue) => queue.flush(),
         }
     }
-    fn start(&mut self, uid: &str) -> Result<(), CoreAudioError> {
+    fn start(&mut self) -> Result<(), CoreAudioError> {
         match self {
             Self::Hal(hal) => hal.start(),
-            Self::System(queue) => queue.start(uid),
+            Self::System(queue) => queue.start(),
         }
     }
     fn pause(&mut self) -> Result<(), CoreAudioError> {
