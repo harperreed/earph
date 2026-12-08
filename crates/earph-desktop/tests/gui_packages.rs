@@ -800,3 +800,26 @@ fn mute_and_idle_stop_settle_while_a_retired_export_result_is_still_held() {
     assert!(gui.package_candidate().is_none());
     assert!(owner.state().muted);
 }
+
+#[test]
+fn cancel_package_read_acknowledges_the_request_before_worker_retirement() {
+    let owner = Owner::start();
+    let mut gui = attached(&owner.runtime);
+    let profile = saved(&mut gui);
+    preview(&mut gui, &profile);
+    let revision = gui.state().unwrap().revision;
+    gui.handle(UiIntent::ReadPackageObject { index: 0 });
+    assert!(gui.package_files_pending());
+    gui.handle(UiIntent::CancelLocalPackageReview);
+    assert_eq!(
+        gui.local_correction_status(),
+        "Local file cancellation requested; worker retiring"
+    );
+    until(&mut gui, |g| !g.package_files_pending());
+    assert_eq!(
+        gui.local_correction_status(),
+        "Local file result discarded; worker retired"
+    );
+    assert_eq!(gui.state().unwrap().revision, revision);
+    assert!(!gui.package_export_available());
+}

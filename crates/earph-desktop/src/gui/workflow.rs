@@ -796,6 +796,9 @@ impl GuiController {
             || matches!(self.waiting_edit, Some(Task::LocalPreview { .. }))
     }
     pub fn local_correction_status(&self) -> &str {
+        if self.local_work.as_ref().is_some_and(|work| work.canceled) {
+            return "Local file cancellation requested; worker retiring";
+        }
         &self.local_status
     }
     pub fn fir_asset(&self) -> Option<&earph_core::dsp_nodes::FirAssetReference> {
@@ -850,7 +853,6 @@ impl GuiController {
         if let Some(local) = self.local_work.as_mut() {
             local.worker.cancel();
             local.canceled = true;
-            self.local_status = "Local file cancellation requested; worker retiring".into();
         }
     }
     fn start_local(&mut self, task: Task) -> Result<(), String> {
