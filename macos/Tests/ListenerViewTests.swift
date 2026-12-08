@@ -86,7 +86,13 @@ struct ListenerViewTests {
         while inspector.isVisible && Date() < closeDeadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
-        guard !inspector.isVisible else { throw ListenerViewCheck.closeTimeout }
+        // Let the click finish presenting any replacement popover before checking all inspector windows.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let anotherInspector = NSApp.windows.contains { panel in
+            panel.isVisible && !existing.contains(ObjectIdentifier(panel)) &&
+                (try? ownedControlRect("listener-inspector", in: panel)) != nil
+        }
+        guard !inspector.isVisible && !anotherInspector else { throw ListenerViewCheck.closeTimeout }
         try resize(740, showing: toggle, hiding: signal)
         guard let content = window.contentView else { throw ListenerViewCheck.missingPixels }
         let wideText = try recognizedText(in: content).map(\.string).joined(separator: " ")
@@ -94,11 +100,16 @@ struct ListenerViewTests {
             throw ListenerViewCheck.missingLabel("Wide session inspector: \(wideText)")
         }
         let wideJoin = try ownedControlRect("listener-music-assistant", in: window)
-        guard wideJoin.midX < content.bounds.midX else { throw ListenerViewCheck.missingLabel("Source in sidebar") }
+        let sidebarOutput = try ownedControlRect("listener-output", in: window)
+        let firstTransport = try ownedControlRect("listener-previous", in: window)
+        guard wideJoin.minY > sidebarOutput.maxY, wideJoin.maxX < firstTransport.minX else {
+            throw ListenerViewCheck.missingLabel("Source in sidebar")
+        }
         try capture(content, "receiver-inspector-740")
         try resize(739, showing: signal, hiding: toggle)
         let compactJoin = try ownedControlRect("listener-music-assistant", in: window)
-        guard compactJoin.midY < content.convert(content.bounds, to: nil).midY else {
+        let compactMute = try ownedControlRect("listener-mute", in: window)
+        guard compactJoin.maxY < compactMute.minY else {
             throw ListenerViewCheck.missingLabel("Source below listening view")
         }
         try capture(content, "receiver-compact-739")
