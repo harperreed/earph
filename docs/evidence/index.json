@@ -1033,6 +1033,10 @@
       {
         "record": "docs/evidence/sendspin/latency-profiles-linux-20261128.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/paired-clock-model-20261208/clock-test.json",
+        "scope": "scoped"
       }
     ],
     "SRC-04": [
@@ -4616,6 +4620,10 @@
       },
       {
         "record": "docs/evidence/sendspin/latency-profiles-linux-20261128.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/paired-clock-model-20261208/clock-test.json",
         "scope": "scoped"
       }
     ],

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# ABOUTME: Replay two virtual output clocks against the recorded Earph scheduler.
+# ABOUTME: Give the script a built Sendspin library and a fresh directory for the trace.
+set -euo pipefail
+
+if [[ $# -ne 2 ]]; then
+    echo "usage: replay SENDSPIN_RLIB NEW_RUN_DIRECTORY" >&2
+    exit 2
+fi
+fixture=$(dirname "$(realpath "$0")")
+repo=$(git -C "$fixture" rev-parse --show-toplevel)
+library=$(realpath -e "$1")
+deps=$(dirname "$library")
+if [[ -d "$deps/deps" ]]; then
+    deps="$deps/deps"
+fi
+mkdir -- "$2"
+run=$(realpath "$2")
+record="$fixture/clock-test.json"
+
+cd "$repo"
+jq -r '.source_files | to_entries[] | [.value, .key] | join("  ")' "$record" | sha256sum --check --quiet
+model=crates/earph-engine/src/sendspin_schedule/tests.rs
+awk '/^const RATE:/{print} /^\/\/\/ How the output reports/{copy=1} /^\/\/\/ The reports and wake times/{copy=0} copy' "$model" > "$run/drifting.inc.rs"
+cp crates/earph-engine/src/sendspin_schedule.rs "$run/scheduler.rs"
+cp "$fixture/pair.rs" "$run/pair.rs"
+cat > "$run/main.rs" <<'RUST'
+#[allow(unused_imports)]
+mod scheduler;
+include!("pair.rs");
+RUST
+rustc --edition=2024 -A dead_code -C opt-level=1 -C codegen-units=1 \
+    -L "dependency=$deps" --extern "earph_sendspin=$library" "$run/main.rs" -o "$run/pair"
+cd "$run"
+./pair | gzip -n > chunks.tsv.gz
+ruby "$fixture/verify.rb" chunks.tsv.gz > results.json
+jq -e --slurpfile observed results.json '.cases == $observed[0]' "$record" >/dev/null
+expected=$(jq -r '.uncompressed_trace_sha256' "$record")
+observed=$(gzip -cd chunks.tsv.gz | sha256sum | cut -d' ' -f1)
+[[ "$observed" == "$expected" ]] || { echo "Paired trace differs from the recorded run" >&2; exit 1; }
+echo "Verified all 192,000 paired chunk ends in $run"

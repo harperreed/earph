@@ -1,0 +1,453 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-08",
+  "evidence_id": "paired-clock-model-20261208",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SRC-03"
+  ],
+  "acceptance_ids": [
+    "AC-17"
+  ],
+  "scope_description": "Two modeled Linux outputs share one server timeline. Every virtual chunk-end timestamp is checked against its output frame cursor.",
+  "source_commit": "9d4e6669afe139e2d5a8c1c3717e872cab74f925",
+  "source_files": {
+    "crates/earph-engine/src/sendspin_schedule.rs": "76fddc9479a943794f4578250a62fe9c933166a1dd5a89b49b33e70d8c50b400",
+    "crates/earph-engine/src/sendspin_schedule/tests.rs": "bdd56bbd898f3936f8f7aef0d23545785a8ce045e3d0bd8f6e755083c8f7f831",
+    "docs/evidence/sendspin/paired-clock-model-20261208/pair.rs": "6da7fecbb5cc2101432775715d3a402452edef10295b115da996f522c495e74c",
+    "docs/evidence/sendspin/paired-clock-model-20261208/verify.rb": "53d6f42fa0d79a0b114b2d1711dc42a126cec40d26686694340e203f308dca86",
+    "docs/evidence/sendspin/paired-clock-model-20261208/protocol.md": "f7726d0c392d9f903db9c557f7385d12449f5db6b8078342f6626da9d37c419d"
+  },
+  "compiler": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "target": "x86_64-unknown-linux-gnu",
+  "uncompressed_trace_sha256": "747277912379968e714c1be4af0d82bf8280d7fe961073590a50ac2a5fef70f5",
+  "cases": [
+    {
+      "ppm": [
+        -500,
+        500
+      ],
+      "report_step_frames": 0,
+      "correction": false,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23929,
+      "outputs": [
+        {
+          "hz": 47976,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        },
+        {
+          "hz": 48024,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": 44,
+          "final": 300182,
+          "peak_abs": 300182,
+          "p50_abs": 150107,
+          "p95_abs": 285174,
+          "p99_abs": 297180
+        },
+        "b_minus_target": {
+          "first": -43,
+          "final": -299881,
+          "peak_abs": 299881,
+          "p50_abs": 149956,
+          "p95_abs": 284888,
+          "p99_abs": 296882
+        },
+        "a_minus_b": {
+          "first": 87,
+          "final": 600063,
+          "peak_abs": 600063,
+          "p50_abs": 300063,
+          "p95_abs": 570062,
+          "p99_abs": 594062
+        }
+      }
+    },
+    {
+      "ppm": [
+        -500,
+        500
+      ],
+      "report_step_frames": 0,
+      "correction": true,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23929,
+      "outputs": [
+        {
+          "hz": 47976,
+          "dropped_frames": 14368,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1199
+        },
+        {
+          "hz": 48024,
+          "dropped_frames": 0,
+          "repeated_frames": 14368,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": 44,
+          "final": 699,
+          "peak_abs": 815,
+          "p50_abs": 653,
+          "p95_abs": 794,
+          "p99_abs": 811
+        },
+        "b_minus_target": {
+          "first": -43,
+          "final": -697,
+          "peak_abs": 813,
+          "p50_abs": 651,
+          "p95_abs": 793,
+          "p99_abs": 805
+        },
+        "a_minus_b": {
+          "first": 87,
+          "final": 1396,
+          "peak_abs": 1628,
+          "p50_abs": 1308,
+          "p95_abs": 1549,
+          "p99_abs": 1587
+        }
+      }
+    },
+    {
+      "ppm": [
+        -500,
+        500
+      ],
+      "report_step_frames": 64,
+      "correction": false,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23982,
+      "outputs": [
+        {
+          "hz": 47976,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 80,
+          "minimum_retained_source_frames": 1200
+        },
+        {
+          "hz": 48024,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 48,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": -289,
+          "final": 299848,
+          "peak_abs": 299848,
+          "p50_abs": 149773,
+          "p95_abs": 284841,
+          "p99_abs": 296847
+        },
+        "b_minus_target": {
+          "first": -1042,
+          "final": -300880,
+          "peak_abs": 300880,
+          "p50_abs": 150955,
+          "p95_abs": 285888,
+          "p99_abs": 297882
+        },
+        "a_minus_b": {
+          "first": 753,
+          "final": 600728,
+          "peak_abs": 600728,
+          "p50_abs": 300728,
+          "p95_abs": 570729,
+          "p99_abs": 594729
+        }
+      }
+    },
+    {
+      "ppm": [
+        -500,
+        500
+      ],
+      "report_step_frames": 64,
+      "correction": true,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23982,
+      "outputs": [
+        {
+          "hz": 47976,
+          "dropped_frames": 14300,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 80,
+          "minimum_retained_source_frames": 1199
+        },
+        {
+          "hz": 48024,
+          "dropped_frames": 0,
+          "repeated_frames": 14308,
+          "anchor_padding_frames": 48,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": -289,
+          "final": 1782,
+          "peak_abs": 2133,
+          "p50_abs": 1745,
+          "p95_abs": 1920,
+          "p99_abs": 1978
+        },
+        "b_minus_target": {
+          "first": -1042,
+          "final": -2946,
+          "peak_abs": 3345,
+          "p50_abs": 3029,
+          "p95_abs": 3200,
+          "p99_abs": 3254
+        },
+        "a_minus_b": {
+          "first": 753,
+          "final": 4728,
+          "peak_abs": 5282,
+          "p50_abs": 4769,
+          "p95_abs": 5036,
+          "p99_abs": 5120
+        }
+      }
+    },
+    {
+      "ppm": [
+        0,
+        0
+      ],
+      "report_step_frames": 0,
+      "correction": false,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23928,
+      "outputs": [
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        },
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "b_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "a_minus_b": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        }
+      }
+    },
+    {
+      "ppm": [
+        0,
+        0
+      ],
+      "report_step_frames": 0,
+      "correction": true,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23928,
+      "outputs": [
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        },
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "b_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "a_minus_b": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        }
+      }
+    },
+    {
+      "ppm": [
+        0,
+        0
+      ],
+      "report_step_frames": 64,
+      "correction": false,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23981,
+      "outputs": [
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        },
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "b_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "a_minus_b": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        }
+      }
+    },
+    {
+      "ppm": [
+        0,
+        0
+      ],
+      "report_step_frames": 64,
+      "correction": true,
+      "virtual_seconds": 600,
+      "paired_chunks": 24000,
+      "different_wake_offsets": 23981,
+      "outputs": [
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        },
+        {
+          "hz": 48000,
+          "dropped_frames": 0,
+          "repeated_frames": 0,
+          "anchor_padding_frames": 96,
+          "minimum_retained_source_frames": 1200
+        }
+      ],
+      "error_us": {
+        "a_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "b_minus_target": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        },
+        "a_minus_b": {
+          "first": 0,
+          "final": 0,
+          "peak_abs": 0,
+          "p50_abs": 0,
+          "p95_abs": 0,
+          "p99_abs": 0
+        }
+      }
+    }
+  ],
+  "limits": "Simulated outputs and exact server-time mapping. Physical DACs, network timing, midstream latency changes, underrun recovery and acoustic capture are outside this measurement."
+}
