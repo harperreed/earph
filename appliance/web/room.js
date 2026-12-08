@@ -6,7 +6,7 @@ const show = (id, visible) => {
   el(id).hidden = !visible;
 };
 const say = (message) => {
-  el("feedback").textContent = message;
+  el("action-feedback").textContent = message;
 };
 let state,
   editingVolume = false,
@@ -241,10 +241,9 @@ async function refresh() {
   try {
     state = await api("room");
     render();
-    if (first) {
-      first = false;
-      await outputs();
-    }
+    first = false;
+    if (!el("output").options.length) await outputs();
+    el("refresh-feedback").textContent = "";
   } finally {
     loading = false;
   }
@@ -254,7 +253,7 @@ async function poll() {
   try {
     await refresh();
   } catch (err) {
-    say(err.message);
+    el("refresh-feedback").textContent = err.message;
   }
   if (el("access").hidden) refreshTimer = setTimeout(poll, 1500);
 }

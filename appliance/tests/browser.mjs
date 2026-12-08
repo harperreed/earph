@@ -120,13 +120,13 @@ try {
   await phone.reload();
   await phone.waitForSelector("#controls:visible");
   assert.equal(await phone.evaluate(() => location.hash), "");
-  async function restartDuringSettingsRead(client, openControls) {
+  async function restartDuringRead(client, endpoint, openControls, whileOffline) {
     const failed = client.waitForEvent("requestfailed", {
-      predicate: (request) => request.url() === url + "/api/room",
+      predicate: (request) => request.url() === url + endpoint,
       timeout: 8000,
     });
     await client.route(
-      "**/api/room",
+      url + endpoint,
       async (route) => {
         await stop();
         await route.continue();
@@ -134,6 +134,7 @@ try {
       { times: 1 },
     );
     await Promise.all([openControls(), failed]);
+    if (whileOffline) await whileOffline();
     await start(new URL(url).port);
     await client.locator("#controls").waitFor({
       state: "visible",
@@ -142,7 +143,20 @@ try {
     assert.equal(await client.locator("#presets").inputValue(), "Evening");
   }
 
-  await restartDuringSettingsRead(phone, () => phone.reload());
+  await restartDuringRead(phone, "/api/room", () => phone.reload());
+  await restartDuringRead(
+    phone,
+    "/api/outputs",
+    () => phone.reload(),
+    () => phone.locator("#name").fill("Upstairs"),
+  );
+  await phone.waitForFunction(
+    () => document.querySelector("#output").value === "room_fixture",
+    null,
+    { timeout: 8000 },
+  );
+  assert.equal(await phone.locator("#name").inputValue(), "Upstairs");
+  console.log("PASS first output lookup recovered and preserved the room name draft");
   const signedOut = await browser.newPage({ ignoreHTTPSErrors: true });
   let settingsReads = 0, loginAttempts = 0;
   signedOut.on("request", (request) => {
@@ -154,10 +168,34 @@ try {
   await delay(1800);
   assert.equal(settingsReads, 1);
   await signedOut.getByLabel("Access key", { exact: true }).fill(key);
-  await restartDuringSettingsRead(signedOut, () =>
+  await restartDuringRead(signedOut, "/api/room", () =>
     signedOut.getByRole("button", { name: "Open room", exact: true }).click(),
   );
   assert.equal(loginAttempts, 1);
+  await signedOut.waitForFunction(
+    () => document.querySelector("#output").value === "room_fixture",
+  );
+  await signedOut.getByRole("button", { name: "Sound", exact: true }).click();
+  await signedOut.getByLabel("Preset name", { exact: true }).fill("Quiet room");
+  await signedOut.getByRole("button", { name: "Save preset" }).click();
+  const confirmation = signedOut.getByText("Saved Quiet room.", { exact: true });
+  await confirmation.waitFor();
+  await stop();
+  await signedOut.getByText("Failed to fetch", { exact: true }).waitFor({
+    timeout: 8000,
+  });
+  const restored = signedOut.waitForResponse(
+    (response) => response.url() === url + "/api/room" && response.ok(),
+    { timeout: 8000 },
+  );
+  await start(new URL(url).port);
+  await restored;
+  await signedOut.getByText("Failed to fetch", { exact: true }).waitFor({
+    state: "hidden",
+    timeout: 5000,
+  });
+  assert.equal(await confirmation.isVisible(), true);
+  console.log("PASS refresh warning cleared after reconnect and the preset confirmation remained");
   console.log("PASS settings recovery after restart with an existing session and after login");
   console.log(
     "PASS phone and desktop HTTPS controls, sole ALSA output, saved EQ and authenticated restart",
