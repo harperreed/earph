@@ -234,7 +234,8 @@ fn live_local_gain_retires_the_previous_settings_on_the_host() {
     drop(held);
     until(|| match worker.events.try_recv().ok()? {
         Event::Completed { observation, .. } => {
-            Some(assert_eq!(observation.pcm().unwrap().submitted_frames, 130))
+            assert_eq!(observation.pcm().unwrap().submitted_frames, 130);
+            Some(())
         }
         Event::Failed { error, .. } => panic!("local playback failed: {error}"),
         _ => None,
