@@ -31,15 +31,25 @@ fn step_until(
     events: &SyncSender<Event>,
     done: impl Fn(&Playback) -> bool,
 ) -> Result<bool, EngineError> {
-    for _ in 0..10_000 {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
         if done(playback) {
             return Ok(false);
         }
         if playback.step(events)? {
             return Ok(true);
         }
+        assert!(
+            Instant::now() < deadline,
+            "playback timed out in {:?} at frame {} (waiting for source: {})",
+            playback.phase,
+            playback.stream_position,
+            playback.waiting_for_source
+        );
+        if playback.waiting_for_source {
+            thread::sleep(Duration::from_millis(1));
+        }
     }
-    panic!("playback made no progress");
 }
 fn reopened(playback: &Playback) -> bool {
     playback.format().sample_rate_hz() == 44_100
