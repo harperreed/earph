@@ -1661,7 +1661,24 @@ fn executable_streaming_pause_and_resume_keep_one_continuous_guard_and_exact_cap
     controller.apply(json!({"method":"queue.append","path":second}));
     let resume = controller.document(json!({"method":"sessions.resume"}), None);
     assert_eq!(controller.send(&resume)["receipt"]["status"], "accepted");
-    let completed = controller.wait(|s| s["transport"] == "idle" || s["transport"] == "failed");
+    // A slow capture can keep advancing across several state-wait intervals.
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut accepted = before["source_accepted_frames"].as_u64().unwrap();
+    let completed = loop {
+        let state = controller.wait(|s| {
+            assert!(Instant::now() < deadline, "resume did not finish: {s}");
+            matches!(s["transport"].as_str(), Some("idle" | "failed"))
+                || s["playback"]["processing"]["streaming"]["source_accepted_frames"]
+                    .as_u64()
+                    .is_some_and(|frames| frames > accepted)
+        });
+        if matches!(state["transport"].as_str(), Some("idle" | "failed")) {
+            break state;
+        }
+        accepted = state["playback"]["processing"]["streaming"]["source_accepted_frames"]
+            .as_u64()
+            .unwrap();
+    };
     assert!(completed["error"].is_null(), "{completed}");
     assert_eq!(
         completed["playback"]["processing"]["streaming"]["source_accepted_frames"],

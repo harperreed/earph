@@ -310,8 +310,12 @@ impl PlayerPeer {
     }
     /// Serves clock probes until the condition holds.
     pub fn serve_until(&mut self, what: &str, mut done: impl FnMut() -> bool) {
+        self.serve_until_player_state(what, |_| done());
+    }
+    /// Serves clock probes until the last declared player state matches.
+    pub fn serve_until_player_state(&mut self, what: &str, mut done: impl FnMut(&Value) -> bool) {
         let deadline = Instant::now() + STAGE;
-        while !done() {
+        while !done(&self.last_player_state) {
             assert!(Instant::now() < deadline, "peer stage deadline: {what}");
             if let Some(message) = self.poll(what) {
                 self.application(&message, true);

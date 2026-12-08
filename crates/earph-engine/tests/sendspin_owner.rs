@@ -1039,7 +1039,7 @@ mod linux {
         let mut expected = Vec::new();
         let mut source_frames = 0_u64;
         for (id, mode, limit, actual_delay, gain_divisor, input) in [
-            ("quality", "quality_focused", 1024, 256, 2, 2000_i16),
+            ("quality", "quality_focused", 1024, 256_u64, 2, 2000_i16),
             ("tight", "low_latency", 255, 256, 2, 3000),
             ("low", "low_latency", 256, 256, 2, 4000),
             ("direct", "low_latency", 0, 0, 1, 5000),
@@ -1114,7 +1114,13 @@ mod linux {
             let marker = [input.to_le_bytes(), (-input).to_le_bytes()]
                 .concat()
                 .repeat(CHUNK_FRAMES);
-            peer.send_chunk(peer.server_now_us() + 200_000, &marker);
+            let delay_ms = actual_delay.div_ceil(48);
+            peer.serve_until_player_state(
+                "the current profile declares its minimum buffer",
+                |state| state["min_buffer_ms"] == 200 + delay_ms,
+            );
+            let min_buffer_ms = peer.last_player_state["min_buffer_ms"].as_i64().unwrap();
+            peer.send_chunk(peer.server_now_us() + min_buffer_ms * 1_000, &marker);
             source_frames += CHUNK_FRAMES as u64;
             bench.serve(&mut peer, "the current profile sends its marker", |b| {
                 let stream = b.state()["sendspin_playback"].take();
@@ -1136,7 +1142,6 @@ mod linux {
                 "the current filter emits its final samples",
                 |b| idle(b) >= previous + actual_delay,
             );
-            let delay_ms = actual_delay.div_ceil(48);
             assert_eq!(
                 peer.last_player_state["required_lead_time_ms"],
                 150 + delay_ms
