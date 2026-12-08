@@ -1695,6 +1695,10 @@
       {
         "record": "docs/evidence/dsp/ac32-macos-20261128/endurance.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-active-fir-control-20261208/performance.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -4932,6 +4936,10 @@
       },
       {
         "record": "docs/evidence/dsp/ac32-macos-20261128/endurance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-active-fir-control-20261208/performance.json",
         "scope": "scoped"
       }
     ],

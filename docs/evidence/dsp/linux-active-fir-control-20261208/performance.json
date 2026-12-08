@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-08",
+  "evidence_id": "linux-active-fir-control-20261208",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "scope_description": "Public command acceptance and actual visible state during local Linux playback with a 4096-tap stereo FIR.",
+  "reference": "docs/SPEC.md section 17, Local control",
+  "p95_limits_ns": {
+    "command_ns": 100000000,
+    "first_correct_state_pixels_ns": 250000000,
+    "first_correct_queue_pixels_ns": 250000000
+  },
+  "environment": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "kernel": "Linux 7.0.0-44-generic x86_64",
+    "cpu": "Intel Core i7-8809G",
+    "affinity": "0-4",
+    "governor_cpu0": "powersave",
+    "x11": "Xvfb 1350x950, llvmpipe, private D-Bus and network namespace"
+  },
+  "build": {
+    "commit": "74fcccbc88bc4ab329c00e7ae59405d4c5d7c3d3",
+    "dirty": false,
+    "profile": "release",
+    "target": "x86_64-unknown-linux-gnu",
+    "inputs_sha256": "11aae4fdef57f31a3b1996a228ddb1280a604a96fc213e1224ab4fd9ce8a4813",
+    "lock_sha256": "181ed18f0ab2f93e274f359f5759131fd660ddaefeff4fe5513a621c3328870b",
+    "binaries_sha256": {
+      "desktop": "f52418806569241d14f622145c0b28919647a5b1aa9a3c8bca612ade630993a7",
+      "engine": "5b452f5d121a6813f855847693ec12a5c7704f64e0c4f225f76d4c6f7fb012c2"
+    },
+    "rustc": "1.98.1",
+    "cargo": "1.98.1",
+    "source": "Detached, clean Git checkout. Both binaries came from one locked, offline Cargo release build."
+  },
+  "fixture": {
+    "source": "30 seconds, 48000 Hz, stereo signed 16-bit PCM. The 257-frame input tile has independent channel sequences.",
+    "input_sha256": "30d5610c6710351251c5d0dd5e66a18f4907d59a2bb25175eca1cba2a4afe47b",
+    "fir_sha256": "a16e3eb6fd43faf29afd624b49012e49277250f9c5b9d295e36e11111c4e2cb4",
+    "fir": "4096 taps per channel: coefficient 0.5 at frame 0 and 0.25 at frame 4095. Other coefficients are zero.",
+    "graph": "Input -> convolution -> unity gain -> output; float64 processing and round-ties-away int16 quantization.",
+    "graph_hash": "b016bb05a19e5ffe8beda57bc15c47b0057d93fa9d496336bfaa220cd16ba247",
+    "quantum_frames": 64,
+    "graph_latency_frames": 256,
+    "alsa_buffer_frames": 256,
+    "output": "ALSA file FIFO with null slave. Private reader requests up to 480 stereo frames every 10 ms."
+  },
+  "comparison_debug": {
+    "note": "Same input, filter, playback route, affinity, desktop source and measurement method. Different processes, binaries, scheduling and measurement windows.",
+    "owner_commit": "c6176490e2e9c07be4eb9e70ac3b97d545b5b3f5",
+    "owner_profile": "debug",
+    "desktop_commit": "324c99af9c19593717b97fbd675bca1179f12fdd",
+    "desktop_profile": "release",
+    "input_hashes_match": true,
+    "binaries_sha256": {
+      "desktop": "bf8fe442d233dd4aaae659a4f4d4af2022110c8f5e710ec957d7a1c120aa3a05",
+      "engine": "ea3a9cae7ac1c95f3d1d5d2d13b68507cb56f8f36600cea225ef5ff087d60acd"
+    },
+    "checked_stereo_frames": 597120,
+    "differing_frames": 0,
+    "counters": {
+      "underruns": [0, 0],
+      "deadline_misses": [10, 199]
+    },
+    "elapsed_between_metric_cuts_ns": 11735303054,
+    "stats": {
+      "command_ns": {
+        "p95_ns": 34140576,
+        "maximum_ns": 38731462,
+        "at_or_over_target": 0
+      },
+      "accessible_state_ns": {
+        "p95_ns": 148034316,
+        "maximum_ns": 150319497,
+        "at_or_over_target": 0
+      },
+      "accessible_queue_ns": {
+        "p95_ns": 180268965,
+        "maximum_ns": 182443879,
+        "at_or_over_target": 0
+      },
+      "last_old_state_pixels_ns": {
+        "p95_ns": 125983799,
+        "maximum_ns": 132252789,
+        "at_or_over_target": 0
+      },
+      "first_correct_state_pixels_ns": {
+        "p95_ns": 149423635,
+        "maximum_ns": 158379366,
+        "at_or_over_target": 0
+      },
+      "last_old_queue_pixels_ns": {
+        "p95_ns": 146600629,
+        "maximum_ns": 153823637,
+        "at_or_over_target": 0
+      },
+      "first_correct_queue_pixels_ns": {
+        "p95_ns": 179844710,
+        "maximum_ns": 182728619,
+        "at_or_over_target": 0
+      }
+    }
+  },
+  "sample_columns": [
+    "revision",
+    "command_ns",
+    "accessible_state_ns",
+    "accessible_queue_ns",
+    "last_old_state_pixels_ns",
+    "first_correct_state_pixels_ns",
+    "last_old_queue_pixels_ns",
+    "first_correct_queue_pixels_ns",
+    "submitted_before",
+    "submitted_after",
+    "captured_frames_before",
+    "captured_frames_after"
+  ],
+  "trials": [
+    {
+      "id": "control-a",
+      "started_utc": "2026-12-08T03:55:23Z",
+      "finished_utc": "2026-12-08T03:55:38Z",
+      "checked_stereo_frames": 578400,
+      "differing_frames": 0,
+      "capture_sha256": "d2c3953e149788a3a24a9f218caf561c29cf448bcdc760889b0763e5e38a28ac",
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "graph_epoch": 1,
+      "device_epoch": 1,
+      "submitted_frames": [64768, 594176],
+      "elapsed_between_metric_cuts_ns": 11326306117,
+      "counters": {
+        "underruns": [0, 0],
+        "deadline_misses": [0, 0]
+      },
+      "stats": {
+        "command_ns": {
+          "p95_ns": 6284933,
+          "maximum_ns": 6889246,
+          "at_or_over_target": 0
+        },
+        "accessible_state_ns": {
+          "p95_ns": 124342612,
+          "maximum_ns": 142768083,
+          "at_or_over_target": 0
+        },
+        "accessible_queue_ns": {
+          "p95_ns": 167209824,
+          "maximum_ns": 168236418,
+          "at_or_over_target": 0
+        },
+        "last_old_state_pixels_ns": {
+          "p95_ns": 75601217,
+          "maximum_ns": 120815356,
+          "at_or_over_target": 0
+        },
+        "first_correct_state_pixels_ns": {
+          "p95_ns": 135085035,
+          "maximum_ns": 143466494,
+          "at_or_over_target": 0
+        },
+        "last_old_queue_pixels_ns": {
+          "p95_ns": 131960103,
+          "maximum_ns": 139407439,
+          "at_or_over_target": 0
+        },
+        "first_correct_queue_pixels_ns": {
+          "p95_ns": 163569025,
+          "maximum_ns": 171518298,
+          "at_or_over_target": 0
+        }
+      },
+      "samples": [
+        [13, 2757952, 122917254, 150171294, 120815356, 143466494, 139407439, 163569025, 68864, 84224, 52800, 68640],
+        [14, 2836128, 40895710, 72596009, 41730676, 68640233, 62438718, 85638601, 88320, 97536, 72000, 81600],
+        [15, 3873064, 30558062, 72400400, 0, 47965049, 45151942, 71580292, 104704, 113920, 88320, 97440],
+        [16, 3159825, 28314022, 62613960, 25215850, 47145903, 42513139, 69711174, 124160, 133376, 108000, 117120],
+        [17, 3681449, 90359452, 120321781, 0, 99802428, 97162535, 121957630, 146688, 157952, 130560, 142560],
+        [18, 5325555, 37584348, 61469934, 7868024, 31440743, 28924477, 69540845, 176384, 185600, 159840, 168960],
+        [19, 3662781, 81267558, 116378681, 74722456, 101214440, 96668821, 119250170, 206080, 217344, 189600, 201600],
+        [20, 3662642, 46976219, 79082619, 0, 49538397, 46416178, 86036904, 220416, 230656, 204480, 214560],
+        [21, 3986505, 113381889, 153241268, 7214338, 118173724, 114966842, 160878812, 236800, 250112, 220800, 234720],
+        [22, 3932938, 75620277, 113805593, 0, 76459565, 73645875, 114910280, 261376, 271616, 244800, 255840],
+        [23, 3572787, 96945905, 129741339, 0, 99097525, 96011032, 122480860, 284928, 297216, 269280, 281280],
+        [24, 2657547, 38399811, 61344608, 25176044, 47361676, 44222349, 70741119, 313600, 322816, 297600, 306720],
+        [25, 3592196, 82527350, 135815319, 0, 97827195, 95229623, 133994545, 343296, 354560, 326880, 339360],
+        [26, 3959631, 76633405, 101156005, 0, 83191163, 80147329, 104737831, 357632, 368896, 341760, 352320],
+        [27, 6284933, 118845291, 167209824, 22127565, 135085035, 131960103, 155593589, 374016, 388352, 358560, 372000],
+        [28, 3086027, 66925486, 101089459, 0, 66514276, 64064348, 87160550, 397568, 407808, 381600, 392640],
+        [29, 3444455, 115020034, 146235949, 7954489, 116179407, 113116607, 158256713, 421120, 434432, 405600, 418080],
+        [30, 3385009, 64540784, 92844938, 43344435, 64646623, 61897074, 102639882, 450816, 461056, 434400, 444480],
+        [31, 3353207, 124342612, 151896319, 7939863, 119446268, 115148738, 142729708, 480512, 492800, 464160, 477120],
+        [32, 3607607, 97168214, 123029418, 75601217, 100513348, 98086221, 123735699, 494848, 506112, 479040, 490560],
+        [33, 4549352, 18702705, 80686868, 6596268, 42846219, 40624317, 79743141, 512256, 521472, 495840, 505440],
+        [34, 3973981, 84390276, 114138310, 59486800, 86408189, 80941058, 106508951, 530688, 540928, 514080, 525120],
+        [35, 6889246, 142768083, 168236418, 7292077, 134068415, 131691622, 171518298, 553216, 567552, 537120, 551520],
+        [36, 3335065, 116704109, 118089404, 61898526, 84569915, 82037611, 101435991, 582912, 594176, 566880, 578400]
+      ],
+      "host_load_averages_before": [
+        2.47,
+        1.33,
+        1.02
+      ],
+      "host_load_averages_after": [
+        2.34,
+        1.36,
+        1.03
+      ]
+    },
+    {
+      "id": "control-b",
+      "started_utc": "2026-12-08T03:55:38Z",
+      "finished_utc": "2026-12-08T03:55:53Z",
+      "checked_stereo_frames": 580320,
+      "differing_frames": 0,
+      "capture_sha256": "15a67277ea5f68d4347d1a81d4d5b225153e3f2bea8ac3a5d4b6353084b3214f",
+      "epochs": {
+        "session": 1,
+        "stream": 1
+      },
+      "graph_epoch": 1,
+      "device_epoch": 1,
+      "submitted_frames": [64768, 596224],
+      "elapsed_between_metric_cuts_ns": 11385543088,
+      "counters": {
+        "underruns": [0, 0],
+        "deadline_misses": [0, 0]
+      },
+      "stats": {
+        "command_ns": {
+          "p95_ns": 5176433,
+          "maximum_ns": 5269575,
+          "at_or_over_target": 0
+        },
+        "accessible_state_ns": {
+          "p95_ns": 149913335,
+          "maximum_ns": 153686337,
+          "at_or_over_target": 0
+        },
+        "accessible_queue_ns": {
+          "p95_ns": 180438617,
+          "maximum_ns": 189585748,
+          "at_or_over_target": 0
+        },
+        "last_old_state_pixels_ns": {
+          "p95_ns": 109894000,
+          "maximum_ns": 118880293,
+          "at_or_over_target": 0
+        },
+        "first_correct_state_pixels_ns": {
+          "p95_ns": 140634584,
+          "maximum_ns": 145477978,
+          "at_or_over_target": 0
+        },
+        "last_old_queue_pixels_ns": {
+          "p95_ns": 136347357,
+          "maximum_ns": 141911239,
+          "at_or_over_target": 0
+        },
+        "first_correct_queue_pixels_ns": {
+          "p95_ns": 168080211,
+          "maximum_ns": 183127307,
+          "at_or_over_target": 0
+        }
+      },
+      "samples": [
+        [13, 3256616, 124450014, 148058591, 118880293, 140634584, 136347357, 161361247, 68736, 84224, 52320, 67680],
+        [14, 3861491, 46212940, 79624604, 42064217, 62315816, 59762076, 80325832, 87296, 96512, 71520, 80640],
+        [15, 2743035, 28504821, 59323461, 24711094, 49076601, 43842906, 67037463, 103680, 111872, 87840, 96000],
+        [16, 3029616, 34705547, 62636290, 26711661, 50066844, 46817542, 66743842, 123136, 131328, 106560, 115200],
+        [17, 2558192, 94358695, 125203542, 0, 106272279, 99768692, 128653282, 145664, 156928, 129120, 141120],
+        [18, 3902394, 19152688, 49286135, 0, 32097822, 29654601, 50047226, 174336, 182528, 158400, 166560],
+        [19, 3532475, 75410024, 104023314, 0, 79888352, 76962325, 100743871, 203008, 213248, 187200, 197280],
+        [20, 3335580, 71015954, 95001539, 57507778, 82033763, 77172907, 105988771, 216320, 227584, 200640, 211200],
+        [21, 2839726, 109606716, 151245436, 98000474, 120756215, 117557267, 158184386, 233728, 247040, 217920, 230880],
+        [22, 2910565, 60783205, 97245634, 0, 65798566, 61924498, 88489123, 257280, 267520, 240960, 251040],
+        [23, 5176433, 114303237, 147393394, 5979875, 117481937, 113669635, 140310595, 279808, 293120, 264000, 277440],
+        [24, 3121329, 50098922, 82712425, 0, 45416019, 42231211, 90153543, 310528, 319744, 294240, 303840],
+        [25, 3409349, 111385703, 142985444, 91993337, 112187708, 109093584, 134307289, 340224, 352512, 324000, 336480],
+        [26, 3312923, 75557286, 118255592, 59649814, 80820531, 77811255, 102732534, 354560, 365824, 338880, 350400],
+        [27, 4875879, 153686337, 180438617, 10951348, 145477978, 141911239, 168080211, 371968, 386304, 356160, 370560],
+        [28, 3178303, 81007823, 110792957, 62364202, 89652241, 84747219, 114956066, 395520, 406784, 379680, 391200],
+        [29, 3977062, 123040889, 145951424, 109894000, 134016310, 130898390, 156130777, 419072, 432384, 403680, 416640],
+        [30, 3487644, 64703636, 93849135, 42630240, 71455006, 68636156, 92041534, 448768, 459008, 432480, 442560],
+        [31, 4113161, 126608199, 160418661, 0, 114442127, 110985700, 157135424, 478464, 491776, 462240, 475680],
+        [32, 3968522, 103101100, 138016527, 0, 95834072, 91854162, 142268046, 493824, 506112, 477600, 490080],
+        [33, 3293646, 38910011, 88963333, 25503631, 49624235, 46478224, 68562769, 511232, 521472, 495360, 505440],
+        [34, 2894515, 87715862, 122362834, 59283569, 82097389, 79410299, 123103972, 530688, 541952, 514080, 525600],
+        [35, 5269575, 149913335, 189585748, 27379772, 138763192, 136231484, 183127307, 554240, 568576, 537600, 552480],
+        [36, 3158718, 93122131, 127697810, 0, 77873568, 75475511, 112994709, 583936, 596224, 567840, 579840]
+      ],
+      "host_load_averages_before": [
+        2.34,
+        1.36,
+        1.03
+      ],
+      "host_load_averages_after": [
+        2.21,
+        1.37,
+        1.04
+      ]
+    }
+  ]
+}

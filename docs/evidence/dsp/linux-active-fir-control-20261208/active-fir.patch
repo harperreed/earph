@@ -1,0 +1,154 @@
+--- a/observe.py
++++ b/observe.py
+@@ -34 +34,4 @@
+-        result = probe()
++        try:
++            result = probe()
++        except GLib.Error:
++            result = None
+@@ -107 +110 @@
+-                                    "GetAddress", None, None, Gio.DBusCallFlags.NONE, 1000, None)
++                                    "GetAddress", None, None, Gio.DBusCallFlags.NONE, 4000, None)
+@@ -120 +123 @@
+-                                  Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
++                                  Gio.DBusCallFlags.NONE, 4000, None).unpack()[0]
+@@ -146 +149 @@
+-        self.count, value = self.locate(self.count, self.index, lambda name: " entries. Selected: " in name)
++        self.count, value = self.locate(self.count, self.index, lambda name: bool(re.fullmatch(r"\d+ tracks?",name)))
+@@ -182 +185 @@
+-                pixels = Gdk.pixbuf_get_from_window(root, 0, 0, 640, 720)
++                pixels = Gdk.pixbuf_get_from_window(root, 0, 0, 1000, 900)
+@@ -188 +191 @@
+-                    image = Image.frombytes("RGB", (640, 720), raw, "raw", "RGB", pixels.get_rowstride())
++                    image = Image.frombytes("RGB", (1000, 900), raw, "raw", "RGB", pixels.get_rowstride())
+@@ -205 +208 @@
+-            assert x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= 640 and y + h <= 720
++            assert x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= 1000 and y + h <= 900
+@@ -211,0 +215 @@
++        prior_different_begin = 0
+@@ -215 +219,2 @@
+-                return end - start
++                return max(0, prior_different_begin - start), end - start
++            prior_different_begin = begin
+@@ -223,0 +229 @@
++    click(wait_for(lambda: widget("Connect", "toggle button")))
+@@ -228,5 +234,6 @@
+-    click(wait_for(lambda: widget("Runtime directory", "entry")))
+-    run(XDO, "key", "ctrl+a")
+-    run(XDO, "type", "--clearmodifiers", RUNTIME)
+-    act(wait_for(lambda: widget("Attach", "button")))
+-    wait_for(lambda: widget("Connected: last observed owner state"))
++    if not widget("Attached path: /tmp/owner"):
++        click(wait_for(lambda: widget("Attach","button")))
++    wait_for(lambda: widget("Attached path: /tmp/owner"))
++    report = send(request("diagnostics.preview","running-build"))["result"]["value"]["report"]
++    Path("running-build.json").write_text(json.dumps(json.loads(report["bytes"])["running_build"]["record"],indent=2))
++    click(wait_for(lambda: widget("Playback details")))
+@@ -236 +243 @@
+-    initial_queue = f"{initial_entries} entries. Selected: {selected}"
++    initial_queue = f"{initial_entries} track"
+@@ -251 +258 @@
+-        expected_queue = f"{initial_entries + trial + 1} entries. Selected: {selected}"
++        expected_queue = f"{initial_entries + trial + 1} tracks"
+@@ -263 +270 @@
+-        deadline = now() + 4_000_000_000
++        deadline = now() + 8_000_000_000
+@@ -290 +297 @@
+-                         command_ns=finish - start, state_ns=seen_state - start, queue_ns=seen_queue - start,
++                         start_ns=start, command_ns=finish - start, state_ns=seen_state - start, queue_ns=seen_queue - start,
+@@ -305,2 +312,7 @@
+-            rows[-1].update(state_pixels_ns=frames.match([state_box], start),
+-                            queue_pixels_ns=frames.match(queue_boxes, start))
++            state_last, state_first = frames.match([state_box], start)
++            queue_last, queue_first = frames.match(queue_boxes, start)
++            count_last, count_first = frames.match([queue_boxes[0]], start)
++            rows[-1].update(queue_count_last_negative_ns=count_last, queue_count_first_match_ns=count_first,
++                            state_pixels_ns=state_first, queue_pixels_ns=queue_first,
++                            state_pixels_last_negative_ns=state_last,
++                            queue_pixels_last_negative_ns=queue_last)
+@@ -331,0 +344,3 @@
++        wait_for(lambda: Path(RUNTIME, "control.sock").is_socket() or Path(RUNTIME, "owner.sock").is_socket() or any(p.is_socket() for p in Path(RUNTIME).glob("*")))
++        wait_for(lambda: Path(RUNTIME, "endpoint.json").exists())
++        send(request("state.get","before-gui"))
+--- a/active_playback.py
++++ b/active_playback.py
+@@ -1 +1 @@
+-# ABOUTME: Supplies paced silent PCM to the active Linux queue visibility trial.
++# ABOUTME: Measures paced, filtered PCM during the active Linux queue visibility trial.
+@@ -4 +4,3 @@
+-import wave
++import json
++import subprocess
++import shutil
+@@ -32,5 +34,2 @@
+-        with wave.open(str(self.fixture), "wb") as wav:
+-            wav.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+-            silence = bytes(48000 * 4)
+-            for _ in range(180):
+-                wav.writeframesraw(silence)
++        shutil.copyfile("/observer/source.wav", self.fixture)
++        self.sink = open("capture.pcm", "wb")
+@@ -45,0 +45 @@
++        self.sink.close()
+@@ -57 +57 @@
+-                assert not any(data), "non-silent PCM reached private FIFO"
++                self.sink.write(data)
+@@ -80 +80 @@
+-                     endpoint=self.endpoint, period_frames=256, buffer_frames=1024,
++                     endpoint=self.endpoint, period_frames=64, buffer_frames=256,
+@@ -82 +82 @@
+-        self.command("volume.set", millidecibels=-40000, ramp_frames=0)
++        self.command("volume.set", millidecibels=0, ramp_frames=0)
+@@ -91,0 +92,22 @@
++        def graph_command(method, **fields):
++            basis = self.state()
++            doc = self.request(method, self.sid(), basis, **fields)
++            doc["session_id"] = basis["session_id"]
++            def settled():
++                receipt = self.send(doc, ("accepted", "applied"))
++                return receipt if receipt["status"] == "applied" else None
++            return self.wait_for(settled)
++        asset = json.loads(subprocess.check_output(
++            ["/binset/earph-engine", "import-fir", "--runtime", "/tmp/owner", "/observer/correction.wav"]
++        ))["asset"]
++        port = dict(domain="pcm", sample_rate_hz=48000, channels="stereo", precision="float64", max_quantum_frames=64)
++        names = ["input","filter","gain","output"]
++        kinds = [dict(kind="input"),dict(kind="convolution",asset=asset),dict(kind="gain",gain_linear=1.),dict(kind="output")]
++        graph = dict(schema_version=1,output="output",nodes=[dict(id=n,kind=k,format=port) for n,k in zip(names,kinds)],
++                     edges=[{"from":a,"to":b,"from_port":0,"to_port":0} for a,b in zip(names,names[1:])])
++        result = graph_command("graph.prepare", graph=graph, processing=dict(kind="float64",quantization="round_ties_away_saturate_no_dither"))
++        prep = result["result"]["value"]
++        self.graph_hash = prep["preview"]["graph_hash"]
++        Path("prepared.json").write_text(json.dumps(prep,indent=2))
++        graph_command("graph.commit", token=prep["token"], graph_hash=self.graph_hash)
++        self.command("volume.set",millidecibels=0,ramp_frames=0)
+@@ -94 +116,4 @@
+-        return self.wait_for(lambda: self.check_progress())
++        first = self.wait_for(lambda: self.check_progress())
++        self.wait_for(lambda: self.bytes >= 192000)
++        self.write_cut("first")
++        return first
+@@ -101 +126 @@
+-        assert not state["muted"] and state["error"] is None and state["software_gain_db"] == -40
++        assert not state["muted"] and state["error"] is None and state["software_gain_db"] == 0
+@@ -104,0 +130,2 @@
++            assert state["playback"]["processing"]["graph_hash"] == self.graph_hash
++            assert state["playback"]["processing"]["latency_frames"] == 256
+@@ -107,0 +135,4 @@
++    def write_cut(self, name):
++        state = self.state()
++        metric = self.send(self.request("metrics.get",self.sid()))["result"]["value"]["report"]
++        Path(name+"-cut.json").write_text(json.dumps({"state":state,"metrics":metric,"fifo_bytes":self.bytes},indent=2))
+@@ -108,0 +140,4 @@
++        self.write_cut("last")
++        # Save the PCM prefix before Stop so its own output transition cannot affect the comparison.
++        self.captured_before_stop = self.bytes
++        Path("captured-before-stop.json").write_text(json.dumps(self.captured_before_stop))
+--- a/private-display
++++ b/private-display
+@@ -27 +27 @@
+-  --setenv XDG_RUNTIME_DIR /tmp/xdg --setenv XDG_CONFIG_HOME /tmp/config \
++  --setenv EARPH_RUNTIME /tmp/owner --setenv XDG_RUNTIME_DIR /tmp/xdg --setenv XDG_CONFIG_HOME /tmp/config \
+@@ -38 +38 @@
+-    /x11/usr/bin/Xvfb "$DISPLAY" -screen 0 1350x950x24 -nolisten tcp -auth "$XAUTHORITY" >xvfb.log 2>&1 &
++    /x11/usr/bin/Xvfb "$DISPLAY" -noreset -screen 0 1350x950x24 -nolisten tcp -auth "$XAUTHORITY" >xvfb.log 2>&1 &
