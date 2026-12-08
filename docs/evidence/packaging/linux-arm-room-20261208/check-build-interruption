@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# ABOUTME: Interrupt the real ARM replay while Go compiles its guest probe.
+# ABOUTME: Check that its launcher reclaims host and guest build files.
+set -euo pipefail
+if [[ $# != 4 ]]; then
+    echo "usage: check-build-interruption ROOM.deb RUNTIME_DEB_DIR KERNEL.deb BUSYBOX_STATIC.deb" >&2
+    exit 2
+fi
+here=$(dirname "$(realpath "$0")")
+root=$(mktemp -d)
+launcher=
+interrupted=0
+cleanup() {
+    if [[ -n $launcher ]]; then
+        kill -TERM "$launcher" 2>/dev/null || true
+        wait "$launcher" 2>/dev/null || true
+    fi
+    rm -rf -- "$root"
+}
+trap cleanup EXIT
+# Record a signal received before the replay's PID is available.
+trap 'interrupted=143; [[ -z $launcher ]] || exit 143' TERM
+trap 'interrupted=130; [[ -z $launcher ]] || exit 130' INT
+trap 'interrupted=129; [[ -z $launcher ]] || exit 129' HUP
+mkdir "$root/host-tmp"
+TMPDIR="$root/host-tmp" GOTMPDIR="$root/host-tmp" EARPH_KEEP_REPLAY_ARTIFACTS=0 \
+    "$here/replay" "$@" "$root/result" &
+launcher=$!
+(( interrupted == 0 )) || exit "$interrupted"
+deadline=$((SECONDS + 120))
+while :; do
+    compilers=$(ps -C compile -o args= || true)
+    if [[ $compilers == *"$root/"* ]]; then break; fi
+    if ! kill -0 "$launcher" 2>/dev/null || (( SECONDS >= deadline )); then
+        echo "replay did not reach Go compilation" >&2
+        exit 1
+    fi
+    sleep .05
+done
+kill -TERM "$launcher"
+status=0
+wait "$launcher" || status=$?
+launcher=
+[[ $status == 143 ]]
+for directory in "$root/host-tmp" "$root/result"; do
+    leftover=$(find "$directory" -mindepth 1 -maxdepth 1 -print -quit)
+    if [[ -n $leftover ]]; then
+        echo "interrupted compilation left $leftover" >&2
+        exit 1
+    fi
+done
+echo "TERM during Go compilation exited 143 and left both directories empty"

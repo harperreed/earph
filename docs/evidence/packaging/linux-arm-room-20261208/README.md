@@ -44,4 +44,6 @@ cat ./arm64-result/serial.txt
 
 The [guest probe](probe.go) contains the exact CLI arguments and HTTPS assertions. A passing run prints `EARPH_ARM_GUEST_EXIT=0`. The access key, session cookie and TLS private key stay inside the disposable guest.
 
-The replay retains the serial transcript and removes its extracted guest, initramfs and private Go build cache on exit. To inspect the generated guest files, set `EARPH_KEEP_REPLAY_ARTIFACTS=1` before starting the replay.
+The replay retains the serial transcript and removes its extracted guest, initramfs and private Go build files on exit. To inspect the generated guest files, set `EARPH_KEEP_REPLAY_ARTIFACTS=1` before starting the replay.
+
+To check interrupted builds, run `./check-build-interruption` with the same four package arguments. It uses Linux `ps` to detect an active Go compiler, sends TERM to the replay and checks both temporary directories.

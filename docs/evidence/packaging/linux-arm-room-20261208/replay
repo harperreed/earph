@@ -17,6 +17,7 @@ printf '%s  %s\n' 1eaaa61dc580ea141283c90e2f8f1db9ba312120eef28e8ae9a249144204d3
 source "$evidence/../../../../scripts/replay-workspace.sh"
 replay() {
     local work=$1 output=$2 guest
+    export TMPDIR="$work"
     guest="$work/root"
     mkdir -p "$guest"/{bin,etc,dev,home/tester,proc,sys,run,tmp,usr/lib} "$work"/{kernel,busybox}
     ln -s usr/lib "$guest/lib"
@@ -32,7 +33,8 @@ replay() {
     install -m 644 "$evidence/alsa.conf" "$guest/etc/"
     install -m 755 "$evidence/guest-init" "$guest/init"
     chmod 755 "$guest" "$guest/etc"
-    GOCACHE="$work/go-cache" CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$guest/probe" "$evidence/probe.go"
+    GOTMPDIR="$work" GOCACHE="$work/go-cache" CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+        go build -trimpath -o "$guest/probe" "$evidence/probe.go"
     (cd "$guest" && find . -print0 | cpio --quiet --null -o -H newc --owner=0:0 | gzip -1 > "$work/initramfs.gz")
     nice -n 15 timeout --foreground -k 5s 180s "${QEMU:-qemu-system-aarch64}" -nodefaults -no-user-config \
         -machine virt -accel tcg -cpu cortex-a72 -smp 2 -m 512M -no-reboot \
