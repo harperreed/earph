@@ -42,6 +42,68 @@ struct ListenerViewTests {
         }
     }
 
+    @MainActor private static func checkInspectorAtLayoutBoundary(
+        _ window: NSWindow, capture: (NSView, String) throws -> Void
+    ) throws {
+        func resize(_ width: CGFloat, showing identifier: String, hiding other: String) throws {
+            window.setContentSize(NSSize(width: width, height: 580))
+            let deadline = Date().addingTimeInterval(3)
+            repeat {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                if window.contentView?.bounds.width == width,
+                   (try? ownedControlRect(identifier, in: window)) != nil,
+                   (try? ownedControlRect(other, in: window)) == nil { return }
+            } while Date() < deadline
+            throw ListenerViewCheck.missingLabel("Expected \(identifier) at \(width) points without \(other)")
+        }
+
+        let signal = "listener-signal"
+        let toggle = "listener-inspector-toggle"
+        try resize(739, showing: signal, hiding: toggle)
+        let existing = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        try clickOwnedControl(signal, in: window)
+        var inspector: NSWindow?
+        let deadline = Date().addingTimeInterval(5)
+        repeat {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            for panel in NSApp.windows where panel.isVisible && !existing.contains(ObjectIdentifier(panel)) {
+                guard let view = panel.contentView else { continue }
+                let text = try recognizedText(in: view).map(\.string).joined(separator: " ")
+                if ["Session", "Sendspin", "Ready", "Signal path"].allSatisfy(text.contains) {
+                    let bounds = try ownedControlRect("listener-inspector", in: panel)
+                    guard abs(bounds.width - 330) < 1, abs(bounds.height - 360) < 1 else {
+                        throw ListenerViewCheck.missingLabel("Expected 330 by 360 points of inspector content: \(bounds)")
+                    }
+                    try capture(view, "receiver-signal-739")
+                    inspector = panel
+                    break
+                }
+            }
+        } while inspector == nil && Date() < deadline
+        guard let inspector else { throw ListenerViewCheck.missingLabel("Compact Signal session inspector") }
+        try clickOwnedControl(signal, in: window)
+        let closeDeadline = Date().addingTimeInterval(3)
+        while inspector.isVisible && Date() < closeDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        guard !inspector.isVisible else { throw ListenerViewCheck.closeTimeout }
+        try resize(740, showing: toggle, hiding: signal)
+        guard let content = window.contentView else { throw ListenerViewCheck.missingPixels }
+        let wideText = try recognizedText(in: content).map(\.string).joined(separator: " ")
+        guard ["Session", "Sendspin", "Ready"].allSatisfy(wideText.contains) else {
+            throw ListenerViewCheck.missingLabel("Wide session inspector: \(wideText)")
+        }
+        let wideJoin = try ownedControlRect("listener-music-assistant", in: window)
+        guard wideJoin.midX < content.bounds.midX else { throw ListenerViewCheck.missingLabel("Source in sidebar") }
+        try capture(content, "receiver-inspector-740")
+        try resize(739, showing: signal, hiding: toggle)
+        let compactJoin = try ownedControlRect("listener-music-assistant", in: window)
+        guard compactJoin.midY < content.convert(content.bounds, to: nil).midY else {
+            throw ListenerViewCheck.missingLabel("Source below listening view")
+        }
+        try capture(content, "receiver-compact-739")
+    }
+
     @MainActor static func main() throws {
         guard (2...3).contains(CommandLine.arguments.count) else { throw ListenerViewCheck.usage }
         _ = NSApplication.shared
@@ -84,6 +146,7 @@ struct ListenerViewTests {
             }
             try capture(hosting, name: "receiver-ready-\(width)")
         }
+        try checkInspectorAtLayoutBoundary(window, capture: capture)
         if CommandLine.arguments.count == 3 {
             let recorded = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
             var recordedRoot = try JSONDecoder().decode(JSONValue.self, from: recorded).object!
