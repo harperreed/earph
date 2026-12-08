@@ -8,21 +8,21 @@ Keep exact execution evidence separate from intended behavior and catalog progre
 
 ## Using the player today
 
-Doctor Biz chose two compact Mac players with the same listening workflow.
-[Earph Native](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip) uses standard SwiftUI controls.
-The [packaged app selected the Mac’s default output with an empty queue](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json). Open **Output** to change it before adding music.
-If macOS reports no default and only the built-in speakers are available, Earph selects those speakers.
-Choose **Add folder…**, then press **Play**. Open **Signal** to inspect the engine’s observations and calculated processing.
-Open **Profiles** beside **Signal** to create a profile for the selected output. The [extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json) passed output discovery, playback and playlist restore.
-Importing an AutoEq correction kept the current track playing. Applying the profile muted playback. Choosing the same output and pressing **Play** resumed that track with the correction active. [Mac correction test](../../evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json)
-If the engine disconnects, click **Reconnect**. The [native listener recovered its saved queue](../../evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json) and waited for playback input.
+Earph Native receives music from Music Assistant. Opening the app starts Join with the pairing saved on this Mac.
+On first use, choose **Pair and Join**. When Earph shows **Waiting for music**, select Earph in Music Assistant and play a track. [Set up the Mac receiver](../../../macos/README.md#listen-with-earph-native)
+For local files, open the separate desktop controller. [Play local files](../../../macos/README.md#play-a-local-file-in-the-desktop-controller)
 
-To pair a server, open **File → Music Assistant…**. Choose your keychain, enter the server address and click **Pair with Music Assistant**.
-In Music Assistant, open the Earph player’s setup and enter the six digits shown in Earph.
-Each code works once and expires within two minutes. If it expires, click **Pair with Music Assistant** for another.
-After Earph confirms the pairing, choose **Start Engine with paired server**. If prompted, stop the idle engine first.
-Choose an output and click **Join configured Sendspin server**. Earph shows **Server playback** when connected. [Mac pairing and join](../../evidence/desktop/macos-receipt-replay-preview-20261128/package.json) · [Linux pairing and expiry](../../evidence/desktop/receipt-recovery-preview-linux-20261128.json)
-When a track starts, open **Signal** to see its received format. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
+## Archived player previews
+
+The following checks and download links describe earlier builds. The November 28 [SwiftUI preview](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Native-macOS-arm64-a96e0ad0.zip) also played local files.
+That preview selected the default output with an empty queue. When macOS supplied no default, it selected the sole built-in speakers. [Output selection](../../evidence/desktop/macos-native-reconnect-20261128/empty-launch.json)
+Its **Add folder…**, **Play**, **Signal** and **Profiles** controls supported local playback and playlist restore. [Extracted preview](../../evidence/desktop/macos-native-reconnect-20261128/package.json)
+Importing an AutoEq correction kept the track playing. Applying the profile muted playback until the listener selected the output and pressed **Play**. [Mac correction test](../../evidence/desktop/macos-listener-correction-20261128/gui-acceptance.json)
+**Reconnect** recovered the saved queue and waited for playback input. [Queue recovery](../../evidence/desktop/macos-listener-recovery-20261128/gui-acceptance.json)
+
+Pairing in that preview used **File → Music Assistant…**, a keychain picker and a single-use six-digit code that expired after two minutes.
+After pairing, the listener chose **Start Engine with paired server**, selected an output and clicked **Join configured Sendspin server**. [Mac pairing and join](../../evidence/desktop/macos-receipt-replay-preview-20261128/package.json) · [Linux pairing and expiry](../../evidence/desktop/receipt-recovery-preview-linux-20261128.json)
+**Signal** showed the received format during playback. [Mac network playback](../../evidence/desktop/macos-live-network-journey-20261128/gui-acceptance.json)
 The [Linux player](https://artifacts.folk-fujita.ts.net/p/earph-progress/@files/Earph-Linux-x86_64-5ce2ab98.tar.gz) uses the same code and saves the pairing in your desktop keyring.
 
 The Linux window keeps **Mute** and **Stop** above changing status messages. Mouse clicks and accessibility actions stopped the selected session during Resume. [Linux Stop checks](../../evidence/desktop/recipient-stable-stop-linux-20261128.json)
