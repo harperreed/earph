@@ -44,7 +44,7 @@ fn binary() -> PathBuf {
 
 #[test]
 fn explicit_launch_attaches_second_controller_and_shutdown_proves_owned_exit() {
-    let artifacts = PathBuf::from("/tmp").join(unique());
+    let artifacts = earph_test::socket_path();
     fs::create_dir(&artifacts).unwrap();
     fs::set_permissions(&artifacts, fs::Permissions::from_mode(0o700)).unwrap();
     let runtime = artifacts.join("owner").to_str().unwrap().to_owned();
@@ -128,11 +128,7 @@ fn invalid_runtime_and_executable_fail_without_a_running_owner() {
     });
     assert!(gui.error().unwrap().contains("absolute"));
     gui.handle(UiIntent::Launch {
-        runtime: PathBuf::from("/tmp")
-            .join(unique())
-            .to_str()
-            .unwrap()
-            .into(),
+        runtime: earph_test::socket_path().to_str().unwrap().into(),
         executable: PathBuf::from("/nonexistent/earph-engine"),
     });
     until(&mut gui, |g| {
@@ -145,8 +141,8 @@ fn invalid_runtime_and_executable_fail_without_a_running_owner() {
 
 #[test]
 fn shutdown_of_an_attached_owner_does_not_wait_for_another_owned_process() {
-    let first_runtime = PathBuf::from("/tmp").join(unique());
-    let second_runtime = PathBuf::from("/tmp").join(unique());
+    let first_runtime = earph_test::socket_path();
+    let second_runtime = earph_test::socket_path();
     let second_owner = earph_engine::EngineOwner::bind(&second_runtime).unwrap();
     let second_join = thread::spawn(move || second_owner.serve());
     let mut gui = GuiController::new();
@@ -201,7 +197,7 @@ fn shutdown_of_an_attached_owner_does_not_wait_for_another_owned_process() {
 
 #[test]
 fn quit_stops_the_engine_this_controller_launched() {
-    let runtime = PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let mut gui = GuiController::new();
     gui.handle(UiIntent::Launch {
         runtime: runtime.to_str().unwrap().into(),
@@ -219,7 +215,7 @@ fn quit_stops_the_engine_this_controller_launched() {
 }
 
 fn delayed_engine() -> (PathBuf, PathBuf) {
-    let directory = PathBuf::from("/tmp").join(unique());
+    let directory = earph_test::socket_path();
     fs::create_dir(&directory).unwrap();
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
     let runtime = directory.join("owner");

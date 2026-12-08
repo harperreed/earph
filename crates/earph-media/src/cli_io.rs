@@ -88,11 +88,7 @@ mod tests {
     use std::{
         fs::{self, OpenOptions},
         io::Read,
-        os::unix::{
-            fs::{DirBuilderExt, OpenOptionsExt},
-            net::UnixStream,
-            process::ExitStatusExt,
-        },
+        os::unix::{fs::OpenOptionsExt, net::UnixStream, process::ExitStatusExt},
         path::PathBuf,
         process::Command,
     };
@@ -128,18 +124,7 @@ mod tests {
     #[test]
     fn explicit_cli_initialization_handles_file_limit_signal() {
         for enabled in [false, true] {
-            let directory = std::env::temp_dir().join(format!(
-                "earph-signal-{}-{enabled}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-            fs::DirBuilder::new()
-                .mode(0o700)
-                .create(&directory)
-                .unwrap();
+            let directory = earph_test::directory();
             let output = Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
@@ -204,19 +189,7 @@ mod tests {
     #[test]
     fn concurrent_append_reports_file_limit_failure_with_platform_signal_policy() {
         for enabled in [false, true] {
-            let directory = std::env::temp_dir().join(format!(
-                "earph-append-{}-{}-{}",
-                std::process::id(),
-                enabled,
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-            fs::DirBuilder::new()
-                .mode(0o700)
-                .create(&directory)
-                .unwrap();
+            let directory = earph_test::directory();
             OpenOptions::new()
                 .create_new(true)
                 .write(true)

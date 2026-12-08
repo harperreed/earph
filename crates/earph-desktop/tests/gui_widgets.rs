@@ -768,8 +768,7 @@ fn editable_output_widgets_capture_exact_draft_and_safety_cancels_the_unsent_act
 fn discovery_widgets_disambiguate_exact_endpoints_and_copy_only_selection_intent() {
     use common::process::ProcessOwner;
     use earph_core::control::OutputBackend;
-    let artifacts = std::path::PathBuf::from("/tmp").join(unique());
-    std::fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let config = artifacts.join("alsa.conf");
     std::fs::write(&config, "ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.null { type null hint { show on description \"Owned duplicate label\" } }\npcm.owned_other { type null hint { show on description \"Owned duplicate label\" } }\n").unwrap();
     let mut owner = ProcessOwner::with_configuration(Some(&config));

@@ -64,9 +64,7 @@ fn action(gui: &mut GuiController, command: Command) {
     );
 }
 fn root() -> std::path::PathBuf {
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/desktop-packages-workflows/fixtures")
-        .join(unique());
+    let path = earph_test::directory().join(unique());
     std::fs::create_dir_all(&path).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
     path.canonicalize().unwrap()

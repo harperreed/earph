@@ -269,8 +269,7 @@ mod tests {
     #[test]
     #[cfg(not(target_os = "macos"))]
     fn explicit_approval_refuses_before_runtime_creation() {
-        let missing =
-            std::env::temp_dir().join(format!("earph-no-keychain-{}", std::process::id()));
+        let missing = earph_test::socket_path();
         let error =
             authorize_paired_servers(&missing, None, &std::sync::atomic::AtomicBool::new(false))
                 .unwrap_err();

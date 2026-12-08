@@ -140,7 +140,7 @@ pub struct Owner {
 }
 impl Owner {
     pub fn start() -> Self {
-        Self::at(PathBuf::from("/tmp").join(unique()))
+        Self::at(earph_test::socket_path())
     }
     pub fn at(runtime: PathBuf) -> Self {
         let (_, entry) = concat!(module_path!(), "::serve_bare_owner")

@@ -198,8 +198,7 @@ fn control_admission_refuses_commands_outside_output_and_transport_scope() {
 #[cfg(target_os = "linux")]
 fn explicit_owner_discovery_retains_exact_inventory_and_inspection_without_selecting_output() {
     use earph_desktop::DeviceObservationView;
-    let artifacts = std::path::PathBuf::from("/tmp").join(unique());
-    std::fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let config = artifacts.join("alsa.conf");
     std::fs::write(&config, "ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.null { type null hint { show on description \"Owned duplicate label\" } }\npcm.owned_other { type null hint { show on description \"Owned duplicate label\" } }\n").unwrap();
     let mut owner = ProcessOwner::with_configuration(Some(&config));
@@ -403,8 +402,7 @@ fn rejected_start_does_not_approve_unmute_raise_gain_or_enable_takeover() {
 #[test]
 #[cfg(target_os = "linux")]
 fn failed_native_discovery_retains_a_typed_failure_instead_of_an_empty_inventory() {
-    let artifacts = std::path::PathBuf::from("/tmp").join(unique());
-    std::fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let config = artifacts.join("invalid-alsa.conf");
     std::fs::write(
         &config,
@@ -432,8 +430,7 @@ fn failed_native_discovery_retains_a_typed_failure_instead_of_an_empty_inventory
 #[test]
 #[cfg(target_os = "linux")]
 fn new_owner_invalidates_inventory_and_never_refreshes_native_discovery_automatically() {
-    let artifacts = std::path::PathBuf::from("/tmp").join(unique());
-    std::fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let config = artifacts.join("alsa.conf");
     std::fs::write(&config, "ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.owned { type null hint { show on description \"Owned hint\" } }\n").unwrap();
     let mut a = ProcessOwner::with_configuration(Some(&config));
@@ -480,8 +477,7 @@ fn new_owner_invalidates_inventory_and_never_refreshes_native_discovery_automati
 #[test]
 #[cfg(target_os = "linux")]
 fn old_discovery_uncertainty_cannot_be_reconciled_against_a_replacement_owner() {
-    let artifacts = std::path::PathBuf::from("/tmp").join(unique());
-    std::fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let config = artifacts.join("alsa.conf");
     std::fs::write(&config, "ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.owned { type null hint { show on description \"Owned hint\" } }\n").unwrap();
     let mut a = ProcessOwner::with_configuration(Some(&config));

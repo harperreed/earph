@@ -37,19 +37,7 @@ pub fn check_export(
     component: &str,
     receipt: &str,
 ) -> (serde_json::Value, std::path::PathBuf) {
-    use std::os::unix::fs::DirBuilderExt;
-    let root = std::env::temp_dir().join(format!(
-        "earph-dsp-evidence-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    std::fs::DirBuilder::new()
-        .mode(0o700)
-        .create(&root)
-        .unwrap();
+    let root = earph_test::directory();
     let run = || {
         std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", test_name, "--nocapture"])

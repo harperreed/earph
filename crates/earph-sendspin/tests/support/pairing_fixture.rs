@@ -33,7 +33,7 @@ impl FixtureStore {
     pub fn allocate(name: &str) -> Self {
         let root = std::env::var_os("EARPH_PAIRING_FIXTURE_ROOT")
             .map(PathBuf::from)
-            .unwrap_or_else(|| std::env::temp_dir().join("earph-synthetic-pairing-fixtures"));
+            .unwrap_or_else(|| earph_test::directory().join("earph-synthetic-pairing-fixtures"));
         fs::create_dir_all(&root).unwrap();
         let directory = root.join(format!(
             "{name}-{}-{}",

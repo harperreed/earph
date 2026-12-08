@@ -26,3 +26,6 @@ core-foundation = "=0.10.1"
 name = "process"
 path = "tests/process.rs"
 harness = false
+
+[dev-dependencies]
+earph-test = { path = "../earph-test" }

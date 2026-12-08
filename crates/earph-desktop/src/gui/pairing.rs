@@ -294,7 +294,7 @@ mod tests {
 
     // Real pipe and process fixtures exercise a private, synthetic helper transcript.
     fn fixture(body: &str) -> (PathBuf, Arc<PairingSession>) {
-        let path = std::env::temp_dir().join(super::super::request_id().unwrap().as_str());
+        let path = earph_test::directory().join(super::super::request_id().unwrap().as_str());
         fs::create_dir(&path).unwrap();
         let executable = path.join("earph");
         fs::write(&executable, format!("#!/bin/sh\n{body}\n")).unwrap();

@@ -40,14 +40,7 @@ fn document() -> CommittedCredentials {
 fn root() -> PathBuf {
     static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     ROOT.get_or_init(|| {
-        let p = std::env::temp_dir().join(format!(
-            "earph-sendspin-services-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let p = earph_test::socket_path();
         std::fs::create_dir(&p).unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o700)).unwrap();

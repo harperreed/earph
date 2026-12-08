@@ -1776,14 +1776,7 @@ pub(crate) mod tests {
     }
 
     fn private_recovery_runtime() -> PathBuf {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap();
-        let path = std::path::Path::new("/tmp").join(format!(
-            "ed-{:x}-{:x}",
-            std::process::id(),
-            now.as_nanos()
-        ));
+        let path = earph_test::socket_path();
         runtime::directory(&path, true).unwrap()
     }
 
@@ -2577,7 +2570,7 @@ pub(crate) mod tests {
     #[test]
     fn friendly_entry_seek_restores_the_checkpoint_on_worker_refusal_and_replays_it() {
         use earph_core::control::LocalSeekPosition;
-        use std::os::unix::fs::DirBuilderExt;
+
         let (mut session, ack) = activation();
         reconcile_graph_activation(&mut session, ack, 7, |_| Ok(())).unwrap();
         let state = session.snapshot();
@@ -2622,15 +2615,7 @@ pub(crate) mod tests {
         assert!(restored.muted && !restored.output_consented && restored.session_id.is_none());
         assert_eq!(restored.decoded_position_frames, 0);
         assert!(restored.observation.local().is_none());
-        let dir = std::env::temp_dir().join(format!(
-            "entry-seek-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
+        let dir = earph_test::directory();
         runtime::write_checkpoint(&dir, "initial", &prior).unwrap();
         // The owner still has an A observation, but its actual worker has no such source.
         let mut graphs = GraphJobs::spawn(dir.clone()).unwrap();
@@ -3036,18 +3021,8 @@ pub(crate) mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn native_activation_recovers_readiness_from_the_reused_open_file() {
-        use std::{fs, time::SystemTime};
-        let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/activation-readiness")
-            .join(format!(
-                "{}-{}",
-                std::process::id(),
-                SystemTime::now()
-                    .duration_since(SystemTime::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        fs::create_dir_all(&directory).unwrap();
+        use std::fs;
+        let directory = earph_test::directory();
         let path = directory.join("source.wav");
         let mut bytes = Vec::new();
         bytes.extend(b"RIFF");

@@ -22,7 +22,7 @@ fn copy(source: &Path, destination: &Path) {
 #[test]
 fn native_and_sendspin_runtime_sources_change_both_actual_digests() {
     let checkout = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let packet = std::env::temp_dir().join(format!(
+    let packet = earph_test::directory().join(format!(
         "earph-services-provenance-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

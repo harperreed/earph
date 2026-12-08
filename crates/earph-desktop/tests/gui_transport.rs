@@ -20,7 +20,6 @@ use earph_desktop::{
 };
 use std::{
     fs,
-    path::PathBuf,
     sync::Arc,
     thread,
     time::{Duration, Instant},
@@ -66,9 +65,7 @@ fn edit(gui: &mut GuiController, command: Command) {
 
 #[test]
 fn muted_dsd_source_projects_bits_and_accepts_a_typed_seek_to_software_eof() {
-    let artifacts = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/desktop-dsd-transport")
-        .join(unique());
+    let artifacts = earph_test::directory().join(unique());
     fs::create_dir_all(&artifacts).unwrap();
     let config = artifacts.join("alsa.conf");
     let capture = artifacts.join("capture.dop");
@@ -182,8 +179,7 @@ fn muted_dsd_source_projects_bits_and_accepts_a_typed_seek_to_software_eof() {
 #[test]
 #[cfg(target_os = "linux")]
 fn muted_start_and_resume_keep_exact_receipts_while_pause_seek_and_safety_remain_available() {
-    let artifacts = PathBuf::from("/tmp").join(unique());
-    fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let config = artifacts.join("alsa.conf");
     let capture = artifacts.join("capture.pcm");
     fs::write(&config, format!("pcm.null {{ type null }}\npcm.earph_capture {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"Owned software sink\" }} }}\n", capture.display())).unwrap();

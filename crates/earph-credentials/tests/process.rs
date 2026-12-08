@@ -1,5 +1,5 @@
 // ABOUTME: Exercises the public supervisor through real owned fixture processes.
-// ABOUTME: Uses synthetic documents in anonymous pipes and retained private lock files.
+// ABOUTME: Uses synthetic documents in anonymous pipes and temporary private lock files.
 use earph_credentials::{CredentialStore, NativeConfig, StoreError};
 use earph_sendspin::{credentials::CommittedCredentials, pairing::RecordCatalog};
 use std::{
@@ -21,14 +21,7 @@ fn root() -> PathBuf {
         if let Some(path) = std::env::var_os("EARPH_CREDENTIAL_TEST_ROOT") {
             return PathBuf::from(path);
         }
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/credential-process-tests")
-            .join(format!("{}-{nonce}", std::process::id()));
-        std::fs::create_dir_all(&path).unwrap();
+        let path = earph_test::directory();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
         path

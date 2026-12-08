@@ -561,21 +561,8 @@ fn finite_extreme_headroom_saturates_at_quantization_without_hidden_graph_clippi
 #[test]
 fn real_wav_decode_to_processed_native_period_preserves_the_owned_source() {
     use earph_media::LocalFile;
-    use std::{
-        fs,
-        time::{SystemTime, UNIX_EPOCH},
-    };
-    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/render-bridge")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&directory).unwrap();
+    use std::fs;
+    let directory = earph_test::directory();
     let source = directory.join("owned-literal.wav");
     let payload = [1_i16, -1, 100, -100, 32767, -32768];
     let mut wave = Vec::new();

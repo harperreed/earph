@@ -42,7 +42,7 @@ fn restored_file_drives_authenticated_exchange_with_original_identity_and_psk() 
             .unwrap()
             .as_nanos()
     );
-    let file = std::env::temp_dir().join(name);
+    let file = earph_test::directory().join(name);
     let mut writer = OpenOptions::new()
         .write(true)
         .create_new(true)

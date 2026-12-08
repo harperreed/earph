@@ -56,17 +56,7 @@ fn compiled_stamp_probe() {
 
 #[test]
 fn compiled_stamp_does_not_follow_a_changed_runtime_checkout() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/test-runs")
-        .join(format!(
-            "build-stamp-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&root).unwrap();
+    let root = earph_test::directory();
     let output = root.join("observed.json");
     let probe = || {
         let result = Command::new(std::env::current_exe().unwrap())
@@ -90,7 +80,7 @@ fn compiled_stamp_does_not_follow_a_changed_runtime_checkout() {
         RunningBuildProvenance::decode(&before).unwrap(),
         *earph_engine::build_provenance()
     );
-    println!("Build stamp fixture retained at {}", root.display());
+    println!("Build stamp fixture: {}", root.display());
 }
 
 #[test]

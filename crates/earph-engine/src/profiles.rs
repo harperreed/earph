@@ -745,14 +745,7 @@ mod tests {
     #[test]
     fn catalog_admission_is_independent_of_record_order() {
         use earph_core::ids::ProfileId;
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "epc-{:x}-{:x}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let draft: earph_core::profile_control::ProfileDraft = serde_json::from_value(serde_json::json!({"name":"Owned", "source_policy":"local_file", "fidelity":"compatible_conversion",
             "output":{"backend":"alsa","route":"system","device_id":"owned","manual_setup":null},
@@ -900,14 +893,7 @@ mod tests {
 
     #[test]
     fn cancelled_prepared_fir_keeps_all_dependencies_unpublished() {
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "epc-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let input = fir_input(&runtime);
         let cancel = AtomicBool::new(false);
@@ -934,14 +920,7 @@ mod tests {
 
     #[test]
     fn admitted_fir_publishes_the_original_prepared_bytes_after_source_change() {
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "epf-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let input = fir_input(&runtime);
         let source = runtime.join("candidate.wav");
@@ -993,14 +972,7 @@ mod tests {
             control::{Command, CommandEnvelope, ControlLimits, ReceiptStatus},
             ids::{OwnerId, ProfileId, RequestId, ZoneId},
         };
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "epl-{:x}-{:x}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let draft: Arc<earph_core::profile_control::ProfileDraft> = Arc::new(serde_json::from_value(serde_json::json!({"name":"Owned", "source_policy":"local_file", "fidelity":"compatible_conversion",
             "output":{"backend":"alsa","route":"system","device_id":"owned","manual_setup":null},
@@ -1126,14 +1098,7 @@ mod tests {
             control::{Command, CommandEnvelope, ControlLimits, QueryResult},
             ids::{OwnerId, ProfileId, RequestId, ZoneId},
         };
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "epb-{:x}-{:x}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let mut session = Session::new_owner(
             ZoneId::new("main").unwrap(),
@@ -1216,14 +1181,7 @@ mod tests {
 
     #[test]
     fn interrupted_object_sync_preserves_stage_without_poisoning_hash_name() {
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "stage-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let directory = directory(&runtime, true).unwrap();
         let bytes = b"complete immutable graph bytes";
@@ -1258,14 +1216,7 @@ mod tests {
 
     #[test]
     fn existing_complete_object_is_file_synced_before_it_becomes_reachable() {
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "epd-{:x}-{:x}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let directory = directory(&runtime, true).unwrap();
         let bytes = b"{\"schema_version\":1}";

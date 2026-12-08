@@ -602,26 +602,9 @@ fn replace_atomic_with_writer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        sync::atomic::{AtomicU64, Ordering},
-        time::{SystemTime, UNIX_EPOCH},
-    };
 
     fn fixture() -> PathBuf {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/checkpoint-recovery")
-            .join(format!(
-                "{}-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed),
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        fs::create_dir_all(&path).unwrap();
-        path
+        earph_test::directory()
     }
     #[test]
     fn endpoint_and_binary_record_digests_keep_their_exact_spelling() {

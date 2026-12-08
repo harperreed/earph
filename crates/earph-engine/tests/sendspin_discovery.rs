@@ -1,15 +1,11 @@
 // ABOUTME: Exercises explicit Sendspin browsing through the user-facing player command.
 // ABOUTME: Uses a missing private bus so tests cannot browse the host's interfaces.
 
-use std::{path::PathBuf, process::Command};
-
-fn runtime(case: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("earph-browse-{case}-{}", std::process::id()))
-}
+use std::process::Command;
 
 #[test]
 fn browse_requires_one_positive_interface_before_accessing_services() {
-    let private = runtime("arguments");
+    let private = earph_test::socket_path();
     for args in [
         vec!["sendspin", "discover"],
         vec!["sendspin", "discover", "--interface", "0"],
@@ -36,7 +32,7 @@ fn browse_requires_one_positive_interface_before_accessing_services() {
 #[cfg(target_os = "linux")]
 #[test]
 fn unavailable_native_discovery_does_not_open_an_owner_or_store() {
-    let private = runtime("unavailable");
+    let private = earph_test::socket_path();
     let reply = Command::new(env!("CARGO_BIN_EXE_earph"))
         .arg("--runtime")
         .arg(&private)

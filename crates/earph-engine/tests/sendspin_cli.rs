@@ -55,7 +55,7 @@ mod linux {
         path::PathBuf,
         process::{Child, Command, Output, Stdio},
         sync::atomic::{AtomicU64, Ordering},
-        time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+        time::{Duration, Instant},
     };
 
     const CHUNK_FRAMES: usize = 1200;
@@ -243,17 +243,8 @@ mod linux {
     }
     impl Bench {
         pub(super) fn new() -> Self {
-            static NEXT: AtomicU64 = AtomicU64::new(0);
             // The Engine needs a short absolute runtime path below a private directory.
-            let directory = PathBuf::from("/tmp").join(format!(
-                "ep-{:x}-{:x}-{:x}",
-                std::process::id(),
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
+            let directory = earph_test::socket_path();
             let private = |path: &PathBuf| fs::DirBuilder::new().mode(0o700).create(path).unwrap();
             private(&directory);
             private(&directory.join("store"));

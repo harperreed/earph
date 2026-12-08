@@ -1,27 +1,18 @@
-// ABOUTME: Compiles a standalone test helper and preserves every fixture executable.
+// ABOUTME: Compiles a standalone test helper in private test storage.
 // ABOUTME: Keeps controlled process behavior outside the production engine and its protocol.
 use std::{
+    cell::OnceCell,
     fs,
     path::PathBuf,
     process::Command,
-    sync::{
-        OnceLock,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::atomic::{AtomicU64, Ordering},
 };
 pub fn fixture(mode: &str) -> PathBuf {
-    static COMPILED: OnceLock<PathBuf> = OnceLock::new();
+    thread_local! { static COMPILED: OnceCell<PathBuf> = const { OnceCell::new() }; }
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let compiled = COMPILED.get_or_init(|| {
-        let directory = std::env::temp_dir().join(format!(
-            "earph-discovery-process-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&directory).unwrap();
+    let compiled = COMPILED.with(|compiled| compiled.get_or_init(compile).clone());
+    fn compile() -> PathBuf {
+        let directory = earph_test::directory();
         let executable = directory.join("compiled-helper");
         let output = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
             .args(["--edition=2024"])
@@ -38,7 +29,7 @@ pub fn fixture(mode: &str) -> PathBuf {
             String::from_utf8_lossy(&output.stderr)
         );
         executable
-    });
+    }
     let executable = compiled.parent().unwrap().join(format!(
         "fixture-{mode}-{}",
         NEXT.fetch_add(1, Ordering::Relaxed)

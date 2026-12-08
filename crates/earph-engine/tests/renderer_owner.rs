@@ -6,7 +6,7 @@ use std::{
     io::{Read, Write},
     net::{Ipv4Addr, SocketAddrV4, TcpStream, UdpSocket},
     path::Path,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 fn command(runtime: &Path, id: &str, payload: Value) -> Value {
@@ -36,14 +36,7 @@ fn explicit_owner_renderer_executes_stage_and_rejects_revoked_peer() {
         panic!("IPv4 required")
     };
     assert!(peer.is_private());
-    let runtime = std::env::temp_dir().join(format!(
-        "eo-{:x}-{:x}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let runtime = earph_test::socket_path();
     let owner = EngineOwner::bind(&runtime).unwrap();
     assert!(!owner.snapshot().shutdown_requested);
     let owner = owner
@@ -163,14 +156,7 @@ fn explicit_owner_renderer_executes_stage_and_rejects_revoked_peer() {
 
 #[test]
 fn default_owner_has_no_renderer_listener() {
-    let runtime = std::env::temp_dir().join(format!(
-        "ed-{:x}-{:x}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let runtime = earph_test::socket_path();
     let owner = EngineOwner::bind(&runtime).unwrap();
     assert_eq!(owner.renderer_address(), None);
     let _ = Ipv4Addr::LOCALHOST;
@@ -184,14 +170,7 @@ struct OwnerFixture {
 }
 impl OwnerFixture {
     fn new(peer: Ipv4Addr) -> Self {
-        let runtime = std::env::temp_dir().join(format!(
-            "ev-{:x}-{:x}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         let owner = EngineOwner::bind(&runtime)
             .unwrap()
             .with_renderer(
@@ -576,7 +555,7 @@ mod owner_process {
         net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream, UdpSocket},
         path::PathBuf,
         process::{Child, Command, Output, Stdio},
-        time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+        time::{Duration, Instant},
     };
 
     const GROUP: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1900);
@@ -584,14 +563,7 @@ mod owner_process {
     static SSDP_PORT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn runtime() -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "ep-{:x}-{:x}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ))
+        earph_test::socket_path()
     }
     fn owner_command(runtime: &PathBuf, options: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_earph-engine"));
@@ -657,12 +629,13 @@ mod owner_process {
                     String::from_utf8_lossy(&output.stderr)
                 )
             };
-            assert_eq!(announcement["status"], "owner");
-            Self {
+            let process = Self {
                 child,
                 runtime,
                 announcement,
-            }
+            };
+            assert_eq!(process.announcement["status"], "owner");
+            process
         }
         fn renderer_address(&self) -> SocketAddrV4 {
             self.announcement["renderer"]["address"]

@@ -29,7 +29,7 @@ pub struct RealOwner {
 }
 impl RealOwner {
     pub fn start() -> Self {
-        let runtime = PathBuf::from("/tmp").join(unique());
+        let runtime = earph_test::socket_path();
         let owner = earph_engine::EngineOwner::bind(&runtime).unwrap();
         Self {
             runtime,
@@ -127,7 +127,7 @@ impl ReceiptTransport {
         Self::start(owner, Mode::DropSafetyThenAccepted, None)
     }
     fn start(owner_path: PathBuf, mode: Mode, start_replay: Option<Vec<u8>>) -> Self {
-        let runtime = PathBuf::from("/tmp").join(unique());
+        let runtime = earph_test::socket_path();
         fs::create_dir(&runtime).unwrap();
         fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
         let listener = UnixListener::bind(runtime.join("o-receipt.sock")).unwrap();

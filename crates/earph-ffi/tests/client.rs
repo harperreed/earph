@@ -39,7 +39,7 @@ struct Owner {
 }
 impl Owner {
     fn start() -> Self {
-        Self::at(PathBuf::from("/tmp").join(unique()))
+        Self::at(earph_test::socket_path())
     }
     fn at(runtime: PathBuf) -> Self {
         let owner = EngineOwner::bind(&runtime).unwrap();
@@ -279,7 +279,7 @@ fn malformed_bytes_and_unsupported_methods_reach_the_shared_owner_parser() {
 
 #[test]
 fn frame_preflight_rejects_invalid_frames_before_absent_owner_lookup() {
-    let runtime = PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let client = LocalClient::new(runtime.to_str().unwrap().to_owned()).unwrap();
     assert_eq!(
         code(client.request(Vec::new()).unwrap_err()),
@@ -624,19 +624,11 @@ fn ffi_diagnostic_reads_share_actual_owner_producer_and_strict_decoder() {
 #[test]
 fn foreign_network_control_keeps_lease_replay_private_and_performs_no_fetch() {
     use std::{
-        fs,
         io::ErrorKind,
         net::{IpAddr, TcpListener, UdpSocket},
-        os::unix::fs::DirBuilderExt,
     };
 
-    let parent = PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/efnet");
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&parent)
-        .unwrap();
-    let runtime = parent.join(unique());
+    let runtime = earph_test::socket_path();
     assert!(runtime.as_os_str().len() <= 60);
     let owner = Owner::at(runtime);
     let client = owner.client();
@@ -772,7 +764,7 @@ fn cancelled_wait_preserves_an_applied_owner_receipt_and_independent_requests() 
     assert_eq!(owner.state(), initial);
 
     // Hold the real owner's reply on a private Unix connection after it applies the command.
-    let directory = PathBuf::from("/tmp").join(unique());
+    let directory = earph_test::socket_path();
     fs::DirBuilder::new()
         .mode(0o700)
         .create(&directory)

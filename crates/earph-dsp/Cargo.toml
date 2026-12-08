@@ -14,3 +14,6 @@ serde_json.workspace = true
 sha2.workspace = true
 rubato.workspace = true
 audioadapter-buffers.workspace = true
+
+[dev-dependencies]
+earph-test = { path = "../earph-test" }

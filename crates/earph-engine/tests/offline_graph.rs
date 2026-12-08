@@ -1,5 +1,5 @@
 // ABOUTME: Renders owned local WAV sources through the real offline graph executable.
-// ABOUTME: Compares captures with standalone kernels and preserves failure artifacts.
+// ABOUTME: Compares captures with standalone kernels and reports failed comparisons.
 use earph_core::{audio::ChannelLayout, dsp_nodes::SrcPreset};
 use earph_dsp::resample::PreparedSrc;
 use serde_json::{Value, json};
@@ -8,14 +8,13 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-#[path = "../../../build_support/retained_fixture.rs"]
-mod retained_fixture;
 mod support;
 
+#[path = "../../../build_support/retained_fixture.rs"]
+mod retained_fixture;
+
 fn directory() -> PathBuf {
-    retained_fixture::directory(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/offline-graph-tests"),
-    )
+    retained_fixture::directory(earph_test::directory())
 }
 fn wave(path: &Path, rate: u32, values: &[i16]) {
     wave_channels(path, rate, 1, values);

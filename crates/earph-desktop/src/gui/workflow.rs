@@ -4814,7 +4814,7 @@ mod tests {
 
     #[test]
     fn archived_snapshot_replay_cannot_replace_a_newer_cache_after_reconnect() {
-        let runtime = PathBuf::from("/tmp").join(request_id().unwrap().as_str());
+        let runtime = earph_test::socket_path();
         let owner = earph_engine::EngineOwner::bind(&runtime).unwrap();
         let serve = thread::spawn(move || owner.serve());
         let observer = OwnerClient::attach(runtime.to_str().unwrap().into()).unwrap();

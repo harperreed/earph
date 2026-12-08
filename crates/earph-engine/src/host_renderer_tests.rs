@@ -18,7 +18,6 @@ use std::{
         mpsc,
     },
     thread,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 const CHILD: &str = "EARPH_RENDERER_WORKER_CHILD";
@@ -199,17 +198,7 @@ fn scenario(mode: &str, test: &str) {
         );
         return;
     }
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/renderer-worker")
-        .join(format!(
-            "{}-{}-{mode}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&root).unwrap();
+    let root = earph_test::directory();
     let mut raw = Vec::new();
     for sample in 0..(65537 * 2) {
         raw.extend_from_slice(&((sample * 7919 % 65536 - 32768) as i16).to_le_bytes());
@@ -1541,14 +1530,7 @@ fn run_owner_case(directory: &Path, case: &str) {
     let IpAddr::V4(peer) = media.peer else {
         unreachable!()
     };
-    let runtime = std::env::temp_dir().join(format!(
-        "eh-{:x}-{:x}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let runtime = earph_test::socket_path();
     let owner = crate::EngineOwner::bind(&runtime)
         .unwrap()
         .with_renderer(

@@ -142,8 +142,7 @@ impl Playback {
         Self::with_capture(consent, frames, frames > 48000)
     }
     fn with_capture(consent: bool, frames: u32, use_fifo: bool) -> Self {
-        let directory = PathBuf::from("/tmp").join(unique());
-        fs::create_dir(&directory).unwrap();
+        let directory = earph_test::directory();
         let config = directory.join("alsa.conf");
         let capture = directory.join("capture.pcm");
         // A private FIFO gives long-source tests bounded native backpressure.
@@ -1957,9 +1956,7 @@ fn mixed_format_recovery_restarts_the_selected_pcm_muted_on_the_same_output() {
 #[test]
 #[ignore = "cross-workspace GPUI test; run the player check with --engine"]
 fn gpui_first_listen_starts_a_fresh_owner_and_plays_an_album() {
-    use std::os::unix::fs::DirBuilderExt;
-    let root = PathBuf::from("/tmp").join(unique());
-    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    let root = earph_test::directory();
     let album = root.join("album");
     fs::create_dir(&album).unwrap();
     let frames = 48000u32;

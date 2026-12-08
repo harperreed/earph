@@ -16,24 +16,14 @@ use std::{
     path::{Path, PathBuf},
     process::Command as Process,
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 fn isolated(name: &str, diagnostic: Option<&str>) -> bool {
     if std::env::var("EARPH_WORKER_TEST_CHILD").as_deref() == Ok(name) {
         return false;
     }
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/worker-playback")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&directory).unwrap();
+    let directory = earph_test::directory();
     let config = directory.join("alsa.conf");
     let capture = directory.join("capture.pcm");
     let capture_name = alsa_fixture::endpoint(&directory, "capture");

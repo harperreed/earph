@@ -549,12 +549,7 @@ mod tests {
     }
     impl Owner {
         fn start() -> Self {
-            let time = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let runtime =
-                std::path::PathBuf::from(format!("/tmp/erm-{}-{time:x}", std::process::id()));
+            let runtime = earph_test::socket_path();
             let owner = earph_engine::EngineOwner::bind(&runtime).unwrap();
             Self {
                 runtime,

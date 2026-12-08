@@ -41,9 +41,7 @@ fn redaction_command_reads_a_real_record_and_preserves_its_source_file() {
     let source = serde_json::to_vec(&serde_json::json!({"schema_version":1,"command":"devices",
         "inventory":{"devices":[{"uid":"private-device","name":"personal device","output_streams":[]}]}})).unwrap();
     let original: Value = serde_json::from_slice(&source).unwrap();
-    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/coreaudio-cli-tests");
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = earph_test::directory();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -152,9 +150,7 @@ mod native {
             .iter()
             .find(|device| device["alive"] == true)
             .unwrap();
-        let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/coreaudio-cli-tests");
-        std::fs::create_dir_all(&directory).unwrap();
+        let directory = earph_test::directory();
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

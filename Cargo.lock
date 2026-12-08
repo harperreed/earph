@@ -1150,6 +1150,7 @@ dependencies = [
  "alsa-sys",
  "earph-core",
  "earph-harness",
+ "earph-test",
  "libc",
  "serde",
  "serde_json",
@@ -1172,6 +1173,7 @@ version = "0.1.0"
 dependencies = [
  "earph-core",
  "earph-harness",
+ "earph-test",
  "objc2-audio-toolbox",
  "objc2-core-audio",
  "objc2-core-audio-types",
@@ -1186,6 +1188,7 @@ version = "0.1.0"
 dependencies = [
  "core-foundation 0.10.1",
  "earph-sendspin",
+ "earph-test",
  "rustix 1.1.6",
  "security-framework",
  "security-framework-sys",
@@ -1203,6 +1206,7 @@ dependencies = [
  "earph-engine",
  "earph-ffi",
  "earph-media",
+ "earph-test",
  "eframe",
  "serde",
  "serde_json",
@@ -1216,6 +1220,7 @@ version = "0.1.0"
 dependencies = [
  "audioadapter-buffers",
  "earph-core",
+ "earph-test",
  "rubato",
  "serde",
  "serde_json",
@@ -1237,6 +1242,7 @@ dependencies = [
  "earph-media",
  "earph-network",
  "earph-sendspin",
+ "earph-test",
  "futures-lite",
  "getrandom 0.3.4",
  "nix",
@@ -1246,7 +1252,6 @@ dependencies = [
  "sha2 0.11.1",
  "signal-hook",
  "snow",
- "tempfile",
  "tokio",
  "tokio-tungstenite",
  "zbus",
@@ -1258,6 +1263,7 @@ version = "0.1.0"
 dependencies = [
  "earph-core",
  "earph-engine",
+ "earph-test",
  "serde_json",
  "uniffi",
 ]
@@ -1267,6 +1273,7 @@ name = "earph-harness"
 version = "0.1.0"
 dependencies = [
  "earph-core",
+ "earph-test",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -1280,6 +1287,7 @@ dependencies = [
  "earph-core",
  "earph-dsp",
  "earph-network",
+ "earph-test",
  "image",
  "rustix 1.1.6",
  "serde",
@@ -1298,6 +1306,7 @@ dependencies = [
  "bytes",
  "earph-core",
  "earph-sendspin",
+ "earph-test",
  "futures-util",
  "http-body-util",
  "hyper",
@@ -1320,6 +1329,7 @@ name = "earph-sendspin"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "earph-test",
  "getrandom 0.4.3",
  "serde",
  "serde_json",
@@ -1327,6 +1337,13 @@ dependencies = [
  "snow",
  "syncspin-core",
  "zeroize",
+]
+
+[[package]]
+name = "earph-test"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]

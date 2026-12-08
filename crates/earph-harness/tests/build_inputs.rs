@@ -11,11 +11,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn retained_directory() -> std::mem::ManuallyDrop<support::TestDir> {
-    // Preserve these real input fixtures instead of running TestDir's cleanup.
-    std::mem::ManuallyDrop::new(support::TestDir::new())
-}
-
 fn independent_sha256(bytes: &[u8]) -> String {
     const DIGITS: &[u8] = b"0123456789abcdef";
     Sha256::digest(bytes)
@@ -45,7 +40,7 @@ fn fixture(root: &Path, inputs: &[&str]) {
 
 #[test]
 fn archive_does_not_inherit_parent_checkout_commit() {
-    let temporary = retained_directory();
+    let temporary = support::TestDir::new();
     assert!(provenance::git(&temporary.0, &["rev-parse", "HEAD"]).is_none());
     // A marker alone must not bless the containing repository either.
     fs::create_dir(temporary.0.join(".git")).unwrap();
@@ -54,7 +49,7 @@ fn archive_does_not_inherit_parent_checkout_commit() {
 
 #[test]
 fn component_order_and_u64_little_endian_framing_match_independent_digest() {
-    let temporary = retained_directory();
+    let temporary = support::TestDir::new();
     fs::create_dir(temporary.0.join("output")).unwrap();
     fs::write(temporary.0.join("output.rs"), b"flat").unwrap();
     fs::write(temporary.0.join("output/a.rs"), b"nested").unwrap();
@@ -84,7 +79,7 @@ fn component_order_and_u64_little_endian_framing_match_independent_digest() {
 fn each_declared_input_including_shared_helper_changes_the_digest() {
     let checkout = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     for inputs in [provenance::ENGINE_INPUTS, provenance::HARNESS_INPUTS] {
-        let temporary = retained_directory();
+        let temporary = support::TestDir::new();
         fixture(&temporary.0, inputs);
         let before = provenance::source_digest(&temporary.0, inputs).unwrap();
         for input in inputs {
@@ -121,7 +116,7 @@ fn each_declared_input_including_shared_helper_changes_the_digest() {
 
 #[test]
 fn native_mac_controller_source_changes_the_harness_digest() {
-    let temporary = retained_directory();
+    let temporary = support::TestDir::new();
     fixture(&temporary.0, provenance::HARNESS_INPUTS);
     let source = temporary.0.join("macos/Sources/Earph/EarphApp.swift");
     fs::create_dir_all(source.parent().unwrap()).unwrap();
@@ -137,7 +132,7 @@ fn native_mac_controller_source_changes_the_harness_digest() {
 
 #[test]
 fn real_engine_producer_decodes_and_missing_git_stays_unavailable() {
-    let temporary = retained_directory();
+    let temporary = support::TestDir::new();
     fixture(&temporary.0, provenance::ENGINE_INPUTS);
     let generated = provenance::engine_provenance(&temporary.0,
         Some("rustc private compiler text\nrelease: 1.98.1\ncommit-hash: 0123456789abcdef0123456789abcdef01234567\nhost: /private/host"),
@@ -161,7 +156,7 @@ fn real_engine_producer_decodes_and_missing_git_stays_unavailable() {
 
 #[test]
 fn unavailable_and_unsupported_fields_are_explicit_and_bounded() {
-    let temporary = retained_directory();
+    let temporary = support::TestDir::new();
     fixture(&temporary.0, provenance::ENGINE_INPUTS);
     for (compiler, target, profile, reason) in [
         (None, None, None, BuildFieldReason::NotProvided),

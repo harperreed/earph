@@ -328,7 +328,7 @@ fn network_host_configure(configure: impl FnOnce(&Path, &Path)) -> (Host, PathBu
     let directory = directory();
     let (config, capture) = configuration(&directory);
     configure(&config, &capture);
-    let runtime = fixture_dir::fixture_dir_in(Path::new(&std::env::var_os("HOME").unwrap()));
+    let runtime = earph_test::socket_path();
     assert!(runtime.as_os_str().len() <= 60);
     let mut host = Host::start_at(&config, runtime);
     let mut errors = host.child.stderr.take().unwrap();

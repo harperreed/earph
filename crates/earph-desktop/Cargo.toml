@@ -21,3 +21,6 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 uniffi = { version = "=0.32.2", default-features = false }
+
+[dev-dependencies]
+earph-test = { path = "../earph-test" }

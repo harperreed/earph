@@ -20,6 +20,7 @@ signal-hook.workspace = true
 yaml-rust2 = { version = "=0.13.0", default-features = false }
 
 [dev-dependencies]
+earph-test = { path = "../earph-test" }
 base64 = "=0.23.1"
 earph-dsp = { path = "../earph-dsp" }
 earph-network = { path = "../earph-network" }

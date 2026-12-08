@@ -1,5 +1,5 @@
 // ABOUTME: Exercises package copying and verification through real files.
-// ABOUTME: Retains isolated fixtures and scopes generated headers to structural tests.
+// ABOUTME: Uses isolated fixtures and scopes generated headers to structural tests.
 use earph_harness::{
     package::{self},
     sha256,
@@ -7,21 +7,9 @@ use earph_harness::{
 #[path = "support/package_fixture.rs"]
 mod package_fixture;
 use package_fixture::request;
-use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
-    path::PathBuf,
-    sync::atomic::{AtomicU64, Ordering},
-};
-static NEXT: AtomicU64 = AtomicU64::new(0);
+use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 fn directory() -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "earph-package-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    earph_test::directory()
 }
 #[test]
 fn package_preserves_every_explicit_executable_bytes() {

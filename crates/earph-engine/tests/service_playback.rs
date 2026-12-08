@@ -3,8 +3,6 @@
 #![cfg(target_os = "linux")]
 #[path = "support/alsa_fixture.rs"]
 mod alsa_fixture;
-#[path = "support/fixture_dir.rs"]
-mod fixture_dir;
 #[path = "support/graphs.rs"]
 mod graph_fixtures;
 use serde_json::{Value, json};
@@ -167,13 +165,11 @@ impl Drop for Host {
 }
 
 fn directory() -> PathBuf {
-    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/service-playback");
-    fs::create_dir_all(&base).unwrap();
-    fixture_dir::fixture_dir_in(&base)
+    earph_test::directory()
 }
 
 fn runtime_directory() -> PathBuf {
-    fixture_dir::fixture_dir_in(Path::new("/tmp"))
+    earph_test::socket_path()
 }
 
 #[test]

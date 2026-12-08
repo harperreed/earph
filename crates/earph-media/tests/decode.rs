@@ -7,15 +7,7 @@ use earph_media::LocalFile;
 use std::{fs, path::PathBuf};
 
 fn directory() -> PathBuf {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/media-tests")
-        .join(format!(
-            "{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-    fs::create_dir_all(&path).unwrap();
-    path
+    earph_test::directory()
 }
 
 fn sample(index: usize, bits: u16) -> i32 {

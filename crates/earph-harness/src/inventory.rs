@@ -380,23 +380,9 @@ pub fn validate(inventory: &Value) -> Result<(), String> {
 #[cfg(test)]
 mod license_tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn fixture() -> PathBuf {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/license-inventory-fixtures")
-            .join(format!(
-                "{}-{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-        fs::create_dir_all(&root).unwrap();
-        root
+        earph_test::directory()
     }
 
     #[test]

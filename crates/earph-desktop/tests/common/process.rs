@@ -1,4 +1,4 @@
-// ABOUTME: Owns a standalone engine process with retained logs and explicit configuration.
+// ABOUTME: Owns a standalone engine process with private logs and explicit configuration.
 // ABOUTME: Waits for actual CLI bootstrap and shuts down only its owned child.
 use super::{query, unique};
 use earph_core::{control::Command, ids::RequestId};
@@ -32,7 +32,7 @@ impl ProcessOwner {
             binary.is_absolute() && binary.is_file(),
             "build earph-engine before running the desktop owner E2E"
         );
-        let artifacts = PathBuf::from("/tmp").join(unique());
+        let artifacts = earph_test::socket_path();
         fs::create_dir(&artifacts).unwrap();
         fs::set_permissions(&artifacts, fs::Permissions::from_mode(0o700)).unwrap();
         let runtime = artifacts.join("owner");

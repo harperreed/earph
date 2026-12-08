@@ -167,10 +167,7 @@ mod tests {
 
     #[test]
     fn an_uncertain_socket_response_does_not_confirm_a_stop_receipt() {
-        let mut nonce = [0; 8];
-        getrandom::fill(&mut nonce).unwrap();
-        let directory =
-            std::env::temp_dir().join(format!("earph-ipc-{:x}", u64::from_le_bytes(nonce)));
+        let directory = earph_test::socket_path();
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&directory)

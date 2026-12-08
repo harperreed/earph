@@ -8,19 +8,7 @@ use std::{
 };
 
 fn directory() -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/media-cli-tests")
-        .join(format!(
-            "{}-{:?}-{}",
-            std::process::id(),
-            std::thread::current().id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&dir).unwrap();
-    dir
+    earph_test::directory()
 }
 fn fixture(dir: &Path) -> PathBuf {
     let wav = dir.join("reference.wav");

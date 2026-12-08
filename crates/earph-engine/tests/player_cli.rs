@@ -19,7 +19,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 struct Bench {
@@ -31,16 +31,7 @@ struct Bench {
 impl Bench {
     /// `paced` drains stereo PCM at playback speed.
     fn new(paced: bool) -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let directory = PathBuf::from("/tmp").join(format!(
-            "ep-{:x}-{:x}-{:x}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let directory = earph_test::socket_path();
         // The Engine refuses a runtime below a group-writable directory.
         fs::DirBuilder::new()
             .mode(0o700)

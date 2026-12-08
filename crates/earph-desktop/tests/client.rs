@@ -139,11 +139,10 @@ fn request_with_reply(
         fs,
         io::{Read, Write},
         os::unix::{fs::PermissionsExt, net::UnixListener},
-        path::PathBuf,
         thread,
         time::{Duration, Instant},
     };
-    let runtime = PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     fs::create_dir(&runtime).unwrap();
     fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
     let listener = UnixListener::bind(runtime.join("o-reply.sock")).unwrap();

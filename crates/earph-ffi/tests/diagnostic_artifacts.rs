@@ -133,10 +133,8 @@ fn actual_owner_cli_and_foreign_client_reconcile_exact_export_and_restart() {
             .unwrap()
             .as_nanos()
     );
-    let runtime = PathBuf::from("/tmp").join(format!("eda-{token}"));
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/diagnostic-owner-artifacts")
-        .join(&token);
+    let runtime = earph_test::socket_path();
+    let root = earph_test::directory().join(&token);
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)

@@ -1,0 +1,12 @@
+# ABOUTME: Shares test-only filesystem ownership across workspace crates.
+# ABOUTME: Uses the same locked tempfile implementation as the engine tests.
+[package]
+name = "earph-test"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+tempfile = "=3.27.0"

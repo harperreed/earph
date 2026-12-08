@@ -568,12 +568,7 @@ mod replacement_tests {
     use super::*;
 
     fn test_owner() -> (Link, std::path::PathBuf) {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let runtime =
-            std::path::Path::new("/tmp").join(format!("replace-{}-{now:x}", std::process::id()));
+        let runtime = earph_test::socket_path();
         (Link::open(&runtime, true).unwrap(), runtime)
     }
 

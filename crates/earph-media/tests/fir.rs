@@ -188,19 +188,8 @@ fn optional_fact_count_must_match_actual_data_frames() {
 
 #[test]
 fn fir_file_admission_applies_its_own_optional_payload_bound() {
-    use std::{fs, os::unix::fs::DirBuilderExt};
-    let directory = std::env::temp_dir().join(format!(
-        "earph-fir-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(&directory)
-        .unwrap();
+    use std::fs;
+    let directory = earph_test::directory();
     let original = wav(64, &[0.5, 0.25]);
     for optional in [1024 * 1024, 1024 * 1024 + 2] {
         let mut bytes = original[..36].to_vec();

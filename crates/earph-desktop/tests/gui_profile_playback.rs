@@ -14,7 +14,6 @@ use earph_desktop::{
 };
 use std::{
     fs,
-    path::PathBuf,
     sync::Arc,
     thread,
     time::{Duration, Instant},
@@ -69,8 +68,7 @@ fn queue(gui: &mut GuiController, command: Command) {
 #[test]
 fn actual_muted_graph_validation_commit_and_saved_profile_apply_keep_kind_and_authorization_separate()
  {
-    let artifacts = PathBuf::from("/tmp").join(unique());
-    fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     let configuration = artifacts.join("alsa.conf");
     let capture = artifacts.join("capture.pcm");
     let config_bytes = format!(

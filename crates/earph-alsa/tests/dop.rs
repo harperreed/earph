@@ -22,12 +22,11 @@ fn config(file: &Path) -> String {
     )
 }
 fn isolated(test: &str, parallel: bool, diagnostic: Option<&str>) -> Option<PathBuf> {
-    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/dop-tests");
     if std::env::var("EARPH_DOP_CHILD").as_deref() == Ok(test) {
         let directory = PathBuf::from(std::env::var_os("EARPH_DOP_ARTIFACTS").unwrap());
         assert_eq!(
             directory.parent().unwrap().canonicalize().unwrap(),
-            base.canonicalize().unwrap()
+            PathBuf::from(std::env::var_os("EARPH_DOP_BASE").unwrap())
         );
         let conf = directory.join("alsa.conf");
         assert_eq!(
@@ -40,7 +39,7 @@ fn isolated(test: &str, parallel: bool, diagnostic: Option<&str>) -> Option<Path
         );
         return Some(directory);
     }
-    fs::create_dir_all(&base).unwrap();
+    let base = earph_test::directory();
     let children: Vec<_> = (0..if parallel { 2 } else { 1 })
         .map(|index| {
             let directory = base.join(format!(
@@ -57,6 +56,7 @@ fn isolated(test: &str, parallel: bool, diagnostic: Option<&str>) -> Option<Path
             let child = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", test, "--nocapture"])
                 .env("EARPH_DOP_CHILD", test)
+                .env("EARPH_DOP_BASE", &base)
                 .env("EARPH_DOP_ARTIFACTS", &directory)
                 .env("EARPH_DOP_VARIANT", index.to_string())
                 .env("ALSA_CONFIG_PATH", &conf)

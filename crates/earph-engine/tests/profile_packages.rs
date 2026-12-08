@@ -48,21 +48,7 @@ fn applied(runtime: &Path, id: &str, payload: Value) -> Value {
     r["receipt"]["result"]["value"].clone()
 }
 fn root() -> PathBuf {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/profile-package-tests")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&p)
-        .unwrap();
+    let p = earph_test::directory();
     fs::canonicalize(p).unwrap()
 }
 fn stop(runtime: &Path, host: thread::JoinHandle<()>) {

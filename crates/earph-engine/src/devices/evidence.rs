@@ -259,8 +259,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("earph-capability-{}-{suffix}", std::process::id()));
+        let dir = earph_test::directory()
+            .join(format!("earph-capability-{}-{suffix}", std::process::id()));
         fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
         dir
     }

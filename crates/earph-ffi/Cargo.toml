@@ -23,3 +23,6 @@ uniffi = { version = "=0.32.2", default-features = false }
 name = "earph-bindgen"
 path = "src/bin/earph-bindgen.rs"
 required-features = ["bindgen"]
+
+[dev-dependencies]
+earph-test = { path = "../earph-test" }

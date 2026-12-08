@@ -197,9 +197,7 @@ fn fir_advisory_preview_never_claims_path_binding_and_actual_owner_hashes_use_wa
     use earph_core::{dsp_nodes::FirPurpose, graph::FiniteGraphScalar};
     let owner = Owner::start();
     let mut gui = attached(&owner);
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/desktop-correction-workflows/fixtures")
-        .join(unique());
+    let root = earph_test::directory().join(unique());
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("owned-advisory.wav");
     let original = owned_wav(0.5);

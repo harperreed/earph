@@ -97,23 +97,7 @@ impl ArtifactStage {
 mod tests {
     use super::*;
     fn fixture() -> PathBuf {
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/package-io-tests")
-            .join(format!(
-                "{}-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&path)
-            .unwrap();
+        let path = earph_test::directory();
         fs::canonicalize(path).unwrap()
     }
     #[test]
@@ -226,21 +210,7 @@ mod storage_error_tests {
     use std::io::Write;
     #[test]
     fn actual_bad_read_descriptor_is_storage_while_eof_and_type_are_content() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/package-io-errors")
-            .join(format!(
-                "{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&root)
-            .unwrap();
+        let root = earph_test::directory();
         let root = fs::canonicalize(root).unwrap();
         let path = root.join("original");
         let mut write_only = fs::OpenOptions::new()
@@ -287,21 +257,7 @@ mod storage_error_tests {
                 Ok(actual)
             }
         }
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/package-injected-eio")
-            .join(format!(
-                "{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&root)
-            .unwrap();
+        let root = earph_test::directory();
         let path = root.join("original");
         fs::write(&path, b"abcd").unwrap();
         // This controlled reader injects EIO after a real file prefix; it is not a physical disk-failure test.

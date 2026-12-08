@@ -36,9 +36,7 @@ fn actual_network_manifest_and_sources_change_both_build_input_digests() {
         }
     }
     let checkout = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let packet = checkout
-        .join("target/network-flac-worker/provenance")
-        .join(format!("{}", std::process::id()));
+    let packet = earph_test::directory();
     for (name, inputs) in [
         ("engine", provenance::ENGINE_INPUTS),
         ("harness", provenance::HARNESS_INPUTS),
@@ -153,9 +151,7 @@ fn sample(index: usize, bits: u16) -> i32 {
     ((index as i64 * 7919 % (2 * limit)) - limit) as i32
 }
 fn fixture(bits: u16, frames: usize, known: bool) -> Vec<u8> {
-    let root = retained_fixture::directory(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/network-flac-worker/fixtures"),
-    );
+    let root = retained_fixture::directory(earph_test::directory());
     let mut bytes = Vec::new();
     for i in 0..frames * 2 {
         bytes.extend(&sample(i, bits).to_le_bytes()[..usize::from(bits / 8)]);

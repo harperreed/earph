@@ -5,35 +5,15 @@ use earph_media::dsd::DsdFile;
 #[path = "support/dsd.rs"]
 mod containers;
 use containers::{chunk, dff, dsf, form, properties};
-use std::{
-    path::PathBuf,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::path::{Path, PathBuf};
 
 fn fixture(bytes: &[u8]) -> PathBuf {
-    use std::io::Write;
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let root = std::env::var_os("EARPH_DSD_TEST_ROOT")
-        .unwrap_or_else(|| std::env::temp_dir().into_os_string());
-    loop {
-        let path = PathBuf::from(&root).join(format!(
-            "dsd-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(mut file) => {
-                file.write_all(bytes).unwrap();
-                return path;
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => panic!("cannot create retained DSD fixture: {error}"),
-        }
-    }
+    let root = std::env::var_os("EARPH_DSD_TEST_ROOT").map_or_else(earph_test::directory, |root| {
+        earph_test::directory_in(Path::new(&root))
+    });
+    let path = root.join("source.dsd");
+    std::fs::write(&path, bytes).unwrap();
+    path
 }
 
 fn read_all(path: &std::path::Path, limit: usize) -> Vec<u8> {
@@ -482,4 +462,35 @@ fn dsf_lsb_crosses_channel_blocks_without_padding_or_tags() {
         actual.extend(frame.block.payload);
     }
     assert_eq!(actual, canonical);
+}
+
+#[test]
+fn failed_and_panicking_decodes_release_their_fixture() {
+    for panic in [false, true] {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let child = std::thread::spawn(move || {
+            let path = fixture(b"not DSD");
+            sender.send(path.clone()).unwrap();
+            let result = DsdFile::open(&path, Epochs::default(), MemoryBudget::default());
+            if panic {
+                assert!(result.is_ok(), "forced decoder panic");
+            }
+            result.map(|_| ()).map_err(|_| ())
+        });
+        let path = receiver.recv().unwrap();
+        let result = child.join();
+        assert!(if panic {
+            result.is_err()
+        } else {
+            matches!(result, Ok(Err(())))
+        });
+        let root = path.parent().unwrap();
+        assert!(
+            root.file_name()
+                .unwrap()
+                .as_encoded_bytes()
+                .starts_with(b"er-")
+        );
+        assert!(!root.exists(), "leaked DSD fixture: {}", root.display());
+    }
 }

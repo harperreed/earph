@@ -10,9 +10,7 @@ use symphonia::core::{
 mod retained_fixture;
 
 pub fn directory() -> PathBuf {
-    retained_fixture::directory(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/streaming-flac/fixtures"),
-    )
+    retained_fixture::directory(earph_test::directory())
 }
 pub fn sample(index: usize, bits: u16, pattern: &str) -> i32 {
     let limit = 1_i64 << (bits - 1);

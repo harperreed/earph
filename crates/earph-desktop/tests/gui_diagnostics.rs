@@ -17,12 +17,12 @@ use std::{
 };
 
 fn artifact_root() -> PathBuf {
-    let root = PathBuf::from("/tmp").join(unique());
+    let root = earph_test::socket_path();
     std::fs::DirBuilder::new()
         .mode(0o700)
         .create(&root)
         .unwrap();
-    println!("retained diagnostic artifact fixture: {}", root.display());
+    println!("diagnostic artifact fixture: {}", root.display());
     std::fs::canonicalize(root).unwrap()
 }
 

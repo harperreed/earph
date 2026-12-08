@@ -393,9 +393,8 @@ struct TlsFiles {
 fn tls_files() -> &'static TlsFiles {
     static FILES: std::sync::OnceLock<TlsFiles> = std::sync::OnceLock::new();
     FILES.get_or_init(|| {
-        use std::{fs, path::PathBuf, process::Command};
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/network-reader").join(format!("tls-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        fs::create_dir_all(&root).unwrap();
+        use std::{fs, process::Command};
+        let root = earph_test::directory();
         #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap(); }
         let run = |args: &[&str]| { let output = Command::new("openssl").args(args).current_dir(&root).output().unwrap(); assert!(output.status.success(), "fixture certificate generation failed"); };
         run(&["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=Earph task fixture CA", "-addext", "basicConstraints=critical,CA:TRUE"]);

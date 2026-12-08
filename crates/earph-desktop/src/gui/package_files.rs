@@ -108,17 +108,7 @@ mod tests {
     }
     #[test]
     fn original_byte_review_preserves_owned_sources_and_reverification_refuses_changed_bytes() {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/desktop-packages-workflows/fixtures")
-            .join(format!(
-                "{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        std::fs::create_dir_all(&root).unwrap();
+        let root = earph_test::directory();
         let root = root.canonicalize().unwrap();
         let path = root.join("owned-text-source.txt");
         let bytes = b"# Owned public source\r\nPreamp: -6 dB\r\nFilter 1: ON PK Fc 100 Hz Gain 2 dB Q 1\r\n";

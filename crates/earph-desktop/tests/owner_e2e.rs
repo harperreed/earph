@@ -6,12 +6,12 @@ use common::*;
 use earph_core::{control::Command, ids::RequestId};
 use earph_desktop::{DesktopClient, OwnerClient, Presentation, Reply, Request, ResultView};
 use serde_json::json;
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     fs, thread,
     time::{Duration, Instant},
 };
-#[cfg(target_os = "linux")]
-use std::{os::unix::fs::PermissionsExt, path::PathBuf};
 
 fn settle(client: &mut DesktopClient, request: Request) -> RequestId {
     let id = request.envelope().request_id.clone();
@@ -213,8 +213,7 @@ fn saved_reference(
 fn standalone_discovery_reads_owned_hints_with_exact_replay_and_no_playback_changes() {
     use earph_core::{control::OutputBackend, devices::DeviceReadBoundary};
     use earph_desktop::{DeviceObservationView, ReplyStatus};
-    let fixtures = PathBuf::from("/tmp").join(unique());
-    fs::create_dir(&fixtures).unwrap();
+    let fixtures = earph_test::directory();
     fs::set_permissions(&fixtures, fs::Permissions::from_mode(0o700)).unwrap();
     let configuration = fixtures.join("discovery-alsa.conf");
     let configuration_bytes = b"ctl.hw { @args [ CARD ] @args.CARD { type string } type hw card $CARD }\npcm.null { type null hint { show on description \"Owned duplicate label\" } }\npcm.owned_other { type null hint { show on description \"Owned duplicate label\" } }\n";
@@ -588,8 +587,7 @@ fn muted_real_profile_preparation_and_application_preserve_actual_backend_observ
         ids::SessionId,
         safety::{FidelityPolicy, VolumeMode},
     };
-    let artifacts = PathBuf::from("/tmp").join(unique());
-    fs::create_dir(&artifacts).unwrap();
+    let artifacts = earph_test::directory();
     fs::set_permissions(&artifacts, fs::Permissions::from_mode(0o700)).unwrap();
     let capture = artifacts.join("capture.pcm");
     let configuration = artifacts.join("alsa.conf");

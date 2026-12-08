@@ -354,14 +354,7 @@ mod tests {
 
     #[test]
     fn existing_complete_fir_is_file_synced_before_import_succeeds() {
-        let runtime = PathBuf::from("/tmp").join(format!(
-            "efd-{:x}-{:x}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let runtime = earph_test::socket_path();
         fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
         let mut bytes = Vec::new();
         bytes.extend(b"RIFF");

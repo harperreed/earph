@@ -26,12 +26,11 @@ fn config(capture: &Path) -> String {
     )
 }
 fn isolated(test: &str) -> Option<PathBuf> {
-    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/dsd-output");
     if std::env::var("EARPH_DSD_OUTPUT_CHILD").as_deref() == Ok(test) {
         let directory = PathBuf::from(std::env::var_os("EARPH_DSD_OUTPUT_ARTIFACTS").unwrap());
         assert_eq!(
             directory.parent().unwrap().canonicalize().unwrap(),
-            base.canonicalize().unwrap()
+            PathBuf::from(std::env::var_os("EARPH_DSD_OUTPUT_BASE").unwrap())
         );
         let capture = directory.join("capture.dop");
         let conf = directory.join("alsa.conf");
@@ -42,7 +41,7 @@ fn isolated(test: &str) -> Option<PathBuf> {
         assert_eq!(fs::read_to_string(conf).unwrap(), config(&capture));
         return Some(directory);
     }
-    fs::create_dir_all(&base).unwrap();
+    let base = earph_test::directory();
     let directory = base.join(format!(
         "{}-{}",
         std::process::id(),
@@ -57,6 +56,7 @@ fn isolated(test: &str) -> Option<PathBuf> {
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture"])
         .env("EARPH_DSD_OUTPUT_CHILD", test)
+        .env("EARPH_DSD_OUTPUT_BASE", &base)
         .env("EARPH_DSD_OUTPUT_ARTIFACTS", &directory)
         .env("ALSA_CONFIG_PATH", &conf)
         .output()

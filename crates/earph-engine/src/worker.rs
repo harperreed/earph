@@ -4654,9 +4654,7 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     pub(crate) fn owned_silence_waves(tracks: usize) -> Vec<std::path::PathBuf> {
         use std::fs;
-        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/terminal-drain");
-        fs::create_dir_all(&base).unwrap();
-        let path = crate::fixture_dir::fixture_dir_in(&base);
+        let path = earph_test::directory();
         let mut bytes = Vec::new();
         bytes.extend(b"RIFF");
         bytes.extend(296_u32.to_le_bytes());
@@ -8110,17 +8108,7 @@ pub(crate) mod tests {
         let name =
             "worker::tests::stop_preserves_an_unacknowledged_native_fault_for_the_same_source";
         let Some(diagnostic_path) = std::env::var_os("EARPH_STOP_FAULT_TEST_CHILD") else {
-            let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../target/stop-native-fault")
-                .join(format!(
-                    "{}-{}",
-                    std::process::id(),
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::SystemTime::UNIX_EPOCH)
-                        .unwrap()
-                        .as_nanos()
-                ));
-            std::fs::create_dir_all(&directory).unwrap();
+            let directory = earph_test::directory();
             let config = directory.join("alsa.conf");
             std::fs::write(
                 &config,

@@ -1,27 +1,9 @@
 // ABOUTME: Exercises the actual offline correction CLI and consumes its validated graph reports.
 // ABOUTME: Checks source preservation, metadata roundtrips, hostile filenames, and precise rejection results.
 use serde_json::Value;
-use std::{
-    fs,
-    path::PathBuf,
-    process::Command,
-    sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{fs, path::PathBuf, process::Command};
 fn directory() -> PathBuf {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "earph-correction-cli-{}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    use std::os::unix::fs::DirBuilderExt;
-    fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
-    path
+    earph_test::directory()
 }
 #[test]
 fn real_cli_exports_and_reimports_graph_and_metadata_without_touching_the_source() {

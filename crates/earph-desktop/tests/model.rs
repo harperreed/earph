@@ -259,7 +259,7 @@ fn owner_restart_blocks_reconciliation_of_an_old_target_without_retargeting_it()
 
 #[test]
 fn unresolved_ordinary_history_cannot_exhaust_reserved_safety_admission() {
-    let runtime = std::path::PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let mut client = DesktopClient::attach(runtime.to_str().unwrap().to_owned()).unwrap();
     let mut unresolved = Vec::new();
     loop {

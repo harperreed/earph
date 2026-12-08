@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 
 #[test]
 fn pairing_code_reports_input_errors_and_cancellation_without_opening_the_store() {
-    let root = std::env::temp_dir().join(format!("earph-unused-pairing-{}", std::process::id()));
+    let root = earph_test::socket_path();
     assert!(!root.exists());
     for (args, expected) in [
         (vec![], "invalid_request"),
@@ -51,7 +51,7 @@ fn pairing_code_reports_input_errors_and_cancellation_without_opening_the_store(
 #[test]
 fn setup_refuses_a_shared_runtime_before_initializing_credentials() {
     use std::{fs, os::unix::fs::PermissionsExt};
-    let root = std::env::temp_dir().join(format!("earph-code-shared-{}", std::process::id()));
+    let root = earph_test::socket_path();
     fs::create_dir(&root).unwrap();
     fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_earph"))
@@ -90,7 +90,7 @@ fn desktop_can_distinguish_a_busy_store_from_a_locked_keychain() {
         os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     };
 
-    let root = std::env::temp_dir().join(format!("earph-busy-pair-{}", std::process::id()));
+    let root = earph_test::socket_path();
     fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
     let lock = fs::OpenOptions::new()
         .write(true)

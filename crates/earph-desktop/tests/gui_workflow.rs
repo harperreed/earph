@@ -470,11 +470,7 @@ fn successful_attachment_can_recover_from_a_previous_launch_error() {
     let owner = Owner::start();
     let mut gui = GuiController::new();
     gui.handle(UiIntent::Launch {
-        runtime: std::path::PathBuf::from("/tmp")
-            .join(unique())
-            .to_str()
-            .unwrap()
-            .into(),
+        runtime: earph_test::socket_path().to_str().unwrap().into(),
         executable: "/missing/earph-engine".into(),
     });
     until(&mut gui, |g| {
@@ -1206,7 +1202,7 @@ fn uncertain_background_read_cancels_local_edit_before_observation_recovers() {
 
 #[test]
 fn quit_shuts_down_the_engine_after_another_control_advanced_its_revision() {
-    let runtime = std::path::PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let owner = earph_engine::EngineOwner::bind(&runtime).unwrap();
     let serve = thread::spawn(move || owner.serve());
     let mut gui = attached(&runtime);

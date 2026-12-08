@@ -7,23 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 fn root() -> PathBuf {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/diagnostic-artifact-tests")
-        .join(format!(
-            "{}-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&root)
-        .unwrap();
+    let root = earph_test::directory();
     fs::canonicalize(root).unwrap()
 }
 fn session() -> Session {
@@ -410,14 +394,7 @@ fn diagnostic_inspection_rejects_corrupt_extra_and_linked_objects_without_repair
         "executable",
     ] {
         let root = if fault == "socket" {
-            let root = Path::new("/tmp").join(format!(
-                "eds-{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
+            let root = earph_test::socket_path();
             fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
             fs::canonicalize(root).unwrap()
         } else {

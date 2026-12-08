@@ -952,7 +952,8 @@ pub(crate) mod tests {
         );
         session.enable_local_playback();
         session.enable_sendspin();
-        let directory = std::env::temp_dir().join(format!("earph-sendspin-{}", std::process::id()));
+        let directory =
+            earph_test::directory().join(format!("earph-sendspin-{}", std::process::id()));
         let runtime = SendspinRuntime::new(
             SendspinConfiguration {
                 server_url: "ws://10.1.2.3:9876/sendspin".into(),

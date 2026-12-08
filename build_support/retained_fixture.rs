@@ -27,9 +27,7 @@ fn reserve(root: &Path, sequence: &AtomicU64) -> io::Result<PathBuf> {
 
 #[test]
 fn restarted_sequence_preserves_the_previous_capture() {
-    let root = directory(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/retained-fixture-tests"),
-    );
+    let root = earph_test::directory();
     let previous = reserve(&root, &AtomicU64::new(0)).unwrap();
     fs::write(previous.join("capture"), b"retained").unwrap();
     let next = reserve(&root, &AtomicU64::new(0)).unwrap();

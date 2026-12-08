@@ -760,15 +760,8 @@ mod tests {
     fn directory() -> PathBuf {
         let mut nonce = [0; 16];
         getrandom::fill(&mut nonce).unwrap();
-        let directory = std::env::temp_dir().join(format!(
-            "earph-finalize-{:032x}",
-            u128::from_le_bytes(nonce)
-        ));
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&directory)
-            .unwrap();
-        directory
+
+        earph_test::directory()
     }
     #[test]
     fn directory_sync_failure_corrects_the_owned_report_and_preserves_original_bytes() {

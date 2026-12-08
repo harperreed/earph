@@ -6,12 +6,11 @@ use common::{Owner, proxy::Proxy, unique};
 use std::{
     fs,
     panic::{AssertUnwindSafe, catch_unwind},
-    path::PathBuf,
 };
 
 #[test]
 fn missing_state_during_unwind_preserves_the_assertion_and_releases_the_runtime() {
-    let runtime = PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let failure = catch_unwind(|| {
         let owner = Owner::at(runtime.clone());
         assert!(owner.state().owner_id.is_some());
@@ -83,7 +82,7 @@ fn abrupt_parent_exit_releases_the_bare_owner_runtime() {
         // Simulate loss of libtest without running any Rust destructors.
         std::process::exit(42);
     }
-    let runtime = PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let status = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",

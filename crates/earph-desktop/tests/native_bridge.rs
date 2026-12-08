@@ -441,7 +441,7 @@ fn playback_test_selection_invalidates_diagnostic_review() {
 }
 #[test]
 fn public_graph_result_can_be_previewed_exported_and_cleared() {
-    let output = std::env::temp_dir().join(unique());
+    let output = earph_test::directory().join(unique());
     let result = earph_engine::offline_render::run_public_graph_test(&output).unwrap();
     let stored =
         serde_json::from_slice(&std::fs::read(output.join("playback-test.json")).unwrap()).unwrap();
@@ -454,7 +454,7 @@ fn review_playback_test(result: Value) {
     let initial = attach(&controller, &owner);
     assert_eq!(initial["diagnostics"]["include_playback_test"], false);
     use std::os::unix::fs::DirBuilderExt;
-    let parent = std::env::temp_dir().join(unique());
+    let parent = earph_test::directory().join(unique());
     std::fs::DirBuilder::new()
         .mode(0o700)
         .create(&parent)
@@ -557,7 +557,10 @@ fn diagnostic_review_uses_the_rendered_preview_and_destination() {
     let owner = Owner::start();
     let controller = NativeController::new();
     attach(&controller, &owner);
-    let destination = format!("/tmp/{}/preview", unique());
+    let destination = earph_test::directory()
+        .join("preview")
+        .display()
+        .to_string();
     send(
         &controller,
         json!({"version":1,"kind":"diagnostic_destination","directory":destination}),
@@ -631,7 +634,7 @@ fn package_review_refuses_replaced_objects_destinations_and_candidates() {
     });
     let inputs = send(
         &controller,
-        json!({"version":1,"kind":"package_inputs","directory":"","destination":format!("/tmp/{}/package",unique())}),
+        json!({"version":1,"kind":"package_inputs","directory":"","destination":earph_test::directory().join("package").display().to_string()}),
     );
     let mut current = inputs;
     let count = candidate["profiles"]["candidate"]["review_sources"]
@@ -664,7 +667,7 @@ fn package_review_refuses_replaced_objects_destinations_and_candidates() {
     assert_eq!(acknowledged["flags"]["package_export_available"], true);
     send(
         &controller,
-        json!({"version":1,"kind":"package_inputs","directory":"","destination":format!("/tmp/{}/changed",unique())}),
+        json!({"version":1,"kind":"package_inputs","directory":"","destination":earph_test::directory().join("changed").display().to_string()}),
     );
     assert!(controller.send(json!({"version":1,"kind":"export_reviewed_package","basis_token":acknowledged["basis_token"]}).to_string()).is_err());
     assert!(controller.send(json!({"version":1,"kind":"package_acknowledgments","basis_token":current["basis_token"],"exact":true,"private":true,"measurements":false}).to_string()).is_err());
@@ -734,7 +737,7 @@ fn unchanged_rendered_package_review_exports_the_actual_original_objects() {
     let candidate = wait(&controller, |s| {
         !s["profiles"]["candidate"].is_null() && s["flags"]["busy"] == false
     });
-    let parent = std::env::temp_dir().join(unique());
+    let parent = earph_test::directory().join(unique());
     std::fs::DirBuilder::new()
         .mode(0o700)
         .create(&parent)
@@ -892,7 +895,7 @@ fn confirmed_shutdown_refuses_a_replacement_owner_and_closes_the_rendered_owner(
 
 #[test]
 fn native_quit_stops_the_attached_engine_before_the_controller_closes() {
-    let runtime = std::path::PathBuf::from("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     let owner = earph_engine::EngineOwner::bind(&runtime).unwrap();
     let serve = std::thread::spawn(move || owner.serve());
     let controller = NativeController::new();
@@ -1157,7 +1160,7 @@ fn paired_server_launch_preserves_the_attached_owner_and_local_queue() {
 
 #[test]
 fn failed_catalog_read_cannot_offer_pairing_or_authorization_for_an_unavailable_store() {
-    let runtime = std::path::Path::new("/tmp").join(unique());
+    let runtime = earph_test::socket_path();
     // A regular file prevents the owner from opening a runtime or a credential store.
     std::fs::File::create_new(&runtime).unwrap();
     let controller = NativeController::new();

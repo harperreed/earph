@@ -512,26 +512,10 @@ mod tests {
             fidelity: FidelityPolicy::CompatibleConversion,
         }
     }
-    fn private_capture(role: &str) -> std::path::PathBuf {
-        use std::os::unix::fs::DirBuilderExt;
-        let directory = std::env::temp_dir().join(format!(
-            "earph-{role}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&directory)
-            .unwrap();
-        directory.join("capture.pcm")
-    }
     #[test]
     fn output_trait_reports_actual_alsa_scratch_after_stop() {
         use earph_core::audio::{ChannelLayout, PcmRepresentation};
-        let capture = private_capture("storage");
+        let capture = earph_test::directory().join("capture.pcm");
         let config = config(format!("file:{},raw", capture.display()));
         let format =
             PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap();
@@ -582,7 +566,7 @@ mod tests {
     #[test]
     fn pcm_reopen_and_dop_share_one_endpoint_reservation() {
         use earph_core::audio::{ChannelLayout, PcmRepresentation};
-        let capture = private_capture("reservation");
+        let capture = earph_test::directory().join("capture.pcm");
         let config = config(format!("file:{},raw", capture.display()));
         let epochs = Epochs::default();
         let format =

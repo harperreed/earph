@@ -53,10 +53,10 @@ mod linux {
         process::{Child, Command, Stdio},
         sync::{
             Arc,
-            atomic::{AtomicBool, AtomicU64, Ordering},
+            atomic::{AtomicBool, Ordering},
         },
         thread::JoinHandle,
-        time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+        time::{Duration, Instant},
     };
 
     mod dual_handoff {
@@ -415,17 +415,8 @@ mod linux {
             ip: IpAddr,
             resident: Option<&std::path::Path>,
         ) -> Self {
-            static NEXT: AtomicU64 = AtomicU64::new(0);
             // The Engine needs a short absolute runtime path below a private directory.
-            let directory = PathBuf::from("/tmp").join(format!(
-                "ep-{:x}-{:x}-{:x}",
-                std::process::id(),
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
+            let directory = earph_test::socket_path();
             let private = |path: &PathBuf| fs::DirBuilder::new().mode(0o700).create(path).unwrap();
             private(&directory);
             private(&directory.join("store"));

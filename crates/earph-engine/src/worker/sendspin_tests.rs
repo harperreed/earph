@@ -16,7 +16,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicIsize, AtomicUsize},
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::Instant,
 };
 #[allow(dead_code, reason = "this test uses a subset of the shared peer")]
 #[path = "../../tests/support/sendspin_player_peer.rs"]
@@ -41,17 +41,7 @@ fn isolate(name: &str) -> Option<PathBuf> {
                 .into(),
         );
     }
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/sendspin-worker")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&directory).unwrap();
+    let directory = earph_test::directory();
     let config = directory.join("alsa.conf");
     let endpoint = crate::alsa_fixture::endpoint(&directory, "capture");
     fs::write(

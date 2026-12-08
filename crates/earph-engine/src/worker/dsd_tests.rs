@@ -2,12 +2,7 @@
 // ABOUTME: Uses independent carrier decoding and grants no public or physical output authority.
 use super::*;
 use earph_core::{control::*, dop::*, ids::*, queue::LocalQueue, safety::*};
-use std::{
-    fs,
-    path::PathBuf,
-    process::Command,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{fs, path::PathBuf, process::Command};
 #[allow(dead_code)]
 #[path = "../../../earph-media/tests/support/dsd.rs"]
 pub(super) mod containers;
@@ -20,17 +15,7 @@ pub(super) fn isolate(name: &str) -> Option<PathBuf> {
                 .into(),
         );
     }
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/dsd-worker")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&directory).unwrap();
+    let directory = earph_test::directory();
     let config = directory.join("alsa.conf");
     let capture = crate::alsa_fixture::endpoint(&directory, "capture");
     let full = crate::alsa_fixture::endpoint(&directory, "full");

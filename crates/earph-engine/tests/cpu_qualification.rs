@@ -981,8 +981,7 @@ fn validate_receipt(directory: &Path) -> Result<Receipt> {
 }
 fn test_directory() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let root =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/cpu-qualification-tests");
+    let root = earph_test::directory();
     reserve_test_output(&root, &NEXT)
 }
 

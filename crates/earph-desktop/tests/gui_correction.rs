@@ -141,9 +141,7 @@ fn wav(channels: u16) -> Vec<u8> {
 }
 #[test]
 fn fir_preview_preserves_owned_wav_and_rejects_geometry_and_missing_preamp() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/desktop-correction-workflows/fixtures");
-    std::fs::create_dir_all(&root).unwrap();
+    let root = earph_test::directory();
     for channels in [1, 2] {
         let path = root.join(format!("owned-{}-{channels}.wav", std::process::id()));
         let bytes = wav(channels);
@@ -174,17 +172,7 @@ fn fir_preview_preserves_owned_wav_and_rejects_geometry_and_missing_preamp() {
 
 #[test]
 fn text_file_preview_preserves_exact_bytes_and_rejects_invalid_encoding_or_size() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/desktop-correction-workflows/fixtures")
-        .join(format!(
-            "text-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = earph_test::directory();
     for (index, bytes) in [
         b"Preamp: -6 dB\r\nFilter 1: ON PK Fc 100 Hz Gain 2 dB Q 1\r\n".to_vec(),
         vec![0xff, 0xfe],

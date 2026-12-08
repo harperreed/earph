@@ -1,6 +1,5 @@
 // ABOUTME: Injects bounded transport faults while forwarding commands to the real owner.
 // ABOUTME: Preserves actual frames and owns every socket and handler until joined.
-use super::unique;
 use std::{
     fs,
     io::{Read, Write},
@@ -80,7 +79,7 @@ impl Proxy {
         hold_queue_reply: bool,
         package_recovery: bool,
     ) -> Self {
-        let runtime = PathBuf::from("/tmp").join(unique());
+        let runtime = earph_test::socket_path();
         fs::create_dir(&runtime).unwrap();
         fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
         let listener = UnixListener::bind(runtime.join("o-proxy.sock")).unwrap();

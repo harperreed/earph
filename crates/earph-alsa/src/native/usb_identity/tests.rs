@@ -1,10 +1,7 @@
 // ABOUTME: Checks USB playback identity using private files shaped like the kernel's per-device attributes.
 // ABOUTME: Verifies same-serial port separation, interface ambiguity and PCM substream scope.
 use super::*;
-use std::{
-    os::unix::fs::{DirBuilderExt, symlink},
-    time::SystemTime,
-};
+use std::os::unix::fs::symlink;
 
 fn port_fixture(root: &Path, port: u8) -> PathBuf {
     let usb = root.join(format!("pci-test/controller/usb1/1-{port}"));
@@ -38,12 +35,7 @@ fn port_fixture(root: &Path, port: u8) -> PathBuf {
 
 #[test]
 fn capture_identity_separates_usb_ports_interfaces_and_pcm_substreams() {
-    let time = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!("earph-test-usb-{}-{time}", std::process::id()));
-    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    let root = earph_test::directory();
     let a = port_fixture(&root, 1);
     let b = port_fixture(&root, 2);
     let description = "USB DAC\n\nPlayback:\n  Status: Stop\n  Interface 1\n    Altset 1\n  Interface 1\n    Altset 2\n\nCapture:\n  Interface 9\n";
