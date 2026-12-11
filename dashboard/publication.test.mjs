@@ -36,7 +36,7 @@ test('private audience and direct owner capabilities remain required', () => {
   assert.throws(() => verifyMetadata(metadata,{...owner,account:''},slug));
 });
 
-test('browser verification preserves every existing activity, including similarly titled entries', async () => {
+test('an unchanged browser check advances the timestamp and preserves the entire history', async () => {
   const { withBrowserVerification } = await import('./publication.mjs');
   const current = {
     updated_at:'2026-01-01T00:00:00.000Z',
@@ -44,8 +44,7 @@ test('browser verification preserves every existing activity, including similarl
   };
   current.activity[3] = {title:'Live dashboard checks passed', detail:'A separately recorded check'};
   const updated = withBrowserVerification(current, '2026-02-01T00:00:00.000Z');
-  assert.deepEqual(updated.activity.slice(1), current.activity);
-  assert.equal(updated.activity[0].title, 'Live dashboard checks passed');
-  assert.equal(updated.updated_at, '2026-02-01T00:00:00.000Z');
-  assert.equal(current.activity.length, 163);
+  assert.equal(updated.activity.length, 163);
+  assert.deepEqual(updated, {...current, updated_at:'2026-02-01T00:00:00.000Z'});
+  assert.equal(current.updated_at, '2026-01-01T00:00:00.000Z');
 });

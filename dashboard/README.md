@@ -10,7 +10,7 @@ Give that subagent the evidence at each verified milestone, gate failure, and ha
 During active work, have it check the page at least once an hour, even between milestones.
 At session start or resume, read the last live update and refresh it if the hourly check is due.
 The subagent updates `dashboard/status.json`, publishes changed facts, and confirms the live readback.
-If the facts still match the page, keep the existing evidence timestamp.
+If the facts still match the page, record the check time and keep the existing activity history.
 Record the verification boundary and the remaining qualification limits.
 Label inferred causes.
 If a trace omits a state value, do not present that state as observed.
@@ -47,10 +47,10 @@ Set `PROGRESS_CHROMIUM` to an existing Chromium executable if the task's default
 The browser checks preserve TLS verification.
 They retain screenshots and logs under ignored `target/progress-dashboard/browser/`.
 Run `scripts/check-progress --publish-verification` to record successful browser checks and verify a real live update.
-This command adds a verification event and preserves earlier activity.
-If shared progress differs from the local facts, reconcile the two before recording the event.
+This command updates `updated_at`. Add an activity entry when project facts change.
+If shared progress differs from the local facts, reconcile the two before recording the check.
 Use a dedicated worktree for the publishing subagent. Make parallel edits in their own worktrees.
-After the host confirms the update, the command records the event in `status.json` and compares the rebuilt snapshot to the host.
-If local facts change during publication, inspect the retained event and reconcile it before retrying.
+After the host confirms the check, the command records its timestamp in `status.json` and compares the rebuilt snapshot to the host.
+If local facts change during publication, inspect the retained snapshot and reconcile it before retrying.
 Browser installation is separate from verification.
 If installing browsers, set `PLAYWRIGHT_SKIP_BROWSER_GC=1` and an isolated `PLAYWRIGHT_BROWSERS_PATH` under `target/`.

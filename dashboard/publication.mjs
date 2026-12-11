@@ -15,9 +15,7 @@ export function buildSnapshot(specification, requirementsText, statusText) {
 }
 
 export function withBrowserVerification(current, timestamp) {
-  const title = 'Live dashboard checks passed';
-  const detail = 'Published desktop and mobile views, filters, and milestone evidence pass real Chromium checks. The live connection is open.';
-  return {...current, updated_at:timestamp, activity:[{title, detail}, ...current.activity]};
+  return {...current, updated_at:timestamp};
 }
 
 export function verifyMetadata(metadata, identity, slug) {

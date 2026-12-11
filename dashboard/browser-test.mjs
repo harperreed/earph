@@ -10,7 +10,12 @@ import { checkLayout } from './layout-check.mjs';
 import { homedir } from 'node:os';
 
 const { chromium } = await import(pathToFileURL(resolve('target/progress-browser/node_modules/playwright/index.mjs')));
-const browser = await chromium.launch({executablePath:process.env.PROGRESS_CHROMIUM ?? resolve(homedir(),'.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'),headless:true});
+const browser = await chromium.launch({
+  executablePath:process.env.PROGRESS_CHROMIUM ?? resolve(homedir(),'.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'),
+  headless:true,
+  // Chromium puts its singleton socket in TMPDIR. Playwright creates the profile in the run workspace.
+  env:process.env.EARPH_TEST_SOCKET_ROOT ? {...process.env,TMPDIR:process.env.EARPH_TEST_SOCKET_ROOT} : undefined,
+});
 const [spec, requirements, statusText] = await Promise.all([
   readFile('docs/SPEC.md', 'utf8'), readFile('docs/requirements.json', 'utf8'), readFile('dashboard/status.json', 'utf8'),
 ]);
@@ -68,9 +73,11 @@ try {
     assert.deepEqual(errors, [], 'Browser errors prevent recording verification');
     const verificationAt = new Date().toISOString();
     const publication = await publishProgress({verification:{at:verificationAt, baseline}});
-    await project.locator(`#updated[data-timestamp="${verificationAt}"]`).waitFor();
-    await phone.locator(`#updated[data-timestamp="${verificationAt}"]`).waitFor();
-    assert.equal(await project.locator('#activity-list h3').first().textContent(),'Live dashboard checks passed');
+    for (const view of [project, phone]) {
+      await view.locator(`#updated[data-timestamp="${verificationAt}"]`).waitFor();
+      assert.deepEqual(await view.locator('#activity-list h3').allTextContents(), baseline.activity.map(entry => entry.title));
+      assert.deepEqual(await view.locator('#activity-list p').allTextContents(), baseline.activity.map(entry => entry.detail));
+    }
     assert.equal(navigations,0,'Live data updates must preserve the open page');
     log.push('PASS real shared-store update reached both open pages over WebSocket without reload');
     log.push(JSON.stringify(publication));

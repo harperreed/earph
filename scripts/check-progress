@@ -12,6 +12,9 @@ for argument in "$@"; do
     *) echo 'Usage: scripts/check-progress [--browser] [--publish-verification]' >&2; exit 2 ;;
   esac
 done
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} || ! -f ${EARPH_TEST_WORK_ROOT%/*}/.earph-test-lease-v1 ]]; then
+  exec "$PWD/scripts/test-workspace" -- "$PWD/scripts/check-progress" "$@"
+fi
 node --test dashboard/model.test.mjs dashboard/build.test.mjs dashboard/publication.test.mjs
 node --check dashboard/app.mjs
 node --check dashboard/publish.mjs
